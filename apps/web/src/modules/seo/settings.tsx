@@ -20,7 +20,7 @@ import {
 import { useShell } from "@/platform/shell/shell-context";
 import { AppLink } from "@/platform/ui/app-link";
 import { intelligencePath, type SeoSettings } from "./api";
-import { seoIntelligenceText } from "./copy";
+import { seoIntelligenceText } from "./workspace-labels";
 import { seoError, seoText } from "./labels";
 import {
   SeoRequestError,

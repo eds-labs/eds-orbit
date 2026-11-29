@@ -23,7 +23,7 @@ import {
   type SeoWebsite,
 } from "./api";
 import { seoError, seoText } from "./labels";
-import { seoIntelligenceText } from "./copy";
+import { seoIntelligenceText } from "./workspace-labels";
 import styles from "./seo.module.css";
 
 export function SeoRequestError({

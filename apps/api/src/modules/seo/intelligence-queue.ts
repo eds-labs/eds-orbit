@@ -61,8 +61,16 @@ export async function requestSeoRun(
     where: { ...identity, key },
   });
   if (existing) return runSummary(existing);
+  const cadence = scheduled?.cadence ?? "manual";
   const inProgress = await tx.seoIntelligenceRun.findFirst({
-    where: { ...identity, kind: input.action, status: { in: active } },
+    where: {
+      ...identity,
+      kind: input.action,
+      status: { in: active },
+      ...(input.action === "report"
+        ? { options: { path: ["cadence"], equals: cadence } }
+        : {}),
+    },
   });
   if (inProgress) return runSummary(inProgress);
   const runningProject = await tx.seoIntelligenceRun.count({
@@ -99,7 +107,7 @@ export async function requestSeoRun(
       status: "queued",
       options: {
         ...(input.historyDays ? { historyDays: input.historyDays } : {}),
-        cadence: scheduled?.cadence ?? "manual",
+        cadence,
       },
     },
   });

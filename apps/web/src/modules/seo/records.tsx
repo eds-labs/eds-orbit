@@ -30,7 +30,7 @@ import {
   type SeoSavedReport,
   type SeoStatus,
 } from "./api";
-import { seoIntelligenceText, seoValue, seoViews } from "./copy";
+import { seoIntelligenceText, seoValue, seoViews } from "./workspace-labels";
 import { seoError, seoText } from "./labels";
 import {
   MatomoMetrics,

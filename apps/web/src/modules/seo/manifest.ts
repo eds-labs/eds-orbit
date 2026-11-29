@@ -10,7 +10,7 @@ import {
   Waypoints,
 } from "lucide-react";
 import type { WebModule } from "@/platform/shell/types";
-import { seoViews, seoIntelligenceText } from "./copy";
+import { seoViews, seoIntelligenceText } from "./workspace-labels";
 import { SeoManagement } from "./manage";
 import { SeoOverviewPage } from "./overview";
 import {

@@ -18,6 +18,7 @@ import {
 import type { Scope } from "../../../../../../packages/schemas/src/index.ts";
 import { create, data, encrypt, update } from "../../../shared.ts";
 import { analyze } from "../pipeline/workflow.ts";
+import { readImportedMatomoSummary } from "./seo-summary.ts";
 const transport = vi.hoisted(() => ({ report: vi.fn() }));
 vi.mock(
   import("../../../../../../packages/connectors/src/matomo.ts"),
@@ -285,6 +286,56 @@ describe.skipIf(!enabled)(
       await closeDatabase();
       vi.unstubAllEnvs();
     });
+    it("serves only the selected verified Matomo connector and organic segment to SEO", async () => {
+      await importMatomoReport(scope, input);
+      const organic = { ...input, segment: "organic_search" as const };
+      transport.report.mockImplementationOnce(async () => ({
+        ...snapshot(organic, {
+          nb_visits: 10,
+          nb_uniq_visitors: 7,
+          bounce_count: 3,
+          sum_visit_length: 250,
+        }),
+        segment: organic.segment,
+      }));
+      await importMatomoReport(scope, organic);
+      expect(transport.report).toHaveBeenLastCalledWith(
+        expect.objectContaining({ segment: "organic_search", siteId: 17 }),
+      );
+      const period = { startDate: input.date, endDate: input.date };
+      const valid = { connectionId: connectorId, siteId: 17 };
+      expect(
+        await run((tx) => readImportedMatomoSummary(tx, scope, period, valid)),
+      ).toMatchObject({
+        available: true,
+        metrics: {
+          sessions: 10,
+          organicVisits: 10,
+          organicVisitors: 7,
+          bounceRate: 0.3,
+          averageVisitDuration: 25,
+        },
+      });
+      for (const unavailable of [
+        { ...valid, siteId: 18 },
+        { ...valid, connectionId: randomUUID() },
+      ])
+        expect(
+          await run((tx) =>
+            readImportedMatomoSummary(tx, scope, period, unavailable),
+          ),
+        ).toMatchObject({ available: false, metrics: { sessions: null } });
+      await run(async (tx) => {
+        const row = await tx.entity.findUniqueOrThrow({
+          where: { id: connectorId },
+        });
+        await update(tx, scope, row, { ...data(row), status: "disabled" });
+      });
+      expect(
+        await run((tx) => readImportedMatomoSummary(tx, scope, period, valid)),
+      ).toMatchObject({ available: false });
+    });
+
     it("serializes competing repeated imports without duplicate metric identities", async () => {
       const results = await Promise.all([
         importMatomoReport(scope, input),

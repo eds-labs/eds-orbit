@@ -1,7 +1,7 @@
 "use client";
 
 import { useWorkspace } from "@/components/workspace-context";
-import { seoIntelligenceText } from "./copy";
+import { seoIntelligenceText } from "./workspace-labels";
 import { OverviewOperations } from "./records";
 import { SearchReport } from "./search-reports";
 import { SeoWorkspace } from "./workspace";

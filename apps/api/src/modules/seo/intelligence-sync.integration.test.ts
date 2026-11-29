@@ -5,7 +5,10 @@ import {
   createAdsProject,
   type AdsProject,
 } from "../../../tests/support/ads-fixtures.ts";
-import { DomainError } from "../../shared.ts";
+import { data, DomainError } from "../../shared.ts";
+import { decideActionRequest } from "../../platform/governance/action-requests.ts";
+import { seoIntelligenceOperations } from "./intelligence-tools.ts";
+import { getSeoHistory } from "./intelligence-reads.ts";
 import { seoJob } from "./intelligence-jobs.ts";
 import {
   cancelSeoRun,
@@ -380,6 +383,93 @@ describe.skipIf(!process.env.TEST_DATABASE_URL || !process.env.REDIS_URL)(
       await expect(
         takeSeoProviderQuota(provider, property),
       ).rejects.toMatchObject({ code: "SEO_PROVIDER_RATE_LIMITED" });
+    });
+
+    it("queues weekly and monthly reports once per calendar slot and saves the worker result", async () => {
+      await project.run((tx) =>
+        tx.seoWebsiteIntelligence.updateMany({
+          where: { websiteId },
+          data: { settings: { weeklyReport: true, monthlyReport: true } },
+        }),
+      );
+      const at = new Date();
+      await project.run((tx) => seoScheduler.sweep(tx, project.owner, at));
+      await project.run((tx) => seoScheduler.sweep(tx, project.owner, at));
+      const picks = await project.run((tx) =>
+        tx.seoIntelligenceRun.findMany({
+          where: { websiteId, kind: "report" },
+        }),
+      );
+      expect(picks).toHaveLength(2);
+      const cadence = (value: unknown) =>
+        (value as { cadence: string }).cadence;
+      expect(picks.map((run) => cadence(run.options)).sort()).toEqual([
+        "monthly",
+        "weekly",
+      ]);
+      for (const run of picks) {
+        await seoJob.handler({
+          scope: project.owner,
+          jobId: randomUUID(),
+          job: { resourceId: run.id, attempts: 1, maxAttempts: 3 },
+          executionMode: "test",
+        });
+        expect(
+          await getSeoHistory(project.viewer, websiteId, "report", run.id),
+        ).toMatchObject({
+          id: run.id,
+          status: "succeeded",
+          result: {
+            cadence: cadence(run.options),
+            metrics: null,
+            topPages: [],
+          },
+        });
+      }
+    });
+
+    it("persists an exact SEO proposal before it enqueues anything, then queues one approved run", async () => {
+      const { tool } = seoIntelligenceOperations.find(
+        ({ tool }) => tool.name === "seo_report_generate",
+      )!;
+      const ctx = {
+        scope: project.owner,
+        runId: randomUUID(),
+        conversationId: randomUUID(),
+        callIndex: 1,
+      };
+      const args = { websiteId, idempotencyKey: randomUUID() };
+      const ask = async () =>
+        (await tool.execute(ctx, args)).output as {
+          actionRequestId: string;
+          requiresApproval: boolean;
+        };
+      const before = await project.run((tx) =>
+        tx.seoIntelligenceRun.count({ where: { websiteId, kind: "report" } }),
+      );
+      const proposal = await ask();
+      expect(proposal.requiresApproval).toBe(true);
+      expect((await ask()).actionRequestId).toBe(proposal.actionRequestId);
+      expect(
+        await project.run((tx) =>
+          tx.seoIntelligenceRun.count({ where: { websiteId, kind: "report" } }),
+        ),
+      ).toBe(before);
+      await project.run(async (tx) => {
+        const pending = await tx.entity.findFirstOrThrow({
+          where: { id: proposal.actionRequestId, kind: "action_requests" },
+        });
+        await decideActionRequest(tx, project.owner, pending.id, {
+          decision: "approve",
+          version: pending.version,
+          packageHash: data(pending).packageHash,
+        });
+      });
+      expect(
+        await project.run((tx) =>
+          tx.seoIntelligenceRun.count({ where: { websiteId, kind: "report" } }),
+        ),
+      ).toBe(before + 1);
     });
 
     it("forces tenant policies on all new SEO storage tables", async () => {

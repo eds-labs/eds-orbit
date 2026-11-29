@@ -119,6 +119,7 @@ describe("module contributions", () => {
         "reconciliation",
         "reindex",
         "slack_notification",
+        "seo_intelligence",
         "social_deliver",
         "social_dispatch",
         "social_reconcile",
@@ -261,6 +262,7 @@ describe("module contributions", () => {
       "personal-space-cleanup",
       // Periodic signal detectors (ADR 0023), off while ORBIT_PROACTIVE is off.
       "signals-periodic",
+      "seo-retention",
       "matomo-schedule",
       "postiz-queue",
       "drive-asset-retry",

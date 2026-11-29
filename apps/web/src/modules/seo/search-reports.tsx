@@ -34,7 +34,7 @@ import {
   type SeoReport,
   type SeoRow,
 } from "./api";
-import { seoIntelligenceText, seoViews } from "./copy";
+import { seoIntelligenceText, seoViews } from "./workspace-labels";
 import { seoError, seoText } from "./labels";
 import {
   SeoPager,
