@@ -14,11 +14,6 @@ await app.listen({
   port: config.MCP_PORT,
   host: process.env.BIND_HOST ?? "127.0.0.1",
 });
-console.log(
-  mode === "enabled"
-    ? "Orbit MCP gateway listening on configured interface"
-    : "Orbit MCP gateway disabled (health check only), listening on configured interface",
-);
 // One shutdown however many signals arrive; a failing close is logged by
 // error name and the process still exits.
 const shutdown = makeShutdown({
@@ -28,3 +23,8 @@ const shutdown = makeShutdown({
 });
 for (const event of ["SIGINT", "SIGTERM"])
   process.on(event, () => void shutdown());
+console.log(
+  mode === "enabled"
+    ? "Orbit MCP gateway listening on configured interface"
+    : "Orbit MCP gateway disabled (health check only), listening on configured interface",
+);

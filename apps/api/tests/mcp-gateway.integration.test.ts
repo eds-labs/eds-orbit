@@ -6,7 +6,6 @@ import {
   sign,
 } from "node:crypto";
 import { createServer } from "node:net";
-import { resolve } from "node:path";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
@@ -1178,9 +1177,11 @@ describe.skipIf(!enabled)("MCP gateway", () => {
   describe("process", () => {
     it("mcp-main.ts listens on MCP_PORT and stops on SIGTERM", async () => {
       const port = await freePort();
+      // Signal the server process itself, so the exit code comes from its
+      // shutdown handler instead of the tsx launcher.
       const child = spawn(
-        resolve("node_modules/.bin/tsx"),
-        ["apps/api/src/mcp-main.ts"],
+        process.execPath,
+        ["--import", "tsx", "apps/api/src/mcp-main.ts"],
         {
           env: {
             ...process.env,

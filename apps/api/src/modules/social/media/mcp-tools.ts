@@ -119,6 +119,9 @@ async function guard(scope: Scope, permission: PermissionDef) {
 const clientOf = (ctx: ToolContext) => (ctx.channel?.kind === "mcp" ? ctx.channel.clientId : "");
 
 type Completed = { status: "completed"; media: ReturnType<typeof mediaOut>; duplicate: boolean };
+type WriteResult = Completed & { deduplicated: boolean };
+
+const pendingMediaWrites = new Map<string, { argsHash: string; result: Promise<WriteResult> }>();
 
 /**
  * Runs a write once per member, client, tool and idempotency key: a retry
@@ -131,7 +134,7 @@ async function once(
   idempotencyKey: string,
   args: unknown,
   work: () => Promise<{ media: MediaView; duplicate: boolean }>,
-): Promise<Completed & { deduplicated: boolean }> {
+): Promise<WriteResult> {
   const { scope } = ctx;
   const argsHash = hash(args);
   const clientId = clientOf(ctx);
@@ -156,28 +159,43 @@ async function once(
       duplicate: Boolean(data(row).duplicate),
     };
   };
-  const previous = await userScoped(scope, receipt);
-  if (previous) return { status: "completed", media: mediaOut(previous.media, scope), duplicate: previous.duplicate, deduplicated: true };
-  const { media, duplicate } = await work();
-  // Under the project lock again: a concurrent call with the same key that
-  // finished first keeps its receipt, and this one answers with it.
-  const raced = await userScoped(scope, async (tx) => {
-    const first = await receipt(tx);
-    if (first) return first;
-    const row = await create(tx, scope, MEDIA_RECEIPT_KIND, {
-      actorId: scope.userId,
-      clientId,
-      tool,
-      idempotencyKey,
-      argsHash,
-      mediaId: media.id,
-      duplicate,
+  // Requests in this process can share one download and one image decoder
+  // slot. The receipt still arbitrates writes across processes.
+  const key = JSON.stringify([scope.workspaceId, scope.projectId, scope.userId, clientId, tool, idempotencyKey]);
+  const pending = pendingMediaWrites.get(key);
+  if (pending) {
+    if (pending.argsHash !== argsHash) throw new DomainError("IDEMPOTENCY_KEY_CONFLICT", 409);
+    return { ...(await pending.result), deduplicated: true };
+  }
+
+  const result = (async (): Promise<WriteResult> => {
+    const previous = await userScoped(scope, receipt);
+    if (previous) return { status: "completed", media: mediaOut(previous.media, scope), duplicate: previous.duplicate, deduplicated: true };
+    const { media, duplicate } = await work();
+    const raced = await userScoped(scope, async (tx) => {
+      const first = await receipt(tx);
+      if (first) return first;
+      const row = await create(tx, scope, MEDIA_RECEIPT_KIND, {
+        actorId: scope.userId,
+        clientId,
+        tool,
+        idempotencyKey,
+        argsHash,
+        mediaId: media.id,
+        duplicate,
+      });
+      await audit(tx, scope, "social.media.mcp_stored", row.id, { tool, duplicate });
+      return null;
     });
-    await audit(tx, scope, "social.media.mcp_stored", row.id, { tool, duplicate });
-    return null;
-  });
-  if (raced) return { status: "completed", media: mediaOut(raced.media, scope), duplicate: raced.duplicate, deduplicated: true };
-  return { status: "completed", media: mediaOut(media, scope), duplicate, deduplicated: false };
+    if (raced) return { status: "completed", media: mediaOut(raced.media, scope), duplicate: raced.duplicate, deduplicated: true };
+    return { status: "completed", media: mediaOut(media, scope), duplicate, deduplicated: false };
+  })();
+  pendingMediaWrites.set(key, { argsHash, result });
+  try {
+    return await result;
+  } finally {
+    pendingMediaWrites.delete(key);
+  }
 }
 
 const writeOutput = z

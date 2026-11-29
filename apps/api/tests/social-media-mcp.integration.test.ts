@@ -56,7 +56,7 @@ import { moduleScope } from "../src/platform/tenancy/module-roles.ts";
 import { registeredTools } from "../src/platform/modules/contributions.ts";
 import { listActionRequests } from "../src/modules/action-requests.ts";
 import { storeFile } from "../src/platform/files/files.ts";
-import { uploadMedia } from "../src/modules/social/media/library.ts";
+import { uploadMedia, withMediaSlot } from "../src/modules/social/media/library.ts";
 import { setMediaUrlFetchForTests } from "../src/modules/social/media/from-url.ts";
 import { driveFileIdOf, inlineBytes, socialMediaUploadTool } from "../src/modules/social/media/mcp-tools.ts";
 import { validateCapabilityArgs } from "../src/platform/agents/capabilities.ts";
@@ -373,7 +373,19 @@ describe.skipIf(!enabled)("social media MCP tools (library, Drive, URL, upload s
     const image = freshPng();
     const before = await assets();
     const args = { name: "race.png", mimeType: "image/png", data: image.toString("base64"), idempotencyKey: "race-1" };
-    const same = await Promise.all([op("social_media_upload", args), op("social_media_upload", args), op("social_media_upload", args)]);
+    // An unrelated upload already occupies one of the two decoder slots.
+    // All three retries must share the other slot.
+    let release!: () => void;
+    const gate = new Promise<void>((done) => {
+      release = done;
+    });
+    const occupied = withMediaSlot(() => gate);
+    const same = await Promise.all(
+      [1, 2, 3].map(() => op("social_media_upload", args)),
+    ).finally(async () => {
+      release();
+      await occupied;
+    });
     expect(new Set(same.map((o) => o.media.mediaId)).size).toBe(1);
     expect(same.filter((o) => !o.deduplicated)).toHaveLength(1);
     const keys = await Promise.all(
