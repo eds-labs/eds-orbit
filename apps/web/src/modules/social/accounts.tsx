@@ -10,7 +10,7 @@ import { AppLink } from "@/platform/ui/app-link";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
 import { AppHint, HiddenAppsNote, appsToHide, readHiddenApps, writeHiddenApps, type SocialApp } from "./app-hints";
 import { PostizMigration } from "./legacy";
-import { channelCopy } from "./channels-copy";
+import { channelCopy } from "./channel-text";
 import { socialPath, type SocialAccount, type SocialAccounts, type SocialAppReadiness, type SocialMediaList } from "./api";
 import { accountMessage, socialText } from "./labels";
 
