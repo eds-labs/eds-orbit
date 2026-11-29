@@ -3,7 +3,7 @@ import type { ActionRequestRenderer } from "@/platform/assistant/extensions";
 import { Button } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { socialPath, type MediaRef, type SocialPlatform } from "./api";
-import { channelCopy } from "./channels-copy";
+import { channelCopy } from "./channel-text";
 import { socialText } from "./labels";
 
 // A social post request in Decisions (ADR 0020, S4): the owner sees

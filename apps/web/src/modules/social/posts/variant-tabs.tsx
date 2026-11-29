@@ -2,7 +2,7 @@
 import type { Dispatch } from "react";
 import { Button, Field, FieldLabel, Input, Tabs, Textarea } from "@/components/ui/primitives";
 import type { MediaRef, SocialAccount, SocialMedia, ValidationIssue } from "../api";
-import { channelCopy } from "../channels-copy";
+import { channelCopy } from "../channel-text";
 import { issueMessage, socialText } from "../labels";
 import { effectiveMedia, effectiveText, type EditorAction, type EditorState } from "./editor-state";
 import { MediaPicker } from "./media-picker";

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { Alert, Badge, Button, Field, FieldLabel, Input, Modal } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
-import { channelCopy } from "../channels-copy";
+import { channelCopy } from "../channel-text";
 import { socialPath, type PostView, type PublicationView } from "../api";
 import { postMessage, publicationReason, socialText } from "../labels";
 

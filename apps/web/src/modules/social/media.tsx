@@ -9,7 +9,7 @@ import { DriveBrowser } from "@/platform/drive/drive-browser";
 import { driveText } from "@/platform/drive/labels";
 import { isDriveVideo, type DriveFile } from "@/platform/drive/api";
 import { importFromDrive, SOCIAL_DRIVE_TYPES, socialPath, type SocialMedia, type SocialMediaList } from "./api";
-import { channelCopy } from "./channels-copy";
+import { channelCopy } from "./channel-text";
 import { mediaMessage, socialText } from "./labels";
 
 // The social media library (ADR 0020, S3): everybody in the module sees the
