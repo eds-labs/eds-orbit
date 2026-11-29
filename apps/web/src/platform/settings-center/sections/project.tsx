@@ -42,6 +42,7 @@ import {
   CATALOG_SECTION,
   ProjectCatalog,
 } from "../integrations/scopes";
+import { CompanyDataSection } from "./company-data";
 import { PublicAccessSection } from "./public-access";
 import { SETUP_SECTION, ProjectSetup } from "../integrations/setup";
 import {
@@ -240,6 +241,19 @@ export const projectSections: readonly ManagementSection[] = [
       de: "Inhaltssprachen, Profillinks, Name und Zeitzone.",
     },
     component: ProfileSection,
+  },
+  {
+    id: "company-data",
+    scope: "project",
+    area: "profile",
+    order: 10,
+    capability: "project.company-data",
+    label: { en: "Company data", de: "Firmendaten" },
+    description: {
+      en: "Company address, tax details and bank accounts for this project.",
+      de: "Firmenanschrift, Steuernummern und Bankverbindungen für dieses Projekt.",
+    },
+    component: CompanyDataSection,
   },
   {
     id: "members",

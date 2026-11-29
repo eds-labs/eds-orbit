@@ -23,6 +23,7 @@ export const CAPABILITIES = [
   "organization.apps",
   "project.overview",
   "project.profile",
+  "project.company-data",
   "project.members",
   "project.modules",
   "project.integrations",

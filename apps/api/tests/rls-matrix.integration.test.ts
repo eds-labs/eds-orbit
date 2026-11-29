@@ -43,6 +43,7 @@ const PROJECT_TABLES = [
   "KnowledgeIndex",
   "ObjectLink",
   "Outbox",
+  "ProjectCompanyData",
   "ProjectMarketingProfile",
   "ProjectMarketingProfileVersion",
   "ProjectModule",
@@ -218,6 +219,7 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
   {
     // Append-only audit log.
     AuditEvent: [true, true, false, false],
+    ProjectCompanyData: [true, true, true, false],
     // Disabling a module keeps its row (WP1.4).
     ProjectModule: [true, true, true, false],
     // ADR 0016: links are removed softly; events are append-only and
@@ -638,6 +640,9 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
           status: "queued",
           ceilingMicros: 1n,
         },
+      });
+      await tx.projectCompanyData.create({
+        data: { workspaceId: s.workspaceId, projectId: s.projectId, version: 1 },
       });
       const profile = await tx.projectMarketingProfile.create({
         data: { workspaceId: s.workspaceId, projectId: s.projectId, data: {} },
@@ -1712,7 +1717,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
     expect(deep.error ?? "inserted").toMatch(/AgentWorkOrder_depth_check/);
   });
 
-  it("deletes a project together with its support and finance rows", async () => {
+  it("deletes a project together with its owned rows", async () => {
     const owner = await synthetic();
     const doomed = await project(await workspace(owner), owner);
     await seed(doomed);
@@ -1726,7 +1731,8 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         t.startsWith("Social") ||
         t.startsWith("Cms") ||
         /^Ad[A-Z]/.test(t) ||
-        t === "AgentWorkOrder",
+        t === "AgentWorkOrder" ||
+        t === "ProjectCompanyData",
     ))
       expect({ table, rows: await visible(doomed, table, doomed) }).toEqual({
         table,

@@ -33,6 +33,7 @@ export const CAPABILITIES = [
   "organization.apps",
   "project.overview",
   "project.profile",
+  "project.company-data",
   "project.members",
   "project.modules",
   "project.integrations",
@@ -151,6 +152,7 @@ export async function managementCapabilities(
       select: {
         id: true,
         name: true,
+        kind: true,
         workspaceId: true,
         members: { where: { userId }, select: { role: true } },
       },
@@ -170,6 +172,9 @@ export async function managementCapabilities(
         capabilities: [
           ...PROJECT_ANY,
           ...(role === "owner" ? PROJECT_OWNER : []),
+          ...(role === "owner" && p.kind === "project"
+            ? (["project.company-data"] as const)
+            : []),
         ],
       },
     ];

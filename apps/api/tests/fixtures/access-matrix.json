@@ -655,6 +655,14 @@
     "sysadmin": "not_found",
     "owner": "allowed:200"
   },
+  "GET /api/management/projects/{projectId}/company-data": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "forbidden:FORBIDDEN",
+    "editor": "forbidden:FORBIDDEN",
+    "sysadmin": "not_found",
+    "owner": "allowed:200"
+  },
   "GET /api/management/projects/{projectId}/integrations": {
     "anonymous": "unauthenticated",
     "outsider": "not_found",
@@ -6452,6 +6460,14 @@
     "outsider": "allowed:400",
     "viewer": "allowed:400",
     "editor": "allowed:400",
+    "sysadmin": "not_found",
+    "owner": "allowed:400"
+  },
+  "PUT /api/management/projects/{projectId}/company-data": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "forbidden:FORBIDDEN",
+    "editor": "forbidden:FORBIDDEN",
     "sysadmin": "not_found",
     "owner": "allowed:400"
   },

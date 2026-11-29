@@ -1,5 +1,13 @@
 # Requirements traceability
 
+## Project company data (local)
+
+| Requirement | Verification |
+| --- | --- |
+| Project owners can create, edit and clear encrypted company data. The overview is masked and concurrent saves cannot overwrite each other. | `company-data.integration.test.ts` |
+| The server rejects non-owner and cross-project access; storage is project-scoped and audit events carry metadata only. | `company-data.integration.test.ts`, access matrix, RLS matrix |
+| The settings center exposes the section only to owners and keeps values isolated as the active project changes. | `sections/project.test.tsx`, `company-data.spec.ts` |
+
 ## SEO Core and Google Search Console (local)
 
 | Requirement | Verification |

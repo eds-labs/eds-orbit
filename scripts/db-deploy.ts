@@ -285,6 +285,10 @@ try {
     `GRANT SELECT,INSERT,UPDATE ON ${financeRecords.map(identifier).join(",")} TO orbit_app`,
   );
   await migrator.query('GRANT SELECT,UPDATE ON "Project" TO orbit_app');
+  // Clearing the profile keeps its version; project deletion still cascades.
+  await migrator.query(
+    'GRANT SELECT,INSERT,UPDATE ON "ProjectCompanyData" TO orbit_app',
+  );
   // Module activation (WP1.4): disabling keeps the row, so no DELETE.
   await migrator.query(
     'GRANT SELECT,INSERT,UPDATE ON "ProjectModule" TO orbit_app',

@@ -7,6 +7,7 @@ import { administrationEnabled, workspaceOwnerFor } from "../administration/auth
 import { DomainError } from "../shared.ts";
 import { projectAiEffective } from "./ai-effective.ts";
 import { organizationAiProjects } from "./ai-projects.ts";
+import { readCompanyData, saveCompanyData } from "./company-data.ts";
 import { managementCapabilities } from "./capabilities.ts";
 import { integrationCatalog } from "./integration-catalog.ts";
 import { organizationIntegrations } from "./organization-integrations.ts";
@@ -59,6 +60,41 @@ export function registerManagementRoutes(app: FastifyInstance, auth: Auth) {
     reply.header("Cache-Control", "no-store");
     return view;
   });
+  const companyDataPath = "/api/management/projects/:projectId/company-data";
+  const projectParam = z.object({ projectId: z.uuid() }).strict();
+  const companyDataQuery = z.strictObject({ view: z.literal("edit").optional() });
+  app.get(
+    companyDataPath,
+    {
+      schema: {
+        description: "Owner-only company profile. Use view=edit to read unmasked values for editing.",
+      },
+    },
+    async (req) => {
+      const { projectId } = projectParam.parse(req.params);
+      const scope = await scopeFor(auth, req, projectId, PROJECT_OWN);
+      const { view } = companyDataQuery.parse(req.query);
+      return scopedRead(scope.workspaceId, scope.projectId, (tx) =>
+        readCompanyData(tx, scope, view === "edit"),
+      );
+    },
+  );
+  app.put(
+    companyDataPath,
+    {
+      bodyLimit: 32_768,
+      schema: {
+        description: "Owner-only company profile replacement with the expected version. Returns the masked overview.",
+      },
+    },
+    async (req) => {
+      const { projectId } = projectParam.parse(req.params);
+      const scope = await scopeFor(auth, req, projectId, PROJECT_OWN);
+      return scoped(scope.workspaceId, scope.projectId, (tx) =>
+        saveCompanyData(tx, scope, req.body),
+      );
+    },
+  );
   // Organization owners only (D-4): 404 for everyone else, system
   // administrators included, and for everyone while administration is off.
   app.get("/api/management/organizations/:workspaceId/integrations", async (req, reply) => {

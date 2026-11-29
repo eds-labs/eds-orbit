@@ -144,6 +144,7 @@ model Project {
   workDueAt        DateTime            @default(now()) @db.Timestamptz(3)
   workspace        Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   members          ProjectMember[]
+  companyData      ProjectCompanyData?
   homeLayouts      ProjectHomeLayout[]
   seoWebsites      SeoWebsite[]
   seoOAuthStates   SeoOAuthState[]
@@ -474,6 +475,17 @@ model Notification {
   severity       String    @default("info")
 
   @@index([workspaceId, projectId, userId, createdAt])
+}
+
+/// Owner-managed company profile. All contents are encrypted by the API.
+model ProjectCompanyData {
+  workspaceId      String  @db.Uuid
+  projectId        String  @db.Uuid
+  version          Int
+  encryptedProfile String?
+  project          Project @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Cascade)
+
+  @@id([workspaceId, projectId])
 }
 
 /// Private project start page preferences. Null widgets use the defaults.

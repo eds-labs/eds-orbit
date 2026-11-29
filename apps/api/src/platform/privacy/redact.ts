@@ -1,3 +1,5 @@
+import { normalizeIban } from "./iban.ts";
+
 // Redaction of text that leaves its source for another audience (ADR 0017:
 // coding briefs; ADR 0018 I-5: every stored issue report). Removes
 // credentials and keys, e-mail addresses, phone numbers, IBANs, card
@@ -46,16 +48,6 @@ const MASK: Record<RedactionKind, string> = {
   name: "[name removed]",
 };
 
-/** IBAN check digits (ISO 13616): the rearranged number mod 97 is 1. */
-function ibanValid(raw: string) {
-  const iban = raw.replace(/ /g, "");
-  if (iban.length < 15 || iban.length > 34) return false;
-  const digits = (iban.slice(4) + iban.slice(0, 4)).replace(/[A-Z]/g, (c) => String(c.charCodeAt(0) - 55));
-  let rest = 0;
-  for (const d of digits) rest = (rest * 10 + Number(d)) % 97;
-  return rest === 1;
-}
-
 /** Luhn check of a card number of 13 to 19 digits. */
 function luhnValid(digits: string) {
   if (digits.length < 13 || digits.length > 19) return false;
@@ -97,7 +89,7 @@ const DETECTORS: readonly Detector[] = [
   // trailing word that breaks the check digits is given back.
   ["iban", /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b/g, (m) => {
     for (let candidate = m; candidate.length >= 15; candidate = candidate.replace(/ ?[A-Z0-9]{1,4}$/, ""))
-      if (ibanValid(candidate)) return MASK.iban + m.slice(candidate.length);
+      if (normalizeIban(candidate)) return MASK.iban + m.slice(candidate.length);
     return keep;
   }],
   // Card numbers start with 2 to 6 (so millisecond timestamps stay) and

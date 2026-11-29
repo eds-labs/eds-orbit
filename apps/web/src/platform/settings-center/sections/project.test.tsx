@@ -45,7 +45,7 @@ const VIEWER = [
   "project.modules",
   "project.integrations",
 ] as const;
-const OWNER = [...VIEWER, "project.members", "project.ai", "project.data"] as const;
+const OWNER = [...VIEWER, "project.company-data", "project.members", "project.ai", "project.data"] as const;
 
 type Shown = ReturnType<SettingsSection["useSection"]>;
 
@@ -109,6 +109,7 @@ describe("project scope", () => {
     expect(keys([...OWNER])).toEqual([
       "overview/summary",
       "profile/profile",
+      "profile/company-data",
       "members/members",
       "modules/switches",
       "integrations/integrations",

@@ -1,5 +1,9 @@
 # Implementation status
 
+## Project company data (2026-11-29, local)
+
+The settings center provides an owner-only company profile per project. The local EDS-Labs acceptance uses synthetic company data. See [Project company data](PROJECT_COMPANY_DATA.md) for the session endpoints, encryption and migration recovery. Production deployment and migration have not been performed.
+
 ## SEO MCP read interface (2026-11-29, local)
 
 The SEO module exposes eleven standardized read reports plus the existing website
