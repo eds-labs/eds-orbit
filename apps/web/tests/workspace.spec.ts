@@ -1178,9 +1178,13 @@ test("editable local brief, private community groups, calendar blocks and owner 
   await page
     .getByRole("button", { name: "Import from Matomo", exact: true })
     .click();
-  await expect(page.getByRole("dialog")).toContainText(
-    "Configure a Matomo connector first",
+  const matomoImport = page.getByRole("dialog", { name: "Import from Matomo" });
+  await expect(matomoImport.getByRole("status")).toHaveText(
+    "Set up a Matomo connection for this project first.",
   );
+  await expect(
+    matomoImport.getByRole("button", { name: "Read and import report" }),
+  ).toHaveCount(0);
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, projectId, "knowledge");
