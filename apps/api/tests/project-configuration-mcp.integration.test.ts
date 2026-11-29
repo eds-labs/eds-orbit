@@ -135,10 +135,11 @@ describe.skipIf(!enabled)("Project configuration over MCP", () => {
   });
 
   it("changes only the proposed field, and only after the owner approves", async () => {
+    const original = (await profileOf(legacy))!;
     const proposal = await propose({ marketing: { audience: "Families with shared calendars" } }, 1);
     expect(proposal).toMatchObject({ status: "pending", requiresApproval: true, deduplicated: false });
     // Without approval nothing changed.
-    expect((await profileOf(legacy))!.version).toBe(1);
+    expect(await profileOf(legacy)).toEqual(original);
     expect((await read()).sections.marketing.values.audience).toBe("Product teams");
     await decide(legacy, proposal.actionRequestId);
     const after = await read();
@@ -151,9 +152,20 @@ describe.skipIf(!enabled)("Project configuration over MCP", () => {
       productName: "Synthetic Orbit",
     });
     const history = await scoped(legacy.owner.workspaceId, legacy.owner.projectId, (tx) =>
-      tx.projectMarketingProfileVersion.findMany({ where: { projectId: legacy.owner.projectId } }),
+      tx.projectMarketingProfileVersion.findMany({
+        where: { projectId: legacy.owner.projectId },
+        orderBy: { version: "asc" },
+        select: { version: true, data: true },
+      }),
     );
-    expect(history.map((h) => h.version)).toEqual([2]);
+    expect(history).toEqual([
+      { version: 1, data: original.data },
+      { version: 2, data: (await profileOf(legacy))!.data },
+    ]);
+    expect(history[1]!.data).toEqual({
+      ...marketingProfile.parse(original.data),
+      audience: "Families with shared calendars",
+    });
   });
 
   it("leaves a rejected proposal without effect", async () => {

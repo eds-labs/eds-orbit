@@ -336,10 +336,16 @@ describe.skipIf(!enabled)("Copywriter and visual in an assignment run", () => {
       xBriefs.map((b) => ({
         topic: b.topic,
         angle: b.angle,
-        cta: b.cta,
         notARepeatBecause: b.notARepeatBecause,
       })),
     );
+    // The strategy proposes an unapproved CTA. The model receives only
+    // the profile's approved CTA in the campaign contract.
+    expect(xBriefs.map((b) => b.cta)).toEqual(["Join the beta.", "Join the beta."]);
+    expect(contracts().map((c) => c.campaign.intendedPrimaryCta)).toEqual([
+      "Learn more.",
+      "Learn more.",
+    ]);
     expect(contracts().every((c) => Array.isArray(c.recentChannelPosts))).toBe(
       true,
     );
@@ -354,6 +360,7 @@ describe.skipIf(!enabled)("Copywriter and visual in an assignment run", () => {
         channels: [X],
         factKeys: ["beta.access"],
         plannedSlotAt: b.slotAt,
+        targetAction: "Learn more.",
         budgetRunKey: `assignment-run:${runId}`,
         agentTaskId: copy.id,
         mediaPlanned: false,

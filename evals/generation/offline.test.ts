@@ -1,6 +1,8 @@
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { APIError } from "openai";
 import { randomUUID } from "node:crypto";
+import * as policy from "../../apps/api/src/modules/policy.ts";
+import { DomainError } from "../../apps/api/src/shared.ts";
 import { authDb, closeDatabase } from "../../packages/db/src/index.ts";
 import {
   GenerationOutputError,
@@ -420,21 +422,20 @@ describe.skipIf(!enabled)(
     }, 180_000);
 
     it("returns a partial report on an unexpected error", async () => {
-      const cases = xCases.slice(0, 2);
+      const cases = xCases.slice(0, 3);
+      expect(cases).toHaveLength(3);
       const good = candidates.slice(0, 1);
-      const recorded = recordedGenerate(cases, good);
-      let calls = 0;
-      // The second output cites a fact that does not exist: the review gate
-      // throws NOT_FOUND instead of returning problems.
-      replay.generate = async (params) => {
-        const outcome = (await recorded(params)) as any;
-        if (++calls === 2)
-          outcome.output.claims[0] = {
-            ...outcome.output.claims[0],
-            factId: randomUUID(),
-          };
-        return outcome;
-      };
+      replay.generate = recordedGenerate(cases, good);
+      const checkClaims = policy.checkClaims;
+      // A missing content row is an unexpected review error. An unsupported
+      // fact is handled as a review problem, so it cannot trigger this path.
+      const review = vi
+        .spyOn(policy, "checkClaims")
+        .mockImplementationOnce(checkClaims)
+        .mockRejectedValueOnce(new DomainError("NOT_FOUND", 404));
+      onTestFinished(() => {
+        review.mockRestore();
+      });
       const since = new Date();
       const report = await runEval({
         cases,
@@ -445,6 +446,7 @@ describe.skipIf(!enabled)(
         datasetVersion: fixtures.datasetVersion,
       });
       expect(report.stoppedReason).toBe("UNEXPECTED:NOT_FOUND");
+      expect(review).toHaveBeenCalledTimes(2);
       expect(
         report.results.map((result) => [result.counted, result.errorCode]),
       ).toEqual([

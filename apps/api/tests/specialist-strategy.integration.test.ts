@@ -766,6 +766,8 @@ describe.skipIf(!enabled)("Strategy specialist", () => {
   });
 
   it("offers the most relevant facts within a size budget and checks against all usable keys", async () => {
+    const factBudget = 6000;
+    const fillerLength = 200;
     const [first, second] = await slots();
     await run(async (tx) => {
       const beta = (await list(tx, project.owner, "facts")).find(
@@ -780,7 +782,7 @@ describe.skipIf(!enabled)("Strategy specialist", () => {
         await create(tx, project.owner, "facts", {
           ...base,
           key: `filler.${String(i).padStart(2, "0")}`,
-          value: `Filler statement ${i} `.padEnd(200, "lorem ipsum "),
+          value: `Filler statement ${i} `.padEnd(fillerLength, "lorem ipsum "),
         });
       // Relevant to the topic frame, but its key sorts after every filler.
       await create(tx, project.owner, "facts", {
@@ -812,8 +814,12 @@ describe.skipIf(!enabled)("Strategy specialist", () => {
       (sum: number, f: any) => sum + f.key.length + f.value.length,
       0,
     );
-    expect(size).toBeGreaterThanOrEqual(6000);
-    expect(size).toBeLessThan(6000 + 300);
+    expect(size).toBeLessThanOrEqual(factBudget);
+    // Facts are whole entries. A full-length filler would exceed the
+    // remaining budget once all entries that fit have been selected.
+    expect(size + "filler.39".length + fillerLength).toBeGreaterThan(
+      factBudget,
+    );
     expect(await task("strategy")).toMatchObject({
       status: "done",
       output: {
