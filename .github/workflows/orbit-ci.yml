@@ -6,8 +6,21 @@ concurrency:
   cancel-in-progress: true
 jobs:
   isolated-acceptance:
+    name: Orbit acceptance (${{ matrix.check }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - check: tests 1 of 3
+            shard: 1/3
+          - check: tests 2 of 3
+            shard: 2/3
+          - check: tests 3 of 3
+            shard: 3/3
+          - check: browser and build
+            shard: ''
     env:
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
@@ -17,18 +30,30 @@ jobs:
       - run: corepack enable && corepack prepare pnpm@11.19.0 --activate
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:generate
-      - run: pnpm test:coolify-compose
+      - if: matrix.shard == ''
+        run: pnpm test:coolify-compose
       - run: pnpm local:setup
       # Load the isolated local config before module evaluation, not after imports.
       - run: |
           ORBIT_CONFIG_FILE=.runtime/local.env node --env-file=.runtime/local.env --import tsx scripts/openapi.ts
           pnpm exec openapi-typescript packages/schemas/openapi.json -o packages/api-client/src/generated.ts
-      - run: pnpm lint && pnpm typecheck && pnpm test && pnpm build
-      - run: pnpm test:migration-profile
-      - run: python3 scripts/check-secrets.py && node scripts/dependency-inventory.mjs
-      - run: pnpm audit --audit-level high
-      - run: pnpm exec playwright install --with-deps chromium
+      - name: Unit and integration tests
+        if: matrix.shard != ''
+        env:
+          VITEST_SHARD: ${{ matrix.shard }}
+        run: pnpm test --shard="$VITEST_SHARD"
+      - if: matrix.shard == ''
+        run: pnpm lint && pnpm typecheck && pnpm build
+      - if: matrix.shard == ''
+        run: pnpm test:migration-profile
+      - if: matrix.shard == ''
+        run: python3 scripts/check-secrets.py && node scripts/dependency-inventory.mjs
+      - if: matrix.shard == ''
+        run: pnpm audit --audit-level high
+      - if: matrix.shard == ''
+        run: pnpm exec playwright install --with-deps chromium
       - name: Browser acceptance
+        if: matrix.shard == ''
         # Invitations need the administration feature, as in production.
         env:
           ORBIT_ADMINISTRATION: 'true'
@@ -40,7 +65,7 @@ jobs:
           for i in $(seq 1 60); do curl --fail --silent http://localhost:4310/ > /dev/null && break; sleep 1; done
           pnpm test:e2e
       - name: Preserve non-secret acceptance artifacts
-        if: always()
+        if: ${{ always() && matrix.shard == '' }}
         uses: actions/upload-artifact@v6
         with:
           name: orbit-acceptance

@@ -112,6 +112,7 @@ describe("module contributions", () => {
         "issues_github",
         "issues_intake",
         "knowledge_analysis",
+        "knowledge_github_refresh",
         "knowledge_site_sync",
         "postiz_draft",
         "publishing",
@@ -149,7 +150,7 @@ describe("module contributions", () => {
     expect(registeredSchedulers()).toHaveLength(3);
   });
 
-  it("leaves the same kinds out of the project export as before (WP1.8)", () => {
+  it("keeps internal and operational entity kinds out of project exports", () => {
     expect([...unexportedKinds()].sort()).toEqual([
       "agent_failure_notices",
       // The personal space's own records (ADR 0022): settings, run steps, context.
@@ -173,6 +174,9 @@ describe("module contributions", () => {
       "knowledge_github_oauth",
       "knowledge_index_refresh_runs",
       "knowledge_index_refresh_settings",
+      // Operational settings and issue tracking are not part of the export.
+      "knowledge_issues",
+      "knowledge_operations_settings",
       "knowledge_previews",
       "knowledge_profiles",
       "knowledge_proposals",
@@ -292,7 +296,7 @@ describe("module contributions", () => {
     expect(workerStartHooks()).toEqual([registerAgentSpecialists]);
   });
 
-  it("dispatches exactly the actions of the former server.ts if-chain (WP2.1f)", () => {
+  it("dispatches exactly the supported project actions with declared permissions", () => {
     expect(registeredActionNames().sort()).toEqual([
       "activate-index",
       "adapt-content",
@@ -340,10 +344,12 @@ describe("module contributions", () => {
       "knowledge-file-read",
       "knowledge-github-configure",
       "knowledge-github-connect",
+      "knowledge-github-refresh-settings",
       "knowledge-import-commit",
       "knowledge-import-preview",
       "knowledge-import-retry",
       "knowledge-index-automation",
+      "knowledge-operations-settings",
       "knowledge-profile-save",
       "knowledge-proposal-decide",
       "knowledge-proposal-edit",
