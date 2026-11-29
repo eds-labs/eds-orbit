@@ -79,16 +79,41 @@ retention obligation.
 
 ## 9. Verification
 
-Executed with Node 24.18.0, worktree-local PostgreSQL and queue namespaces, and
-synthetic provider inputs. The known prior seven failure scenarios were rerun
-on the clean current base. Their five test files passed all 77 tests in this
-run. They are not assumed to be failures on the current branch.
+Executed with Node 24.18.0, worktree-local PostgreSQL and Redis namespaces,
+and synthetic provider inputs. The pinned pnpm 11.19.0 ran lint, TypeScript,
+production build, framework validation and the secret pattern scan. The Compose
+schema and approval guards also passed. No production account was used.
 
-Chromium passed 11 SEO scenarios using controlled web fixtures. The nine SEO
-views were exercised at 320, 390, 760, 761, 1440 and 2560 pixels. The shell
-navigation suites passed 27 tests. The build, TypeScript, source/import
-boundaries, secret scan and Compose schema gate passed in local verification.
-The full regression outcome is recorded below when available.
+- Chromium passed 11 SEO scenarios using controlled web fixtures. The nine SEO
+  views were exercised at 320, 390, 760, 761, 1440 and 2560 pixels. The shell
+  navigation suites passed 27 tests.
+- The complete Vitest regression ran in four isolated shards on `8715cc8e`.
+  Across 727 test files it reported 8,327 passing, five failing and seven
+  skipped tests. All files were exercised across the shards without a shared
+  test database.
+- Two strict registry expectations needed the added SEO queue and disabled-module
+  retention hook. The gateway's strict resource metadata expectation needed the
+  new explicit SEO write scope. These expectations retain the prior entries.
+- The global lease regression detected an eight-minute SEO lease outside the
+  platform's six-minute limit. SEO now uses a six-minute lease with a five-minute
+  attempt deadline and resumable synchronization. The platform's reservation
+  threshold and its test were preserved.
+- The later scheduler tests also caught active-job deduplication across weekly
+  and monthly reports. The report cadence is now part of active deduplication.
+  A separate gateway rerun replaced the Matomo redaction fixture's short
+  numeric marker, which had collided with a random UUID in one focused run.
+  The redaction assertions remain in effect.
+- The remaining failing assertion concerned the existing `ProjectCompanyData`
+  table missing from the module ownership registry. It reproduced on unchanged
+  `daa0ae15`. The five base suites containing the seven previously documented
+  failures passed all 77 tests in this run. The baseline verification used
+  those focused suites and the specific ownership test.
+- The affected SEO/Matomo, MCP, worker, access and RLS selection passed 190
+  tests across 19 files before the final platform lease follow-up. The final
+  five-file regression follow-up passed all 82 cases, including the queue,
+  reservation rule, protected-resource metadata and scheduling tests. The
+  separate SEO OAuth gateway rerun passed all 14 cases. These focused totals
+  overlap. A second full suite on the final revision was outside this run.
 
 ## 10. Known coverage limits
 
@@ -112,7 +137,11 @@ The full regression outcome is recorded below when available.
 
 Before separately approved production deployment, check the backup and
 restore path and approve the exact schema hash through the existing deployment
-guard. The migration is additive. A code rollback to the previous application
+guard. The local candidate database-input hash from
+`sh scripts/check-pve-schema.sh --print-hash` is
+`7de44511f8da51d0e114b7795d78d44961818fb9d17ca1ad6ce11275e1be3517`.
+Recompute it for the exact revision authorized for deployment. The migration is
+additive. A code rollback to the previous application
 stops new V2 usage and retains tables. Disable the relevant scheduling and
 crawl controls before rollback. Keep the new tables and scoped grants until
 a reviewed forward cleanup decides how to handle retained data and backups.

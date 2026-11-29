@@ -31,8 +31,9 @@ const fixture = vi.hoisted(() => ({
   total: 1,
 }));
 const provider = "google-search-console";
-const propertyId = "sc-domain:seo-import.example.invalid";
-const baseUrl = "https://seo-import.example.invalid/";
+const hostname = "seo-import-" + randomUUID() + ".example.invalid";
+const propertyId = "sc-domain:" + hostname;
+const baseUrl = "https://" + hostname + "/";
 vi.mock("./providers.ts", async (original) => {
   const real = await original<typeof import("./providers.ts")>();
   return {
@@ -374,14 +375,15 @@ describe.skipIf(!process.env.TEST_DATABASE_URL || !process.env.REDIS_URL)(
     });
 
     it("enforces a shared Redis cost budget per property", async () => {
+      const quotaProvider = "fixture-" + randomUUID();
       const property = "sc-domain:quota-" + randomUUID() + ".example.invalid";
-      await takeSeoProviderQuota(provider, property, 44);
+      await takeSeoProviderQuota(quotaProvider, property, 44);
       await expect(
-        takeSeoProviderQuota(provider, property, 2),
+        takeSeoProviderQuota(quotaProvider, property, 2),
       ).rejects.toMatchObject({ code: "SEO_PROVIDER_RATE_LIMITED" });
-      await takeSeoProviderQuota(provider, property, 1);
+      await takeSeoProviderQuota(quotaProvider, property, 1);
       await expect(
-        takeSeoProviderQuota(provider, property),
+        takeSeoProviderQuota(quotaProvider, property),
       ).rejects.toMatchObject({ code: "SEO_PROVIDER_RATE_LIMITED" });
     });
 

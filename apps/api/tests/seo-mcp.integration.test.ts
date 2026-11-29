@@ -652,6 +652,7 @@ describe.skipIf(!enabled)(
     });
 
     it("removes both optional Matomo periods if Marketing access is revoked between them", async () => {
+      const privateSessionCount = 7_777_888_999_077;
       await project.run(async (tx) => {
         await tx.projectModule.upsert({
           where: {
@@ -690,7 +691,7 @@ describe.skipIf(!enabled)(
                 periodStart: date + "T00:00:00Z",
                 periodEnd: new Date(Date.parse(date) + 86400000).toISOString(),
                 campaign: "site:all",
-                sessions: 777,
+                sessions: privateSessionCount,
                 pageviews: 888,
                 conversions: 0,
                 complete: true,
@@ -742,7 +743,7 @@ describe.skipIf(!enabled)(
         expect(result.data.matomo?.available).toBe(false);
         expect(result.data.matomoComparison?.available).toBe(false);
         expect(result.data.matomo?.metrics.sessions).toBeNull();
-        expect(JSON.stringify(result)).not.toContain("777");
+        expect(JSON.stringify(result)).not.toContain(String(privateSessionCount));
         expect(JSON.stringify(result)).not.toContain(
           "authorizationFingerprint",
         );

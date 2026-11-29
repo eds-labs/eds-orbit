@@ -80,7 +80,7 @@ async function blockSeoJob(tx: DbTx, scope: Scope, id: string, error: string) {
 export const seoJob: JobDef = {
   queueClass: SEO_INTELLIGENCE,
   concurrency: 2,
-  leaseMs: 8 * 60_000,
+  leaseMs: 6 * 60_000,
   retryJitter: 0.4,
   onBlockedByPause: (tx, job, scope) =>
     blockSeoJob(tx, scope, job.resourceId, "PROJECT_PAUSED"),
@@ -101,6 +101,7 @@ export const seoJob: JobDef = {
   },
   async handler({ scope: worker, job }) {
     const id = z.uuid().parse(job.resourceId);
+    const attemptDeadline = performance.now() + 5 * 60_000;
     const txFor = <T>(fn: (tx: DbTx) => Promise<T>) =>
       scoped(worker.workspaceId, worker.projectId, fn);
     const row = await txFor(async (tx) => {
@@ -147,6 +148,8 @@ export const seoJob: JobDef = {
     const persist = async <T>(
       fn: (tx: DbTx, settings: SeoSettings, actor: Scope) => Promise<T>,
     ) => {
+      if (performance.now() >= attemptDeadline)
+        throw new DomainError("SEO_ATTEMPT_TIMEOUT", 503);
       const actor = await currentSeoActor(actorSeed);
       return txFor(async (tx) => {
         const active = await tx.seoIntelligenceRun.findFirst({
