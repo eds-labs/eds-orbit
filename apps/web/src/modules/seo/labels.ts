@@ -28,6 +28,13 @@ const en = {
   rateLimited: "The provider is limiting requests. Try again later.",
   duplicate: "This website or property is already linked.",
   siteLimit: "This project has reached its website limit.",
+  keywordRetentionInvalid:
+    "Search query retention must fit within the aggregate retention period.",
+  matomoMappingInvalid:
+    "Select a Matomo site that is available through a connection for this project.",
+  cmsMappingInvalid:
+    "Select a published-content site for this website’s domain.",
+  crawlDisabled: "Authorize crawling for this website in SEO settings.",
   missing: "This website, connection or property is no longer available.",
   connect: "Connect account",
   reconnect: "Reconnect",
@@ -122,6 +129,12 @@ const de: typeof en = {
     "Der Anbieter begrenzt gerade die Anfragen. Versuche es später erneut.",
   duplicate: "Diese Website oder Property ist bereits verknüpft.",
   siteLimit: "Dieses Projekt hat sein Website-Limit erreicht.",
+  keywordRetentionInvalid:
+    "Die Aufbewahrung von Suchanfragen darf die Aufbewahrung aggregierter Daten nicht überschreiten.",
+  matomoMappingInvalid:
+    "Wähle eine Matomo-Site aus einer verfügbaren Verbindung dieses Projekts.",
+  cmsMappingInvalid: "Wähle eine CMS-Site für die Domain dieser Website.",
+  crawlDisabled: "Erlaube Crawls für diese Website in den SEO-Einstellungen.",
   missing: "Diese Website, Verbindung oder Property ist nicht mehr verfügbar.",
   connect: "Konto verbinden",
   reconnect: "Erneut verbinden",
@@ -216,7 +229,16 @@ export function seoError(error: unknown, t: ReturnType<typeof seoText>) {
     case "SEO_PROPERTY_INACCESSIBLE":
       return t.providerDenied;
     case "SEO_PROVIDER_RATE_LIMITED":
+    case "SEO_GOOGLE_RATE_LIMITED":
       return t.rateLimited;
+    case "SEO_KEYWORD_RETENTION_EXCEEDS_AGGREGATE_RETENTION":
+      return t.keywordRetentionInvalid;
+    case "SEO_MATOMO_SITE_NOT_AVAILABLE":
+      return t.matomoMappingInvalid;
+    case "SEO_CMS_SITE_NOT_AVAILABLE":
+      return t.cmsMappingInvalid;
+    case "SEO_CRAWL_APPROVAL_REQUIRED":
+      return t.crawlDisabled;
     case "SEO_WEBSITE_EXISTS":
       return t.duplicate;
     case "SEO_WEBSITE_URL_INVALID":

@@ -41,3 +41,57 @@ The first provider ID is `google-search-console`. The provider contract and regi
 ## Verification and rollout
 
 See the [repository analysis and migration plan](plans/SEO_CORE.md), [MCP guide](MCP_2_0.md), [Google Search Console API authorization](https://developers.google.com/webmaster-tools/v1/how-tos/authorizing), and the [Search Analytics reference](https://developers.google.com/webmaster-tools/v1/searchanalytics/query). Local tests use synthetic accounts, properties and provider HTTP responses. A live Google acceptance is a separate verification using an authorized account and OAuth app.
+
+## SEO Intelligence
+
+A project owner configures intelligence per registered website. Existing Search
+Console OAuth and live reports retain the read-only Google scope. A different
+property or connection creates a new binding revision. Previous aggregates and
+saved analysis remain associated with the earlier revision until expiry.
+
+- **Synchronization.** The first run requests 90 Pacific calendar days by default,
+  within the configured retention. An owner can request up to 488 days, subject
+  to provider availability. The recurring run refreshes seven days. Windows
+  are queried using finalized GSC data. Snapshots are bounded to top pages,
+  optional top queries, submitted sitemaps and up to three inspected page URLs
+  per sync. The run shows its checkpoint, retry state and cancellation.
+- **Coverage.** `queriedAt` is report time, `fetchedAt` is the upstream fetch time
+  of the returned data, and `lastSyncedAt` identifies the latest completed sync
+  marker. The requested range and observed coverage are separate. A missing day
+  remains unknown. For stored daily reports, `dataThrough` only advances through
+  returned days contiguous from the requested start. GSC can omit provider data
+  even from finalized responses.
+- **Privacy.** Aggregate retention defaults to 180 days. Search query persistence
+  defaults to zero days. Turning it off purges query snapshots, report keywords
+  and query-derived recommendations. Regular retention also covers archived
+  websites and old bindings, and hard website/project removal cascades to the
+  site-owned data. Search queries and provider credentials stay out of audit
+  event metadata. The rule engine makes no model calls.
+- **Matomo.** Choose the exact existing Matomo connector and site ID in SEO settings.
+  Enable organic imports on that connector's Marketing schedule. The configured
+  site uses the existing importer and `referrerType==search` segment. Visits, bounce
+  rate, duration, pageviews and goals respect per-stream coverage and denominators.
+  Daily unique visitors do not provide a deduplicated multi-day visitor total.
+  Entry-page results cover the imported rows. GSC clicks and Matomo visits retain
+  separate sources, calendars and attribution. [Matomo segment reference](https://developer.matomo.org/api-reference/reporting-api-segmentation)
+- **Audits.** Enable crawling explicitly on a website whose URL is covered by the
+  assigned and currently accessible Google property. Start the job from SEO.
+  It observes robots rules and enforces bounded same-site requests, pinned public
+  DNS, size/depth/time limits and inert parsers. It uses the registered URL and
+  eligible sitemap, inspection, Search Console and CMS URLs as seeds. Each
+  finding identifies crawl evidence and the URL. Google indexing and CMS metadata
+  remain separate sources in recommendations. Audit runs are on demand.
+- **CMS and Work.** Assign a CMS site in SEO settings, or use an unambiguous
+  accessible site on the same origin. Only published revisions qualify for content
+  performance. A same-URL revision comparison uses equal observed windows and
+  cannot establish causality. Task proposals and CMS draft proposals use Orbit
+  approvals, Work links and CMS versions. Each optional module keeps its own
+  roles and activation requirements.
+- **Automation and reports.** Owners can enable daily synchronization, periodic
+  rule analysis, weekly and monthly saved reports, and notifications about new
+  ranking losses and critical technical findings. Reporting uses the existing
+  Scheduler and notification preferences. Automated periods use calendar weeks
+  and months in the Pacific reporting calendar. Optional agent interpretation
+  remains subject to Orbit's budget and approval policy.
+
+See [SEO MCP](SEO_MCP.md) for contracts and [implementation evidence](evidence/SEO_INTELLIGENCE_IMPLEMENTATION.md) for verification.

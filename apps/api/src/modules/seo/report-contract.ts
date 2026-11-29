@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { seoRecommendationStatus } from "./intelligence-contract.ts";
 import { seoDimension, seoProviderId } from "./contract.ts";
 
 export const seoReportKinds = [
@@ -60,6 +61,11 @@ export const seoReportInput = z
     limit: z.int().min(1).max(100).default(100),
     cursor: z.string().min(1).max(2048).optional(),
     includeMatomo: z.boolean().default(false),
+    source: z.enum(["live", "persisted", "auto"]).optional(),
+    recommendationStatus: seoRecommendationStatus.optional(),
+    priority: z.enum(["critical", "high", "medium", "low"]).optional(),
+    category: z.string().min(1).max(60).optional(),
+    severity: z.enum(["error", "warning", "info"]).optional(),
   })
   .superRefine((input, ctx) => {
     const issue = (message: string) =>
@@ -154,6 +160,8 @@ const matomoMetrics = z.strictObject({
   bounceRate: nullableNumber,
   conversions: nullableNumber,
   sessions: nullableNumber,
+  organicVisits: nullableNumber.optional(),
+  organicConversionRate: nullableNumber.optional(),
 });
 export const seoMatomoSummary = z.strictObject({
   source: z.literal("matomo"),
@@ -210,10 +218,15 @@ export const seoReportOutput = z.strictObject({
     dataThrough: z.string().nullable(),
     lastSyncedAt: z.string().nullable(),
     cached: z.boolean(),
+    source: z.enum(["live", "persisted", "cache"]).optional(),
+    stale: z.boolean().optional(),
   }),
   completeness: z.strictObject({
     state: z.enum(["partial", "unavailable", "not_applicable"]),
     reasons: z.array(z.string()),
+    coveredPeriod: seoPeriod.nullable().optional(),
+    missingDays: z.array(z.iso.date()).optional(),
+    comparisonMissingDays: z.array(z.iso.date()).optional(),
   }),
   warnings: z.array(z.string()),
   status: z.enum(["ok", "partial", "unavailable"]),
@@ -278,7 +291,17 @@ export const seoReportOutput = z.strictObject({
       .optional(),
     matomo: seoMatomoSummary.optional(),
     matomoComparison: seoMatomoSummary.optional(),
-    records: z.array(z.never()).optional(),
+    matomoLandingPageMatches: z
+      .array(
+        z.strictObject({
+          page: z.string(),
+          googleClicks: nullableNumber,
+          matomoVisits: nullableNumber,
+        }),
+      )
+      .optional(),
+    records: z.array(z.record(z.string(), z.unknown())).optional(),
+    lastAnalysisAt: z.string().nullable().optional(),
   }),
 });
 export type SeoReportOutput = z.infer<typeof seoReportOutput>;

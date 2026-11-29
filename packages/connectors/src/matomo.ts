@@ -5,6 +5,7 @@ export const matomoGoogleSearchReport =
 export const matomoImportMethods = [
   "VisitsSummary.get",
   "Actions.getPageUrls",
+  "Actions.getEntryPageUrls",
   "Actions.get",
   "Referrers.getCampaigns",
   "Goals.get",
@@ -21,6 +22,7 @@ export type MatomoReportInput = {
   date: string;
   siteTimezone: string;
   goalId?: number;
+  segment?: "organic_search";
 };
 export function createMatomoClient(
   options: HttpOptions & { allowedSiteIds: number[] },
@@ -76,7 +78,25 @@ export function createMatomoClient(
         format_metrics: "0",
       });
       if (input.goalId !== undefined) body.set("idGoal", String(input.goalId));
-      if (input.method === "Actions.getPageUrls") body.set("flat", "1");
+      if (input.segment !== undefined) {
+        if (
+          input.segment !== "organic_search" ||
+          ![
+            "VisitsSummary.get",
+            "Actions.get",
+            "Actions.getEntryPageUrls",
+            "Goals.get",
+          ].includes(input.method)
+        )
+          throw new ConnectorError("SEGMENT_NOT_ALLOWED");
+        body.set("segment", "referrerType==search");
+      }
+      if (
+        ["Actions.getPageUrls", "Actions.getEntryPageUrls"].includes(
+          input.method,
+        )
+      )
+        body.set("flat", "1");
       if (input.method === matomoGoogleSearchReport)
         body.set("showColumns", "nb_clicks,nb_impressions");
       const result = await call("index.php", {
@@ -103,6 +123,7 @@ export function createMatomoClient(
         period: input.period,
         date: input.date,
         siteTimezone: input.siteTimezone,
+        ...(input.segment ? { segment: input.segment } : {}),
         fetchedAt: new Date().toISOString(),
         data: result,
         complete: false,

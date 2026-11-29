@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { McpRateLimiter, type RateRule } from "../../platform/mcp/limits.ts";
 import type {
   SeoPreparedRead,
@@ -157,7 +157,7 @@ export async function bindSeoProperty(
     await tx.seoWebsiteProperty.upsert({
       where: { workspaceId_projectId_websiteId_provider: key },
       create: { ...key, connectionId, propertyId },
-      update: { connectionId, propertyId },
+      update: { connectionId, propertyId, bindingId: randomUUID() },
     });
     await audit(tx, current, "seo.property_bound", websiteId, {
       provider: providerId,
@@ -232,6 +232,27 @@ const REPORT_CACHE_MS = 5 * 60_000;
 const REPORT_CACHE_ENTRIES = 128;
 const reportLimiter = new McpRateLimiter();
 
+async function requireBoundProperty(
+  tx: DbTx,
+  scope: Scope,
+  websiteId: string,
+  provider: string,
+) {
+  await requireWebsite(tx, scope, websiteId);
+  const binding = await tx.seoWebsiteProperty.findUnique({
+    where: {
+      workspaceId_projectId_websiteId_provider: {
+        ...project(scope),
+        websiteId,
+        provider,
+      },
+    },
+    select: { connectionId: true, propertyId: true, bindingId: true },
+  });
+  if (!binding) throw new DomainError("SEO_PROPERTY_NOT_LINKED", 404);
+  return binding;
+}
+
 async function readBoundReport<T>(
   scope: Scope,
   websiteId: string,
@@ -250,11 +271,12 @@ async function readBoundReport<T>(
   async function prepare(actor: Scope) {
     return scoped(actor.workspaceId, actor.projectId, async (tx) => {
       await requireSeoAccess(tx, actor, SEO_READ);
-      const website = await requireWebsite(tx, actor, websiteId);
-      const binding = website.properties.find(
-        (property) => property.provider === providerId,
+      const binding = await requireBoundProperty(
+        tx,
+        actor,
+        websiteId,
+        providerId,
       );
-      if (!binding) throw new DomainError("SEO_PROPERTY_NOT_LINKED", 404);
       const read = await prepareRead(provider, tx, actor, binding);
       return { binding, read };
     });
@@ -300,6 +322,7 @@ async function readBoundReport<T>(
   const fetchedAt = hit?.fetchedAt ?? new Date().toISOString();
   const after = await prepare(await requireCurrentActor(scope));
   if (
+    after.binding.bindingId !== before.binding.bindingId ||
     after.binding.connectionId !== before.binding.connectionId ||
     after.binding.propertyId !== before.binding.propertyId ||
     after.read.cacheKey !== before.read.cacheKey
@@ -351,6 +374,7 @@ export async function readSeoPerformance(
   scope: Scope,
   websiteId: string,
   input: SeoReportPerformanceInput,
+  cacheEnabled = true,
 ) {
   const { provider = "google-search-console", dimension, ...query } = input;
   const report = await readBoundReport(
@@ -366,6 +390,7 @@ export async function readSeoPerformance(
         externalId: binding.propertyId,
         ...(dimension ? { dimension } : {}),
       }),
+    cacheEnabled,
   );
   return {
     ...report,
@@ -426,7 +451,7 @@ function reportAuthorizationFingerprint(
   scope: Scope,
   websiteId: string,
   provider: string,
-  binding: { connectionId: string; propertyId: string },
+  binding: { connectionId: string; propertyId: string; bindingId: string },
   credentialIdentity: string | undefined,
 ) {
   return createHash("sha256")
@@ -438,6 +463,7 @@ function reportAuthorizationFingerprint(
         provider,
         binding.connectionId,
         binding.propertyId,
+        binding.bindingId,
         credentialIdentity,
       ]),
     )
@@ -455,11 +481,12 @@ export async function assertSeoReportAccess(
   const provider = requireSeoProvider(providerId);
   await scoped(current.workspaceId, current.projectId, async (tx) => {
     await requireSeoAccess(tx, current, SEO_READ);
-    const website = await requireWebsite(tx, current, websiteId);
-    const binding = website.properties.find(
-      (property) => property.provider === providerId,
+    const binding = await requireBoundProperty(
+      tx,
+      current,
+      websiteId,
+      providerId,
     );
-    if (!binding) throw new DomainError("SEO_PROPERTY_NOT_LINKED", 404);
     const prepared = await provider.preparePerformance(tx, current, {
       connectionId: binding.connectionId,
       externalId: binding.propertyId,

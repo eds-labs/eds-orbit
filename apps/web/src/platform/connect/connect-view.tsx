@@ -68,6 +68,7 @@ const SCOPE_TEXT: Record<string, Parameters<Text>[0]> = {
   "orbit:social": "connectScopeSocial",
   "orbit:cms": "connectScopeCms",
   "orbit:seo.read": "connectScopeSeoRead",
+  "orbit:seo.write": "connectScopeSeoWrite",
 };
 const scopeText = (t: Text, scope: string) =>
   t(SCOPE_TEXT[scope] ?? "connectScopeOther");

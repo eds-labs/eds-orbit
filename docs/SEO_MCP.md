@@ -37,15 +37,13 @@ access/refresh tokens, OAuth client secrets or encrypted connection records.
 | `seo_devices` | Device breakdown |
 | `seo_indexing` | Google index information for one explicitly supplied URL |
 | `seo_sitemaps` | Submitted sitemap status, without submitting or changing a sitemap |
-| `seo_audit` | Availability of saved technical audits |
-| `seo_recommendations` | Availability of saved optimization recommendations |
+| `seo_audit` | Saved technical audit findings and last run time |
+| `seo_recommendations` | Saved optimization recommendations and evidence |
 | `seo_integrations_get` | Safe status of configured SEO sources |
 | `seo_websites_list` | Existing discovery tool, retained for compatibility |
 
-No saved technical-audit or recommendation repository exists in the current SEO
-module. The corresponding tools return a structured unavailable result, rather than
-inventing a technical audit or implying there are no issues. Keyword signals are
-analytical observations from the returned rows, not saved recommendations.
+Keyword signals from the live reports describe the returned rows. Saved
+recommendations have separate provenance, rule versions and workflow state.
 
 ## Parameters and response contract
 
@@ -73,7 +71,7 @@ Search reports retrieve at most 1,000 grouped rows per period and expose bounded
 pages from that window. Cursors bind the query, project and dataset. Changed provider
 data invalidates a cursor; restart without it. A response may contain fewer rows than
 `limit` to fit the MCP output budget. Sitemap pagination sorts by path. Search filters
-and periods do not apply to current integration status, saved-record availability,
+and periods do not apply to current integration status, saved-record filters,
 sitemaps or the latest URL inspection; warnings identify this difference.
 
 Each report uses `schemaVersion: 1`, `projectId`, `report`, `provider`, `websiteId`,
@@ -164,20 +162,68 @@ retain coverage and freshness. Site dates retain Matomo's own reporting timezone
 returned per period, with an explicit truncation warning. Search filters are not
 applied to these imported all-traffic aggregates.
 
-Current imports do not establish organic visitors, visit duration, bounce rate or
-entry-page metrics. These are null with explicit warnings. Imported all-traffic
-sessions are not organic visitors and are never added to Search Console clicks.
-Project Matomo sites are not asserted to correspond to the selected GSC property.
+Legacy unmapped imports retain their all-traffic meaning. An explicitly mapped
+site can provide organic segment visits, single-day unique visitors, duration,
+bounce rate, landing pages and conversions when its configured imports cover
+the requested data. Google clicks and Matomo visits remain separate. See
+[SEO Intelligence setup](SEO.md#seo-intelligence).
 
-## FamilyPlan acceptance boundary
+## External FamilyPlan acceptance on 2026-11-29
 
-Local tests use a synthetic FamilyPlan project, fake provider responses, real local
-OAuth/JSON-RPC routing and an isolated database. They prove the server contracts and
-access controls, not a live Google account or real external ChatGPT/Claude session.
+Mario reported running all twelve original tools through an actual ChatGPT
+connection to production. The project was FamilyPlan, the public site was
+`https://familyplan.cloud/` and the Google property was
+`sc-domain:familyplan.cloud`. Ten tools returned authorized data or status:
+`seo_websites_list`, `seo_integrations_get`, `seo_overview`,
+`seo_search_performance`, `seo_keywords`, `seo_pages`, `seo_countries`,
+`seo_devices`, `seo_indexing` and `seo_sitemaps`. The acceptance also covered
+pagination, comparison, combined country/device filtering, the cache,
+module-disable refusal and live Google results.
 
-A read-only live preflight on 2026-11-29 confirmed that the existing ChatGPT connector
-can list FamilyPlan with SEO enabled. Its loaded tool catalog did not expose the new
-SEO tools. Following an authorized deployment, separately verify overview, real
-GSC totals, keywords/pages, comparison, country/device, sitemap, one URL inspection,
-Matomo, paging and reconnect failures through the refreshed connector. Never record
-tokens or private search terms in acceptance documentation.
+`seo_audit` and `seo_recommendations` returned
+`SEO_SAVED_AUDITS_UNAVAILABLE` and `SEO_SAVED_RECOMMENDATIONS_UNAVAILABLE`.
+`dataThrough` and `lastSyncedAt` were null. Matomo covered 19 of 28 days and
+had no website-to-property mapping or separate organic visitor, bounce,
+duration or landing-page data. This is the reported acceptance of the prior
+deployed revision. No search terms, credentials or tokens are recorded.
+
+## SEO Intelligence MCP V2
+
+The twelve original tool names and report envelope are preserved. Google
+reports continue to use 90-day request windows. Set `source: persisted`
+on unfiltered web date-grain performance to read saved daily rows, or
+`source: auto` to try live first. An outage fallback is marked stale and
+still needs a currently verifiable provider property grant. Range coverage
+and missing days are reported separately. `freshness.source` identifies
+live, cache or persisted data.
+
+`seo_audit` reads findings from the latest completed run and accepts
+`severity`, `limit` and `cursor`. `seo_recommendations` accepts
+`recommendationStatus`, `priority`, `category`, `limit` and `cursor`.
+Both return saved records and a last analysis time. A configured website
+without saved records returns the empty state. Reads do not enqueue work.
+
+| Added read | Purpose |
+| --- | --- |
+| `seo_sync_status` | Binding, latest synchronization state and checkpoint |
+| `seo_audit_runs_list`, `seo_audit_get` | Saved runs and paged findings |
+| `seo_recommendation_get` | One recommendation, evidence and task association |
+| `seo_reports_list`, `seo_report_get` | Stored report history and report details |
+| `seo_content_performance` | Published CMS revision, observed performance and indexing, requiring `orbit:cms` |
+
+The added reads return a bounded `result` object. The seven added proposals
+are `seo_sync_request`, `seo_audit_request`, `seo_recommendations_refresh`,
+`seo_recommendation_update`, `seo_report_generate`, `seo_task_propose` and
+`seo_content_propose`. External proposals require `orbit:propose`,
+`orbit:seo.read`, explicit `orbit:seo.write`, the MCP proposal and task
+feature switches, and an approvable current owner scope. CMS and Work proposals
+also require their specific content scopes. Existing grants retain their
+original scope. The gateway creates an ActionRequest with the exact validated
+arguments and binding context. The worker rechecks current rights before
+execution and writing results. Google write scopes and sitemap mutations are
+outside this version.
+
+After a separately approved rollout, refresh the ChatGPT tool catalog for
+FamilyPlan and verify the live baseline again. Then authorize and exercise
+the new sync, audit, recommendation and report flow, including scope step-up,
+paging, revoked property access and the mapped Matomo data coverage.

@@ -2,6 +2,7 @@ import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { registeredAnalyticsSummary } from "../modules/contributions.ts";
 
+export type AnalyticsBinding = { connectionId: string; siteId: number };
 export type AnalyticsPeriod = { startDate: string; endDate: string };
 export type AnalyticsSummary = {
   source: "matomo";
@@ -13,6 +14,8 @@ export type AnalyticsSummary = {
     averageVisitDuration: number | null;
     bounceRate: number | null;
     conversions: number | null;
+    organicVisits?: number | null;
+    organicConversionRate?: number | null;
   };
   groups: Array<{
     siteId: number | null;
@@ -34,19 +37,25 @@ export type AnalyticsSummaryReader = (
   tx: DbTx,
   scope: Scope,
   period: AnalyticsPeriod,
+  binding?: AnalyticsBinding,
 ) => Promise<AnalyticsSummary>;
 
 export type AnalyticsSummaryContribution = {
   read: AnalyticsSummaryReader;
-  canRead: (tx: DbTx, scope: Scope) => Promise<boolean>;
+  canRead: (
+    tx: DbTx,
+    scope: Scope,
+    binding?: AnalyticsBinding,
+  ) => Promise<boolean>;
 };
 
 export async function canReadSeoMatomoSummary(
   tx: DbTx,
   scope: Scope,
+  binding?: AnalyticsBinding,
 ): Promise<boolean> {
   const source = registeredAnalyticsSummary("matomo");
-  return source ? source.canRead(tx, scope) : false;
+  return source ? source.canRead(tx, scope, binding) : false;
 }
 
 export function unavailableMatomoSummary(warning: string): AnalyticsSummary {
@@ -74,9 +83,10 @@ export async function getSeoMatomoSummary(
   tx: DbTx,
   scope: Scope,
   period: AnalyticsPeriod,
+  binding?: AnalyticsBinding,
 ): Promise<AnalyticsSummary> {
   const read = registeredAnalyticsSummary("matomo");
   return read
-    ? read.read(tx, scope, period)
+    ? read.read(tx, scope, period, binding)
     : unavailableMatomoSummary("MATOMO_UNAVAILABLE");
 }

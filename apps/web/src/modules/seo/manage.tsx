@@ -38,7 +38,7 @@ import {
   type SeoWebsite,
 } from "./api";
 import { seoError, seoText } from "./labels";
-import { SeoRequestError } from "./overview";
+import { SeoRequestError } from "./workspace";
 import styles from "./seo.module.css";
 
 type ConfirmAction = {

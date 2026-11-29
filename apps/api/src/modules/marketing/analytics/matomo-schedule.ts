@@ -30,6 +30,7 @@ import { connectionVerified } from "../../../platform/connections/connections.ts
 export const matomoScheduleInput = z
   .object({
     enabled: z.boolean(),
+    organicSearch: z.boolean().optional(),
     connectorId: z.uuid(),
     siteId: z.number().int().positive(),
     siteTimezone: z.string().min(1).max(80),
@@ -138,7 +139,20 @@ export async function runScheduledMatomo(scope: Scope, now = new Date()) {
   if (!due) return { ran: false };
   const days = matomoImportDays(now, due.siteTimezone);
   let failed = 0;
-  for (const method of due.methods) {
+  const reports = [
+    ...due.methods.map((method) => ({ method, segment: undefined })),
+    ...(due.organicSearch
+      ? (
+          [
+            "VisitsSummary.get",
+            "Actions.get",
+            "Actions.getEntryPageUrls",
+            "Goals.get",
+          ] as const
+        ).map((method) => ({ method, segment: "organic_search" as const }))
+      : []),
+  ];
+  for (const { method, segment } of reports) {
     const dates =
       method === matomoGoogleSearchReport
         ? matomoSearchImportDays(days[1]!)
@@ -154,6 +168,7 @@ export async function runScheduledMatomo(scope: Scope, now = new Date()) {
             siteTimezone: due.siteTimezone,
             currency: due.currency,
             method,
+            ...(segment ? { segment } : {}),
           },
         );
       } catch {

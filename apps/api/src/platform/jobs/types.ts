@@ -30,6 +30,8 @@ export type JobDef = {
   runWhilePaused?: boolean;
   /** Lease of a claimed job in ms (default 120 s). */
   leaseMs?: number;
+  /** Optional fractional jitter for exponential retries. */
+  retryJitter?: number;
   /** Called when a claimed job's lease expired, before it is retried or stopped. */
   onLeaseExpired?(
     tx: DbTx,
@@ -37,6 +39,11 @@ export type JobDef = {
     job: Record<string, any>,
   ): Promise<void>;
   /** Called when a paused project blocks the job (it is never retried then). */
+  onBlockedByModule?(
+    tx: DbTx,
+    job: Record<string, any>,
+    scope: Scope,
+  ): Promise<void>;
   onBlockedByPause?(
     tx: DbTx,
     job: Record<string, any>,
@@ -61,6 +68,8 @@ export type SchedulerContribution = {
 export type PeriodicTask = {
   /** Unique name; also the Redis key `orbit:<name>:<instance>` of `health`. */
   name: string;
+  /** Local retention can remain applicable after read/automation is disabled. */
+  retentionWhileDisabled?: boolean;
   /** Inside the sweep transaction: when the task is next due, for the project's wake-up. */
   nextDueAt?(tx: DbTx, scope: Scope): Promise<Date | null>;
   /**

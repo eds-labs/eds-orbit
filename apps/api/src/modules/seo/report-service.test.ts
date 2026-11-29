@@ -14,6 +14,7 @@ import {
   readSeoIndexing,
   assertSeoReportAccess,
 } from "./service.ts";
+import { readSavedAnalysis } from "./intelligence-reads.ts";
 import { paginateSeoRows, readSeoReport } from "./report-service.ts";
 import {
   resolveSeoPeriods,
@@ -45,6 +46,10 @@ vi.mock("./service.ts", async (original) => ({
   readSeoSitemaps: vi.fn(),
   readSeoIndexing: vi.fn(),
   assertSeoReportAccess: vi.fn(),
+}));
+vi.mock("./intelligence-reads.ts", async (original) => ({
+  ...(await original<typeof import("./intelligence-reads.ts")>()),
+  readSavedAnalysis: vi.fn(),
 }));
 vi.mock("./gate.ts", async (original) => ({
   ...(await original<typeof import("./gate.ts")>()),
@@ -82,6 +87,10 @@ const report = (rows: Array<{ keys: string[] } & typeof measure>) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(readSavedAnalysis).mockResolvedValue({
+    records: [],
+    lastAnalysisAt: null,
+  });
   vi.mocked(actorScope).mockResolvedValue(scope);
   vi.mocked(assertSeoReportAccess).mockResolvedValue(undefined);
   vi.mocked(canReadSeoMatomoSummary).mockResolvedValue(true);
@@ -244,11 +253,13 @@ describe("shared project SEO reports", () => {
     );
   });
   it.each(["audit", "recommendations"] as const)(
-    "reports %s storage as unavailable without a provider call",
+    "returns an empty %s report without starting an analysis",
     async (kind) => {
       const result = await readSeoReport(scope, kind, {});
-      expect(result.status).toBe("unavailable");
+      expect(result.status).toBe("ok");
       expect(result.data.records).toEqual([]);
+      expect(result.data.lastAnalysisAt).toBeNull();
+      expect(result.warnings).toContain("SEO_SAVED_ANALYSIS_EMPTY");
       expect(readSeoPerformance).not.toHaveBeenCalled();
     },
   );

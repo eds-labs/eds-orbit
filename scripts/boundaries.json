@@ -152,7 +152,8 @@
       "module:knowledge",
       "module:social",
       "module:cms"
-    ]
+    ],
+    "module:seo": ["module:cms"]
   },
   "serverPackages": [
     "package:ai",

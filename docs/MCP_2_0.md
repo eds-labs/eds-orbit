@@ -264,3 +264,13 @@ Local evidence, reproduction steps and limitations are recorded in
 synthetic accounts and mocked model/provider calls. They never send a customer
 reply or publish a social post. A real ChatGPT/dots/Claude connection and genuine
 paid generation remain operator acceptance steps, not simulated test claims.
+
+## SEO Intelligence proposals
+
+SEO remains a module contribution to the common capability registry and
+ActionRequest gate. SEO V2 reads retain `orbit:seo.read` and current project,
+module and relevant source authorization. The optional `orbit:seo.write`
+scope permits proposals only, together with `orbit:propose` and the active
+MCP proposal settings. Owners approve the exact action in Orbit. Work and
+CMS handoffs retain their own modules' access and scopes. Existing grants
+are unchanged. See [SEO MCP](SEO_MCP.md#seo-intelligence-mcp-v2).
