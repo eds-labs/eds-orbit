@@ -34,3 +34,19 @@ export const taskFromIssue: HandoffTarget = {
     return { target: { type: "work.task", id: task.id } };
   },
 };
+
+/** SEO hands off a reviewed internal brief and follows the linked task. */
+export const taskFromSeo: HandoffTarget = {
+  label: { en: "SEO optimization task", de: "SEO-Optimierungsaufgabe" },
+  accepts: ["seo.recommendation", "seo.audit_finding"],
+  permission: WORK_WRITE,
+  risk: "W0_internal",
+  input,
+  async create(tx, scope, from, raw, actor) {
+    await requireWork(tx, scope);
+    const source = actor.kind === "mcp" ? "mcp" : actor.kind === "agent" ? "assistant" : "manual";
+    const task = await createTask(tx, scope, input.parse(raw), actor as WorkActor, source);
+    await createLink(tx, scope, { source: { type: "work.task", id: task.id }, target: from, relation: "implements" }, actor);
+    return { target: { type: "work.task", id: task.id } };
+  },
+};

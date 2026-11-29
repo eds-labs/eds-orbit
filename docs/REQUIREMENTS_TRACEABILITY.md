@@ -1108,3 +1108,16 @@ No ANN, live-accepted image generation, arbitrary CMS endpoint, mail engine, pai
 
 Current exact test outcomes, baseline failures and live follow-ups are recorded in
 [evidence/SEO_MCP_IMPLEMENTATION.md](evidence/SEO_MCP_IMPLEMENTATION.md).
+
+## SEO Intelligence V2
+
+| Requirement | Implementation and verification |
+| --- | --- |
+| Tenant-bound aggregates, checkpoints, quotas and retention | `SeoPerformanceDaily`, `SeoIntelligenceRun`, `SeoSnapshot`, project RLS and `intelligence-sync.integration.test.ts` |
+| Separate measured sources and coverage | Existing `report-service.ts` and Marketing `analytics/seo-summary.ts`; report, Matomo and gateway fixture suites |
+| Evidence, deduplication, CMS and Work | `recommendation-rules.ts`, `recommendation-store.ts`, `content-mapping.ts`, approved handoffs and integration tests |
+| Controlled crawler | `audit-engine.ts`, `audit-transport.ts`, isolated fixtures and [threat analysis](evidence/SEO_INTELLIGENCE_SECURITY_REVIEW.md) |
+| Reports, tools, scopes and agent catalog | SEO contributions, `intelligence-tools.ts`, scheduler, notification preferences and MCP contract tests |
+| Responsive workflow | Existing SEO web module and `apps/web/tests/seo.spec.ts` |
+
+See [plan](plans/SEO_INTELLIGENCE.md) and [verification](evidence/SEO_INTELLIGENCE_IMPLEMENTATION.md).

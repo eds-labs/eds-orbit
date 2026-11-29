@@ -43,6 +43,7 @@ import {
   SOCIAL_SCOPE,
   CMS_SCOPE,
   SEO_READ_SCOPE,
+  SEO_WRITE_SCOPE,
 } from "./scopes.ts";
 
 export type McpScope = "orbit:read" | "orbit:propose" | "orbit:write";
@@ -265,6 +266,7 @@ export async function visibleMcpToolsForDiscovery(
         SOCIAL_SCOPE,
         CMS_SCOPE,
         SEO_READ_SCOPE,
+        SEO_WRITE_SCOPE,
       ]),
     },
     await projectScope(principal, projectId),

@@ -245,6 +245,14 @@ export function MatomoSchedule() {
                   value: current ? current.enabled === true : true,
                 },
                 {
+                  name: "organicSearch",
+                  label: de
+                    ? "Organische Suchbesuche für SEO importieren"
+                    : "Import organic search visits for SEO",
+                  type: "checkbox",
+                  value: current?.organicSearch === true,
+                },
+                {
                   name: "connectorId",
                   label: de ? "Matomo-Verbindung" : "Matomo connection",
                   type: "select",
@@ -298,6 +306,7 @@ export function MatomoSchedule() {
                 mutation
                   .run(() =>
                     action(project.id, "configure-matomo-schedule", {
+                      organicSearch: v.organicSearch === true,
                       enabled: v.enabled === true,
                       connectorId: str(v, "connectorId"),
                       siteId: num(v, "siteId"),

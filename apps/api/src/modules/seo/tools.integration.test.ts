@@ -7,7 +7,11 @@ import {
   resolveCapabilities,
 } from "../../platform/agents/capabilities.ts";
 import type { McpPrincipal } from "../../platform/mcp/principal.ts";
-import { SEO_READ_SCOPE } from "../../platform/mcp/scopes.ts";
+import {
+  CMS_SCOPE,
+  SEO_READ_SCOPE,
+  SEO_WRITE_SCOPE,
+} from "../../platform/mcp/scopes.ts";
 import {
   authorizeMcpCall,
   visibleMcpTools,
@@ -24,7 +28,16 @@ const argsForWebsite = (websiteId: string) => ({
   endDate: "2026-11-02",
 });
 
-const names = seoTools.map((tool) => tool.name).sort();
+const names = [
+  ...seoTools.map((tool) => tool.name),
+  "seo_sync_status",
+  "seo_audit_runs_list",
+  "seo_audit_get",
+  "seo_recommendation_get",
+  "seo_reports_list",
+  "seo_report_get",
+].sort();
+const contentNames = [...names, "seo_content_performance"].sort();
 const enabled = Boolean(
   process.env.TEST_DATABASE_URL && process.env.TEST_AUTH_DATABASE_URL,
 );
@@ -103,7 +116,7 @@ describe.skipIf(!enabled)(
             viewer.projectId,
           ),
         ),
-      ).toEqual(names);
+      ).toEqual(contentNames);
       for (const scope of ["orbit:read", SEO_READ_SCOPE]) {
         const limited = principal(viewer, [scope]);
         expect(
@@ -117,6 +130,44 @@ describe.skipIf(!enabled)(
       expect(
         selectedSeoTools(await visibleMcpTools(restricted, viewer.projectId)),
       ).toEqual([]);
+    });
+
+    it("requires new consent for proposed mutations and explicit CMS consent for content", async () => {
+      const owner = project.owner;
+      vi.stubEnv("ORBIT_MCP_TASKS", "true");
+      vi.stubEnv("ORBIT_MCP_PROPOSALS", "true");
+      try {
+        const common = ["orbit:read", SEO_READ_SCOPE, "orbit:propose"];
+        await expect(
+          authorizeMcpCall(
+            principal(owner, common),
+            "seo_sync_request",
+            owner.projectId,
+          ),
+        ).rejects.toMatchObject({ code: "MCP_TOOL_NOT_ALLOWED" });
+        const { tool } = await authorizeMcpCall(
+          principal(owner, [...common, SEO_WRITE_SCOPE]),
+          "seo_sync_request",
+          owner.projectId,
+        );
+        expect(tool.risk).toBe("P_proposal");
+        await expect(
+          authorizeMcpCall(
+            principal(owner, common),
+            "seo_content_performance",
+            owner.projectId,
+          ),
+        ).rejects.toMatchObject({ code: "MCP_TOOL_NOT_ALLOWED" });
+        const content = await authorizeMcpCall(
+          principal(owner, [...common, CMS_SCOPE]),
+          "seo_content_performance",
+          owner.projectId,
+        );
+        expect(content.tool.risk).toBe("R0_read");
+      } finally {
+        vi.stubEnv("ORBIT_MCP_TASKS", "false");
+        vi.stubEnv("ORBIT_MCP_PROPOSALS", "false");
+      }
     });
 
     it("uses the registered RLS service under the viewer's authorized project scope", async () => {
@@ -183,7 +234,7 @@ describe.skipIf(!enabled)(
           enabled: new Set(["seo"]),
           features: ["seo"],
         });
-      expect(selectedSeoTools(byAgent(project.viewer))).toEqual(names);
+      expect(selectedSeoTools(byAgent(project.viewer))).toEqual(contentNames);
       expect(
         selectedSeoTools(
           byAgent({ ...project.viewer, moduleRoles: { seo: "none" } }),

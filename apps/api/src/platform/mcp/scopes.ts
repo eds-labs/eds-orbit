@@ -26,6 +26,8 @@ export const SOCIAL_SCOPE = "orbit:social";
 export const CMS_SCOPE = "orbit:cms";
 /** Project websites and organic search performance (SEO). */
 export const SEO_READ_SCOPE = "orbit:seo.read";
+/** SEO proposals still require explicit Orbit owner approval. */
+export const SEO_WRITE_SCOPE = "orbit:seo.write";
 
 /**
  * The content scope a delegated work order (MCP 2.0 task) needs for a

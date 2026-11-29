@@ -266,6 +266,11 @@ try {
     // SEO validates provider bindings; OAuth states expire.
     "SeoWebsiteProperty",
     "SeoOAuthState",
+    "SeoWebsiteIntelligence",
+    "SeoIntelligenceRun",
+    "SeoPerformanceDaily",
+    "SeoSnapshot",
+    "SeoRecommendation",
   ];
   await migrator.query(
     `GRANT SELECT,INSERT,UPDATE,DELETE ON ${business.map(identifier).join(",")} TO orbit_app`,

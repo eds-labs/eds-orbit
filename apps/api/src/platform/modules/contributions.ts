@@ -45,9 +45,7 @@ import {
   type IntegrationDescriptor,
   type ProjectIntegrationsContribution,
 } from "../connections/integrations.ts";
-import type {
-  NotificationContribution,
-} from "../notifications/types.ts";
+import type { NotificationContribution } from "../notifications/types.ts";
 import type {
   AssistantOverviewContribution,
   AttentionContribution,
@@ -451,7 +449,9 @@ type Registered = {
     string,
     ConnectionProvider & { owner: string }
   >;
-  integrationDescriptors: readonly (IntegrationDescriptor & { owner: string })[];
+  integrationDescriptors: readonly (IntegrationDescriptor & {
+    owner: string;
+  })[];
   projectIntegrations: readonly [string, ProjectIntegrationsContribution][];
   actionPermissions: ReadonlyMap<string, PermissionDef>;
   webhooks: ReadonlyMap<string, WebhookProvider & { owner: string }>;
@@ -472,7 +472,10 @@ type Registered = {
   linkTypes: ReadonlyMap<string, LinkTypeDef & { owner: string }>;
   handoffs: ReadonlyMap<string, HandoffTarget & { owner: string }>;
   emailImport: ReadonlyMap<string, EmailImportTarget & { owner: string }>;
-  automationResults: ReadonlyMap<string, AutomationResultHandler & { owner: string }>;
+  automationResults: ReadonlyMap<
+    string,
+    AutomationResultHandler & { owner: string }
+  >;
   eventTypes: ReadonlyMap<string, string>;
   subscriptions: readonly (EventSubscription & { owner: string })[];
   signals: readonly (SignalDefinition & { owner: string })[];
@@ -521,7 +524,8 @@ export function registerContributions(
     { owner: string; handle: TelegramCallback }
   >();
   const notifications = new Map<string, RegisteredNotification>();
-  const integrationDescriptors: (IntegrationDescriptor & { owner: string })[] = [];
+  const integrationDescriptors: (IntegrationDescriptor & { owner: string })[] =
+    [];
   const projectIntegrations: [string, ProjectIntegrationsContribution][] = [];
   const connectionProviders = new Map<
     string,
@@ -568,10 +572,20 @@ export function registerContributions(
     )) {
       if (connectionProviders.has(id))
         problems.push(`connection provider ${id} registered twice`);
-      if (provider.category && !INTEGRATION_CATEGORIES.includes(provider.category))
-        problems.push(`connection provider ${id} has unknown category ${provider.category}`);
-      if (provider.authType && !INTEGRATION_AUTH_TYPES.includes(provider.authType))
-        problems.push(`connection provider ${id} has unknown auth type ${provider.authType}`);
+      if (
+        provider.category &&
+        !INTEGRATION_CATEGORIES.includes(provider.category)
+      )
+        problems.push(
+          `connection provider ${id} has unknown category ${provider.category}`,
+        );
+      if (
+        provider.authType &&
+        !INTEGRATION_AUTH_TYPES.includes(provider.authType)
+      )
+        problems.push(
+          `connection provider ${id} has unknown auth type ${provider.authType}`,
+        );
       connectionProviders.set(id, { ...provider, owner });
     }
     for (const d of c.integrations ?? []) {
@@ -582,7 +596,9 @@ export function registerContributions(
       if (!INTEGRATION_CATEGORIES.includes(d.category))
         problems.push(`integration ${d.id} has unknown category ${d.category}`);
       if (!INTEGRATION_AUTH_TYPES.includes(d.authType))
-        problems.push(`integration ${d.id} has unknown auth type ${d.authType}`);
+        problems.push(
+          `integration ${d.id} has unknown auth type ${d.authType}`,
+        );
       integrationDescriptors.push({ ...d, owner });
     }
     if (c.projectIntegrations && owner !== "platform")
@@ -690,16 +706,20 @@ export function registerContributions(
     for (const def of c.apiScopes ?? []) {
       if (!new RegExp(`^${owner}:[a-z][a-z0-9_.]{1,40}$`).test(def.key))
         problems.push(`invalid api scope ${def.key} of ${owner}`);
-      if (apiScopes.has(def.key)) problems.push(`api scope ${def.key} registered twice`);
+      if (apiScopes.has(def.key))
+        problems.push(`api scope ${def.key} registered twice`);
       apiScopes.set(def.key, { ...def, owner });
     }
   // Outbound webhook events (CH1.3): "<owner>.<event>", unique.
   const webhookEvents = new Map<string, WebhookEventDef & { owner: string }>();
   for (const [owner, c] of ordered)
     for (const def of c.webhookEvents ?? []) {
-      if (!new RegExp(`^${owner}(\\.[a-z][a-z0-9_]{1,40}){1,3}$`).test(def.type))
+      if (
+        !new RegExp(`^${owner}(\\.[a-z][a-z0-9_]{1,40}){1,3}$`).test(def.type)
+      )
         problems.push(`invalid webhook event ${def.type} of ${owner}`);
-      if (webhookEvents.has(def.type)) problems.push(`webhook event ${def.type} registered twice`);
+      if (webhookEvents.has(def.type))
+        problems.push(`webhook event ${def.type} registered twice`);
       webhookEvents.set(def.type, { ...def, owner });
     }
   // Member notification kinds: valid, unique names.
@@ -740,7 +760,10 @@ export function registerContributions(
       emailImport.set(`${owner}.${name}`, { ...def, owner });
     }
   // Automation callback results (ADR 0017): one handler per event.
-  const automationResults = new Map<string, AutomationResultHandler & { owner: string }>();
+  const automationResults = new Map<
+    string,
+    AutomationResultHandler & { owner: string }
+  >();
   for (const [owner, c] of ordered)
     for (const [event, def] of Object.entries(c.automationResults ?? {})) {
       if (!/^[a-z][a-z0-9_.]{1,63}$/.test(event))
@@ -772,7 +795,10 @@ export function registerContributions(
   for (const [owner, c] of ordered)
     for (const declared of c.events?.subscribes ?? []) {
       const sub = declared.triggerableEvents
-        ? { ...declared, types: [...new Set([...declared.types, ...triggerTypes])] }
+        ? {
+            ...declared,
+            types: [...new Set([...declared.types, ...triggerTypes])],
+          }
         : declared;
       if (declared.triggerableEvents && !sub.types.length) continue;
       if (
@@ -799,21 +825,29 @@ export function registerContributions(
   for (const [owner, c] of ordered)
     for (const def of c.signals ?? []) {
       const local = def.key.slice(owner.length + 1);
-      if (!def.key.startsWith(owner + ".") || !/^[a-z][a-z0-9_]{1,32}$/.test(local))
+      if (
+        !def.key.startsWith(owner + ".") ||
+        !/^[a-z][a-z0-9_]{1,32}$/.test(local)
+      )
         problems.push(`${owner} has invalid signal ${def.key}`);
       if (signals.some((s) => s.key === def.key))
         problems.push(`signal ${def.key} registered twice`);
       if (userNotifications.get(def.kind)?.owner !== owner)
-        problems.push(`signal ${def.key} writes kind ${def.kind} its owner does not register`);
+        problems.push(
+          `signal ${def.key} writes kind ${def.kind} its owner does not register`,
+        );
       const source = def.source;
       if ("event" in source || "periodic" in source) {
         if (!def.detect) problems.push(`signal ${def.key} has no detector`);
         if (!def.titles || !Object.keys(def.titles).length)
           problems.push(`signal ${def.key} has no titles`);
       } else if (def.detect)
-        problems.push(`signal ${def.key} maps existing notices and may not detect`);
+        problems.push(
+          `signal ${def.key} maps existing notices and may not detect`,
+        );
       if ("event" in source) {
-        if (!source.event.length) problems.push(`signal ${def.key} subscribes to nothing`);
+        if (!source.event.length)
+          problems.push(`signal ${def.key} subscribes to nothing`);
         for (const type of source.event)
           if (![...eventTypes.keys()].some((t) => eventMatches(type, t)))
             problems.push(`signal ${def.key} subscribes to undeclared ${type}`);
@@ -829,15 +863,20 @@ export function registerContributions(
       if ("kinds" in source)
         for (const kind of Object.keys(source.kinds)) {
           if (userNotifications.get(kind)?.owner !== owner)
-            problems.push(`signal ${def.key} maps kind ${kind} its owner does not register`);
+            problems.push(
+              `signal ${def.key} maps kind ${kind} its owner does not register`,
+            );
           if (mappedKinds.has(kind)) problems.push(`kind ${kind} mapped twice`);
           mappedKinds.add(kind);
         }
       if ("botKinds" in source)
         for (const kind of Object.keys(source.botKinds)) {
           if (notifications.get(kind)?.owner !== owner)
-            problems.push(`signal ${def.key} maps bot kind ${kind} its owner does not register`);
-          if (mappedKinds.has(`bot:${kind}`)) problems.push(`bot kind ${kind} mapped twice`);
+            problems.push(
+              `signal ${def.key} maps bot kind ${kind} its owner does not register`,
+            );
+          if (mappedKinds.has(`bot:${kind}`))
+            problems.push(`bot kind ${kind} mapped twice`);
           mappedKinds.add(`bot:${kind}`);
         }
       signals.push({ ...def, owner });
@@ -910,7 +949,8 @@ export function registeredSignal(key: string) {
 /** The severity a mapping or detector gives a member notification kind, if any. */
 export function signalSeverityOf(kind: string) {
   for (const s of current().signals)
-    if ("kinds" in s.source && kind in s.source.kinds) return s.source.kinds[kind];
+    if ("kinds" in s.source && kind in s.source.kinds)
+      return s.source.kinds[kind];
   return undefined;
 }
 /** The signal that maps an owner-bot notice kind, with its severity, if any. */
@@ -953,11 +993,18 @@ export function registeredTriggerableEvents(): ReadonlyMap<
   string,
   TriggerableEventDeclaration & { module: string }
 > {
-  const out = new Map<string, TriggerableEventDeclaration & { module: string }>();
+  const out = new Map<
+    string,
+    TriggerableEventDeclaration & { module: string }
+  >();
   for (const [owner, c] of current().byModule)
-    for (const [type, declaration] of Object.entries(c.events?.triggers ?? {})) {
+    for (const [type, declaration] of Object.entries(
+      c.events?.triggers ?? {},
+    )) {
       if (!(c.events?.publishes ?? []).includes(type))
-        throw new Error(`${owner} declares trigger ${type} it does not publish`);
+        throw new Error(
+          `${owner} declares trigger ${type} it does not publish`,
+        );
       out.set(type, { ...declaration, module: owner });
     }
   return out;
@@ -1052,10 +1099,16 @@ export function registeredTools(
 export function registeredConfigurationSections(
   enabled?: ReadonlySet<string>,
 ): Array<{ id: string; owner: string; section: ConfigurationSection }> {
-  const out: Array<{ id: string; owner: string; section: ConfigurationSection }> = [];
+  const out: Array<{
+    id: string;
+    owner: string;
+    section: ConfigurationSection;
+  }> = [];
   for (const [owner, c] of current().byModule)
     if (ownerEnabled(owner, enabled))
-      for (const [id, section] of Object.entries(c.configurationSections ?? {})) {
+      for (const [id, section] of Object.entries(
+        c.configurationSections ?? {},
+      )) {
         if (out.some((s) => s.id === id))
           throw new Error(`configuration section ${id} registered twice`);
         out.push({ id, owner, section });
@@ -1116,7 +1169,9 @@ export function registeredReleaseGateDependents(): ReadonlyArray<{
   list: NonNullable<ModuleContributions["releaseGateDependents"]>;
 }> {
   return [...current().byModule.entries()].flatMap(([moduleId, c]) =>
-    c.releaseGateDependents ? [{ moduleId, list: c.releaseGateDependents }] : [],
+    c.releaseGateDependents
+      ? [{ moduleId, list: c.releaseGateDependents }]
+      : [],
   );
 }
 
@@ -1142,8 +1197,10 @@ export function registeredPeriodicTasks(
   enabled?: ReadonlySet<string>,
 ): readonly PeriodicTask[] {
   const { periodic, owners } = current();
-  return periodic.filter((t) =>
-    ownerEnabled(owners.periodic.get(t.name), enabled),
+  return periodic.filter(
+    (t) =>
+      t.retentionWhileDisabled ||
+      ownerEnabled(owners.periodic.get(t.name), enabled),
   );
 }
 export function registeredPeriodicTask(name: string) {
@@ -1254,7 +1311,12 @@ export function registeredAssistantOverviews(): Array<
 > {
   return [...current().byModule.entries()].flatMap(([owner, c]) =>
     owner !== "platform" && c.assistantOverview
-      ? [[owner, c.assistantOverview] as [string, AssistantOverviewContribution]]
+      ? [
+          [owner, c.assistantOverview] as [
+            string,
+            AssistantOverviewContribution,
+          ],
+        ]
       : [],
   );
 }
@@ -1371,17 +1433,24 @@ export function registeredConnectionProviderIds(): string[] {
   return [...current().connectionProviders.keys()];
 }
 /** Every integration descriptor with its owner: platform first, then registry order. */
-export function registeredIntegrationDescriptors(): Array<IntegrationDescriptor & { owner: string }> {
+export function registeredIntegrationDescriptors(): Array<
+  IntegrationDescriptor & { owner: string }
+> {
   return [...current().integrationDescriptors];
 }
 /** The modules' project integration listings, in registry order. */
-export function registeredProjectIntegrations(): Array<[string, ProjectIntegrationsContribution]> {
+export function registeredProjectIntegrations(): Array<
+  [string, ProjectIntegrationsContribution]
+> {
   return [...current().projectIntegrations];
 }
 
 /** Optional analytics adapters retain ownership and authorization in their module. */
-export function registeredAnalyticsSummary(source: string): AnalyticsSummaryContribution | undefined {
+export function registeredAnalyticsSummary(
+  source: string,
+): AnalyticsSummaryContribution | undefined {
   const matches = fromOwners((c) => c.analyticsSummaries?.[source]);
-  if (matches.length > 1) throw new Error("Duplicate analytics source contribution");
+  if (matches.length > 1)
+    throw new Error("Duplicate analytics source contribution");
   return matches[0];
 }

@@ -2,11 +2,15 @@ import { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { cancelActionRequest, type RequestedBy } from "../../platform/governance/action-requests.ts";
+import { effectiveRole } from "../../platform/tenancy/module-roles.ts";
+import { can } from "../../platform/tenancy/permissions.ts";
 import { audit, DomainError } from "../../shared.ts";
 import { localeInput, lockEntry, notFound, UUID_RE } from "./entries/common.ts";
 import { insertEntry, saveDraft } from "./entries/entries.ts";
+import { CMS_COMPOSE, CMS_READ } from "./permissions.ts";
+import { seoSchema } from "./types/seo.ts";
 import { cmsActive } from "./gate.ts";
-import { liveRows, pathOf, LIVE_PUBLICATION } from "./delivery/live.ts";
+import { deliverySite, liveRows, pathOf, LIVE_PUBLICATION } from "./delivery/live.ts";
 import { requestPublication } from "./publishing/approval.ts";
 import { pendingRequestFor } from "./publishing/requests.ts";
 import { absoluteUrl } from "./types/routes.ts";
@@ -33,7 +37,7 @@ export const CMS_EVENTS = [
   "cms.publication.needs_attention",
 ] as const;
 
-export type CmsOriginRef = { module: "marketing"; type: string; id: string; version: number };
+export type CmsOriginRef = { module: "marketing" | "seo"; type: string; id: string; version: number };
 
 /** Whether the content module is on in the project (switch and activation). */
 export function cmsAvailable(tx: DbTx, scope: Scope) {
@@ -47,7 +51,7 @@ const requireAvailable = async (tx: DbTx, scope: Scope) => {
 const originDraft = z
   .object({
     origin: z
-      .object({ module: z.literal("marketing"), type: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/), id: z.string().min(1).max(100), version: z.int().min(1) })
+      .object({ module: z.enum(["marketing", "seo"]), type: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/), id: z.string().min(1).max(100), version: z.int().min(1) })
       .strict(),
     type: z.string().max(31).default("article"),
     locale: localeInput,
@@ -89,6 +93,7 @@ async function entryOfOrigin(tx: DbTx, scope: Scope, origin: CmsOriginRef) {
 export async function submitOriginDraft(tx: DbTx, scope: Scope, raw: OriginDraftInput) {
   await requireAvailable(tx, scope);
   const input = originDraft.parse(raw);
+  if (input.origin.module === "seo") await requireCmsComposition(tx, scope);
   const existing = await entryOfOrigin(tx, scope, input.origin);
   if (!existing) {
     const entry = await insertEntry(tx, scope, {
@@ -96,7 +101,7 @@ export async function submitOriginDraft(tx: DbTx, scope: Scope, raw: OriginDraft
       locale: input.locale,
       title: input.title,
       siteIds: input.siteIds,
-      origin: input.origin.module,
+      origin: input.origin.module === "seo" ? "assistant" : input.origin.module,
       originRef: input.origin,
       draft: {
         title: input.title,
@@ -297,4 +302,119 @@ export async function entryUrlMap(tx: DbTx, scope: Scope, siteId: string) {
     if (path) map.set(absoluteUrl(site.baseUrl, path), entry.id);
   }
   return map;
+}
+
+/** Target rights for the SEO draft handoff. Check again at decision time. */
+export async function requireCmsComposition(tx: DbTx, scope: Scope) {
+  await requireAvailable(tx, scope);
+  const role = effectiveRole(scope, "cms");
+  if (role === "none" || !can({ role }, CMS_COMPOSE))
+    throw new DomainError("FORBIDDEN", 403);
+}
+
+/** Bounded CMS site metadata for linking published pages without opening drafts. */
+export async function seoCmsSites(tx: DbTx, scope: Scope, siteId?: string) {
+  const role = effectiveRole(scope, "cms");
+  if (role === "none" || !can({ role }, CMS_READ) || !(await cmsActive(tx, scope))) return [];
+  return tx.cmsSite.findMany({
+    where: { workspaceId: scope.workspaceId, projectId: scope.projectId, archivedAt: null, ...(siteId ? { id: siteId } : {}) },
+    select: { id: true, baseUrl: true, locales: true },
+    orderBy: { id: "asc" },
+    take: 101,
+  });
+}
+
+/** Current published revision at the requested site, with its actual visibility times. */
+export async function seoPublishedContent(
+  tx: DbTx,
+  scope: Scope,
+  siteId: string,
+  options: { entryId?: string; limit: number },
+) {
+  if (!(await seoCmsSites(tx, scope, siteId)).length) return [];
+  const site = await deliverySite(tx, { projectId: scope.projectId, resourceFilter: { siteIds: [siteId] } }, siteId);
+  const live = await liveRows(
+    tx,
+    scope,
+    siteId,
+    options.entryId ? { entryIds: [options.entryId] } : {},
+    { limit: Math.min(100, Math.max(options.limit, 1)) },
+  );
+  if (!live.length) return [];
+  const refs = { workspaceId: scope.workspaceId, projectId: scope.projectId };
+  const [entries, revisions, publications] = await Promise.all([
+    tx.cmsEntry.findMany({
+      where: { ...refs, id: { in: live.map((row) => row.id) } },
+      select: { id: true, type: true, locale: true, publishedRevisionId: true },
+    }),
+    tx.cmsRevision.findMany({
+      where: { ...refs, id: { in: live.map((row) => row.revisionId) } },
+      select: { id: true, slug: true, title: true, number: true, seo: true },
+    }),
+    tx.cmsPublication.findMany({
+      where: { ...refs, siteId, OR: live.map((row) => ({ entryId: row.id, revisionId: row.revisionId })), status: { in: [...LIVE_PUBLICATION] }, visibleAt: { not: null } },
+      distinct: ["entryId", "revisionId"],
+      orderBy: [{ visibleAt: "desc" }, { id: "desc" }],
+      select: { entryId: true, revisionId: true, visibleAt: true },
+      take: live.length,
+    }),
+  ]);
+  const publishedAt = options.entryId ? publications[0]?.visibleAt : null;
+  const previous = options.entryId && publishedAt ? await tx.cmsPublication.findFirst({
+    where: { ...refs, siteId, entryId: options.entryId, revisionId: { not: live[0].revisionId }, status: { in: [...LIVE_PUBLICATION] }, visibleAt: { lt: publishedAt } },
+    orderBy: [{ visibleAt: "desc" }, { id: "desc" }],
+    select: { revisionId: true, visibleAt: true },
+  }) : null;
+  const previousRevision = previous?.revisionId ? await tx.cmsRevision.findFirst({
+    where: { ...refs, id: previous.revisionId },
+    select: { slug: true },
+  }) : null;
+  const byEntry = new Map(entries.map((entry) => [entry.id, entry]));
+  const byRevision = new Map(revisions.map((revision) => [revision.id, revision]));
+  return live.flatMap((row) => {
+    const entry = byEntry.get(row.id);
+    const revision = byRevision.get(row.revisionId);
+    const path = entry && revision ? pathOf(site, entry, revision.slug) : null;
+    if (!entry || !revision || !path) return [];
+    const seo = seoSchema.safeParse(revision.seo);
+    const previousPath = previousRevision ? pathOf(site, entry, previousRevision.slug) : null;
+    const published = publications.find((p) => p.entryId === row.id && p.revisionId === row.revisionId);
+    return [{
+      entryId: entry.id,
+      siteId,
+      url: absoluteUrl(site.baseUrl, path),
+      title: revision.title,
+      locale: entry.locale,
+      revision: revision.number,
+      publishedRevisionId: revision.id,
+      lastPublishedAt: published?.visibleAt?.toISOString() ?? null,
+      previousPublishedAt: previous?.visibleAt?.toISOString() ?? null,
+      previousPublishedRevisionId: previous?.revisionId ?? null,
+      previousUrl: previousPath ? absoluteUrl(site.baseUrl, previousPath) : null,
+      metaTitle: seo.success ? (seo.data.seoTitle ?? null) : null,
+      metaDescription: seo.success ? (seo.data.metaDescription ?? null) : null,
+    }];
+  });
+}
+
+/** Applies an approved SEO change to the working copy using CMS's optimistic version. */
+export async function saveSeoMetadataDraft(
+  tx: DbTx,
+  scope: Scope,
+  entryId: string,
+  input: { version: number; seoTitle?: string; metaDescription?: string },
+) {
+  await requireCmsComposition(tx, scope);
+  const draft = await tx.cmsDraft.findFirst({
+    where: { workspaceId: scope.workspaceId, projectId: scope.projectId, entryId },
+    select: { version: true, seo: true },
+  });
+  if (!draft) throw notFound("CMS_ENTRY_NOT_FOUND");
+  if (draft.version !== input.version) throw new DomainError("CMS_DRAFT_STALE", 409);
+  const { version, ...changes } = input;
+  const result = await saveDraft(tx, scope, entryId, {
+    version,
+    seo: { ...seoSchema.parse(draft.seo), ...changes },
+  });
+  return { entryId, draftVersion: result.draft.version };
 }

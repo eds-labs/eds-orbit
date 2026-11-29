@@ -1,7 +1,31 @@
-import { ChartNoAxesCombined } from "lucide-react";
+import {
+  ChartNoAxesCombined,
+  ClipboardCheck,
+  FileSearch,
+  FileText,
+  Files,
+  ListChecks,
+  ScanSearch,
+  Search,
+  Waypoints,
+} from "lucide-react";
 import type { WebModule } from "@/platform/shell/types";
+import { seoViews, seoIntelligenceText } from "./workspace-labels";
 import { SeoManagement } from "./manage";
 import { SeoOverviewPage } from "./overview";
+import {
+  SeoAuditsPage,
+  SeoRecommendationsPage,
+  SeoSavedReportsPage,
+  SeoPagesPage,
+} from "./records";
+import {
+  SeoIndexingPage,
+  SeoKeywordsPage,
+  SeoSearchPage,
+  SeoSitemapsPage,
+} from "./search-reports";
+import { SeoSettingsPage } from "./settings";
 import { seoText } from "./labels";
 
 export const seoWeb: WebModule = {
@@ -15,11 +39,55 @@ export const seoWeb: WebModule = {
       key: "seo",
       path: "",
       component: SeoOverviewPage,
-      nav: {
-        label: { en: seoText("en").overview, de: seoText("de").overview },
-        icon: ChartNoAxesCombined,
-        order: 0,
-      },
+      nav: { label: seoViews.overview, icon: ChartNoAxesCombined, order: 0 },
+    },
+    {
+      key: "seo-search-performance",
+      path: "search-performance",
+      component: SeoSearchPage,
+      nav: { label: seoViews.search_performance, icon: Search, order: 10 },
+    },
+    {
+      key: "seo-keywords",
+      path: "keywords",
+      component: SeoKeywordsPage,
+      nav: { label: seoViews.keywords, icon: FileSearch, order: 20 },
+    },
+    {
+      key: "seo-pages",
+      path: "pages",
+      component: SeoPagesPage,
+      nav: { label: seoViews.pages, icon: Files, order: 30 },
+    },
+    {
+      key: "seo-indexing",
+      path: "indexing",
+      component: SeoIndexingPage,
+      nav: { label: seoViews.indexing, icon: ClipboardCheck, order: 40 },
+    },
+    {
+      key: "seo-sitemaps",
+      path: "sitemaps",
+      component: SeoSitemapsPage,
+      nav: { label: seoViews.sitemaps, icon: Waypoints, order: 50 },
+    },
+    {
+      key: "seo-audits",
+      path: "audits",
+      component: SeoAuditsPage,
+      nav: { label: seoViews.audit, icon: ScanSearch, order: 60 },
+    },
+    {
+      key: "seo-recommendations",
+      path: "recommendations",
+      component: SeoRecommendationsPage,
+      nav: { label: seoViews.recommendations, icon: ListChecks, order: 70 },
+    },
+    {
+      key: "seo-reports",
+      path: "reports",
+      component: SeoSavedReportsPage,
+      nav: { label: seoViews.reports, icon: FileText, order: 80 },
     },
   ],
   integrations: [
@@ -34,6 +102,20 @@ export const seoWeb: WebModule = {
       providers: ["seo.account.google-search-console"],
       ownHead: true,
       component: SeoManagement,
+    },
+    {
+      id: "automation",
+      label: {
+        en: seoIntelligenceText("en").settings,
+        de: seoIntelligenceText("de").settings,
+      },
+      description: {
+        en: seoIntelligenceText("en").settingsDescription,
+        de: seoIntelligenceText("de").settingsDescription,
+      },
+      order: 10,
+      ownHead: true,
+      component: SeoSettingsPage,
     },
   ],
 };

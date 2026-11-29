@@ -76,7 +76,11 @@ const queues = new Map(
       connection,
       defaultJobOptions: {
         attempts: 3,
-        backoff: { type: "exponential", delay: 2000 },
+        backoff: {
+          type: "exponential",
+          delay: 2000,
+          jitter: jobDefs.get(c)?.retryJitter,
+        },
         removeOnComplete: 100,
         removeOnFail: 300,
       },
@@ -157,6 +161,7 @@ const workers = classes.map(
               status: "blocked_dependency",
               error: "MODULE_DISABLED",
             });
+            await def.onBlockedByModule?.(tx, d, scope);
             return null;
           }
           return update(tx, scope, job, {
@@ -344,7 +349,13 @@ async function processProject(p: DueProject, claimed: Date) {
     lostCheck.set(p.id, at.getTime());
     const lost = await redispatchLost(scope, queues, at).catch(() => 0);
     if (lost) {
-      console.warn(JSON.stringify({ event: "worker.lost_jobs_redispatched", projectId: p.id, count: lost }));
+      console.warn(
+        JSON.stringify({
+          event: "worker.lost_jobs_redispatched",
+          projectId: p.id,
+          count: lost,
+        }),
+      );
       redispatch = true;
     }
   }

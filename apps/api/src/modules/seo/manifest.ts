@@ -10,6 +10,15 @@ export const seoModule: ServerModule = {
   defaultEnabled: false,
   dependsOn: [],
   entityKinds: [],
-  tables: ["SeoWebsite", "SeoWebsiteProperty", "SeoOAuthState"],
+  tables: [
+    "SeoWebsite",
+    "SeoWebsiteProperty",
+    "SeoOAuthState",
+    "SeoWebsiteIntelligence",
+    "SeoIntelligenceRun",
+    "SeoPerformanceDaily",
+    "SeoSnapshot",
+    "SeoRecommendation",
+  ],
   permissions: seoPermissions,
 };

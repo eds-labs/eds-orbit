@@ -3386,3 +3386,12 @@ No production host mutation, deployment/migration, DNS/firewall change, real soc
 ## Handoff
 
 Read `README.md`, `ACCEPTANCE_REPORT.md`, `RELEASE_READINESS.md` and `LIVE_ACTIVATION_CHECKLIST.md`. `docs/evidence/source-manifest.json` identifies the currently tested local source set; `docs/evidence/container-acceptance.json` identifies the previously tested Linux image. The 2026-09-22 acceptance refresh is a local uncommitted change set based on `main` at `28f363e`; it has not been pushed or deployed. Runtime credentials remain local and ignored. Synthetic local login material is kept only in ignored `.runtime/e2e-user.json`; runtime credentials are not embedded in source or public evidence.
+
+## SEO Intelligence V2
+
+The SEO module now contributes resumable synchronization, local retention, saved
+analysis, bounded technical audits, calendar reports and a configured agent
+template. The webapp exposes per-website operation and configuration views.
+Search Console, optional Matomo coverage, CMS published revisions and Work task
+links keep their original module authorization. See the local verification and
+release boundary in [SEO Intelligence evidence](evidence/SEO_INTELLIGENCE_IMPLEMENTATION.md).

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { summarizeImportedMatomo } from "./seo-summary.ts";
+import {
+  summarizeImportedMatomo,
+  summarizeOrganicMatomo,
+} from "./seo-summary.ts";
 const period = { startDate: "2026-10-01", endDate: "2026-10-02" };
 function row(
   date: string,
@@ -90,5 +93,61 @@ describe("optional Matomo SEO summary", () => {
     expect(result.metrics.sessions).toBeNull();
     expect(result.groups).toHaveLength(2);
     expect(result.warnings).toContain("MATOMO_MULTIPLE_SITES_OR_TIMEZONES");
+  });
+});
+
+describe("mapped organic Matomo SEO summary", () => {
+  const dates = [period.startDate, period.endDate];
+  const organic = {
+    segment: "organic_search",
+    bounceCount: 4,
+    visitDurationSeconds: 300,
+    uniqueVisitors: 7,
+    convertedSessions: 2,
+  };
+  const streams = dates.flatMap((date) => [
+    row(date, "VisitsSummary.get", organic),
+    row(date, "Actions.get", organic),
+    row(date, "Goals.get", organic),
+    row(date, "Actions.getEntryPageUrls", {
+      ...organic,
+      campaign: "https://site.example.invalid/hello",
+      entryVisits: 5,
+    }),
+  ]);
+  it("weights duration and bounce by visits and keeps daily visitor counts separate", () => {
+    const result = summarizeOrganicMatomo(
+      [
+        ...streams,
+        row(period.startDate, "VisitsSummary.get", { sessions: 900 }),
+      ],
+      period,
+    );
+    expect(result.metrics).toMatchObject({
+      organicVisits: 20,
+      organicVisitors: null,
+      pageViews: 40,
+      conversions: 4,
+      averageVisitDuration: 30,
+      bounceRate: 0.4,
+      organicConversionRate: 0.2,
+    });
+    expect(result.landingPages).toEqual([
+      { page: "https://site.example.invalid/hello", sessions: 10 },
+    ]);
+    const daily = summarizeOrganicMatomo(streams.slice(0, 4), {
+      startDate: period.startDate,
+      endDate: period.startDate,
+    });
+    expect(daily.metrics.organicVisitors).toBe(7);
+  });
+  it("reports missing days and overlapping denominators explicitly", () => {
+    const result = summarizeOrganicMatomo(streams.slice(0, 4), period);
+    expect(result.metrics.organicVisits).toBeNull();
+    expect(result.warnings).toContain(
+      "MATOMO_ORGANIC_IMPORT_PARTIAL_OR_MISSING",
+    );
+    const duplicate = summarizeOrganicMatomo([...streams, streams[0]!], period);
+    expect(duplicate.metrics.organicVisits).toBeNull();
   });
 });

@@ -8,6 +8,12 @@ import {
 } from "../../platform/analytics/summary.ts";
 import { actorScope } from "../../platform/tenancy/member-scope.ts";
 import { DomainError } from "../../shared.ts";
+import {
+  persistedSeoPerformance,
+  readSavedAnalysis,
+} from "./intelligence-reads.ts";
+import { seoSettings, type SeoSettings } from "./intelligence-contract.ts";
+import { isSeoLowCtr } from "./recommendation-rules.ts";
 import { requireSeoAccess } from "./gate.ts";
 import { SEO_READ } from "./permissions.ts";
 import { seoProviders } from "./providers.ts";
@@ -322,10 +328,29 @@ async function integrations(scope: Scope, result: SeoReportOutput) {
 }
 
 async function matomo(scope: Scope, result: SeoReportOutput) {
+  let binding: SeoSettings["matomo"] = null;
   const read = (period: { startDate: string; endDate: string }) =>
     scoped(scope.workspaceId, scope.projectId, async (tx) => {
       await requireSeoAccess(tx, scope, SEO_READ);
-      return getSeoMatomoSummary(tx, scope, period);
+      const setting =
+        result.websiteId && tx.seoWebsiteIntelligence
+          ? await tx.seoWebsiteIntelligence.findUnique({
+              where: {
+                workspaceId_projectId_websiteId: {
+                  workspaceId: scope.workspaceId,
+                  projectId: scope.projectId,
+                  websiteId: result.websiteId,
+                },
+              },
+            })
+          : null;
+      const current = seoSettings.parse(setting?.settings ?? {}).matomo;
+      if (period === result.period) binding = current;
+      else if (hash(binding) !== hash(current))
+        return unavailableMatomoSummary("MATOMO_MAPPING_CHANGED");
+      return binding
+        ? getSeoMatomoSummary(tx, scope, period, binding)
+        : getSeoMatomoSummary(tx, scope, period);
     });
   result.data.matomo = await read(result.period);
   if (result.comparisonPeriod)
@@ -333,6 +358,7 @@ async function matomo(scope: Scope, result: SeoReportOutput) {
   result.warnings.push(
     "MATOMO_VISITORS_AND_SEARCH_CONSOLE_CLICKS_ARE_DIFFERENT_METRICS",
   );
+  return binding;
 }
 
 /** Shared service for assistant, configured agents and MCP. No writes or crawling are initiated. */
@@ -378,7 +404,8 @@ export async function readSeoReport(
     ].includes(kind)
   ) {
     if (
-      (input.cursor && kind !== "sitemaps") ||
+      (input.cursor &&
+        !["sitemaps", "audit", "recommendations"].includes(kind)) ||
       input.query ||
       input.country ||
       input.device ||
@@ -393,19 +420,7 @@ export async function readSeoReport(
       );
     }
   }
-  if (kind === "audit" || kind === "recommendations") {
-    result.data.records = [];
-    unavailable(result, {
-      code:
-        kind === "audit"
-          ? "SEO_SAVED_AUDITS_UNAVAILABLE"
-          : "SEO_SAVED_RECOMMENDATIONS_UNAVAILABLE",
-      retryable: false,
-    });
-    result.warnings.push(
-      "NO_STORED_ANALYSIS_BACKEND_CONFIGURED_NO_AUDIT_OR_GENERATION_STARTED",
-    );
-  } else if (kind === "integrations_get") {
+  if (kind === "integrations_get") {
     await integrations(scope, result);
   } else {
     const matching = websites.filter((w) =>
@@ -430,7 +445,42 @@ export async function readSeoReport(
         website.properties.find((p) => p.provider === input.provider)
           ?.propertyId ?? null;
       try {
-        if (kind === "sitemaps") {
+        if (kind === "audit" || kind === "recommendations") {
+          const saved = await readSavedAnalysis(scope, website.id, kind, input);
+          const records = saved.records.map(
+            (row) => JSON.parse(JSON.stringify(row)) as Record<string, unknown>,
+          );
+          const byId = new Map(records.map((row) => [String(row.id), row]));
+          const items = records.map((row) => ({
+            ...nullMetrics(),
+            keys: [String(row.id)],
+            comparison: null,
+            change: null,
+            signals: [],
+          }));
+          const page = paginateSeoRows(
+            items,
+            { ...input, sortBy: "key" },
+            {
+              ...scope,
+              websiteId: website.id,
+              kind,
+              provider: input.provider,
+              severity: input.severity,
+              priority: input.priority,
+              category: input.category,
+              status: input.recommendationStatus,
+              records: hash(records),
+            },
+            (row) => Buffer.byteLength(JSON.stringify(byId.get(row.keys[0]!))),
+          );
+          result.pagination = page.pagination;
+          result.data.records = page.rows.map((row) => byId.get(row.keys[0]!)!);
+          result.data.lastAnalysisAt = saved.lastAnalysisAt;
+          result.freshness.source = "persisted";
+          if (!records.length) result.warnings.push("SEO_SAVED_ANALYSIS_EMPTY");
+          result.status = "ok";
+        } else if (kind === "sitemaps") {
           const report = await readSeoSitemaps(
             scope,
             website.id,
@@ -452,14 +502,11 @@ export async function readSeoReport(
             type: sitemap.type === undefined ? null : clean(sitemap.type, 64),
             warnings: count(sitemap.warnings),
             errors: count(sitemap.errors),
-            contents: (sitemap.contents ?? [])
-              .slice(0, 10)
-              .map((content) => ({
-                type:
-                  content.type === undefined ? null : clean(content.type, 64),
-                submitted: count(content.submitted),
-                indexed: count(content.indexed),
-              })),
+            contents: (sitemap.contents ?? []).slice(0, 10).map((content) => ({
+              type: content.type === undefined ? null : clean(content.type, 64),
+              submitted: count(content.submitted),
+              indexed: count(content.indexed),
+            })),
           }));
           const normalizedByPath = new Map(
             report.sitemaps.map((sitemap, index) => [
@@ -547,22 +594,92 @@ export async function readSeoReport(
             "NOT_A_LIVE_URL_TEST_OR_SITEWIDE_INDEXING_OVERVIEW",
           );
         } else {
-          await performance(
-            scope,
-            website.id,
-            kind,
-            input,
-            result,
-            recordAuthorization,
-          );
+          const canUseStored =
+            result.dimension === "date" &&
+            input.searchType === "web" &&
+            !input.country &&
+            !input.device &&
+            !input.query &&
+            !input.page;
+          if (input.source === "persisted") {
+            if (!canUseStored)
+              throw new DomainError("SEO_PERSISTED_REPORT_UNSUPPORTED", 400);
+            await applyPersistedPerformance(
+              scope,
+              website.id,
+              kind,
+              input,
+              result,
+              false,
+            );
+          } else {
+            try {
+              await performance(
+                scope,
+                website.id,
+                kind,
+                input,
+                result,
+                recordAuthorization,
+              );
+            } catch (error) {
+              const safe = safeProviderError(error);
+              if (input.source !== "auto" || !canUseStored || !safe.retryable)
+                throw error;
+              await applyPersistedPerformance(
+                scope,
+                website.id,
+                kind,
+                input,
+                result,
+                true,
+              );
+            }
+          }
         }
       } catch (error) {
         unavailable(result, safeProviderError(error));
       }
     }
   }
+  let matomoBinding: SeoSettings["matomo"] = null;
   if (input.includeMatomo) {
-    await matomo(scope, result);
+    matomoBinding = await matomo(scope, result);
+    if (
+      matomoBinding &&
+      !input.country &&
+      !input.device &&
+      !input.query &&
+      input.searchType === "web"
+    ) {
+      const byUrl = new Map(
+        result.data.matomo?.landingPages.map(({ page, sessions }) => [
+          page,
+          sessions,
+        ]),
+      );
+      const pages = input.page
+        ? [{ page: input.page, clicks: result.metrics?.clicks ?? null }]
+        : result.dimension === "page"
+          ? result.rows.map((row) => ({
+              page: row.keys[0],
+              clicks: row.clicks,
+            }))
+          : [];
+      const matches = pages.flatMap(({ page, clicks }) => {
+        const url = page ? URL.parse(page) : null;
+        if (!url || url.hash || url.search || !byUrl.has(url.href)) return [];
+        return [
+          {
+            page: url.href,
+            googleClicks: clicks,
+            matomoVisits: byUrl.get(url.href) ?? null,
+          },
+        ];
+      });
+      if (matches.length)
+        result.data.matomoLandingPageMatches = matches.slice(0, 10);
+    }
     if (
       input.country ||
       input.device ||
@@ -596,7 +713,28 @@ export async function readSeoReport(
   if (!after) throw new DomainError("NOT_FOUND", 404);
   await scoped(after.workspaceId, after.projectId, async (tx) => {
     const currentWebsites = await listSeoWebsites(tx, after);
-    if (input.includeMatomo && !(await canReadSeoMatomoSummary(tx, after))) {
+    const currentMatomo =
+      result.websiteId && input.includeMatomo && tx.seoWebsiteIntelligence
+        ? seoSettings.parse(
+            (
+              await tx.seoWebsiteIntelligence.findUnique({
+                where: {
+                  workspaceId_projectId_websiteId: {
+                    workspaceId: after.workspaceId,
+                    projectId: after.projectId,
+                    websiteId: result.websiteId,
+                  },
+                },
+              })
+            )?.settings ?? {},
+          ).matomo
+        : null;
+    if (
+      input.includeMatomo &&
+      (hash(currentMatomo) !== hash(matomoBinding) ||
+        !(await canReadSeoMatomoSummary(tx, after, matomoBinding ?? undefined)))
+    ) {
+      delete result.data.matomoLandingPageMatches;
       result.data.matomo = unavailableMatomoSummary(
         "MATOMO_MODULE_UNAVAILABLE",
       );
@@ -619,6 +757,8 @@ export async function readSeoReport(
         throw new DomainError("SEO_PROPERTY_CHANGED", 409);
     }
   });
+  if (result.freshness.fetchedAt && !result.freshness.source)
+    result.freshness.source = result.freshness.cached ? "cache" : "live";
   return seoReportOutput.parse(result);
 }
 
@@ -717,13 +857,7 @@ async function performance(
         signals.push("improving_position");
       if (delta?.position != null && delta.position > 0)
         signals.push("declining_position");
-      if (
-        current.impressions != null &&
-        current.impressions >= 100 &&
-        current.ctr != null &&
-        current.ctr < 0.02
-      )
-        signals.push("high_impressions_low_ctr");
+      if (isSeoLowCtr(current)) signals.push("high_impressions_low_ctr");
     }
     return {
       ...current,
@@ -751,6 +885,67 @@ async function performance(
       input: identity,
       period: result.period,
       comparisonPeriod: result.comparisonPeriod,
+    }),
+  );
+}
+
+async function applyPersistedPerformance(
+  scope: Scope,
+  websiteId: string,
+  kind: SeoReportKind,
+  input: SeoReportInput,
+  result: SeoReportOutput,
+  fallback: boolean,
+) {
+  const { current, previous, lastSyncedAt } = await persistedSeoPerformance(
+    scope,
+    websiteId,
+    input.provider,
+    result.period,
+    result.comparisonPeriod,
+  );
+  result.metrics = current.metrics;
+  result.comparisonMetrics = previous?.metrics ?? null;
+  result.freshness = {
+    ...result.freshness,
+    fetchedAt: current.fetchedAt,
+    cached: false,
+    source: "persisted",
+    lastSyncedAt,
+    stale:
+      fallback ||
+      !lastSyncedAt ||
+      Date.now() - Date.parse(lastSyncedAt) > 48 * 3_600_000,
+    dataThrough: current.dataThrough,
+  };
+  result.completeness = {
+    state: "partial",
+    reasons: [
+      "GOOGLE_FINAL_ROWS_PRESENT_ONLY",
+      "POSITION_WEIGHTED_BY_IMPRESSIONS",
+      ...(fallback ? ["PROVIDER_FALLBACK_STALE"] : []),
+    ],
+    coveredPeriod: current.coveredPeriod,
+    missingDays: current.missingDays,
+    ...(previous ? { comparisonMissingDays: previous.missingDays } : {}),
+  };
+  result.status = "partial";
+  if (!current.rows.length)
+    result.warnings.push("SEO_NO_PERSISTED_ROWS_FOR_PERIOD");
+  if (current.missingDays.length)
+    result.warnings.push("MISSING_DAYS_DO_NOT_ESTABLISH_ZERO_TRAFFIC");
+  Object.assign(
+    result,
+    paginateSeoRows(current.rows, input, {
+      workspaceId: scope.workspaceId,
+      projectId: scope.projectId,
+      websiteId,
+      kind,
+      period: result.period,
+      comparisonPeriod: result.comparisonPeriod,
+      source: "persisted",
+      sortBy: input.sortBy,
+      sortOrder: input.sortOrder,
     }),
   );
 }

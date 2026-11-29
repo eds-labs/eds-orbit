@@ -147,6 +147,11 @@ const PROJECT_TABLES = [
   "SeoWebsite",
   "SeoWebsiteProperty",
   "SeoOAuthState",
+  "SeoWebsiteIntelligence",
+  "SeoIntelligenceRun",
+  "SeoPerformanceDaily",
+  "SeoSnapshot",
+  "SeoRecommendation",
 ];
 // Project scope plus the chat owner (app.user_id).
 const CHAT_TABLES = [
@@ -406,42 +411,124 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       const t = { workspaceId: s.workspaceId, projectId: s.projectId };
       const assetId = randomUUID();
       await tx.cmsAsset.create({
-        data: { id: assetId, ...t, fileId, mime: "image/png", width: 1, height: 1, bytes: 1, sha256: "a".repeat(64), createdBy: s.userId },
+        data: {
+          id: assetId,
+          ...t,
+          fileId,
+          mime: "image/png",
+          width: 1,
+          height: 1,
+          bytes: 1,
+          sha256: "a".repeat(64),
+          createdBy: s.userId,
+        },
       });
       await tx.cmsAuthor.create({
-        data: { id: randomUUID(), ...t, name: "RLS author", slug: "rls-author", avatarAssetId: assetId, createdBy: s.userId },
+        data: {
+          id: randomUUID(),
+          ...t,
+          name: "RLS author",
+          slug: "rls-author",
+          avatarAssetId: assetId,
+          createdBy: s.userId,
+        },
       });
       await tx.cmsTaxonomyTerm.create({
-        data: { id: randomUUID(), ...t, kind: "tag", locale: "de", translationGroupId: randomUUID(), slug: "rls", name: "RLS", createdBy: s.userId },
+        data: {
+          id: randomUUID(),
+          ...t,
+          kind: "tag",
+          locale: "de",
+          translationGroupId: randomUUID(),
+          slug: "rls",
+          name: "RLS",
+          createdBy: s.userId,
+        },
       });
       const siteId = randomUUID();
       await tx.cmsSite.create({
-        data: { id: siteId, ...t, name: "RLS site", baseUrl: "https://rls.example.invalid", locales: ["de"], defaultLocale: "de", createdBy: s.userId },
+        data: {
+          id: siteId,
+          ...t,
+          name: "RLS site",
+          baseUrl: "https://rls.example.invalid",
+          locales: ["de"],
+          defaultLocale: "de",
+          createdBy: s.userId,
+        },
       });
       const entryId = randomUUID();
       await tx.cmsEntry.create({
-        data: { id: entryId, ...t, type: "article", locale: "de", translationGroupId: randomUUID(), slug: "rls", createdBy: s.userId },
+        data: {
+          id: entryId,
+          ...t,
+          type: "article",
+          locale: "de",
+          translationGroupId: randomUUID(),
+          slug: "rls",
+          createdBy: s.userId,
+        },
       });
       const doc = { schema: "orbit-doc", version: 1, blocks: [] };
-      await tx.cmsDraft.create({ data: { entryId, ...t, body: doc, updatedBy: s.userId } });
+      await tx.cmsDraft.create({
+        data: { entryId, ...t, body: doc, updatedBy: s.userId },
+      });
       const revisionId = randomUUID();
       await tx.cmsRevision.create({
         data: {
-          id: revisionId, ...t, entryId, number: 1, slug: "rls", title: "RLS", excerpt: "", body: doc, fields: {}, seo: {},
-          authorIds: [], termIds: [], contentHash: "b".repeat(64), bodyHash: "c".repeat(64), wordCount: 0, createdBy: s.userId,
+          id: revisionId,
+          ...t,
+          entryId,
+          number: 1,
+          slug: "rls",
+          title: "RLS",
+          excerpt: "",
+          body: doc,
+          fields: {},
+          seo: {},
+          authorIds: [],
+          termIds: [],
+          contentHash: "b".repeat(64),
+          bodyHash: "c".repeat(64),
+          wordCount: 0,
+          createdBy: s.userId,
         },
       });
       await tx.cmsEntrySite.create({ data: { ...t, entryId, siteId } });
       const publicationId = randomUUID();
       await tx.cmsPublication.create({
         data: {
-          id: publicationId, ...t, entryId, revisionId, siteId, action: "publish",
-          idempotencyKey: randomUUID().replaceAll("-", "").padEnd(64, "0"), scheduledAt: new Date(), createdBy: s.userId,
+          id: publicationId,
+          ...t,
+          entryId,
+          revisionId,
+          siteId,
+          action: "publish",
+          idempotencyKey: randomUUID().replaceAll("-", "").padEnd(64, "0"),
+          scheduledAt: new Date(),
+          createdBy: s.userId,
         },
       });
-      await tx.cmsPublicationAttempt.create({ data: { id: randomUUID(), ...t, publicationId, step: "claim", outcome: "ok" } });
+      await tx.cmsPublicationAttempt.create({
+        data: {
+          id: randomUUID(),
+          ...t,
+          publicationId,
+          step: "claim",
+          outcome: "ok",
+        },
+      });
       await tx.cmsRedirect.create({
-        data: { id: randomUUID(), ...t, siteId, fromPath: "/old/", toEntryId: entryId, code: 301, reason: "manual", createdBy: s.userId },
+        data: {
+          id: randomUUID(),
+          ...t,
+          siteId,
+          fromPath: "/old/",
+          toEntryId: entryId,
+          code: 301,
+          reason: "manual",
+          createdBy: s.userId,
+        },
       });
       const source = await create(tx, s, "sources", {
         name: "Synthetic RLS source",
@@ -518,7 +605,10 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
           workspaceId: s.workspaceId,
           projectId: s.projectId,
           name: "Synthetic RLS key",
-          prefix: `ok_${randomUUID().replace(/[^a-z]/g, "").padEnd(12, "a").slice(0, 12)}`,
+          prefix: `ok_${randomUUID()
+            .replace(/[^a-z]/g, "")
+            .padEnd(12, "a")
+            .slice(0, 12)}`,
           secretHash: "c".repeat(64),
           scopes: ["cms:delivery.read"],
           createdBy: s.userId,
@@ -647,7 +737,11 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         },
       });
       await tx.projectCompanyData.create({
-        data: { workspaceId: s.workspaceId, projectId: s.projectId, version: 1 },
+        data: {
+          workspaceId: s.workspaceId,
+          projectId: s.projectId,
+          version: 1,
+        },
       });
       const profile = await tx.projectMarketingProfile.create({
         data: { workspaceId: s.workspaceId, projectId: s.projectId, data: {} },
@@ -816,15 +910,74 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       await seedWebmail(tx, s, mailbox.id);
       await seedAds(tx, s);
       const seoWebsite = await tx.seoWebsite.create({
-        data: { ...t, name: "RLS SEO website", url: "https://rls.example.invalid/" },
+        data: {
+          ...t,
+          name: "RLS SEO website",
+          url: "https://rls.example.invalid/",
+        },
       });
-      await tx.seoWebsiteProperty.create({
+      const seoProperty = await tx.seoWebsiteProperty.create({
         data: {
           ...t,
           websiteId: seoWebsite.id,
           provider: "google-search-console",
           connectionId: randomUUID(),
           propertyId: "sc-domain:rls.example.invalid",
+        },
+      });
+      const websiteRef = { ...t, websiteId: seoWebsite.id };
+      const bindingRef = {
+        ...websiteRef,
+        bindingId: seoProperty.bindingId,
+        provider: seoProperty.provider,
+      };
+      await tx.seoWebsiteIntelligence.create({
+        data: { ...websiteRef, updatedBy: s.userId },
+      });
+      await tx.seoIntelligenceRun.create({
+        data: {
+          ...bindingRef,
+          kind: "sync",
+          key: "rls",
+          status: "queued",
+          actorId: s.userId,
+        },
+      });
+      await tx.seoPerformanceDaily.create({
+        data: {
+          ...bindingRef,
+          day: "2026-11-01",
+          clicks: 1,
+          impressions: 2,
+          position: 4,
+          fetchedAt: new Date(),
+        },
+      });
+      await tx.seoSnapshot.create({
+        data: {
+          ...bindingRef,
+          kind: "sitemap",
+          key: "latest",
+          value: [],
+          fetchedAt: new Date(),
+        },
+      });
+      await tx.seoRecommendation.create({
+        data: {
+          ...bindingRef,
+          key: "rls",
+          category: "performance",
+          priority: "low",
+          status: "open",
+          evidence: {},
+          source: "search_console",
+          ruleVersion: "1",
+          confidence: "low",
+          message: "Fixture",
+          startDate: "2026-11-01",
+          endDate: "2026-11-01",
+          detectedAt: new Date(),
+          lastDetectedAt: new Date(),
         },
       });
       await tx.seoOAuthState.create({
@@ -900,14 +1053,28 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       projectId: s.projectId,
     });
     const initiative = await tx.workInitiative.create({
-      data: { ...row(), key: "RLS", title: "Synthetic RLS initiative", createdBy: s.userId },
+      data: {
+        ...row(),
+        key: "RLS",
+        title: "Synthetic RLS initiative",
+        createdBy: s.userId,
+      },
     });
     workInitiatives.set(s.projectId, initiative.id);
     const milestone = await tx.workMilestone.create({
-      data: { ...row(), initiativeId: initiative.id, title: "Synthetic milestone", createdBy: s.userId },
+      data: {
+        ...row(),
+        initiativeId: initiative.id,
+        title: "Synthetic milestone",
+        createdBy: s.userId,
+      },
     });
     await tx.workTaskCounter.create({
-      data: { workspaceId: s.workspaceId, projectId: s.projectId, lastNumber: 2 },
+      data: {
+        workspaceId: s.workspaceId,
+        projectId: s.projectId,
+        lastNumber: 2,
+      },
     });
     const task = (number: number, parentTaskId?: string) =>
       tx.workTask.create({
@@ -930,38 +1097,108 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       data: { ...row(), taskId: first.id, text: "Synthetic item" },
     });
     await tx.workTaskDependency.create({
-      data: { ...row(), taskId: first.id, dependsOnTaskId: second.id, createdBy: s.userId },
+      data: {
+        ...row(),
+        taskId: first.id,
+        dependsOnTaskId: second.id,
+        createdBy: s.userId,
+      },
     });
     await tx.workComment.create({
-      data: { ...row(), taskId: first.id, authorKind: "user", authorUserId: s.userId, bodyText: "Synthetic comment" },
+      data: {
+        ...row(),
+        taskId: first.id,
+        authorKind: "user",
+        authorUserId: s.userId,
+        bodyText: "Synthetic comment",
+      },
     });
     await tx.workAttachment.create({
-      data: { ...row(), taskId: first.id, fileId, name: "rls.txt", mime: "text/plain", size: 1, addedBy: s.userId },
+      data: {
+        ...row(),
+        taskId: first.id,
+        fileId,
+        name: "rls.txt",
+        mime: "text/plain",
+        size: 1,
+        addedBy: s.userId,
+      },
     });
     await tx.workTaskWatcher.create({
-      data: { workspaceId: s.workspaceId, projectId: s.projectId, taskId: first.id, userId: s.userId },
+      data: {
+        workspaceId: s.workspaceId,
+        projectId: s.projectId,
+        taskId: first.id,
+        userId: s.userId,
+      },
     });
     await tx.workEvent.create({
-      data: { ...row(), taskId: first.id, type: "created", actorKind: "user", actorId: s.userId },
+      data: {
+        ...row(),
+        taskId: first.id,
+        type: "created",
+        actorKind: "user",
+        actorId: s.userId,
+      },
     });
     // AI project manager (ADR 0017).
     await tx.workPmState.create({
-      data: { ...row(), initiativeId: initiative.id, enabled: true, updatedBy: s.userId },
+      data: {
+        ...row(),
+        initiativeId: initiative.id,
+        enabled: true,
+        updatedBy: s.userId,
+      },
     });
     await tx.workPlanProposal.create({
-      data: { ...row(), initiativeId: initiative.id, kind: "new_plan", status: "draft", requestedBy: s.userId, requestedVia: "ui" },
+      data: {
+        ...row(),
+        initiativeId: initiative.id,
+        kind: "new_plan",
+        status: "draft",
+        requestedBy: s.userId,
+        requestedVia: "ui",
+      },
     });
     await tx.workPmFinding.create({
-      data: { ...row(), initiativeId: initiative.id, rule: "overdue", severity: "warning", fingerprint: `overdue:${first.id}`, taskIds: [first.id] },
+      data: {
+        ...row(),
+        initiativeId: initiative.id,
+        rule: "overdue",
+        severity: "warning",
+        fingerprint: `overdue:${first.id}`,
+        taskIds: [first.id],
+      },
     });
     await tx.workPmReport.create({
-      data: { ...row(), initiativeId: initiative.id, kind: "status_report", stateHash: "0".repeat(64), body: "Synthetic report" },
+      data: {
+        ...row(),
+        initiativeId: initiative.id,
+        kind: "status_report",
+        stateHash: "0".repeat(64),
+        body: "Synthetic report",
+      },
     });
     await tx.workHandoff.create({
-      data: { ...row(), taskId: first.id, targetKey: "work.research", input: {}, inputHash: "0".repeat(64), createdBy: s.userId },
+      data: {
+        ...row(),
+        taskId: first.id,
+        targetKey: "work.research",
+        input: {},
+        inputHash: "0".repeat(64),
+        createdBy: s.userId,
+      },
     });
     await tx.workCodingRun.create({
-      data: { ...row(), taskId: first.id, repositoryKey: "orbit", provider: "manual", brief: {}, briefHash: "0".repeat(64), createdBy: s.userId },
+      data: {
+        ...row(),
+        taskId: first.id,
+        repositoryKey: "orbit",
+        provider: "manual",
+        brief: {},
+        briefHash: "0".repeat(64),
+        createdBy: s.userId,
+      },
     });
   }
 
@@ -973,11 +1210,20 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       projectId: s.projectId,
     });
     await tx.issueCounter.create({
-      data: { workspaceId: s.workspaceId, projectId: s.projectId, lastNumber: 2 },
+      data: {
+        workspaceId: s.workspaceId,
+        projectId: s.projectId,
+        lastNumber: 2,
+      },
     });
     const issue = (number: number) =>
       tx.issue.create({
-        data: { ...row(), number, title: "Synthetic RLS issue", createdBy: s.userId },
+        data: {
+          ...row(),
+          number,
+          title: "Synthetic RLS issue",
+          createdBy: s.userId,
+        },
       });
     const first = await issue(1);
     const second = await issue(2);
@@ -995,19 +1241,52 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       },
     });
     await tx.issueEvent.create({
-      data: { ...row(), issueId: first.id, type: "created", actorKind: "user", actorId: s.userId },
+      data: {
+        ...row(),
+        issueId: first.id,
+        type: "created",
+        actorKind: "user",
+        actorId: s.userId,
+      },
     });
     await tx.issueAttachment.create({
-      data: { ...row(), issueId: first.id, fileId, name: "rls.txt", mime: "text/plain", size: 1, addedBy: s.userId },
+      data: {
+        ...row(),
+        issueId: first.id,
+        fileId,
+        name: "rls.txt",
+        mime: "text/plain",
+        size: 1,
+        addedBy: s.userId,
+      },
     });
     await tx.issueDuplicateCandidate.create({
-      data: { ...row(), issueId: second.id, candidateIssueId: first.id, method: "lexical", score: 0.5 },
+      data: {
+        ...row(),
+        issueId: second.id,
+        candidateIssueId: first.id,
+        method: "lexical",
+        score: 0.5,
+      },
     });
     await tx.issueExternalRef.create({
-      data: { ...row(), issueId: first.id, system: "github", externalId: "eds-labs/orbit#1", createdBy: s.userId },
+      data: {
+        ...row(),
+        issueId: first.id,
+        system: "github",
+        externalId: "eds-labs/orbit#1",
+        createdBy: s.userId,
+      },
     });
     await tx.issueDelivery.create({
-      data: { ...row(), issueId: first.id, kind: "pr_merged", source: "manual", observedAt: new Date(), recordedBy: s.userId },
+      data: {
+        ...row(),
+        issueId: first.id,
+        kind: "pr_merged",
+        source: "manual",
+        observedAt: new Date(),
+        recordedBy: s.userId,
+      },
     });
   }
 
@@ -1028,16 +1307,27 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       },
     });
     await tx.adSyncState.create({
-      data: { ...scope, accountId: account.id, stream: "structure", nextRunAt: new Date() },
+      data: {
+        ...scope,
+        accountId: account.id,
+        stream: "structure",
+        nextRunAt: new Date(),
+      },
     });
     await tx.adProviderThrottle.create({
-      data: { ...scope, scope: "meta", bucket: "rls_bucket", windowStart: new Date() },
+      data: {
+        ...scope,
+        scope: "meta",
+        bucket: "rls_bucket",
+        windowStart: new Date(),
+      },
     });
     await tx.adOAuthState.create({
       data: {
         id: randomUUID(),
         ...scope,
-        stateHash: randomUUID().replaceAll("-", "") + randomUUID().replaceAll("-", ""),
+        stateHash:
+          randomUUID().replaceAll("-", "") + randomUUID().replaceAll("-", ""),
         provider: "meta",
         appConnectionId: randomUUID(),
         userId: s.userId,
@@ -1069,13 +1359,31 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       data: { ...row(), scheduleTimezone: "UTC", createdBy: s.userId },
     });
     const variant = await tx.socialPostVariant.create({
-      data: { ...row(), postId: post.id, accountId: account.id, body: "RLS", contentHash: "c".repeat(64) },
+      data: {
+        ...row(),
+        postId: post.id,
+        accountId: account.id,
+        body: "RLS",
+        contentHash: "c".repeat(64),
+      },
     });
     await tx.socialPostMedia.create({
-      data: { ...row(), variantId: variant.id, fileId, position: 0, kind: "image", sha256: "d".repeat(64) },
+      data: {
+        ...row(),
+        variantId: variant.id,
+        fileId,
+        position: 0,
+        kind: "image",
+        sha256: "d".repeat(64),
+      },
     });
     const publication = await tx.socialPublication.create({
-      data: { ...row(), variantId: variant.id, accountId: account.id, idempotencyKey: randomUUID() },
+      data: {
+        ...row(),
+        variantId: variant.id,
+        accountId: account.id,
+        idempotencyKey: randomUUID(),
+      },
     });
     await tx.socialDeliveryAttempt.create({
       data: {
@@ -1088,7 +1396,13 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       },
     });
     await tx.socialAccountThrottle.create({
-      data: { ...scope, accountId: account.id, window: "minute", windowStart: new Date(), count: 1 },
+      data: {
+        ...scope,
+        accountId: account.id,
+        window: "minute",
+        windowStart: new Date(),
+        count: 1,
+      },
     });
     await tx.socialOAuthState.create({
       data: {
@@ -1102,10 +1416,22 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       },
     });
     await tx.socialMetricSnapshot.create({
-      data: { ...row(), publicationId: publication.id, metric: "likes", value: 1, period: "lifetime", observedAt: new Date() },
+      data: {
+        ...row(),
+        publicationId: publication.id,
+        metric: "likes",
+        value: 1,
+        period: "lifetime",
+        observedAt: new Date(),
+      },
     });
     await tx.socialProviderState.create({
-      data: { ...scope, namespace: "instagram.workflow", recordKey: randomUUID(), body: {} },
+      data: {
+        ...scope,
+        namespace: "instagram.workflow",
+        recordKey: randomUUID(),
+        body: {},
+      },
     });
     await tx.socialMediaAsset.create({
       data: {
@@ -1414,15 +1740,22 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
   it("lets the business role only read granted connections and keep spend counters (ADR 0014)", () => {
     for (const name of GRANTED_READ_TABLES) {
       const t = tables.find((x) => x.relname === name)!;
-      expect({ name, grants: [t.select, t.insert, t.update, t.delete] }).toEqual(
-        { name, grants: [true, false, false, false] },
-      );
+      expect({
+        name,
+        grants: [t.select, t.insert, t.update, t.delete],
+      }).toEqual({ name, grants: [true, false, false, false] });
     }
     for (const name of COUNTER_TABLES) {
       const counter = tables.find((x) => x.relname === name)!;
-      expect({ name, grants: [counter.select, counter.insert, counter.update, counter.delete] }).toEqual(
-        { name, grants: [true, true, true, false] },
-      );
+      expect({
+        name,
+        grants: [
+          counter.select,
+          counter.insert,
+          counter.update,
+          counter.delete,
+        ],
+      }).toEqual({ name, grants: [true, true, true, false] });
     }
   });
 
@@ -1552,6 +1885,11 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         "SeoWebsiteProperty",
         `INSERT INTO "SeoWebsiteProperty" ("workspaceId", "projectId", "websiteId", provider, "connectionId", "propertyId") VALUES ($1::uuid, $2::uuid, $3::uuid, 'google-search-console', $4::uuid, 'sc-domain:rls.example.invalid')`,
         [b.workspaceId, b.projectId, bWebsite.id, randomUUID()],
+      ],
+      [
+        "SeoWebsiteIntelligence",
+        `INSERT INTO "SeoWebsiteIntelligence" ("workspaceId", "projectId", "websiteId", "updatedBy") VALUES ($1::uuid, $2::uuid, $3::uuid, 'rls')`,
+        [b.workspaceId, b.projectId, bWebsite.id],
       ],
       [
         "SeoOAuthState",

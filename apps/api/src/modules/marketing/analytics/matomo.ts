@@ -5,7 +5,11 @@ import {
   authorize,
   PROJECT_OWN,
 } from "../../../platform/tenancy/permissions.ts";
-import { scoped, type DbTx } from "../../../../../../packages/db/src/index.ts";
+import {
+  Prisma,
+  scoped,
+  type DbTx,
+} from "../../../../../../packages/db/src/index.ts";
 import {
   createMatomoClient,
   matomoGoogleSearchReport,
@@ -55,6 +59,7 @@ export const matomoImportInput = z
     currency: z.string().regex(/^[A-Z]{3}$/),
     method: z.enum(matomoImportMethods),
     goalId: z.number().int().positive().optional(),
+    segment: z.literal("organic_search").optional(),
   })
   .strict()
   .refine((i) => i.goalId === undefined || i.method === "Goals.get", {
@@ -146,7 +151,7 @@ function moneyMicros(v: unknown) {
 function displayLabel(raw: string, method: string) {
   if (raw.length > 2000 || /[\u0000-\u001f]/.test(raw))
     throw new DomainError("INVALID_MATOMO_LABEL");
-  if (method === "Actions.getPageUrls") {
+  if (["Actions.getPageUrls", "Actions.getEntryPageUrls"].includes(method)) {
     try {
       const u = new URL(raw);
       if (!["https:", "http:"].includes(u.protocol) || u.username || u.password)
@@ -174,13 +179,16 @@ export function normalizeMatomoReport(
     snapshot.method !== input.method ||
     snapshot.period !== "day" ||
     snapshot.date !== input.date ||
-    snapshot.siteTimezone !== input.siteTimezone
+    snapshot.siteTimezone !== input.siteTimezone ||
+    snapshot.segment !== input.segment
   )
     throw new DomainError("MATOMO_PROVENANCE_MISMATCH");
   const search = input.method === matomoGoogleSearchReport;
-  const table = ["Referrers.getCampaigns", "Actions.getPageUrls"].includes(
-    input.method,
-  );
+  const table = [
+    "Referrers.getCampaigns",
+    "Actions.getPageUrls",
+    "Actions.getEntryPageUrls",
+  ].includes(input.method);
   if (
     table || search
       ? !Array.isArray(snapshot.data)
@@ -201,7 +209,9 @@ export function normalizeMatomoReport(
       throw new DomainError("INVALID_MATOMO_REPORT");
     const row = value as Record<string, unknown>,
       rawLabel = table
-        ? row.label
+        ? input.method === "Actions.getEntryPageUrls"
+          ? (row.url ?? row.label)
+          : row.label
         : input.method === "Goals.get"
           ? "goal:" + (input.goalId ?? "all")
           : "site:all";
@@ -212,7 +222,12 @@ export function normalizeMatomoReport(
     // Reports with different denominators must never be silently summed by the insight service.
     const accountId =
       `${input.connectorId}:site:${input.siteId}:report:${input.method}:goal:${input.goalId ?? "all"}` +
-      (input.method === "Actions.getPageUrls" ? ":page:" + identity : "");
+      (["Actions.getPageUrls", "Actions.getEntryPageUrls"].includes(
+        input.method,
+      )
+        ? ":page:" + identity
+        : "") +
+      (input.segment ? ":segment:" + input.segment : "");
     const externalId = hash([
       accountId,
       input.date,
@@ -233,6 +248,14 @@ export function normalizeMatomoReport(
       connectorId: input.connectorId,
       siteId: input.siteId,
       accountId,
+      ...(input.segment
+        ? {
+            segment: input.segment,
+            bounceCount: count(row.bounce_count),
+            visitDurationSeconds: count(row.sum_visit_length),
+            entryVisits: count(row.entry_nb_visits),
+          }
+        : {}),
       reportMethod: input.method,
       reportFamily: input.method,
       date: input.date,
@@ -384,6 +407,7 @@ export async function importMatomoReport(
     date: input.date,
     siteTimezone: input.siteTimezone,
     ...(input.goalId ? { goalId: input.goalId } : {}),
+    ...(input.segment ? { segment: input.segment } : {}),
   };
   const readReport = (report: MatomoReportInput) =>
     client.report(report).catch((error: unknown) => {
@@ -403,6 +427,7 @@ export async function importMatomoReport(
       ...request,
       method: "Goals.getGoals",
       goalId: undefined,
+      segment: undefined,
     });
     const records = Array.isArray(goals.data)
       ? goals.data
@@ -441,6 +466,7 @@ export async function readMatomoTrend(tx: DbTx, scope: Scope) {
       AND: [
         { data: { path: ["source"], equals: "matomo" } },
         { data: { path: ["synthetic"], equals: false } },
+        { data: { path: ["segment"], equals: Prisma.AnyNull } },
         {
           OR: [
             "VisitsSummary.get",
