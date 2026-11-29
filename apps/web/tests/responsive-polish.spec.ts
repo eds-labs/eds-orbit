@@ -30,7 +30,22 @@ test("project pages use the dashboard's content width and left edge", async ({
   page,
 }) => {
   await signIn(page);
-  const base = `/p/${projectId()}`;
+  const id = projectId();
+  const base = `/p/${id}`;
+  // Exercise the workspace layout even when the installation's flag is off.
+  await page.route(`**/api/projects/${id}/knowledge-workspace?*`, (route) =>
+    route.fulfill({
+      json: {
+        enabled: true,
+        profile: {},
+        drafts: [],
+        runs: [],
+        proposals: [],
+        facts: [],
+        sources: [],
+      },
+    }),
+  );
   const routes = [
     { path: base, surface: ".project-home" },
     { path: `${base}/marketing`, surface: ".page-head" },
