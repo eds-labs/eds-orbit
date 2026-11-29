@@ -176,6 +176,7 @@ export const platformDeclaration: PlatformDeclaration = {
     "ImageProvenance",
     "Notification",
     "NotificationPreference",
+    "ProjectCompanyData",
     "ProjectHomeLayout",
     "ProjectModule",
     "Entity",
