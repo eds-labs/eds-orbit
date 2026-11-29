@@ -20,6 +20,7 @@ import {
 } from "./api";
 import { workText } from "./labels";
 import { TaskRow, useWorkAccess, useWorkLists } from "./shared";
+import { PersonalTaskForm } from "./personal-tasks";
 import { TaskDetailView } from "./task-detail";
 
 // The task list (plan §5.1): filters, search, sort and "load more", with the
@@ -59,6 +60,7 @@ export function TaskListView() {
   const [pages, setPages] = useState<Array<string | null>>([null]);
   const [revision, setRevision] = useState(0);
   const [creating, setCreating] = useState(false);
+  const [personal, setPersonal] = useState(false);
   useEffect(() => {
     const category = readParam("category");
     if (category && (STATUS_CATEGORIES as readonly string[]).includes(category))
@@ -75,7 +77,11 @@ export function TaskListView() {
             <Plus aria-hidden /> {t.newTask}
           </Button>
         )}
+        {access.write && <Button variant="outline" onClick={() => setPersonal(true)}>{locale === "de" ? "Private Aufgabe" : "Private task"}</Button>}
       </PageHead>
+      {personal && <PersonalTaskForm onClose={() => setPersonal(false)} onCreated={id => {
+        setPersonal(false); setRevision(n => n + 1); openTask(id);
+      }} />}
       {creating && (
         <TaskForm
           onClose={() => setCreating(false)}

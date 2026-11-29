@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  ContactRound,
   ChartColumn,
   ClipboardCheck,
   Landmark,
@@ -9,6 +10,7 @@ import {
 import { labels } from "@/lib/i18n";
 import type { Label, WebModule } from "@/platform/shell/types";
 import { financeAttention } from "./attention";
+import { ClientRecords } from "./client-records";
 import { FinanceEntries } from "./entries";
 import { FinanceHome } from "./home";
 import { FinanceInvoices } from "./invoices";
@@ -55,6 +57,8 @@ export const financeWeb: WebModule = {
   aiCeilings: financeAiCeilings,
   attention: financeAttention,
   views: [
+    { key: "finance.clients", path: "clients", component: ClientRecords,
+      nav: { label: { de: "Kundenakten", en: "Customer records" }, icon: ContactRound, order: 15 } },
     {
       key: "finance",
       path: "",

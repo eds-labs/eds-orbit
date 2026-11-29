@@ -1,3 +1,4 @@
+import { previewCustomerReply } from "../../platform/templates/customer-reply.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
@@ -490,9 +491,19 @@ async function ticketAgentSummary(tx: DbTx, scope: Scope, ticketId: string) {
   };
 }
 
+export async function ticketTemplate(tx: DbTx, scope: Scope, id: string, language: "en" | "de") {
+  const ticket = await loadTicket(tx, scope, id);
+  const contact = await tx.supportContact.findFirst({
+    where: { projectId: scope.projectId, id: ticket.contactId, deletedAt: null },
+    select: { name: true, email: true },
+  });
+  return previewCustomerReply(language, contact ?? { name: null, email: null });
+}
+
 const replyInput = z
   .object({
     bodyText: z.string().trim().min(1).max(20_000),
+    subject: z.string().trim().min(1).max(200).regex(/^[^\r\n]+$/).optional(),
     fileIds: z.array(z.uuid()).max(10).default([]),
   })
   .strict();
@@ -531,7 +542,7 @@ export async function replyToTicket(
     },
   });
   const attachments = await attachFiles(tx, scope, message.id, files);
-  await deliverMessage(tx, scope, ticket, message, options);
+  await deliverMessage(tx, scope, ticket, message, { ...options, ...(input.subject ? { subject: input.subject } : {}) });
   const status = ["new", "open", "resolved", "closed"].includes(ticket.status)
     ? "pending_customer"
     : ticket.status;

@@ -132,6 +132,8 @@ export function taskView(row: TaskRow) {
   return {
     id: row.id,
     number: row.number,
+    visibility: row.visibility,
+    handedOffTaskId: row.handedOffTaskId,
     initiativeId: row.initiativeId,
     milestoneId: row.milestoneId,
     parentTaskId: row.parentTaskId,
@@ -268,7 +270,7 @@ export async function createTask(
   raw: unknown,
   actor: WorkActor,
   source: TaskSource = "manual",
-  preloaded?: { settings?: WorkSettings; assignable?: Set<string> },
+  preloaded?: { settings?: WorkSettings; assignable?: Set<string>; visibility?: "personal" | "team" },
 ) {
   const input = createTaskInput.parse(raw);
   const settings = preloaded?.settings ?? (await readWorkSettings(tx, scope)).settings;
@@ -307,6 +309,7 @@ export async function createTask(
       workspaceId: scope.workspaceId,
       projectId: scope.projectId,
       number,
+      visibility: preloaded?.visibility ?? "project",
       ...shape,
       title: input.title,
       description: input.description ?? null,
@@ -336,6 +339,13 @@ export async function createTask(
       },
     });
   const task = await loadTask(tx, scope, id);
+  if (preloaded?.visibility) {
+    // Restricted tasks have no project-wide events, feeds or watchers. The
+    // recipient opens the released copy from My Tasks with fresh team rights.
+    if (task.assigneeUserId && preloaded.visibility === "team")
+      await notifyTask(tx, scope, "work_task_assigned", { id, number, title: "" }, [task.assigneeUserId]);
+    return task;
+  }
   await workEvent(tx, scope, { taskId: id }, "created", actor, {}, { number, status: status.key, source }, now);
   await audit(tx, scope, "work.task.created", id, { number, source });
   await workDomainEvent(tx, scope, "work.task.created", subject(id), actor, {
@@ -458,7 +468,8 @@ export async function updateTask(
     if (status.category !== "done") data.completedAt = null;
     fieldsChanged.push("status");
     statusChange = { from: row.status, to: status.key, fromCategory: row.statusCategory, toCategory: status.category };
-    await workEvent(tx, scope, { taskId: row.id }, "status", actor, { status: row.status }, { status: status.key }, now);
+    if (row.visibility === "project")
+      await workEvent(tx, scope, { taskId: row.id }, "status", actor, { status: row.status }, { status: status.key }, now);
   }
   if (!fieldsChanged.length) return row;
   await tx.workTask.update({
@@ -466,6 +477,7 @@ export async function updateTask(
     data: { ...data, version: { increment: 1 } },
   });
   const task = await loadTask(tx, scope, row.id);
+  if (row.visibility !== "project") return task;
   await audit(tx, scope, "work.task.updated", row.id, { number: row.number, fields: fieldsChanged });
   await workDomainEvent(tx, scope, "work.task.updated", subject(row.id), actor, {
     number: row.number,

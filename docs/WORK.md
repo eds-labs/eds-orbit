@@ -4,6 +4,8 @@ The project management module manages initiatives ("Vorhaben"), milestones, task
 
 **State (2026-10-25): Phase 1 is deployed to production (`5f89cc00`) with both migrations, and `ORBIT_WORK` is off.** Switching `ORBIT_WORK` on is a separate approved step.
 
+The [customer work pilot](WORK_CUSTOMER_PILOT.md) documents private capture, explicit team handoff, customer files and reply drafts.
+
 ## Terms
 
 | UI (German) | Code / docs | Meaning |

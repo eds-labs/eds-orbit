@@ -59,7 +59,7 @@ generate_env() {
             echo "SERVICE_URL_WEB=https://$E2E_APEX"
             echo "EXECUTION_MODE=live"
             echo "ENABLE_EXTERNAL_WRITES=true"
-            for flag in ORBIT_WEBMAIL ORBIT_SUPPORT ORBIT_FINANCE ORBIT_EMAIL ORBIT_FILES ORBIT_MODULES ORBIT_ADMINISTRATION; do
+            for flag in ORBIT_WORK ORBIT_WEBMAIL ORBIT_SUPPORT ORBIT_FINANCE ORBIT_EMAIL ORBIT_FILES ORBIT_MODULES ORBIT_ADMINISTRATION; do
                 echo "$flag=true"
             done
             echo "ORBIT_WEBMAIL_REPLICAS=1"

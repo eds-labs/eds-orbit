@@ -325,7 +325,7 @@ function Column({
               last={index === tasks.length - 1}
               statuses={statuses}
               t={t}
-              write={write}
+              write={write && (!task.visibility || task.visibility === "project")}
               members={members}
               onOpen={onOpen}
               onMove={onMove}

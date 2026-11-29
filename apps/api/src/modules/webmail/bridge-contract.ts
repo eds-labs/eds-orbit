@@ -61,6 +61,13 @@ export const sessionAuthorizeRequest = z
 export const sessionAuthorizeOk = z.object({
   ok: z.literal(true),
   capabilities: z.array(webmailCapability),
+  replyTemplate: z.object({
+    key: z.string(), version: z.int().positive(),
+    variants: z.strictObject({
+      de: z.object({ subject: z.string(), body: z.string() }),
+      en: z.object({ subject: z.string(), body: z.string() }),
+    }),
+  }).optional(),
   /** For the link back into Orbit when the client is not embedded. */
   projectId: z.uuid(),
   /** The mailbox address: the identity and the From check. */

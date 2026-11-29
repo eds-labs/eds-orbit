@@ -46,6 +46,7 @@ import {
   noteOnTicket,
   replyToTicket,
   ticketDetail,
+  ticketTemplate,
   ticketSummary,
   requestDraft,
   updateContact,
@@ -119,6 +120,12 @@ export const supportRoutes: RoutesContribution = ({ app, auth }) => {
         await readTicketCustomerContext(scope, ticket(params), "agent"),
       );
     },
+  );
+  app.get(`${BASE}/tickets/:ticketId/reply-template`, req =>
+    inSupport(auth, req, SUPPORT_TICKETS_REPLY, (tx, scope, p) => {
+      const { language } = z.object({ language: z.enum(["en", "de"]) }).strict().parse(req.query);
+      return ticketTemplate(tx, scope, ticket(p), language);
+    }),
   );
   app.post(`${BASE}/tickets/:ticketId/replies`, (req) =>
     inSupport(auth, req, SUPPORT_TICKETS_REPLY, (tx, scope, p) =>

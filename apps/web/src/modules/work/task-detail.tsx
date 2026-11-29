@@ -28,6 +28,7 @@ import {
 } from "./api";
 import { workText, type WorkText } from "./labels";
 import { memberName, PriorityBadge, StatusBadge, TaskRow, useWorkAccess, useWorkLists } from "./shared";
+import { RestrictedTask } from "./personal-tasks";
 import { TaskAgents } from "./pm-task";
 
 // One task with everything that hangs on it (plan §5.2): fields, subtasks,
@@ -84,6 +85,9 @@ export function TaskDetailView({
   if (detail.error) return <ResourceError error={detail.error} retry={detail.refresh} />;
   const d = detail.data!;
   const task = d.task;
+  if (task.visibility && task.visibility !== "project") return (
+    <RestrictedTask key={task.id} task={task} teams={lists.settings?.teams ?? []} members={lists.members} statuses={lists.statuses} canWrite={access.write} onBack={onBack} onChanged={changed}/>
+  );
   const path = (rest: string) => workPath(project.id, rest);
   const patchTask = (fields: Record<string, unknown>) =>
     change(() => send(path(`/tasks/${task.id}`), "PATCH", { expectedVersion: task.version, ...fields }));

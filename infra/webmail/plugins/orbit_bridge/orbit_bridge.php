@@ -388,6 +388,10 @@ class orbit_bridge extends rcube_plugin
         $this->rcmail->output->set_env('orbit_parent_origin', $this->parentOrigin());
         $this->rcmail->output->set_env('orbit_can_convert', $canConvert);
         $this->rcmail->output->set_env('orbit_disabled_commands', $this->policy->disabledCommands($capabilities));
+        if ($args['action'] === 'compose' && in_array('send', $capabilities, true) && isset($authorization['replyTemplate'])) {
+            $this->rcmail->output->set_env('orbit_reply_template', $authorization['replyTemplate']);
+            $this->include_script('reply_template.js');
+        }
         $this->include_script('orbit_bridge.js');
         $this->markDocument($capabilities);
 

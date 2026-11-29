@@ -28,6 +28,7 @@ import {
 } from "./api";
 import { supportText, type SupportText } from "./labels";
 import { TagPicker, useSupportLists } from "./tags";
+import { ReplyTemplate } from "./reply-template";
 import { CustomerAccountCard } from "./customer-context";
 import { useShell } from "@/platform/shell/shell-context";
 import { AppLink } from "@/platform/ui/app-link";
@@ -506,12 +507,14 @@ export function Composer({
   onSent: () => void;
   initialText?: string;
 }) {
-  const { project } = useWorkspace();
+  const { project, locale } = useWorkspace();
+  const [subject, setSubject] = useState("");
   const [mode, setMode] = useState<"reply" | "note">("reply");
   const [text, setText] = useState(initialText);
   const [files, setFiles] = useState<File[]>([]);
   const mutation = useMutation(() => {
     setText("");
+    setSubject("");
     setFiles([]);
     onSent();
   });
@@ -528,6 +531,7 @@ export function Composer({
         fileIds.push((await uploadSupportFile(project.id, file)).id);
       return post(supportPath(project.id, `/tickets/${ticketId}/replies`), {
         bodyText: text,
+        ...(subject.trim() ? { subject } : {}),
         fileIds,
       });
     });
@@ -545,6 +549,13 @@ export function Composer({
       <p className="support-composer-hint">
         {mode === "note" ? t.noteHint : t.replyHint}
       </p>
+      {mode === "reply" && <>
+        <ReplyTemplate ticketId={ticketId} onInsert={draft => {
+          setSubject(draft.subject);
+          setText(current => current ? current + "\n\n" + draft.body : draft.body);
+        }}/>
+        {subject && <label>{locale === "de" ? "Betreff" : "Subject"}<input value={subject} maxLength={200} onChange={e => setSubject(e.target.value)}/></label>}
+      </>}
       <Textarea
         aria-label={mode === "note" ? t.note : t.reply}
         value={text}

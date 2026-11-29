@@ -61,7 +61,7 @@ export async function notifyTask(
   await notifyMembers(tx, scope, {
     kind,
     userIds: to,
-    title: `#${task.number} · ${task.title}`.slice(0, 200),
+    title: task.title ? `#${task.number} · ${task.title}`.slice(0, 200) : `#${task.number}`,
     body,
     link: taskPath(scope.projectId, task.id),
   });

@@ -61,6 +61,10 @@ const PROJECT_TABLES = [
   "FinanceCategory",
   "FinanceCostCenter",
   "FinanceCounterparty",
+    "CrmCompany",
+    "CrmContact",
+    "ClientDocument",
+    "ClientDocumentVersion",
   "FinanceDocument",
   "FinanceDocumentRevision",
   "FinanceEntryCounter",
@@ -228,6 +232,7 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     DomainEvent: [true, true, false, true],
     // Task history is append-only; deleting a task still cascades.
     WorkEvent: [true, true, false, false],
+    ClientDocumentVersion: [true, true, false, false],
     // ADR 0028: an image provenance record is immutable; project deletion
     // still cascades.
     ImageProvenance: [true, true, false, false],
@@ -1165,6 +1170,10 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         defaultCategoryId: category.id,
       },
     });
+    const company = await tx.crmCompany.create({ data: { ...row(), externalKey: "rls", name: "Test", counterpartyId: counterparty.id } });
+    await tx.crmContact.create({data: { ...row(), name: "Test", email: "test@example.invalid", companyId: company.id }});
+    const clientDoc = await tx.clientDocument.create({ data: { ...row(), companyId: company.id, title: "Test", createdBy: s.userId } });
+    await tx.clientDocumentVersion.create({ data: { ...row(), documentId: clientDoc.id, number: 1, fileId } });
     const financeMailbox = await tx.financeMailbox.create({
       data: { ...row(), emailConnectionId: connectionId },
     });

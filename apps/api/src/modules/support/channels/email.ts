@@ -96,7 +96,7 @@ export async function queueEmailMessage(
   scope: Scope,
   ticket: TicketRow,
   message: MessageRow,
-  options: { automatic?: boolean; to?: string; byPerson?: boolean } = {},
+  options: { subject?: string; automatic?: boolean; to?: string; byPerson?: boolean } = {},
 ): Promise<string> {
   const notSent = async () => {
     await tx.supportMessage.update({
@@ -130,7 +130,7 @@ export async function queueEmailMessage(
     scope,
     {
       to: [to],
-      subject: replySubject(ticket.subject, ticket.number),
+      subject: options.subject ?? replySubject(ticket.subject, ticket.number),
       text: message.bodyText,
       moduleId: "support",
       automatic: options.automatic ?? false,

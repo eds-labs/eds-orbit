@@ -78,6 +78,7 @@ export type Milestone = {
   tasks?: { total: number; open: number };
 };
 export type TaskItem = {
+  visibility?: "project" | "personal" | "team";
   id: string;
   number: number;
   initiativeId: string | null;
@@ -109,7 +110,7 @@ export type TaskItem = {
     blockedBy: number;
   };
 };
-export type Task = TaskItem & { description: string | null; createdBy: string; createdAt: string };
+export type Task = TaskItem & { handedOffTaskId?: string | null; description: string | null; createdBy: string; createdAt: string };
 export type TaskRef = {
   id: string;
   number: number;

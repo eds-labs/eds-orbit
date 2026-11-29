@@ -145,6 +145,7 @@ export function SupportInbox() {
         {ticketId && (
           <section className="support-detail">
             <TicketView
+              key={project.id + ":" + ticketId}
               ticketId={ticketId}
               onBack={() => openTicket(null)}
               onChanged={() => setRevision((n) => n + 1)}

@@ -13,6 +13,7 @@ import {
 } from "../../platform/links/links.ts";
 import { LINK_RELATIONS, OBJECT_TYPE } from "../../../../../packages/module-contracts/src/index.ts";
 import { userActor, uuid, workMembers } from "./common.ts";
+import { capturePersonal, handoffPersonal, workAudience } from "./personal-tasks.ts";
 import { requireWork } from "./gate.ts";
 import {
   createInitiative,
@@ -61,6 +62,7 @@ import {
   setTaskArchived,
   taskView,
   updateTask,
+  updateTaskInput,
 } from "./tasks.ts";
 
 // The project management HTTP API (plan §4.4): a thin layer over the
@@ -91,6 +93,7 @@ async function inWork<T>(
 const id = (p: Params, key = "id") => uuid.parse(p[key]);
 const flag = (query: unknown, name: string) =>
   z.object({ [name]: z.enum(["true", "false"]).optional() }).strict().parse(query ?? {})[name] === "true";
+const statusOnly = updateTaskInput.pick({ expectedVersion: true, status: true }).required().strict();
 const settingsInput = z
   .object({ settings: z.unknown(), version: z.int().min(1) })
   .strict();
@@ -187,12 +190,24 @@ export const workRoutes: RoutesContribution = (context) => {
     }),
   );
 
+  app.post(`${BASE}/personal-tasks`, (req) =>
+    inWork(auth, req, WORK_WRITE, (tx, scope) => capturePersonal(tx, scope, req.body)),
+  );
+  app.post(`${BASE}/personal-tasks/:id/handoff`, (req) =>
+    inWork(auth, req, WORK_WRITE, (tx, scope, p) => handoffPersonal(tx, scope, id(p), req.body)),
+  );
   // Tasks.
   app.get(`${BASE}/tasks`, (req) =>
-    inWork(auth, req, WORK_READ, (tx, scope) => listTasks(tx, scope, req.query ?? {})),
+    inWork(auth, req, WORK_READ, async (tx, scope) => {
+      await workAudience(tx, scope);
+      return listTasks(tx, scope, req.query ?? {});
+    }),
   );
   app.get(`${BASE}/my`, (req) =>
-    inWork(auth, req, WORK_READ, (tx, scope) => myTasks(tx, scope)),
+    inWork(auth, req, WORK_READ, async (tx, scope) => {
+      await workAudience(tx, scope);
+      return myTasks(tx, scope);
+    }),
   );
   app.post(`${BASE}/tasks`, (req) =>
     inWork(auth, req, WORK_WRITE, async (tx, scope) =>
@@ -207,12 +222,18 @@ export const workRoutes: RoutesContribution = (context) => {
     }),
   );
   app.get(`${BASE}/tasks/:id`, (req) =>
-    inWork(auth, req, WORK_READ, (tx, scope, p) => taskDetail(tx, scope, id(p))),
+    inWork(auth, req, WORK_READ, async (tx, scope, p) => {
+      await workAudience(tx, scope);
+      return taskDetail(tx, scope, id(p));
+    }),
   );
   app.patch(`${BASE}/tasks/:id`, (req) =>
-    inWork(auth, req, WORK_WRITE, async (tx, scope, p) =>
-      taskView(await updateTask(tx, scope, id(p), req.body, userActor(scope))),
-    ),
+    inWork(auth, req, WORK_WRITE, async (tx, scope, p) => {
+      // Restricted tasks can change status here. Structural edits still run
+      // with project-only RLS, so a public task cannot link to a private one.
+      if (statusOnly.safeParse(req.body).success) await workAudience(tx, scope);
+      return taskView(await updateTask(tx, scope, id(p), req.body, userActor(scope)));
+    }),
   );
   app.post(`${BASE}/tasks/:id/move`, (req) =>
     inWork(auth, req, WORK_WRITE, async (tx, scope, p) =>

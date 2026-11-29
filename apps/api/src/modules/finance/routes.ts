@@ -39,6 +39,7 @@ import {
   listCounterparties,
   updateCounterparty,
 } from "./counterparties.ts";
+import { appendVersion, clientRecords, createClientDocument, importContacts, ownedDocument, releaseVersion, versionFile } from "./client-records.ts";
 import { createExport } from "./exports/exporter.ts";
 import {
   listProcessingErrors,
@@ -111,7 +112,7 @@ const INLINE_TYPES = new Set([
 const UPLOAD_RATE = { rateLimit: { max: 60, timeWindow: "1 minute" } };
 const EXPORT_RATE = { rateLimit: { max: 10, timeWindow: "1 minute" } };
 
-type Params = { projectId: string; id?: string };
+type Params = { projectId: string; id?: string; number?: string };
 type Req = Parameters<typeof scopeFor>[1];
 
 const settingsInput = z
@@ -207,6 +208,11 @@ async function inFinance<T>(
     },
   );
   return toJson(result);
+}
+
+function decodeFileName(header: string | string[] | undefined) {
+  if (typeof header !== "string") return undefined;
+  try { return decodeURIComponent(header); } catch { return undefined; }
 }
 
 const idOf = (p: Params) => recordId.parse(p.id);
@@ -365,6 +371,23 @@ export const financeRoutes: RoutesContribution = ({ app, auth }) => {
       { parseAs: "buffer", bodyLimit: loadConfig().FILES_MAX_BYTES },
       (_req, body, done) => done(null, body),
     );
+    child.post(`${BASE}/client-documents/:id/versions`, {
+      bodyLimit: loadConfig().FILES_MAX_BYTES, config: UPLOAD_RATE,
+      onRequest: async req => {
+        (req as { orbitModule?: string }).orbitModule = MODULE;
+        const scope = await financeScope(auth, req, FINANCE_WRITE);
+        await assertModuleEnabledFor(scope, MODULE);
+        await scoped(scope.workspaceId, scope.projectId, tx => ownedDocument(tx, scope, z.uuid().parse((req.params as Params).id)));
+        uploadScope.set(req, scope);
+      },
+    }, async (req, reply) => {
+      const scope = uploadScope.get(req);
+      if (!scope || !Buffer.isBuffer(req.body)) throw new DomainError("FILE_BODY_REQUIRED", 415);
+      const result = await appendVersion(scope, z.uuid().parse((req.params as Params).id), {
+        bytes: req.body, mime: String(req.headers["x-file-type"] ?? ""), name: decodeFileName(req.headers["x-file-name"]) ?? "",
+      });
+      return reply.code(201).send(result);
+    });
     child.post(
       `${BASE}/documents`,
       {
@@ -395,14 +418,7 @@ export const financeRoutes: RoutesContribution = ({ app, auth }) => {
         const scope = uploadScope.get(req);
         if (!scope || !Buffer.isBuffer(req.body))
           throw new DomainError("FILE_BODY_REQUIRED", 415);
-        const name = req.headers["x-file-name"];
-        let decoded: string | undefined;
-        if (typeof name === "string")
-          try {
-            decoded = decodeURIComponent(name);
-          } catch {
-            decoded = undefined;
-          }
+        const decoded = decodeFileName(req.headers["x-file-name"]);
         const result = await ingestDocument(scope, {
           source: "upload",
           bytes: req.body,
@@ -412,6 +428,18 @@ export const financeRoutes: RoutesContribution = ({ app, auth }) => {
         return reply.code(201).send(toJson(result));
       },
     );
+  });
+  app.get(`${BASE}/clients`, req => inFinance(auth, req, FINANCE_READ, clientRecords));
+  app.post(`${BASE}/clients/import`, req => inFinance(auth, req, FINANCE_WRITE, (tx, scope) => importContacts(tx, scope, req.body)));
+  app.post(`${BASE}/client-documents`, req => inFinance(auth, req, FINANCE_WRITE, (tx, scope) => createClientDocument(tx, scope, req.body)));
+  const versionNumber = z.coerce.number().int().positive();
+  app.put(`${BASE}/client-documents/:id/versions/:number/release`, req => inFinance(auth, req, FINANCE_WRITE,
+    (tx, scope, p) => releaseVersion(tx, scope, idOf(p), versionNumber.parse(p.number), req.body)));
+  app.get(`${BASE}/client-documents/:id/versions/:number/file`, async (req, reply) => {
+    const scope = await financeScope(auth, req, FINANCE_READ);
+    const p = req.params as Params;
+    const file = await scoped(scope.workspaceId, scope.projectId, tx => versionFile(tx, scope, idOf(p), versionNumber.parse(p.number)));
+    return sendFile(reply, scope, file.id, "attachment");
   });
   app.get(`${BASE}/documents`, (req) =>
     inFinance(auth, req, FINANCE_READ, (tx, scope) =>

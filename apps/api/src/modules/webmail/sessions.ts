@@ -1,3 +1,4 @@
+import { customerReply } from "../../platform/templates/customer-reply.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
@@ -395,6 +396,7 @@ export async function authorizeSession(
   return {
     ok: true as const,
     capabilities: access.capabilities,
+    ...(input.task === "mail" && input.action === "compose" && access.capabilities.includes("send") ? { replyTemplate: customerReply } : {}),
     projectId: access.scope.projectId,
     email,
     displayName:

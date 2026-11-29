@@ -176,6 +176,26 @@ describe.skipIf(!enabled)("support workspace API", () => {
     await closeDatabase();
   });
 
+  it("previews a reply for the opened ticket, without using claimed addresses or sending", async () => {
+    const created = await ticket({ contact: { name: "Nora & Team", email: "nora@example.invalid" } });
+    const endpoint = "/tickets/" + created.ticketId + "/reply-template";
+    const before = await run(tx => tx.supportMessage.count({ where: { ticketId: created.ticketId } }));
+    const preview = await call("editor", "GET", endpoint + "?language=de");
+    expect(preview.json()).toMatchObject({ recipient: "nora@example.invalid", language: "de", subject: "Ihre Unterlagen", missing: [] });
+    expect(preview.json().body).toContain("Nora & Team");
+    expect((await call("viewer", "GET", endpoint + "?language=en")).statusCode).toBe(403);
+    expect((await call("editor", "GET", endpoint + "?language=en&contactId=" + randomUUID())).statusCode).toBe(400);
+    await run(async tx => {
+      const row = await tx.supportTicket.findUniqueOrThrow({ where: {id: created.ticketId} });
+      await tx.supportContact.update({ where: {id: row.contactId}, data: { email: null, claimedEmail: "unverified@example.invalid" } });
+    });
+    const missing = (await call("editor", "GET", endpoint + "?language=en")).json();
+    expect(missing).toMatchObject({ missing: ["email"], recipient: null, subject: "Your documents" });
+    expect(missing.body).toContain("{{email}}");
+    expect(missing.body).not.toContain("unverified");
+    expect(await run(tx => tx.supportMessage.count({where:{ticketId:created.ticketId}}))).toBe(before);
+  });
+
   it("lists, filters and searches tickets with a cursor", async () => {
     const created = [];
     for (let i = 0; i < 3; i++)

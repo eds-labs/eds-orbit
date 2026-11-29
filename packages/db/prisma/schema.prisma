@@ -2025,6 +2025,8 @@ model WorkTaskCounter {
 }
 
 model WorkTask {
+  visibility       String @default("project")
+  handedOffTaskId  String? @db.Uuid
   id               String                   @id @db.Uuid
   workspaceId      String                   @db.Uuid
   projectId        String                   @db.Uuid
@@ -3187,4 +3189,49 @@ model SeoOAuthState {
   project Project @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Cascade, map: "SeoOAuthState_project_fkey")
 
   @@index([workspaceId, projectId, expiresAt])
+}
+
+model CrmCompany {
+  id String @id @db.Uuid
+  workspaceId String @db.Uuid
+  projectId String @db.Uuid
+  externalKey String
+  name String
+  counterpartyId String @db.Uuid
+  @@unique([projectId, id])
+  @@unique([projectId, externalKey])
+  @@unique([projectId, counterpartyId])
+}
+
+model CrmContact {
+  id String @id @db.Uuid
+  workspaceId String @db.Uuid
+  projectId String @db.Uuid
+  companyId String @db.Uuid
+  name String
+  email String
+  @@unique([projectId, companyId, email])
+}
+
+model ClientDocument {
+  id String @id @db.Uuid
+  workspaceId String @db.Uuid
+  projectId String @db.Uuid
+  companyId String @db.Uuid
+  title String
+  createdBy String
+  @@unique([projectId, id])
+}
+
+model ClientDocumentVersion {
+  id String @id @db.Uuid
+  workspaceId String @db.Uuid
+  projectId String @db.Uuid
+  documentId String @db.Uuid
+  number Int
+  fileId String @db.Uuid
+  released Boolean @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@unique([projectId, documentId, number])
+  @@unique([projectId, fileId])
 }

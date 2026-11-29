@@ -215,6 +215,10 @@ try {
     "FinanceCategory",
     "FinanceCostCenter",
     "FinanceCounterparty",
+    "CrmCompany",
+    "CrmContact",
+    "ClientDocument",
+
     "FinanceMailbox",
     "FinanceRecurring",
     "FinanceFxRate",
@@ -302,6 +306,8 @@ try {
   await migrator.query(
     'GRANT SELECT,INSERT,DELETE ON "DomainEvent" TO orbit_app',
   );
+  // The pinned file, document and number are immutable for the app role.
+  await migrator.query('GRANT SELECT,INSERT,UPDATE (released) ON "ClientDocumentVersion" TO orbit_app');
   // Task history: append-only; deleting a task still cascades.
   await migrator.query('GRANT SELECT,INSERT ON "WorkEvent" TO orbit_app');
   // ADR 0028: an image provenance record describes one byte version and is

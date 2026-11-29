@@ -56,6 +56,7 @@ async function searchIds(tx: DbTx, scope: Scope, q: string) {
 }
 
 const listSelect = {
+  visibility: true,
   id: true,
   number: true,
   initiativeId: true,
@@ -139,6 +140,7 @@ export function listItem(row: ListRow) {
   return {
     id: row.id,
     number: row.number,
+    visibility: row.visibility,
     initiativeId: row.initiativeId,
     milestoneId: row.milestoneId,
     parentTaskId: row.parentTaskId,

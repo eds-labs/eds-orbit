@@ -264,4 +264,93 @@ describe.skipIf(!enabled)("project management routes", () => {
     const mine = await call("editor", "GET", "/work/my");
     expect(mine.json().overdue.map((t: { title: string }) => t.title)).toContain("For the editor");
   });
+  it("hands only the approved text to a team and keeps the customer's evidence pinned to version one", async () => {
+    const privateTitle = "Interne Rückfrage vor Freigabe";
+    const privateBody = "Nur für meine persönliche Vorbereitung.";
+    const publicTitle = "Unterlagen für Nordlicht prüfen";
+    expect((await call("owner", "PUT", "/modules/work", { enabled: true })).statusCode).toBe(200);
+    const previous = await call("owner", "GET", "/work/settings");
+    const settings = previous.json();
+    await call("owner", "PUT", "/work/settings", { settings: { ...settings.settings,
+      teams: [{ key: "kunden", name: "Kundenteam", memberUserIds: [ids.owner] }] }, version: settings.version });
+    const created = await call("editor", "POST", "/work/personal-tasks", { title: privateTitle, description: privateBody });
+    expect(created.statusCode, created.body).toBe(200);
+    const note = created.json();
+    const detail = "/work/tasks/" + note.id;
+    expect((await call("editor", "GET", detail)).json().task.description).toBe(privateBody);
+    expect((await call("owner", "GET", detail)).statusCode).toBe(404);
+    expect((await call("owner", "GET", "/work/tasks?q=Rückfrage")).json().total).toBe(0);
+    expect((await call("owner", "GET", "/work/tasks")).body).not.toContain(privateTitle);
+    const release = { confirmed: true, teamKey: "kunden", assigneeUserId: ids.owner, title: publicTitle };
+    const handoff = "/work/personal-tasks/" + note.id + "/handoff";
+    expect((await call("owner", "POST", handoff, release)).statusCode).toBe(404);
+    expect((await call("editor", "POST", handoff, { ...release, confirmed: false })).statusCode).not.toBe(200);
+    expect((await call("editor", "POST", handoff, { ...release, assigneeUserId: ids.editor })).statusCode).toBe(422);
+    const sent = await call("editor", "POST", handoff, release);
+    expect(sent.statusCode, sent.body).toBe(200);
+    expect((await call("editor", "POST", handoff, release)).statusCode).toBe(409);
+    const shared = "/work/tasks/" + sent.json().id;
+    const received = await call("owner", "GET", shared);
+    expect(received.json().task).toMatchObject({ title: publicTitle, description: null, assigneeUserId: ids.owner });
+    expect(received.body).not.toContain(privateBody);
+    expect((await call("owner", "GET", detail)).statusCode).toBe(404);
+    expect((await call("owner", "GET", "/work/my")).body).toContain(publicTitle);
+    expect((await call("viewer", "GET", shared)).statusCode).toBe(404);
+    expect((await call("editor", "GET", detail)).json().task.description).toBe(privateBody);
+
+    const done = await call("owner", "PATCH", shared, { expectedVersion: sent.json().version, status: "done" });
+    expect(done.json().statusCategory).toBe("done");
+    expect((await call("owner", "PATCH", detail, { expectedVersion: 2, status: "done" })).statusCode).toBe(404);
+
+    const finance = "/finance";
+    const documents = finance + "/client-documents";
+    process.env.ORBIT_FINANCE = "true";
+    process.env.ORBIT_FILES = "true";
+    process.env.FILES_ENCRYPTION_KEY = randomBytes(32).toString("hex");
+    try {
+      expect((await call("owner", "PUT", "/modules/finance", { enabled: true })).statusCode).toBe(200);
+      const partner = (await call("owner", "POST", finance + "/counterparties", { name: "Nordlicht Muster GmbH" })).json();
+      const csv = "externalKey,company,counterpartyId,contact,email\n" +
+        `NL-01,Nordlicht Muster GmbH,${partner.id},Nora Winter,nora@example.invalid`;
+      const imports = finance + "/clients/import";
+      expect((await call("editor", "POST", imports, { csv, confirm: false })).json().items[0].existingCompany).toBe(false);
+      expect((await call("editor", "POST", imports, { csv: csv + "\n" + csv.split("\n")[1]!.replace("Nora Winter","Other Person"), confirm: false })).statusCode).toBe(409);
+      const imported = await call("editor", "POST", imports, { csv, confirm: true });
+      const companyId = imported.json().items[0].companyId;
+      const repeated = await call("editor", "POST", imports, { csv, confirm: true });
+      expect(repeated.json().items[0]).toMatchObject({ existingContact: true, existingCompany: true, companyId });
+      const clients = (await call("owner", "GET", finance + "/clients")).json();
+      expect(clients.companies).toMatchObject([{ id: companyId, counterpartyId: partner.id }]);
+      expect(clients.contacts).toMatchObject([{ companyId, name: "Nora Winter", email: "nora@example.invalid" }]);
+      const doc = (await call("editor", "POST", documents, { companyId, title: "Leistungsnachweis" })).json();
+      const versions = documents + "/" + doc.id + "/versions";
+      const upload = (content: string) => app.inject({ method: "POST", url: "/api/projects/" + projectId + versions,
+        headers: { origin, cookie: cookies.editor, [CLIENT_IP_HEADER]: ip(), "content-type": "application/octet-stream",
+          "x-file-type": "text/plain", "x-file-name": "nachweis.txt" }, payload: Buffer.from(content) });
+      const original = "Nordlicht: freigegebener Beleg vom 1. November.";
+      const changed = "Nordlicht: geänderter Beleg vom 15. November.";
+      const first = await upload(original);
+      expect(first.statusCode, first.body).toBe(201);
+      expect((await call("owner", "GET", versions + "/1/file")).statusCode).toBe(404);
+      const approved = await call("editor", "PUT", versions + "/1/release", { released: true });
+      expect(approved.statusCode, approved.body).toBe(200);
+      const oldLink = approved.json().href;
+      const open = () => app.inject({ method: "GET", url: oldLink, headers: { cookie: cookies.owner } });
+      expect((await open()).body).toBe(original);
+      const second = await upload(changed);
+      expect(second.statusCode, second.body).toBe(201);
+      expect(second.json().sha256).not.toBe(first.json().sha256);
+      expect((await call("editor", "GET", versions + "/2/file")).body).toBe(changed);
+      expect((await call("owner", "GET", versions + "/2/file")).statusCode).toBe(404);
+      expect((await open()).body).toBe(original);
+      expect((await call("viewer", "GET", versions + "/1/file")).statusCode).not.toBe(200);
+      await call("editor", "PUT", versions + "/1/release", { released: false });
+      expect((await open()).statusCode).toBe(404);
+    } finally {
+      delete process.env.ORBIT_FINANCE;
+      delete process.env.ORBIT_FILES;
+      delete process.env.FILES_ENCRYPTION_KEY;
+    }
+  });
+
 });

@@ -1240,6 +1240,21 @@ describe.skipIf(!enabled)("webmail module", () => {
       });
     });
 
+    it("offers the released bilingual template only to an authorized composer", async () => {
+      const { mailboxId } = await seedMailbox();
+      await grant(mailboxId, ids.editor, { canRead: true, canSend: true });
+      const handle = await openAs("editor", mailboxId);
+      expect((await authorize(handle, "compose")).json().replyTemplate).toMatchObject({
+        key: "document-receipt", version: 1,
+        variants: { de: { subject: "Ihre Unterlagen" }, en: { subject: "Your documents" } },
+      });
+      expect((await authorize(handle)).json()).not.toHaveProperty("replyTemplate");
+      await scoped(workspaceId, projectId, tx => tx.webmailMailboxGrant.updateMany({
+        where: { projectId, mailboxId, userId: ids.editor }, data: {canSend: false},
+      }));
+      expect((await authorize(handle, "compose")).json()).not.toHaveProperty("replyTemplate");
+    });
+
     it("drops send, organize and convert while the project is paused", async () => {
       const { mailboxId } = await seedMailbox();
       await grant(mailboxId, ids.editor);
