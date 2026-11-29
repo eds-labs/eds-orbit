@@ -1314,7 +1314,7 @@ export function AwaitingOwnerDraftList({
     </label>
   );
   return (
-    <section className="panel approval-list">
+    <section className="panel approval-list assignment-draft-list">
       {head && (
         <div className="panel-head">
           <div>

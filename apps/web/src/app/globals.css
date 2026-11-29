@@ -5481,6 +5481,57 @@ details.approval-lane > .panel-note {
   padding-inline: 0;
   padding-top: 4px;
 }
+/* The draft owns the row inset, including notes and channel actions. */
+.assignment-draft-list {
+  gap: 0;
+}
+.assignment-draft-list > .panel-head {
+  padding-inline: var(--panel-inset);
+}
+.assignment-draft-list .approval-item {
+  gap: 12px;
+  min-width: 0;
+  padding: var(--panel-inset-block) var(--panel-inset);
+}
+.assignment-draft-list .approval-item > .panel-note {
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+.assignment-draft-list .approval-item-body,
+.assignment-draft-list .approval-item > .panel-note {
+  max-inline-size: 76ch;
+}
+.assignment-draft-list .approval-item .approval-actions {
+  min-width: 0;
+  margin-top: 0;
+}
+.assignment-draft-list .approval-actions > .button {
+  white-space: normal;
+}
+.assignment-draft-list .approval-variants {
+  gap: 12px;
+}
+.assignment-draft-list .approval-variant {
+  gap: 8px 12px;
+}
+.assignment-draft-list .approval-variant > .approval-item-meta {
+  flex: 0 1 15rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.assignment-draft-list .approval-history > summary,
+.assignment-draft-list .approval-history-toggle {
+  margin-inline: var(--panel-inset);
+}
+@media (max-width: 760px) {
+  .panel.assignment-draft-list {
+    --panel-inset: 17px;
+  }
+  .assignment-draft-list .approval-variant {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .approval-variant-controls:empty {
   display: none;
 }

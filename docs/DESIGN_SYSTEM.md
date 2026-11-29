@@ -50,6 +50,8 @@ Module groups use semantic Lucide icons shared with their settings groups. The s
 
 The Social month and week grids keep a 760 px minimum width and scroll inside a labelled, keyboard-focusable region. When the calendar container is narrower than the grid, a hint points to horizontal scrolling and the List view.
 
+Marketing approval drafts align their previews, review notes and channel controls with the panel heading. Each channel has its own action group, which fills the inset content width on phones.
+
 Knowledge operations use the same inset for the title, status, alerts and controls. In the search index, the status and provider information wrap above the actions. On phones the actions stack with full-width controls and labels that can wrap.
 
 On phones the labelled project switcher occupies one row above the workspace. The project header, navigation drawer and settings overview use 44 px touch targets. Opening the drawer moves focus inside it, and closing it returns focus to the control that opened it. The closed drawer is hidden from the tab order.
