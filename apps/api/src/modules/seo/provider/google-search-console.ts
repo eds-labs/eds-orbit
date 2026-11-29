@@ -30,6 +30,8 @@ import {
   exchangeGoogleCode,
   listGoogleProperties,
   prepareGoogleQuery,
+  prepareGoogleSitemaps,
+  prepareGoogleInspection,
   prepareGoogleTokenRefresh,
 } from "./google-http.ts";
 import {
@@ -232,9 +234,25 @@ export const googleSearchConsoleProvider: SeoOAuthProvider<ConsumedGoogleSearchC
       return async () => listGoogleProperties(await accessToken());
     },
 
+    async prepareSitemaps(tx, scope, input) {
+      const read = prepareGoogleSitemaps(input);
+      const token = await prepareToken(tx, scope, input.connectionId);
+      return Object.assign(async () => read(await token()), {
+        cacheKey: token.cacheKey,
+      });
+    },
+    async prepareInspection(tx, scope, input) {
+      const read = prepareGoogleInspection(input);
+      const token = await prepareToken(tx, scope, input.connectionId);
+      return Object.assign(async () => read(await token()), {
+        cacheKey: token.cacheKey,
+      });
+    },
     async preparePerformance(tx, scope, input) {
       const query = prepareGoogleQuery(input);
       const accessToken = await prepareToken(tx, scope, input.connectionId);
-      return async () => query(await accessToken());
+      return Object.assign(async () => query(await accessToken()), {
+        cacheKey: accessToken.cacheKey,
+      });
     },
   };

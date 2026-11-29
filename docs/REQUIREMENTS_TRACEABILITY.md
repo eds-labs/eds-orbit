@@ -1083,3 +1083,20 @@ Supplemental acceptance totals: **14 PASS_TEST, 2 BLOCKED_EXTERNAL, 0 NOT_RUN**.
 A05/K08 require genuine paid model acceptance and remain blocked by missing application credentials and an approved test budget. A14/A17 require explicitly authorized real provider tests. H07/H08 require an off-host destination/key-escrow process and an independent alarm destination. Those prerequisites are external. Container boot, UI and scheduling validation are complete; their test evidence does not substitute for these live prerequisites.
 
 No ANN, live-accepted image generation, arbitrary CMS endpoint, mail engine, paid-ad account control, private community scraping or automatic Postiz group deletion is claimed. The optional GPT Image 2.5 adapter exists locally, but genuine provider availability, usage and cost remain `BLOCKED_EXTERNAL` until a separately approved bounded run. Postiz local scheduling uses due-time `now` handoff and displays unsupported remote cancellation honestly.
+
+
+## SEO MCP expansion (2026-11-29, local)
+
+| Requirement | Evidence | Boundary |
+|---|---|---|
+| Eleven read reports, project selection, consistent response schema | `seo/tools.test.ts`, `seo/report-service.test.ts`, `seo-mcp.integration.test.ts` | Existing website tool retained; no remote writes |
+| GSC totals, keywords/pages, comparison, country/device, sorting/cursor | Provider HTTP tests and synthetic FamilyPlan gateway fixture | Bounded/possibly omitted Google rows explicitly labeled |
+| Sitemaps and one-URL inspection | Provider fixed-endpoint tests, gateway fixture | No live URL test or sitewide index inventory |
+| Optional Matomo | `marketing/analytics/seo-summary.test.ts`, gateway revocation test | Existing imported all-traffic metrics only; unavailable fields remain null |
+| Missing/expired integrations and secret-safe status | Provider errors, report service tests, gateway fixture | Configuration status is not live token verification |
+| Scope, roles, projects, activation, grants, cache revocation | SEO core, OAuth/tool and gateway integration tests | Final actor/credential check before aggregate release |
+| Internal agent reuse and existing MCP behavior | Tool registry/capability and MCP regression suites | No new automated agent workflow is scheduled |
+| Real ChatGPT/GSC acceptance | Existing connector project discovery only | New tools await separately approved deployment and client refresh |
+
+Current exact test outcomes, baseline failures and live follow-ups are recorded in
+[evidence/SEO_MCP_IMPLEMENTATION.md](evidence/SEO_MCP_IMPLEMENTATION.md).

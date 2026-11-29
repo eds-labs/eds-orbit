@@ -1,3 +1,10 @@
+import { createHash } from "node:crypto";
+import { McpRateLimiter, type RateRule } from "../../platform/mcp/limits.ts";
+import type {
+  SeoPreparedRead,
+  SeoPerformanceInput,
+  SeoDimension,
+} from "./provider/types.ts";
 import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import type { z } from "zod";
@@ -189,43 +196,23 @@ export async function searchPerformance(
     dimension,
     limit,
   } = searchPerformanceQuery.parse(input);
-  const provider = requireSeoProvider(providerId);
-  async function prepare(tx: DbTx, actor: Scope) {
-    await requireSeoAccess(tx, actor, SEO_READ);
-    const website = await requireWebsite(tx, actor, websiteId);
-    const binding = website.properties.find(
-      (property) => property.provider === providerId,
-    );
-    if (!binding) throw new DomainError("SEO_PROPERTY_NOT_LINKED", 404);
-    const read = await provider.preparePerformance(tx, actor, {
-      connectionId: binding.connectionId,
-      externalId: binding.propertyId,
-      startDate,
-      endDate,
-      dimension,
-      limit,
-    });
-    return { binding, read };
-  }
-
-  const { binding, read } = await scoped(
-    scope.workspaceId,
-    scope.projectId,
-    (tx) => prepare(tx, scope),
+  const { rows } = await readBoundReport(
+    scope,
+    websiteId,
+    providerId,
+    "performance",
+    { startDate, endDate, dimension, limit },
+    (provider, tx, actor, binding) =>
+      provider.preparePerformance(tx, actor, {
+        connectionId: binding.connectionId,
+        externalId: binding.propertyId,
+        startDate,
+        endDate,
+        dimension,
+        limit,
+      }),
+    false,
   );
-  const { rows } = await read();
-
-  // A request may have been in flight when a role, module or grant was
-  // revoked. Release provider data only while the original binding holds.
-  const current = await requireCurrentActor(scope);
-  await scoped(current.workspaceId, current.projectId, async (tx) => {
-    const latest = await prepare(tx, current);
-    if (
-      latest.binding.connectionId !== binding.connectionId ||
-      latest.binding.propertyId !== binding.propertyId
-    )
-      throw new DomainError("SEO_PROPERTY_CHANGED", 409);
-  });
   return {
     provider: providerId,
     websiteId,
@@ -234,4 +221,263 @@ export async function searchPerformance(
     dimension,
     rows,
   };
+}
+
+/** Bound, read-through reports shared by MCP and native Orbit agents. */
+const reportCache = new Map<
+  string,
+  { expiresAt: number; fetchedAt: string; value: unknown }
+>();
+const REPORT_CACHE_MS = 5 * 60_000;
+const REPORT_CACHE_ENTRIES = 128;
+const reportLimiter = new McpRateLimiter();
+
+async function readBoundReport<T>(
+  scope: Scope,
+  websiteId: string,
+  providerId: string,
+  kind: string,
+  input: unknown,
+  prepareRead: (
+    provider: ReturnType<typeof requireSeoProvider>,
+    tx: DbTx,
+    actor: Scope,
+    binding: { connectionId: string; propertyId: string },
+  ) => Promise<SeoPreparedRead<T>>,
+  cacheEnabled = true,
+) {
+  const provider = requireSeoProvider(providerId);
+  async function prepare(actor: Scope) {
+    return scoped(actor.workspaceId, actor.projectId, async (tx) => {
+      await requireSeoAccess(tx, actor, SEO_READ);
+      const website = await requireWebsite(tx, actor, websiteId);
+      const binding = website.properties.find(
+        (property) => property.provider === providerId,
+      );
+      if (!binding) throw new DomainError("SEO_PROPERTY_NOT_LINKED", 404);
+      const read = await prepareRead(provider, tx, actor, binding);
+      return { binding, read };
+    });
+  }
+  const current = await requireCurrentActor(scope);
+  const before = await prepare(current);
+  const key = createHash("sha256")
+    .update(
+      JSON.stringify([
+        scope.workspaceId,
+        scope.projectId,
+        websiteId,
+        providerId,
+        before.binding,
+        before.read.cacheKey,
+        kind,
+        input,
+      ]),
+    )
+    .digest("hex");
+  // Providers without a credential-sensitive cache identity are never cached.
+  const cached =
+    cacheEnabled && before.read.cacheKey ? reportCache.get(key) : undefined;
+  const hit = cached && cached.expiresAt > Date.now() ? cached : undefined;
+  if (!hit) {
+    const rules: RateRule[] = [
+      { key: `seo:project:${scope.workspaceId}:${scope.projectId}`, max: 60 },
+      {
+        key: `seo:property:${kind}:${providerId}:${before.binding.propertyId}`,
+        max: kind === "inspection" ? 20 : 60,
+      },
+    ];
+    if (kind === "inspection")
+      rules.push({
+        key: `seo:inspection-day:${providerId}:${before.binding.propertyId}`,
+        max: 1900,
+        windowMs: 86_400_000,
+      });
+    if (!reportLimiter.take(rules).allowed)
+      throw new DomainError("SEO_PROVIDER_RATE_LIMITED", 429);
+  }
+  const value = hit ? (structuredClone(hit.value) as T) : await before.read();
+  const fetchedAt = hit?.fetchedAt ?? new Date().toISOString();
+  const after = await prepare(await requireCurrentActor(scope));
+  if (
+    after.binding.connectionId !== before.binding.connectionId ||
+    after.binding.propertyId !== before.binding.propertyId ||
+    after.read.cacheKey !== before.read.cacheKey
+  )
+    throw new DomainError("SEO_PROPERTY_CHANGED", 409);
+  if (
+    cacheEnabled &&
+    !hit &&
+    before.read.cacheKey &&
+    Buffer.byteLength(JSON.stringify(value)) <= 512 * 1024
+  ) {
+    for (const [entryKey, entry] of reportCache) {
+      if (entry.expiresAt <= Date.now()) reportCache.delete(entryKey);
+    }
+    if (reportCache.size >= REPORT_CACHE_ENTRIES)
+      reportCache.delete(reportCache.keys().next().value!);
+    reportCache.set(key, {
+      value: structuredClone(value),
+      fetchedAt,
+      expiresAt: Date.now() + REPORT_CACHE_MS,
+    });
+  }
+  return {
+    provider: providerId,
+    websiteId,
+    propertyId: before.binding.propertyId,
+    authorizationFingerprint: reportAuthorizationFingerprint(
+      scope,
+      websiteId,
+      providerId,
+      before.binding,
+      before.read.cacheKey,
+    ),
+    fetchedAt,
+    cached: Boolean(hit),
+    ...value,
+  };
+}
+
+export type SeoReportPerformanceInput = Omit<
+  SeoPerformanceInput,
+  "connectionId" | "externalId" | "dimension"
+> & {
+  provider?: string;
+  dimension?: SeoDimension | null;
+};
+
+export async function readSeoPerformance(
+  scope: Scope,
+  websiteId: string,
+  input: SeoReportPerformanceInput,
+) {
+  const { provider = "google-search-console", dimension, ...query } = input;
+  const report = await readBoundReport(
+    scope,
+    websiteId,
+    provider,
+    "performance",
+    input,
+    (adapter, tx, actor, binding) =>
+      adapter.preparePerformance(tx, actor, {
+        ...query,
+        connectionId: binding.connectionId,
+        externalId: binding.propertyId,
+        ...(dimension ? { dimension } : {}),
+      }),
+  );
+  return {
+    ...report,
+    startDate: input.startDate,
+    endDate: input.endDate,
+    dimension: dimension ?? null,
+  };
+}
+
+export async function readSeoSitemaps(
+  scope: Scope,
+  websiteId: string,
+  provider = "google-search-console",
+) {
+  return readBoundReport(
+    scope,
+    websiteId,
+    provider,
+    "sitemaps",
+    {},
+    async (adapter, tx, actor, binding) => {
+      if (!adapter.prepareSitemaps)
+        throw new DomainError("SEO_PROVIDER_SITEMAPS_UNSUPPORTED", 409);
+      return adapter.prepareSitemaps(tx, actor, {
+        connectionId: binding.connectionId,
+        externalId: binding.propertyId,
+      });
+    },
+  );
+}
+
+export async function readSeoIndexing(
+  scope: Scope,
+  websiteId: string,
+  url: string,
+  provider = "google-search-console",
+) {
+  return readBoundReport(
+    scope,
+    websiteId,
+    provider,
+    "inspection",
+    { url },
+    async (adapter, tx, actor, binding) => {
+      if (!adapter.prepareInspection)
+        throw new DomainError("SEO_PROVIDER_INSPECTION_UNSUPPORTED", 409);
+      return adapter.prepareInspection(tx, actor, {
+        connectionId: binding.connectionId,
+        externalId: binding.propertyId,
+        url,
+      });
+    },
+  );
+}
+
+/** Internal authorization identity; report adapters must never serialize it. */
+function reportAuthorizationFingerprint(
+  scope: Scope,
+  websiteId: string,
+  provider: string,
+  binding: { connectionId: string; propertyId: string },
+  credentialIdentity: string | undefined,
+) {
+  return createHash("sha256")
+    .update(
+      JSON.stringify([
+        scope.workspaceId,
+        scope.projectId,
+        websiteId,
+        provider,
+        binding.connectionId,
+        binding.propertyId,
+        credentialIdentity,
+      ]),
+    )
+    .digest("hex");
+}
+
+/** Final release guard for aggregates assembled across multiple provider reads. No HTTP is executed. */
+export async function assertSeoReportAccess(
+  scope: Scope,
+  websiteId: string,
+  providerId: string,
+  expectedFingerprint?: string,
+): Promise<void> {
+  const current = await requireCurrentActor(scope);
+  const provider = requireSeoProvider(providerId);
+  await scoped(current.workspaceId, current.projectId, async (tx) => {
+    await requireSeoAccess(tx, current, SEO_READ);
+    const website = await requireWebsite(tx, current, websiteId);
+    const binding = website.properties.find(
+      (property) => property.provider === providerId,
+    );
+    if (!binding) throw new DomainError("SEO_PROPERTY_NOT_LINKED", 404);
+    const prepared = await provider.preparePerformance(tx, current, {
+      connectionId: binding.connectionId,
+      externalId: binding.propertyId,
+      startDate: "2000-01-01",
+      endDate: "2000-01-01",
+      dimension: "date",
+      limit: 1,
+    });
+    if (
+      expectedFingerprint &&
+      reportAuthorizationFingerprint(
+        current,
+        websiteId,
+        providerId,
+        binding,
+        prepared.cacheKey,
+      ) !== expectedFingerprint
+    )
+      throw new DomainError("SEO_PROPERTY_CHANGED", 409);
+  });
 }

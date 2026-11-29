@@ -21,13 +21,15 @@ import {
 import { requiredScope } from "../../platform/mcp/visibility.ts";
 import { requireSeoTaskConsent } from "../../platform/tasks/delegation.ts";
 import { SEO_READ } from "./permissions.ts";
-import { listSeoWebsites, searchPerformance } from "./service.ts";
+import { listSeoWebsites } from "./service.ts";
+import { readSeoReport } from "./report-service.ts";
+import { seoReportKinds } from "./report-contract.ts";
 import { seoTools } from "./tools.ts";
 
 vi.mock("./service.ts", () => ({
   listSeoWebsites: vi.fn(),
-  searchPerformance: vi.fn(),
 }));
+vi.mock("./report-service.ts", () => ({ readSeoReport: vi.fn() }));
 vi.mock("../../platform/tenancy/scope.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../platform/tenancy/scope.ts")>()),
   userScoped: vi.fn((_, run) => run({})),
@@ -56,10 +58,12 @@ const query = {
 
 describe("SEO tool contracts", () => {
   it("exposes strict read capabilities in the Assistant, configured agents and MCP", () => {
-    expect(seoTools.map((t) => t.name)).toEqual([
-      "seo_websites_list",
-      "seo_search_performance",
-    ]);
+    expect(seoTools.map((t) => t.name).sort()).toEqual(
+      [
+        "seo_websites_list",
+        ...seoReportKinds.map((kind) => `seo_${kind}`),
+      ].sort(),
+    );
     for (const tool of seoTools) {
       expect(exposedToAssistant(tool)).toBe(true);
       expect(exposedToAgent(tool)).toBe(true);
@@ -102,7 +106,7 @@ describe("SEO tool contracts", () => {
   });
 
   it("validates bounds before invoking the native service", async () => {
-    vi.mocked(searchPerformance).mockClear();
+    vi.mocked(readSeoReport).mockClear();
     for (const invalid of [
       { websiteId: "invalid" },
       { startDate: "2026-02-30" },
@@ -117,7 +121,7 @@ describe("SEO tool contracts", () => {
         performance.execute(context, { websiteId, ...query, ...invalid }),
       ).rejects.toThrow(z.ZodError);
     }
-    expect(searchPerformance).not.toHaveBeenCalled();
+    expect(readSeoReport).not.toHaveBeenCalled();
   });
 
   it("uses the current project and removes provider connection IDs from the website view", async () => {
@@ -157,33 +161,33 @@ describe("SEO tool contracts", () => {
     });
   });
 
-  it("passes a bounded query to the service and returns structured, cleaned provider rows", async () => {
-    const metrics = { clicks: 5, impressions: 40, ctr: 0.125, position: 2.3 };
-    vi.mocked(searchPerformance).mockResolvedValueOnce({
-      ...query,
-      websiteId,
-      dimension: "query",
-      rows: [{ ...metrics, keys: ["example\u0002 search\u202e"] }],
-    });
+  it("passes validated defaults and nullable model optionals to the shared report service", async () => {
+    const output = { schemaVersion: 1, projectId, status: "partial" };
+    vi.mocked(readSeoReport).mockResolvedValueOnce(
+      output as Awaited<ReturnType<typeof readSeoReport>>,
+    );
     const result = await performance.execute(context, {
       websiteId,
       ...query,
       dimension: "query",
       limit: null,
     });
-    expect(searchPerformance).toHaveBeenCalledWith(context.scope, websiteId, {
-      ...query,
-      dimension: "query",
-      limit: 100,
-    });
-    expect(result).toEqual({
-      output: {
+    expect(readSeoReport).toHaveBeenCalledWith(
+      context.scope,
+      "search_performance",
+      {
         ...query,
         websiteId,
         dimension: "query",
-        rows: [{ ...metrics, keys: ["example  search "] }],
+        limit: 100,
+        preset: 28,
+        comparePrevious: false,
+        searchType: "web",
+        sortBy: "clicks",
+        sortOrder: "desc",
+        includeMatomo: false,
       },
-      cards: [],
-    });
+    );
+    expect(result).toEqual({ output, cards: [] });
   });
 });

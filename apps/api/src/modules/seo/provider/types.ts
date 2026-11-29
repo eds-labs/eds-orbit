@@ -26,6 +26,40 @@ export type SeoPerformanceInput = {
   endDate: string;
   dimension?: SeoDimension;
   limit?: number;
+  startRow?: number;
+  searchType?: "web" | "image" | "video" | "news" | "discover" | "googleNews";
+  country?: string;
+  device?: "DESKTOP" | "MOBILE" | "TABLET";
+  query?: string;
+  page?: string;
+};
+export type SeoPreparedRead<T> = (() => Promise<T>) & { cacheKey?: string };
+export type SeoSitemap = {
+  path: string;
+  lastSubmitted?: string;
+  lastDownloaded?: string;
+  isPending?: boolean;
+  isSitemapsIndex?: boolean;
+  type?: string;
+  warnings?: string;
+  errors?: string;
+  contents?: Array<{ type?: string; submitted?: string; indexed?: string }>;
+};
+export type SeoInspection = {
+  inspectionResultLink?: string;
+  indexStatusResult?: {
+    verdict?: string;
+    coverageState?: string;
+    robotsTxtState?: string;
+    indexingState?: string;
+    lastCrawlTime?: string;
+    pageFetchState?: string;
+    googleCanonical?: string;
+    userCanonical?: string;
+    sitemap?: string[];
+    referringUrls?: string[];
+    crawledAs?: string;
+  };
 };
 export type SeoProviderStatus = {
   appReady: boolean;
@@ -50,7 +84,17 @@ export type SeoProvider = {
     tx: DbTx,
     scope: Scope,
     input: SeoPerformanceInput,
-  ): Promise<() => Promise<SeoPerformance>>;
+  ): Promise<SeoPreparedRead<SeoPerformance>>;
+  prepareSitemaps?(
+    tx: DbTx,
+    scope: Scope,
+    input: { connectionId: string; externalId: string },
+  ): Promise<SeoPreparedRead<{ sitemaps: SeoSitemap[] }>>;
+  prepareInspection?(
+    tx: DbTx,
+    scope: Scope,
+    input: { connectionId: string; externalId: string; url: string },
+  ): Promise<SeoPreparedRead<{ inspection: SeoInspection }>>;
 };
 
 /** An optional connection flow for providers that authorize through a browser. */

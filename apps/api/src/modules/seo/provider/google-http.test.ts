@@ -4,6 +4,8 @@ import {
   GOOGLE_SEARCH_CONSOLE_SCOPE,
   listGoogleProperties,
   prepareGoogleQuery,
+  prepareGoogleSitemaps,
+  prepareGoogleInspection,
   prepareGoogleTokenRefresh,
   refreshGoogleToken,
 } from "./google-http.ts";
@@ -264,5 +266,179 @@ describe("Google Search Console transport", () => {
     await expect(prepareGoogleQuery(report)("access")).rejects.toMatchObject({
       code: "SEO_GOOGLE_REQUEST_FAILED",
     });
+  });
+});
+
+describe("extended read-only Search Console reports", () => {
+  it("sends exact filters, search type and provider pagination, and can request ungrouped totals", async () => {
+    const mock = vi.fn().mockResolvedValue(Response.json({ rows: [] }));
+    vi.stubGlobal("fetch", mock);
+    await prepareGoogleQuery({
+      ...report,
+      dimension: undefined,
+      startRow: 1000,
+      searchType: "image",
+      country: "DEU",
+      device: "MOBILE",
+      query: "family planner",
+      page: "https://example.test/",
+    })("access");
+    const body = JSON.parse(mock.mock.calls[0]![1].body as string);
+    expect(body).toMatchObject({
+      startRow: 1000,
+      type: "image",
+      dataState: "final",
+      dimensionFilterGroups: [
+        {
+          groupType: "and",
+          filters: [
+            { dimension: "country", operator: "equals", expression: "DEU" },
+            { dimension: "device", operator: "equals", expression: "MOBILE" },
+            {
+              dimension: "query",
+              operator: "equals",
+              expression: "family planner",
+            },
+            {
+              dimension: "page",
+              operator: "equals",
+              expression: "https://example.test/",
+            },
+          ],
+        },
+      ],
+    });
+    expect(body).not.toHaveProperty("dimensions");
+    expect(() =>
+      prepareGoogleQuery({ ...report, startDate: "2026-01-01" }),
+    ).toThrow("SEO_REPORT_INPUT_INVALID");
+    expect(() =>
+      prepareGoogleQuery({
+        ...report,
+        searchType: "discover",
+        query: "private",
+      }),
+    ).toThrow("SEO_SEARCH_TYPE_DIMENSION_UNSUPPORTED");
+    expect(() => prepareGoogleQuery({ ...report, country: "DE" })).toThrow(
+      "SEO_REPORT_INPUT_INVALID",
+    );
+    expect(() => prepareGoogleQuery({ ...report, startRow: -1 })).toThrow(
+      "SEO_REPORT_INPUT_INVALID",
+    );
+  });
+
+  it("lists only the bound property's sitemaps, retaining absent counts as absent", async () => {
+    const mock = vi.fn().mockResolvedValue(
+      Response.json({
+        sitemap: [
+          { path: "https://example.test/sitemap.xml", isPending: true },
+        ],
+      }),
+    );
+    vi.stubGlobal("fetch", mock);
+    expect(
+      await prepareGoogleSitemaps({ externalId: "sc-domain:example.test" })(
+        "access",
+      ),
+    ).toEqual({
+      sitemaps: [{ path: "https://example.test/sitemap.xml", isPending: true }],
+    });
+    expect(mock.mock.calls[0]![0]).toBe(
+      "https://www.googleapis.com/webmasters/v3/sites/sc-domain%3Aexample.test/sitemaps",
+    );
+    expect(mock.mock.calls[0]![1]).not.toHaveProperty("method");
+    expect(mock.mock.calls[0]![1]).not.toHaveProperty("body");
+  });
+
+  it("inspects an individual URL on Google's fixed read endpoint and strips unneeded provider data", async () => {
+    const mock = vi.fn().mockResolvedValue(
+      Response.json({
+        inspectionResult: {
+          indexStatusResult: {
+            verdict: "PASS",
+            coverageState: "Submitted and indexed",
+            lastCrawlTime: "2026-11-01T12:00:00Z",
+          },
+          privateProviderField: "must not leave adapter",
+        },
+      }),
+    );
+    vi.stubGlobal("fetch", mock);
+    const result = await prepareGoogleInspection({
+      externalId: "sc-domain:example.test",
+      url: "https://www.example.test/path",
+    })("access");
+    expect(result).toEqual({
+      inspection: {
+        indexStatusResult: {
+          verdict: "PASS",
+          coverageState: "Submitted and indexed",
+          lastCrawlTime: "2026-11-01T12:00:00Z",
+        },
+      },
+    });
+    expect(mock.mock.calls[0]![0]).toBe(
+      "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect",
+    );
+    expect(JSON.parse(mock.mock.calls[0]![1].body as string)).toEqual({
+      inspectionUrl: "https://www.example.test/path",
+      siteUrl: "sc-domain:example.test",
+      languageCode: "en-US",
+    });
+  });
+
+  it("rejects unrelated, deceptive-host and prefix-external inspection URLs before HTTP", () => {
+    for (const url of [
+      "https://example.test.attacker.test/",
+      "https://other.test/",
+      "file:///etc/passwd",
+      "https://user:password@example.test/",
+    ]) {
+      expect(() =>
+        prepareGoogleInspection({ externalId: "sc-domain:example.test", url }),
+      ).toThrow();
+    }
+    expect(() =>
+      prepareGoogleInspection({
+        externalId: "https://example.test/prefix/",
+        url: "https://example.test/other/",
+      }),
+    ).toThrow("SEO_INSPECTION_URL_OUTSIDE_PROPERTY");
+    expect(() =>
+      prepareGoogleInspection({
+        externalId: "https://example.test/prefix/",
+        url: "http://example.test/prefix/a",
+      }),
+    ).toThrow("SEO_INSPECTION_URL_OUTSIDE_PROPERTY");
+    expect(() =>
+      prepareGoogleInspection({
+        externalId: "https://example.test/prefix/",
+        url: "https://example.test/prefix/a",
+      }),
+    ).not.toThrow();
+  });
+
+  it("maps expired credentials and quotas to redacted errors for both new endpoints", async () => {
+    const mock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        Response.json({ error: { message: "private" } }, { status: 401 }),
+      )
+      .mockResolvedValueOnce(
+        Response.json(
+          { error: { status: "RESOURCE_EXHAUSTED" } },
+          { status: 403 },
+        ),
+      );
+    vi.stubGlobal("fetch", mock);
+    await expect(
+      prepareGoogleSitemaps({ externalId: "sc-domain:example.test" })("access"),
+    ).rejects.toMatchObject({ code: "SEO_CONNECTION_RECONNECT_REQUIRED" });
+    await expect(
+      prepareGoogleInspection({
+        externalId: "sc-domain:example.test",
+        url: "https://example.test/",
+      })("access"),
+    ).rejects.toMatchObject({ code: "SEO_PROVIDER_RATE_LIMITED" });
   });
 });

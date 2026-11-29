@@ -1,4 +1,5 @@
 import type { ZodObject } from "zod";
+import type { AnalyticsSummaryContribution } from "../analytics/summary.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { FetchLike } from "../../../../../packages/connectors/src/index.ts";
@@ -89,6 +90,8 @@ export type WebhookEventDef = {
  * register every module's contributions once at startup.
  */
 export type ModuleContributions = {
+  /** Optional, permission-checked read of imported analytics; no provider writes. */
+  analyticsSummaries?: Readonly<Record<string, AnalyticsSummaryContribution>>;
   /** Assistant tools, in the order they are offered. */
   tools?: readonly OrbitTool[];
   /** Action request types (ADR 0008), keyed by type name. */
@@ -1374,4 +1377,11 @@ export function registeredIntegrationDescriptors(): Array<IntegrationDescriptor 
 /** The modules' project integration listings, in registry order. */
 export function registeredProjectIntegrations(): Array<[string, ProjectIntegrationsContribution]> {
   return [...current().projectIntegrations];
+}
+
+/** Optional analytics adapters retain ownership and authorization in their module. */
+export function registeredAnalyticsSummary(source: string): AnalyticsSummaryContribution | undefined {
+  const matches = fromOwners((c) => c.analyticsSummaries?.[source]);
+  if (matches.length > 1) throw new Error("Duplicate analytics source contribution");
+  return matches[0];
 }

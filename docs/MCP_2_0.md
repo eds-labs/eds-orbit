@@ -81,8 +81,9 @@ endpoint. Repeating an approval returns the recorded result.
   `social_publish_now` is the post's approval. See
   [Social](SOCIAL.md#assistant-and-mcp-tools-s7).
 - `orbit:seo.read`: explicit, initially unchecked consent for SEO. With
-  `orbit:read`, it grants access to `seo_websites_list` and
-  `seo_search_performance` for projects with SEO enabled and sufficient module
+  `orbit:read`, it grants access to the read-only SEO reports, integration status,
+  sitemap and URL-inspection tools documented in [SEO MCP](SEO_MCP.md), plus
+  the existing `seo_websites_list`, for projects with SEO enabled and sufficient module
   permissions. Both scopes are also required to create a delegated work order
   that names `seo`. Discovery can advertise the tool schemas before consent.
 - Module roles, installation switches and project activation still apply.

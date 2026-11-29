@@ -24,7 +24,7 @@ const argsForWebsite = (websiteId: string) => ({
   endDate: "2026-11-02",
 });
 
-const names = ["seo_search_performance", "seo_websites_list"];
+const names = seoTools.map((tool) => tool.name).sort();
 const enabled = Boolean(
   process.env.TEST_DATABASE_URL && process.env.TEST_AUTH_DATABASE_URL,
 );

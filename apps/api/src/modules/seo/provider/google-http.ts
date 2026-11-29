@@ -6,6 +6,8 @@ import {
   type SeoPerformance,
   type SeoPerformanceInput,
   type SeoProperty,
+  type SeoSitemap,
+  type SeoInspection,
 } from "./types.ts";
 
 export const GOOGLE_SEARCH_CONSOLE_SCOPE =
@@ -151,7 +153,7 @@ export function prepareGoogleTokenRefresh(
       ]),
     )
     .digest("hex");
-  return () => {
+  const refresh = () => {
     const existing = refreshes.get(key);
     if (existing) return existing;
     const task = refreshGoogleToken(app, refreshToken).finally(() => {
@@ -160,6 +162,7 @@ export function prepareGoogleTokenRefresh(
     refreshes.set(key, task);
     return task;
   };
+  return Object.assign(refresh, { cacheKey: key });
 }
 
 function bearer(accessToken: string) {
@@ -224,6 +227,17 @@ const searchInputSchema = z.object({
   endDate: z.iso.date(),
   dimension: z.enum(seoDimensions).optional(),
   limit: z.int().min(1).max(25_000).optional(),
+  startRow: z.int().min(0).max(50_000).optional(),
+  searchType: z
+    .enum(["web", "image", "video", "news", "discover", "googleNews"])
+    .optional(),
+  country: z
+    .string()
+    .regex(/^[a-zA-Z]{3}$/)
+    .optional(),
+  device: z.enum(["DESKTOP", "MOBILE", "TABLET"]).optional(),
+  query: z.string().min(1).max(4096).optional(),
+  page: z.string().min(1).max(2048).optional(),
 });
 const searchSchema = z.object({
   rows: z
@@ -241,14 +255,31 @@ const searchSchema = z.object({
 
 export function prepareGoogleQuery(raw: SeoPerformanceInput) {
   const parsed = searchInputSchema.safeParse(raw);
-  if (!parsed.success || parsed.data.startDate > parsed.data.endDate)
+  if (
+    !parsed.success ||
+    parsed.data.startDate > parsed.data.endDate ||
+    (Date.parse(parsed.data.endDate) - Date.parse(parsed.data.startDate)) /
+      86_400_000 >=
+      90
+  )
     throw new DomainError("SEO_REPORT_INPUT_INVALID", 400);
+  if (
+    ["discover", "googleNews"].includes(parsed.data.searchType ?? "web") &&
+    (parsed.data.dimension === "query" || parsed.data.query !== undefined)
+  )
+    throw new DomainError("SEO_SEARCH_TYPE_DIMENSION_UNSUPPORTED", 400);
   const {
     externalId,
     startDate,
     endDate,
     dimension,
     limit = 100,
+    startRow,
+    searchType = "web",
+    country,
+    device,
+    query,
+    page,
   } = parsed.data;
   const url = `${sitesEndpoint}/${encodeURIComponent(externalId)}/searchAnalytics/query`;
   return async (accessToken: string): Promise<SeoPerformance> => {
@@ -260,7 +291,24 @@ export function prepareGoogleQuery(raw: SeoPerformanceInput) {
         endDate,
         ...(dimension ? { dimensions: [dimension] } : {}),
         rowLimit: limit,
-        type: "web",
+        type: searchType,
+        ...(startRow !== undefined ? { startRow } : {}),
+        ...([country, device, query, page].some((value) => value !== undefined)
+          ? {
+              dimensionFilterGroups: [
+                {
+                  groupType: "and",
+                  filters: Object.entries({ country, device, query, page })
+                    .filter(([, value]) => value !== undefined)
+                    .map(([dimension, expression]) => ({
+                      dimension,
+                      operator: "equals",
+                      expression,
+                    })),
+                },
+              ],
+            }
+          : {}),
         dataState: "final",
       }),
     });
@@ -276,5 +324,124 @@ export function prepareGoogleQuery(raw: SeoPerformanceInput) {
     )
       throw googleFailure();
     return { rows };
+  };
+}
+
+async function readable(response: Response) {
+  if (response.status === 401) throw reconnect();
+  await rejectQuota(response);
+  if (response.status === 403 || response.status === 404)
+    throw new DomainError("SEO_PROPERTY_INACCESSIBLE", 409);
+  if (!response.ok) throw googleFailure();
+}
+const providerText = z.string().max(4096);
+const sitemapSchema = z.object({
+  path: providerText,
+  lastSubmitted: providerText.optional(),
+  lastDownloaded: providerText.optional(),
+  isPending: z.boolean().optional(),
+  isSitemapsIndex: z.boolean().optional(),
+  type: providerText.optional(),
+  warnings: z.string().regex(/^\d+$/).optional(),
+  errors: z.string().regex(/^\d+$/).optional(),
+  contents: z
+    .array(
+      z.object({
+        type: providerText.optional(),
+        submitted: z.string().regex(/^\d+$/).optional(),
+        indexed: z.string().regex(/^\d+$/).optional(),
+      }),
+    )
+    .max(100)
+    .optional(),
+});
+
+export function prepareGoogleSitemaps(input: { externalId: string }) {
+  const parsed = googlePropertyId.safeParse(input.externalId);
+  if (!parsed.success) throw new DomainError("SEO_REPORT_INPUT_INVALID", 400);
+  const url = `${sitesEndpoint}/${encodeURIComponent(parsed.data)}/sitemaps`;
+  return async (accessToken: string): Promise<{ sitemaps: SeoSitemap[] }> => {
+    const response = await request(url, { headers: bearer(accessToken) });
+    await readable(response);
+    const result = await decode(
+      response,
+      z.object({
+        sitemap: z.array(sitemapSchema).max(5000).default([]),
+      }),
+    );
+    return { sitemaps: result.sitemap };
+  };
+}
+
+/** Inspection accepts only a URL within the already authorized property. No target URL is fetched. */
+export function prepareGoogleInspection(input: {
+  externalId: string;
+  url: string;
+}) {
+  const property = googlePropertyId.safeParse(input.externalId);
+  const target = URL.parse(input.url);
+  if (
+    !property.success ||
+    !target ||
+    !["http:", "https:"].includes(target.protocol) ||
+    target.username ||
+    target.password ||
+    target.hash ||
+    input.url.length > 2048
+  )
+    throw new DomainError("SEO_INSPECTION_URL_INVALID", 400);
+  const domain = input.externalId.startsWith("sc-domain:")
+    ? input.externalId.slice(10).toLowerCase()
+    : null;
+  const prefix = domain ? null : URL.parse(input.externalId);
+  if (
+    domain
+      ? !(target.hostname === domain || target.hostname.endsWith(`.${domain}`))
+      : !(
+          prefix &&
+          target.origin === prefix.origin &&
+          target.href.startsWith(prefix.href)
+        )
+  )
+    throw new DomainError("SEO_INSPECTION_URL_OUTSIDE_PROPERTY", 400);
+  const indexStatus = z.object({
+    verdict: providerText.optional(),
+    coverageState: providerText.optional(),
+    robotsTxtState: providerText.optional(),
+    indexingState: providerText.optional(),
+    lastCrawlTime: providerText.optional(),
+    pageFetchState: providerText.optional(),
+    googleCanonical: providerText.optional(),
+    userCanonical: providerText.optional(),
+    sitemap: z.array(providerText).max(100).optional(),
+    referringUrls: z.array(providerText).max(100).optional(),
+    crawledAs: providerText.optional(),
+  });
+  return async (
+    accessToken: string,
+  ): Promise<{ inspection: SeoInspection }> => {
+    const response = await request(
+      "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect",
+      {
+        method: "POST",
+        headers: { ...bearer(accessToken), "Content-Type": "application/json" },
+        body: JSON.stringify({
+          inspectionUrl: target.href,
+          siteUrl: input.externalId,
+          languageCode: "en-US",
+        }),
+      },
+    );
+    await readable(response);
+    const result = await decode(
+      response,
+      z.object({
+        inspectionResult: z.object({
+          inspectionResultLink: providerText.optional(),
+          indexStatusResult: indexStatus.optional(),
+        }),
+      }),
+    );
+    return { inspection: result.inspectionResult };
   };
 }

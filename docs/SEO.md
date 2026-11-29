@@ -17,7 +17,7 @@ OAuth state expires after ten minutes. Only the signed-in owner who started the 
 - `seo.read` follows the project's SEO module role (owner, editor or viewer by default). `seo.manage` is owner-only. A `none` override hides SEO for that member.
 - For configured Orbit agents, allow the SEO module on the agent and select the relevant capabilities. Scheduled monitoring can invoke those capabilities through Orbit's existing configured-agent scheduler and policy checks.
 - External MCP grants require `orbit:read`, explicit opt-in to `orbit:seo.read`, project selection and current member access. Reconnect a client to add the new permission to an existing grant. Unless a project is already pinned by the gateway, provide its project ID through the usual tool context.
-- `seo_websites_list` lists registered websites and their bindings. `seo_search_performance` accepts one website ID, provider, start and end dates, and optional grouping and row limit. Both are read-only. OAuth operations and property writes are reserved for project owners through the signed-in application.
+- `seo_websites_list` lists registered websites and their bindings. The eleven report tools share filtered analytics, comparisons, sitemap and URL inspection reads, source status and explicit availability of saved analyses. See [SEO MCP contracts and examples](SEO_MCP.md). Existing `seo_search_performance` arguments and flat result fields remain available. OAuth operations and property writes are reserved for project owners through the signed-in application.
 - Search text can contain personal data. Orbit does not store Search Analytics rows as snapshots or include them in project or MCP audit metadata. Configured-agent data policy applies to that content.
 
 ## Internal project API

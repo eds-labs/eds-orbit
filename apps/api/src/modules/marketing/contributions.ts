@@ -1,3 +1,4 @@
+import { readImportedMatomoSummary, canReadImportedMatomoSummary } from "./analytics/seo-summary.ts";
 import { loadConfig } from "../../../../../packages/config/src/index.ts";
 import { marketingSignalNotifications, marketingSignals } from "./signals.ts";
 import { marketingConfigurationSection } from "./brand/configuration-section.ts";
@@ -42,6 +43,7 @@ import { marketingAttention, marketingAttentionStatus } from "./attention.ts";
  * the contributed code still lives in the flat api modules until WP2.1.
  */
 export const marketingContributions: ModuleContributions = {
+  analyticsSummaries: { matomo: { read: readImportedMatomoSummary, canRead: canReadImportedMatomoSummary } },
   // Switchable for the whole installation (ADR 0015, E-7); on by default.
   available: () => loadConfig().ORBIT_MARKETING !== "false",
   // Every assistant tool Orbit has today, in the order the chat offered them.

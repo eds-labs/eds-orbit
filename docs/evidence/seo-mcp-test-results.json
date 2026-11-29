@@ -1,0 +1,128 @@
+{
+  "date": "2026-11-29",
+  "baseRevision": "bc6bbcbd",
+  "runtime": "Node.js 24.18.0",
+  "environment": "isolated local PostgreSQL and Redis namespaces",
+  "sourceSnapshotMatchedAcrossShards": true,
+  "shards": [
+    {
+      "shard": 1,
+      "files": 180,
+      "passed": 2494,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "shard": 2,
+      "files": 180,
+      "passed": 2060,
+      "failed": 3,
+      "skipped": 0
+    },
+    {
+      "shard": 3,
+      "files": 180,
+      "passed": 1961,
+      "failed": 1,
+      "skipped": 7
+    },
+    {
+      "shard": 4,
+      "files": 180,
+      "passed": 1750,
+      "failed": 3,
+      "skipped": 0
+    }
+  ],
+  "files": 720,
+  "passed": 8265,
+  "failed": 7,
+  "skipped": 7,
+  "failures": [
+    {
+      "file": "apps/api/tests/module-contributions.test.ts",
+      "test": "module contributions registers the four action types and every worker queue class once",
+      "reproducedOnBase": true
+    },
+    {
+      "file": "apps/api/tests/module-contributions.test.ts",
+      "test": "module contributions leaves the same kinds out of the project export as before (WP1.8)",
+      "reproducedOnBase": true
+    },
+    {
+      "file": "apps/api/tests/module-contributions.test.ts",
+      "test": "module contributions dispatches exactly the actions of the former server.ts if-chain (WP2.1f)",
+      "reproducedOnBase": true
+    },
+    {
+      "file": "apps/api/tests/specialist-strategy.integration.test.ts",
+      "test": "Strategy specialist offers the most relevant facts within a size budget and checks against all usable keys",
+      "reproducedOnBase": true
+    },
+    {
+      "file": "evals/generation/offline.test.ts",
+      "test": "Offline generation eval on the real review path returns a partial report on an unexpected error",
+      "reproducedOnBase": true
+    },
+    {
+      "file": "apps/api/tests/assignment-copywriter-visual.integration.test.ts",
+      "test": "Copywriter and visual in an assignment run writes one draft per brief with the brief in the contract",
+      "reproducedOnBase": true
+    },
+    {
+      "file": "apps/api/tests/project-configuration-mcp.integration.test.ts",
+      "test": "Project configuration over MCP changes only the proposed field, and only after the owner approves",
+      "reproducedOnBase": true
+    }
+  ],
+  "skippedTests": [
+    {
+      "file": "apps/api/tests/customer-context-n8n.integration.test.ts",
+      "test": "customer context end to end through n8n verifies both integrations through n8n and the products, binds the inboxes",
+      "status": "skipped"
+    },
+    {
+      "file": "apps/api/tests/customer-context-n8n.integration.test.ts",
+      "test": "customer context end to end through n8n 1. Desk: active subscription with 0 AI credits, from Desk's own numbers",
+      "status": "skipped"
+    },
+    {
+      "file": "apps/api/tests/customer-context-n8n.integration.test.ts",
+      "test": "customer context end to end through n8n 2. Desk: a feature outside the plan is denied with its reason",
+      "status": "skipped"
+    },
+    {
+      "file": "apps/api/tests/customer-context-n8n.integration.test.ts",
+      "test": "customer context end to end through n8n 3. FamilyPlan: customer without valid Premium",
+      "status": "skipped"
+    },
+    {
+      "file": "apps/api/tests/customer-context-n8n.integration.test.ts",
+      "test": "customer context end to end through n8n 4. Verified customers with an active subscription (Desk and FamilyPlan, several families)",
+      "status": "skipped"
+    },
+    {
+      "file": "apps/api/tests/customer-context-n8n.integration.test.ts",
+      "test": "customer context end to end through n8n 5. Unverified customers and other tenants get nothing",
+      "status": "skipped"
+    },
+    {
+      "file": "apps/api/tests/customer-context-n8n.integration.test.ts",
+      "test": "customer context end to end through n8n 6. n8n or the product unreachable: 'cannot be checked', never a guessed status",
+      "status": "skipped"
+    }
+  ],
+  "focusedSeo": {
+    "passed": 66,
+    "files": 8,
+    "gatewayCases": 14
+  },
+  "checks": {
+    "lint": "passed",
+    "typecheck": "passed",
+    "build": "passed",
+    "secretPatternScan": "passed",
+    "diffCheck": "passed"
+  },
+  "liveAcceptance": "Existing ChatGPT project discovery only; new deployed SEO tools and live GSC reads not accepted"
+}
