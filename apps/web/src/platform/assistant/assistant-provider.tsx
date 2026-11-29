@@ -24,6 +24,7 @@ import {
   writeBubbleHidden,
   type AssistantContextValue,
 } from "./assistant-context";
+import { ChatKitHostProvider } from "./chatkit-host";
 import { AssistantBubble } from "./assistant-bubble";
 import { AssistantPanel } from "./assistant-panel";
 
@@ -175,13 +176,15 @@ export function AssistantProvider({
   return (
     <AssistantLinkContext.Provider value={links}>
       <AssistantContext.Provider value={value}>
-        {children}
-        {available && !onPage && !bubbleHidden && (
-          <AssistantBubble ref={bubbleRef} aboveNav={aboveNav} />
-        )}
-        {available && !onPage && (
-          <AssistantPanel aboveNav={aboveNav} returnFocus={bubbleRef} />
-        )}
+        <ChatKitHostProvider>
+          {children}
+          {available && !onPage && !bubbleHidden && (
+            <AssistantBubble ref={bubbleRef} aboveNav={aboveNav} />
+          )}
+          {available && !onPage && (
+            <AssistantPanel aboveNav={aboveNav} returnFocus={bubbleRef} />
+          )}
+        </ChatKitHostProvider>
       </AssistantContext.Provider>
     </AssistantLinkContext.Provider>
   );

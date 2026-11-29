@@ -993,7 +993,7 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
     (projectId && !project && projectId === createdProject) ||
     unlisted
   )
-    return (
+    return withAssistant(
       <div className="boot">
         <Brand />
         <Loading label={t("loading")} />
@@ -1004,7 +1004,7 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
     if (center.kind === "notFound")
       return frame(<NotFound t={t} project={false} />);
     if (center.kind === "loading" || center.kind === "redirect")
-      return (
+      return withAssistant(
         <div className="boot">
           <Brand />
           <Loading label={t("loading")} />

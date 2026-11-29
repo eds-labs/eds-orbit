@@ -386,6 +386,7 @@ export function useAssistantConversation(
     }
   }
   return {
+    sendExtras: () => optionsRef.current.extras?.() ?? {},
     base,
     projectId,
     state,

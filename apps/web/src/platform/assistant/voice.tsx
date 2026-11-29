@@ -12,6 +12,7 @@ import {
 import { LoaderCircle, Mic, Square, Volume2 } from "lucide-react";
 import { ApiError, put, useResource } from "@/lib/api";
 import { Button } from "@/components/ui/primitives";
+import { useChatKitConfig } from "./chatkit-host";
 import { chatErrorText } from "@/components/chat-errors";
 import { withWorkspace, type ChatMessage } from "./api";
 import type { AssistantContextValue } from "./assistant-context";
@@ -680,7 +681,7 @@ export function useAssistantVoice(assistant: AssistantContextValue | null) {
 }
 
 /** The newest assistant message of the open conversation, read aloud when new (auto-read). */
-function useAutoRead(
+export function useAutoRead(
   conversation: AssistantConversation,
   enabled: boolean,
   workspaceId?: string,
@@ -805,12 +806,17 @@ export function VoiceSettingsPanel({
   de: boolean;
 }) {
   const status = useResource<VoiceStatus>(voicePaths.settings(workspaceId));
+  const assistant = useResource<{ enabled: boolean; personalSpaceId?: string }>(
+    withWorkspace("/assistant", workspaceId),
+  );
+  const chatKit = useChatKitConfig(assistant.data?.personalSpaceId || "");
   if (!status.data?.available) return null;
   return (
     <VoiceSettingsForm
       de={de}
       workspaceId={workspaceId}
       initial={status.data.settings}
+      manualSendOnly={chatKit?.enabled === true}
     />
   );
 }
@@ -819,12 +825,14 @@ export function VoiceSettingsForm({
   de,
   workspaceId,
   initial,
+  manualSendOnly = false,
   save = (change) =>
     put<VoiceSettings>(voicePaths.settings(workspaceId), change),
 }: {
   de: boolean;
   workspaceId?: string;
   initial: VoiceSettings;
+  manualSendOnly?: boolean;
   save?: (change: Partial<VoiceSettings>) => Promise<VoiceSettings>;
 }) {
   const t = voiceText(de);
@@ -856,24 +864,28 @@ export function VoiceSettingsForm({
             {error}
           </p>
         )}
-        {(["autoSend", "autoRead"] as const).map((key) => (
-          <label className="switch-row" key={key}>
-            <input
-              type="checkbox"
-              role="switch"
-              className="switch"
-              checked={settings[key]}
-              disabled={pending}
-              onChange={(event) => void change({ [key]: event.target.checked })}
-            />
-            <span>
-              <strong>{t[key]}</strong>
-              <small>
-                {key === "autoSend" ? t.autoSendHint : t.autoReadHint}
-              </small>
-            </span>
-          </label>
-        ))}
+        {(["autoSend", "autoRead"] as const)
+          .filter((key) => !manualSendOnly || key !== "autoSend")
+          .map((key) => (
+            <label className="switch-row" key={key}>
+              <input
+                type="checkbox"
+                role="switch"
+                className="switch"
+                checked={settings[key]}
+                disabled={pending}
+                onChange={(event) =>
+                  void change({ [key]: event.target.checked })
+                }
+              />
+              <span>
+                <strong>{t[key]}</strong>
+                <small>
+                  {key === "autoSend" ? t.autoSendHint : t.autoReadHint}
+                </small>
+              </span>
+            </label>
+          ))}
       </div>
     </section>
   );

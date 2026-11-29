@@ -297,6 +297,21 @@ export const marketingChat: ChatExtension = {
     marketing_plan: ChatPlanCard,
   },
   afterMessages: ChatPackages,
+  widgetSections: {
+    "marketing.packages": ({ host, resourceId }) => (
+      <ChatPackages
+        host={{
+          ...host,
+          conversation: {
+            ...host.conversation,
+            packages: (host.conversation?.packages ?? []).filter(
+              (pkg: ContentPackage) => pkg.id === resourceId,
+            ),
+          },
+        }}
+      />
+    ),
+  },
   busy: (conversation) =>
     Boolean(
       (conversation.assignments as LiveAssignment[] | undefined)?.some((item) =>

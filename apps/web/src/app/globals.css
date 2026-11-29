@@ -10941,3 +10941,21 @@ button.drive-file-name {
   display: grid;
   gap: 12px;
 }
+
+/* ChatKit: the personal frame stays mounted while its page/panel anchor moves. */
+.orbit-chatkit-slot { width: 100%; min-width: 0; height: min(74dvh, 900px); min-height: 400px; }
+.orbit-chatkit-floating { position: fixed; z-index: 39; min-width: 0; }
+.orbit-chatkit-view { position: relative; display: flex; flex-direction: column; width: 100%; min-width: 0; height: 100%; min-height: 400px; border: 1px solid var(--border, #dceaf4); border-radius: 12px; overflow: hidden; background: var(--surface, #fff); }
+.chat-shell > .orbit-chatkit-view { height: min(74dvh, 900px); }
+.orbit-chatkit-frame { display: block; flex: 1; width: 100%; min-height: 0; }
+.orbit-chatkit-tools { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
+.orbit-chatkit-view > .alert { margin: 8px 12px; }
+.chat-review-only .chat-compose, .chat-review-only .chat-messages > :not(.chat-proposal) { display: none; }
+.chat-review-only .chat-messages { max-height: none; }
+.assistant-panel .orbit-chatkit-slot { flex: 1; height: 100%; min-height: 300px; }
+@media (max-width: 760px) {
+  .orbit-chatkit-slot { height: 65dvh; min-height: 320px; }
+  .orbit-chatkit-view { min-height: 0; }
+  .orbit-chatkit-tools .button { min-height: 44px; }
+  .assistant-panel .orbit-chatkit-slot { min-height: 220px; }
+}

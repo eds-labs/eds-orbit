@@ -253,3 +253,12 @@ export function validateRegistry(
     collectionKinds,
   };
 }
+
+/** Read-only chat presentation supplied by a module; actions open its existing review UI. */
+export type ChatWidgetContribution = {
+  id: string;
+  title: string;
+  description: string;
+  section: string;
+  resourceId: string;
+};

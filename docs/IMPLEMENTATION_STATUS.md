@@ -1,5 +1,16 @@
 # Implementation status
 
+## ChatKit presentation (2026-11-29, local)
+
+Project chat and both personal assistant surfaces have an opt-in OpenAI ChatKit
+presentation over the existing Orbit chat storage and execution paths. The
+TypeScript adapter, trusted review cards, persistent personal frame, voice bridge
+and disabled-flag fallback are described in [Orbit ChatKit](ORBIT_CHATKIT.md).
+See [local validation](evidence/CHATKIT_VALIDATION.md) for checks and remaining
+production acceptance. `ORBIT_CHATKIT` defaults to false. Mario authorized
+production deployment and activation on 2026-11-29; see the
+[release record](deployment/CHATKIT.md). No chat data migration is required.
+
 ## Project company data (2026-11-29, local)
 
 The settings center provides an owner-only company profile per project. The local EDS-Labs acceptance uses synthetic company data. See [Project company data](PROJECT_COMPANY_DATA.md) for the session endpoints, encryption and migration recovery. Production deployment and migration have not been performed.

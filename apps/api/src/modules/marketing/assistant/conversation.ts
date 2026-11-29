@@ -1,3 +1,4 @@
+import type { ChatWidgetContribution } from "../../../../../../packages/module-contracts/src/index.ts";
 import { planView } from "../plans/service.ts";
 import { agentsEnabled } from "../agents/assignments.ts";
 import type { ConversationSections } from "../../../platform/assistant/types.ts";
@@ -41,5 +42,12 @@ export const marketingConversationSections: ConversationSections = async (
   const plans = agentsEnabled()
     ? await Promise.all(planIds.map((planId) => planView(tx, scope, planId)))
     : [];
-  return { packages, assignments, marketingPlans: plans };
+  const chatWidgets: ChatWidgetContribution[] = packages.map((pkg) => ({
+    id: `marketing.package:${pkg.id}`,
+    title: pkg.goal,
+    description: `${pkg.status} · ${pkg.deliverables.length}`,
+    section: "marketing.packages",
+    resourceId: pkg.id,
+  }));
+  return { packages, assignments, marketingPlans: plans, chatWidgets };
 };

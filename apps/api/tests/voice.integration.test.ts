@@ -580,6 +580,49 @@ describe.skipIf(!enabled)("Voice routes (ADR 0024)", () => {
     );
   });
 
+  it("bridges ChatKit dictation through the same private, budgeted STT service without auto-send", async () => {
+    const previous = {
+      flag: process.env.ORBIT_CHATKIT,
+      key: process.env.ORBIT_CHATKIT_DOMAIN_KEY,
+    };
+    process.env.ORBIT_CHATKIT = "true";
+    process.env.ORBIT_CHATKIT_DOMAIN_KEY = "domain_pk_voice_fixture";
+    try {
+      const path = `/api/projects/${personal.projectId}/chatkit`;
+      const before = (await reservations(personal)).length;
+      const messagesBefore = await messageCount(personal);
+      const body = {
+        type: "input.transcribe",
+        params: {
+          audio_base64: Buffer.from(webmRecording(2)).toString("base64"),
+          mime_type: "audio/webm;codecs=opus",
+        },
+      };
+      const result = await json("POST", path, member, body);
+      expect(result.statusCode).toBe(200);
+      expect(result.json()).toEqual({ text: "What is due in my projects?" });
+      expect((await reservations(personal)).length).toBe(before + 1);
+      expect(await messageCount(personal)).toBe(messagesBefore);
+      expect(calls.transcribe).toBe(1);
+      expect((await json("POST", path, owner, body)).statusCode).toBe(404);
+      expect(
+        (
+          await json("POST", path, member, {
+            ...body,
+            params: { ...body.params, mime_type: "audio/ogg" },
+          })
+        ).statusCode,
+      ).toBe(415);
+      expect(calls.transcribe).toBe(1);
+    } finally {
+      if (previous.flag === undefined) delete process.env.ORBIT_CHATKIT;
+      else process.env.ORBIT_CHATKIT = previous.flag;
+      if (previous.key === undefined)
+        delete process.env.ORBIT_CHATKIT_DOMAIN_KEY;
+      else process.env.ORBIT_CHATKIT_DOMAIN_KEY = previous.key;
+    }
+  });
+
   it("transcribes in memory: reserves the measured estimate, settles the reported duration, stores no audio", async () => {
     const before = await reservations(personal);
     const messagesBefore = await messageCount(personal);

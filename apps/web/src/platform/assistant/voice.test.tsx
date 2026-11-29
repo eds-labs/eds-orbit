@@ -331,6 +331,18 @@ describe("voiceViewProps", () => {
 });
 
 describe("VoiceSettingsForm", () => {
+  it("keeps auto-read but hides auto-send for the manual ChatKit composer", () => {
+    const html = renderToStaticMarkup(
+      <VoiceSettingsForm
+        de={false}
+        manualSendOnly
+        initial={{ autoSend: true, autoRead: true }}
+      />,
+    );
+    expect(html).not.toContain("Send transcripts right away");
+    expect(html).toContain("Read answers aloud automatically");
+    expect(html.match(/role="switch"/g)).toHaveLength(1);
+  });
   it("shows both switches off by default with their hints", () => {
     const html = renderToStaticMarkup(
       <VoiceSettingsForm

@@ -63,6 +63,7 @@ import { linkPrune } from "../links/links.ts";
 import { agentWorkJob } from "../agents/work-orders/execute.ts";
 import { agentRoutes } from "../agents/routes.ts";
 import { assistantRoutes } from "../assistant/routes.ts";
+import { chatKitRoutes } from "../assistant/chatkit-routes.ts";
 import { voiceRoutes } from "../assistant/voice-routes.ts";
 // Proactive signals, digests, briefings and per-user Telegram (ADR 0023).
 import { proactiveRoutes } from "../proactive/routes.ts";
@@ -102,6 +103,7 @@ export const platformContributions: ModuleContributions = {
   routes: (ctx) => {
     agentRoutes(ctx);
     assistantRoutes(ctx);
+    chatKitRoutes(ctx);
     // Voice (ADR 0024), 404 while ORBIT_VOICE is off.
     voiceRoutes(ctx);
     // Proactive layer (ADR 0023), 404 while ORBIT_PROACTIVE is off.

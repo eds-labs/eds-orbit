@@ -148,6 +148,9 @@ importers:
       '@dnd-kit/utilities':
         specifier: 3.2.2
         version: 3.2.2(react@19.3.0)
+      '@openai/chatkit-react':
+        specifier: 1.6.1
+        version: 1.6.1(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@orbit/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
@@ -972,6 +975,15 @@ packages:
   '@noble/hashes@2.4.0':
     resolution: {integrity: sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA==}
     engines: {node: '>= 20.19.0'}
+
+  '@openai/chatkit-react@1.6.1':
+    resolution: {integrity: sha512-NraG0KJMouWG4uuXS5mAlcU8DNvu8lNp4YfpJiA4yzR6S9hnPsiPwbwhGXnMk8JxBQEitmSB1lMivJn/I2wopg==}
+    peerDependencies:
+      react: '>=18'
+      react-dom: '>=18'
+
+  '@openai/chatkit@1.9.0':
+    resolution: {integrity: sha512-AbqNYaCkQfOauFIk/xL3LFmZ/zIBJuvV71EMUK1o1Tu3/qCG5qRjuDnTUVLkkX9Al2ZYQ6yB1oyWN0jNhoBRMQ==}
 
   '@opencoredev/social-sdk@0.5.0':
     resolution: {integrity: sha512-M+l6t/FRBH81NYPDtDQs8LqFjbIXsINZJhdsrirYq478z0lZHQobYOTAxuTcdxOYp7NVh6kgtn1Wcteal5I1Mg==}
@@ -3660,6 +3672,14 @@ snapshots:
   '@noble/ciphers@2.4.0': {}
 
   '@noble/hashes@2.4.0': {}
+
+  '@openai/chatkit-react@1.6.1(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+    dependencies:
+      '@openai/chatkit': 1.9.0
+      react: 19.3.0
+      react-dom: 19.3.0(react@19.3.0)
+
+  '@openai/chatkit@1.9.0': {}
 
   '@opencoredev/social-sdk@0.5.0': {}
 

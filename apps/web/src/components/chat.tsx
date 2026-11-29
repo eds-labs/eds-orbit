@@ -124,6 +124,10 @@ export function OrbitChat() {
           }
           templates={templates}
           moduleCards={moduleCards}
+          widgetSections={Object.assign(
+            {},
+            ...extensions.map((extension) => extension.widgetSections ?? {}),
+          )}
           afterMessages={extensions.flatMap((extension) =>
             extension.afterMessages ? [extension.afterMessages] : [],
           )}

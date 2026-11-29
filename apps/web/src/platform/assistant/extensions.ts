@@ -30,6 +30,10 @@ export type ChatExtension = {
   >;
   /** Rendered below the messages, above the proposals. */
   afterMessages?: ComponentType<{ host: ChatHost }>;
+  /** Exact review UI reached by a module-owned ChatKit widget. */
+  widgetSections?: Readonly<
+    Record<string, ComponentType<{ host: ChatHost; resourceId: string }>>
+  >;
   /** Keeps the conversation refreshing while this is true. */
   busy?(conversation: Record<string, any>): boolean;
 };

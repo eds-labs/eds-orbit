@@ -75,6 +75,8 @@ Object.assign(process.env, {
   ORBIT_AGENT_PLATFORM: "true",
   // Personal spaces (ADR 0022): probed for org owners and administrators.
   ORBIT_PERSONAL_ASSISTANT: "true",
+  ORBIT_CHATKIT: "true",
+  ORBIT_CHATKIT_DOMAIN_KEY: "domain_pk_access_matrix_fixture",
   // Proactive layer (ADR 0023): preferences, summary, stream, signal switches.
   ORBIT_PROACTIVE: "true",
   // Voice (ADR 0024): routes answer 404 while it is off; nothing reaches a provider.

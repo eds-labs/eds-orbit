@@ -126,6 +126,8 @@ const baseConfigSchema = z.object({
   ORBIT_AGENT_AUTOMATION: z.enum(["false", "true"]).default("false"),
   ORBIT_PERSONAL_ASSISTANT: z.enum(["false", "true"]).default("false"),
   ORBIT_PROACTIVE: z.enum(["false", "true"]).default("false"),
+  ORBIT_CHATKIT: z.enum(["false", "true"]).default("false"),
+  ORBIT_CHATKIT_DOMAIN_KEY: z.string().optional(),
   ORBIT_VOICE: z.enum(["false", "true"]).default("false"),
   // Parallel agent work orders per worker process, and running per project.
   AGENT_WORK_CONCURRENCY: unset(z.coerce.number().int().min(1).max(16).default(2)),

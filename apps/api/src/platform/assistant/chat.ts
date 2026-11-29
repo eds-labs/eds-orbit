@@ -245,8 +245,17 @@ async function conversationRead(scope: Scope, id: string) {
     // A module the member has no access to adds nothing either (WP4.5).
     for (const add of registeredConversationSections(
       visibleModules(scope, await enabledModules(tx, scope)),
-    ))
-      Object.assign(read, await add(tx, scope, id, messages));
+    )) {
+      const { chatWidgets = [], ...section } = await add(
+        tx,
+        scope,
+        id,
+        messages,
+      );
+      Object.assign(read, section);
+      if (Array.isArray(chatWidgets))
+        read.chatWidgets = [...(read.chatWidgets ?? []), ...chatWidgets];
+    }
     return read as {
       conversation: typeof row;
       messages: typeof messages;
@@ -256,7 +265,12 @@ async function conversationRead(scope: Scope, id: string) {
   });
 }
 
-export async function sendMessage(scope: Scope, id: string, raw: unknown) {
+export async function sendMessage(
+  scope: Scope,
+  id: string,
+  raw: unknown,
+  createIfMissing = false,
+) {
   const { pageContext, focusProjectId, ...input } = sendInput.parse(raw);
   // A personal space (ADR 0022): the gate, then the hints, both checked
   // before its transaction (the hints read other projects).
@@ -267,9 +281,17 @@ export async function sendMessage(scope: Scope, id: string, raw: unknown) {
     const hints = await validateHints(scope, { pageContext, focusProjectId });
     if (hints.pageContext || hints.focusProjectId) cards = [hintsCard(hints)];
   }
-  return chatScoped(scope, (tx) =>
-    sendMessageInTransaction(tx, scope, id, input, cards),
-  );
+  return chatScoped(scope, async (tx) => {
+    // Only the ChatKit adapter supplies a scope-derived first-send ID. Upsert
+    // and enqueue share the user-scoped transaction, including concurrent retries.
+    if (createIfMissing)
+      await tx.chatConversation.upsert({
+        where: { id },
+        update: {},
+        create: { id, ...where(scope) },
+      });
+    return sendMessageInTransaction(tx, scope, id, input, cards);
+  });
 }
 
 /** Shared atomic enqueue for UI chat and delegated tasks. */

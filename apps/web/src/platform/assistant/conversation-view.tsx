@@ -1,5 +1,5 @@
 "use client";
-import type { ComponentType, ReactNode } from "react";
+import { useState, type ComponentType, type ReactNode } from "react";
 import {
   Archive,
   ArchiveRestore,
@@ -20,6 +20,7 @@ import {
   Loading,
   Textarea,
 } from "@/components/ui/primitives";
+import { useChatKitConfig, ChatKitSlot, ProjectChatKit } from "./chatkit-host";
 import { ChatMarkdown } from "@/components/chat-markdown";
 import { chatErrorText } from "@/components/chat-errors";
 import { AppLink } from "@/platform/ui/app-link";
@@ -297,6 +298,9 @@ export type ConversationViewProps = {
   templates?: Array<{ label: string; prompt: string }>;
   moduleCards?: Readonly<Record<string, ModuleCard>>;
   afterMessages?: ReadonlyArray<ComponentType<{ host: ChatHost }>>;
+  widgetSections?: Readonly<
+    Record<string, ComponentType<{ host: ChatHost; resourceId: string }>>
+  >;
   host?: ChatHost;
   className?: string;
   /** Extra composer controls before Send, e.g. the microphone (ADR 0024). */
@@ -310,9 +314,32 @@ export type ConversationViewProps = {
    * cannot send and no composer tools are offered.
    */
   blocked?: boolean;
+  /** Existing exact proposal review, embedded in the ChatKit details dialog. */
+  reviewOnly?: boolean;
+  proposalId?: string;
 };
 
 export function ConversationView(props: ConversationViewProps) {
+  const config = useChatKitConfig(props.conversation.projectId);
+  const [legacy, setLegacy] = useState(false);
+  // The SDK has no disabled composer for an empty thread. Preserve Orbit's
+  // accessible, read-only budget state until sending is available.
+  if (config?.enabled && config.domainKey && !props.blocked && !legacy) {
+    const view = {
+      ...props,
+      domainKey: config.domainKey,
+      onFallback: () => setLegacy(true),
+    };
+    return props.personal ? (
+      <ChatKitSlot {...view} />
+    ) : (
+      <ProjectChatKit {...view} />
+    );
+  }
+  return <ConversationViewLegacy {...props} />;
+}
+
+export function ConversationViewLegacy(props: ConversationViewProps) {
   const {
     conversation,
     de,
@@ -328,14 +355,18 @@ export function ConversationView(props: ConversationViewProps) {
   } = props;
   const { detail, stream, activeRunId, pending, busy } = conversation;
   const proposals: Proposal[] =
-    detail.data?.proposals?.filter(
-      (proposal) =>
-        !detail.data?.proposals.some(
-          (later) =>
-            later.groupId === proposal.groupId &&
-            later.version > proposal.version,
-        ),
-    ) ?? [];
+    detail.data?.proposals
+      ?.filter(
+        (proposal) =>
+          !detail.data?.proposals.some(
+            (later) =>
+              later.groupId === proposal.groupId &&
+              later.version > proposal.version,
+          ),
+      )
+      .filter(
+        (proposal) => !props.proposalId || proposal.id === props.proposalId,
+      ) ?? [];
   async function confirm(proposal: Proposal) {
     if (!canEdit) return;
     await conversation.run(
@@ -355,7 +386,7 @@ export function ConversationView(props: ConversationViewProps) {
   }
   return (
     <section
-      className={props.className ? `chat-main ${props.className}` : "chat-main"}
+      className={`${props.className ? `chat-main ${props.className}` : "chat-main"}${props.reviewOnly ? " chat-review-only" : ""}`}
       aria-label={props.label}
     >
       <div
