@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useResource } from "@/lib/api";
 import { Button, Loading, Tabs } from "@/components/ui/primitives";
@@ -48,6 +48,15 @@ import { keep, listPagesKey, type Kept } from "./keep";
 // list in the project's time zone, filtered, optionally across the member's
 // projects of the organization. The state lives in the URL.
 
+const mobileQuery = "(max-width: 760px)";
+function subscribeToMobile(change: () => void) {
+  const media = window.matchMedia(mobileQuery);
+  media.addEventListener("change", change);
+  return () => media.removeEventListener("change", change);
+}
+const mobileSnapshot = () => window.matchMedia(mobileQuery).matches;
+const desktopSnapshot = () => false;
+
 const shiftMonth = (anchor: string, delta: number) => {
   const [y, m] = anchor.split("-").map(Number);
   return new Date(Date.UTC(y!, m! - 1 + delta, 1)).toISOString().slice(0, 10);
@@ -82,9 +91,15 @@ export function CalendarView() {
   const params = useSearchParams();
   const timeZone = project.timezone;
   const today = localOf(new Date(), timeZone).slice(0, 10);
+  const mobile = useSyncExternalStore(
+    subscribeToMobile,
+    mobileSnapshot,
+    desktopSnapshot,
+  );
   const asked = stateFromSearch(
     new URLSearchParams(params?.toString() ?? ""),
     today,
+    mobile ? "list" : "month",
   );
   const projects = identity.projects.filter(
     (p) => p.workspaceId === project.workspaceId,
@@ -95,7 +110,9 @@ export function CalendarView() {
       : { ...asked, scope: "project", projectIds: [] };
   const organization = state.scope === "organization";
   const go = (next: CalendarState) =>
-    router.push(`${pathname}?${searchFromState(next)}`, { scroll: false });
+    router.push(`${pathname}?${searchFromState(next, true)}`, {
+      scroll: false,
+    });
 
   const range = rangeOf(
     state.view === "week" ? "week" : "month",

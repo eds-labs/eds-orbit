@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useResource } from "@/lib/api";
-import { Button } from "@/components/ui/primitives";
+import { Button, Loading } from "@/components/ui/primitives";
 import { ResourceError } from "@/platform/ui/collection";
 import {
   socialPath,
@@ -62,6 +62,12 @@ function ListPage({
         <ResourceError error={page.error} retry={page.refresh} />
       </li>
     );
+  if (page.loading && !page.data)
+    return (
+      <li>
+        <Loading label={t.title} />
+      </li>
+    );
   if (!page.data) return null;
   return (
     <>
@@ -75,6 +81,7 @@ function ListPage({
             timeZone={timeZone}
             locale={locale}
             showProject={false}
+            showDate
             onOpen={onOpen}
           />
         </li>
@@ -103,7 +110,7 @@ export function PostListPages(props: {
 }) {
   const [cursors, setCursors] = useState<string[]>([""]);
   return (
-    <ul className="cal-list">
+    <ul className="cal-list" role="list">
       {cursors.map((cursor, i) => (
         <ListPage
           key={cursor || "first"}
@@ -135,7 +142,7 @@ export function CalendarList({
   const t = socialText(locale).calendar;
   if (!items.length) return <p className="field-hint">{t.emptyList}</p>;
   return (
-    <ul className="cal-list">
+    <ul className="cal-list" role="list">
       {items.map((item) => (
         <li key={`${item.projectId}:${item.id}`}>
           <PostChip
@@ -143,6 +150,7 @@ export function CalendarList({
             timeZone={timeZone}
             locale={locale}
             showProject
+            showDate
             onOpen={onOpen}
           />
         </li>

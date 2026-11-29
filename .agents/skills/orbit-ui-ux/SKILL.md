@@ -39,7 +39,9 @@ Start with the [Orbit design system](../../../docs/DESIGN_SYSTEM.md). Use its Ar
 ### Compose for narrow screens
 
 - Follow the shell's 760 px mobile breakpoint. Stack filters, controls and inspectors when their content needs room. Let action labels wrap and keep the primary action visible and reachable. Use the existing 44 px mobile targets and 16 px mobile form text.
-- Check that grid and flex children can shrink and that long names, translated labels and badges wrap within their own region. Keep horizontal scrolling local to content that needs it, such as a comparison table or calendar. Give intentional scroll regions a label and keyboard access, and preserve any available list view.
+- For record tables used to browse and open items, stack cells at 760 px and below. Give the title and long metadata their own full-width lines, keep status and date legible, and preserve table associations and keyboard actions. Use [the stacked rows pattern](../../../apps/web/src/platform/ui/collection.tsx) where it fits. When the title already opens the record, it can be the only opener on phones.
+- For calendars, prefer a dated agenda or list by default on phones when available. Preserve explicit Month and Week links. Let grids that compare dates scroll in a labelled, focusable region with a usable minimum day width. Keep grid previews short and show full titles in the list or details.
+- Check that grid and flex children can shrink. Let translated labels and ordinary text wrap at word boundaries and use emergency wrapping for long unbroken values. Keep status words readable and horizontal scrolling inside surfaces that need width.
 - Check the whole screen in the real shell. Verify that the bottom navigation and assistant button leave room for the final row or action, the drawer and sheets handle focus, and controls remain reachable when the viewport shrinks or the keyboard is open. Follow the existing safe-area and mobile navigation spacing.
 
 ### Review and verify

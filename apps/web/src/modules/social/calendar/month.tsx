@@ -1,4 +1,5 @@
 "use client";
+import { when } from "@/lib/api";
 import { Badge } from "@/components/ui/primitives";
 import type { CalendarItem } from "../api";
 import { socialText } from "../labels";
@@ -15,6 +16,7 @@ export function PostChip({
   timeZone,
   locale,
   showProject,
+  showDate = false,
   onOpen,
   handle,
 }: {
@@ -22,6 +24,7 @@ export function PostChip({
   timeZone: string;
   locale: "en" | "de";
   showProject: boolean;
+  showDate?: boolean;
   onOpen: (item: CalendarItem) => void;
   /** The drag handle of a movable post. */
   handle?: React.ReactNode;
@@ -29,8 +32,10 @@ export function PostChip({
   const all = socialText(locale);
   const t = all.calendar;
   const time = item.schedule.at
-    ? localOf(item.schedule.at, timeZone).slice(11)
-    : "";
+    ? showDate
+      ? when(item.schedule.at, locale, timeZone)
+      : localOf(item.schedule.at, timeZone).slice(11)
+    : null;
   return (
     <div className="cal-post-row">
       {handle}
@@ -40,7 +45,7 @@ export function PostChip({
         data-post={item.id}
         onClick={() => onOpen(item)}
       >
-        <span className="cal-post-time">{time}</span>{" "}
+        {time && <span className="cal-post-time">{time}</span>}{" "}
         <span className="cal-post-title">
           {item.title || item.excerpt || item.id}
         </span>{" "}
@@ -107,7 +112,12 @@ export function MonthGrid({
     cells.slice(i * 7, i * 7 + 7),
   );
   return (
-    <div className="cal-month-scroll" role="region" aria-label={label} tabIndex={0}>
+    <div
+      className="cal-month-scroll"
+      role="region"
+      aria-label={label}
+      tabIndex={0}
+    >
       <table role="grid" className="cal-month" aria-label={label}>
         <thead>
           <tr>

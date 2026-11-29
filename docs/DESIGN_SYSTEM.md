@@ -48,7 +48,9 @@ The settings center at `/manage` (ADR 0027, `platform/settings-center/`) puts sy
 
 Module groups use semantic Lucide icons shared with their settings groups. The settings center aligns the scope selector with the navigation and the search with the content column. Search results follow the search field in keyboard order and announce the result count. Overview cards share a row height and pair their headings with the same area icons as the navigation. At widths up to 350 px the project header uses the labelled brand mark without the visible wordmark to make room for the header controls.
 
-The Social month and week grids keep a 760 px minimum width and scroll inside a labelled, keyboard-focusable region. When the calendar container is narrower than the grid, a hint points to horizontal scrolling and the List view.
+The Social calendar defaults to the dated List view at 760 px and below when the URL does not choose a view. Month and Week remain selectable and shareable. Their grids keep a 1050 px minimum width and scroll inside a labelled, keyboard-focusable region. Grid titles show up to three lines. The List view keeps the full title, scheduled date and status.
+
+Marketing missions and Content Studio stack their table cells at 760 px and below. The title opens the record. Long audience and channel labels use the row width, while the status and date sit below them. Content Studio keeps the channel disclosure and indents the expanded variants.
 
 Marketing approval drafts align their previews, review notes and channel controls with the panel heading. Each channel has its own action group, which fills the inset content width on phones.
 

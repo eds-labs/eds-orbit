@@ -26,11 +26,15 @@ const list = (search: URLSearchParams, key: string, ok: (v: string) => boolean) 
   ...new Set((search.get(key) ?? "").split(",").filter((v) => v && ok(v))),
 ];
 
-export function stateFromSearch(search: URLSearchParams, today: string): CalendarState {
+export function stateFromSearch(
+  search: URLSearchParams,
+  today: string,
+  defaultView: CalendarState["view"] = "month",
+): CalendarState {
   const view = search.get("view");
   const anchor = search.get("anchor");
   return {
-    view: VIEWS.find((v) => v === view) ?? "month",
+    view: VIEWS.find((v) => v === view) ?? defaultView,
     anchor: isDate(anchor) ? anchor : today,
     scope: search.get("scope") === "organization" ? "organization" : "project",
     accountIds: list(search, "accounts", (v) => UUID.test(v)),
@@ -42,9 +46,9 @@ export function stateFromSearch(search: URLSearchParams, today: string): Calenda
 }
 
 /** A stable search string; defaults are left out except the anchor. */
-export function searchFromState(state: CalendarState): string {
+export function searchFromState(state: CalendarState, explicitView = false): string {
   const out = new URLSearchParams();
-  if (state.view !== "month") out.set("view", state.view);
+  if (explicitView || state.view !== "month") out.set("view", state.view);
   out.set("anchor", state.anchor);
   if (state.scope !== "project") out.set("scope", state.scope);
   const lists: Array<[string, string[]]> = [

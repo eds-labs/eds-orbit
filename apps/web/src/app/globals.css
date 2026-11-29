@@ -1479,6 +1479,76 @@ th {
 .table-plain-head th {
   text-transform: none;
 }
+/* Record tables keep the same cells and controls in a stacked layout. */
+@media (max-width: 760px) {
+  .stacked-table,
+  .stacked-table > tbody {
+    display: block;
+  }
+  .stacked-table > thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .stacked-table > tbody > tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 10px;
+    align-items: start;
+    padding: 12px 16px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .stacked-table > tbody > tr:last-child {
+    border-bottom: 0;
+  }
+  .stacked-table > tbody > tr > td {
+    grid-column: 1 / -1;
+    padding: 0;
+    min-inline-size: 0;
+    max-inline-size: none;
+    border: 0;
+  }
+  .stacked-table .row-button {
+    inline-size: 100%;
+    min-block-size: 44px;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+  .stacked-table > tbody > tr > .stacked-table-status {
+    grid-column: 1;
+  }
+  .stacked-table > tbody > tr > .stacked-table-date {
+    grid-column: 2;
+    color: var(--muted-foreground);
+    overflow-wrap: normal;
+    text-align: end;
+  }
+  .stacked-table .badge {
+    word-break: normal;
+    overflow-wrap: normal;
+  }
+  .stacked-table .stacked-table-action,
+  .stacked-table > tbody > tr > .content-variant-channel {
+    display: none;
+  }
+  .stacked-table > tbody > .content-variant-row {
+    padding-inline-start: 24px;
+    background: var(--panel);
+  }
+  .stacked-table .content-group-toggle {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 6px;
+    max-inline-size: 100%;
+    min-inline-size: 44px;
+    padding-inline-start: 0;
+    text-align: start;
+    white-space: normal;
+  }
+}
 /* The policy versions (WP5): the current version, then the history table
    with a visible caption and the active row marked. */
 .policy-current {
@@ -9145,6 +9215,39 @@ label:is(.support-check, .settings-check) {
   gap: 4px;
   margin-top: 2px;
 }
+/* Calendar badges fit intact within a usable day column. */
+.cal-post-row,
+.cal-post {
+  min-inline-size: 0;
+}
+.cal-post .badge {
+  word-break: normal;
+  overflow-wrap: normal;
+}
+:is(.cal-month, .cal-week) .cal-post-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.cal-list {
+  gap: 8px;
+}
+.cal-list .cal-post {
+  min-block-size: 44px;
+  padding: 12px 16px;
+  font-size: 14px;
+}
+.cal-list .cal-post-time {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.cal-list .cal-post-meta {
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
 .cal-platform,
 .cal-project {
   font-size: 11px;
@@ -9193,12 +9296,12 @@ label:is(.support-check, .settings-check) {
 }
 .cal-month,
 .cal-week {
-  min-inline-size: 760px;
+  min-inline-size: 1050px;
 }
 .cal-scroll-hint {
   display: none;
 }
-@container (width < 760px) {
+@container (width < 1050px) {
   .cal-scroll-hint {
     display: block;
   }

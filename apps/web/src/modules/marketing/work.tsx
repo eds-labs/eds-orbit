@@ -216,6 +216,7 @@ export function Missions() {
                 (current + 1) * pageSize,
               )}
               fields={["title", "audience", "status", "createdAt"]}
+              stackOnMobile
               onSelect={(item) => {
                 setSelected(item);
                 setLiveDraftConfirm(false);

@@ -93,29 +93,43 @@ export function ContentGroupRows({
   );
   return (
     <div className="table-wrap">
-      <table className="table-plain-head">
+      <table className="table-plain-head stacked-table" role="table">
         <caption className="sr-only">{words.caption}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{fieldLabel(locale, "title")}</th>
-            <th scope="col">{words.format}</th>
-            <th scope="col">{words.channels}</th>
-            <th scope="col">{fieldLabel(locale, "status")}</th>
-            <th scope="col">{fieldLabel(locale, "updatedAt")}</th>
-            <th scope="col">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader">
+              {fieldLabel(locale, "title")}
+            </th>
+            <th scope="col" role="columnheader">
+              {words.format}
+            </th>
+            <th scope="col" role="columnheader">
+              {words.channels}
+            </th>
+            <th scope="col" role="columnheader">
+              {fieldLabel(locale, "status")}
+            </th>
+            <th scope="col" role="columnheader">
+              {fieldLabel(locale, "updatedAt")}
+            </th>
+            <th
+              className="stacked-table-action"
+              scope="col"
+              role="columnheader"
+            >
               <span className="sr-only">{words.openColumn}</span>
             </th>
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           {groups.map((group) => {
             const many = group.variants.length > 1;
             const expanded = open.includes(group.baseId);
             const name = title(group.lead);
             return (
               <Fragment key={group.baseId}>
-                <tr>
-                  <td>
+                <tr role="row">
+                  <td role="cell">
                     <button
                       className="row-button"
                       onClick={() => onSelect(group.lead)}
@@ -129,8 +143,8 @@ export function ContentGroupRows({
                       </>
                     )}
                   </td>
-                  <td>{typeLabel(group.lead)}</td>
-                  <td>
+                  <td role="cell">{typeLabel(group.lead)}</td>
+                  <td role="cell">
                     {many ? (
                       <Button
                         variant="ghost"
@@ -162,7 +176,7 @@ export function ContentGroupRows({
                       channel(group.lead)
                     )}
                   </td>
-                  <td>
+                  <td className="stacked-table-status" role="cell">
                     {many ? (
                       <span className="approval-item-meta">
                         {statusCounts(group.variants).map(([status, count]) => (
@@ -181,8 +195,10 @@ export function ContentGroupRows({
                       <Status value={group.lead.data.status} />
                     )}
                   </td>
-                  <td>{when(latest(group.variants), locale, timezone)}</td>
-                  <td>
+                  <td className="stacked-table-date" role="cell">
+                    {when(latest(group.variants), locale, timezone)}
+                  </td>
+                  <td className="stacked-table-action" role="cell">
                     <Button
                       variant="ghost"
                       size="icon"
@@ -196,8 +212,8 @@ export function ContentGroupRows({
                 {many &&
                   expanded &&
                   group.variants.map((row) => (
-                    <tr key={row.id} className="content-variant-row">
-                      <td>
+                    <tr key={row.id} className="content-variant-row" role="row">
+                      <td role="cell">
                         <button
                           className="row-button"
                           onClick={() => onSelect(row)}
@@ -211,13 +227,17 @@ export function ContentGroupRows({
                           </>
                         )}
                       </td>
-                      <td>{typeLabel(row)}</td>
-                      <td>{channel(row)}</td>
-                      <td>
+                      <td role="cell">{typeLabel(row)}</td>
+                      <td className="content-variant-channel" role="cell">
+                        {channel(row)}
+                      </td>
+                      <td className="stacked-table-status" role="cell">
                         <Status value={row.data.status} />
                       </td>
-                      <td>{when(row.updatedAt, locale, timezone)}</td>
-                      <td>
+                      <td className="stacked-table-date" role="cell">
+                        {when(row.updatedAt, locale, timezone)}
+                      </td>
+                      <td className="stacked-table-action" role="cell">
                         <Button
                           variant="ghost"
                           size="icon"

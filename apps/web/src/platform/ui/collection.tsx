@@ -69,38 +69,63 @@ export function ResourceError({
     </Alert>
   ) : null;
 }
+const stackedFieldClass: Record<string, string> = {
+  status: "stacked-table-status",
+  createdAt: "stacked-table-date",
+  updatedAt: "stacked-table-date",
+};
+
 export function EntityRows({
   items,
   fields,
   onSelect,
+  stackOnMobile = false,
 }: {
   items: Entity[];
   fields: string[];
   onSelect?: (e: Entity) => void;
+  stackOnMobile?: boolean;
 }) {
   const { locale, project, t } = useWorkspace();
   return (
     <div className="table-wrap">
-      <table className="table-plain-head">
-        <thead>
-          <tr>
+      <table
+        className={
+          stackOnMobile ? "table-plain-head stacked-table" : "table-plain-head"
+        }
+        role={stackOnMobile ? "table" : undefined}
+      >
+        <thead role={stackOnMobile ? "rowgroup" : undefined}>
+          <tr role={stackOnMobile ? "row" : undefined}>
             {fields.map((f) => (
-              <th key={f} scope="col">
+              <th
+                key={f}
+                scope="col"
+                role={stackOnMobile ? "columnheader" : undefined}
+              >
                 {fieldLabel(locale, f)}
               </th>
             ))}
             {onSelect && (
-              <th scope="col">
+              <th
+                scope="col"
+                className={stackOnMobile ? "stacked-table-action" : undefined}
+                role={stackOnMobile ? "columnheader" : undefined}
+              >
                 <span className="sr-only">{t("review")}</span>
               </th>
             )}
           </tr>
         </thead>
-        <tbody>
+        <tbody role={stackOnMobile ? "rowgroup" : undefined}>
           {items.map((e) => (
-            <tr key={e.id}>
+            <tr key={e.id} role={stackOnMobile ? "row" : undefined}>
               {fields.map((f, i) => (
-                <td key={f}>
+                <td
+                  key={f}
+                  role={stackOnMobile ? "cell" : undefined}
+                  className={stackOnMobile ? stackedFieldClass[f] : undefined}
+                >
                   {f === "status" ? (
                     <Status value={e.data.status} />
                   ) : f === "createdAt" || f === "updatedAt" ? (
@@ -121,7 +146,10 @@ export function EntityRows({
                 </td>
               ))}
               {onSelect && (
-                <td>
+                <td
+                  className={stackOnMobile ? "stacked-table-action" : undefined}
+                  role={stackOnMobile ? "cell" : undefined}
+                >
                   <Button
                     variant="ghost"
                     size="icon"
