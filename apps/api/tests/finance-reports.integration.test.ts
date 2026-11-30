@@ -1,3 +1,9 @@
+import { actorScope } from "../src/platform/tenancy/member-scope.ts";
+import { authDb, createClient } from "../../../packages/db/src/index.ts";
+import { teamReport, teamSearch } from "../src/platform/analytics/team-report.ts";
+import { createTask } from "../src/modules/work/tasks.ts";
+import { overview } from "../src/modules/work/queries.ts";
+import { create } from "../src/platform/shared.ts";
 import { randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -588,4 +594,247 @@ describe.skipIf(!enabled)("finance reports", () => {
     const empty = await run((tx) => yearOverview(tx, scope(), 2019));
     expect(empty.documents).toEqual([]);
   });
+  it("reconciles Work, receivable balances and Matomo on one reporting day, with missing and measured zero distinct", async () => {
+    const previousWork = process.env.ORBIT_WORK;
+    process.env.ORBIT_WORK = "true";
+    try {
+      const day = "2026-10-30",
+        period = { from: day, to: day };
+      const s = scope(),
+        actor = { kind: "user" as const, id: s.userId };
+      await run(async (tx) => {
+        await tx.projectModule.create({
+          data: {
+            workspaceId: s.workspaceId,
+            projectId: s.projectId,
+            moduleId: "work",
+            moduleVersion: "1",
+            enabled: true,
+          },
+        });
+        await createTask(tx, s, { title: "Open pilot action" }, actor);
+        await createTask(
+          tx,
+          s,
+          { title: "Closed pilot action", status: "done" },
+          actor,
+        );
+      });
+      // Place the isolated fixture's opening balance and its trigger-generated
+      // change at the historical cutoff. Reporting always uses the application role.
+      const fixture = createClient(process.env.TEST_MIGRATION_DATABASE_URL!);
+      const opened = new Date(day + "T08:00:00Z");
+      try {
+        await scoped(
+          s.workspaceId,
+          s.projectId,
+          async (tx) => {
+            await tx.project.update({
+              where: { id: s.projectId },
+              data: { workCountsSince: opened, createdAt: opened },
+            });
+            await tx.workCountChange.updateMany({
+              where: { projectId: s.projectId },
+              data: { at: opened },
+            });
+            await tx.workTask.updateMany({
+              where: { projectId: s.projectId },
+              data: { createdAt: opened, updatedAt: opened },
+            });
+          },
+          fixture,
+        );
+      } finally {
+        await fixture.$disconnect();
+      }
+      const invoice = await bookInvoice("PILOT-AR", {
+        direction: "receivable",
+        issueDate: day,
+        dueDate: day,
+        lines: [
+          {
+            description: "Pilot consulting",
+            amount: "100.00",
+            tax: "0.00",
+            categoryId: revenue,
+            allocation: [],
+          },
+        ],
+      });
+      await run((tx) =>
+        recordPayment(tx, s, {
+          direction: "incoming",
+          accountId: accounts.bank!,
+          date: day,
+          currency: "USD",
+          amountMicros: 30000000n,
+          allocations: [
+            { invoiceId: invoice.invoiceId, amountMicros: 30000000n },
+          ],
+        }),
+      );
+      const snapshot = () => run((tx) => teamReport(tx, s, period));
+      const initial = await snapshot(),
+        by = (rows: typeof initial.metrics, src: string) =>
+          rows.find((r) => r.source === src)?.value;
+      expect(by(initial.metrics, "Work")).toBe("1");
+      expect(by(initial.metrics, "Work")).toBe(
+        String((await run((tx) => overview(tx, s))).counts.open),
+      );
+      const finance = await run((tx) => financeSummary(tx, s, period));
+      expect(by(initial.metrics, "Finance")).toBe(
+        finance.open.receivableMicros,
+      );
+      expect(by(initial.metrics, "Finance")).toBe("70000000");
+      expect(by(initial.metrics, "Matomo")).toBeNull();
+      const daily = await run((tx) =>
+        create(tx, s, "metrics", {
+          source: "matomo",
+          synthetic: false,
+          connectorId: "pilot",
+          accountId: "visits",
+          siteId: 1,
+          reportMethod: "VisitsSummary.get",
+          reportFamily: "VisitsSummary.get",
+          timezone: "Europe/Berlin",
+          date: day,
+          periodStart: day + "T00:00:00Z",
+          periodEnd: new Date(Date.parse(day) + 86400000).toISOString(),
+          complete: true,
+          sessions: 0,
+        }),
+      );
+      expect(by((await snapshot()).metrics, "Matomo")).toBe("0");
+      const imported = await run((tx) =>
+        tx.entity.update({
+          where: { id: daily.id },
+          data: { data: { ...(daily.data as object), sessions: 23 } },
+        }),
+      );
+      expect(by((await snapshot()).metrics, "Matomo")).toBe(
+        String((imported.data as { sessions: number }).sessions),
+      );
+      const reviewer = project.editor;
+      const checked = await run((tx) => teamReport(tx, reviewer, period));
+      expect(by(checked.metrics, "Work")).toBe(
+        String((await run((tx) => overview(tx, reviewer))).counts.open),
+      );
+      expect(by(checked.metrics, "Finance")).toBe(
+        (await run((tx) => financeSummary(tx, reviewer, period))).open
+          .receivableMicros,
+      );
+      expect(by(checked.metrics, "Matomo")).toBe(
+        String((imported.data as { sessions: number }).sessions),
+      );
+      const missing = await run((tx) =>
+        teamReport(tx, s, { from: "2026-10-29", to: day }),
+      );
+      expect(by(missing.metrics, "Matomo")).toBeNull();
+      await run((tx) => createTask(tx, s, { title: "After cutoff" }, actor));
+      expect(by((await snapshot()).metrics, "Work")).toBe("1");
+      expect((await run((tx) => overview(tx, s))).counts.open).toBe(2);
+      await run((tx) =>
+        recordPayment(tx, s, {
+          direction: "incoming",
+          accountId: accounts.bank!,
+          date: "2026-11-02",
+          currency: "USD",
+          amountMicros: 10000000n,
+          allocations: [
+            { invoiceId: invoice.invoiceId, amountMicros: 10000000n },
+          ],
+        }),
+      );
+      expect(by((await snapshot()).metrics, "Finance")).toBe("70000000");
+      for (const exporting of [false, true]) {
+        const visible = await run((tx) =>
+          teamReport(tx, project.viewer, period, exporting),
+        );
+        expect(visible.metrics.map((m) => m.source)).not.toContain("Finance");
+      }
+    } finally {
+      if (previousWork === undefined) delete process.env.ORBIT_WORK;
+      else process.env.ORBIT_WORK = previousWork;
+    }
+  });
+
+  it("searches current Work and Knowledge rights, including previews and counts after revocation", async () => {
+    const original = { ...process.env };
+    Object.assign(process.env, {
+      ORBIT_WORK: "true",
+      ORBIT_MODULE_ROLES: "true",
+    });
+    const s = project.editor,
+      who = async () =>
+        (await actorScope(s.workspaceId, s.projectId, s.userId))!;
+    try {
+      await run((tx) =>
+        tx.projectModule.upsert({
+          where: {
+            workspaceId_projectId_moduleId: {
+              workspaceId: s.workspaceId,
+              projectId: s.projectId,
+              moduleId: "work",
+            },
+          },
+          create: {
+            workspaceId: s.workspaceId,
+            projectId: s.projectId,
+            moduleId: "work",
+            moduleVersion: "1",
+            enabled: true,
+          },
+          update: { enabled: true },
+        }),
+      );
+      await run((tx) =>
+        createTask(
+          tx,
+          s,
+          { title: "Beta access for teams" },
+          { kind: "user", id: s.userId },
+        ),
+      );
+      const sample = [];
+      for (let i = 0; i < 20; i++) {
+        const at = performance.now();
+        const found = await teamSearch(who, { q: "Beta access" });
+        sample.push(performance.now() - at);
+        expect(new Set(found.items.map((h) => h.source))).toEqual(
+          new Set(["Work", "Knowledge"]),
+        );
+        expect(found.count).toBe(found.items.length);
+        expect(
+          found.items.every(
+            (hit) =>
+              hit.updatedAt && Number.isFinite(Date.parse(hit.updatedAt)),
+          ),
+        ).toBe(true);
+      }
+      const p95 = sample.sort((a, b) => a - b)[18]!;
+      expect(p95).toBeLessThan(2000);
+      for (const moduleId of ["knowledge", "work"]) {
+        await authDb.projectMemberModuleRole.create({
+          data: {
+            workspaceId: s.workspaceId,
+            projectId: s.projectId,
+            userId: s.userId,
+            moduleId,
+            role: "none",
+          },
+        });
+        const found = await teamSearch(who, { q: "Beta access" });
+        expect(found.count).toBe(moduleId === "knowledge" ? 1 : 0);
+        expect(found.items.every((hit) => hit.source === "Work")).toBe(true);
+        expect(
+          await teamSearch(who, { q: "Beta access", source: moduleId }),
+        ).toEqual({ items: [], count: 0 });
+      }
+    } finally {
+      for (const key of ["ORBIT_WORK", "ORBIT_MODULE_ROLES"])
+        if (original[key] === undefined) delete process.env[key];
+        else process.env[key] = original[key];
+    }
+  });
+
 });

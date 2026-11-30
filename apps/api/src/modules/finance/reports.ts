@@ -1,3 +1,5 @@
+import type {TeamSource} from "../../platform/analytics/team-report.ts";
+import { FINANCE_READ, FINANCE_EXPORT } from "./permissions.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { DomainError } from "../../shared.ts";
@@ -659,3 +661,30 @@ export async function yearOverview(tx: DbTx, scope: Scope, year: number) {
     })),
   };
 }
+
+export const financeTeamSource: TeamSource = {
+  permission: FINANCE_READ,
+  exportPermission: FINANCE_EXPORT,
+  async metric(tx, s, day) {
+    const { settings } = await readFinanceSettings(tx, s);
+    const rows = await openItems(tx, s, day);
+    const amount = rows
+      .filter((r) => r.invoice.direction === "receivable")
+      .reduce(
+        (sum, r) =>
+          sum +
+          (r.credit ? -r.balance.openBaseMicros : r.balance.openBaseMicros),
+        0n,
+      );
+    return {
+      source: "Finance",
+      value: amount.toString(),
+      unit: settings.baseCurrency + " micros",
+      formula:
+        "Receivables less dated allocations and open credits, in base currency",
+      dataThrough: day,
+      timezone: "UTC",
+      href: "/p/" + s.projectId + "/finance/reports",
+    };
+  },
+};

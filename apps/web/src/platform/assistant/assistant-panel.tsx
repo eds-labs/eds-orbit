@@ -1,4 +1,5 @@
 "use client";
+import { TeamSearch } from "./team-search";
 import { manageHref } from "@/platform/settings-center/routes";
 import { useState, type RefObject } from "react";
 import Link from "next/link";
@@ -193,6 +194,12 @@ export function AssistantPanel({
       ) : (
         <>
           <FocusSwitch assistant={assistant} id="assistant-panel-focus" />
+          {assistant.focusProjectId && (
+            <details>
+              <summary>{de ? "Projektsuche" : "Project search"}</summary>
+              <TeamSearch key={assistant.focusProjectId} projectId={assistant.focusProjectId} de={de} />
+            </details>
+          )}
           <ConversationView
             conversation={conversation}
             de={de}

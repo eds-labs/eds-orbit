@@ -110,7 +110,13 @@ export type TaskItem = {
     blockedBy: number;
   };
 };
-export type Task = TaskItem & { handedOffTaskId?: string | null; description: string | null; createdBy: string; createdAt: string };
+export type Task = TaskItem & {
+  originPath?: string;
+  handedOffTaskId?: string | null;
+  description: string | null;
+  createdBy: string;
+  createdAt: string;
+};
 export type TaskRef = {
   id: string;
   number: number;

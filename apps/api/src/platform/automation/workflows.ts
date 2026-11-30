@@ -1,6 +1,7 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import {
+  type DbTx,
   authDb,
   scoped,
 } from "../../../../../packages/db/src/index.ts";
@@ -97,7 +98,7 @@ export const n8nConnectionProvider: ConnectionProvider = {
 };
 
 /** A binding this project may trigger, with its granted connection. */
-async function usableBinding(
+export async function usableBinding(
   tx: Parameters<Parameters<typeof scoped>[2]>[0],
   scope: Pick<Scope, "workspaceId" | "projectId">,
   bindingId: string,
@@ -150,7 +151,11 @@ export const triggerInput = z
  * Triggers a bound workflow for the project. Outside live mode with
  * external writes nothing is sent and the run ends as a test receipt.
  */
-export async function triggerWorkflow(scope: Scope, raw: unknown) {
+export async function triggerWorkflow(
+  scope: Scope,
+  raw: unknown,
+  bindRun?: (tx: DbTx, runId: string) => Promise<void>,
+) {
   const input = triggerInput.parse(raw);
   const body = JSON.stringify(input.payload);
   if (Buffer.byteLength(body) > MAX_PAYLOAD)
@@ -170,6 +175,7 @@ export async function triggerWorkflow(scope: Scope, raw: unknown) {
       startedAt: new Date().toISOString(),
       requestedBy: scope.userId,
     });
+    await bindRun?.(tx, run.id);
     const baseUrl = https(granted.connection.config.baseUrl);
     return {
       run,
@@ -221,6 +227,10 @@ export async function triggerWorkflow(scope: Scope, raw: unknown) {
   }
   return scoped(scope.workspaceId, scope.projectId, async (tx) => {
     const current = await entity(tx, scope, RUN_KIND, prepared.run.id);
+    if (
+      ["running", "completed", "failed"].includes(String(data(current).status))
+    )
+      return publicRun(current);
     const done = await update(tx, scope, current, {
       ...data(current),
       ...outcome,

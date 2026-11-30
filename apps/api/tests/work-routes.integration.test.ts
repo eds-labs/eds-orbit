@@ -4,6 +4,8 @@ import { authDb, closeDatabase, scoped } from "../../../packages/db/src/index.ts
 import { makeAuth } from "../src/auth.ts";
 import { CLIENT_IP_HEADER } from "../src/client-ip.ts";
 import { buildServer } from "../src/server.ts";
+import { remindMeetings, scheduleReminder } from "../src/modules/work/meeting-reminders.ts";
+import { myNotifications } from "../src/platform/notifications/members.ts";
 import { defaultWorkSettings } from "../src/modules/work/settings.ts";
 
 const enabled = Boolean(
@@ -350,6 +352,328 @@ describe.skipIf(!enabled)("project management routes", () => {
       delete process.env.ORBIT_FINANCE;
       delete process.env.ORBIT_FILES;
       delete process.env.FILES_ENCRYPTION_KEY;
+    }
+  });
+
+  it("keeps two Berlin meetings distinct and follows one double-confirmed decision through time approval and CSV", async () => {
+    await call("owner", "PUT", "/modules/work", { enabled: true });
+    const response = await call("owner", "POST", "/work/meeting-series", {
+      title: "Pilot Berlin",
+      firstLocal: "2026-10-23T09:00",
+      timeZone: "Europe/Berlin",
+      durationMinutes: 45,
+      participantIds: [ids.editor],
+      busyReaderIds: [ids.viewer],
+    });
+    expect(response.statusCode, response.body).toBe(200);
+    const {
+      series,
+      sessions: [a, b],
+    } = response.json();
+    expect([a.startsAt, b.startsAt]).toEqual([
+      "2026-10-23T07:00:00.000Z",
+      "2026-10-30T08:00:00.000Z",
+    ]);
+    const session = "/work/sessions/" + a.id;
+    for (let i = 0; i < 2; i++)
+      expect(
+        (
+          await call("editor", "PUT", session + "/rsvp", { accept: true })
+        ).json().acceptedIds,
+      ).toEqual([ids.editor]);
+    expect(
+      (
+        await call("owner", "PATCH", "/work/sessions/" + b.id, {
+          startsLocal: "2026-10-30T10:00",
+        })
+      ).json().startsAt,
+    ).toBe("2026-10-30T09:00:00.000Z");
+    const before = process.env.ORBIT_NOTIFICATIONS;
+    process.env.ORBIT_NOTIFICATIONS = "true";
+    try {
+      const scope = {
+        workspaceId,
+        projectId,
+        userId: ids.owner,
+        role: "owner" as const,
+      };
+      const check = (at: string) =>
+        scoped(workspaceId, projectId, (tx) =>
+          remindMeetings(tx, scope, new Date(at)),
+        );
+      await call("editor", "PUT", "/work/sessions/" + b.id + "/rsvp", {
+        accept: false,
+      });
+      await check("2026-10-30T07:51:00Z");
+      await Promise.all([
+        check("2026-10-30T08:51:00Z"),
+        check("2026-10-30T08:52:00Z"),
+      ]);
+      const notices = async (userId: string) =>
+        (await myNotifications({ ...scope, userId })).items.filter(
+          (n) => n.kind === "work_meeting_due",
+        );
+      expect(await notices(ids.owner)).toHaveLength(1);
+      expect(await notices(ids.editor)).toHaveLength(0);
+      expect(await notices(ids.viewer)).toHaveLength(0);
+      const upcoming = new Date(Date.now() + 86400000);
+      const later = new Date(+upcoming + 86400000);
+      const wake = await scoped(workspaceId, projectId, async (tx) => {
+        await tx.$executeRaw`UPDATE "Project" SET "workDueAt"=${later} WHERE id=${projectId}::uuid`;
+        await scheduleReminder(tx, scope, upcoming);
+        await scheduleReminder(tx, scope, later);
+        return (
+          await tx.project.findUniqueOrThrow({ where: { id: projectId } })
+        ).workDueAt;
+      });
+      expect(+wake).toBe(+upcoming - 10 * 60000);
+    } finally {
+      if (before === undefined) delete process.env.ORBIT_NOTIFICATIONS;
+      else process.env.ORBIT_NOTIFICATIONS = before;
+    }
+    await call("owner", "PATCH", session, {
+      minutes: "private minutes",
+      published: true,
+    });
+    expect((await call("viewer", "GET", session)).statusCode).toBe(404);
+    expect(
+      (await call("viewer", "GET", "/work/calendar.ics")).body,
+    ).not.toContain("Pilot Berlin");
+    expect(
+      (await call("owner", "GET", "/work/calendar.ics")).body.match(
+        /BEGIN:VALARM/g,
+      ),
+    ).toHaveLength(2);
+    expect(
+      (await call("viewer", "GET", "/work/calendar")).json().items[0],
+    ).toEqual({ startsAt: a.startsAt, endsAt: "2026-10-23T07:45:00.000Z" });
+    const point = (
+      await call("owner", "POST", session + "/decisions", {
+        title: "Saffron pilot",
+        assigneeUserId: ids.editor,
+        dueDate: "2026-11-04",
+      })
+    ).json();
+    const confirmation = () =>
+      call("owner", "POST", "/work/decisions/" + point.id, { confirmed: true });
+    const confirmed = await Promise.all([confirmation(), confirmation()]);
+    const taskId = confirmed[0]!.json().taskId;
+    expect(taskId).toBeTruthy();
+    expect(confirmed[1]!.json().taskId).toBe(taskId);
+    expect(
+      (await call("editor", "GET", "/work/tasks?q=Saffron")).json(),
+    ).toMatchObject({
+      total: 1,
+      items: [{ id: taskId, assigneeUserId: ids.editor }],
+    });
+    const search = await call(
+      "editor",
+      "GET",
+      "/team-search?q=Saffron&source=work",
+    );
+    expect(search.json()).toMatchObject({ count: 1, items: [{ id: taskId }] });
+    const task = "/work/tasks/" + taskId;
+    expect(
+      (await call("viewer", "GET", task)).json().task.originPath,
+    ).toContain("session=" + a.id);
+    expect(
+      (await call("editor", "GET", "/work/sessions/" + b.id)).json(),
+    ).toMatchObject({ session: { minutes: "" }, carried: [{ id: point.id }] });
+    await call("owner", "POST", "/work/decisions/" + point.id, {
+      closed: true,
+    });
+    expect(
+      (await call("editor", "GET", "/work/sessions/" + b.id)).json().carried,
+    ).toEqual([]);
+    expect((await call("editor", "GET", session)).json()).toMatchObject({
+      session: { startsAt: a.startsAt },
+      decisions: [{ closed: true }],
+    });
+    await call(
+      "owner",
+      "PUT",
+      "/work/meeting-series/" + series.id + "/access",
+      { participantIds: [], busyReaderIds: [] },
+    );
+    expect((await call("editor", "GET", session)).statusCode).toBe(404);
+    expect(
+      (await call("viewer", "GET", "/work/calendar.ics")).body,
+    ).not.toContain("FREEBUSY");
+    const timers = await Promise.all([
+      call("editor", "POST", task + "/timer", {}),
+      call("editor", "POST", task + "/timer", {}),
+    ]);
+    const timer = timers[0]!.json();
+    expect(timer.id).toBeTruthy();
+    expect(timers[1]!.json().id).toBe(timer.id);
+    await scoped(workspaceId, projectId, (tx) =>
+      tx.workTimeEntry.update({
+        where: { id: timer.id },
+        data: { startsAt: new Date(Date.now() - 17 * 60000 - 1000) },
+      }),
+    );
+    const stopped = (
+      await call("editor", "POST", "/work/time/" + timer.id + "/stop", {
+        expectedVersion: 1,
+      })
+    ).json();
+    expect(stopped.minutes).toBe(17);
+    const manual = (
+      await call("editor", "POST", task + "/time", {
+        startsAt: "2026-10-23T08:00:00Z",
+        minutes: 10,
+      })
+    ).json();
+    expect(
+      (
+        await call("editor", "POST", "/work/time/" + manual.id + "/approve", {
+          expectedVersion: 1,
+        })
+      ).statusCode,
+    ).toBe(403);
+    for (const e of [manual, stopped])
+      expect(
+        (
+          await call("owner", "POST", "/work/time/" + e.id + "/approve", {
+            expectedVersion: e.version,
+          })
+        ).statusCode,
+      ).toBe(200);
+    const corrected = (
+      await call("editor", "POST", "/work/time/" + manual.id + "/correct", {
+        expectedVersion: 2,
+        minutes: 25,
+        reason: "Verified duration",
+      })
+    ).json();
+    expect(corrected).toMatchObject({
+      approvedAt: null,
+      version: 3,
+      history: [{ action: "approve" }, { action: "correct", previous: 10 }],
+    });
+    expect((await call("editor", "GET", "/work/time.csv")).body).not.toContain(
+      manual.id,
+    );
+    await call("owner", "POST", "/work/time/" + manual.id + "/approve", {
+      expectedVersion: 3,
+    });
+    const rows = (await call("editor", "GET", "/work/time.csv")).body
+      .trim()
+      .split("\r\n")
+      .slice(1);
+    expect(
+      rows
+        .filter((r) => r.includes(taskId))
+        .reduce((sum, r) => sum + Number(r.split(",")[4]), 0),
+    ).toBe(42);
+    const day = new Date().toISOString().slice(0, 10);
+    const report = (
+      await call("editor", "GET", "/team-report?from=" + day + "&to=" + day)
+    ).json();
+    expect(
+      report.metrics.find((m: { source: string }) => m.source === "Work").value,
+    ).toBe(
+      String(
+        (await call("editor", "GET", "/work/overview")).json().counts.open,
+      ),
+    );
+    expect(
+      report.metrics.find((m: { source: string }) => m.source === "Matomo")
+        ?.value,
+    ).toBeNull();
+    const reportCsv = () =>
+      call("editor", "GET", "/team-report.csv?from=" + day + "&to=" + day);
+    expect((await reportCsv()).body).toContain('"Matomo","","sessions"');
+    await scoped(workspaceId, projectId, (tx) =>
+      tx.entity.create({
+        data: {
+          workspaceId,
+          projectId,
+          kind: "metrics",
+          data: {
+            source: "matomo",
+            synthetic: false,
+            connectorId: "pilot",
+            accountId: "visits",
+            siteId: 1,
+            reportMethod: "VisitsSummary.get",
+            reportFamily: "VisitsSummary.get",
+            timezone: "Europe/Berlin",
+            date: day,
+            periodStart: day + "T00:00:00Z",
+            periodEnd: new Date(Date.parse(day) + 86400000).toISOString(),
+            complete: true,
+            sessions: 0,
+          },
+        },
+      }),
+    );
+    expect((await reportCsv()).body).toContain('"Matomo","0","sessions"');
+  });
+  it("checks channel, thread and direct participants again on replay and handoff", async () => {
+    await call("owner", "PUT", "/modules/work", { enabled: true });
+    for (const kind of ["channel", "direct"]) {
+      const room = (
+        await call("owner", "POST", "/work/rooms", {
+          kind,
+          title: "Review",
+          memberIds: [ids.editor],
+        })
+      ).json();
+      const path = "/work/rooms/" + room.id;
+      const first = (
+        await call("editor", "POST", path + "/messages", {
+          body: "First",
+          mentionIds: [ids.owner],
+        })
+      ).json();
+      const thread = (
+        await call("owner", "POST", "/work/rooms", {
+          kind: "thread",
+          title: "Follow-up",
+          parentMessageId: first.id,
+          memberIds: [ids.editor],
+        })
+      ).json();
+      for (const body of ["Second", "Third", "Fourth"])
+        await call("owner", "POST", path + "/messages", { body });
+      const replay = await call("editor", "GET", path + "/messages?after=1");
+      expect(replay.statusCode, replay.body).toBe(200);
+      expect(
+        replay.json().items.map((r: { sequence: number }) => r.sequence),
+      ).toEqual([2, 3, 4]);
+      expect((await call("viewer", "GET", path + "/messages")).statusCode).toBe(
+        404,
+      );
+      expect((await call("viewer", "GET", path + "/events")).statusCode).toBe(
+        404,
+      );
+      const draft = { confirmed: true, title: "Reviewed chat action" };
+      const out = await call(
+        "editor",
+        "POST",
+        "/work/messages/" + first.id + "/task",
+        draft,
+      );
+      expect(out.json().taskId).toBeTruthy();
+      expect(
+        (
+          await call(
+            "editor",
+            "POST",
+            "/work/messages/" + first.id + "/task",
+            draft,
+          )
+        ).json(),
+      ).toEqual(out.json());
+      await call("editor", "POST", path + "/leave", {});
+      expect(
+        (await call("editor", "GET", "/work/rooms/" + thread.id + "/messages"))
+          .statusCode,
+      ).toBe(404);
+      expect(
+        (await call("editor", "GET", path + "/messages?q=First")).statusCode,
+      ).toBe(404);
     }
   });
 

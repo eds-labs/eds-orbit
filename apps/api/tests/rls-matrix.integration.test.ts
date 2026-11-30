@@ -85,6 +85,14 @@ const PROJECT_TABLES = [
   "WorkEvent",
   "WorkInitiative",
   "WorkMilestone",
+  "WorkCountChange",
+    "WorkMeetingSeries",
+  "WorkMeetingSession",
+  "WorkMeetingDecision",
+  "WorkChatRoom",
+  "WorkChatMessage",
+  "WorkTimeEntry",
+  "WorkMailIntake",
   "WorkTask",
   "WorkTaskCounter",
   "WorkTaskDependency",
@@ -236,6 +244,7 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     ObjectLink: [true, true, true, false],
     DomainEvent: [true, true, false, true],
     // Task history is append-only; deleting a task still cascades.
+    WorkCountChange: [true, true, false, false],
     WorkEvent: [true, true, false, false],
     ClientDocumentVersion: [true, true, false, false],
     // ADR 0028: an image provenance record is immutable; project deletion
@@ -1007,6 +1016,19 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         createdBy: s.userId,
       },
     });
+    await tx.workMailIntake.create({
+      data: {
+        ...owner,
+        id: randomUUID(),
+        mailboxId: mailbox.id,
+        ruleVersion: 1,
+        eventKey: "rls-event",
+        requestedBy: s.userId,
+        title: "RLS mail",
+        state: "waiting",
+        bindingId: randomUUID(),
+      },
+    });
     await tx.webmailMailboxGrant.create({
       data: {
         ...owner,
@@ -1093,6 +1115,59 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       });
     const first = await task(1);
     const second = await task(2, first.id);
+    const series = await tx.workMeetingSeries.create({
+      data: {
+        ...row(),
+        title: "RLS series",
+        timeZone: "UTC",
+        durationMinutes: 30,
+        organizerId: s.userId,
+        participantIds: [s.userId],
+        busyReaderIds: [],
+        agenda: "",
+      },
+    });
+    const session = await tx.workMeetingSession.create({
+      data: { ...row(), seriesId: series.id, ordinal: 0, startsAt: new Date() },
+    });
+    await tx.workMeetingDecision.create({
+      data: {
+        ...row(),
+        sessionId: session.id,
+        title: "RLS decision",
+        taskId: first.id,
+        assigneeUserId: s.userId,
+        dueDate: new Date(),
+      },
+    });
+    const room = await tx.workChatRoom.create({
+      data: {
+        ...row(),
+        kind: "channel",
+        title: "RLS room",
+        creatorId: s.userId,
+        memberIds: [s.userId],
+      },
+    });
+    await tx.workChatMessage.create({
+      data: {
+        ...row(),
+        roomId: room.id,
+        sequence: 1,
+        authorId: s.userId,
+        body: "RLS message",
+        mentionIds: [],
+      },
+    });
+    await tx.workTimeEntry.create({
+      data: {
+        ...row(),
+        taskId: first.id,
+        userId: s.userId,
+        startsAt: new Date(),
+        minutes: 15,
+      },
+    });
     await tx.workChecklistItem.create({
       data: { ...row(), taskId: first.id, text: "Synthetic item" },
     });

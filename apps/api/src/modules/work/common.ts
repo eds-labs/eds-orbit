@@ -180,3 +180,16 @@ export function domainFromDb(error: unknown): never {
     if (message.includes(code)) throw new DomainError(code, 409);
   throw error;
 }
+
+export const notFound = () => new DomainError("NOT_FOUND", 404);
+export const recordId = (s: Scope) => ({
+  id: randomUUID(),
+  workspaceId: s.workspaceId,
+  projectId: s.projectId,
+});
+export const membersInput = z.array(z.string().min(1).max(200)).max(100);
+export async function validateMembers(scope: Scope, ids: string[]) {
+  const allowed = new Set((await workMembers(scope)).map((m) => m.userId));
+  if (ids.some((id) => !allowed.has(id)))
+    throw new DomainError("WORK_MEMBER_INVALID", 422);
+}

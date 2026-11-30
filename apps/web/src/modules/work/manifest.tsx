@@ -1,5 +1,7 @@
+import { Collaboration } from "./collaboration";
 import {
   CalendarCheck,
+  UsersRound,
   Columns3,
   FolderKanban,
   LayoutDashboard,
@@ -52,6 +54,12 @@ export const workWeb: WebModule = {
   attention: workAttention,
   actionRequests: workActionRequests,
   views: [
+    {
+      key: "work-collaboration",
+      path: "collaboration",
+      component: Collaboration,
+      nav: {label: {en: "Collaboration", de: "Zusammenarbeit"}, icon: UsersRound, order: 60},
+    },
     {
       key: "work",
       path: "",

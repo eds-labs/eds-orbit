@@ -1,3 +1,4 @@
+import { registerTeamReads } from "./platform/analytics/team-report.ts";
 import {
   prepareContentNovelty,
   commitTopic,
@@ -582,6 +583,7 @@ export async function buildServer(
   await registerFileRoutes(app, auth);
   // A member's own notifications and the project's mailbox (WP4.7).
   registerNotificationRoutes(app, auth);
+  registerTeamReads(app, auth);
   registerEmailRoutes(app, auth);
   // What needs the member's attention in the project (UI restructure §4.1).
   registerAttentionRoutes(app, auth);

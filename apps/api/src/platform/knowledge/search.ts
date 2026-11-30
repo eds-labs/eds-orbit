@@ -81,6 +81,7 @@ export async function knowledgeSearch(
   // `language` searches another language than the project's own.
   options: {
     shared?: boolean;
+    sourceDates?: boolean;
     purpose?: "public" | "internal";
     language?: string;
   } = {},
@@ -155,6 +156,11 @@ export async function knowledgeSearch(
         id: { in: sourceIds },
       },
     });
+    const dates = new Map(
+      sources.map((source) => [source.id, source.updatedAt.toISOString()]),
+    );
+    const sourceDate = (id: string) =>
+      options.sourceDates ? { updatedAt: dates.get(id) ?? null } : {};
     const cards: ChatCard[] = [
       {
         kind: "status",
@@ -185,11 +191,13 @@ export async function knowledgeSearch(
         facts: facts.map((f: any) => ({
           id: f.id,
           version: f.version,
+          ...sourceDate(f.sourceId),
           key: clipped(f.key, 160),
           value: clipped(f.value, 500),
           sourceId: f.sourceId,
         })),
         passages: items.map((i: any) => ({
+          ...sourceDate(i.sourceId),
           chunkId: i.chunkId ?? i.id,
           sourceId: i.sourceId,
           title: clipped(i.title, 160),

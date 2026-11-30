@@ -423,11 +423,15 @@ export async function ingestMessage(
         owner,
         queueClass,
         ownedOnly,
+        configuredMailboxesOnly,
+        mailboxUse,
       } of registeredEmailInbound())
         if (
           queueClass &&
           (mailboxOwned ? owner === mailboxOwned : !ownedOnly) &&
-          ownerEnabled(owner, enabled)
+          ownerEnabled(owner, enabled) &&
+          (!configuredMailboxesOnly ||
+            (await mailboxUse?.receivesMail?.(tx, scope, connection.id)))
         )
           await enqueue(
             tx,

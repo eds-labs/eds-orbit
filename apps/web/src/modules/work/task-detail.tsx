@@ -29,6 +29,7 @@ import {
 import { workText, type WorkText } from "./labels";
 import { memberName, PriorityBadge, StatusBadge, TaskRow, useWorkAccess, useWorkLists } from "./shared";
 import { RestrictedTask } from "./personal-tasks";
+import { ProjectTime } from "./project-time-view";
 import { TaskAgents } from "./pm-task";
 
 // One task with everything that hangs on it (plan §5.2): fields, subtasks,
@@ -86,7 +87,19 @@ export function TaskDetailView({
   const d = detail.data!;
   const task = d.task;
   if (task.visibility && task.visibility !== "project") return (
-    <RestrictedTask key={task.id} task={task} teams={lists.settings?.teams ?? []} members={lists.members} statuses={lists.statuses} canWrite={access.write} onBack={onBack} onChanged={changed}/>
+    <>
+      <RestrictedTask
+        key={task.id}
+        task={task}
+        teams={lists.settings?.teams ?? []}
+        members={lists.members}
+        statuses={lists.statuses}
+        canWrite={access.write}
+        onBack={onBack}
+        onChanged={changed}
+      />
+      <ProjectTime taskId={task.id} />
+    </>
   );
   const path = (rest: string) => workPath(project.id, rest);
   const patchTask = (fields: Record<string, unknown>) =>
@@ -198,6 +211,12 @@ export function TaskDetailView({
       <LabelsEditor task={task} t={t} disabled={!access.write || mutation.pending} onSave={(labels) => patchTask({ labels })} />
       <DescriptionEditor task={task} t={t} disabled={!access.write || mutation.pending} onSave={(description) => patchTask({ description })} />
 
+      {task.originPath && (
+        <AppLink className="text-link" href={task.originPath}>
+          {locale === "de" ? "Ursprung öffnen" : "Open source"}
+        </AppLink>
+      )}
+      <ProjectTime taskId={task.id}/>
       <TaskAgents taskId={task.id} onChanged={changed} />
 
       <section className="work-section" aria-labelledby="work-subtasks">

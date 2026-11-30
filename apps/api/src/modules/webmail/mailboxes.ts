@@ -120,6 +120,9 @@ export async function listMemberMailboxes(tx: DbTx, scope: Scope) {
       displayName: mailbox.displayName,
       sensitive: mailbox.sensitive,
       capabilities: effectiveCapabilities(capabilitiesOf(grant), operating),
+      ...(scope.role === "owner"
+        ? { workRuleBindingId: mailbox.workRuleBindingId }
+        : {}),
       status: !mailbox.enabled ? "disabled" : verified ? "ok" : "error",
       sync: lastError
         ? "error"
@@ -419,7 +422,17 @@ export async function removeOrphanedGrants(tx: DbTx, scope: Scope) {
  */
 export const webmailMailboxUse: MailboxUse = {
   inUse: async () => 0,
-  receivesMail: async () => false,
+  receivesMail: async (tx, scope, connectionId) =>
+    Boolean(
+      await tx.webmailMailbox.count({
+        where: {
+          projectId: scope.projectId,
+          emailConnectionId: connectionId,
+          enabled: true,
+          workRuleBindingId: { not: null },
+        },
+      }),
+    ),
   async release(tx, scope, connectionId) {
     const row = await tx.webmailMailbox.findFirst({
       where: { projectId: scope.projectId, emailConnectionId: connectionId },

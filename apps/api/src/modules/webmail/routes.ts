@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { configureWorkRule, listIntake, reviewIntake } from "./work-automation.ts";
 import type { FastifyRequest } from "fastify";
 import { loadConfig } from "../../../../../packages/config/src/index.ts";
 import { requireCapability } from "./access.ts";
@@ -81,6 +83,21 @@ export const webmailRoutes: RoutesContribution = ({ app, auth }) => {
     async () => undefined,
   );
 
+  app.put(BASE + "/mailboxes/:mailboxId/work-rule", (req) =>
+    inWebmail(auth, req, WEBMAIL_SETTINGS, (tx, s, p) =>
+      configureWorkRule(tx, s, p.mailboxId!, req.body),
+    ),
+  );
+  app.get(BASE + "/mailboxes/:mailboxId/work-intake", (req) =>
+    inWebmail(auth, req, WEBMAIL_USE, async (tx, s, p) => ({
+      items: await listIntake(tx, s, p.mailboxId!),
+    })),
+  );
+  app.post(BASE + "/mailboxes/:mailboxId/work-intake/:id", (req) =>
+    inWebmail(auth, req, WEBMAIL_USE, (tx, s, p) =>
+      reviewIntake(tx, s, p.mailboxId!, z.uuid().parse(p.id), req.body),
+    ),
+  );
   // Mailboxes and sessions.
   app.get(`${BASE}/mailboxes`, (req) =>
     inWebmail(auth, req, WEBMAIL_USE, (tx, scope) =>

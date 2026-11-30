@@ -14,6 +14,7 @@ export const webmailModule: ServerModule = {
   defaultEnabled: false,
   entityKinds: [],
   tables: [
+    "WorkMailIntake",
     "WebmailMailbox",
     "WebmailMailboxGrant",
     "WebmailSession",

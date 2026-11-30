@@ -1,3 +1,5 @@
+import { meetingReminders } from "./meeting-reminders.ts";
+import { workTeamSource } from "./team-source.ts";
 import type { ModuleContributions } from "../../platform/modules/contributions.ts";
 import { workAttention, workDueScan, workOverview } from "./attention.ts";
 import { pmSwitchedOn, workSwitchedOn } from "./gate.ts";
@@ -12,7 +14,7 @@ import { pmJobs } from "./pm/jobs.ts";
 import { pmDailyScan, pmMonitorSubscriber } from "./pm/monitor.ts";
 import { handoffActionTypes, handoffLinkType, handoffSyncSubscriber } from "./pm/handoffs.ts";
 import { pmHandoffTargets } from "./pm/research.ts";
-import { taskFromIssue, taskFromSeo } from "./issue-handoff.ts";
+import { taskFromMail, taskFromIssue, taskFromSeo } from "./issue-handoff.ts";
 import { CODING_DISPATCH, codingDispatchAction, codingRunLinkType, codingTimeouts } from "./pm/coding.ts";
 import { CODING_EVENT, codingResultHandler } from "./pm/coding-dispatch.ts";
 import {
@@ -57,13 +59,14 @@ export const WORK_EVENTS = [
 
 /** What the project management module plugs into the platform. */
 export const workContributions: ModuleContributions = {
+  teamSource: workTeamSource,
   available: workSwitchedOn,
   unavailableCode: "WORK_DISABLED",
   routes: workRoutes,
   linkTypes: { ...workLinkTypes, handoff: handoffLinkType, coding_run: codingRunLinkType },
   // Research and analysis of a task by the AI project manager (ADR 0017),
   // and a task from an issue of the issue center (ADR 0018).
-  handoffs: { ...pmHandoffTargets, task_from_issue: taskFromIssue, task_from_seo: taskFromSeo },
+  handoffs: { task_from_mail: taskFromMail, ...pmHandoffTargets, task_from_issue: taskFromIssue, task_from_seo: taskFromSeo },
   // Results of the coding agent workflow's callbacks (WP2.9).
   automationResults: { [CODING_EVENT]: codingResultHandler },
   // The AI project manager's monitor wakes on task and milestone changes.
@@ -98,5 +101,5 @@ export const workContributions: ModuleContributions = {
     instructions: ({ all }) => [...workInstructions, ...(all || pmSwitchedOn() ? pmInstructions : [])],
   },
   // Due-date notices once a day per project (plan §4.6).
-  periodic: [workDueScan, pmDailyScan, codingTimeouts],
+  periodic: [meetingReminders, workDueScan, pmDailyScan, codingTimeouts],
 };

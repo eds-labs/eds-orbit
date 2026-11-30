@@ -15,7 +15,7 @@ import { STATUS_CATEGORIES } from "./settings.ts";
 // paged by offset, which is enough for one project's tasks.
 
 const MAX_MATCHES = 2000;
-const OPEN = ["backlog", "todo", "in_progress", "blocked", "in_review"];
+export const OPEN = ["backlog", "todo", "in_progress", "blocked", "in_review"];
 
 export const listTasksQuery = z
   .object({

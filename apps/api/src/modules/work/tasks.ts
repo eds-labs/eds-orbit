@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
-import { afterCommit } from "../../../../../packages/db/src/index.ts";
+import { afterCommit, Prisma } from "../../../../../packages/db/src/index.ts";
 import { audit, DomainError } from "../../shared.ts";
 import { removeLinksFor } from "../../platform/links/links.ts";
 import { publishChange } from "../../platform/realtime/fanout.ts";
@@ -134,6 +134,7 @@ export function taskView(row: TaskRow) {
     number: row.number,
     visibility: row.visibility,
     handedOffTaskId: row.handedOffTaskId,
+    ...(row.originPath ? { originPath: row.originPath } : {}),
     initiativeId: row.initiativeId,
     milestoneId: row.milestoneId,
     parentTaskId: row.parentTaskId,
@@ -270,7 +271,7 @@ export async function createTask(
   raw: unknown,
   actor: WorkActor,
   source: TaskSource = "manual",
-  preloaded?: { settings?: WorkSettings; assignable?: Set<string>; visibility?: "personal" | "team" },
+  preloaded?: { originPath?: string; settings?: WorkSettings; assignable?: Set<string>; visibility?: "personal" | "team" },
 ) {
   const input = createTaskInput.parse(raw);
   const settings = preloaded?.settings ?? (await readWorkSettings(tx, scope)).settings;
@@ -309,6 +310,7 @@ export async function createTask(
       workspaceId: scope.workspaceId,
       projectId: scope.projectId,
       number,
+      originPath: preloaded?.originPath,
       visibility: preloaded?.visibility ?? "project",
       ...shape,
       title: input.title,
@@ -622,7 +624,16 @@ export async function deleteTask(
     where: { projectId: scope.projectId, taskId: { in: [row.id, ...children.map((c) => c.id)] } },
     select: { fileId: true },
   });
-  await tx.workTask.delete({ where: { id: row.id } });
+  try {
+    await tx.workTask.delete({ where: { id: row.id } });
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2003"
+    )
+      throw new DomainError("WORK_TASK_REFERENCED", 409);
+    throw error;
+  }
   // The attachments went with the tasks; their files follow unless held elsewhere.
   await releaseFiles(tx, scope, attached.map((a) => a.fileId));
   await audit(tx, scope, "work.task.deleted", row.id, {

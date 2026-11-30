@@ -1,3 +1,4 @@
+import { knowledgeTeamSource } from "./team-source.ts";
 import {
   knowledgeTelegramNotifications,
   knowledgeUserNotifications,
@@ -25,6 +26,7 @@ import { knowledgeGithubIntegrations } from "./github.ts";
  * modules keep them while this module is off.
  */
 export const knowledgeContributions: ModuleContributions = {
+  teamSource: knowledgeTeamSource,
   notifications: knowledgeTelegramNotifications,
   userNotifications: knowledgeUserNotifications,
   jobs: [

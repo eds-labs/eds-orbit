@@ -23,6 +23,8 @@ export type EventStreamOptions = {
    */
   replay(after: number | null): Promise<StreamReplay>;
   hub?: RealtimeHub;
+  /** Replay periodically when the feature switch silences publishers. */
+  pollingOnly?: boolean;
   /** The stream ends before the web proxy's 45 s cut; the client resumes. */
   maxDurationMs?: number;
   keepaliveMs?: number;
@@ -66,7 +68,7 @@ export async function serveEventStream(
   options: EventStreamOptions,
 ) {
   const settings = { ...STREAM_DEFAULTS, ...definedOnly(options) };
-  const hub = options.hub ?? realtimeHub();
+  const hub = options.pollingOnly ? null : (options.hub ?? realtimeHub());
   const channel = realtimeChannel(options.projectId, options.stream);
   const out = reply.raw;
   reply.hijack();
@@ -143,7 +145,7 @@ export async function serveEventStream(
     if (!closed && !out.destroyed) out.write(": keepalive\n\n");
   }, settings.keepaliveMs);
   try {
-    subscription = await hub.subscribe(channel, {
+    subscription = await hub?.subscribe(channel, {
       wake(at) {
         // A wake-up for what the client already has needs no read.
         if (at !== null && cursor !== null && at <= cursor) return;

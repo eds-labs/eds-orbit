@@ -119,6 +119,7 @@ model WorkspaceMember {
 }
 
 model Project {
+  workCountsSince DateTime @default(now()) @db.Timestamptz(3)
   id               String              @id @default(uuid()) @db.Uuid
   workspaceId      String              @db.Uuid
   name             String
@@ -770,6 +771,10 @@ model FinanceMailbox {
 /// A project mailbox opened for webmail (ADR 0026). Enabling one grants nobody
 /// access; see WebmailMailboxGrant.
 model WebmailMailbox {
+  workRuleBindingId String? @db.Uuid
+  workRuleOwner String?
+  workRuleVersion Int @default(0)
+  workRuleSince DateTime? @db.Timestamptz(3)
   id                String   @id @db.Uuid
   workspaceId       String   @db.Uuid
   projectId         String   @db.Uuid
@@ -2025,6 +2030,7 @@ model WorkTaskCounter {
 }
 
 model WorkTask {
+  originPath String?
   visibility       String @default("project")
   handedOffTaskId  String? @db.Uuid
   id               String                   @id @db.Uuid
@@ -3333,4 +3339,129 @@ model ClientDocumentVersion {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   @@unique([projectId, documentId, number])
   @@unique([projectId, fileId])
+}
+
+model WorkMeetingSeries {
+  id              String   @id @db.Uuid
+  workspaceId     String   @db.Uuid
+  projectId       String   @db.Uuid
+  title           String
+  timeZone        String
+  durationMinutes Int
+  organizerId     String
+  participantIds  String[]
+  busyReaderIds   String[]
+  agenda          String
+  conferenceUrl   String?
+
+  @@unique([projectId, id])
+}
+
+model WorkMeetingSession {
+  remindedAt  DateTime? @db.Timestamptz(3)
+  id          String    @id @db.Uuid
+  workspaceId String    @db.Uuid
+  projectId   String    @db.Uuid
+  seriesId    String    @db.Uuid
+  ordinal     Int
+  startsAt    DateTime  @db.Timestamptz(3)
+  acceptedIds String[]  @default([])
+  declinedIds String[]  @default([])
+  minutes     String    @default("")
+  published   Boolean   @default(false)
+
+  @@unique([projectId, seriesId, ordinal])
+  @@unique([projectId, id])
+}
+
+model WorkMeetingDecision {
+  id             String   @id @db.Uuid
+  workspaceId    String   @db.Uuid
+  projectId      String   @db.Uuid
+  sessionId      String   @db.Uuid
+  title          String
+  assigneeUserId String
+  dueDate        DateTime @db.Date
+  closed         Boolean  @default(false)
+  taskId         String?  @unique @db.Uuid
+
+  @@unique([projectId, id])
+  @@index([projectId, sessionId])
+}
+
+model WorkChatRoom {
+  id              String   @id @db.Uuid
+  workspaceId     String   @db.Uuid
+  projectId       String   @db.Uuid
+  kind            String
+  title           String
+  creatorId       String
+  memberIds       String[]
+  parentId        String?  @db.Uuid
+  parentMessageId String?  @db.Uuid
+
+  @@unique([projectId, id])
+  @@index([projectId, parentId])
+}
+
+model WorkChatMessage {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  roomId      String   @db.Uuid
+  sequence    Int
+  authorId    String
+  body        String
+  mentionIds  String[]
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  taskId      String?  @unique @db.Uuid
+
+  @@unique([projectId, roomId, sequence])
+  @@unique([projectId, id])
+}
+
+model WorkTimeEntry {
+  id          String    @id @db.Uuid
+  workspaceId String    @db.Uuid
+  projectId   String    @db.Uuid
+  taskId      String    @db.Uuid
+  userId      String
+  startsAt    DateTime  @db.Timestamptz(3)
+  minutes     Int?
+  approvedBy  String?
+  approvedAt  DateTime? @db.Timestamptz(3)
+  version     Int       @default(1)
+  billable    Boolean   @default(true)
+  history     Json      @default("[]")
+
+  @@unique([projectId, id])
+  @@index([projectId, taskId])
+}
+
+model WorkMailIntake {
+  id          String  @id @db.Uuid
+  workspaceId String  @db.Uuid
+  projectId   String  @db.Uuid
+  mailboxId   String  @db.Uuid
+  bindingId   String  @db.Uuid
+  ruleVersion Int
+  eventKey    String
+  requestedBy String
+  title       String
+  runId       String? @unique @db.Uuid
+  state       String
+  taskId      String? @unique @db.Uuid
+
+  @@unique([projectId, mailboxId, ruleVersion, eventKey])
+  @@unique([projectId, id])
+}
+
+model WorkCountChange {
+  id          String   @id @default(uuid()) @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  at          DateTime @default(now()) @db.Timestamptz(3)
+  delta       Int
+
+  @@index([projectId, at])
 }

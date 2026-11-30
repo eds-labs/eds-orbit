@@ -1,10 +1,7 @@
+import { inWork,type Params } from "./http-scope.ts";
+import { collaborationRoutes } from "./collaboration-routes.ts";
 import { z } from "zod";
-import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
-import type { Scope } from "../../../../../packages/schemas/src/index.ts";
-import type { PermissionDef } from "../../../../../packages/module-contracts/src/index.ts";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
-import type { Auth } from "../../platform/tenancy/auth.ts";
-import { scopeFor } from "../../platform/tenancy/auth.ts";
 import {
   createLink,
   linksOf,
@@ -14,7 +11,6 @@ import {
 import { LINK_RELATIONS, OBJECT_TYPE } from "../../../../../packages/module-contracts/src/index.ts";
 import { userActor, uuid, workMembers } from "./common.ts";
 import { capturePersonal, handoffPersonal, workAudience } from "./personal-tasks.ts";
-import { requireWork } from "./gate.ts";
 import {
   createInitiative,
   deleteInitiative,
@@ -73,23 +69,6 @@ import {
 
 const BASE = "/api/projects/:projectId/work";
 
-type Params = Record<string, string>;
-type Req = Parameters<typeof scopeFor>[1];
-
-async function inWork<T>(
-  auth: Auth,
-  req: Req,
-  required: PermissionDef,
-  work: (tx: DbTx, scope: Scope, params: Params) => Promise<T>,
-) {
-  const params = req.params as Params;
-  const scope = await scopeFor(auth, req, params.projectId!, required);
-  return scoped(scope.workspaceId, scope.projectId, async (tx) => {
-    await requireWork(tx, scope);
-    return work(tx, scope, params);
-  });
-}
-
 const id = (p: Params, key = "id") => uuid.parse(p[key]);
 const flag = (query: unknown, name: string) =>
   z.object({ [name]: z.enum(["true", "false"]).optional() }).strict().parse(query ?? {})[name] === "true";
@@ -117,6 +96,7 @@ export const workRoutes: RoutesContribution = (context) => {
   const { app, auth } = context;
   // The AI project manager (ADR 0017).
   pmRoutes(context);
+  collaborationRoutes(context);
   app.get(`${BASE}/overview`, (req) =>
     inWork(auth, req, WORK_READ, (tx, scope) => overview(tx, scope)),
   );

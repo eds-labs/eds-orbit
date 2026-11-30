@@ -3,7 +3,14 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { buildServer } from "../src/server.ts";
 import { makeAuth } from "../src/auth.ts";
 import { CLIENT_IP_HEADER } from "../src/client-ip.ts";
-import { authDb, closeDatabase } from "../../../packages/db/src/index.ts";
+import { ingestMessage } from "../src/platform/email/inbound.ts";
+import { processWorkMail } from "../src/modules/webmail/work-automation.ts";
+import { create } from "../src/platform/shared.ts";
+import {
+  authDb,
+  closeDatabase,
+  scoped,
+} from "../../../packages/db/src/index.ts";
 import {
   setAutomationFetchForTests,
   signAutomationBody,
@@ -31,7 +38,11 @@ describe.skipIf(!enabled)("Automation workflows (ADR 0014)", () => {
   let connectionId: string, bindingId: string, grantId: string, runId: string;
   const sent: Array<{ url: string; headers: Record<string, string>; body: string }> = [];
   const ip = () => `198.18.${randomBytes(1)[0]}.${(randomBytes(1)[0]! % 254) + 1}`;
-  const call = (method: "GET" | "POST" | "DELETE", url: string, payload?: unknown) =>
+  const call = (
+    method: "GET" | "POST" | "PUT" | "DELETE",
+    url: string,
+    payload?: unknown,
+  ) =>
     app.inject({
       method,
       url,
@@ -165,6 +176,185 @@ describe.skipIf(!enabled)("Automation workflows (ADR 0014)", () => {
     expect(runs.find((r: { id: string }) => r.id === runId)).toMatchObject({ status: "completed" });
   });
 
+
+  it("deduplicates a Work mail, rejects without creating a task, and reconciles an ambiguous send by signed callback", async () => {
+    const old = { ...process.env };
+    Object.assign(process.env, {
+      ORBIT_FILES: "true",
+      FILES_BACKEND: "database",
+      FILES_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
+      ORBIT_WORK: "true",
+      ORBIT_WEBMAIL: "true",
+      ORBIT_MODULES: "true",
+      WEBMAIL_ORIGIN: "https://webmail.example.invalid",
+      WEBMAIL_BRIDGE_SECRET:
+        "synthetic-mail-pilot-bridge-key-of-sufficient-length",
+    });
+    const scope = {
+      workspaceId: ws,
+      projectId: p1,
+      userId,
+      role: "owner" as const,
+    };
+    const base = "/api/projects/" + p1;
+    try {
+      for (const module of ["work", "webmail"])
+        expect(
+          (await call("PUT", base + "/modules/" + module, { enabled: true }))
+            .statusCode,
+        ).toBe(200);
+      const { box, connection } = await scoped(ws, p1, async (tx) => {
+        const connection = await create(tx, scope, "connectors", {
+          provider: "email",
+          status: "read_verified",
+        });
+        const box = await tx.webmailMailbox.create({
+          data: {
+            id: randomUUID(),
+            workspaceId: ws,
+            projectId: p1,
+            emailConnectionId: connection.id,
+            createdBy: userId,
+          },
+        });
+        await tx.webmailMailboxGrant.create({
+          data: {
+            workspaceId: ws,
+            projectId: p1,
+            mailboxId: box.id,
+            userId,
+            grantedBy: userId,
+            canRead: true,
+            canConvert: true,
+          },
+        });
+        return { box, connection };
+      });
+      const path = base + "/webmail/mailboxes/" + box.id;
+      const config = await call("PUT", path + "/work-rule", { bindingId });
+      expect(config.statusCode, config.body).toBe(200);
+      let uid = 0;
+      const incoming = (messageId: string) =>
+        ingestMessage(
+          scope,
+          connection,
+          {
+            uid: ++uid,
+            source: Buffer.from(
+              [
+                "From: Pilot <sender@example.invalid>",
+                "To: team@example.invalid",
+                "Message-ID: <" + messageId + "@example.invalid>",
+                "Subject: [Work] Review estimate",
+                "Content-Type: text/plain; charset=utf-8",
+                "",
+                "private body",
+              ].join("\r\n"),
+            ),
+          },
+          { uidValidity: "pilot", backlog: false },
+          { shared: true },
+        );
+      const first = await incoming("pilot-1"),
+        duplicate = await incoming("pilot-1");
+      expect(first.stored).toBe(true);
+      expect(duplicate).toMatchObject({ stored: false, rowId: first.rowId });
+      const queued = await scoped(ws, p1, (tx) =>
+        tx.outbox.count({
+          where: { projectId: p1, topic: "webmail_work_intake" },
+        }),
+      );
+      expect(queued).toBe(1);
+      await Promise.all([
+        processWorkMail(scope, first.rowId),
+        processWorkMail(scope, duplicate.rowId),
+      ]);
+      const items = async () =>
+        (await call("GET", path + "/work-intake")).json().items;
+      const [proposal] = await items();
+      expect(await items()).toHaveLength(1);
+      expect(proposal.state).toBe("proposed");
+      const review = (id: string, approve: boolean) =>
+        call("POST", path + "/work-intake/" + id, { approve });
+      expect((await review(proposal.id, false)).json()).toEqual({
+        state: "rejected",
+        taskId: null,
+      });
+      expect((await review(proposal.id, true)).json()).toEqual({
+        state: "rejected",
+        taskId: null,
+      });
+      expect(
+        (await call("GET", base + "/work/tasks?q=estimate")).json().total,
+      ).toBe(0);
+      let calls = 0;
+      setAutomationFetchForTests(async (_url, init) => {
+        calls++;
+        expect(String(init?.body)).not.toContain("private body");
+        throw new Error("Synthetic timeout");
+      });
+      Object.assign(process.env, {
+        EXECUTION_MODE: "live",
+        ENABLE_EXTERNAL_WRITES: "true",
+      });
+      const second = await incoming("pilot-2");
+      await processWorkMail(scope, second.rowId);
+      await processWorkMail(scope, second.rowId);
+      const pending = (await items()).find(
+        (i: { state: string }) => i.state === "outcome_unknown",
+      );
+      expect(calls).toBe(1);
+      expect((await review(pending.id, true)).statusCode).toBe(409);
+      expect(
+        (await callback(p1, pending.runId, { status: "completed" })).statusCode,
+      ).toBe(200);
+      const releases = await Promise.all([
+        review(pending.id, true),
+        review(pending.id, true),
+      ]);
+      expect(releases[0]!.json().taskId).toBeTruthy();
+      expect(releases[1]!.json()).toEqual(releases[0]!.json());
+      expect(
+        (await call("GET", base + "/work/tasks?q=estimate")).json().total,
+      ).toBe(1);
+      await call(
+        "DELETE",
+        "/api/organizations/" + ws + "/connection-grants/" + grantId,
+      );
+      const third = await incoming("pilot-3");
+      await expect(processWorkMail(scope, third.rowId)).rejects.toThrow(
+        "NOT_FOUND",
+      );
+      expect(calls).toBe(1);
+      grantId = (
+        await call(
+          "POST",
+          "/api/organizations/" +
+            ws +
+            "/connections/" +
+            connectionId +
+            "/grants",
+          { projectId: p1, purposes: ["automation"] },
+        )
+      ).json().id;
+    } finally {
+      for (const key of [
+        "ORBIT_FILES",
+        "FILES_BACKEND",
+        "FILES_ENCRYPTION_KEY",
+        "EXECUTION_MODE",
+        "ENABLE_EXTERNAL_WRITES",
+        "ORBIT_WORK",
+        "ORBIT_WEBMAIL",
+        "ORBIT_MODULES",
+        "WEBMAIL_ORIGIN",
+        "WEBMAIL_BRIDGE_SECRET",
+      ])
+        if (old[key] === undefined) delete process.env[key];
+        else process.env[key] = old[key];
+      setAutomationFetchForTests(null);
+    }
+  });
   it("ends triggers and callbacks once the grant is revoked", async () => {
     const trigger = await call("POST", `/api/projects/${p1}/workflow-runs`, { bindingId, event: "ticket.closed" });
     const pending = trigger.json().id;

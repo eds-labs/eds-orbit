@@ -1,3 +1,4 @@
+import type { TeamSource } from "../analytics/team-report.ts";
 import type { ZodObject } from "zod";
 import type { AnalyticsSummaryContribution } from "../analytics/summary.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -88,6 +89,7 @@ export type WebhookEventDef = {
  * register every module's contributions once at startup.
  */
 export type ModuleContributions = {
+  teamSource?: TeamSource;
   /** Optional, permission-checked read of imported analytics; no provider writes. */
   analyticsSummaries?: Readonly<Record<string, AnalyticsSummaryContribution>>;
   /** Assistant tools, in the order they are offered. */
@@ -197,6 +199,8 @@ export type ModuleContributions = {
    * mail and only follows a mailbox's removal (ADR 0026).
    */
   emailInbound?: {
+    /** Enqueue only when this module explicitly receives mail from the connection. */
+    configuredMailboxesOnly?: boolean;
     queueClass?: string;
     mailboxUse?: MailboxUse;
     ownedOnly?: boolean;
@@ -456,6 +460,7 @@ type Registered = {
   actionPermissions: ReadonlyMap<string, PermissionDef>;
   webhooks: ReadonlyMap<string, WebhookProvider & { owner: string }>;
   emailInbound: readonly {
+    configuredMailboxesOnly?: boolean;
     owner: string;
     queueClass?: string;
     mailboxUse?: MailboxUse;
@@ -1453,4 +1458,10 @@ export function registeredAnalyticsSummary(
   if (matches.length > 1)
     throw new Error("Duplicate analytics source contribution");
   return matches[0];
+}
+
+export function registeredTeamSources(): Array<[string, TeamSource]> {
+  return [...current().byModule.entries()].flatMap(([key, c]) =>
+    c.teamSource ? [[key, c.teamSource] as [string, TeamSource]] : [],
+  );
 }

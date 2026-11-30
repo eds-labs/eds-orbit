@@ -50,3 +50,35 @@ export const taskFromSeo: HandoffTarget = {
     return { target: { type: "work.task", id: task.id } };
   },
 };
+
+const mailInput = z
+  .object({ title: input.shape.title, mailboxId: z.uuid() })
+  .strict();
+export const taskFromMail: HandoffTarget = {
+  label: { en: "Work task", de: "Work-Aufgabe" },
+  accepts: ["webmail.intake"],
+  permission: WORK_WRITE,
+  risk: "W0_internal",
+  input: mailInput,
+  async create(tx, scope, from, raw, actor) {
+    await requireWork(tx, scope);
+    const brief = mailInput.parse(raw);
+    const task = await createTask(
+      tx,
+      scope,
+      { title: brief.title },
+      actor as WorkActor,
+      "import",
+      {
+        originPath:
+          "/p/" +
+          scope.projectId +
+          "/work/collaboration?mailbox=" +
+          brief.mailboxId +
+          "#intake-" +
+          from.id,
+      },
+    );
+    return { target: { type: "work.task", id: task.id } };
+  },
+};

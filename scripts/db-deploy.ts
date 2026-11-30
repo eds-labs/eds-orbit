@@ -226,6 +226,13 @@ try {
     "WorkInitiative",
     "WorkMilestone",
     "WorkTaskCounter",
+    "WorkMeetingSeries",
+    "WorkMeetingSession",
+    "WorkMeetingDecision",
+    "WorkChatRoom",
+    "WorkChatMessage",
+    "WorkTimeEntry",
+    "WorkMailIntake",
     "WorkTask",
     "WorkChecklistItem",
     "WorkTaskDependency",
@@ -312,6 +319,9 @@ try {
     'GRANT SELECT,INSERT,DELETE ON "DomainEvent" TO orbit_app',
   );
   // The pinned file, document and number are immutable for the app role.
+  await migrator.query(
+    'GRANT SELECT, INSERT ON "WorkCountChange" TO orbit_app',
+  );
   await migrator.query('GRANT SELECT,INSERT,UPDATE (released) ON "ClientDocumentVersion" TO orbit_app');
   // Task history: append-only; deleting a task still cascades.
   await migrator.query('GRANT SELECT,INSERT ON "WorkEvent" TO orbit_app');

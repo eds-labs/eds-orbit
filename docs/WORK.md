@@ -6,6 +6,8 @@ The project management module manages initiatives ("Vorhaben"), milestones, task
 
 The [customer work pilot](WORK_CUSTOMER_PILOT.md) documents private capture, explicit team handoff, customer files and reply drafts.
 
+The [team collaboration pilot](WORK_COLLABORATION_PILOT.md) connects recurring meetings, decisions, chat and mail intake, project time, search and source reconciliation.
+
 ## Terms
 
 | UI (German) | Code / docs | Meaning |
