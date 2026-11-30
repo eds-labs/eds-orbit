@@ -71,3 +71,19 @@ The focused regression passed 88 tests in nine files, including the reviewed
 HTTP access matrix, SEO gateway, worker dispatch and Matomo connector. A Chromium
 check exercised the 365-day request, the queued state and narrow layouts using
 synthetic data. OpenAPI and the client were regenerated.
+
+### Organic conversion rates per goal
+
+The project owner can bind individual Matomo goal IDs and display names to the
+scheduled site's organic search stream, with a first tracking date. Incremental
+refreshes include today and the previous three site days, starting at that date.
+Each goal uses its own Goals.get report with idGoal and referrerType==search.
+A missing-only sync checks each ID independently. Retrying or reimporting a
+day uses the same measurement identity. Disabling the organic stream pauses
+these reports. The overall SEO goal stays separate.
+
+Marketing → Analytics shows converted visits for each goal divided by search
+visits from VisitsSummary.get over the same site days, including the current
+partial day. Counts cover paired days only. A complete period with visits and
+no converted visits shows 0%. Missing measurements or a zero denominator
+show an unavailable rate. Goal counts overlap and must not be added together.

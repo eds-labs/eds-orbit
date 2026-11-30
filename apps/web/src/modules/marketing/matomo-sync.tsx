@@ -38,6 +38,19 @@ type View = {
     expectedDays: number;
     all: Stream;
     organic: Stream | null;
+    organicGoals?: {
+      startDate: string;
+      endDate: string;
+      expectedDays: number;
+      goals: {
+        id: number;
+        name: string;
+        coveredDays: number;
+        visits: number | null;
+        convertedVisits: number | null;
+        rate: number | null;
+      }[];
+    } | null;
   } | null;
 };
 
@@ -121,6 +134,58 @@ export function MatomoSync({
               </select>
             </label>
           </div>
+          {coverage?.organicGoals && (
+            <div className={styles.goalTable}>
+              <table>
+                <caption>
+                  {de
+                    ? "Conversion je Ziel aus Suchmaschinen"
+                    : "Goal conversion from search engines"}{" "}
+                  · {coverage.organicGoals.startDate} –{" "}
+                  {coverage.organicGoals.endDate}
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{de ? "Ziel (ID)" : "Goal (ID)"}</th>
+                    <th scope="col">
+                      {de ? "Besuche mit Ziel" : "Converted visits"}
+                    </th>
+                    <th scope="col">{de ? "Suchbesuche" : "Search visits"}</th>
+                    <th scope="col">{de ? "Zielrate" : "Conversion rate"}</th>
+                    <th scope="col">{de ? "Messtage" : "Days covered"}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {coverage.organicGoals.goals.map((goal) => (
+                    <tr key={goal.id}>
+                      <th scope="row">
+                        {goal.name} ({goal.id})
+                      </th>
+                      <td>{goal.convertedVisits ?? "—"}</td>
+                      <td>{goal.visits ?? "—"}</td>
+                      <td>
+                        {goal.rate === null
+                          ? "—"
+                          : new Intl.NumberFormat(locale, {
+                              style: "percent",
+                              maximumFractionDigits: 2,
+                            }).format(goal.rate)}
+                      </td>
+                      <td>
+                        {goal.coveredDays} /{" "}
+                        {coverage.organicGoals!.expectedDays}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className={styles.note}>
+                {de
+                  ? "Einschließlich des laufenden Tages. Die Zähler umfassen gemeinsam gemessene Tage. Die Rate erscheint bei vollständiger Abdeckung und mindestens einem Suchbesuch."
+                  : "Includes today. Counts cover days with both measurements. Rates require complete coverage and at least one search visit."}
+              </p>
+            </div>
+          )}
           {streams.map(({ title, stream }) => (
             <details key={title}>
               <summary>

@@ -26,6 +26,25 @@ export const matomoScheduleInput = z
   .object({
     enabled: z.boolean(),
     organicSearch: z.boolean().optional(),
+    organicGoalTracking: z
+      .strictObject({
+        since: z.iso.date(),
+        goals: z
+          .array(
+            z.strictObject({
+              id: z.number().int().positive(),
+              name: z.string().trim().min(1).max(120),
+            }),
+          )
+          .min(1)
+          .max(50)
+          .refine(
+            (goals) =>
+              new Set(goals.map((goal) => goal.id)).size === goals.length,
+          ),
+      })
+      .nullable()
+      .optional(),
     connectorId: z.uuid(),
     siteId: z.number().int().positive(),
     siteTimezone: z.string().min(1).max(80),
@@ -79,6 +98,16 @@ export async function configureMatomoSchedule(
         }
       : null,
   );
+  // Older clients omit goal settings. Retain them only for the same site binding.
+  if (
+    input.organicGoalTracking === undefined &&
+    previous.success &&
+    previous.data.connectorId === input.connectorId &&
+    previous.data.siteId === input.siteId &&
+    previous.data.organicGoalTracking
+  ) {
+    input.organicGoalTracking = previous.data.organicGoalTracking;
+  }
   const unchanged =
     previous.success &&
     previous.data.enabled === input.enabled &&
@@ -87,6 +116,8 @@ export async function configureMatomoSchedule(
     previous.data.siteId === input.siteId &&
     previous.data.siteTimezone === input.siteTimezone &&
     previous.data.currency === input.currency &&
+    JSON.stringify(previous.data.organicGoalTracking ?? null) ===
+      JSON.stringify(input.organicGoalTracking ?? null) &&
     previous.data.methods.length === input.methods.length &&
     input.methods.every((method) => previous.data.methods.includes(method));
   const settings = {
@@ -133,7 +164,9 @@ export function matomoScheduleSettings(row: { data: unknown }) {
   const settings = data(row);
   return matomoScheduleInput.parse(
     Object.fromEntries(
-      Object.keys(matomoScheduleInput.shape).map((key) => [key, settings[key]]),
+      Object.keys(matomoScheduleInput.shape)
+        .filter((key) => settings[key] !== undefined)
+        .map((key) => [key, settings[key]]),
     ),
   );
 }

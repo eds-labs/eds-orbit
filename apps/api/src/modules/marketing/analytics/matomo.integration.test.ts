@@ -1,4 +1,8 @@
 import {
+  readOrganicGoalRates,
+  summarizeOrganicGoals,
+} from "./matomo-organic-goals.ts";
+import {
   matomoDataCoverage,
   matomoSyncJob,
   matomoSyncStatus,
@@ -80,6 +84,31 @@ const snapshot = (
   goalsConfigured: null,
 });
 describe("Matomo schedule calendar days", () => {
+  it("weights search goal rates by visits and withholds undefined or incomplete rates", () => {
+    const goals = [{ id: 1, name: "Signup" }];
+    const first = [
+      { date: "a", goalId: null, count: 2 },
+      { date: "a", goalId: 1, count: 1 },
+    ];
+    const second = [
+      { date: "b", goalId: null, count: 8 },
+      { date: "b", goalId: 1, count: 1 },
+    ];
+    expect(
+      summarizeOrganicGoals(goals, ["a", "b"], [...first, ...second])[0]?.rate,
+    ).toBe(0.2);
+    expect(summarizeOrganicGoals(goals, ["a", "b"], first)[0]?.rate).toBeNull();
+    expect(
+      summarizeOrganicGoals(goals, ["a"], [...first, ...first])[0]?.rate,
+    ).toBeNull();
+    expect(
+      summarizeOrganicGoals(
+        goals,
+        ["a"],
+        first.map((row) => ({ ...row, count: 0 })),
+      )[0],
+    ).toMatchObject({ rate: null, visits: 0, coveredDays: 1 });
+  });
   it("limits historic selections to exact completed site days", () => {
     const now = new Date("2026-03-29T22:30:00Z");
     for (const days of [7, 28, 90, 180, 365] as const) {
@@ -468,6 +497,13 @@ describe.skipIf(!enabled)(
       const configured = {
         enabled: true,
         organicSearch: true,
+        organicGoalTracking: {
+          since: "2026-09-16",
+          goals: [
+            { id: 1, name: "Registration" },
+            { id: 2, name: "Subscription" },
+          ],
+        },
         connectorId,
         siteId: 17,
         siteTimezone: input.siteTimezone,
@@ -490,8 +526,11 @@ describe.skipIf(!enabled)(
               entry_nb_visits: 7,
             },
           ],
-          "Goals.get": { nb_conversions: 4, nb_visits_converted: 3 },
-          "Goals.getGoals": [{ idgoal: 1 }],
+          "Goals.get": {
+            nb_conversions: 4,
+            nb_visits_converted: request.goalId === 2 ? 0 : 3,
+          },
+          "Goals.getGoals": [{ idgoal: 1 }, { idgoal: 2 }],
           "Referrers.getSearchEngines": [
             {
               label: "Google",
@@ -515,7 +554,17 @@ describe.skipIf(!enabled)(
         .map(([request]) => request)
         .filter((request) => request.segment === "organic_search");
       expect(new Set(organic.map((request) => request.date)).size).toBe(28);
-      expect(organic).toHaveLength(28 * 5);
+      expect(organic).toHaveLength(28 * 5 + 2);
+      const measured = await run((tx) =>
+        readOrganicGoalRates(tx, scope, configured, 28, "2026-09-16"),
+      );
+      expect(measured).toMatchObject({
+        expectedDays: 1,
+        goals: [
+          { id: 1, convertedVisits: 3, visits: 12, rate: 0.25, coveredDays: 1 },
+          { id: 2, convertedVisits: 0, visits: 12, rate: 0, coveredDays: 1 },
+        ],
+      });
       expect(await runScheduledMatomo(scope, now)).toEqual({ ran: false });
       const period = { startDate: "2026-09-15", endDate: "2026-09-16" };
       const binding = { connectionId: connectorId, siteId: 17 };

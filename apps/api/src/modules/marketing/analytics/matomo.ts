@@ -549,7 +549,6 @@ export async function importMatomoReport(
     goalsConfigured = records.length > 0;
     if (
       input.goalId &&
-      records.length &&
       !records.some(
         (g) => Number((g as Record<string, unknown>).idgoal) === input.goalId,
       )

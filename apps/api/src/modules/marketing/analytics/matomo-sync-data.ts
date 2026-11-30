@@ -98,7 +98,16 @@ export function matomoSyncSteps(
             segment: "organic_search" as const,
           }))
         : [];
-    return [...methods, ...organic].map((report) => ({
+    const tracking = settings.organicGoalTracking;
+    const goals =
+      organic.length && tracking && date >= tracking.since
+        ? tracking.goals.map((goal) => ({
+            method: "Goals.get" as const,
+            segment: "organic_search" as const,
+            goalId: goal.id,
+          }))
+        : [];
+    return [...methods, ...organic, ...goals].map((report) => ({
       connectorId,
       siteId,
       siteTimezone,
@@ -113,14 +122,21 @@ export function matomoStepKey(step: {
   date: string;
   method: string;
   segment?: string | null;
+  goalId?: number | null;
 }) {
-  return JSON.stringify([step.date, step.method, step.segment || ""]);
+  return JSON.stringify([
+    step.date,
+    step.method,
+    step.segment || "",
+    step.goalId ?? null,
+  ]);
 }
 
 type Observed = {
   date: string;
   method: string;
   segment: string | null;
+  goalId: number | null;
   fetchedAt: string | null;
 };
 
@@ -133,7 +149,7 @@ export function observedMatomoDays(
 ) {
   return tx.$queryRaw<Observed[]>(Prisma.sql`
     SELECT "data"->>'date' AS "date", "data"->>'reportMethod' AS "method",
-      "data"->>'segment' AS "segment", max("data"->>'providerFetchedAt') AS "fetchedAt"
+      "data"->>'segment' AS "segment", ("data"->>'goalId')::int AS "goalId", max("data"->>'providerFetchedAt') AS "fetchedAt"
     FROM "Entity"
     WHERE "workspaceId" = ${scope.workspaceId}::uuid AND "projectId" = ${scope.projectId}::uuid
       AND "kind" = 'metrics' AND "data"->>'source' = 'matomo'
@@ -146,10 +162,12 @@ export function observedMatomoDays(
       AND CASE "data"->>'reportMethod'
         WHEN 'VisitsSummary.get' THEN jsonb_typeof("data"->'sessions') = 'number'
         WHEN 'Actions.get' THEN jsonb_typeof("data"->'pageviews') = 'number'
-        WHEN 'Goals.get' THEN "data"->>'accountId' LIKE '%:goal:all%'
+        WHEN 'Goals.get' THEN ("data"->>'accountId' LIKE '%:goal:all%' OR
+          ("data"->>'segment' = 'organic_search' AND jsonb_typeof("data"->'goalId') = 'number'
+           AND "data"->'goalsConfigured' = 'true'::jsonb AND jsonb_typeof("data"->'convertedSessions') = 'number'))
         ELSE false
       END
-    GROUP BY "data"->>'date', "data"->>'reportMethod', "data"->>'segment'
+    GROUP BY "data"->>'date', "data"->>'reportMethod', "data"->>'segment', "data"->>'goalId'
   `);
 }
 

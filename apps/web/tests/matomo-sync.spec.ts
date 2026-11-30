@@ -129,6 +129,29 @@ test("queues a historical Matomo import and displays dated coverage on mobile", 
             expectedDays: days,
             all: stream,
             organic: stream,
+            organicGoals: {
+              startDate: "2026-11-30",
+              endDate: "2026-11-30",
+              expectedDays: 1,
+              goals: [
+                {
+                  id: 1,
+                  name: "Familie angelegt",
+                  visits: 8,
+                  convertedVisits: 1,
+                  rate: 0.125,
+                  coveredDays: 1,
+                },
+                {
+                  id: 13,
+                  name: "Web-Abo in Testphase",
+                  visits: 8,
+                  convertedVisits: 0,
+                  rate: 0,
+                  coveredDays: 1,
+                },
+              ],
+            },
           },
         },
       });
@@ -172,6 +195,12 @@ test("queues a historical Matomo import and displays dated coverage on mobile", 
 
   await page.goto(`/p/${id}/marketing/analytics`);
   const panel = page.getByRole("region", { name: "Matomo-Synchronisierung" });
+  await expect(
+    panel.getByRole("row", { name: /Familie angelegt/ }),
+  ).toContainText(/12,5\s*%/);
+  await expect(
+    panel.getByRole("row", { name: /Web-Abo in Testphase/ }),
+  ).toContainText(/0\s*%/);
   await expect(panel.getByRole("status")).toHaveText(
     "Mit Lücken abgeschlossen",
   );

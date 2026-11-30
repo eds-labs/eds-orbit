@@ -1,3 +1,4 @@
+import { readOrganicGoalRates } from "./matomo-organic-goals.ts";
 import { takeMatomoSlot } from "./matomo-rate.ts";
 import { z } from "zod";
 import { scoped, type DbTx } from "../../../../../../packages/db/src/index.ts";
@@ -34,6 +35,7 @@ import {
 import {
   coveredMatomoSteps,
   matomoDateWindow,
+  matomoDayOffset,
   matomoStepKey,
   matomoSyncInput,
   matomoSyncMode,
@@ -351,6 +353,13 @@ export async function matomoDataCoverage(
     expectedDays: days,
     all: stream(null),
     organic: settings.organicSearch ? stream("organic_search") : null,
+    organicGoals: await readOrganicGoalRates(
+      tx,
+      scope,
+      settings,
+      days,
+      matomoDayOffset(window.endDate, 1),
+    ),
   };
 }
 

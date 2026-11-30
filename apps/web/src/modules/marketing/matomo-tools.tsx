@@ -190,6 +190,18 @@ export function MatomoImport() {
   );
 }
 
+type GoalTracking = { since: string; goals: { id: number; name: string }[] };
+function goalList(text: string) {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const match = /^(\d+)\s+(.+)$/.exec(line);
+      return { id: Number(match?.[1]), name: match?.[2]?.trim() ?? "" };
+    });
+}
+
 export function MatomoSchedule() {
   const { project, isOwner, refresh, locale } = useWorkspace();
   const de = locale === "de";
@@ -203,6 +215,7 @@ export function MatomoSchedule() {
   const current = schedules.data?.items[0]?.data as
     Record<string, unknown> | undefined;
   if (!isOwner) return null;
+  const tracking = current?.organicGoalTracking as GoalTracking | undefined;
   const methods = Array.isArray(current?.methods)
     ? (current.methods as string[])
     : ["VisitsSummary.get", "Referrers.getCampaigns"];
@@ -254,6 +267,28 @@ export function MatomoSchedule() {
                   value: current?.organicSearch === true,
                 },
                 {
+                  name: "goals",
+                  type: "textarea",
+                  label: de
+                    ? "Einzelziele für Suchmaschinen"
+                    : "Individual goals for search engines",
+                  hint: de
+                    ? "Je Zeile eine Ziel-ID und einen Namen, z. B. 1 Familie angelegt."
+                    : "One goal ID and name per line, e.g. 1 Family created.",
+                  value:
+                    tracking?.goals
+                      .map((goal) => goal.id + " " + goal.name)
+                      .join("\n") ?? "",
+                },
+                {
+                  name: "goalsSince",
+                  label: de
+                    ? "Erster Messtag der Einzelziele (JJJJ-MM-TT)"
+                    : "First tracking day for individual goals (YYYY-MM-DD)",
+                  value: tracking?.since ?? "",
+                  pattern: "[0-9]{4}-[0-9]{2}-[0-9]{2}",
+                },
+                {
                   name: "connectorId",
                   label: de ? "Matomo-Verbindung" : "Matomo connection",
                   type: "select",
@@ -297,11 +332,37 @@ export function MatomoSchedule() {
               pending={mutation.pending}
               error={mutation.error}
               submitLabel={de ? "Speichern" : "Save"}
+              canSubmit={(v) => {
+                const goals = goalList(str(v, "goals"));
+                return (
+                  !goals.length ||
+                  (Boolean(str(v, "goalsSince")) &&
+                    goals.length <= 50 &&
+                    goals.every(
+                      (g) =>
+                        Number.isSafeInteger(g.id) &&
+                        g.id > 0 &&
+                        g.name.length > 0 &&
+                        g.name.length <= 120,
+                    ) &&
+                    new Set(goals.map((g) => g.id)).size === goals.length)
+                );
+              }}
               onSubmit={(v) =>
                 mutation
                   .run(() =>
                     action(project.id, "configure-matomo-schedule", {
                       organicSearch: v.organicSearch === true,
+                      ...(str(v, "goals").trim()
+                        ? {
+                            organicGoalTracking: {
+                              since: str(v, "goalsSince"),
+                              goals: goalList(str(v, "goals")),
+                            },
+                          }
+                        : tracking
+                          ? { organicGoalTracking: null }
+                          : {}),
                       enabled: v.enabled === true,
                       connectorId: str(v, "connectorId"),
                       siteId: num(v, "siteId"),

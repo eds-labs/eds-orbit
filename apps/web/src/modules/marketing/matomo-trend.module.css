@@ -142,3 +142,22 @@
 .errorCode {
   overflow-wrap: anywhere;
 }
+
+.goalTable {
+  min-width: 0;
+  overflow-x: auto;
+}
+.goalTable table {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.goalTable caption {
+  text-align: start;
+  font-weight: 600;
+  padding-block: 8px;
+}
+.goalTable th,
+.goalTable td {
+  text-align: start;
+  padding: 6px 8px;
+}
