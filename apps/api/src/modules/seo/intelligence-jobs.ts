@@ -6,7 +6,7 @@ import { getSeoMatomoSummary } from "../../platform/analytics/summary.ts";
 import { notifyMembers } from "../../platform/notifications/members.ts";
 import { retryableJobError } from "../../platform/jobs/retry.ts";
 import type { JobDef } from "../../platform/jobs/types.ts";
-import { audit, DomainError } from "../../shared.ts";
+import { audit, DomainError, exception } from "../../shared.ts";
 import { runSeoAudit } from "./audit-engine.ts";
 import { seoAuditFindingId } from "./content-proposals.ts";
 import { readSeoContentFacts } from "./content-service.ts";
@@ -51,13 +51,13 @@ const safeError = (error: unknown) => {
         : "";
   return /^SEO_[A-Z0-9_]{1,70}$/.test(value) ? value : "SEO_JOB_FAILED";
 };
-const compact = (report: SeoReportOutput) => ({
+const compact = (report: SeoReportOutput, comparable: boolean) => ({
   period: report.period,
   comparisonPeriod: report.comparisonPeriod,
   metrics: report.metrics,
-  comparisonMetrics: report.comparisonMetrics,
+  comparisonMetrics: comparable ? report.comparisonMetrics : null,
   partialMetrics: report.partialMetrics,
-  comparisonPartialMetrics: report.comparisonPartialMetrics,
+  comparisonPartialMetrics: comparable ? report.comparisonPartialMetrics : null,
   freshness: report.freshness,
   completeness: report.completeness,
   warnings: report.warnings,
@@ -74,6 +74,19 @@ const auditFindingSchema = z.object({
     z.union([z.string(), z.number(), z.boolean(), z.null()]),
   ),
 });
+function boundedReportRows(report: SeoReportOutput, comparable: boolean) {
+  const rows = report.rows.slice(0, 10);
+  return comparable
+    ? rows
+    : rows.map((row) => ({
+        ...row,
+        comparison: null,
+        change: null,
+        signals: row.signals.filter(
+          (signal) => signal === "high_impressions_low_ctr",
+        ),
+      }));
+}
 function requireAvailable(report: SeoReportOutput) {
   if (report.status === "unavailable")
     throw new DomainError(
@@ -119,7 +132,7 @@ export const seoJob: JobDef = {
           : { status: "retry_scheduled", error: "SEO_LEASE_EXPIRED" },
     });
   },
-  async handler({ scope: worker, job }) {
+  async handler({ scope: worker, job, jobId }) {
     const id = z.uuid().parse(job.resourceId);
     const attemptDeadline = performance.now() + 5 * 60_000;
     const txFor = <T>(fn: (tx: DbTx) => Promise<T>) =>
@@ -220,7 +233,10 @@ export const seoJob: JobDef = {
       await charge();
       await assertStoredSeoAccess(actor, identity, true);
       const options = optionsSchema.parse(row.options);
-      let result: object;
+      let result: object | undefined;
+      let prepareResult:
+        | ((tx: DbTx, current: SeoSettings, actor: Scope) => Promise<object>)
+        | undefined;
       if (row.kind === "sync") {
         result = await syncSeoData({
           actor,
@@ -408,9 +424,7 @@ export const seoJob: JobDef = {
                   impressions: metric.impressions,
                 });
           }
-          await charge();
-          await assertStoredSeoAccess(actor, identity, true);
-          result = await persist(async (tx, current) => {
+          prepareResult = async (tx, current, actor) => {
             const inspected = await tx.seoSnapshot.findMany({
               where: { ...identity, kind: "inspection" },
               take: 30,
@@ -488,9 +502,9 @@ export const seoJob: JobDef = {
               })),
               persistKeywords: current.keywordRetentionDays > 0,
             });
-          });
+          };
         } else {
-          result = await persist(async (tx, current) => {
+          prepareResult = async (tx, current, actor) => {
             const recommendations = await tx.seoRecommendation.findMany({
               where: {
                 ...identity,
@@ -555,6 +569,7 @@ export const seoJob: JobDef = {
                 key: id,
                 kind: "report_keywords",
               };
+              const keywordRows = boundedReportRows(keywords, comparable);
               await tx.seoSnapshot.upsert({
                 where: {
                   workspaceId_projectId_websiteId_bindingId_kind_key: {
@@ -566,11 +581,11 @@ export const seoJob: JobDef = {
                 create: {
                   ...idFields,
                   fetchedAt: new Date(),
-                  value: keywords.rows.slice(0, 10),
+                  value: keywordRows,
                 },
                 update: {
                   fetchedAt: new Date(),
-                  value: keywords.rows.slice(0, 10),
+                  value: keywordRows,
                 },
               });
             }
@@ -593,30 +608,35 @@ export const seoJob: JobDef = {
                 priorities.indexOf(a.priority) - priorities.indexOf(b.priority),
             );
             return {
-              ...compact(pages),
+              ...compact(pages, comparable),
               cadence: options.cadence,
-              topPages: pages.rows.slice(0, 10),
+              topPages: boundedReportRows(pages, comparable),
               ranking,
               recommendations,
               recentAudit: technical,
               inspectionCount,
               ...(matomo ? { matomo, matomoBinding: current.matomo } : {}),
             };
-          });
+          };
         }
       }
       await charge();
       await assertStoredSeoAccess(actor, identity, true);
-      await persist(async (tx, current) => {
+      await persist(async (tx, current, actor) => {
         if (row.kind === "audit" && !current.crawlEnabled)
           throw new DomainError("SEO_CRAWL_APPROVAL_REQUIRED", 403);
+        const completed = prepareResult
+          ? await prepareResult(tx, current, actor)
+          : result;
+        if (!completed)
+          throw new DomainError("SEO_RUN_RESULT_UNAVAILABLE", 500);
         await tx.seoIntelligenceRun.update({
           where: { id },
           data: {
             status: "succeeded",
             finishedAt: new Date(),
             progress,
-            result: JSON.parse(JSON.stringify(result)),
+            result: JSON.parse(JSON.stringify(completed)),
           },
         });
         await audit(tx, actor, "seo.run_completed", row.websiteId, {
@@ -633,7 +653,7 @@ export const seoJob: JobDef = {
           });
         if (row.kind === "audit" && current.notifyCriticalAudit) {
           const findings = (
-            result as { findings: Array<{ id: string; severity: string }> }
+            completed as { findings: Array<{ id: string; severity: string }> }
           ).findings;
           const recent = await tx.seoIntelligenceRun.findFirst({
             where: {
@@ -683,8 +703,8 @@ export const seoJob: JobDef = {
         retryableJobError(code) &&
         job.attempts < job.maxAttempts;
       if (canceled) return { status: "canceled", errorCode: null };
-      await txFor((tx) =>
-        tx.seoIntelligenceRun.updateMany({
+      await txFor(async (tx) => {
+        const { count } = await tx.seoIntelligenceRun.updateMany({
           where: {
             ...identity,
             id,
@@ -696,8 +716,9 @@ export const seoJob: JobDef = {
             error: code,
             ...(!retryable ? { finishedAt: new Date() } : {}),
           },
-        }),
-      );
+        });
+        if (count && !retryable) await exception(tx, worker, code, jobId);
+      });
       if (!retryable) return { status: "failed", errorCode: code };
       throw new Error(code);
     }

@@ -170,7 +170,8 @@ bounce rate, landing pages, search engines and conversions when its configured
 imports cover the requested data. The additive `state` distinguishes
 `unconfigured`, `auth_error`, `permission_denied`, `not_imported`, `partial`,
 `no_traffic`, `stale` and `complete`. `coverage` lists observed and missing
-calendar days by report stream. A matching schedule with organic imports turned
+calendar days for the mapped visit stream. Report groups independently disclose
+the number of measured days for each method. A matching schedule with organic imports turned
 off reports `MATOMO_ORGANIC_SCHEDULE_DISABLED` when no organic data exists. Google clicks and Matomo visits remain separate. See
 [SEO Intelligence setup](SEO.md#seo-intelligence).
 

@@ -147,7 +147,7 @@ async function runDetail(
         ...record(item),
         taskId: null,
       }));
-    if (ctx.settings.keywordRetentionDays) {
+    if (row.status === "succeeded" && ctx.settings.keywordRetentionDays) {
       const keywords = await tx.seoSnapshot.findFirst({
         where: {
           ...ctx.identity,
@@ -252,6 +252,7 @@ export async function readSavedAnalysis(
           (item) => !input.severity || item.severity === input.severity,
         ) ?? [];
       return {
+        identity: ctx.identity,
         records: rows,
         auditCoverage: audit?.coverageStatus,
         lastAnalysisAt: run?.finishedAt?.toISOString() ?? null,
@@ -262,7 +263,11 @@ export async function readSavedAnalysis(
       where: { ...ctx.identity, kind, status: "succeeded" },
       orderBy: { finishedAt: "desc" },
     });
-    return { records, lastAnalysisAt: run?.finishedAt?.toISOString() ?? null };
+    return {
+      identity: ctx.identity,
+      records,
+      lastAnalysisAt: run?.finishedAt?.toISOString() ?? null,
+    };
   });
 }
 
@@ -423,6 +428,7 @@ export async function persistedSeoPerformance(
       };
     };
     return {
+      identity: ctx.identity,
       current: await load(period),
       previous: comparison ? await load(comparison) : null,
       lastSyncedAt: await latestSuccessfulSeoSync(tx, ctx.identity),

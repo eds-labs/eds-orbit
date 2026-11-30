@@ -29,7 +29,7 @@
   fills up to two older missing days per run within the last 28 completed site
   days, alongside its recurring imports. Normalized receipts distinguish auth,
   permission and transient failures. The mapped summary adds search engines and
-  per-method observed coverage. It retains weighted duration and bounce rate, and
+  observed visit dates and per-method coverage counts. It retains weighted duration and bounce rate, and
   uses measured visits as the organic conversion denominator only where valid.
   Landings and referrers describe the provider rows available to the importer.
 - Persisted date metrics use sums of stored daily clicks and impressions,
@@ -43,7 +43,7 @@
   inspection and sitemap evidence, CMS metadata and content hypotheses. Rule
   version 2 adds confirmed saved crawl findings and descriptive fields for new
   and legacy recommendations. Stable keys preserve workflow status and dedupe
-  recurring evidence. Change rules and saved ranking lists require daily data
+  recurring evidence. Change rules and saved comparison values require daily data
   in both recorded windows, while current-period rules and technical rules can
   use admissible evidence with partial performance coverage.
 - Technical audits store worker HTTP timings, HTML hreflang checks, heading
@@ -54,7 +54,9 @@
   identity. [Google hreflang reference](https://developers.google.com/search/docs/specialty/international/localized-versions)
   and [Google robots directives](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag).
 - The worker preserves fixed SEO error codes, marks failed dependencies and
-  retries transient failures using the existing queue. Sync retries preserve
+  retries transient failures using the existing queue. Recommendation and report
+  snapshot writes commit with the successful run after the final access check.
+  Sync retries preserve
   the saved date partition plan and use the current retention cutoff when writing.
   OAuth tokens, provider payloads and private query text stay out of diagnostic
   receipts.

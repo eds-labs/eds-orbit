@@ -4,6 +4,7 @@ import { actorScope } from "../../platform/tenancy/member-scope.ts";
 import {
   getSeoMatomoSummary,
   canReadSeoMatomoSummary,
+  unavailableMatomoSummary,
 } from "../../platform/analytics/summary.ts";
 import { DomainError } from "../../shared.ts";
 import { requireSeoAccess } from "./gate.ts";
@@ -14,7 +15,11 @@ import {
   readSeoIndexing,
   assertSeoReportAccess,
 } from "./service.ts";
-import { readSavedAnalysis } from "./intelligence-reads.ts";
+import {
+  persistedSeoPerformance,
+  readSavedAnalysis,
+} from "./intelligence-reads.ts";
+import { assertStoredSeoAccess, seoIdentity } from "./intelligence-store.ts";
 import { paginateSeoRows, readSeoReport } from "./report-service.ts";
 import {
   resolveSeoPeriods,
@@ -50,6 +55,12 @@ vi.mock("./service.ts", async (original) => ({
 vi.mock("./intelligence-reads.ts", async (original) => ({
   ...(await original<typeof import("./intelligence-reads.ts")>()),
   readSavedAnalysis: vi.fn(),
+  persistedSeoPerformance: vi.fn(),
+}));
+vi.mock("./intelligence-store.ts", async (original) => ({
+  ...(await original<typeof import("./intelligence-store.ts")>()),
+  assertStoredSeoAccess: vi.fn(),
+  seoIdentity: vi.fn(),
 }));
 vi.mock("./gate.ts", async (original) => ({
   ...(await original<typeof import("./gate.ts")>()),
@@ -64,6 +75,13 @@ const scope: Scope = {
 };
 const websiteId = "00000000-0000-4000-8000-000000000003";
 const connectionId = "00000000-0000-4000-8000-000000000004";
+const identity = {
+  workspaceId: scope.workspaceId,
+  projectId: scope.projectId,
+  provider: "google-search-console",
+  websiteId,
+  bindingId: "00000000-0000-4000-8000-000000000005",
+};
 const propertyId = "sc-domain:familyplan.example.invalid";
 const dates = { startDate: "2026-11-08", endDate: "2026-11-14" };
 const site = {
@@ -88,9 +106,14 @@ const report = (rows: Array<{ keys: string[] } & typeof measure>) => ({
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(readSavedAnalysis).mockResolvedValue({
+    identity,
     records: [],
     lastAnalysisAt: null,
   });
+  vi.mocked(assertStoredSeoAccess).mockResolvedValue(undefined);
+  vi.mocked(seoIdentity).mockResolvedValue({ identity } as Awaited<
+    ReturnType<typeof seoIdentity>
+  >);
   vi.mocked(actorScope).mockResolvedValue(scope);
   vi.mocked(assertSeoReportAccess).mockResolvedValue(null);
   vi.mocked(canReadSeoMatomoSummary).mockResolvedValue(true);
@@ -321,6 +344,42 @@ describe("shared project SEO reports", () => {
       lastSyncedAt: sync,
     });
   });
+  it("rechecks the live fingerprint and exact stored revision after a retryable fallback", async () => {
+    vi.mocked(readSeoPerformance)
+      .mockResolvedValueOnce(report([{ keys: [], ...measure }]))
+      .mockRejectedValueOnce(new DomainError("SEO_GOOGLE_UNAVAILABLE", 503));
+    vi.mocked(persistedSeoPerformance).mockResolvedValueOnce({
+      identity,
+      lastSyncedAt: "2026-11-29T08:00:00.000Z",
+      previous: null,
+      current: {
+        rows: [],
+        metrics: null,
+        partialMetrics: null,
+        missingDays: [dates.startDate],
+        observedDayCoverage: "empty",
+        coveredPeriod: null,
+        fetchedAt: null,
+        dataThrough: null,
+      },
+    });
+    vi.mocked(seoIdentity).mockResolvedValueOnce({
+      identity: { ...identity, bindingId: connectionId },
+    } as Awaited<ReturnType<typeof seoIdentity>>);
+    await expect(
+      readSeoReport(scope, "search_performance", { ...dates, source: "auto" }),
+    ).rejects.toMatchObject({
+      code: "SEO_PROPERTY_CHANGED",
+    });
+    expect(assertSeoReportAccess).toHaveBeenCalledWith(
+      scope,
+      websiteId,
+      identity.provider,
+      "synthetic-credential-binding",
+      false,
+    );
+  });
+
   it("refuses mixed credential revisions even when the property ID stays the same", async () => {
     vi.mocked(readSeoPerformance)
       .mockResolvedValueOnce(report([{ keys: [], ...measure }]))
@@ -365,6 +424,42 @@ describe("shared project SEO reports", () => {
       metrics: { sessions: null },
     });
   });
+  it("redacts a Matomo import receipt after revocation even when metrics are unavailable", async () => {
+    vi.mocked(getSeoMatomoSummary).mockResolvedValueOnce({
+      ...unavailableMatomoSummary(
+        "MATOMO_ORGANIC_SCHEDULE_DISABLED",
+        "not_imported",
+      ),
+      lastSyncedAt: "2026-11-29T10:00:00.000Z",
+    });
+    vi.mocked(canReadSeoMatomoSummary).mockResolvedValueOnce(false);
+    const result = await readSeoReport(scope, "overview", {
+      ...dates,
+      includeMatomo: true,
+    });
+    expect(result.data.matomo).toMatchObject({
+      available: false,
+      state: "permission_denied",
+      lastSyncedAt: null,
+      warnings: ["MATOMO_PERMISSION_OR_MAPPING_CHANGED"],
+    });
+  });
+
+  it("retains a neutral authentication diagnosis without Matomo data", async () => {
+    vi.mocked(getSeoMatomoSummary).mockResolvedValueOnce(
+      unavailableMatomoSummary("MATOMO_AUTHENTICATION_FAILED", "auth_error"),
+    );
+    const result = await readSeoReport(scope, "overview", {
+      ...dates,
+      includeMatomo: true,
+    });
+    expect(result.data.matomo).toMatchObject({
+      available: false,
+      state: "auth_error",
+      lastSyncedAt: null,
+    });
+  });
+
   it("normalizes sitemap counts without rounding large integers and paginates actual payload bytes", async () => {
     vi.mocked(readSeoSitemaps).mockResolvedValue({
       websiteId,

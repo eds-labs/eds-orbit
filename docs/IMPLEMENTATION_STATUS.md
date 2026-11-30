@@ -3406,3 +3406,11 @@ template. The webapp exposes per-website operation and configuration views.
 Search Console, optional Matomo coverage, CMS published revisions and Work task
 links keep their original module authorization. See the local verification and
 release boundary in [SEO Intelligence evidence](evidence/SEO_INTELLIGENCE_IMPLEMENTATION.md).
+
+## SEO MCP regression follow-up (2026-11-30, local)
+
+FamilyPlan's matched Matomo schedule had not enabled organic imports. The
+follow-up adds import diagnostics and bounded organic history backfill, exposes
+observed-day SEO totals, corrects the meaning of Google's sitemap indexed
+count and exercises the saved audit and recommendation workflows through
+approval. See the [regression report and release boundary](evidence/SEO_MCP_REGRESSION.md).

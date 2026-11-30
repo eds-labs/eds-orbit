@@ -28,7 +28,11 @@ import {
   seoScheduler,
   takeSeoProviderQuota,
 } from "./intelligence-queue.ts";
-import { purgeSeoHistory, shiftSeoDay } from "./intelligence-store.ts";
+import {
+  purgeSeoHistory,
+  seoDailyRetentionCutoff,
+  shiftSeoDay,
+} from "./intelligence-store.ts";
 import { seoSettings, seoSettingsPatch } from "./intelligence-contract.ts";
 import { resolveSeoPeriods, seoReportInput } from "./report-contract.ts";
 import { readSeoReport } from "./report-service.ts";
@@ -759,7 +763,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL || !process.env.REDIS_URL)(
           result: {
             cadence: cadence(run.options),
             metrics: null,
+            comparisonMetrics: null,
+            warnings: expect.arrayContaining([
+              "SEO_CHANGE_REQUIRES_OBSERVED_DAYS_IN_BOTH_PERIODS",
+            ]),
             topPages: [],
+            ranking: { winners: [], losers: [] },
           },
         });
       }
@@ -831,6 +840,44 @@ describe.skipIf(!process.env.TEST_DATABASE_URL || !process.env.REDIS_URL)(
       } finally {
         fixture.denyPages = false;
       }
+    });
+
+    it("resumes the frozen window plan without writing days past current retention", async () => {
+      const run = await project.run((tx) =>
+        requestSeoRun(tx, project.owner, websiteId, {
+          action: "sync",
+          historyDays: 90,
+        }),
+      );
+      const staleEnd = shiftSeoDay(new Date().toISOString().slice(0, 10), -10);
+      await project.run(async (tx) => {
+        await tx.seoWebsiteIntelligence.updateMany({
+          where: { websiteId },
+          data: { settings: { retentionDays: 30 } },
+        });
+        await tx.seoIntelligenceRun.update({
+          where: { id: run.id },
+          data: {
+            progress: {
+              plannedEnd: staleEnd,
+              plannedDays: 90,
+              completedWindows: 0,
+            },
+          },
+        });
+      });
+      const before = fixture.dates.length;
+      await work(run.id);
+      expect(fixture.dates.slice(before)).toMatchObject(
+        syncWindows(staleEnd, 90),
+      );
+      expect(
+        await project.run((tx) =>
+          tx.seoPerformanceDaily.count({
+            where: { websiteId, day: { lt: seoDailyRetentionCutoff(30) } },
+          }),
+        ),
+      ).toBe(0);
     });
 
     it("forces tenant policies on all new SEO storage tables", async () => {

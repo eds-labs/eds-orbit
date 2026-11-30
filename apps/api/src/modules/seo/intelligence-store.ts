@@ -125,6 +125,10 @@ export async function assertStoredSeoAccess(
     throw new DomainError("SEO_PROPERTY_CHANGED", 409);
 }
 
+export function seoDailyRetentionCutoff(days: number, now = new Date()) {
+  return new Date(+now - days * DAY_MS).toISOString().slice(0, 10);
+}
+
 export async function purgeSeoHistory(
   tx: DbTx,
   scope: Scope,
@@ -139,7 +143,10 @@ export async function purgeSeoHistory(
   const cutoff = new Date(+now - settings.retentionDays * DAY_MS);
   const keywordCutoff = new Date(+now - settings.keywordRetentionDays * DAY_MS);
   await tx.seoPerformanceDaily.deleteMany({
-    where: { ...where, day: { lt: cutoff.toISOString().slice(0, 10) } },
+    where: {
+      ...where,
+      day: { lt: seoDailyRetentionCutoff(settings.retentionDays, now) },
+    },
   });
   await tx.seoSnapshot.deleteMany({
     where: {

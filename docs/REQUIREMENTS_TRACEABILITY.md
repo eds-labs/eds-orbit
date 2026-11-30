@@ -1121,3 +1121,8 @@ Current exact test outcomes, baseline failures and live follow-ups are recorded 
 | Responsive workflow | Existing SEO web module and `apps/web/tests/seo.spec.ts` |
 
 See [plan](plans/SEO_INTELLIGENCE.md) and [verification](evidence/SEO_INTELLIGENCE_IMPLEMENTATION.md).
+
+The [SEO MCP regression follow-up](evidence/SEO_MCP_REGRESSION.md) links the
+FamilyPlan observations to Matomo state diagnostics, partial date metrics,
+binding revalidation, stored audit and recommendation evidence, Google sitemap
+semantics and automated contract verification.

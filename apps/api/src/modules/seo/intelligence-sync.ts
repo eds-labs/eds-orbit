@@ -8,7 +8,11 @@ import {
   readSeoSitemaps,
 } from "./service.ts";
 import type { SeoIdentity } from "./intelligence-store.ts";
-import { seoBindingKey, shiftSeoDay } from "./intelligence-store.ts";
+import {
+  seoBindingKey,
+  seoDailyRetentionCutoff,
+  shiftSeoDay,
+} from "./intelligence-store.ts";
 import type { SeoSettings } from "./intelligence-contract.ts";
 import type { SeoPerformanceRow } from "./provider/types.ts";
 import { z } from "zod";
@@ -107,7 +111,7 @@ export async function syncSeoData(run: SyncSession) {
         keys[0]! <= window.endDate,
     );
     await run.persist(async (tx, latest) => {
-      const cutoff = shiftSeoDay(endDate, 1 - latest.retentionDays);
+      const cutoff = seoDailyRetentionCutoff(latest.retentionDays);
       for (const {
         keys: [day],
         clicks,

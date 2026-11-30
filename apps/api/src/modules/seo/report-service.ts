@@ -5,6 +5,7 @@ import {
   getSeoMatomoSummary,
   canReadSeoMatomoSummary,
   unavailableMatomoSummary,
+  type AnalyticsSummary,
 } from "../../platform/analytics/summary.ts";
 import { actorScope } from "../../platform/tenancy/member-scope.ts";
 import { DomainError } from "../../shared.ts";
@@ -13,6 +14,11 @@ import {
   readSavedAnalysis,
 } from "./intelligence-reads.ts";
 import { seoSettings, type SeoSettings } from "./intelligence-contract.ts";
+import {
+  assertStoredSeoAccess,
+  seoIdentity,
+  type SeoIdentity,
+} from "./intelligence-store.ts";
 import { isSeoLowCtr } from "./recommendation-rules.ts";
 import { requireSeoAccess } from "./gate.ts";
 import { SEO_READ } from "./permissions.ts";
@@ -361,6 +367,25 @@ async function matomo(scope: Scope, result: SeoReportOutput) {
   return binding;
 }
 
+function hasMatomoSourceFacts(summary?: AnalyticsSummary) {
+  if (!summary) return false;
+  const neutral =
+    summary.state === "unconfigured" ||
+    summary.state === "auth_error" ||
+    summary.state === "permission_denied";
+  return (
+    !neutral ||
+    summary.available ||
+    summary.coverage != null ||
+    summary.dataThrough != null ||
+    summary.lastSyncedAt != null ||
+    summary.groups.length > 0 ||
+    summary.landingPages.length > 0 ||
+    !!summary.searchEngines?.length ||
+    Object.values(summary.metrics).some((metric) => metric != null)
+  );
+}
+
 /** Shared service for assistant, configured agents and MCP. No writes or crawling are initiated. */
 export async function readSeoReport(
   scope: Scope,
@@ -377,6 +402,7 @@ export async function readSeoReport(
   scope = current;
   const result = base(scope, kind, input);
   let authorizationFingerprint: string | undefined;
+  let storedIdentity: SeoIdentity | undefined;
   const recordAuthorization = (fingerprint: string) => {
     if (
       authorizationFingerprint !== undefined &&
@@ -477,6 +503,7 @@ export async function readSeoReport(
           result.pagination = page.pagination;
           result.data.records = page.rows.map((row) => byId.get(row.keys[0]!)!);
           result.data.lastAnalysisAt = saved.lastAnalysisAt;
+          storedIdentity = saved.identity;
           if ("auditCoverage" in saved && saved.auditCoverage)
             result.data.auditCoverage = saved.auditCoverage;
           result.freshness.source = "persisted";
@@ -489,6 +516,8 @@ export async function readSeoReport(
             input.provider,
           );
           recordAuthorization(report.authorizationFingerprint);
+          const hasDeprecatedIndexedCount =
+            report.provider === "google-search-console";
           const normalized = report.sitemaps.map((sitemap) => ({
             path: clean(sitemap.path),
             lastSubmitted:
@@ -507,7 +536,9 @@ export async function readSeoReport(
             contents: (sitemap.contents ?? []).slice(0, 10).map((content) => ({
               type: content.type === undefined ? null : clean(content.type, 64),
               submitted: count(content.submitted),
-              indexed: null,
+              indexed: hasDeprecatedIndexedCount
+                ? null
+                : count(content.indexed),
             })),
           }));
           const normalizedByPath = new Map(
@@ -548,8 +579,9 @@ export async function readSeoReport(
           result.freshness.cached = report.cached;
           result.warnings.push(
             "SITEMAP_STATUS_IS_NOT_A_SITEWIDE_INDEX_COVERAGE_REPORT",
-            "GOOGLE_SITEMAP_INDEXED_COUNT_DEPRECATED",
           );
+          if (hasDeprecatedIndexedCount)
+            result.warnings.push("GOOGLE_SITEMAP_INDEXED_COUNT_DEPRECATED");
         } else if (kind === "indexing") {
           const report = await readSeoIndexing(
             scope,
@@ -607,7 +639,7 @@ export async function readSeoReport(
           if (input.source === "persisted") {
             if (!canUseStored)
               throw new DomainError("SEO_PERSISTED_REPORT_UNSUPPORTED", 400);
-            await applyPersistedPerformance(
+            storedIdentity = await applyPersistedPerformance(
               scope,
               website.id,
               kind,
@@ -629,7 +661,7 @@ export async function readSeoReport(
               const safe = safeProviderError(error);
               if (input.source !== "auto" || !canUseStored || !safe.retryable)
                 throw error;
-              await applyPersistedPerformance(
+              storedIdentity = await applyPersistedPerformance(
                 scope,
                 website.id,
                 kind,
@@ -698,11 +730,12 @@ export async function readSeoReport(
   if (
     authorizationFingerprint &&
     result.status !== "unavailable" &&
-    result.websiteId &&
-    result.freshness.source !== "persisted"
+    result.websiteId
   ) {
     const performanceReport =
-      result.dimension !== null && input.searchType === "web";
+      result.freshness.source !== "persisted" &&
+      result.dimension !== null &&
+      input.searchType === "web";
     const lastSyncedAt = await assertSeoReportAccess(
       scope,
       result.websiteId,
@@ -712,6 +745,8 @@ export async function readSeoReport(
     );
     if (performanceReport) result.freshness.lastSyncedAt = lastSyncedAt ?? null;
   }
+  if (storedIdentity && input.includeMatomo)
+    await assertStoredSeoAccess(scope, storedIdentity);
   // Recheck activation on local-only paths and after optional source reads as well.
   const after = await actorScope(
     scope.workspaceId,
@@ -721,6 +756,16 @@ export async function readSeoReport(
   if (!after) throw new DomainError("NOT_FOUND", 404);
   await scoped(after.workspaceId, after.projectId, async (tx) => {
     const currentWebsites = await listSeoWebsites(tx, after);
+    if (storedIdentity) {
+      const { identity } = await seoIdentity(
+        tx,
+        after,
+        storedIdentity.websiteId,
+        storedIdentity.provider,
+      );
+      if (identity.bindingId !== storedIdentity.bindingId)
+        throw new DomainError("SEO_PROPERTY_CHANGED", 409);
+    }
     const currentMatomo =
       result.websiteId && input.includeMatomo && tx.seoWebsiteIntelligence
         ? seoSettings.parse(
@@ -740,8 +785,8 @@ export async function readSeoReport(
     if (
       input.includeMatomo &&
       (hash(currentMatomo) !== hash(matomoBinding) ||
-        ((result.data.matomo?.available ||
-          result.data.matomoComparison?.available) &&
+        ((hasMatomoSourceFacts(result.data.matomo) ||
+          hasMatomoSourceFacts(result.data.matomoComparison)) &&
           !(await canReadSeoMatomoSummary(
             tx,
             after,
@@ -913,13 +958,14 @@ async function applyPersistedPerformance(
   result: SeoReportOutput,
   fallback: boolean,
 ) {
-  const { current, previous, lastSyncedAt } = await persistedSeoPerformance(
-    scope,
-    websiteId,
-    input.provider,
-    result.period,
-    result.comparisonPeriod,
-  );
+  const { identity, current, previous, lastSyncedAt } =
+    await persistedSeoPerformance(
+      scope,
+      websiteId,
+      input.provider,
+      result.period,
+      result.comparisonPeriod,
+    );
   result.metrics = current.metrics;
   result.comparisonMetrics = previous?.metrics ?? null;
   result.partialMetrics = current.partialMetrics;
@@ -973,4 +1019,5 @@ async function applyPersistedPerformance(
       sortOrder: input.sortOrder,
     }),
   );
+  return identity;
 }
