@@ -258,13 +258,9 @@ export async function runScheduledMatomo(scope: Scope, now = new Date()) {
       failed++;
       if (
         error instanceof DomainError &&
-        [
-          "MATOMO_AUTHENTICATION_FAILED",
-          "MATOMO_RATE_LIMITED",
-          "MATOMO_CONNECTOR_SCOPE",
-          "CREDENTIAL_CONFIGURATION_REQUIRED",
-          "CONNECTOR_CHANGED",
-        ].includes(error.code)
+        ["MATOMO_AUTHENTICATION_FAILED", "MATOMO_RATE_LIMITED"].includes(
+          error.code,
+        )
       )
         break;
     }
