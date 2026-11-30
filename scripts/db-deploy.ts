@@ -283,6 +283,12 @@ try {
     `GRANT SELECT,INSERT,UPDATE,DELETE ON ${business.map(identifier).join(",")} TO orbit_app`,
   );
   await migrator.query('GRANT SELECT,INSERT ON "FinancePaymentNotice" TO orbit_app');
+  // EOP #37: bindings/history cannot be deleted or rebound by the app role.
+  await migrator.query('GRANT SELECT,INSERT ON "FinanceTrackingEvent","FinanceShipment","FinanceReturnCase","CustomerPortalMember","CustomerPortalGrant" TO orbit_app');
+  await migrator.query('GRANT UPDATE ("bookingState","leaseToken","leaseUntil","labelFileId","bookingId","trackingNumber","costMinor","currency",status,"lastEventAt") ON "FinanceShipment" TO orbit_app');
+  await migrator.query('GRANT UPDATE (state,"receivedAt") ON "FinanceReturnCase" TO orbit_app');
+  await migrator.query('GRANT UPDATE ("redeemedAt","userId","revokedAt") ON "CustomerPortalMember" TO orbit_app');
+  await migrator.query('GRANT UPDATE ("revokedAt") ON "CustomerPortalGrant" TO orbit_app');
   // EOP #36: append-only snapshots/events; no deletion of pilot history.
   await migrator.query('GRANT SELECT,INSERT ON "FinanceIssuerRelease","FinanceStockMovement","FinanceDelivery","FinanceIssuedInvoice","FinanceSubscriptionPeriod","WorkEquipmentEvent","WorkInstructionRevision" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT,UPDATE ON "FinanceSaleOffer","FinanceStockItem","FinanceSaleOrder","FinanceSaleLine","FinanceContract","FinanceContractRevision","FinanceSubscription","FinanceLicenseSeat","WorkHrGrant","WorkEmployee","WorkAttendance","WorkTimeCorrection","WorkAbsence","WorkEquipment","WorkQualityCheck","WorkQualityMeasure" TO orbit_app');

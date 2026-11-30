@@ -1,0 +1,83 @@
+.root {
+  width: 100%;
+  min-height: 100dvh;
+  padding: clamp(16px, 3vw, 40px);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.root > * {
+  min-width: 0;
+}
+.root :global(.panel) {
+  padding: 24px;
+  display: grid;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.root :is(h1, h2, h3, p) {
+  margin: 0;
+}
+.header {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.header > div:first-child {
+  flex: 1;
+}
+.header label {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.form {
+  display: grid;
+  gap: 16px;
+  max-width: 520px;
+}
+.form label {
+  display: grid;
+  gap: 8px;
+}
+.form .check {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.itemHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: start;
+  justify-content: space-between;
+}
+.root :is(a, button, select, input) {
+  min-height: 44px;
+}
+.root a {
+  width: fit-content;
+  white-space: normal;
+}
+@media (max-width: 760px) {
+  .root :global(.panel) {
+    padding: 16px;
+  }
+  .root input {
+    font-size: 16px;
+  }
+  .header {
+    align-items: start;
+  }
+  .header > div:first-child {
+    flex-basis: 100%;
+  }
+}
+
+.root :global(.panel) > p {
+  padding: 0;
+}
+.root :global(.panel) > a {
+  margin: 0;
+}

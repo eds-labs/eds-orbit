@@ -591,6 +591,30 @@
     "sysadmin": "not_found",
     "owner": "allowed:200"
   },
+  "GET /api/customer-portal/{projectId}": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found:FINANCE_DISABLED",
+    "viewer": "not_found:FINANCE_DISABLED",
+    "editor": "not_found:FINANCE_DISABLED",
+    "sysadmin": "not_found:FINANCE_DISABLED",
+    "owner": "not_found:FINANCE_DISABLED"
+  },
+  "GET /api/customer-portal/{projectId}/objects/{id}": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found:FINANCE_DISABLED",
+    "viewer": "not_found:FINANCE_DISABLED",
+    "editor": "not_found:FINANCE_DISABLED",
+    "sysadmin": "not_found:FINANCE_DISABLED",
+    "owner": "not_found:FINANCE_DISABLED"
+  },
+  "GET /api/customer-portal/{projectId}/objects/{id}/file": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found:FINANCE_DISABLED",
+    "viewer": "not_found:FINANCE_DISABLED",
+    "editor": "not_found:FINANCE_DISABLED",
+    "sysadmin": "not_found:FINANCE_DISABLED",
+    "owner": "not_found:FINANCE_DISABLED"
+  },
   "GET /api/google-drive/callback": {
     "anonymous": "allowed:400",
     "outsider": "allowed:400",
@@ -1527,6 +1551,14 @@
     "sysadmin": "not_found",
     "owner": "not_found:MODULE_DISABLED"
   },
+  "GET /api/projects/{projectId}/finance/customer-access": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
   "GET /api/projects/{projectId}/finance/documents": {
     "anonymous": "unauthenticated",
     "outsider": "not_found",
@@ -1696,6 +1728,22 @@
     "owner": "not_found:MODULE_DISABLED"
   },
   "GET /api/projects/{projectId}/finance/setup": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "GET /api/projects/{projectId}/finance/shipping": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "GET /api/projects/{projectId}/finance/shipping/{id}/label": {
     "anonymous": "unauthenticated",
     "outsider": "not_found",
     "viewer": "not_found:MODULE_DISABLED",
@@ -3807,6 +3855,30 @@
     "sysadmin": "allowed:400",
     "owner": "allowed:400"
   },
+  "POST /api/customer-portal/{projectId}/objects/{id}/accept": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found:FINANCE_DISABLED",
+    "viewer": "not_found:FINANCE_DISABLED",
+    "editor": "not_found:FINANCE_DISABLED",
+    "sysadmin": "not_found:FINANCE_DISABLED",
+    "owner": "not_found:FINANCE_DISABLED"
+  },
+  "POST /api/customer-portal/{projectId}/redeem": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found:FINANCE_DISABLED",
+    "viewer": "not_found:FINANCE_DISABLED",
+    "editor": "not_found:FINANCE_DISABLED",
+    "sysadmin": "not_found:FINANCE_DISABLED",
+    "owner": "not_found:FINANCE_DISABLED"
+  },
+  "POST /api/customer-portal/{projectId}/register": {
+    "anonymous": "allowed:400",
+    "outsider": "allowed:400",
+    "viewer": "allowed:400",
+    "editor": "allowed:400",
+    "sysadmin": "allowed:400",
+    "owner": "allowed:400"
+  },
   "POST /api/hooks/{provider}/{workspaceId}/{projectId}/{connectionId}": {
     "anonymous": "allowed:400",
     "outsider": "allowed:400",
@@ -5551,6 +5623,38 @@
     "sysadmin": "not_found",
     "owner": "not_found:MODULE_DISABLED"
   },
+  "POST /api/projects/{projectId}/finance/customer-access/grants": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "POST /api/projects/{projectId}/finance/customer-access/grants/{id}/revoke": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "POST /api/projects/{projectId}/finance/customer-access/invitations": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "POST /api/projects/{projectId}/finance/customer-access/members/{id}/revoke": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
   "POST /api/projects/{projectId}/finance/documents": {
     "anonymous": "unauthenticated",
     "outsider": "not_found",
@@ -5671,6 +5775,14 @@
     "sysadmin": "not_found",
     "owner": "not_found:MODULE_DISABLED"
   },
+  "POST /api/projects/{projectId}/finance/returns/{id}/receive": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
   "POST /api/projects/{projectId}/finance/sales/deliveries/{id}/issue": {
     "anonymous": "unauthenticated",
     "outsider": "not_found",
@@ -5752,6 +5864,38 @@
     "owner": "not_found:MODULE_DISABLED"
   },
   "POST /api/projects/{projectId}/finance/setup": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "POST /api/projects/{projectId}/finance/shipping": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "POST /api/projects/{projectId}/finance/shipping/{id}/book": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "POST /api/projects/{projectId}/finance/shipping/{id}/returns": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "POST /api/projects/{projectId}/finance/shipping/{id}/tracking": {
     "anonymous": "unauthenticated",
     "outsider": "not_found",
     "viewer": "not_found:MODULE_DISABLED",

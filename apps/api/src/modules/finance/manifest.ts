@@ -15,6 +15,11 @@ export const financeModule: ServerModule = {
   defaultEnabled: false,
   entityKinds: [],
   tables: [
+    "FinanceShipment",
+    "FinanceTrackingEvent",
+    "FinanceReturnCase",
+    "CustomerPortalMember",
+    "CustomerPortalGrant",
     "FinancePaymentNotice",
     "FinanceIssuerRelease",
     "FinanceSaleOffer",

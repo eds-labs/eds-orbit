@@ -1,0 +1,700 @@
+import { randomBytes, randomUUID, createHash } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { beforeAll, afterAll, describe, it, expect } from "vitest";
+import {
+  authDb,
+  closeDatabase,
+  db,
+  scoped,
+} from "../../../packages/db/src/index.ts";
+import { setObjectStoreForTests } from "../src/platform/files/files.ts";
+import { buildServer } from "../src/server.ts";
+import { CLIENT_IP_HEADER } from "../src/client-ip.ts";
+import {
+  shippingFixture,
+  FixtureCarrier,
+} from "./fixtures/customer-shipping.ts";
+import { setShippingCarrierForTests } from "../src/modules/finance/shipping/carrier.ts";
+import * as sales from "../src/modules/finance/sales/service.ts";
+import * as ship from "../src/modules/finance/shipping/service.ts";
+import * as portal from "../src/modules/finance/shipping/portal.ts";
+import {
+  createClientDocument,
+  appendVersion,
+  releaseVersion,
+} from "../src/modules/finance/client-records.ts";
+
+describe.skipIf(!process.env.TEST_DATABASE_URL)(
+  "EOP37 shipping/customer acceptance",
+  () => {
+    let f: Awaited<ReturnType<typeof shippingFixture>>,
+      app: Awaited<ReturnType<typeof buildServer>>;
+    let carrier: FixtureCarrier,
+      order: Awaited<ReturnType<typeof sales.createOrder>>,
+      packageId: string,
+      returnId: string;
+    const cookies: Record<string, string> = {},
+      members: Record<string, string> = {},
+      grants: Record<string, string> = {};
+    const folder = mkdtempSync(join(tmpdir(), "orbit-eop37-")),
+      ledger = join(folder, "carrier.json");
+    const call = (
+      who: string,
+      method: "GET" | "POST",
+      path: string,
+      payload?: object,
+    ) =>
+      app.inject({
+        method,
+        url: path,
+        headers: {
+          origin: process.env.APP_ORIGIN!,
+          cookie: cookies[who] ?? "",
+          [CLIENT_IP_HEADER]: `198.18.${randomBytes(1)[0]}.${(randomBytes(1)[0]! % 254) + 1}`,
+        },
+        ...(payload === undefined ? {} : { payload }),
+      });
+    const base = () => `/api/projects/${f.projectId}/finance`;
+    const customer = (id?: string) =>
+      `/api/customer-portal/${f.projectId}${id ? `/objects/${id}` : ""}`;
+    beforeAll(async () => {
+      Object.assign(process.env, {
+        ORBIT_FINANCE: "true",
+        ORBIT_CUSTOMER_PORTAL: "true",
+        ORBIT_MODULES: "true",
+        ORBIT_MODULE_ROLES: "true",
+        ORBIT_FILES: "true",
+        FILES_BACKEND: "database",
+        FILES_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
+        EXECUTION_MODE: "test",
+        ENABLE_EXTERNAL_WRITES: "false",
+      });
+      app = await buildServer();
+      f = await shippingFixture();
+      carrier = new FixtureCarrier(ledger);
+      setShippingCarrierForTests(carrier);
+      for (const [who, p] of Object.entries(f.people)) {
+        const r = await call("", "POST", "/api/auth/sign-in/email", {
+          email: p.email,
+          password: p.password,
+        });
+        expect(r.statusCode, r.body).toBe(200);
+        const c = r.headers["set-cookie"];
+        cookies[who] = (Array.isArray(c) ? c : [c])
+          .map((v) => v!.split(";")[0])
+          .join("; ");
+      }
+    }, 60000);
+    afterAll(async () => {
+      setShippingCarrierForTests(null);
+      await app?.close();
+      if (f) await authDb.workspace.delete({ where: { id: f.workspaceId } });
+      await closeDatabase();
+      rmSync(folder, { recursive: true, force: true });
+    });
+    it("replays the same synthetic shop message twice through #22: one order and one reservation", async () => {
+      const pair = await Promise.all([
+        f.replayShopMessage(),
+        f.replayShopMessage(),
+      ]);
+      order = pair[0]!;
+      expect(pair[1]!.id).toBe(order.id);
+      await f.run(async (tx) => {
+        expect(await tx.financeSaleOrder.count()).toBe(1);
+        expect(
+          await tx.financeStockMovement.count({
+            where: { kind: "reservation" },
+          }),
+        ).toBe(1);
+        expect(
+          (
+            await tx.financeStockItem.findUniqueOrThrow({
+              where: { id: f.itemId },
+            })
+          ).reserved,
+        ).toBe(2);
+      });
+    });
+    it("loses the response after booking, survives adapter restart and reconciles to exactly one label", async () => {
+      const delivery = await f.run((tx, s) =>
+        sales.deliver(tx, s, order.id, {
+          externalKey: "delivery-1",
+          deliveredOn: "2026-11-29",
+          lines: [{ lineId: order.lines[0]!.id, quantity: 1 }],
+        }),
+      );
+      const input = {
+        externalKey: "package-1",
+        deliveryId: delivery.id,
+        carrier: carrier.id,
+        service: "test-parcel",
+        parcel: f.parcel,
+        lines: [{ lineId: order.lines[0]!.id, quantity: 1 }],
+      };
+      const row = await f.run((tx, s) => ship.createShipment(tx, s, input));
+      packageId = row.id;
+      expect(
+        (await f.run((tx, s) => ship.createShipment(tx, s, input))).id,
+      ).toBe(row.id);
+      await expect(
+        f.run((tx, s) =>
+          ship.createShipment(tx, s, { ...input, externalKey: "overpack" }),
+        ),
+      ).rejects.toThrow("SHIPMENT_QUANTITY_EXCEEDED");
+      carrier.loseNextResponse = true;
+      expect((await ship.bookShipment(f.scope(), row.id)).bookingState).toBe(
+        "uncertain",
+      );
+      expect(Object.keys(carrier.data().records)).toHaveLength(1);
+      expect(carrier.data().attempts).toBe(1);
+      carrier = new FixtureCarrier(ledger);
+      carrier.unknownLookup = true;
+      setShippingCarrierForTests(carrier);
+      expect((await ship.bookShipment(f.scope(), row.id)).bookingState).toBe(
+        "uncertain",
+      );
+      expect(carrier.data().attempts).toBe(1);
+      carrier.unknownLookup = false;
+      await Promise.all([
+        ship.bookShipment(f.scope(), row.id),
+        ship.bookShipment(f.scope(), row.id),
+        ship.bookShipment(f.scope(), row.id),
+      ]);
+      await f.run(async (tx, s) => {
+        const r = await ship.shipment(tx, s, row.id);
+        expect(r.bookingState).toBe("booked");
+        expect(r.trackingNumber).toBe("TEST-1");
+        expect(await tx.file.count()).toBe(1);
+        expect(await tx.fileBlob.count()).toBe(1);
+        expect(await tx.financeSaleOrder.count()).toBe(1);
+        expect(
+          await tx.financeStockMovement.count({
+            where: { kind: "reservation" },
+          }),
+        ).toBe(1);
+      });
+      expect(carrier.data().attempts).toBe(1);
+      expect(
+        (await call("owner", "GET", `${base()}/shipping/${row.id}/label`))
+          .statusCode,
+      ).toBe(200);
+      expect((await f.replayShopMessage()).id).toBe(order.id);
+    });
+    it("tracks delivery once, rejects stale regression, creates a second parcel and an origin-linked return", async () => {
+      await ship.syncTracking(f.scope(), packageId);
+      await ship.syncTracking(f.scope(), packageId);
+      await f.run(async (tx, s) => {
+        expect((await ship.shipment(tx, s, packageId)).status).toBe(
+          "delivered",
+        );
+        expect(
+          await tx.financeTrackingEvent.count({
+            where: { notified: true, shipmentId: packageId },
+          }),
+        ).toBe(2);
+        expect(
+          await tx.financeTrackingEvent.count({
+            where: { shipmentId: packageId },
+          }),
+        ).toBe(4);
+        const d = await sales.deliver(tx, s, order.id, {
+          externalKey: "delivery-2",
+          deliveredOn: "2026-11-29",
+          lines: [{ lineId: order.lines[0]!.id, quantity: 1 }],
+        });
+        const p = await ship.createShipment(tx, s, {
+          externalKey: "package-2",
+          deliveryId: d.id,
+          carrier: carrier.id,
+          service: "test-parcel",
+          parcel: f.parcel,
+          lines: [{ lineId: order.lines[0]!.id, quantity: 1 }],
+        });
+        expect(p.id).not.toBe(packageId);
+        const r = await ship.createReturn(tx, s, packageId, {
+          externalKey: "return-1",
+          reason: "INTERNAL diagnostic note",
+          customerMessage: "Return approved",
+        });
+        returnId = r.id;
+        expect(
+          (
+            await ship.createReturn(tx, s, packageId, {
+              externalKey: "return-1",
+              reason: "INTERNAL diagnostic note",
+              customerMessage: "Return approved",
+            })
+          ).id,
+        ).toBe(r.id);
+      });
+      const overview = await f.run(ship.shippingOverview);
+      for (const p of overview.shipments.filter((p) => p.id !== packageId))
+        await ship.bookShipment(f.scope(), p.id);
+      expect(
+        new Set(
+          Object.values(carrier.data().records).map((r) => r.trackingNumber),
+        ).size,
+      ).toBe(3);
+      const ret = overview.returns[0]!;
+      expect(ret.originShipmentId).toBe(packageId);
+      expect(
+        overview.shipments.find((p) => p.id === ret.shipmentId)!
+          .originShipmentId,
+      ).toBe(packageId);
+      await Promise.all([
+        f.run((tx, s) => ship.receiveReturn(tx, s, returnId)),
+        f.run((tx, s) => ship.receiveReturn(tx, s, returnId)),
+      ]);
+      await f.run(async (tx) =>
+        expect(
+          await tx.financeStockMovement.count({ where: { kind: "return" } }),
+        ).toBe(1),
+      );
+    });
+    it("invites two external companies without internal memberships and releases exact document/offer versions", async () => {
+      for (const who of ["customerA", "customerB"]) {
+        const invited = await f.run((tx, s) =>
+          portal.inviteCustomer(tx, s, {
+            contactId: f.companies[who]!.contactId,
+            expiresAt: new Date(Date.now() + 86400000).toISOString(),
+          }),
+        );
+        members[who] = invited.id;
+        const token = invited.href.split("invite=")[1]!;
+        expect(
+          (await call("outsider", "POST", customer() + "/redeem", { token }))
+            .statusCode,
+        ).toBe(404);
+        expect(
+          (await call(who, "POST", customer() + "/redeem", { token }))
+            .statusCode,
+        ).toBe(200);
+        expect(
+          (await call(who, "POST", customer() + "/redeem", { token }))
+            .statusCode,
+        ).toBe(404);
+        const doc = await f.run((tx, s) =>
+          createClientDocument(tx, s, {
+            companyId: f.companies[who]!.id,
+            title: `Released for ${who}`,
+          }),
+        );
+        await appendVersion(f.scope(), doc.id, {
+          bytes: Buffer.from(`Only ${who} version one`),
+          mime: "text/plain",
+          name: "one.txt",
+        });
+        await appendVersion(f.scope(), doc.id, {
+          bytes: Buffer.from(`UNRELEASED ${who} version two`),
+          mime: "text/plain",
+          name: "two.txt",
+        });
+        await f.run(async (tx, s) => {
+          await releaseVersion(tx, s, doc.id, 1, { released: true });
+          const version = await tx.clientDocumentVersion.findFirstOrThrow({
+            where: { documentId: doc.id, number: 1 },
+          });
+          grants[who] = (
+            await portal.grantCustomerObject(tx, s, {
+              memberId: invited.id,
+              kind: "document",
+              objectId: version.id,
+            })
+          ).id;
+        });
+      }
+      grants.shipment = (
+        await f.run((tx, s) =>
+          portal.grantCustomerObject(tx, s, {
+            memberId: members.customerA,
+            kind: "shipment",
+            objectId: packageId,
+          }),
+        )
+      ).id;
+      grants.return = (
+        await f.run((tx, s) =>
+          portal.grantCustomerObject(tx, s, {
+            memberId: members.customerA,
+            kind: "return",
+            objectId: returnId,
+          }),
+        )
+      ).id;
+      await expect(
+        f.run((tx, s) =>
+          portal.grantCustomerObject(tx, s, {
+            memberId: members.customerB,
+            kind: "shipment",
+            objectId: packageId,
+          }),
+        ),
+      ).rejects.toThrow("NOT_FOUND");
+      const input = {
+        ...f.offerInput,
+        externalKey: "customer-decision",
+        snapshot: {
+          ...f.offerInput.snapshot,
+          lines: [{ ...f.offerInput.snapshot.lines[0]!, quantity: 1 }],
+        },
+      };
+      const first = await f.run((tx, s) => sales.createOffer(tx, s, input));
+      const second = await f.run((tx, s) =>
+        sales.createOffer(tx, s, { ...input, revision: 2 }),
+      );
+      for (const [key, offer] of [
+        ["oldOffer", first],
+        ["offer", second],
+      ] as const)
+        grants[key] = (
+          await f.run((tx, s) =>
+            portal.grantCustomerObject(tx, s, {
+              memberId: members.customerA,
+              kind: "offer",
+              objectId: offer.id,
+              canDecide: true,
+            }),
+          )
+        ).id;
+      expect(
+        (
+          await call(
+            "customerA",
+            "POST",
+            customer(grants.oldOffer) + "/accept",
+            {},
+          )
+        ).statusCode,
+      ).toBe(409);
+      const responses = await Promise.all([
+        call("customerA", "POST", customer(grants.offer) + "/accept", {}),
+        call("customerA", "POST", customer(grants.offer) + "/accept", {}),
+      ]);
+      expect(responses.map((r) => r.statusCode)).toEqual([200, 200]);
+      expect(responses[0]!.json().acceptedAt).toBe(
+        responses[1]!.json().acceptedAt,
+      );
+      await f.run(async (tx) => {
+        const row = await tx.financeSaleOffer.findUniqueOrThrow({
+          where: { id: second.id },
+        });
+        expect(row.acceptedBy).toBe(f.people.customerA!.id);
+      });
+    });
+    it("enforces company/project isolation, no-store files, per-object revocation and member revocation with the same cookie", async () => {
+      for (const who of ["customerA", "customerB"]) {
+        const other = who === "customerA" ? "customerB" : "customerA";
+        const r = await call(who, "GET", customer());
+        expect(r.statusCode, r.body).toBe(200);
+        expect(r.body).not.toContain(`Released for ${other}`);
+        expect(r.body).not.toContain("INTERNAL");
+        expect(r.body).not.toContain("UNRELEASED");
+        expect(
+          (await call(who, "GET", customer(grants[other]) + "/file"))
+            .statusCode,
+        ).toBe(404);
+        expect((await call(who, "GET", base() + "/sales")).statusCode).toBe(
+          404,
+        );
+        expect(
+          (
+            await call(
+              who,
+              "GET",
+              `/api/customer-portal/${f.otherProjectId}/objects/${grants[who]}/file`,
+            )
+          ).statusCode,
+        ).toBe(404);
+      }
+      const link = customer(grants.customerA) + "/file",
+        before = await call("customerA", "GET", link);
+      expect(before.body).toBe("Only customerA version one");
+      expect(before.headers["cache-control"]).toContain("no-store");
+      expect((await call("outsider", "GET", link)).statusCode).toBe(404);
+      expect((await call("", "GET", link)).statusCode).toBe(401);
+      await f.run((tx, s) => portal.revokeGrant(tx, s, grants.customerA!));
+      expect((await call("customerA", "GET", link)).statusCode).toBe(404);
+      expect(
+        (await call("customerA", "GET", customer()))
+          .json()
+          .items.map((i: { id: string }) => i.id),
+      ).not.toContain(grants.customerA);
+      expect(
+        (await call("customerA", "GET", customer(grants.shipment))).statusCode,
+      ).toBe(200);
+      await f.run((tx, s) => portal.revokeMember(tx, s, members.customerA!));
+      expect(
+        (await call("customerA", "GET", customer(grants.shipment))).statusCode,
+      ).toBe(404);
+      expect((await call("customerA", "GET", customer())).statusCode).toBe(404);
+      expect(
+        (await call("customerB", "GET", customer(grants.customerB) + "/file"))
+          .statusCode,
+      ).toBe(200);
+    });
+    it("creates a customer account only through an active invitation without internal memberships", async () => {
+      const email = `${randomUUID()}@example.invalid`,
+        password = randomBytes(24).toString("base64url");
+      const contact = await f.run((tx, s) =>
+        tx.crmContact.create({
+          data: {
+            ...sales.ids(s),
+            companyId: f.companies.customerB!.id,
+            name: "Synthetic new contact",
+            email,
+          },
+        }),
+      );
+      const invitation = await f.run((tx, s) =>
+        portal.inviteCustomer(tx, s, {
+          contactId: contact.id,
+          expiresAt: new Date(Date.now() + 86400000).toISOString(),
+        }),
+      );
+      const body = {
+        token: invitation.href.split("invite=")[1]!,
+        email,
+        password,
+        name: "Synthetic new customer",
+      };
+      expect(
+        (
+          await call("", "POST", customer() + "/register", {
+            ...body,
+            token: randomBytes(32).toString("base64url"),
+          })
+        ).statusCode,
+      ).toBe(404);
+      expect(await authDb.user.findUnique({ where: { email } })).toBeNull();
+      process.env.ORBIT_CUSTOMER_PORTAL = "false";
+      expect(
+        (await call("", "POST", customer() + "/register", body)).statusCode,
+      ).toBe(404);
+      process.env.ORBIT_CUSTOMER_PORTAL = "true";
+      const r = await call("", "POST", customer() + "/register", body);
+      expect(r.statusCode, r.body).toBe(200);
+      expect(r.headers["set-cookie"]).toBeTruthy();
+      const user = await authDb.user.findUniqueOrThrow({ where: { email } });
+      expect(
+        await authDb.projectMember.count({ where: { userId: user.id } }),
+      ).toBe(0);
+      expect(
+        await authDb.workspaceMember.count({ where: { userId: user.id } }),
+      ).toBe(0);
+      expect(
+        (await call("", "POST", customer() + "/register", body)).statusCode,
+      ).toBe(404);
+      await f.run(async (tx) =>
+        expect(
+          (
+            await tx.customerPortalMember.findUniqueOrThrow({
+              where: { id: invitation.id },
+            })
+          ).userId,
+        ).toBe(user.id),
+      );
+    });
+    it("refuses revoked/expired invitations and database rebinding across companies or workspaces", async () => {
+      const rawToken = randomBytes(32).toString("base64url");
+      await f.run(async (tx, s) => {
+        await tx.customerPortalMember.create({
+          data: {
+            ...sales.ids(s),
+            companyId: f.companies.customerB!.id,
+            contactId: f.companies.customerB!.contactId,
+            email: f.people.customerB!.email,
+            tokenHash: createHash("sha256").update(rawToken).digest("hex"),
+            expiresAt: new Date(Date.now() - 1000),
+            createdBy: s.userId,
+          },
+        });
+      });
+      expect(
+        (
+          await call("customerB", "POST", customer() + "/redeem", {
+            token: rawToken,
+          })
+        ).statusCode,
+      ).toBe(404);
+      const invite = await f.run((tx, s) =>
+        portal.inviteCustomer(tx, s, {
+          contactId: f.companies.customerB!.contactId,
+          expiresAt: new Date(Date.now() + 86400000).toISOString(),
+        }),
+      );
+      await f.run((tx, s) => portal.revokeMember(tx, s, invite.id));
+      expect(
+        (
+          await call("customerB", "POST", customer() + "/redeem", {
+            token: invite.href.split("invite=")[1]!,
+          })
+        ).statusCode,
+      ).toBe(404);
+      await expect(
+        f.run((tx) =>
+          tx.customerPortalGrant.update({
+            where: { id: grants.customerB! },
+            data: { memberId: members.customerA! },
+          }),
+        ),
+      ).rejects.toThrow();
+      const ws = await authDb.workspace.create({
+        data: { name: "EOP37 foreign tenant" },
+      });
+      try {
+        const project = await authDb.project.create({
+          data: { workspaceId: ws.id, name: "Foreign tenant" },
+        });
+        await scoped(ws.id, project.id, async (tx) => {
+          for (const count of [
+            await tx.financeShipment.count(),
+            await tx.financeReturnCase.count(),
+            await tx.financeTrackingEvent.count(),
+            await tx.customerPortalMember.count(),
+            await tx.customerPortalGrant.count(),
+          ])
+            expect(count).toBe(0);
+        });
+        expect(
+          (
+            await call(
+              "customerB",
+              "GET",
+              `/api/customer-portal/${project.id}/objects/${grants.customerB}/file`,
+            )
+          ).statusCode,
+        ).toBe(404);
+      } finally {
+        await authDb.workspace.delete({ where: { id: ws.id } });
+      }
+    });
+    it("blocks a download when its release is revoked during storage IO", async () => {
+      const doc = await f.run((tx, s) =>
+        createClientDocument(tx, s, {
+          companyId: f.companies.customerB!.id,
+          title: "Slow download",
+        }),
+      );
+      await appendVersion(f.scope(), doc.id, {
+        bytes: Buffer.from("MUST NOT LEAVE AFTER REVOCATION"),
+        mime: "text/plain",
+        name: "slow.txt",
+      });
+      const grant = await f.run(async (tx, s) => {
+        await releaseVersion(tx, s, doc.id, 1, { released: true });
+        const v = await tx.clientDocumentVersion.findFirstOrThrow({
+          where: { documentId: doc.id, number: 1 },
+        });
+        return portal.grantCustomerObject(tx, s, {
+          memberId: members.customerB,
+          kind: "document",
+          objectId: v.id,
+        });
+      });
+      let readStarted!: () => void, releaseRead!: () => void;
+      const started = new Promise<void>((r) => {
+          readStarted = r;
+        }),
+        released = new Promise<void>((r) => {
+          releaseRead = r;
+        });
+      setObjectStoreForTests({
+        put: async () => {},
+        delete: async () => {},
+        get: async (key) => {
+          readStarted();
+          await released;
+          return f.run(
+            async (tx) =>
+              new Uint8Array(
+                (await tx.fileBlob.findUniqueOrThrow({ where: { key } })).data,
+              ),
+          );
+        },
+      });
+      try {
+        const response = call("customerB", "GET", customer(grant.id) + "/file");
+        await started;
+        await f.run((tx, s) => portal.revokeGrant(tx, s, grant.id));
+        releaseRead();
+        const r = await response;
+        expect(r.statusCode).toBe(404);
+        expect(r.body).not.toContain("MUST NOT LEAVE");
+      } finally {
+        releaseRead();
+        setObjectStoreForTests(null);
+      }
+    });
+    it("fails closed for disabled modules, permissions, source withdrawal and tenant-scoped database access", async () => {
+      for (const who of ["viewer", "customerB", "outsider", ""])
+        expect(
+          (await call(who, "GET", base() + "/shipping")).statusCode,
+        ).toBeGreaterThanOrEqual(400);
+      expect(
+        (
+          await call(
+            "editor",
+            "POST",
+            base() + "/customer-access/invitations",
+            {
+              contactId: f.companies.customerB!.contactId,
+              expiresAt: new Date(Date.now() + 86400000).toISOString(),
+            },
+          )
+        ).statusCode,
+      ).toBe(403);
+      await f.run(async (tx, s) => {
+        const g = await tx.customerPortalGrant.findUniqueOrThrow({
+          where: { id: grants.customerB! },
+        });
+        const v = await tx.clientDocumentVersion.findUniqueOrThrow({
+          where: { id: g.documentVersionId! },
+        });
+        await releaseVersion(tx, s, v.documentId, v.number, {
+          released: false,
+        });
+      });
+      expect(
+        (await call("customerB", "GET", customer(grants.customerB) + "/file"))
+          .statusCode,
+      ).toBe(404);
+      process.env.ORBIT_CUSTOMER_PORTAL = "false";
+      expect((await call("customerB", "GET", customer())).statusCode).toBe(404);
+      process.env.ORBIT_CUSTOMER_PORTAL = "true";
+      await f.run(async (tx) => {
+        await tx.projectModule.updateMany({
+          where: { moduleId: "finance" },
+          data: { enabled: false },
+        });
+      });
+      expect((await call("customerB", "GET", customer())).statusCode).toBe(404);
+      await f.run(async (tx) => {
+        await tx.projectModule.updateMany({
+          where: { moduleId: "finance" },
+          data: { enabled: true },
+        });
+      });
+      await f.run(
+        async (tx) => {
+          expect(await tx.financeShipment.count()).toBe(0);
+          expect(await tx.customerPortalGrant.count()).toBe(0);
+          await expect(
+            tx.customerPortalGrant.create({
+              data: {
+                ...sales.ids(f.scope("owner", f.otherProjectId)),
+                memberId: members.customerB!,
+                shipmentId: packageId,
+                createdBy: f.people.owner!.id,
+              },
+            }),
+          ).rejects.toThrow();
+        },
+        "owner",
+        f.otherProjectId,
+      );
+      expect(await db.financeShipment.count()).toBe(0);
+    });
+  },
+);

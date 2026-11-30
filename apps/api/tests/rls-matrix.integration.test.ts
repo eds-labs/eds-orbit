@@ -22,9 +22,9 @@ const enabled = Boolean(
  * may reach it. A new table fails this test until it is classified here,
  * has FORCE RLS where required and the grants in scripts/db-deploy.ts.
  */
-// Populated isolation and restricted-grant fixtures live in sales-operations.integration.test.ts.
+// Populated isolation and restricted-grant fixtures live in sales-operations and customer-shipping integration suites.
 // HR reader policies and immutable records need domain fixtures instead of generic CRUD seeds.
-const OPERATIONS_TABLES = ["FinancePaymentNotice","FinanceIssuerRelease", "FinanceSaleOffer", "FinanceStockItem", "FinanceSaleOrder", "FinanceSaleLine", "FinanceStockMovement", "FinanceDelivery", "FinanceIssuedInvoice", "FinanceContract", "FinanceContractRevision", "FinanceSubscription", "FinanceLicenseSeat", "FinanceSubscriptionPeriod", "WorkHrGrant", "WorkEmployee", "WorkAttendance", "WorkTimeCorrection", "WorkAbsence", "WorkEquipment", "WorkEquipmentEvent", "WorkInstructionRevision", "WorkQualityCheck", "WorkQualityMeasure"];
+const OPERATIONS_TABLES = ["FinanceShipment","FinanceTrackingEvent","FinanceReturnCase","CustomerPortalMember","CustomerPortalGrant","FinancePaymentNotice","FinanceIssuerRelease", "FinanceSaleOffer", "FinanceStockItem", "FinanceSaleOrder", "FinanceSaleLine", "FinanceStockMovement", "FinanceDelivery", "FinanceIssuedInvoice", "FinanceContract", "FinanceContractRevision", "FinanceSubscription", "FinanceLicenseSeat", "FinanceSubscriptionPeriod", "WorkHrGrant", "WorkEmployee", "WorkAttendance", "WorkTimeCorrection", "WorkAbsence", "WorkEquipment", "WorkEquipmentEvent", "WorkInstructionRevision", "WorkQualityCheck", "WorkQualityMeasure"];
 const PROJECT_TABLES = [
   "AgentRun",
   "AgentSpan",

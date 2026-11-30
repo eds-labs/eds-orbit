@@ -1,3 +1,4 @@
+import { customerShippingRoutes } from "./shipping/routes.ts";
 import { releasedDocumentReference } from "./document-revision.ts";
 import { contractReminders } from "./contract-reminders.ts";
 import { salesRoutes } from "./sales/routes.ts";
@@ -21,7 +22,7 @@ export const financeContributions: ModuleContributions = {
   teamSource: financeTeamSource,
   available: financeSwitchedOn,
   unavailableCode: "FINANCE_DISABLED",
-  routes: (context) => { financeRoutes(context); salesRoutes(context); },
+  routes: (context) => { financeRoutes(context); salesRoutes(context); customerShippingRoutes(context); },
   periodic: [financeFxSync, contractReminders],
   // Assistant reads plus the MCP reads and the owner-approved retry
   // (mcp-tools.ts), which need the explicit orbit:finance.* scopes.

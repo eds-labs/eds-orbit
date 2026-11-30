@@ -3316,6 +3316,7 @@ model CrmContact {
   name String
   email String
   @@unique([projectId, companyId, email])
+  @@unique([projectId, id])
 }
 
 model ClientDocument {
@@ -3340,6 +3341,7 @@ model ClientDocumentVersion {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   @@unique([projectId, documentId, number])
   @@unique([projectId, fileId])
+  @@unique([projectId, id])
 }
 
 model WorkMeetingSeries {
@@ -3847,4 +3849,110 @@ model FinancePaymentNotice {
  createdAt DateTime @default(now()) @db.Timestamptz(3)
  @@unique([projectId,id])
  @@unique([projectId,sourceKey])
+}
+
+
+model FinanceShipment {
+id String @id @db.Uuid
+workspaceId String @db.Uuid
+projectId String @db.Uuid
+createdAt DateTime @default(now()) @db.Timestamptz(3)
+deliveryId String @db.Uuid
+companyId String @db.Uuid
+originShipmentId String? @db.Uuid
+externalKey String
+requestHash String
+carrier String
+service String
+parcel Json
+lines Json
+bookingState String @default("pending")
+leaseToken String? @db.Uuid
+leaseUntil DateTime? @db.Timestamptz(3)
+labelFileId String? @db.Uuid
+providerReference String
+bookingId String?
+trackingNumber String?
+costMinor Int?
+currency String?
+status String @default("pending")
+lastEventAt DateTime? @db.Timestamptz(3)
+@@unique([projectId, id])
+@@unique([projectId, externalKey])
+@@unique([projectId, providerReference])
+@@unique([projectId, labelFileId])
+}
+
+model FinanceTrackingEvent {
+id String @id @db.Uuid
+workspaceId String @db.Uuid
+projectId String @db.Uuid
+createdAt DateTime @default(now()) @db.Timestamptz(3)
+shipmentId String @db.Uuid
+externalKey String
+state String
+occurredAt DateTime @db.Timestamptz(3)
+notified Boolean
+@@unique([projectId, id])
+@@unique([projectId, shipmentId, externalKey])
+}
+
+model FinanceReturnCase {
+id String @id @db.Uuid
+workspaceId String @db.Uuid
+projectId String @db.Uuid
+createdAt DateTime @default(now()) @db.Timestamptz(3)
+companyId String @db.Uuid
+originShipmentId String @db.Uuid
+shipmentId String @db.Uuid
+externalKey String
+requestHash String
+reason String
+customerMessage String
+state String @default("requested")
+receivedAt DateTime? @db.Timestamptz(3)
+createdBy String
+@@unique([projectId, id])
+@@unique([projectId, externalKey])
+@@unique([projectId, originShipmentId])
+@@unique([projectId, shipmentId])
+}
+
+model CustomerPortalMember {
+id String @id @db.Uuid
+workspaceId String @db.Uuid
+projectId String @db.Uuid
+createdAt DateTime @default(now()) @db.Timestamptz(3)
+companyId String @db.Uuid
+contactId String @db.Uuid
+email String
+tokenHash String
+expiresAt DateTime @db.Timestamptz(3)
+redeemedAt DateTime? @db.Timestamptz(3)
+userId String?
+revokedAt DateTime? @db.Timestamptz(3)
+createdBy String
+@@unique([projectId, id])
+@@unique([projectId, tokenHash])
+@@index([projectId, userId])
+}
+
+model CustomerPortalGrant {
+id String @id @db.Uuid
+workspaceId String @db.Uuid
+projectId String @db.Uuid
+createdAt DateTime @default(now()) @db.Timestamptz(3)
+memberId String @db.Uuid
+documentVersionId String? @db.Uuid
+offerId String? @db.Uuid
+shipmentId String? @db.Uuid
+returnCaseId String? @db.Uuid
+canDecide Boolean @default(false)
+revokedAt DateTime? @db.Timestamptz(3)
+createdBy String
+@@unique([projectId, id])
+@@unique([projectId, memberId, documentVersionId])
+@@unique([projectId, memberId, offerId])
+@@unique([projectId, memberId, shipmentId])
+@@unique([projectId, memberId, returnCaseId])
 }

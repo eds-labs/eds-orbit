@@ -9,6 +9,7 @@
   "zones": {
     "root:web": [
       "apps/web/src/app/(shell)/layout.tsx",
+      "apps/web/src/app/customer/[projectId]/page.tsx",
       "apps/web/src/modules/registry.ts"
     ],
     "root:api": [

@@ -420,3 +420,40 @@ export const fileCleanup: PeriodicTask = {
     for (const row of marked) await purge(scope, config, row);
   },
 };
+
+/**
+ * Persist a generated PDF and its encrypted bytes in the caller's transaction.
+ * Used when the file pointer and a reconciled booking must commit atomically.
+ * The pilot deliberately requires the database backend; S3 needs a durable
+ * object-finalization protocol before enabling a production carrier there.
+ */
+export async function storeGeneratedPdf(
+  tx: DbTx,
+  scope: Scope,
+  input: { moduleId: string; bytes: Uint8Array; name: string },
+) {
+  const config = requireFiles();
+  if (loadConfig().FILES_BACKEND !== "database")
+    throw new DomainError("ATOMIC_FILE_STORAGE_REQUIRED", 409);
+  if (!registeredRegistry().order.includes(input.moduleId))
+    throw new DomainError("MODULE_UNKNOWN", 409);
+  if (!input.bytes.byteLength || !starts(input.bytes, [0x25, 0x50, 0x44, 0x46, 0x2d]))
+    throw new DomainError("FILE_TYPE_NOT_ALLOWED", 415);
+  if (input.bytes.byteLength > config.maxBytes)
+    throw new DomainError("FILE_TOO_LARGE", 413);
+  if ((await projectBytes(tx, scope)) + input.bytes.byteLength > config.quotaBytes)
+    throw new DomainError("FILES_QUOTA_EXCEEDED", 413);
+  const id = randomUUID(), key = `projects/${scope.projectId}/${input.moduleId}/${id}`;
+  await tx.fileBlob.create({ data: {
+    key, workspaceId: scope.workspaceId, projectId: scope.projectId,
+    data: Buffer.from(encryptFile(input.bytes, id, config.keyHex)),
+  } });
+  const row = await tx.file.create({ data: {
+    id, workspaceId: scope.workspaceId, projectId: scope.projectId,
+    moduleId: input.moduleId, key, name: cleanFileName(input.name, "application/pdf"),
+    mime: "application/pdf", size: input.bytes.byteLength, sha256: sha256(input.bytes),
+    encryption: FILE_ENCRYPTION, createdBy: scope.userId,
+  } });
+  await audit(tx, scope, "file.stored", id, { moduleId: input.moduleId, mime: row.mime, size: row.size });
+  return fileView(row);
+}

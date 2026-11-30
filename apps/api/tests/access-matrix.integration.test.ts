@@ -32,6 +32,7 @@ Object.assign(process.env, {
   ORBIT_SUPPORT: "true",
   // Finance: routes exist; the test project never enables the module.
   ORBIT_FINANCE: "true",
+  ORBIT_CUSTOMER_PORTAL: "true",
   // Project management (ADR 0016): routes exist; the project never enables it.
   ORBIT_WORK: "true",
   // Issue center (ADR 0018): routes exist; the project never enables it.
@@ -102,6 +103,7 @@ type Role = (typeof ROLES)[number];
  * The Telegram webhook is public too, but answers 401 without its secret.
  */
 const PUBLIC_ROUTES = [
+  "POST /api/customer-portal/{projectId}/register",
   // OAuth authorization server metadata (RFC 8414), public by design.
   "GET /.well-known/oauth-authorization-server/api/auth",
   "GET /api/google-drive/callback",

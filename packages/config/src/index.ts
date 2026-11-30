@@ -216,6 +216,8 @@ const baseConfigSchema = z.object({
   // Finance module: off until its rollout is approved. Even when "true",
   // finance works only in projects whose owner enabled the module.
   ORBIT_FINANCE: z.enum(["false", "true"]).default("false"),
+  // External customer grants require a separate opt-in.
+  ORBIT_CUSTOMER_PORTAL: z.enum(["false", "true"]).default("false"),
   // Webmail module (ADR 0026): off until its rollout is approved. Even when
   // "true", it works only in projects whose owner enabled the module, and a
   // member sees only the mailboxes granted to them.
