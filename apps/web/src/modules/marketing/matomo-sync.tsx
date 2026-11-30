@@ -26,7 +26,11 @@ type View = {
     status: keyof typeof states;
     processedReports: number;
     totalReports: number;
+    importedReports: number;
+    skippedReports: number;
     failedReports: number;
+    finishedAt: string | null;
+    window: { startDate: string; endDate: string };
     error: string | null;
   } | null;
   coverage: {
@@ -133,28 +137,73 @@ export function MatomoSync({
           ))}
           <p>
             {de
-              ? "Letzte erfolgreiche Synchronisierung"
-              : "Last successful synchronization"}{" "}
+              ? "Letzte vollständig erfolgreiche Synchronisierung"
+              : "Last fully successful synchronization"}{" "}
             ·{" "}
             {current.lastSuccessfulSyncAt
               ? when(current.lastSuccessfulSyncAt, locale, project.timezone)
-              : "—"}
+              : de
+                ? "Noch kein vollständig erfolgreicher Lauf"
+                : "No fully successful run yet"}
           </p>
           {run && (
-            <div>
-              <p role="status">
-                {states[run.status][de ? 1 : 0]} · {run.processedReports} /{" "}
-                {run.totalReports}
+            <div className={styles.syncResult}>
+              <p role="status">{states[run.status][de ? 1 : 0]}</p>
+              <p className={styles.note}>
+                {de ? "Zeitraum dieses Laufs" : "This run’s date range"} ·{" "}
+                {run.window.startDate} – {run.window.endDate}
+              </p>
+              <p>
+                {de
+                  ? `${run.processedReports} von ${run.totalReports} Berichtsschritten verarbeitet`
+                  : `${run.processedReports} of ${run.totalReports} report steps processed`}
               </p>
               <progress
-                aria-label={de ? "Importfortschritt" : "Import progress"}
+                className={styles.syncProgress}
+                aria-label={
+                  de ? "Verarbeitungsfortschritt" : "Processing progress"
+                }
                 value={run.processedReports}
                 max={run.totalReports || 1}
               />
-              {run.error && (
-                <p>
-                  {de ? "Letzter Fehler" : "Last error"} · {run.error}
+              <dl className={styles.syncCounts}>
+                <div>
+                  <dt>
+                    {de ? "Erfolgreich importiert" : "Successfully imported"}
+                  </dt>
+                  <dd>{run.importedReports}</dd>
+                </div>
+                <div>
+                  <dt>{de ? "Bereits vorhanden" : "Already available"}</dt>
+                  <dd>{run.skippedReports}</dd>
+                </div>
+                <div>
+                  <dt>{de ? "Fehlgeschlagen" : "Failed"}</dt>
+                  <dd>{run.failedReports}</dd>
+                </div>
+              </dl>
+              {run.finishedAt && (
+                <p className={styles.note}>
+                  {de ? "Beendet" : "Finished"} ·{" "}
+                  {when(run.finishedAt, locale, project.timezone)}
                 </p>
+              )}
+              {(run.status === "partial" || run.status === "failed") && (
+                <p className={styles.note}>
+                  {de
+                    ? "Bereits importierte Werte bleiben verfügbar. Die Besuchstage oben zeigen nur die Abdeckung der Besuchsberichte."
+                    : "Imported values remain available. The visit days above only show coverage of visit reports."}
+                </p>
+              )}
+              {run.error && (
+                <details>
+                  <summary>
+                    {de
+                      ? "Technische Fehlerdetails"
+                      : "Technical error details"}
+                  </summary>
+                  <p className={styles.errorCode}>{run.error}</p>
+                </details>
               )}
             </div>
           )}

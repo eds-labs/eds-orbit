@@ -9,6 +9,24 @@ test("queues a historical Matomo import and displays dated coverage on mobile", 
   const requestPath = prefix + "/actions/request-matomo-sync";
   const statusPath = prefix + "/marketing/matomo-sync";
   let queued = false;
+  let completed = false;
+  const googleReport = "SearchEngineKeywordsPerformance.getKeywordsGoogleWeb";
+  const retainedMethods = [
+    "VisitsSummary.get",
+    "Actions.get",
+    "Actions.getEntryPageUrls",
+    "Referrers.getSearchEngines",
+    "Goals.get",
+  ];
+  const schedule = {
+    enabled: true,
+    organicSearch: true,
+    connectorId: "fixture-connector",
+    siteId: 2,
+    siteTimezone: "Europe/Berlin",
+    currency: "EUR",
+    methods: [...retainedMethods, googleReport],
+  };
   await page.setViewportSize({ width: 390, height: 820 });
   await page.addInitScript(() => localStorage.setItem("orbit.locale", "de"));
   await page.route("**/api/**", async (route) => {
@@ -51,6 +69,28 @@ test("queues a historical Matomo import and displays dated coverage on mobile", 
           features: {},
         },
       });
+    if (pathname === prefix + "/connectors")
+      return route.fulfill({
+        json: {
+          items: [
+            {
+              id: "fixture-connector",
+              data: {
+                provider: "matomo",
+                status: "read_verified",
+                siteId: "2",
+                baseUrl: "https://analytics.example.test",
+              },
+            },
+          ],
+        },
+      });
+    if (pathname === prefix + "/matomo_schedules")
+      return route.fulfill({
+        json: { items: [{ id: "fixture-schedule", data: schedule }] },
+      });
+    if (pathname === prefix + "/actions/configure-matomo-schedule")
+      return route.fulfill({ json: { id: "fixture-schedule" } });
     if (pathname === statusPath) {
       const days = Number(searchParams.get("days") ?? 28);
       const stream = {
@@ -60,16 +100,30 @@ test("queues a historical Matomo import and displays dated coverage on mobile", 
       return route.fulfill({
         json: {
           configured: true,
-          lastSuccessfulSyncAt: "2026-11-30T08:00:00Z",
+          lastSuccessfulSyncAt: completed ? "2026-11-30T18:00:00Z" : null,
           run: queued
             ? {
                 status: "queued",
                 processedReports: 0,
                 totalReports: 365,
+                importedReports: 0,
+                skippedReports: 0,
                 failedReports: 0,
+                finishedAt: null,
+                window: { startDate: "2025-11-30", endDate: "2026-11-29" },
                 error: null,
               }
-            : null,
+            : {
+                status: completed ? "succeeded" : "partial",
+                processedReports: completed ? 280 : 308,
+                totalReports: completed ? 280 : 308,
+                importedReports: completed ? 0 : 222,
+                skippedReports: completed ? 280 : 58,
+                failedReports: completed ? 0 : 28,
+                finishedAt: "2026-11-30T16:58:06Z",
+                window: { startDate: "2026-11-02", endDate: "2026-11-29" },
+                error: completed ? null : "MATOMO_REPORT_UNAVAILABLE",
+              },
           coverage: {
             siteId: 2,
             expectedDays: days,
@@ -118,6 +172,74 @@ test("queues a historical Matomo import and displays dated coverage on mobile", 
 
   await page.goto(`/p/${id}/marketing/analytics`);
   const panel = page.getByRole("region", { name: "Matomo-Synchronisierung" });
+  await expect(panel.getByRole("status")).toHaveText(
+    "Mit Lücken abgeschlossen",
+  );
+  await expect(
+    panel.getByText("308 von 308 Berichtsschritten verarbeitet"),
+  ).toBeVisible();
+  for (const [label, value] of [
+    ["Erfolgreich importiert", "222"],
+    ["Bereits vorhanden", "58"],
+    ["Fehlgeschlagen", "28"],
+  ]) {
+    await expect(
+      panel.locator("dl > div").filter({ hasText: label }).locator("dd"),
+    ).toHaveText(value);
+  }
+  await expect(
+    panel.getByText("Zeitraum dieses Laufs · 2026-11-02 – 2026-11-29"),
+  ).toBeVisible();
+  await expect(
+    panel.getByText(/Noch kein vollständig erfolgreicher Lauf/),
+  ).toBeVisible();
+  await panel.getByText("Technische Fehlerdetails").focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    panel.getByText("MATOMO_REPORT_UNAVAILABLE", { exact: true }),
+  ).toBeVisible();
+  for (const width of [320, 390, 761, 1440]) {
+    await page.setViewportSize({ width, height: 820 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width + 1);
+  }
+  await page.setViewportSize({ width: 390, height: 820 });
+  await page.getByRole("button", { name: "Automatischer Abruf" }).click();
+  const scheduleDialog = page.getByRole("dialog", {
+    name: "Matomo automatisch abrufen",
+  });
+  await expect(
+    scheduleDialog.getByRole("checkbox", { name: /Google/ }),
+  ).toHaveCount(0);
+  await expect(
+    scheduleDialog.getByRole("checkbox", {
+      name: "Einstiegsseiten",
+      exact: true,
+    }),
+  ).toBeChecked();
+  await expect(
+    scheduleDialog.getByRole("checkbox", {
+      name: "Suchmaschinen",
+      exact: true,
+    }),
+  ).toBeChecked();
+  const configured = page.waitForRequest(
+    (request) =>
+      new URL(request.url()).pathname ===
+      prefix + "/actions/configure-matomo-schedule",
+  );
+  await scheduleDialog
+    .getByRole("button", { name: "Speichern", exact: true })
+    .click();
+  const saved = (await configured).postDataJSON();
+  expect(saved).toEqual({
+    ...schedule,
+    methods: expect.arrayContaining(retainedMethods),
+  });
+  expect(saved.methods).toHaveLength(retainedMethods.length);
+  expect(saved.methods).not.toContain(googleReport);
+  await expect(scheduleDialog).not.toBeVisible();
   await expect(
     panel.getByText("Organische Suchbesuche · 2 von 28 Tagen importiert"),
   ).toBeVisible();
@@ -140,9 +262,7 @@ test("queues a historical Matomo import and displays dated coverage on mobile", 
     mode: "historical",
     days: 365,
   });
-  await expect(panel.getByRole("status")).toHaveText(
-    "In Warteschlange · 0 / 365",
-  );
+  await expect(panel.getByRole("status")).toHaveText("In Warteschlange");
   await expect(
     panel.getByRole("button", { name: "Synchronisierung starten" }),
   ).toBeDisabled();
@@ -152,4 +272,21 @@ test("queues a historical Matomo import and displays dated coverage on mobile", 
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width + 1);
   }
+  queued = false;
+  completed = true;
+  await page.reload();
+  await expect(panel.getByRole("status")).toHaveText("Abgeschlossen");
+  await expect(
+    panel.getByText("280 von 280 Berichtsschritten verarbeitet"),
+  ).toBeVisible();
+  await expect(
+    panel
+      .locator("dl > div")
+      .filter({ hasText: "Fehlgeschlagen" })
+      .locator("dd"),
+  ).toHaveText("0");
+  await expect(panel.getByText("Technische Fehlerdetails")).toHaveCount(0);
+  await expect(
+    panel.getByText(/Noch kein vollständig erfolgreicher Lauf/),
+  ).toHaveCount(0);
 });

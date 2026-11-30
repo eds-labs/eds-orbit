@@ -109,3 +109,36 @@
     background: CanvasText;
   }
 }
+
+.syncResult {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.syncProgress {
+  width: 100%;
+  accent-color: var(--primary);
+}
+
+.syncCounts {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.syncCounts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.syncCounts dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.errorCode {
+  overflow-wrap: anywhere;
+}

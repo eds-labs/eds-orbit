@@ -10,6 +10,7 @@ import {
   googleSearchReport,
   matomoReportLabel,
   matomoReports,
+  scheduledMatomoReports,
 } from "./matomo-reports";
 
 export function MatomoImport() {
@@ -216,8 +217,8 @@ export function MatomoSchedule() {
           title={de ? "Matomo automatisch abrufen" : "Scheduled Matomo import"}
           description={
             de
-              ? "Orbit liest zweimal täglich die Website-Berichte für gestern und heute. Für die Google-Websuche werden wegen der verzögerten Daten die letzten sieben abgeschlossenen Tage erneut gelesen."
-              : "Orbit reads yesterday’s and today’s website reports twice a day. For Google Web Search, it rechecks the last seven closed days to account for delayed data."
+              ? "Orbit synchronisiert zweimal täglich die Matomo-Website-Berichte. Google-Suchimpressionen und Suchklicks werden separat über die Search Console im SEO-Modul abgerufen."
+              : "Orbit synchronizes Matomo website reports twice a day. Google search impressions and clicks are fetched separately through Search Console in the SEO module."
           }
           onClose={() => setOpen(false)}
         >
@@ -286,15 +287,9 @@ export function MatomoSchedule() {
                   max: 3,
                   value: String(current?.currency ?? "EUR"),
                 },
-                ...matomoReports.map((method) => ({
+                ...scheduledMatomoReports.map((method) => ({
                   name: method,
                   label: matomoReportLabel(method, de),
-                  hint:
-                    method === googleSearchReport
-                      ? de
-                        ? "Erfordert die in Matomo verbundene Google Search Console."
-                        : "Requires Google Search Console connected in Matomo."
-                      : undefined,
                   type: "checkbox" as const,
                   value: methods.includes(method),
                 })),
@@ -312,7 +307,9 @@ export function MatomoSchedule() {
                       siteId: num(v, "siteId"),
                       siteTimezone: str(v, "siteTimezone"),
                       currency: str(v, "currency").toUpperCase(),
-                      methods: matomoReports.filter((m) => v[m] === true),
+                      methods: scheduledMatomoReports.filter(
+                        (m) => v[m] === true,
+                      ),
                     }),
                   )
                   .then((r) => {
