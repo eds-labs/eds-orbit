@@ -24,6 +24,7 @@ import { requestPublication } from "./publishing/approval.ts";
 import { preflight } from "./publishing/preflight.ts";
 import { pendingRequestFor } from "./publishing/requests.ts";
 import { listSites } from "./sites/sites.ts";
+import { seoSchema } from "./types/seo.ts";
 
 // The content module's assistant and MCP tools (ADR 0029 §6, CH1.16). Every
 // tool needs the module on, the member's permission and, over MCP, the
@@ -218,6 +219,21 @@ const createInput = z
   })
   .strict();
 
+// Models write plain text and typed SEO. MCP clients retain orbit-doc and
+// custom fields; the strict model API rejects those open-ended JSON schemas.
+const draftSeoInput = z.object({ seo: seoSchema.optional() }).strict();
+const draftResponsesParameters = (input: z.ZodObject) =>
+  modelParameters(
+    input.omit({ body: true, fields: true }).extend(draftSeoInput.shape),
+  );
+
+function normalizeAgentDraftSeo(ctx: ToolContext, raw: unknown) {
+  if (ctx.principal && raw && typeof raw === "object" && "seo" in raw && raw.seo != null) {
+    return { ...raw, ...serviceArgs(draftSeoInput, { seo: raw.seo }) };
+  }
+  return raw;
+}
+
 const clientOf = (ctx: ToolContext) => ctx.principal ? `agent:${ctx.principal.agentId}:${ctx.principal.workOrderId}` : (ctx.channel?.kind === "mcp" ? ctx.channel.clientId : "assistant");
 
 export const cmsDraftCreateTool = defineTool({
@@ -227,6 +243,7 @@ export const cmsDraftCreateTool = defineTool({
   description:
     "Create a content entry (article) as a draft in one language, optionally assigned to sites. Give the body as orbit-doc JSON (body) or plain text (text). Nothing is published; use cms_publish_propose. Use translationOf to link another language of an existing article. Configured agents pass the public factIds used for product claims. Retry with the same idempotencyKey returns the same entry.",
   parameters: modelParameters(createInput),
+  responsesParameters: draftResponsesParameters(createInput),
   risk: "W0_internal",
   agentMinMode: "draft",
   permission: CMS_COMPOSE,
@@ -237,7 +254,10 @@ export const cmsDraftCreateTool = defineTool({
   exposure: { assistant: false, mcp: true, agent: true },
   outputSchema: draftOutput,
   async execute(ctx, raw) {
-    const args = serviceArgs(createInput, raw) as z.infer<typeof createInput>;
+    const args = serviceArgs(
+      createInput,
+      normalizeAgentDraftSeo(ctx, raw),
+    ) as z.infer<typeof createInput>;
     await guard(ctx.scope, CMS_COMPOSE);
     const { idempotencyKey, translationOf, factIds, ...rest } = args;
     const argsHash = hash({ ...rest, ...(translationOf ? { translationOf } : {}), ...(factIds ? { factIds } : {}) });
@@ -311,6 +331,7 @@ export const cmsDraftUpdateTool = defineTool({
   description:
     "Change an entry's draft with the draft version read (cms_entry_get); only given fields change. The live article stays as it is until a publication is approved.",
   parameters: modelParameters(updateInput),
+  responsesParameters: draftResponsesParameters(updateInput),
   risk: "W0_internal",
   agentMinMode: "draft",
   permission: CMS_COMPOSE,
@@ -321,7 +342,10 @@ export const cmsDraftUpdateTool = defineTool({
   exposure: { assistant: false, mcp: true, agent: true },
   outputSchema: draftOutput,
   async execute(ctx, raw) {
-    const args = serviceArgs(updateInput, raw) as z.infer<typeof updateInput>;
+    const args = serviceArgs(
+      updateInput,
+      normalizeAgentDraftSeo(ctx, raw),
+    ) as z.infer<typeof updateInput>;
     await guard(ctx.scope, CMS_COMPOSE);
     const { entryId, version, text, body, factIds, ...rest } = args;
     const doc = bodyOf({ body, text });

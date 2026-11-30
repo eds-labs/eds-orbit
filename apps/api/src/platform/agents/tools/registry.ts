@@ -90,6 +90,8 @@ export type OrbitTool = {
   namespace: ToolNamespace;
   description: string;
   parameters: z.ZodObject;
+  /** A strict projection for models when the native input accepts unstructured JSON. */
+  responsesParameters?: z.ZodObject;
   risk: ToolRisk;
   // Who may be offered and run the tool (WP1.5 permission catalogue).
   permission: PermissionDef;
@@ -181,7 +183,7 @@ export function responsesTool(tool: OrbitTool) {
   const generated = zodResponsesFunction({
     name: tool.name,
     description: tool.description,
-    parameters: tool.parameters,
+    parameters: tool.responsesParameters ?? tool.parameters,
   });
   const { $schema: _schema, ...parameters } = generated.parameters as Record<
     string,

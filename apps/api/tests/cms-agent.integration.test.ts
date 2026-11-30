@@ -36,7 +36,13 @@ import {
 } from "../src/platform/agents/principal.ts";
 import { agentWorkJob } from "../src/platform/agents/work-orders/execute.ts";
 import { startManualWorkOrder } from "../src/platform/agents/work-orders/service.ts";
-import { textInlines, textToDoc } from "../src/modules/cms/tools.ts";
+import {
+  cmsDraftCreateTool,
+  cmsDraftUpdateTool,
+  textInlines,
+  textToDoc,
+} from "../src/modules/cms/tools.ts";
+import { responsesTool } from "../src/platform/agents/tools/registry.ts";
 import { createRevision } from "../src/modules/cms/entries/revisions.ts";
 import { editorialEvidenceCurrent } from "../src/modules/cms/editorial-context.ts";
 import { data, update } from "../src/shared.ts";
@@ -152,6 +158,36 @@ describe("Blog & SEO agent contracts", () => {
       );
     }
   });
+  it.each([cmsDraftCreateTool, cmsDraftUpdateTool])(
+    "sends a typed strict drafting schema for $name while MCP retains rich input",
+    (tool) => {
+      const definition = responsesTool(tool);
+      expect(definition).toMatchObject({
+        strict: true,
+        parameters: {
+          properties: {
+            text: { type: ["string", "null"] },
+            seo: {
+              anyOf: [
+                {
+                  type: "object",
+                  additionalProperties: false,
+                  properties: {
+                    seoTitle: { type: ["string", "null"] },
+                  },
+                },
+                { type: "null" },
+              ],
+            },
+          },
+        },
+      });
+      expect(definition.parameters).not.toHaveProperty("properties.body");
+      expect(definition.parameters).not.toHaveProperty("properties.fields");
+      expect(tool.parameters.shape).toHaveProperty("body");
+      expect(tool.parameters.shape).toHaveProperty("fields");
+    },
+  );
   it("turns safe inline links into document links without making HTML executable", () => {
     expect(
       textInlines("Read [guide](https://example.invalid/guide/) now"),
@@ -666,7 +702,14 @@ describe.skipIf(!enabled)("Blog & SEO agent across projects (SQL)", () => {
     );
     mock.replies.push(
       functionCall("cms_editorial_context", {}),
-      functionCall("cms_draft_create", draft(siteId, "Worker-created article")),
+      functionCall("cms_draft_create", {
+        ...draft(siteId, "Worker-created article"),
+        seo: {
+          seoTitle: "Workshop maintenance",
+          metaDescription: null,
+          robots: null,
+        },
+      }),
       done,
     );
     await agentWorkJob.handler({
