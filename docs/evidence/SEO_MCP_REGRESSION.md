@@ -1,5 +1,10 @@
 # SEO MCP regression report
 
+Risk level is high because the changes touch tenant-scoped provider authorization,
+stored evidence and background jobs. Implementation and automated checks ran
+locally with isolated fixtures. The FamilyPlan diagnosis used read-only production
+access.
+
 ## 1. Observed causes
 
 - An authenticated, read-only FamilyPlan MCP overview on 2026-11-30 reproduced
@@ -11,7 +16,10 @@
   cannot establish the organic segment.
 - Persisted SEO intentionally withheld full-period totals if any days were
   unknown. There was no separate field for measured partial totals. Live reports
-  had no lookup for the independently stored successful import time.
+  had no lookup for the independently stored successful import time. The
+  read-only FamilyPlan sync tool reported a successful local run on 2026-11-29
+  at 17:50 UTC, while the live performance response still returned a null
+  local sync timestamp.
 - The recommendation and audit read tools already read storage. Their public
   descriptions still reflected the earlier unavailable implementation. An
   empty list with null analysis time means no successful run for the binding.
@@ -97,19 +105,43 @@ enqueues no jobs. Owner approval gates the seven proposals.
 
 ## 6. Regression tests
 
-See the final verification summary below. Integration tests use isolated
-PostgreSQL and Redis plus provider and crawler fixtures. The recommendation
+Integration tests use isolated PostgreSQL and Redis plus provider and crawler
+fixtures. The recommendation
 and audit tests run a proposal through owner approval, job execution and reading
 the persisted result. Audit network behavior is tested separately with bounded
 fixtures. The historical import, rolling refresh, comparison coverage, weekly
 and monthly report scheduling, read/write contracts and unavailable provider
 states have regression coverage.
 
+- The final application and test code at `e9366307` passed 184 focused tests in
+  18 files. It includes the unchanged Matomo scheduler regression and all scoped
+  SEO and Matomo coverage. The isolated database applied the production migrations
+  and confirmed real-role isolation and FORCE RLS.
+- The repository-wide regression exercised 731 files across four isolated shards.
+  It reported 8,382 passed, one failed and seven skipped. The failure revealed an
+  early exit in the Matomo schedule on missing local credential configuration.
+  The schedule now preserves per-import failure counting for that case. The
+  unchanged failing fixture passed in the final 184-test rerun. The full matrix
+  was not repeated after this focused fix.
+- A fresh checkout of `origin/main` at `0a8a04a5` passed all 134 tests across
+  eight historical failure suites. The seven skips in the broad run were the
+  opt-in external n8n acceptance scenarios.
+- Chromium passed all 11 existing SEO scenarios using fixture data, including
+  navigation, mobile layout, approvals and linked CMS content.
+- Lint, TypeScript, production build, OpenAPI regeneration, source and import
+  guards, Compose schema guards, framework validation and the secret pattern
+  scan passed. OpenAPI
+  regeneration left the checked-in artifacts unchanged.
+- The production dependency audit reported six low and twelve moderate
+  advisories, with no high or critical findings. Dependency declarations and
+  the lockfile are identical to the base.
+
 ## 7. Remaining constraints
 
 - Unique visitor counts remain nullable for multi-day Matomo reads. Daily uniques
   cannot establish a deduplicated range count. Site timezone, consent and
-  attribution can differ from Search Console's Pacific reporting calendar and Google clicks.
+  attribution can differ from Search Console's Pacific reporting calendar and
+  Google clicks.
   [Matomo custom date range FAQ](https://matomo.org/faq/faq_113/).
 - The importer requires the requested Matomo reports and segment to be accessible.
   Older periods outside the scheduled 28-day window need a separately authorized

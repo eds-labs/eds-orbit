@@ -1,6 +1,6 @@
 # SEO MCP regression plan
 
-The work is isolated from the primary checkout and production delivery. Extend the existing report, analytics contribution, approval and worker paths. Preserve the current authorization and output bounds. Review the named production project through read-only checks and use synthetic provider data for automated verification.
+The source changes are high risk because they touch authorization, tenant-scoped data and job execution. The work is isolated from the primary checkout and production delivery. Extend the existing report, analytics contribution, approval and worker paths. Preserve the current authorization and output bounds. Review the named production project through read-only checks and use synthetic provider data for automated verification.
 
 1. Separate complete stored totals from sums of observed days. Preserve unknown dates and comparisons. Take the last successful local sync from the exact current authorized binding and keep it distinct from provider fetch time and coverage.
 2. Verify the exact Matomo connector, mapped site and segment through the existing analytics import path. Add explicit availability and coverage diagnostics. Retain non-additive unique-visitor semantics.

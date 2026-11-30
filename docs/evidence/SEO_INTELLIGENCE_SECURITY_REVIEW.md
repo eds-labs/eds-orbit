@@ -47,3 +47,23 @@ Production egress verification, workload review, schema approval and external
 ChatGPT acceptance are rollout gates. The local dependency audit reported
 six low and twelve moderate findings and no high or critical result at the
 requested threshold. The secret scan was the repository's pattern-based check.
+
+## 2026-11-30 regression review
+
+The review covered the mounted MCP gateway, exact provider and Matomo
+bindings, saved evidence, the approval-to-worker path and the bounded crawler.
+A persisted fallback retains the final fingerprint check when live data
+was attempted. Stored reads compare the exact binding revision before delivery.
+The last Matomo access check also redacts receipts and schedule diagnostics in
+unavailable results if their authorization changes during composition.
+Recommendation rows and saved keyword snapshots commit with the successful
+run after the final access check. Resumed imports use the current retention
+cutoff at each write.
+
+Focused tests cover revoked Marketing access, replaced provider binding
+revisions, permission loss before job execution, known-rejected OAuth,
+cross-project gateway access, denied proposal grants and remaining within
+owner-approved crawl scope. The inspection and audit fixtures exercise
+limited redirects, static parsers and bounded failure reporting. Provider
+errors remain fixed codes and imported receipts contain no credentials or
+individual search queries. See the [regression report](SEO_MCP_REGRESSION.md).
