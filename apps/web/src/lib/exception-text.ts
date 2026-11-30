@@ -13,6 +13,7 @@ export type ExceptionText = {
   title: string;
   cause: string;
   action: string;
+  linkLabel?: string;
   /** The project page that resolves it, such as the operations page (project-relative, AppLink). */
   href?: string;
   /** The project settings section that resolves it, such as the AI settings. */
@@ -235,18 +236,50 @@ const entries: Record<string, Entry> = {
     },
     place: CONNECTIONS_PLACE,
   },
+  SEO_PROVIDER_RATE_LIMITED: {
+    en: {
+      title: "SEO request limit reached",
+      cause: "An SEO job reached the Search Console request limit.",
+      action: "Check the affected job under Operations.",
+      linkLabel: "Open Operations",
+    },
+    de: {
+      title: "SEO-Anfragelimit erreicht",
+      cause: "Ein SEO-Lauf hat das Anfragelimit für die Search Console erreicht.",
+      action: "Prüfe den betroffenen Lauf unter Betrieb.",
+      linkLabel: "Betrieb öffnen",
+    },
+    href: OPERATIONS_HREF,
+  },
+  SEO_GOOGLE_REQUEST_FAILED: {
+    en: {
+      title: "Search Console request failed",
+      cause: "An SEO job could not retrieve a result from Google Search Console.",
+      action: "Check under Operations whether the affected job completed on a later attempt.",
+      linkLabel: "Open Operations",
+    },
+    de: {
+      title: "Search-Console-Abfrage fehlgeschlagen",
+      cause: "Bei einem SEO-Lauf konnte Orbit Daten aus der Google Search Console nicht abrufen.",
+      action: "Prüfe unter Betrieb, ob der betroffene Lauf bei einem späteren Versuch erfolgreich war.",
+      linkLabel: "Betrieb öffnen",
+    },
+    href: OPERATIONS_HREF,
+  },
   MATOMO_SCHEDULED_IMPORT_FAILED: {
     en: {
       title: "Matomo import failed",
-      cause: "The scheduled import of Matomo statistics failed.",
-      action: "Check the Matomo connection; the next import runs on schedule.",
+      cause: "The scheduled Matomo import could not complete all reports. Orbit retains any previously imported data.",
+      action: "Check the import status and which days are covered in Marketing Analytics.",
+      linkLabel: "Open Matomo sync",
     },
     de: {
       title: "Matomo-Import fehlgeschlagen",
-      cause: "Der geplante Import der Matomo-Statistiken ist fehlgeschlagen.",
-      action: "Matomo-Verbindung prüfen; der nächste Import läuft planmäßig.",
+      cause: "Beim geplanten Matomo-Import konnten nicht alle Berichte abgerufen werden. Orbit behält bereits importierte Daten.",
+      action: "Prüfe den Importstatus und die verfügbaren Tage in den Marketing-Analysen.",
+      linkLabel: "Matomo-Synchronisierung öffnen",
     },
-    place: CONNECTIONS_PLACE,
+    href: "/marketing/analytics#matomo-sync",
   },
   ASSIGNMENT_BUDGET_EXHAUSTED: {
     en: {

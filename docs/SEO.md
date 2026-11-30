@@ -55,6 +55,9 @@ saved analysis remain associated with the earlier revision until expiry.
   are queried using finalized GSC data. Snapshots are bounded to top pages,
   optional top queries, submitted sitemaps and up to three inspected page URLs
   per sync. The run shows its checkpoint, retry state and cancellation.
+  Background retries wait at least one full Orbit quota window. While a retry
+  is pending, its error stays in the run status. Terminal failures also appear
+  in Marketing approvals and link to the project’s Operations view.
 - **Coverage.** `queriedAt` is report time, `fetchedAt` is the upstream fetch time
   of the returned data, and `lastSyncedAt` identifies the latest successful local
   sync for the active binding. Search performance can show both its provider

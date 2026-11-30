@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, Loading, Modal } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { action, useMutation, useResource, when } from "@/lib/api";
@@ -46,7 +46,6 @@ export function MatomoSync({
   setDays(days: number): void;
   onFinished(): void;
 }) {
-  const id = useId();
   const { project, isOwner, revision, locale } = useWorkspace();
   const de = locale === "de";
   const [open, setOpen] = useState(false);
@@ -87,8 +86,8 @@ export function MatomoSync({
       ]
     : [];
   return (
-    <section className={`panel ${styles.panel}`} aria-labelledby={id}>
-      <h2 id={id}>
+    <section className={`panel ${styles.panel}`} aria-labelledby="matomo-sync">
+      <h2 id="matomo-sync">
         {de ? "Matomo-Synchronisierung" : "Matomo synchronization"}
       </h2>
       {view.loading && !current && <Loading />}

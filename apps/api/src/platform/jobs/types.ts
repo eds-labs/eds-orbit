@@ -30,8 +30,12 @@ export type JobDef = {
   runWhilePaused?: boolean;
   /** Lease of a claimed job in ms (default 120 s). */
   leaseMs?: number;
+  /** Base delay for exponential retries in ms (default 2 s). */
+  retryDelayMs?: number;
   /** Optional fractional jitter for exponential retries. */
   retryJitter?: number;
+  /** Create inbox exceptions while a retry is still pending (default true). */
+  reportRetryExceptions?: boolean;
   /** Called when a claimed job's lease expired, before it is retried or stopped. */
   onLeaseExpired?(
     tx: DbTx,

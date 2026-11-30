@@ -14,6 +14,7 @@ import type { SeoQueryPageMetric } from "./recommendation-rules.ts";
 import type { SeoSettings } from "./intelligence-contract.ts";
 import {
   SEO_INTELLIGENCE,
+  SEO_PROVIDER_QUOTA_WINDOW_SECONDS,
   takeSeoProviderQuota,
 } from "./intelligence-queue.ts";
 import {
@@ -117,7 +118,10 @@ export const seoJob: JobDef = {
   queueClass: SEO_INTELLIGENCE,
   concurrency: 2,
   leaseMs: 6 * 60_000,
+  // Even the shortest jittered retry must outlast the quota window.
+  retryDelayMs: 2 * SEO_PROVIDER_QUOTA_WINDOW_SECONDS * 1000,
   retryJitter: 0.4,
+  reportRetryExceptions: false,
   onBlockedByPause: (tx, job, scope) =>
     blockSeoJob(tx, scope, job.resourceId, "PROJECT_PAUSED"),
   onBlockedByModule: (tx, job, scope) =>

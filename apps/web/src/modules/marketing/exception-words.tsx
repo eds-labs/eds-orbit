@@ -3,6 +3,7 @@ import { AppLink } from "@/platform/ui/app-link";
 import { useWorkspace } from "@/components/workspace-context";
 import { exceptionText, hasExceptionText } from "@/lib/exception-text";
 import { useShell } from "@/platform/shell/shell-context";
+import { projectAwareHref } from "@/platform/shell/routes";
 
 /**
  * A code in words (plan 2026-11-10, WP2 D): what happened, why and what to
@@ -22,7 +23,7 @@ export function ExceptionWords({
   storedTitle?: string;
   storedMessage?: string;
 }) {
-  const { locale } = useWorkspace();
+  const { locale, project } = useWorkspace();
   const shell = useShell();
   const de = locale === "de";
   const text = exceptionText(locale, code);
@@ -30,7 +31,7 @@ export function ExceptionWords({
   // A settings section is named in the center; a page stays project-relative.
   const link = text.place
     ? `${shell.projectCenterHref(text.place.area, ...(text.place.rest ?? []))}${text.place.hash ?? ""}`
-    : text.href;
+    : text.href && projectAwareHref(shell.table, project.id, text.href, shell.centerLink);
   const title = known ? text.title : storedTitle || text.title;
   const stored = known ? "" : storedMessage;
   const cause = stored || text.cause;
@@ -43,7 +44,7 @@ export function ExceptionWords({
           {text.action}{" "}
           {link && (
             <AppLink href={link}>
-              {de ? "Einstellung öffnen" : "Open the setting"}
+              {text.linkLabel ?? (de ? "Einstellung öffnen" : "Open the setting")}
             </AppLink>
           )}
         </p>

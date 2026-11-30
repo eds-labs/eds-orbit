@@ -22,6 +22,9 @@ Repeated requests for the same active window reuse that run. Per-host rate limit
 queue retries and version checks apply. Read-only status includes retry state,
 counts and a safe error code. A successful provider call can still lack a usable
 visit measurement. Coverage always distinguishes this from an explicit zero.
+An unavailable optional Google keyword report can leave the run partial while
+visits and other reports remain available. The earlier scheduled-import notice
+in Marketing approvals links to synchronization status and day coverage.
 
 The existing Marketing trend supports the selected historical window. SEO reads
 the same organic measurements for the linked site. SEO's Search Console report

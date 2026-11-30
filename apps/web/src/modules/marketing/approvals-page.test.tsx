@@ -39,7 +39,7 @@ import {
   type ShellContextValue,
 } from "@/platform/shell/shell-context";
 import { shellLinks } from "@/platform/shell/shell-links";
-import { projectHref, routeTable } from "@/platform/shell/routes";
+import { projectHref, rewriteLegacyHref, routeTable } from "@/platform/shell/routes";
 import { ApprovalInbox, DraftDecisionSection } from "./work";
 
 const table = routeTable(webRegistry);
@@ -91,7 +91,7 @@ function render(
           isOwner: access === "owner",
           revision: 0,
           refresh: () => {},
-          href: (p) => p,
+          href: (p) => rewriteLegacyHref(table, project.id, p),
         }}
       >
         {node}
@@ -443,6 +443,33 @@ describe("open exceptions in words (WP2 D)", () => {
       details,
     );
     expect(html).not.toContain("<p>—</p>");
+  });
+
+  it("explains the provider notices and renders the last-seen timestamp separately", () => {
+    seed();
+    search.value = "";
+    const notices = [
+      ["SEO_PROVIDER_RATE_LIMITED", "SEO-Anfragelimit erreicht", "/operations"],
+      ["SEO_GOOGLE_REQUEST_FAILED", "Search-Console-Abfrage fehlgeschlagen", "/operations"],
+      ["MATOMO_SCHEDULED_IMPORT_FAILED", "Matomo-Import fehlgeschlagen", "/marketing/analytics#matomo-sync"],
+    ];
+    answers["/exceptions?"] = {
+      items: notices.map(([code]) =>
+        row("exceptions", code!, {
+          code,
+          status: "open",
+          count: 2,
+          lastSeenAt: "2026-11-30T08:00:00.000Z",
+        }),
+      ),
+    };
+    const html = render(<ApprovalInbox />);
+    for (const [code, title, path] of notices) {
+      expect(html).toContain(`<strong>${title}</strong>`);
+      expect(html).toContain(`href="/p/p1${path}"`);
+      expect(html).toContain(`<summary>Technische Details</summary><code>${code}</code></details><p class="approval-exception-meta"><small>Zuletzt `);
+    }
+    expect(html).toContain("Orbit behält bereits importierte Daten.");
   });
 
   it("speaks German for a known code even when the server stored English", () => {

@@ -9,7 +9,9 @@ import {
 import { enabledModules } from "../../api/src/platform/modules/enforcement.ts";
 import {
   jobErrorCode,
+  jobRetryBackoff,
   retryableJobError,
+  shouldReportJobException,
 } from "../../api/src/platform/jobs/retry.ts";
 import { closeRealtime } from "../../api/src/platform/realtime/fanout.ts";
 import Redis from "ioredis";
@@ -70,17 +72,13 @@ await connection.connect();
 const jobDefs = registeredJobs();
 const classes = [...jobDefs.keys()];
 const queues = new Map(
-  classes.map((c) => [
+  [...jobDefs].map(([c, def]) => [
     c,
     new Queue(config.QUEUE_NAMESPACE + "-" + c, {
       connection,
       defaultJobOptions: {
         attempts: 3,
-        backoff: {
-          type: "exponential",
-          delay: 2000,
-          jitter: jobDefs.get(c)?.retryJitter,
-        },
+        backoff: jobRetryBackoff(def),
         removeOnComplete: 100,
         removeOnFail: 300,
       },
@@ -214,7 +212,8 @@ const workers = classes.map(
               leaseUntil: null,
               error: code.slice(0, 160),
             });
-            await exception(tx, scope, code.slice(0, 100), jobId);
+            if (shouldReportJobException(def, retryable))
+              await exception(tx, scope, code.slice(0, 100), jobId);
           });
           if (!retryable) throw new UnrecoverableError("ORBIT_JOB_BLOCKED");
           throw new Error("ORBIT_JOB_FAILED");

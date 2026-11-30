@@ -22,6 +22,7 @@ import {
 } from "./intelligence-store.ts";
 
 export const SEO_INTELLIGENCE = "seo_intelligence";
+export const SEO_PROVIDER_QUOTA_WINDOW_SECONDS = 60;
 const active = ["queued", "running", "retry_scheduled"];
 type RunInput = ReturnType<typeof seoRunInput.parse>;
 type ReportCadence = "manual" | "weekly" | "monthly";
@@ -300,7 +301,7 @@ for i=1,#KEYS do
   if tonumber(redis.call('GET',KEYS[i]) or '0') + tonumber(ARGV[3]) > tonumber(ARGV[i]) then return 0 end
 end
 for i=1,#KEYS do
-  if redis.call('INCRBY',KEYS[i],ARGV[3]) == tonumber(ARGV[3]) then redis.call('EXPIRE',KEYS[i],60) end
+  if redis.call('INCRBY',KEYS[i],ARGV[3]) == tonumber(ARGV[3]) then redis.call('EXPIRE',KEYS[i],${SEO_PROVIDER_QUOTA_WINDOW_SECONDS}) end
 end
 return 1`;
 type SeoQuotaClient = Redis & {

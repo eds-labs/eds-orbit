@@ -110,12 +110,27 @@ describe("exception places", () => {
     for (const code of [
       "POSTIZ_QUEUE_CHECK_FAILED",
       "TELEGRAM_DELIVERY_FAILED",
-      "MATOMO_SCHEDULED_IMPORT_FAILED",
     ]) {
       const place = exceptionText("en", code).place;
       expect(place, code).toBeDefined();
       expect(named(place!), code).toBe(viaTable("?section=integrations"));
     }
+  });
+});
+
+describe("provider exception destinations", () => {
+  it("links SEO incidents to Operations and Matomo incidents to import status", () => {
+    for (const code of ["SEO_PROVIDER_RATE_LIMITED", "SEO_GOOGLE_REQUEST_FAILED"]) {
+      expect(exceptionText("en", code)).toMatchObject({
+        href: "/operations",
+        linkLabel: "Open Operations",
+      });
+      expect(exceptionText("de", code)).toMatchObject({ linkLabel: "Betrieb öffnen" });
+    }
+    expect(exceptionText("de", "MATOMO_SCHEDULED_IMPORT_FAILED")).toMatchObject({
+      href: "/marketing/analytics#matomo-sync",
+      linkLabel: "Matomo-Synchronisierung öffnen",
+    });
   });
 });
 

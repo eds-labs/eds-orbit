@@ -4606,6 +4606,9 @@ body:has(dialog[open]) {
   gap: 6px;
   margin: 0;
 }
+.approval-exception-meta {
+  margin: 4px 0 0;
+}
 .approval-diagnostics {
   font-size: 0.85rem;
   color: var(--muted-foreground);

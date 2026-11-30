@@ -2217,11 +2217,13 @@ export function ApprovalInbox() {
             {exceptionRows.map((e) => (
               <Alert key={e.id} kind="warning">
                 <ExceptionRowWords exception={e} />
-                <small>
-                  {de ? "Zuletzt" : "Last seen"}{" "}
-                  {when(e.data.lastSeenAt, locale, project.timezone)} ·{" "}
-                  {Number(e.data.count ?? 1)}×
-                </small>
+                <p className="approval-exception-meta">
+                  <small>
+                    {de ? "Zuletzt" : "Last seen"}{" "}
+                    {when(e.data.lastSeenAt, locale, project.timezone)} ·{" "}
+                    {Number(e.data.count ?? 1)}×
+                  </small>
+                </p>
                 {isOwner && (
                   <div className="form-actions">
                     <Button
