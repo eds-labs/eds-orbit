@@ -1,0 +1,240 @@
+import { test, expect, type Page } from "./fixtures";
+import { cmsAgentTemplates } from "../../api/src/modules/cms/agent-template";
+
+const template = cmsAgentTemplates[0]!;
+const sites = [
+  {
+    id: "10000000-0000-4000-8000-000000000001",
+    name: "Werkstatt für nachhaltige Werkzeugpflege",
+    baseUrl: "https://workshop.example.invalid",
+    locales: ["de", "en"],
+    defaultLocale: "de",
+    archived: false,
+  },
+  {
+    id: "20000000-0000-4000-8000-000000000002",
+    name: "Jardin indépendant",
+    baseUrl: "https://garden.example.invalid",
+    locales: ["fr", "es"],
+    defaultLocale: "fr",
+    archived: false,
+  },
+];
+async function fixture(page: Page, index = 0) {
+  const projectId = `editorial-project-${index}`;
+  const root = `/api/projects/${projectId}`;
+  const writes: { path: string; body: any }[] = [];
+  let saved: any;
+  await page.addInitScript(() => localStorage.setItem("orbit.locale", "de"));
+  await page.route("**/api/**", async (route) => {
+    const req = route.request(),
+      path = new URL(req.url()).pathname;
+    const reply = (json: unknown) => route.fulfill({ json });
+    if (path === "/api/setup") return reply({ configured: true });
+    if (path === "/api/me")
+      return reply({
+        user: {
+          id: "synthetic-user",
+          name: "Editorial QA",
+          email: "editorial@example.invalid",
+        },
+        projects: [
+          {
+            id: projectId,
+            workspaceId: "editorial-workspace",
+            name: sites[index]!.name,
+            language: "de",
+            timezone: "Europe/Berlin",
+            mode: "observe",
+            paused: false,
+            generation: 0,
+            role: "owner",
+          },
+        ],
+        workspaces: [
+          { id: "editorial-workspace", name: "Editorial QA", role: "owner" },
+        ],
+        connections: true,
+      });
+    if (path === `${root}/modules`)
+      return reply({
+        enabled: true,
+        modules: ["cms", "knowledge", "seo", "social", "marketing"].map(
+          (id) => ({ id, enabled: true, access: "owner" }),
+        ),
+        features: { cms: true },
+      });
+    if (path === "/api/management/capabilities")
+      return reply({
+        flags: {},
+        system: [],
+        account: [],
+        organizations: [],
+        projects: [],
+      });
+    if (path === `${root}/cms/sites`) return reply({ items: [sites[index]] });
+    if (path === `${root}/agents/templates`)
+      return reply({
+        items: [
+          {
+            key: template.key,
+            module: "cms",
+            title: template.title,
+            summary: template.summary,
+            defaults: template.defaults,
+            guard: template.guard,
+          },
+        ],
+      });
+    if (path === `${root}/agents/catalog`)
+      return reply({
+        modules: ["cms", "knowledge", "seo", "social", "marketing"].map(
+          (id) => ({ id, enabled: true, access: true }),
+        ),
+        events: [],
+        tools: [
+          ...template.defaults.tools!,
+          "seo_websites_list",
+          "seo_keywords",
+          "seo_recommendations",
+          "seo_content_performance",
+          "social_accounts",
+          "social_validate",
+          "social_draft_create",
+          "marketing_image_propose",
+        ].map((name) => ({
+          name,
+          module: name.split("_")[0],
+          title: { en: name, de: name },
+          summary: { en: name, de: name },
+          risk: "R0_read",
+          dataClass: "internal",
+          cost: "none",
+          needsApproval: false,
+          mandatable: false,
+          grantable: true,
+        })),
+      });
+    if (req.method() !== "GET") {
+      writes.push({ path, body: req.postDataJSON() });
+      if (path === `${root}/agents`) {
+        const config = req.postDataJSON().config;
+        saved = {
+          id: "saved-agent",
+          version: 1,
+          name: config.name,
+          status: "draft",
+          draft: config,
+          active: null,
+          activation: null,
+          draftHash: "fixture-hash",
+        };
+        return reply(saved);
+      }
+      return route.fulfill({
+        status: 500,
+        json: { error: { code: "UNEXPECTED_WRITE" } },
+      });
+    }
+    if (path === `${root}/agents/saved-agent`) return reply(saved);
+    if (
+      path.endsWith("/agents") ||
+      path.endsWith("/sources") ||
+      path.endsWith("/versions") ||
+      path.endsWith("/agent-work-orders")
+    )
+      return reply({ items: path.endsWith("/agents") && saved ? [saved] : [] });
+    if (path.endsWith("/agents/managed")) return reply({ groups: [] });
+    return route.fulfill({
+      status: 404,
+      json: { error: { code: "NOT_FOUND" } },
+    });
+  });
+  return { projectId, writes };
+}
+
+for (const index of [0, 1]) {
+  test(`Blog agent setup uses project ${index + 1}'s website and languages and saves only a draft`, async ({
+    page,
+  }) => {
+    const { projectId, writes } = await fixture(page, index);
+    await page.goto(`/p/${projectId}/agents/new?template=cms.blog_seo`);
+    await expect(
+      page.getByRole("heading", {
+        name: "Geführte Einrichtung: Blog- & SEO-Agent",
+      }),
+    ).toBeVisible();
+    const create = page.getByRole("button", {
+      name: "Agent als Entwurf anlegen",
+    });
+    await expect(create).toBeDisabled();
+    await page
+      .getByRole("combobox", { name: "Zielwebsite", exact: true })
+      .selectOption(sites[index]!.id);
+    await page.getByLabel(sites[index]!.locales[1]!, { exact: true }).check();
+    await page
+      .getByRole("textbox", { name: "Zielgruppe", exact: true })
+      .fill(
+        index
+          ? "Gartenbesitzer in Frankreich und Spanien"
+          : "Betreiber unabhängiger Werkstätten",
+      );
+    await page
+      .getByRole("textbox", { name: "Themenfelder – eines pro Zeile" })
+      .fill(
+        index
+          ? "Gartenplanung\nBewässerung"
+          : "Werkzeugpflege\nWerkstattorganisation",
+      );
+    await page
+      .getByRole("textbox", { name: "Tonalität", exact: true })
+      .fill("Natürlich, verständlich und anhand konkreter Beispiele");
+    await page
+      .getByLabel("Suchdaten und SEO-Erfolgskontrolle verwenden")
+      .check();
+    await page
+      .getByRole("combobox", { name: "Externe Webrecherchen pro Ausführung" })
+      .selectOption("2");
+    await page.getByRole("combobox", { name: "Titelbild", exact: true }).selectOption("request");
+    await page
+      .getByLabel("Social-Entwürfe im Social-Modul zur Freigabe vorlegen")
+      .check();
+    await expect(create).toBeEnabled();
+    for (const width of [320, 390, 759, 761, 1440, 2560]) {
+      await page.setViewportSize({ width, height: 950 });
+      await expect(
+        page.getByRole("combobox", { name: "Zielwebsite", exact: true }),
+      ).toBeVisible();
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      await create.scrollIntoViewIfNeeded();
+      await expect(create).toBeInViewport();
+      await page.screenshot({
+        path: `.runtime/blog-seo-${index}-${width}.png`,
+        fullPage: true,
+      });
+    }
+    await create.click();
+    await expect(page).toHaveURL(new RegExp(`/agents/saved-agent`));
+    expect(writes).toHaveLength(1);
+    expect(writes[0]!.body.config).toMatchObject({
+      mode: "draft",
+      parameters: {
+        siteId: sites[index]!.id,
+        locales: sites[index]!.locales,
+        socialDrafts: true,
+        imagePolicy: "request",
+      },
+      limits: { maxWebSearches: 2 },
+    });
+    expect(writes[0]!.body.config.tools).not.toContain("social_schedule");
+    await page.reload();
+    await expect(page.getByRole("combobox", { name: "Zielwebsite", exact: true })).toHaveValue(
+      sites[index]!.id,
+    );
+    expect(writes).toHaveLength(1);
+  });
+}

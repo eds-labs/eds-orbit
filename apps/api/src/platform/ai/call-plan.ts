@@ -33,8 +33,10 @@ export async function planCall(
   runtime: OpenAiRuntimeConfig,
   estimate: (route: ModelRoute) => number,
   now = new Date(),
+  options: { maxOutputTokens?: number } = {},
 ): Promise<CallPlan> {
-  const route = resolveRoute(taskClass, runtime);
+  const bounded = (route: ModelRoute): ModelRoute => options.maxOutputTokens === undefined ? route : { ...route, maxOutputTokens: options.maxOutputTokens };
+  const route = bounded(resolveRoute(taskClass, runtime));
   const provider = providerOfModel(route.model, runtime.models);
   const estimateMicros = estimate(route);
   if (
@@ -42,7 +44,7 @@ export async function planCall(
     runtime.fallback?.onProviderBudgetStop === "openai" &&
     (await providerBudgetStops(tx, scope, route.model, estimateMicros, now))
   ) {
-    const fallback = resolveRoute(taskClass, runtime, { provider: "openai" });
+    const fallback = bounded(resolveRoute(taskClass, runtime, { provider: "openai" }));
     return {
       route: fallback,
       provider: "openai",

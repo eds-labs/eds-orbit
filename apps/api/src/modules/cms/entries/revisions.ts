@@ -1,3 +1,4 @@
+import { freezeEditorialRevision } from "../editorial-context.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { DbTx, Prisma } from "../../../../../../packages/db/src/index.ts";
@@ -116,6 +117,7 @@ export async function createRevision(tx: DbTx, scope: Scope, entryId: string, op
       createdBy: scope.userId,
     },
   });
+  await freezeEditorialRevision(tx, scope, entry.id, row);
   await tx.cmsEntry.update({ where: { id: entry.id }, data: { updatedAt: new Date() } });
   await audit(tx, scope, "cms.revision.created", row.id, { entryId: entry.id, number: row.number });
   return { revision: revisionView(row, entry), created: true };

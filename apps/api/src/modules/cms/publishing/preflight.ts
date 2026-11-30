@@ -1,3 +1,4 @@
+import { editorialEvidenceCurrent } from "../editorial-context.ts";
 import type { DbTx } from "../../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../../packages/schemas/src/index.ts";
 import { referencedAssetIds, type OrbitDoc } from "../../../../../../packages/content-doc/src/index.ts";
@@ -27,11 +28,14 @@ export interface PreflightIssue {
 
 /** The parts of a revision (or of a draft about to become one) the checks read. */
 export interface PublishableContent {
+  id?: string;
+  contentHash?: string;
   slug: string;
   title: string;
   excerpt?: string | null;
   body: unknown;
   seo: unknown;
+  fields?: unknown;
   heroAssetId: string | null;
   authorIds: readonly string[];
   termIds: readonly string[];
@@ -57,6 +61,7 @@ export async function preflight(
   siteIds: readonly string[],
 ): Promise<PreflightIssue[]> {
   const issues: PreflightIssue[] = [];
+  if (!(await editorialEvidenceCurrent(tx, scope, entry.id, content))) issues.push({ code: "CMS_EDITORIAL_EVIDENCE_CHANGED" });
   if (!contentType(entry.type)?.enabled) issues.push({ code: "CMS_TYPE_UNAVAILABLE" });
   if (!content.title.trim()) issues.push({ code: "CMS_TITLE_MISSING" });
 

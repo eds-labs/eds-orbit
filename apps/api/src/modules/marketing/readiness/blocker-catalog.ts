@@ -205,8 +205,8 @@ export const READINESS_BLOCKERS: Record<string, BlockerEntry> = {
     tools: ["integrations_get", "integrations_configure", "integration_verify"],
   },
   BLOG_TARGET_NOT_CONFIGURED: {
-    cause: "Live blog publishing has no supported target.",
-    fix: "Not supported yet; blog drafts work.",
+    cause: "The legacy Marketing blog publisher has no target. This does not describe CMS publishing.",
+    fix: "Use the Content module and its Blog & SEO agent with a connected website. CMS publication has its own human approval.",
     resolution: "unavailable",
   },
   MAIL_PROVIDER_NOT_CONFIGURED: {

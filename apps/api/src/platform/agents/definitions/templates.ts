@@ -8,6 +8,9 @@
 import { DomainError } from "../../shared.ts";
 import { registeredAgentTemplates } from "../../modules/contributions.ts";
 import type { AgentConfig } from "./schema.ts";
+import type { z } from "zod";
+import type { DbTx } from "../../../../../../packages/db/src/index.ts";
+import type { Scope } from "../../../../../../packages/schemas/src/index.ts";
 
 export type AgentTemplateGuard = {
   /** Tools the agent must keep. */
@@ -28,6 +31,9 @@ export type AgentTemplate = {
   /** Defaults of a new agent created from the template. */
   defaults: Partial<AgentConfig>;
   guard: AgentTemplateGuard;
+  /** Server-only module configuration; never serialized into the catalogue. */
+  parametersSchema?: z.ZodType;
+  validate?(tx: DbTx, scope: Scope, config: AgentConfig): Promise<void>;
 };
 
 const MODES: readonly AgentConfig["mode"][] = ["read", "draft", "execute"];
@@ -45,8 +51,15 @@ export function agentTemplate(key: string) {
  * and before every run.
  */
 export function assertTemplateRules(config: AgentConfig) {
-  if (!config.templateKey) return;
-  const { guard } = agentTemplate(config.templateKey);
+  if (!config.templateKey) {
+    if (config.parameters) throw new DomainError("AGENT_TEMPLATE_RULE", 409);
+    return;
+  }
+  const { guard, parametersSchema } = agentTemplate(config.templateKey);
+  if (parametersSchema
+    ? !parametersSchema.safeParse(config.parameters).success
+    : config.parameters !== undefined)
+    throw new DomainError("AGENT_TEMPLATE_RULE", 409);
   const tools = new Set(config.tools);
   if (guard.requiredTools?.some((tool) => !tools.has(tool)))
     throw new DomainError("AGENT_TEMPLATE_RULE", 409);

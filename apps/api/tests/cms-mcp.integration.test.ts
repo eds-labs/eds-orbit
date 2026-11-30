@@ -32,7 +32,7 @@ const ours = (names: string[]) => names.filter((n) => n.startsWith("cms_")).sort
 describe("content tool contracts (CH1.16)", () => {
   it("registers every tool with the content scope; publication types accept MCP proposals", () => {
     process.env.ORBIT_CMS = "true";
-    const tools = registeredTools().filter((t) => t.namespace === "cms");
+    const tools = registeredTools().filter((t) => t.namespace === "cms" && t.exposure?.mcp);
     expect(ours(tools.filter((t) => t.risk === "R0_read").map((t) => t.name))).toEqual(READS);
     expect(ours(tools.filter((t) => t.risk === "W0_internal").map((t) => t.name))).toEqual(WRITES);
     expect(ours(tools.filter((t) => t.risk === "P_proposal").map((t) => t.name))).toEqual(["cms_publish_propose"]);

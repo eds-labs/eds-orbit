@@ -536,6 +536,9 @@ describe.skipIf(!enabled)("AI provider configuration and budget", () => {
       estimateMicros: 1_500_000,
     });
     expect(estimate(plan.route)).toBeGreaterThan(0);
+    const capped = await run((tx) => planCall(tx, scope, "chat_operator", allowed, () => 1_500_000, new Date(), { maxOutputTokens: 512 }));
+    expect(capped.route.maxOutputTokens).toBe(512);
+    expect(capped.provider).toBe("openai");
   });
 
   it("accepts the provider action over HTTP and forgets the key on request", async () => {

@@ -196,8 +196,8 @@ function BuilderForm({
   const guard = template?.guard;
   // A module's guided setup for its template, when creating (Phase 2).
   const setup =
-    !agent && template ? shell.agentSetups?.[template.key] : undefined;
-  const [guided, setGuided] = useState(Boolean(setup));
+    template ? shell.agentSetups?.[template.key] : undefined;
+  const [guided, setGuided] = useState(Boolean(setup) && !agent);
 
   const update = (next: AgentConfig | ((c: AgentConfig) => AgentConfig)) => {
     setTouched(true);
@@ -206,13 +206,13 @@ function BuilderForm({
   const budgetMonthly = usdToMicros(monthly);
   const budgetRun = usdToMicros(perRun);
   const final: AgentConfig = {
-    ...config,
+    ...(setup?.prepare?.(config) ?? config),
     budget: {
       monthlyCeilingMicros: budgetMonthly ?? 0,
       runCeilingMicros: budgetRun ?? 0,
     },
   };
-  const problems = configProblems(final, locale);
+  const problems = [...configProblems(final, locale), ...(setup?.validate?.(final, locale) ?? [])];
   const selectableModules = catalog.modules.filter(
     (m) => m.enabled && m.access,
   );
@@ -353,6 +353,12 @@ function BuilderForm({
             )}
           </Section>
 
+          {setup && config.parameters && <Section id="editorial" title={de ? "Redaktionelle Vorgaben" : "Editorial configuration"}>
+            {setup.steps.map((step) => <div className="agents-stack" key={step.key}>
+              <h3>{step.title[locale]}</h3>
+              <step.component config={config} locale={locale} disabled={readOnly} onChange={update} />
+            </div>)}
+          </Section>}
           <Section
             id="instructions"
             title={sectionTitle("instructions", locale)}
@@ -516,6 +522,7 @@ function BuilderForm({
                   update({
                     ...config,
                     model: {
+                      ...config.model,
                       override: e.target.value.trim()
                         ? e.target.value.trim()
                         : null,
@@ -580,6 +587,16 @@ function BuilderForm({
                     limits: { ...config.limits, maxRunsPerDay: n },
                   })
                 }
+              />
+              <NumberField
+                label={de ? "Ausgabe-Tokens pro Modellaufruf" : "Output tokens per model call"}
+                min={256} max={16000} value={config.model.maxOutputTokens ?? 3000}
+                onChange={(n) => update({ ...config, model: { ...config.model, maxOutputTokens: n } })}
+              />
+              <NumberField
+                label={de ? "Webrecherchen pro Ausführung" : "Web searches per execution"}
+                min={0} max={3} value={config.limits.maxWebSearches ?? 0}
+                onChange={(n) => update({ ...config, limits: { ...config.limits, maxWebSearches: n } })}
               />
               <NumberField
                 label={de ? "Gleichzeitige Ausführungen" : "Executions at once"}

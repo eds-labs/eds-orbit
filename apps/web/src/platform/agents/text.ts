@@ -37,6 +37,18 @@ const ERRORS: Readonly<Record<string, Bilingual>> = {
     en: "A selected tool cannot be granted: you do not hold it yourself, or its module is not selected.",
     de: "Ein gewähltes Tool kann nicht vergeben werden: Du hast es selbst nicht, oder sein Modul ist nicht gewählt.",
   },
+  CMS_EDITORIAL_SITE_UNAVAILABLE: {
+    en: "The selected website or language is unavailable in this project. Check the editorial configuration.",
+    de: "Die gewählte Website oder Sprache ist in diesem Projekt nicht verfügbar. Prüfe die redaktionellen Vorgaben.",
+  },
+  CMS_EDITORIAL_TARGET_FORBIDDEN: {
+    en: "This article belongs to a website or language outside the agent's configuration.",
+    de: "Dieser Artikel gehört zu einer Website oder Sprache außerhalb der Agentenkonfiguration.",
+  },
+  CMS_EDITORIAL_DRAFT_ONLY: {
+    en: "This agent may save drafts. Publication proposals are disabled in its configuration.",
+    de: "Dieser Agent darf Entwürfe speichern. Veröffentlichungsanträge sind in seiner Konfiguration ausgeschaltet.",
+  },
   AGENT_TEMPLATE_RULE: {
     en: "The configuration breaks a rule of its template (a required or forbidden tool, or a mode above the template's limit).",
     de: "Die Konfiguration verletzt eine Regel ihrer Vorlage (ein Pflicht- oder verbotenes Tool oder ein Modus über der Grenze der Vorlage).",
@@ -306,6 +318,7 @@ export const weekdayText = (day: number, locale: Locale) =>
 /** Field names of the configuration, for the review diff. */
 const FIELDS: Readonly<Record<string, Bilingual>> = {
   name: { en: "Name", de: "Name" },
+  parameters: { en: "Editorial configuration", de: "Redaktionelle Vorgaben" },
   description: { en: "Description", de: "Beschreibung" },
   templateKey: { en: "Template", de: "Vorlage" },
   instructions: { en: "Instructions", de: "Anweisungen" },

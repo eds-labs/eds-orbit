@@ -1,5 +1,16 @@
 # Implementation status
 
+## Reusable Blog & SEO agent (2026-11-30, local)
+
+The native `cms.blog_seo` template prepares CMS article drafts and linked translations
+for a separately configured website, audience and languages in each project.
+Optional SEO reads, bounded web research, Social draft proposals and exact image
+generation approvals reuse existing module services. Public fact evidence is
+checked again before publication; publication remains a human CMS decision.
+No migration, production deployment, agent activation or paid acceptance run is
+part of this checkpoint. See [setup and limitations](BLOG_SEO_AGENT.md) and
+[validation evidence](evidence/BLOG_SEO_AGENT.md).
+
 ## ChatKit presentation (2026-11-29, local)
 
 Project chat and both personal assistant surfaces have an opt-in OpenAI ChatKit

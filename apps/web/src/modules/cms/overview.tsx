@@ -35,6 +35,9 @@ export function CmsOverview() {
         title={t.module}
         description={t.intro}
         eyebrow={word("moduleEyebrow")}
+        children={shell.features?.agentPlatform && project.role === "owner" ? <AppLink className="button primary" href={`${shell.hrefOf("agents")}/new?template=cms.blog_seo`}>
+          {locale === "de" ? "Blog- & SEO-Agent einrichten" : "Set up Blog & SEO agent"}
+        </AppLink> : undefined}
       />
       <ResourceError
         error={status.error ?? summary.error}

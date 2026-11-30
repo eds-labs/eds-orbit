@@ -1,4 +1,8 @@
 import { z } from "zod";
+import { linkAllowed, wordCount, isOrbitDoc, type TextRun } from "../../../../../packages/content-doc/src/index.ts";
+import { agentExecutionRequester } from "../../platform/agents/agent-execution.ts";
+import { assertEditorialTarget } from "./editorial.ts";
+import { cmsEditorialContextTool, publicFactEvidence, saveEditorialEvidence } from "./editorial-context.ts";
 import { scoped } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import type { PermissionDef } from "../../../../../packages/module-contracts/src/index.ts";
@@ -46,6 +50,19 @@ async function guard(scope: Scope, permission: PermissionDef) {
  * start headings, lines starting with `- ` form a list. For clients that do
  * not build orbit-doc JSON themselves.
  */
+export function textInlines(text: string): TextRun[] {
+  const out: TextRun[] = [];
+  const pattern = /\[([^\]\n]+)\]\(([^\s)]+)\)/g;
+  let start = 0;
+  for (const match of text.matchAll(pattern)) {
+    if (match.index! > start) out.push({ text: text.slice(start, match.index) });
+    out.push(linkAllowed(match[2]!) ? { text: match[1]!, link: { href: match[2]! } } : { text: match[1]! });
+    start = match.index! + match[0].length;
+  }
+  if (start < text.length) out.push({ text: text.slice(start) });
+  return out.length ? out : [{ text }];
+}
+
 export function textToDoc(text: string) {
   const blocks: object[] = [];
   for (const chunk of text.replace(/\r\n/g, "\n").split(/\n{2,}/)) {
@@ -53,7 +70,7 @@ export function textToDoc(text: string) {
     if (!part) continue;
     const heading = /^(#{2,4})\s+(.+)$/.exec(part);
     if (heading && !part.includes("\n")) {
-      blocks.push({ type: "heading", level: heading[1]!.length, content: [{ text: heading[2]!.trim() }] });
+      blocks.push({ type: "heading", level: heading[1]!.length, content: textInlines(heading[2]!.trim()) });
       continue;
     }
     const lines = part.split("\n");
@@ -61,9 +78,9 @@ export function textToDoc(text: string) {
       blocks.push({
         type: "list",
         ordered: false,
-        items: lines.map((line) => [{ type: "paragraph", content: [{ text: line.trim().replace(/^[-*]\s+/, "") }] }]),
+        items: lines.map((line) => [{ type: "paragraph", content: textInlines(line.trim().replace(/^[-*]\s+/, "")) }]),
       });
-    else blocks.push({ type: "paragraph", content: [{ text: lines.map((l) => l.trim()).join(" ") }] });
+    else blocks.push({ type: "paragraph", content: textInlines(lines.map((l) => l.trim()).join(" ")) });
   }
   return { schema: "orbit-doc", version: 1, blocks };
 }
@@ -78,6 +95,7 @@ const bodyOf = (args: { body?: unknown; text?: string }) => {
 export const cmsSitesTool = readOperation({
   ...shared,
   name: "cms_sites",
+  agent: { title: { en: "Websites", de: "Websites" }, summary: { en: "Lists project websites and languages.", de: "Listet Projektwebsites und Sprachen." } },
   description: "The project's websites for content: id, name, address, languages, routes and verification state.",
   input: z.object({}).strict(),
   permission: CMS_READ,
@@ -101,6 +119,7 @@ export const cmsSitesTool = readOperation({
 export const cmsEntriesTool = readOperation({
   ...shared,
   name: "cms_entries",
+  agent: { title: { en: "Articles", de: "Artikel" }, summary: { en: "Finds existing drafts and articles.", de: "Findet vorhandene Entwürfe und Artikel." } },
   description:
     "Content entries (articles) with status (draft, scheduled, published, archived), language, title and whether a publication request is open. Filter by type, locale, status (comma-separated), siteId or q (title); cursor pages.",
   input: z
@@ -123,9 +142,10 @@ export const cmsEntriesTool = readOperation({
 export const cmsEntryGetTool = readOperation({
   ...shared,
   name: "cms_entry_get",
+  agent: { title: { en: "Article and checks", de: "Artikel und Prüfung" }, summary: { en: "Reads the draft, version and publication checks.", de: "Liest Entwurf, Version und Veröffentlichungsprüfung." } },
   description:
-    "One entry: its draft (title, excerpt, body as orbit-doc, SEO, fields, images, terms, authors, version), the live revision, the sites, live URLs, an open request and what would stop its publication (preflight issues).",
-  input: z.object({ entryId: id }).strict(),
+    "One entry: its draft (title, excerpt, body as orbit-doc, SEO, fields, images, terms, authors, version), the live revision, the sites, live URLs, an open request and what would stop its publication (preflight issues). Set includeBody false for a compact post-save check with word count instead of the article body.",
+  input: z.object({ entryId: id, includeBody: z.boolean().optional() }).strict(),
   permission: CMS_READ,
   async run(tx, scope, args) {
     const entry = await getEntry(tx, scope, args.entryId);
@@ -133,13 +153,19 @@ export const cmsEntryGetTool = readOperation({
     const row = await tx.cmsEntry.findFirstOrThrow({ where: { id: args.entryId, projectId: scope.projectId } });
     const draft = await tx.cmsDraft.findFirstOrThrow({ where: { entryId: row.id, projectId: scope.projectId } });
     const issues = await preflight(tx, scope, row, { ...draft, slug: row.slug }, await sitesOf(tx, scope, row.id));
-    return { ...entry, urls: status?.urls ?? [], preflight: { ok: issues.length === 0, issues } };
+    const checks = { preflight: { ok: issues.length === 0, issues }, wordCount: isOrbitDoc(draft.body) ? wordCount(draft.body) : null, urls: status?.urls ?? [] };
+    if (args.includeBody === false) {
+      const { body: _body, ...draftSummary } = entry.draft;
+      return { ...checks, ...entry, draft: draftSummary, bodyOmitted: true };
+    }
+    return { ...checks, ...entry };
   },
 });
 
 export const cmsPublicationStatusTool = readOperation({
   ...shared,
   name: "cms_publication_status",
+  agent: { title: { en: "Publication status", de: "Veröffentlichungsstatus" }, summary: { en: "Reads live URLs and pending approvals.", de: "Liest Live-URLs und offene Freigaben." } },
   description: "Status of up to 20 entries: live state, live revision, scheduled time, open request and live URLs per site.",
   input: z.object({ entryIds: z.array(id).min(1).max(20) }).strict(),
   permission: CMS_READ,
@@ -152,6 +178,7 @@ export const cmsPublicationStatusTool = readOperation({
 export const cmsMediaListTool = readOperation({
   ...shared,
   name: "cms_media",
+  agent: { title: { en: "Article images", de: "Artikelbilder" }, summary: { en: "Lists images and localized alternative text.", de: "Listet Bilder und sprachabhängige Alternativtexte." } },
   description: "Images of the content media library: assetId, size, alt text per language and AI label state. q searches names.",
   input: z.object({ q: z.string().trim().min(1).max(100).optional(), cursor: z.string().max(200).optional() }).strict(),
   permission: CMS_READ,
@@ -184,34 +211,39 @@ const createInput = z
     locale,
     siteIds: z.array(id).max(20).optional(),
     ...draftContent,
+    translationOf: id.optional(),
+    factIds: z.array(id).max(20).optional(),
     title: z.string().trim().min(1).max(200),
     idempotencyKey: z.string().min(8).max(128),
   })
   .strict();
 
-const clientOf = (ctx: ToolContext) => (ctx.channel?.kind === "mcp" ? ctx.channel.clientId : "assistant");
+const clientOf = (ctx: ToolContext) => ctx.principal ? `agent:${ctx.principal.agentId}:${ctx.principal.workOrderId}` : (ctx.channel?.kind === "mcp" ? ctx.channel.clientId : "assistant");
 
 export const cmsDraftCreateTool = defineTool({
   name: "cms_draft_create",
+  catalog: { title: { en: "Create article draft", de: "Artikelentwurf anlegen" }, summary: { en: "Stores a complete draft or linked translation.", de: "Speichert einen vollständigen Entwurf oder eine verknüpfte Übersetzung." } },
   namespace: "cms",
   description:
-    "Create a content entry (article) as a draft in one language, optionally assigned to sites. Give the body as orbit-doc JSON (body) or plain text (text). Nothing is published; use cms_publish_propose. Retry with the same idempotencyKey returns the same entry.",
+    "Create a content entry (article) as a draft in one language, optionally assigned to sites. Give the body as orbit-doc JSON (body) or plain text (text). Nothing is published; use cms_publish_propose. Use translationOf to link another language of an existing article. Configured agents pass the public factIds used for product claims. Retry with the same idempotencyKey returns the same entry.",
   parameters: modelParameters(createInput),
   risk: "W0_internal",
+  agentMinMode: "draft",
   permission: CMS_COMPOSE,
   feature: shared.feature,
   mcpScopes: shared.mcpScopes,
   mcpProjectRequired: true,
   deferLoading: true,
-  exposure: { assistant: false, mcp: true },
+  exposure: { assistant: false, mcp: true, agent: true },
   outputSchema: draftOutput,
   async execute(ctx, raw) {
     const args = serviceArgs(createInput, raw) as z.infer<typeof createInput>;
     await guard(ctx.scope, CMS_COMPOSE);
-    const { idempotencyKey, ...rest } = args;
-    const argsHash = hash(rest);
+    const { idempotencyKey, translationOf, factIds, ...rest } = args;
+    const argsHash = hash({ ...rest, ...(translationOf ? { translationOf } : {}), ...(factIds ? { factIds } : {}) });
     const result = await userScoped(ctx.scope, async (tx) => {
       // Concurrent retries with one key wait for each other, so only one creates.
+      await assertEditorialTarget(tx, ctx.scope, ctx.principal, rest);
       const lockKey = `orbit:cms_draft_create:${ctx.scope.projectId}:${ctx.scope.userId}:${clientOf(ctx)}:${idempotencyKey}`;
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
       // A retry finds the entry it made: same member, client and key.
@@ -231,13 +263,26 @@ export const cmsDraftCreateTool = defineTool({
         const draft = await tx.cmsDraft.findFirstOrThrow({ where: { entryId: earlier.id, projectId: ctx.scope.projectId } });
         return { entryId: earlier.id, draftVersion: draft.version, deduplicated: true };
       }
+      const evidence = ctx.principal ? await publicFactEvidence(tx, ctx, factIds ?? []) : undefined;
+      let translationGroupId: string | undefined;
+      if (translationOf) {
+        const parent = await tx.cmsEntry.findFirst({ where: { id: translationOf, projectId: ctx.scope.projectId, archivedAt: null } });
+        if (!parent) throw new DomainError("CMS_ENTRY_NOT_FOUND", 404);
+        await assertEditorialTarget(tx, ctx.scope, ctx.principal, { entryId: parent.id });
+        if (parent.type !== (rest.type ?? "article")) throw new DomainError("CMS_ORIGIN_MISMATCH", 409);
+        translationGroupId = parent.translationGroupId;
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`cms:translation:${ctx.scope.projectId}:${translationGroupId}:${rest.locale}`}, 0))`;
+      }
       const entry = await insertEntry(tx, ctx.scope, {
         type: rest.type ?? "article",
         locale: rest.locale,
         title: rest.title,
         siteIds: rest.siteIds,
-        origin: "mcp",
-        originRef: { tool: "cms_draft_create", clientId: clientOf(ctx), idempotencyKey, argsHash },
+        ...(translationGroupId ? { translationGroupId } : {}),
+        origin: ctx.channel ? "mcp" : "assistant",
+        originRef: { tool: "cms_draft_create", clientId: clientOf(ctx), idempotencyKey, argsHash,
+          ...(ctx.principal ? { agentId: ctx.principal.agentId, workOrderId: ctx.principal.workOrderId, editorialEvidence: evidence } : {}),
+        },
         draft: {
           title: rest.title,
           excerpt: rest.excerpt,
@@ -249,6 +294,7 @@ export const cmsDraftCreateTool = defineTool({
           authorIds: rest.authorIds,
         },
       });
+      if (evidence) await saveEditorialEvidence(tx, ctx.scope, entry.id, evidence);
       const draft = await tx.cmsDraft.findFirstOrThrow({ where: { entryId: entry.id, projectId: ctx.scope.projectId } });
       return { entryId: entry.id, draftVersion: draft.version, deduplicated: false };
     });
@@ -256,34 +302,40 @@ export const cmsDraftCreateTool = defineTool({
   },
 });
 
-const updateInput = z.object({ entryId: id, version: z.int().min(1), ...draftContent }).strict();
+const updateInput = z.object({ entryId: id, version: z.int().min(1), factIds: z.array(id).max(20).optional(), ...draftContent }).strict();
 
 export const cmsDraftUpdateTool = defineTool({
   name: "cms_draft_update",
+  catalog: { title: { en: "Edit article draft", de: "Artikelentwurf bearbeiten" }, summary: { en: "Updates a draft with its current version.", de: "Ändert einen Entwurf mit seiner aktuellen Version." } },
   namespace: "cms",
   description:
     "Change an entry's draft with the draft version read (cms_entry_get); only given fields change. The live article stays as it is until a publication is approved.",
   parameters: modelParameters(updateInput),
   risk: "W0_internal",
+  agentMinMode: "draft",
   permission: CMS_COMPOSE,
   feature: shared.feature,
   mcpScopes: shared.mcpScopes,
   mcpProjectRequired: true,
   deferLoading: true,
-  exposure: { assistant: false, mcp: true },
+  exposure: { assistant: false, mcp: true, agent: true },
   outputSchema: draftOutput,
   async execute(ctx, raw) {
     const args = serviceArgs(updateInput, raw) as z.infer<typeof updateInput>;
     await guard(ctx.scope, CMS_COMPOSE);
-    const { entryId, version, text, body, ...rest } = args;
+    const { entryId, version, text, body, factIds, ...rest } = args;
     const doc = bodyOf({ body, text });
-    const result = await userScoped(ctx.scope, (tx) =>
-      saveDraft(tx, ctx.scope, entryId, {
+    const result = await userScoped(ctx.scope, async (tx) => {
+      await assertEditorialTarget(tx, ctx.scope, ctx.principal, { entryId });
+      const evidence = ctx.principal && factIds ? await publicFactEvidence(tx, ctx, factIds) : null;
+      const saved = await saveDraft(tx, ctx.scope, entryId, {
         version,
         ...Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined)),
         ...(doc !== undefined ? { body: doc } : {}),
-      }),
-    );
+      });
+      if (evidence) await saveEditorialEvidence(tx, ctx.scope, entryId, evidence);
+      return saved;
+    });
     return { output: draftOutput.parse({ entryId, draftVersion: result.draft.version, deduplicated: false }), cards: [] };
   },
 });
@@ -301,18 +353,20 @@ const mediaOutput = z.object({ assetId: z.string(), width: z.number(), height: z
 
 export const cmsMediaImportTool = defineTool({
   name: "cms_media_import",
+  catalog: { title: { en: "Import article image", de: "Artikelbild importieren" }, summary: { en: "Imports an authorized project image.", de: "Importiert ein autorisiertes Projektbild." } },
   namespace: "cms",
   description:
     "Import an image (PNG, JPEG, WebP) into the content media library from the project's Google Drive folder (source=drive, driveFileId) or an Orbit file (source=orbit_file, fileId), with alt text per language. Identical images return the existing assetId.",
   parameters: modelParameters(importInput),
   risk: "W0_internal",
+  agentMinMode: "draft",
   permission: CMS_COMPOSE,
   feature: shared.feature,
   mcpScopes: shared.mcpScopes,
   mcpProjectRequired: true,
   openWorld: true,
   deferLoading: true,
-  exposure: { assistant: false, mcp: true },
+  exposure: { assistant: false, mcp: true, agent: true },
   outputSchema: mediaOutput,
   async execute(ctx, raw) {
     const args = serviceArgs(importInput, raw) as z.infer<typeof importInput>;
@@ -356,6 +410,7 @@ const proposeOutput = z
 
 export const cmsPublishProposeTool = defineTool({
   name: PROPOSE_NAME,
+  catalog: { title: { en: "Request publication", de: "Veröffentlichung beantragen" }, summary: { en: "Requests a human decision for exact article content.", de: "Beantragt eine menschliche Freigabe des genauen Artikelinhalts." } },
   namespace: "cms",
   description:
     "Propose to publish (or update, or schedule at `at`/`local`) an entry's current draft on its sites. The owner or a content editor decides in Orbit; nothing is public before. Check cms_entry_get's preflight first.",
@@ -366,7 +421,7 @@ export const cmsPublishProposeTool = defineTool({
   mcpScopes: shared.mcpScopes,
   mcpProjectRequired: true,
   deferLoading: true,
-  exposure: { assistant: true, mcp: true },
+  exposure: { assistant: true, mcp: true, agent: true },
   outputSchema: proposeOutput,
   async execute(ctx, raw) {
     const args = serviceArgs(proposeInput, raw) as z.infer<typeof proposeInput>;
@@ -374,8 +429,9 @@ export const cmsPublishProposeTool = defineTool({
     // The requester comes from the call's channel (D-M5-8); the assistant asks as an agent.
     const requester: RequestedBy = ctx.channel
       ? mcpRequester(mcpProposalOrigin(ctx, PROPOSE_NAME), ctx.scope.projectId, args)
-      : { kind: "agent", userId: ctx.scope.userId, agentRunId: ctx.runId };
+      : agentExecutionRequester() ?? { kind: "agent", userId: ctx.scope.userId, agentRunId: ctx.runId };
     const output = await userScoped(ctx.scope, async (tx) => {
+      await assertEditorialTarget(tx, ctx.scope, ctx.principal, { entryId: args.entryId, publication: true });
       const pending = await pendingRequestFor(tx, ctx.scope, args.entryId);
       if (pending) {
         const row = await tx.entity.findFirstOrThrow({ where: { id: pending.id, projectId: ctx.scope.projectId } });
@@ -400,6 +456,7 @@ export const cmsPublishProposeTool = defineTool({
 });
 
 export const cmsTools = [
+  cmsEditorialContextTool,
   cmsSitesTool,
   cmsEntriesTool,
   cmsEntryGetTool,

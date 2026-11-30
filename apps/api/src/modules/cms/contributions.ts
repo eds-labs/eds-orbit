@@ -5,6 +5,7 @@ import { cmsPublicationSweep, cmsPublishJob, resumePublications } from "./publis
 import { cmsRoutes } from "./routes.ts";
 import { cmsLiveCheckJob } from "./sites/live-check.ts";
 import { cmsInstructions, cmsTools } from "./tools.ts";
+import { cmsAgentTemplates } from "./agent-template.ts";
 import { cmsAttention } from "./attention.ts";
 
 /** What the content module plugs into the platform; later steps add to it. */
@@ -23,6 +24,7 @@ export const cmsContributions: ModuleContributions = {
   attention: cmsAttention,
   // Assistant and MCP reads, draft writes and publication proposals (CH1.16).
   tools: cmsTools,
+  agentTemplates: cmsAgentTemplates,
   assistant: {
     features: () => ["cms"],
     instructions: () => cmsInstructions,

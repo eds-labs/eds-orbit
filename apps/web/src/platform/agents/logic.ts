@@ -292,14 +292,16 @@ export function fieldValueText(
       return modeText(config.mode, locale);
     case "budget":
       return `${usd(config.budget.monthlyCeilingMicros)} ${de ? "pro Monat" : "per month"}, ${usd(config.budget.runCeilingMicros)} ${de ? "je Ausführung" : "per execution"}`;
+    case "parameters":
+      return v ? JSON.stringify(v, null, 2) : "—";
     case "limits": {
       const l = config.limits;
       return de
-        ? `${l.maxModelCalls} Modellaufrufe, ${l.maxToolCalls} Tool-Aufrufe, ${l.wallSeconds} s, ${l.maxRunsPerDay} pro Tag, ${l.maxConcurrent} gleichzeitig`
-        : `${l.maxModelCalls} model calls, ${l.maxToolCalls} tool calls, ${l.wallSeconds} s, ${l.maxRunsPerDay} per day, ${l.maxConcurrent} at once`;
+        ? `${l.maxModelCalls} Modellaufrufe, ${l.maxToolCalls} Tool-Aufrufe, ${l.wallSeconds} s, ${l.maxRunsPerDay} pro Tag, ${l.maxConcurrent} gleichzeitig, ${l.maxWebSearches ?? 0} Webrecherchen`
+        : `${l.maxModelCalls} model calls, ${l.maxToolCalls} tool calls, ${l.wallSeconds} s, ${l.maxRunsPerDay} per day, ${l.maxConcurrent} at once, ${l.maxWebSearches ?? 0} web searches`;
     }
     case "model":
-      return config.model.override ?? (de ? "Standardroute" : "Default route");
+      return `${config.model.override ?? (de ? "Standardroute" : "Default route")}${config.model.maxOutputTokens ? ` · ${config.model.maxOutputTokens} tokens` : ""}`;
     case "triggers":
       return config.triggers.length
         ? config.triggers.map((t) => triggerText(t, locale)).join("; ")
@@ -332,6 +334,7 @@ export const CONFIG_FIELDS: ReadonlyArray<keyof AgentConfig> = [
   "description",
   "templateKey",
   "instructions",
+  "parameters",
   "modules",
   "tools",
   "knowledge",
@@ -362,7 +365,7 @@ export function configDiff(
 ): DiffRow[] {
   if (!draft) return [];
   return CONFIG_FIELDS.filter(
-    (field) => !active || canonical(active[field]) !== canonical(draft[field]),
+    (field) => (field !== "parameters" || active?.parameters !== undefined || draft.parameters !== undefined) && (!active || canonical(active[field]) !== canonical(draft[field])),
   ).map((field) => ({
     field,
     label: fieldText(field, locale),

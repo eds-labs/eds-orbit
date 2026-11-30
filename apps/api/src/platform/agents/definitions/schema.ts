@@ -90,6 +90,8 @@ export const AgentConfig = z
       .nullable(),
     // The user's part of the instructions only; the platform adds its own.
     instructions: z.string().max(6000),
+    // Optional module-owned configuration, validated by its registered template.
+    parameters: z.record(z.string(), z.unknown()).optional(),
     modules: distinct(ModuleId).min(1).max(5),
     // Registry names with agent exposure.
     tools: distinct(ToolName).min(1).max(24),
@@ -101,13 +103,17 @@ export const AgentConfig = z
       .nullable(),
     mode: z.enum(["read", "draft", "execute"]),
     // Task class agent_custom; null uses its route.
-    model: z.strictObject({ override: ModelId.nullable() }),
+    model: z.strictObject({
+      override: ModelId.nullable(),
+      maxOutputTokens: z.int().min(256).max(16000).optional(),
+    }),
     limits: z.strictObject({
       maxModelCalls: z.int().min(1).max(8),
       maxToolCalls: z.int().min(0).max(16),
       wallSeconds: z.int().min(30).max(300),
       maxRunsPerDay: z.int().min(1).max(500),
       maxConcurrent: z.int().min(1).max(3),
+      maxWebSearches: z.int().min(0).max(3).optional(),
     }),
     budget: z
       .strictObject({

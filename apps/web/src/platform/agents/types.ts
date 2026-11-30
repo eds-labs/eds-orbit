@@ -31,6 +31,7 @@ export type AgentConfig = {
   description: string;
   templateKey: string | null;
   instructions: string;
+  parameters?: Record<string, unknown>;
   modules: string[];
   tools: string[];
   knowledge: {
@@ -38,13 +39,14 @@ export type AgentConfig = {
     audiences?: Array<"all" | "marketing" | "support">;
   } | null;
   mode: AgentMode;
-  model: { override: string | null };
+  model: { override: string | null; maxOutputTokens?: number };
   limits: {
     maxModelCalls: number;
     maxToolCalls: number;
     wallSeconds: number;
     maxRunsPerDay: number;
     maxConcurrent: number;
+    maxWebSearches?: number;
   };
   budget: { monthlyCeilingMicros: number; runCeilingMicros: number };
   triggers: Trigger[];

@@ -1126,3 +1126,16 @@ The [SEO MCP regression follow-up](evidence/SEO_MCP_REGRESSION.md) links the
 FamilyPlan observations to Matomo state diagnostics, partial date metrics,
 binding revalidation, stored audit and recommendation evidence, Google sitemap
 semantics and automated contract verification.
+
+
+## Reusable Blog & SEO agent (2026-11-30, local)
+
+| Requirement | Implementation / evidence | State |
+|---|---|---|
+| Reuse the same native agent across unrelated projects | `cms/agent-template.ts`, `cms/editorial.ts`; two-project SQL and browser fixtures | Local implementation |
+| Website/language validation, replay-safe CMS drafts and linked translations | `cms/tools.ts`, `cms-agent.integration.test.ts` | Local implementation |
+| Public fact/source rights and immutable approval evidence | `cms/editorial-context.ts`, CMS revision/preflight hooks | Local implementation |
+| Optional search reports, web research, image and Social proposals | Module capability catalog; existing budgets and exact approval paths | Local implementation; no paid/live acceptance |
+| Guided reusable setup and review before activation | `cms/agent-setup.tsx`, `cms-agent.spec.ts` | Browser validated at 320/390/759/761/1440/2560 px |
+
+See [Blog & SEO agent](BLOG_SEO_AGENT.md) and its [validation record](evidence/BLOG_SEO_AGENT.md).

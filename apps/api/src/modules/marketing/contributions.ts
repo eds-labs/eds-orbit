@@ -1,3 +1,4 @@
+import { agentImageTool } from "./brand/agent-image-tool.ts";
 import { readImportedMatomoSummary, canReadImportedMatomoSummary } from "./analytics/seo-summary.ts";
 import { loadConfig } from "../../../../../packages/config/src/index.ts";
 import { marketingSignalNotifications, marketingSignals } from "./signals.ts";
@@ -52,6 +53,7 @@ export const marketingContributions: ModuleContributions = {
   tools: [
     ...chatTools,
     ...marketingMcpTools,
+    agentImageTool,
     ...policyAdminTools,
     ...integrationAdminTools,
     ...readinessAdminTools,

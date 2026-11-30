@@ -78,6 +78,7 @@ const publicationOut = (p: PostView["publications"][number]) => ({
 export const socialAccountsTool = readOperation({
   ...shared,
   name: "social_accounts",
+  agent: { title: { en: "Social accounts", de: "Social-Konten" }, summary: { en: "Reads available posting accounts.", de: "Liest verfügbare Social-Konten." } },
   description:
     "The project's social accounts (X, Facebook Pages, Instagram, Telegram channels): status, posting verified, longest text. Disconnected ones are only in archivedAccounts (no posting target).",
   input: z.object({}).strict(),
@@ -256,6 +257,7 @@ export const draftInput = z
 export const socialValidateTool = readOperation({
   ...shared,
   name: "social_validate",
+  agent: { title: { en: "Check social draft", de: "Social-Entwurf prüfen" }, summary: { en: "Checks platform requirements without publishing.", de: "Prüft Plattformvorgaben ohne Veröffentlichung." } },
   description:
     "Check a draft (same input as social_draft_create) against each account's platform rules without saving it.",
   input: draftInput,
@@ -311,6 +313,7 @@ export const socialDraftCreate = approvedOperation({
   ...internal,
   ...proposal,
   name: "social_draft_create",
+  agent: { title: { en: "Prepare social draft", de: "Social-Entwurf vorbereiten" }, summary: { en: "Proposes a saved draft for approval; does not publish.", de: "Legt einen gespeicherten Entwurf zur Freigabe vor; veröffentlicht nicht." } },
   description:
     "Propose a draft post: baseText and baseMedia (media ids) for all accounts, per account optional text, media, options. Saved only; publishing is social_schedule.",
   input: draftInput,

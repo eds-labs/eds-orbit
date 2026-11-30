@@ -10,6 +10,7 @@ import {
   rejectionCode,
   rejectionDetail,
   respond,
+  resolveRoute,
   webSearchFee,
   webSearchInputTokens,
   type ProviderId,
@@ -112,6 +113,8 @@ export type StructuredRunSpec<O, R = O> = {
   onStep?(step: StructuredRunStep): void | Promise<void>;
   /** A verified model the task class routes to for this run (a configured agent's choice). */
   modelOverride?: string;
+  /** Explicit owner-configured ceiling, priced before every transmitted call. */
+  maxOutputTokens?: number;
   /** Stops the run like its timeout (cancellation); checked between calls. */
   signal?: AbortSignal;
   webSearch?: boolean;
@@ -404,15 +407,16 @@ export async function runStructured<O, R = O>(
         const configured = await runtimeOpenAiConfiguration(tx, scope);
         // A configured agent's own model (ADR 0021): its task class routes
         // to that model; it must still be a verified model of the project.
-        const runtime = spec.modelOverride
+        const runtime = spec.modelOverride || spec.maxOutputTokens
           ? {
               ...configured,
               taskRoutes: {
                 ...configured.taskRoutes,
                 [spec.taskClass]: {
-                  model: spec.modelOverride,
+                  ...(spec.modelOverride ? {} : resolveRoute(spec.taskClass, configured)),
+                  model: spec.modelOverride ?? resolveRoute(spec.taskClass, configured).model,
                   maxOutputTokens:
-                    configured.taskRoutes?.[spec.taskClass]?.maxOutputTokens ??
+                    spec.maxOutputTokens ?? configured.taskRoutes?.[spec.taskClass]?.maxOutputTokens ??
                     defaultOutputTokens[spec.taskClass],
                 },
               },
@@ -435,6 +439,7 @@ export async function runStructured<O, R = O>(
               runtime,
             ) + webSearchFee(route.model, searchesLeft, runtime),
           now,
+          { maxOutputTokens: spec.maxOutputTokens },
         );
         assertProviderAllowedForData(plan.provider, spec.dataClass);
         if (spec.budget.check)

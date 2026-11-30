@@ -72,7 +72,7 @@ describe("capability words", () => {
 
   it("explains a live blocker as a sentence, never in capitals", () => {
     expect(liveBlockerText("de", "BLOG_TARGET_NOT_CONFIGURED")).toBe(
-      "Kein Blog-Ziel eingerichtet.",
+      "Für den Marketing-Blogversand fehlt ein Ziel. Website-Artikel nutzen das Inhalte-Modul.",
     );
     expect(liveBlockerText("en", "MAIL_PROVIDER_NOT_CONFIGURED")).toBe(
       "No mail provider is configured.",
@@ -93,7 +93,7 @@ describe("project readiness capability list", () => {
     expect(html).toContain("<strong>Wissen</strong>");
     expect(html).toContain("<strong>Blog</strong>");
     expect(html).toContain(
-      '<p title="BLOG_TARGET_NOT_CONFIGURED">Kein Blog-Ziel eingerichtet.</p>',
+      '<p title="BLOG_TARGET_NOT_CONFIGURED">Für den Marketing-Blogversand fehlt ein Ziel. Website-Artikel nutzen das Inhalte-Modul.</p>',
     );
     expect(html).toContain(">Ads account suspended.</p>");
     expect(html).toContain("Bereit für Entwürfe");

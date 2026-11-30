@@ -84,6 +84,8 @@ export async function validateConfig(
 ) {
   await assertGrantable(tx, scope, config.tools, config.modules);
   assertTemplateRules(config);
+  if (config.templateKey)
+    await agentTemplate(config.templateKey).validate?.(tx, scope, config);
   for (const trigger of config.triggers)
     if (trigger.kind === "event") {
       const declared = triggerableEvent(trigger.type);

@@ -1,3 +1,4 @@
+import { cmsAgentSetups } from "./agent-setup";
 import { CmsHome } from "./home";
 import {
   CalendarDays,
@@ -41,6 +42,7 @@ export const cmsWeb: WebModule = {
     component: CmsHome,
   }],
   id: "cms",
+  agentSetups: cmsAgentSetups,
   optIn: true,
   displayName: { en: "Content", de: "Inhalte" },
   description: {

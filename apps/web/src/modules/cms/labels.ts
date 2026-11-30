@@ -73,6 +73,7 @@ const en = {
     issue: {
       CMS_TYPE_UNAVAILABLE: "This content type cannot be published yet.",
       CMS_TITLE_MISSING: "The title is missing.",
+      CMS_EDITORIAL_EVIDENCE_CHANGED: "Product evidence changed. Have the article reviewed with current facts before publication.",
       CMS_SITE_REQUIRED: "Choose at least one website.",
       CMS_SITE_UNAVAILABLE:
         "A chosen website is archived or does not serve this language.",
@@ -687,6 +688,7 @@ const de: typeof en = {
       CMS_TYPE_UNAVAILABLE:
         "Dieser Inhaltstyp kann noch nicht veröffentlicht werden.",
       CMS_TITLE_MISSING: "Der Titel fehlt.",
+      CMS_EDITORIAL_EVIDENCE_CHANGED: "Produktbelege haben sich geändert. Lass den Artikel vor der Veröffentlichung mit aktuellen Fakten prüfen.",
       CMS_SITE_REQUIRED: "Wähle mindestens eine Website.",
       CMS_SITE_UNAVAILABLE:
         "Eine gewählte Website ist archiviert oder bedient diese Sprache nicht.",

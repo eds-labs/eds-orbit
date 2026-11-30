@@ -225,6 +225,8 @@ export type AgentSetupStepProps = {
  * steps. Activation stays the owner's step on the agent's page.
  */
 export type AgentSetup = {
+  validate?(config: AgentConfig, locale: Locale): string[];
+  prepare?(config: AgentConfig): AgentConfig;
   steps: ReadonlyArray<{
     key: string;
     title: Label;

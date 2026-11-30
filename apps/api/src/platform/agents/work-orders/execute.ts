@@ -327,7 +327,7 @@ async function execute(base: Scope, row: WorkOrderRow) {
       instructions: [AGENT_INSTRUCTIONS, templateInstructions(config), config.instructions]
         .filter(Boolean)
         .join(" "),
-      input: { goal: row.goal, subject: row.subjectType ? { type: row.subjectType, id: row.subjectId } : null, input: row.input },
+      input: { goal: row.goal, subject: row.subjectType ? { type: row.subjectType, id: row.subjectId } : null, input: row.input, ...(config.parameters ? { configuration: config.parameters } : {}) },
       tools,
       // Customer data in any tool binds the agent's own route (D-11).
       ...(strictestDataClass(tools) ? { dataClass: strictestDataClass(tools) } : {}),
@@ -340,11 +340,13 @@ async function execute(base: Scope, row: WorkOrderRow) {
       },
       signal: controller.signal,
       ...(config.model.override ? { modelOverride: config.model.override } : {}),
+      ...(config.model.maxOutputTokens ? { maxOutputTokens: config.model.maxOutputTokens } : {}),
+      webSearch: (config.limits.maxWebSearches ?? 0) > 0,
       outputSchema: agentOutput,
       limits: {
         maxModelCalls: config.limits.maxModelCalls,
         maxToolCalls: config.limits.maxToolCalls,
-        maxWebSearches: 0,
+        maxWebSearches: config.limits.maxWebSearches ?? 0,
         timeoutMs: config.limits.wallSeconds * 1000,
         maxInputBytes: 64_000,
       },
