@@ -254,4 +254,4 @@ HTML and HTTP indexability separately.
 and [Google URL Inspection API](https://developers.google.com/webmaster-tools/v1/urlInspection.index/inspect).
 
 See the [SEO MCP regression report](evidence/SEO_MCP_REGRESSION.md) for the
-FamilyPlan follow-up, rollout and productive acceptance steps.
+FamilyPlan follow-up, rollout and production acceptance steps.

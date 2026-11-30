@@ -25,7 +25,7 @@
 ## 2. Changes
 
 - Matomo uses the existing Marketing importer with the same verified connector and
-  exact site binding. When organic import is enabled, the existing daily schedule
+  exact site binding. When organic import is enabled, the existing twice-daily schedule
   fills up to two older missing days per run within the last 28 completed site
   days, alongside its recurring imports. Normalized receipts distinguish auth,
   permission and transient failures. The mapped summary adds search engines and

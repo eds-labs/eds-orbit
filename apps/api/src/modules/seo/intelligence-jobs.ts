@@ -41,8 +41,11 @@ const optionsSchema = z.object({
   cadence: z.enum(["manual", "weekly", "monthly"]).default("manual"),
 });
 const safeError = (error: unknown) => {
-  if (error instanceof DomainError && error.code === "PROJECT_PAUSED")
-    return error.code;
+  if (error instanceof DomainError) {
+    if (error.code === "PROJECT_PAUSED") return error.code;
+    if (error.code === "FORBIDDEN" || error.code === "CONNECTION_NOT_GRANTED")
+      return "SEO_PERMISSION_DENIED";
+  }
   const value =
     error instanceof DomainError
       ? error.code
