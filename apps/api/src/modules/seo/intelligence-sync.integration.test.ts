@@ -842,6 +842,31 @@ describe.skipIf(!process.env.TEST_DATABASE_URL || !process.env.REDIS_URL)(
       }
     });
 
+    it("blocks execution when the recorded actor lacks current SEO manage access", async () => {
+      const run = await project.run(async (tx) => {
+        const queued = await requestSeoRun(tx, project.owner, websiteId, {
+          action: "recommendations",
+        });
+        await tx.seoIntelligenceRun.update({
+          where: { id: queued.id },
+          data: { actorId: project.viewer.userId },
+        });
+        return queued;
+      });
+      expect(await work(run.id)).toEqual({
+        status: "failed",
+        errorCode: "SEO_PERMISSION_DENIED",
+      });
+      const failed = await project.run((tx) =>
+        tx.seoIntelligenceRun.findUniqueOrThrow({ where: { id: run.id } }),
+      );
+      expect(failed).toMatchObject({
+        status: "failed",
+        error: "SEO_PERMISSION_DENIED",
+        result: {},
+      });
+    });
+
     it("resumes the frozen window plan without writing days past current retention", async () => {
       const run = await project.run((tx) =>
         requestSeoRun(tx, project.owner, websiteId, {
