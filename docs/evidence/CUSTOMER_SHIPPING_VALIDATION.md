@@ -1,5 +1,8 @@
 # EOP #37 local validation — 2026-11-30
 
+The subsequent authorized production rollout is recorded in
+[EOP #37 deployment](../deployment/EOP_37.md). This document preserves the local checkpoint.
+
 ## Risk level and environment
 
 High risk: customer authorization, stock references and external booking recovery.

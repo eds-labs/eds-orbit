@@ -52,3 +52,8 @@ Rollback by disabling customer access and reverting application code; preserve
 booking references, labels and event history to prevent accidental rebooking.
 Personal data stays project-scoped; no generic search/export or AI contribution.
 Carrier credentials and legal retention periods require the later provider rollout.
+
+## Subsequent release authorization
+
+Mario requested push and deployment on 2026-11-30 after local acceptance.
+The production plan, backup and execution evidence are in [EOP #37 rollout](../deployment/EOP_37.md).

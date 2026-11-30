@@ -1,6 +1,6 @@
 # Requirements traceability
 
-## EOP #37 customer/shipping acceptance (local technical pilot)
+## EOP #37 customer/shipping acceptance (deployed technical pilot)
 
 | Requirement | Verification |
 | --- | --- |
@@ -13,8 +13,9 @@
 | Tenant/module isolation, immutable grant bindings, single-use/expired/revoked invitations. | Domain suite, access matrix, RLS matrix, queue dispatch |
 
 [Validation and remaining provider/repair scope](evidence/CUSTOMER_SHIPPING_VALIDATION.md).
-No shop adapter, external commerce API, real carrier booking or production rollout
-is claimed by this checkpoint.
+No shop adapter, external commerce API or real carrier booking is claimed.
+The subsequent authorized migration, activation and read-only production checks
+are recorded in [EOP #37 deployment](deployment/EOP_37.md).
 
 ## EOP #36 sales and internal operations (deployed technical pilot)
 

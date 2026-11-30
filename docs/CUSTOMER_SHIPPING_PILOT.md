@@ -120,8 +120,9 @@ PLAYWRIGHT_BASE_URL=http://localhost:4370 E2E_CUSTOMER_SHIPPING=1 pnpm exec play
 ```
 
 Migration `202611300003_customer_shipping` is additive with composite project
-FKs, FORCE RLS, immutable bindings and append-only tracking. No production change
-is made by this task. Production deployment needs separate authorization,
+FKs, FORCE RLS, immutable bindings and append-only tracking. The local checkpoint
+was subsequently deployed with Mario's authorization; see the rollout record below.
+Future production deployments retain the requirements for authorization,
 approved schema hash/grants, the portal flag decision and actual carrier
 acceptance. Roll back application code/portal activation while retaining booking
 references, label files and history. Never reset an uncertain booking to a new
