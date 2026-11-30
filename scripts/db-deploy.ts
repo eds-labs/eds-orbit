@@ -282,6 +282,15 @@ try {
   await migrator.query(
     `GRANT SELECT,INSERT,UPDATE,DELETE ON ${business.map(identifier).join(",")} TO orbit_app`,
   );
+  await migrator.query('GRANT SELECT,INSERT ON "FinancePaymentNotice" TO orbit_app');
+  // EOP #36: append-only snapshots/events; no deletion of pilot history.
+  await migrator.query('GRANT SELECT,INSERT ON "FinanceIssuerRelease","FinanceStockMovement","FinanceDelivery","FinanceIssuedInvoice","FinanceSubscriptionPeriod","WorkEquipmentEvent","WorkInstructionRevision" TO orbit_app');
+  await migrator.query('GRANT SELECT,INSERT,UPDATE ON "FinanceSaleOffer","FinanceStockItem","FinanceSaleOrder","FinanceSaleLine","FinanceContract","FinanceContractRevision","FinanceSubscription","FinanceLicenseSeat","WorkHrGrant","WorkEmployee","WorkAttendance","WorkTimeCorrection","WorkAbsence","WorkEquipment","WorkQualityCheck","WorkQualityMeasure" TO orbit_app');
+  await migrator.query('REVOKE UPDATE ON "FinanceSaleOffer", "FinanceContractRevision", "WorkTimeCorrection", "WorkQualityMeasure" FROM orbit_app');
+  await migrator.query('GRANT UPDATE ("acceptedAt","acceptedBy") ON "FinanceSaleOffer" TO orbit_app');
+  await migrator.query('GRANT UPDATE ("reminderState","remindedAt") ON "FinanceContractRevision" TO orbit_app');
+  await migrator.query('GRANT UPDATE (state,"decidedBy","decidedAt") ON "WorkTimeCorrection" TO orbit_app');
+  await migrator.query('GRANT UPDATE ("completedAt","completedBy","effectivenessAt","effectivenessBy","effectivenessEvidence") ON "WorkQualityMeasure" TO orbit_app');
   // Finance records (spec §4): no DELETE for the business role, so posted
   // entries, their documents and payments cannot be removed; project
   // deletion still cascades. Triggers keep posted lines and entries fixed.

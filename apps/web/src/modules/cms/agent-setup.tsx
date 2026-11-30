@@ -176,8 +176,8 @@ export function EditorialSiteStep({
       {!available.length && (
         <Alert>
           {de
-            ? "Verbinde zuerst eine Website in den Einstellungen des Inhalte-Moduls."
-            : "Connect a website in Content settings first."}
+            ? "Verbinde zuerst eine Website unter Verwaltung & Einstellungen → Inhalte → Websites."
+            : "Connect a website under Administration & settings → Content → Websites first."}
         </Alert>
       )}
       {site && (

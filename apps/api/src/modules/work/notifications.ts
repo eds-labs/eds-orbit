@@ -12,6 +12,7 @@ const label = (en: string, de: string) => ({ en, de });
 export const workUserNotifications: Readonly<
   Record<string, UserNotificationKind>
 > = {
+  work_equipment_due: { label: { en: "Equipment maintenance", de: "Betriebsmittelwartung" }, emailDefault: false },
   work_meeting_invited: {
     label: label("Meeting invitation", "Termineinladung"),
     emailDefault: false,

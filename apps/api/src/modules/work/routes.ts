@@ -1,3 +1,4 @@
+import { operationsRoutes } from "./operations/routes.ts";
 import { inWork,type Params } from "./http-scope.ts";
 import { collaborationRoutes } from "./collaboration-routes.ts";
 import { z } from "zod";
@@ -96,6 +97,7 @@ export const workRoutes: RoutesContribution = (context) => {
   const { app, auth } = context;
   // The AI project manager (ADR 0017).
   pmRoutes(context);
+  operationsRoutes(context);
   collaborationRoutes(context);
   app.get(`${BASE}/overview`, (req) =>
     inWork(auth, req, WORK_READ, (tx, scope) => overview(tx, scope)),

@@ -1,0 +1,123 @@
+"use client";
+import { useRef, useState, type ReactNode } from "react";
+import { Alert, Button, Input, Textarea } from "@/components/ui/primitives";
+export type ActionField = {
+  name: string;
+  label: string;
+  type?: string;
+  value?: string;
+  options?: Array<{ value: string; label: string }>;
+  required?: boolean;
+  min?: number;
+  max?: number;
+  step?: string;
+};
+/** Small native forms keep labels, keyboard handling and pending state consistent. */
+export function ActionForm({
+  title,
+  fields,
+  submit,
+  onSubmit,
+  children,
+}: {
+  title: string;
+  fields: ActionField[];
+  submit: string;
+  onSubmit: (
+    data: FormData,
+    requestKey: string,
+    requestedAt: string,
+  ) => Promise<void>;
+  children?: ReactNode;
+}) {
+  const [pending, setPending] = useState(false),
+    [error, setError] = useState("");
+  const requestKey = useRef<{ key: string; at: string } | null>(null);
+  return (
+    <form
+      className="support-form work-stack"
+      aria-label={title}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (pending) return;
+        const data = new FormData(e.currentTarget);
+        requestKey.current ??= {
+          key: crypto.randomUUID(),
+          at: new Date().toISOString(),
+        };
+        setPending(true);
+        setError("");
+        void Promise.resolve()
+          .then(() =>
+            onSubmit(data, requestKey.current!.key, requestKey.current!.at),
+          )
+          .then(() => {
+            requestKey.current = null;
+          })
+          .catch((err) =>
+            setError(err instanceof Error ? err.message : String(err)),
+          )
+          .finally(() => setPending(false));
+      }}
+    >
+      {fields.map((f) => (
+        <label
+          key={f.name}
+          className={f.type === "checkbox" ? "support-check" : undefined}
+        >
+          {f.type === "checkbox" ? (
+            <>
+              <input
+                type="checkbox"
+                name={f.name}
+                required={f.required !== false}
+              />
+              {f.label}
+            </>
+          ) : (
+            <>
+              {f.label}
+              {f.options ? (
+                <select
+                  className="input"
+                  name={f.name}
+                  defaultValue={f.value}
+                  required={f.required !== false}
+                >
+                  {f.options.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              ) : f.type === "textarea" ? (
+                <Textarea
+                  name={f.name}
+                  defaultValue={f.value}
+                  required={f.required !== false}
+                />
+              ) : (
+                <Input
+                  name={f.name}
+                  type={f.type ?? "text"}
+                  defaultValue={f.value}
+                  required={f.required !== false}
+                  min={f.min}
+                  max={f.max}
+                  step={f.step}
+                />
+              )}
+            </>
+          )}
+        </label>
+      ))}
+      {children}
+      {error && <Alert kind="error">{error}</Alert>}
+      <Button type="submit" disabled={pending}>
+        {submit}
+      </Button>
+    </form>
+  );
+}
+export const formText = (f: FormData, k: string) => String(f.get(k) ?? "");
+export const formNumber = (f: FormData, k: string) => Number(formText(f, k));

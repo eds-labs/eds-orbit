@@ -22,6 +22,9 @@ const enabled = Boolean(
  * may reach it. A new table fails this test until it is classified here,
  * has FORCE RLS where required and the grants in scripts/db-deploy.ts.
  */
+// Populated isolation and restricted-grant fixtures live in sales-operations.integration.test.ts.
+// HR reader policies and immutable records need domain fixtures instead of generic CRUD seeds.
+const OPERATIONS_TABLES = ["FinancePaymentNotice","FinanceIssuerRelease", "FinanceSaleOffer", "FinanceStockItem", "FinanceSaleOrder", "FinanceSaleLine", "FinanceStockMovement", "FinanceDelivery", "FinanceIssuedInvoice", "FinanceContract", "FinanceContractRevision", "FinanceSubscription", "FinanceLicenseSeat", "FinanceSubscriptionPeriod", "WorkHrGrant", "WorkEmployee", "WorkAttendance", "WorkTimeCorrection", "WorkAbsence", "WorkEquipment", "WorkEquipmentEvent", "WorkInstructionRevision", "WorkQualityCheck", "WorkQualityMeasure"];
 const PROJECT_TABLES = [
   "AgentRun",
   "AgentSpan",
@@ -1751,6 +1754,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
   it("classifies every table in the public schema", () => {
     const known = [
       ...SCOPED_TABLES,
+      ...OPERATIONS_TABLES,
       ...TENANCY_TABLES,
       ...AUTH_ONLY_TABLES,
       ...SYSTEM_TABLES,
@@ -1763,6 +1767,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
   it("forces row-level security on every scoped and tenancy table", () => {
     for (const name of [
       ...SCOPED_TABLES,
+      ...OPERATIONS_TABLES,
       ...TENANCY_TABLES,
       ...GRANTED_READ_TABLES,
       ...COUNTER_TABLES,

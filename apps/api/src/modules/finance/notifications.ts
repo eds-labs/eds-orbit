@@ -12,6 +12,7 @@ export const FINANCE_REVIEW_NEEDED = "finance_review_needed";
 export const financeUserNotifications: Readonly<
   Record<string, UserNotificationKind>
 > = {
+  finance_contract_due: { label: { en: "Contract deadline", de: "Vertragsfrist" }, emailDefault: false },
   [FINANCE_REVIEW_NEEDED]: {
     label: {
       en: "A finance document needs review",

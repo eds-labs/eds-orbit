@@ -1,0 +1,232 @@
+import { readFileSync, existsSync } from "node:fs";
+import { test, expect } from "./fixtures";
+import { SEED, signIn } from "./settings-center-helpers";
+test.skip(
+  process.env.E2E_OPERATIONS !== "1" || !existsSync(SEED),
+  "needs isolated synthetic operations fixture",
+);
+test("accepts five, delivers and invoices three, repeats Finance handoff and exercises operations in the native shell", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(240000);
+  const fixture = JSON.parse(readFileSync(SEED, "utf8"));
+  const { projectId, people } = fixture;
+  const failures: string[] = [];
+  page.on("pageerror", (e) => failures.push(e.message));
+  await signIn(page);
+  await page.goto(`/p/${projectId}/finance/sales`);
+  await expect(
+    page.getByRole("heading", { name: "Sales and inventory", exact: true }),
+  ).toBeVisible();
+  const suffix = Date.now().toString();
+  const sku = `PILOT-${suffix}`,
+    description =
+      "Synthetic five-piece order with a long inventory description";
+  await page.getByText("Create item", { exact: true }).click();
+  const item = page.getByRole("form", { name: "item", exact: true });
+  await item.getByLabel("SKU", { exact: true }).fill(sku);
+  await item.getByLabel("Name / variant", { exact: true }).fill(description);
+  await item
+    .getByLabel("Location", { exact: true })
+    .fill("Synthetic warehouse");
+  await item.getByRole("button", { name: "Save item", exact: true }).click();
+  const stock = page.getByRole("form", { name: sku, exact: true });
+  await expect(stock).toBeVisible();
+  await stock.locator("[name=delta]").fill("5");
+  await stock.locator("[name=reason]").fill("Synthetic receipt of five units");
+  await stock
+    .getByRole("button", { name: "Record stock movement", exact: true })
+    .click();
+  await expect(
+    page
+      .getByRole("article")
+      .filter({
+        has: page.getByRole("heading", {
+          name: sku + " · " + description,
+          exact: true,
+        }),
+      })
+      .getByText("On hand: 5", { exact: false }),
+  ).toBeVisible();
+  await page.getByText("Create offer", { exact: true }).click();
+  const offer = page.getByRole("form", { name: "offer", exact: true });
+  await offer
+    .getByLabel("Recipient name", { exact: true })
+    .fill(`Synthetic B2B ${suffix}`);
+  await offer
+    .getByLabel("Billing address", { exact: true })
+    .fill("5 Example Street, Test City");
+  await offer.getByLabel("Country code", { exact: true }).fill("US");
+  await offer
+    .getByRole("combobox", { name: "Item", exact: true })
+    .selectOption({ label: sku + " · " + description });
+  await offer.getByLabel("Quantity", { exact: true }).fill("5");
+  await offer.getByRole("button", { name: "Save offer", exact: true }).click();
+  const acceptance = page
+    .getByRole("form", { name: "accept", exact: true })
+    .last();
+  await acceptance.getByRole("checkbox").check();
+  await acceptance
+    .getByRole("button", { name: "Record acceptance", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Create order", exact: true })
+    .last()
+    .click();
+  const order = page
+    .getByRole("form", { name: description, exact: true })
+    .last();
+  await order.getByLabel("Quantity", { exact: true }).fill("5");
+  await order.getByRole("button", { name: "Record", exact: true }).click();
+  await expect(
+    page
+      .getByText("Ordered: 5 · Delivered: 0 · Outstanding: 5 · Reserved: 5", {
+        exact: true,
+      })
+      .last(),
+  ).toBeVisible();
+  await order
+    .getByRole("combobox", { name: "Action", exact: true })
+    .selectOption("deliver");
+  await order.getByLabel("Quantity", { exact: true }).fill("3");
+  await order.getByRole("button", { name: "Record", exact: true }).click();
+  await expect(
+    page
+      .getByText("Ordered: 5 · Delivered: 3 · Outstanding: 2 · Reserved: 2", {
+        exact: true,
+      })
+      .last(),
+  ).toBeVisible();
+  const issue = page.getByRole("form", { name: "issue", exact: true }).last();
+  await issue.getByRole("checkbox").check();
+  const issued = page.waitForResponse(
+    (r) => r.url().endsWith("/issue") && r.request().method() === "POST",
+  );
+  await issue
+    .getByRole("button", { name: "Invoice delivered quantity", exact: true })
+    .click();
+  const response = await issued;
+  expect(response.status()).toBe(200);
+  const first = await response.json();
+  expect(first.finance.totalMicros).toBe("357000000");
+  const repeat = await page.request.post(response.url(), {
+    data: response.request().postDataJSON(),
+    headers: { origin: new URL(page.url()).origin },
+  });
+  expect(repeat.status()).toBe(200);
+  expect((await repeat.json()).id).toBe(first.id);
+  const sales = await (
+    await page.request.get(`/api/projects/${projectId}/finance/sales`)
+  ).json();
+  const current = sales.orders.find((o: any) =>
+    o.invoices.some((i: any) => i.id === first.id),
+  );
+  expect(current.lines[0]).toMatchObject({
+    quantity: 5,
+    delivered: 3,
+    outstanding: 2,
+    reserved: 2,
+  });
+  expect(current.invoices).toHaveLength(1);
+  await page.getByRole("button", { name: first.number, exact: true }).click();
+  await expect(page.getByText(/Open:.*357/)).toBeVisible();
+  const pdf = await page.request.get(
+    `/api/projects/${projectId}/finance/sales/invoices/${first.id}/pdf`,
+  );
+  expect(pdf.status()).toBe(200);
+  expect((await pdf.body()).subarray(0, 8).toString()).toContain("%PDF-1.4");
+  // A named HR custodian approves a separate employee's original correction.
+  await page.goto(`/p/${projectId}/work/personnel`);
+  await expect(
+    page.getByText("450 → 480 min · pending", { exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Save decision", exact: true })
+    .click();
+  await expect(
+    page.getByText("450 → 480 min · approved", { exact: true }),
+  ).toBeVisible();
+  // An equipment assignment and return retain the native history.
+  await page.goto(`/p/${projectId}/work/equipment`);
+  const device = page.getByRole("form", {
+    name: "SYNTHETIC-LAPTOP-001",
+    exact: true,
+  });
+  await device
+    .getByRole("combobox", { name: "Holder (empty on return)", exact: true })
+    .selectOption(people.employee.id);
+  await device.getByRole("button", { name: "Save event", exact: true }).click();
+  await expect(page.getByText(/Synthetic employee · assigned/)).toBeVisible();
+  await device
+    .getByRole("combobox", { name: "Action", exact: true })
+    .selectOption("return");
+  await device
+    .getByRole("combobox", { name: "Holder (empty on return)", exact: true })
+    .selectOption("");
+  await device.getByRole("button", { name: "Save event", exact: true }).click();
+  await expect(page.getByText(/No holder · available/)).toBeVisible();
+  await page
+    .getByRole("button", { name: "History and cutoff", exact: true })
+    .click();
+  await expect(page.getByText(/· return ·/)).toBeVisible();
+  // One failed quality step creates one linked Work corrective task.
+  await page.goto(`/p/${projectId}/work/quality`);
+  const check = page.getByRole("form", { name: "check", exact: true }).first();
+  await check.locator("[name=packaging_pass]").selectOption("false");
+  await check
+    .locator("[name=packaging_evidence]")
+    .fill("Synthetic box is torn.");
+  await check
+    .locator("[name=packaging_cause]")
+    .fill("Synthetic transport damage.");
+  await check
+    .locator("[name=packaging_action]")
+    .fill("Replace synthetic packaging");
+  await check
+    .locator("[name=function_evidence]")
+    .fill("Synthetic function passed.");
+  await check.locator("[name=assignee]").selectOption(people.owner.id);
+  await check.locator("[name=due]").fill("2026-12-15");
+  await check.getByRole("checkbox").check();
+  await check
+    .getByRole("button", { name: "Complete inspection", exact: true })
+    .click();
+  await expect(
+    page.getByRole("link", { name: "Open Work action", exact: true }),
+  ).toHaveCount(1);
+  const exportLink = page
+    .getByRole("link", { name: "Download audit export", exact: true })
+    .first();
+  expect(
+    (await page.request.get((await exportLink.getAttribute("href"))!)).status(),
+  ).toBe(200);
+  // Populated views in the real shell, including the mobile breakpoint.
+  for (const width of [320, 390, 760, 761, 2560]) {
+    await page.setViewportSize({ width, height: width > 1000 ? 1200 : 900 });
+    for (const [path, title] of [
+      ["finance/sales", "Sales and inventory"],
+      ["finance/contracts", "Contracts and licenses"],
+      ["work/personnel", "Attendance"],
+      ["work/equipment", "Equipment"],
+      ["work/quality", "Quality"],
+    ]) {
+      await page.goto(`/p/${projectId}/${path}`);
+      await expect(
+        page.getByRole("heading", { name: title, exact: true }),
+      ).toBeVisible();
+      const overflow = await page.evaluate(() => ({
+        scroll: document.documentElement.scrollWidth,
+        client: document.documentElement.clientWidth,
+      }));
+      expect(overflow.scroll, `${path} @ ${width}`).toBeLessThanOrEqual(
+        overflow.client + 1,
+      );
+      await page.screenshot({
+        path: testInfo.outputPath(`${path.replace("/", "-")}-${width}.png`),
+        fullPage: true,
+        animations: "disabled",
+      });
+    }
+  }
+  expect(failures).toEqual([]);
+});

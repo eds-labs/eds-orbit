@@ -14,6 +14,17 @@ export const workModule: ServerModule = {
   defaultEnabled: false,
   entityKinds: [],
   tables: [
+    "WorkHrGrant",
+    "WorkEmployee",
+    "WorkAttendance",
+    "WorkTimeCorrection",
+    "WorkAbsence",
+    "WorkEquipment",
+    "WorkEquipmentEvent",
+    "WorkInstructionRevision",
+    "WorkQualityCheck",
+    "WorkQualityMeasure",
+
     "WorkInitiative",
     "WorkMilestone",
     "WorkTaskCounter",

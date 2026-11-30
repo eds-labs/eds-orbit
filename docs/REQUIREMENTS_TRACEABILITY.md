@@ -1,5 +1,22 @@
 # Requirements traceability
 
+## EOP #36 sales and internal operations (local technical pilot)
+
+| Requirement | Verification |
+| --- | --- |
+| #13/#22: accepted quantity five, delivered/invoiced quantity three, outstanding two; repeated issuance yields one receivable; concurrent last-unit reservation has one winner. | `sales-operations.integration.test.ts`, `sales-operations.spec.ts` |
+| #13: selected owner-approved issuer fields, reproducible PDF after address change, same Finance/document balance after payment and credit; EUR/B2B and USD/B2C at 19%. | `sales-operations.integration.test.ts` |
+| #21: night shift, break, 450→480 minute correction, eight-hour schedule, DST offsets, independent HR permissions and separate project-time records. | `sales-operations.integration.test.ts`, browser correction decision |
+| #26: released document revision, manually confirmed replacement deadline, old reminder superseded, reader restrictions. | `sales-operations.integration.test.ts` |
+| #27: ten-seat capacity under concurrency, returned seat, immutable period draft once per contract/period, effective terms, delayed duplicate payment without entitlement changes. | `sales-operations.integration.test.ts` |
+| #29: inventory issue/transfer/return, cutoff holder, duplicate/event race and maintenance reminder. | `sales-operations.integration.test.ts`, browser issue/return/history |
+| #30: fixed instruction/document revision, one Work task per failed step, separate implementation/effectiveness evidence and scoped export. | `sales-operations.integration.test.ts`, browser failed inspection/export |
+| New records retain tenant isolation, restricted grants and effective module roles. | Domain integration fixtures, RLS matrix, access matrix, queue dispatch |
+
+Legal invoice formats, jurisdictional tax and working-time rules, native invoice email,
+HR calendar projection and barcode scanning remain outside this bounded pilot;
+see [scope and limitations](SALES_OPERATIONS_PILOT.md).
+
 ## Project company data (local)
 
 | Requirement | Verification |

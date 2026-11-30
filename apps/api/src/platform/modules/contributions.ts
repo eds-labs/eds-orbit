@@ -89,6 +89,7 @@ export type WebhookEventDef = {
  * register every module's contributions once at startup.
  */
 export type ModuleContributions = {
+  releasedDocumentReference?: (tx: DbTx, scope: Scope, id: string, number: number) => Promise<{ documentId: string; number: number; sha256: string }>;
   teamSource?: TeamSource;
   /** Optional, permission-checked read of imported analytics; no provider writes. */
   analyticsSummaries?: Readonly<Record<string, AnalyticsSummaryContribution>>;
@@ -1464,4 +1465,9 @@ export function registeredTeamSources(): Array<[string, TeamSource]> {
   return [...current().byModule.entries()].flatMap(([key, c]) =>
     c.teamSource ? [[key, c.teamSource] as [string, TeamSource]] : [],
   );
+}
+
+/** A registered document owner retains activation and permission checks. */
+export function registeredDocumentReference(owner: string) {
+  return current().byModule.get(owner)?.releasedDocumentReference;
 }

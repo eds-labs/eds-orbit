@@ -1,3 +1,5 @@
+import { SalesView } from "./sales";
+import { ContractsView } from "./contracts";
 import {
   BookOpen,
   ContactRound,
@@ -57,6 +59,8 @@ export const financeWeb: WebModule = {
   aiCeilings: financeAiCeilings,
   attention: financeAttention,
   views: [
+    { key: "finance.sales", path: "sales", component: SalesView, nav: { label: { de: "Verkauf und Lager", en: "Sales and inventory" }, icon: Receipt, order: 16 } },
+    { key: "finance.contracts", path: "contracts", component: ContractsView, nav: { label: { de: "Verträge und Lizenzen", en: "Contracts and licenses" }, icon: Repeat, order: 17 } },
     { key: "finance.clients", path: "clients", component: ClientRecords,
       nav: { label: { de: "Kundenakten", en: "Customer records" }, icon: ContactRound, order: 15 } },
     {

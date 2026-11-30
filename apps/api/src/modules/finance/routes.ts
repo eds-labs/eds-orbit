@@ -191,7 +191,7 @@ async function financeScope(auth: Auth, req: Req, required: PermissionDef) {
  * the finance gate and the work in one project transaction. The result is
  * returned as JSON (bigint as decimal strings).
  */
-async function inFinance<T>(
+export async function inFinance<T>(
   auth: Auth,
   req: Req,
   required: PermissionDef,

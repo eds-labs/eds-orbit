@@ -3319,6 +3319,7 @@ model CrmContact {
 }
 
 model ClientDocument {
+  readerIds String[] @default([])
   id String @id @db.Uuid
   workspaceId String @db.Uuid
   projectId String @db.Uuid
@@ -3464,4 +3465,386 @@ model WorkCountChange {
   delta       Int
 
   @@index([projectId, at])
+}
+
+model FinanceIssuerRelease {
+id String @id @db.Uuid
+workspaceId String @db.Uuid
+projectId String @db.Uuid
+createdAt DateTime @default(now()) @db.Timestamptz(3)
+profileVersion Int
+snapshot Json
+approvedBy String
+@@unique([projectId, id])
+}
+
+model FinanceSaleOffer {
+id String @id @db.Uuid
+workspaceId String @db.Uuid
+projectId String @db.Uuid
+createdAt DateTime @default(now()) @db.Timestamptz(3)
+companyId String @db.Uuid
+revision Int
+externalKey String
+snapshot Json
+acceptedAt DateTime? @db.Timestamptz(3)
+acceptedBy String?
+@@unique([projectId, id])
+@@unique([projectId, externalKey, revision])
+}
+
+model FinanceStockItem {
+id String @id @db.Uuid
+workspaceId String @db.Uuid
+projectId String @db.Uuid
+createdAt DateTime @default(now()) @db.Timestamptz(3)
+sku String
+variant String
+unit String
+location String
+onHand Int @default(0)
+reserved Int @default(0)
+version Int @default(1)
+@@unique([projectId, id])
+@@unique([projectId, sku, location])
+}
+
+model FinanceSaleOrder {
+id String @id @db.Uuid
+workspaceId String @db.Uuid
+projectId String @db.Uuid
+createdAt DateTime @default(now()) @db.Timestamptz(3)
+offerId String @db.Uuid
+externalKey String
+version Int @default(1)
+status String @default("open")
+@@unique([projectId, id])
+@@unique([projectId, offerId])
+@@unique([projectId, externalKey])
+}
+
+model FinanceSaleLine {
+id String @id @db.Uuid
+workspaceId String @db.Uuid
+projectId String @db.Uuid
+createdAt DateTime @default(now()) @db.Timestamptz(3)
+orderId String @db.Uuid
+itemId String @db.Uuid
+position Int
+quantity Int
+reserved Int @default(0)
+delivered Int @default(0)
+canceled Int @default(0)
+unitNet String
+taxBasisPoints Int
+categoryId String @db.Uuid
+description String
+@@unique([projectId, id])
+@@unique([projectId, orderId, position])
+}
+
+model FinanceStockMovement {
+id String @id @db.Uuid
+workspaceId String @db.Uuid
+projectId String @db.Uuid
+createdAt DateTime @default(now()) @db.Timestamptz(3)
+itemId String @db.Uuid
+externalKey String
+kind String
+delta Int
+reservedDelta Int
+reason String
+requestHash String
+@@unique([projectId, id])
+@@unique([projectId, externalKey])
+}
+
+model FinanceDelivery {
+id String @id @db.Uuid
+workspaceId String @db.Uuid
+projectId String @db.Uuid
+createdAt DateTime @default(now()) @db.Timestamptz(3)
+orderId String @db.Uuid
+externalKey String
+requestHash String
+deliveredOn DateTime @db.Date
+lines Json
+@@unique([projectId, id])
+@@unique([projectId, externalKey])
+}
+
+model FinanceIssuedInvoice {
+id String @id @db.Uuid
+workspaceId String @db.Uuid
+projectId String @db.Uuid
+createdAt DateTime @default(now()) @db.Timestamptz(3)
+deliveryId String @db.Uuid
+invoiceId String @db.Uuid
+issuerReleaseId String @db.Uuid
+number String
+snapshot Json
+pdf Bytes
+sha256 String
+@@unique([projectId, id])
+@@unique([projectId, deliveryId])
+@@unique([projectId, invoiceId])
+@@unique([projectId, number])
+}
+
+model FinanceContract {
+id String @id @db.Uuid
+workspaceId String @db.Uuid
+projectId String @db.Uuid
+createdAt DateTime @default(now()) @db.Timestamptz(3)
+companyId String @db.Uuid
+kind String
+title String
+readerIds String[]
+responsibleId String
+version Int @default(1)
+activeRevisionId String? @db.Uuid
+@@unique([projectId, id])
+}
+
+model FinanceContractRevision {
+id String @id @db.Uuid
+workspaceId String @db.Uuid
+projectId String @db.Uuid
+createdAt DateTime @default(now()) @db.Timestamptz(3)
+contractId String @db.Uuid
+number Int
+documentId String @db.Uuid
+documentNumber Int
+wording String
+deadlineAt DateTime @db.Timestamptz(3)
+timeZone String
+approvedBy String
+reminderState String @default("pending")
+remindedAt DateTime? @db.Timestamptz(3)
+@@unique([projectId, id])
+@@unique([projectId, contractId, number])
+}
+
+model FinanceSubscription {
+id String @id @db.Uuid
+workspaceId String @db.Uuid
+projectId String @db.Uuid
+createdAt DateTime @default(now()) @db.Timestamptz(3)
+contractId String @db.Uuid
+revisionId String @db.Uuid
+direction String
+product String
+currency String
+unitNet String
+taxBasisPoints Int
+categoryId String @db.Uuid
+seatLimit Int
+intervalMonths Int
+startsOn DateTime @db.Date
+termsHistory Json
+version Int @default(1)
+@@unique([projectId, id])
+}
+
+model FinanceLicenseSeat {
+id String @id @db.Uuid
+workspaceId String @db.Uuid
+projectId String @db.Uuid
+createdAt DateTime @default(now()) @db.Timestamptz(3)
+subscriptionId String @db.Uuid
+holderId String
+returnedAt DateTime? @db.Timestamptz(3)
+@@unique([projectId, id])
+}
+
+model FinanceSubscriptionPeriod {
+id String @id @db.Uuid
+workspaceId String @db.Uuid
+projectId String @db.Uuid
+createdAt DateTime @default(now()) @db.Timestamptz(3)
+subscriptionId String @db.Uuid
+contractId String @db.Uuid
+period String
+revisionId String @db.Uuid
+snapshot Json
+status String @default("draft")
+@@unique([projectId, id])
+@@unique([projectId, contractId, period])
+}
+
+model WorkHrGrant {
+id String @id @db.Uuid
+workspaceId String @db.Uuid
+projectId String @db.Uuid
+createdAt DateTime @default(now()) @db.Timestamptz(3)
+userId String
+grantedBy String
+active Boolean @default(true)
+@@unique([projectId, id])
+@@unique([projectId, userId])
+}
+
+model WorkEmployee {
+id String @id @db.Uuid
+workspaceId String @db.Uuid
+projectId String @db.Uuid
+createdAt DateTime @default(now()) @db.Timestamptz(3)
+userId String
+managerId String
+timeZone String
+scheduledMinutes Int
+personnel Json
+@@unique([projectId, id])
+@@unique([projectId, userId])
+}
+
+model WorkAttendance {
+id String @id @db.Uuid
+workspaceId String @db.Uuid
+projectId String @db.Uuid
+createdAt DateTime @default(now()) @db.Timestamptz(3)
+employeeId String @db.Uuid
+userId String
+managerId String
+startsAt DateTime @db.Timestamptz(3)
+endsAt DateTime @db.Timestamptz(3)
+breaks Json
+minutes Int
+scheduledMinutes Int
+version Int @default(1)
+@@unique([projectId, id])
+}
+
+model WorkTimeCorrection {
+id String @id @db.Uuid
+workspaceId String @db.Uuid
+projectId String @db.Uuid
+createdAt DateTime @default(now()) @db.Timestamptz(3)
+attendanceId String @db.Uuid
+userId String
+managerId String
+expectedVersion Int
+before Json
+after Json
+reason String
+state String @default("pending")
+decidedBy String?
+decidedAt DateTime? @db.Timestamptz(3)
+@@unique([projectId, id])
+}
+
+model WorkAbsence {
+id String @id @db.Uuid
+workspaceId String @db.Uuid
+projectId String @db.Uuid
+createdAt DateTime @default(now()) @db.Timestamptz(3)
+employeeId String @db.Uuid
+userId String
+managerId String
+startsOn DateTime @db.Date
+endsOn DateTime @db.Date
+reason String
+state String @default("pending")
+shareAvailability Boolean @default(false)
+decidedBy String?
+@@unique([projectId, id])
+}
+
+model WorkEquipment {
+id String @id @db.Uuid
+workspaceId String @db.Uuid
+projectId String @db.Uuid
+createdAt DateTime @default(now()) @db.Timestamptz(3)
+inventoryNumber String
+serialNumber String
+assetType String
+location String
+holderId String?
+status String @default("available")
+maintenanceAt DateTime? @db.Timestamptz(3)
+remindedAt DateTime? @db.Timestamptz(3)
+version Int @default(1)
+@@unique([projectId, id])
+@@unique([projectId, inventoryNumber])
+}
+
+model WorkEquipmentEvent {
+id String @id @db.Uuid
+workspaceId String @db.Uuid
+projectId String @db.Uuid
+createdAt DateTime @default(now()) @db.Timestamptz(3)
+equipmentId String @db.Uuid
+externalKey String
+requestHash String
+kind String
+at DateTime @db.Timestamptz(3)
+holderId String?
+location String
+actorId String
+@@unique([projectId, id])
+@@unique([projectId, externalKey])
+}
+
+model WorkInstructionRevision {
+ documentId String @db.Uuid
+ documentNumber Int
+ fileSha256 String
+id String @id @db.Uuid
+workspaceId String @db.Uuid
+projectId String @db.Uuid
+createdAt DateTime @default(now()) @db.Timestamptz(3)
+instructionKey String
+number Int
+title String
+steps Json
+validFrom DateTime @db.Timestamptz(3)
+releasedBy String
+text String
+@@unique([projectId, id])
+@@unique([projectId, instructionKey, number])
+}
+
+model WorkQualityCheck {
+id String @id @db.Uuid
+workspaceId String @db.Uuid
+projectId String @db.Uuid
+createdAt DateTime @default(now()) @db.Timestamptz(3)
+revisionId String @db.Uuid
+inspectorId String
+results Json
+completedAt DateTime? @db.Timestamptz(3)
+version Int @default(1)
+@@unique([projectId, id])
+}
+
+model WorkQualityMeasure {
+id String @id @db.Uuid
+workspaceId String @db.Uuid
+projectId String @db.Uuid
+createdAt DateTime @default(now()) @db.Timestamptz(3)
+checkId String @db.Uuid
+stepKey String
+taskId String @db.Uuid
+cause String
+completedAt DateTime? @db.Timestamptz(3)
+completedBy String?
+effectivenessAt DateTime? @db.Timestamptz(3)
+effectivenessBy String?
+effectivenessEvidence String?
+@@unique([projectId, id])
+@@unique([projectId, checkId, stepKey])
+}
+
+model FinancePaymentNotice {
+ id String @id @db.Uuid
+ workspaceId String @db.Uuid
+ projectId String @db.Uuid
+ subscriptionId String @db.Uuid
+ sourceKey String
+ requestHash String
+ invoiceId String @db.Uuid
+ paymentId String @db.Uuid
+ createdAt DateTime @default(now()) @db.Timestamptz(3)
+ @@unique([projectId,id])
+ @@unique([projectId,sourceKey])
 }

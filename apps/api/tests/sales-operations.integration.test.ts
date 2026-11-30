@@ -1,0 +1,1090 @@
+import { reconcilePaymentNotice } from "../src/modules/finance/payment-notices.ts";
+import { randomUUID, randomBytes } from "node:crypto";
+import { beforeAll, afterAll, describe, it, expect } from "vitest";
+import {
+  authDb,
+  scoped,
+  closeDatabase,
+  type DbTx,
+} from "../../../packages/db/src/index.ts";
+import type { Scope } from "../../../packages/schemas/src/index.ts";
+import { makeAuth } from "../src/auth.ts";
+import { buildServer } from "../src/server.ts";
+import { CLIENT_IP_HEADER } from "../src/client-ip.ts";
+import { saveCompanyData } from "../src/platform/management/company-data.ts";
+import { emptyCompanyProfile } from "../../../packages/schemas/src/project-company-data.ts";
+import { applyFinanceTemplate } from "../src/modules/finance/setup.ts";
+import { createInvoice } from "../src/modules/finance/invoices.ts";
+import { recordPayment } from "../src/modules/finance/payments.ts";
+import { invoiceDetail } from "../src/modules/finance/queries.ts";
+import { setManualRate } from "../src/modules/finance/fx.ts";
+import * as sales from "../src/modules/finance/sales/service.ts";
+import * as contracts from "../src/modules/finance/contracts.ts";
+import * as hr from "../src/modules/work/operations/personnel.ts";
+import * as equipment from "../src/modules/work/operations/equipment.ts";
+import * as quality from "../src/modules/work/operations/quality.ts";
+import { remindContracts } from "../src/modules/finance/contract-reminders.ts";
+import { remindEquipment } from "../src/modules/work/operations/reminders.ts";
+import { clientRecords } from "../src/modules/finance/client-records.ts";
+import { updateTask } from "../src/modules/work/tasks.ts";
+import { userActor } from "../src/modules/work/common.ts";
+import { readWorkSettings } from "../src/modules/work/settings.ts";
+
+const enabled = !!process.env.TEST_DATABASE_URL;
+describe.skipIf(!enabled)(
+  "EOP 36 synthetic sales and operations acceptance",
+  () => {
+    let app: Awaited<ReturnType<typeof buildServer>>;
+    const people: Record<string, string> = {},
+      cookies: Record<string, string> = {};
+    let workspaceId: string,
+      projectId: string,
+      otherProjectId: string,
+      foreignWorkspace: string,
+      foreignProject: string,
+      companyId: string,
+      partnerId: string,
+      categoryId: string,
+      bankId: string,
+      issuerId: string,
+      documentId: string;
+    const scope = (who = "owner", project = projectId): Scope => ({
+      workspaceId,
+      projectId: project,
+      userId: people[who]!,
+      role: who === "owner" ? "owner" : who === "viewer" ? "viewer" : "editor",
+    });
+    const run = <T>(
+      fn: (tx: DbTx, s: Scope) => Promise<T>,
+      who = "owner",
+      project = projectId,
+    ) => scoped(workspaceId, project, (tx) => fn(tx, scope(who, project)));
+    const call = (
+      who: string,
+      method: "GET" | "POST",
+      path: string,
+      payload?: object,
+      project = projectId,
+    ) =>
+      app.inject({
+        method,
+        url: `/api/projects/${project}${path}`,
+        headers: {
+          origin: process.env.APP_ORIGIN!,
+          cookie: cookies[who] ?? "",
+          [CLIENT_IP_HEADER]: `198.18.${randomBytes(1)[0]}.${(randomBytes(1)[0]! % 254) + 1}`,
+        },
+        ...(payload ? { payload } : {}),
+      });
+    const bankOne = randomUUID(),
+      bankTwo = randomUUID();
+    const profile = {
+      ...emptyCompanyProfile,
+      legalName: "Synthetic Pilot LLC",
+      legalForm: "LLC",
+      address: {
+        ...emptyCompanyProfile.address,
+        street: "1 Sample Avenue",
+        city: "Test City",
+        country: "US",
+      },
+      taxNumber: "SYNTHETIC-TAX",
+      bankAccounts: [
+        {
+          id: bankOne,
+          holder: "Synthetic Pilot LLC",
+          bank: "Pilot Bank",
+          kind: "local" as const,
+          accountNumber: "SYNTHETIC-SELECTED",
+          routingCode: "111000000",
+          bic: "",
+          currency: "USD",
+        },
+        {
+          id: bankTwo,
+          holder: "Private reserve",
+          bank: "Private Bank",
+          kind: "local" as const,
+          accountNumber: "DO-NOT-RELEASE",
+          routingCode: "222000000",
+          bic: "",
+          currency: "USD",
+        },
+      ],
+      defaultBankAccountId: bankOne,
+    };
+    beforeAll(async () => {
+      Object.assign(process.env, {
+        ORBIT_WORK: "true",
+        ORBIT_FINANCE: "true",
+        ORBIT_NOTIFICATIONS: "true",
+        ORBIT_MODULES: "true",
+        ORBIT_MODULE_ROLES: "true",
+        EXECUTION_MODE: "test",
+        ENABLE_EXTERNAL_WRITES: "false",
+      });
+      app = await buildServer();
+      for (const name of ["owner", "manager", "employee", "viewer"]) {
+        const email = `${randomUUID()}@example.invalid`,
+          password = randomBytes(24).toString("base64url");
+        people[name] = (
+          await makeAuth().api.signUpEmail({
+            body: { email, password, name: `Synthetic ${name}` },
+          })
+        ).user.id;
+        const res = await app.inject({
+          method: "POST",
+          url: "/api/auth/sign-in/email",
+          headers: {
+            origin: process.env.APP_ORIGIN!,
+            [CLIENT_IP_HEADER]: `198.19.${randomBytes(1)[0]}.12`,
+          },
+          payload: { email, password },
+        });
+        expect(res.statusCode, res.body).toBe(200);
+        const set = res.headers["set-cookie"];
+        cookies[name] = (Array.isArray(set) ? set : [set])
+          .map((x) => x!.split(";")[0])
+          .join("; ");
+      }
+      workspaceId = (
+        await authDb.workspace.create({
+          data: {
+            name: "EOP36 synthetic",
+            members: {
+              create: Object.entries(people).map(([k, userId]) => ({
+                userId,
+                role: k === "owner" ? "owner" : "viewer",
+              })),
+            },
+          },
+        })
+      ).id;
+      projectId = (
+        await authDb.project.create({
+          data: { workspaceId, name: "EOP36 sample cases" },
+        })
+      ).id;
+      otherProjectId = (
+        await authDb.project.create({
+          data: { workspaceId, name: "EOP36 other" },
+        })
+      ).id;
+      foreignWorkspace = (
+        await authDb.workspace.create({ data: { name: "EOP36 foreign" } })
+      ).id;
+      foreignProject = (
+        await authDb.project.create({
+          data: { workspaceId: foreignWorkspace, name: "Foreign" },
+        })
+      ).id;
+      for (const [who, userId] of Object.entries(people))
+        if (who !== "owner")
+          await authDb.projectMember.create({
+            data: {
+              workspaceId,
+              projectId,
+              userId,
+              role: who === "viewer" ? "viewer" : "editor",
+            },
+          });
+      await run(async (tx, s) => {
+        for (const moduleId of ["finance", "work"])
+          await tx.projectModule.create({
+            data: {
+              workspaceId,
+              projectId,
+              moduleId,
+              enabled: true,
+              moduleVersion: "1.0.0",
+              settings: moduleId === "finance" ? { baseCurrency: "EUR" } : {},
+            },
+          });
+        await applyFinanceTemplate(tx, s);
+        categoryId = (
+          await tx.financeCategory.findFirstOrThrow({
+            where: { projectId, kind: "income" },
+          })
+        ).id;
+        bankId = (
+          await tx.financeAccount.findFirstOrThrow({
+            where: { projectId, code: "1000" },
+          })
+        ).id;
+        partnerId = (
+          await tx.financeCounterparty.create({
+            data: {
+              id: randomUUID(),
+              workspaceId,
+              projectId,
+              name: "Synthetic customer",
+              normalizedName: "synthetic customer",
+            },
+          })
+        ).id;
+        companyId = (
+          await tx.crmCompany.create({
+            data: {
+              id: randomUUID(),
+              workspaceId,
+              projectId,
+              name: "Synthetic customer",
+              externalKey: "customer-1",
+              counterpartyId: partnerId,
+            },
+          })
+        ).id;
+        await saveCompanyData(tx, s, { version: 0, profile });
+        issuerId = (
+          await sales.releaseIssuer(tx, s, {
+            profileVersion: 1,
+            confirmed: true,
+            fields: ["legalName", "legalForm", "address", "taxNumber"],
+            bankAccountIds: [bankOne],
+            contact: "billing@example.invalid",
+          })
+        ).id;
+        await setManualRate(tx, s, {
+          date: "2026-11-30",
+          currency: "USD",
+          perEur: "1.25",
+        });
+        documentId = (
+          await tx.clientDocument.create({
+            data: {
+              id: randomUUID(),
+              workspaceId,
+              projectId,
+              companyId,
+              title: "Synthetic contract and instruction",
+              createdBy: s.userId,
+            },
+          })
+        ).id;
+        for (const number of [1, 2]) {
+          const file = await tx.file.create({
+            data: {
+              id: randomUUID(),
+              workspaceId,
+              projectId,
+              moduleId: "finance",
+              key: `synthetic/${randomUUID()}`,
+              mime: "text/plain",
+              size: 12,
+              sha256: String(number).repeat(64),
+              encryption: "aes-256-gcm/v1",
+              createdBy: s.userId,
+            },
+          });
+          await tx.clientDocumentVersion.create({
+            data: {
+              id: randomUUID(),
+              workspaceId,
+              projectId,
+              documentId,
+              number,
+              fileId: file.id,
+              released: true,
+            },
+          });
+        }
+      });
+    }, 60000);
+    afterAll(async () => {
+      await app?.close();
+      if (workspaceId)
+        await authDb.workspace.delete({ where: { id: workspaceId } });
+      if (foreignWorkspace)
+        await authDb.workspace.delete({ where: { id: foreignWorkspace } });
+      await authDb.user.deleteMany({
+        where: { id: { in: Object.values(people) } },
+      });
+      await closeDatabase();
+    });
+    async function order(
+      currency: "EUR" | "USD" = "EUR",
+      businessType: "B2B" | "B2C" = "B2B",
+      quantity = 5,
+      stock = 5,
+    ) {
+      return run(async (tx, s) => {
+        const item = await sales.createStockItem(tx, s, {
+          sku: randomUUID(),
+          variant: "Pilot unit",
+          unit: "piece",
+          location: "Shelf A",
+        });
+        await sales.moveStock(tx, s, item.id, {
+          externalKey: randomUUID(),
+          kind: "receipt",
+          delta: stock,
+          reason: "Synthetic receipt",
+        });
+        const offer = await sales.createOffer(tx, s, {
+          companyId,
+          externalKey: randomUUID(),
+          revision: 1,
+          snapshot: {
+            businessType,
+            currency,
+            recipient: {
+              name: "Synthetic customer",
+              address: "2 Original Street",
+              country: "US",
+            },
+            lines: [
+              {
+                itemId: item.id,
+                quantity,
+                unitNet: "100.00",
+                taxBasisPoints: 1900,
+                categoryId,
+                description: "Synthetic unit",
+              },
+            ],
+          },
+        });
+        await sales.acceptOffer(tx, s, offer.id);
+        return sales.createOrder(tx, s, offer.id);
+      });
+    }
+    it.each([
+      ["EUR", "B2B"],
+      ["USD", "B2C"],
+    ] as const)(
+      "five accepted, three delivered, two open; one %s %s receivable under concurrent retry",
+      async (c, b) => {
+        const o = await order(c, b);
+        const line = o.lines[0]!;
+        await run((tx, s) =>
+          sales.reserve(tx, s, o.id, {
+            externalKey: `reserve-${o.id}`,
+            lines: [{ lineId: line.id, quantity: 5 }],
+          }),
+        );
+        const delivery = await run((tx, s) =>
+          sales.deliver(tx, s, o.id, {
+            externalKey: `shipment-${o.id}`,
+            deliveredOn: "2026-11-30",
+            lines: [{ lineId: line.id, quantity: 3 }],
+          }),
+        );
+        const input = {
+          issuerReleaseId: issuerId,
+          issueDate: "2026-11-30",
+          dueDate: "2026-12-30",
+          confirmed: true,
+        };
+        const result = await Promise.all([
+          run((tx, s) => sales.issueDelivery(tx, s, delivery.id, input)),
+          run((tx, s) => sales.issueDelivery(tx, s, delivery.id, input)),
+        ]);
+        expect(result[0].id).toBe(result[1].id);
+        expect(result[0].finance.totalMicros).toBe(357000000n);
+        expect(result[0].finance.lines).toHaveLength(1);
+        expect((result[0].snapshot as any).lines[0].quantity).toBe(3);
+        expect(
+          (await run((tx, s) => sales.orderView(tx, s, o.id))).lines[0],
+        ).toMatchObject({
+          quantity: 5,
+          delivered: 3,
+          reserved: 2,
+          outstanding: 2,
+        });
+        expect(
+          await run((tx) =>
+            tx.financeIssuedInvoice.count({
+              where: { projectId, deliveryId: delivery.id },
+            }),
+          ),
+        ).toBe(1);
+        const snapshot = JSON.stringify(result[0].snapshot);
+        expect(snapshot).not.toContain("DO-NOT-RELEASE");
+        expect(snapshot).toContain("SYNTHETIC-SELECTED");
+        await run(async (tx, s) => {
+          await recordPayment(tx, s, {
+            direction: "incoming",
+            accountId: bankId,
+            date: "2026-11-30",
+            currency: c,
+            amountMicros: 100000000n,
+            allocations: [
+              { invoiceId: result[0].invoiceId, amountMicros: 100000000n },
+            ],
+          });
+          await createInvoice(tx, s, {
+            kind: "credit_note",
+            direction: "receivable",
+            counterpartyId: partnerId,
+            creditsInvoiceId: result[0].invoiceId,
+            issueDate: "2026-11-30",
+            currency: c,
+            lines: [
+              {
+                description: "Synthetic credit",
+                amount: "50.00",
+                tax: "9.50",
+                categoryId,
+                allocation: [],
+              },
+            ],
+          });
+          const v = await sales.issuedView(tx, s, result[0].id);
+          expect(v.finance.openAmountMicros).toBe(197500000n);
+          expect(
+            (await invoiceDetail(tx, s, result[0].invoiceId)).openAmountMicros,
+          ).toBe(v.finance.openAmountMicros);
+          await tx.crmCompany.update({
+            where: { id: companyId },
+            data: { name: "Changed customer name" },
+          });
+          const profileRow = await tx.projectCompanyData.findFirstOrThrow({
+            where: { projectId },
+          });
+          await saveCompanyData(tx, s, {
+            version: profileRow.version,
+            profile: {
+              ...profile,
+              address: { ...profile.address, street: "99 Changed Address" },
+            },
+          });
+          expect(
+            JSON.stringify(
+              (await sales.issuedView(tx, s, result[0].id)).snapshot,
+            ),
+          ).toBe(snapshot);
+        });
+        const response = await call(
+          "owner",
+          "GET",
+          `/finance/sales/invoices/${result[0].id}/pdf`,
+        );
+        expect(response.statusCode).toBe(200);
+        expect(response.rawPayload.subarray(0, 8).toString()).toBe("%PDF-1.4");
+        await expect(
+          run((tx) =>
+            tx.financeIssuedInvoice.update({
+              where: { id: result[0].id },
+              data: { number: "MUTATED" },
+            }),
+          ),
+        ).rejects.toThrow();
+      },
+    );
+    it("gives the last stock unit to only one competing order; movements explain inventory", async () => {
+      const o = await order("EUR", "B2B", 1, 1);
+      const second = await run(async (tx, s) => {
+        const offer = await sales.createOffer(tx, s, {
+          companyId,
+          externalKey: randomUUID(),
+          revision: 1,
+          snapshot: {
+            businessType: "B2B",
+            currency: "EUR",
+            recipient: {
+              name: "Buyer 2",
+              address: "Other street",
+              country: "US",
+            },
+            lines: [
+              {
+                itemId: o.lines[0]!.itemId,
+                quantity: 1,
+                unitNet: "100",
+                taxBasisPoints: 1900,
+                categoryId,
+                description: "Last unit",
+              },
+            ],
+          },
+        });
+        await sales.acceptOffer(tx, s, offer.id);
+        return sales.createOrder(tx, s, offer.id);
+      });
+      const results = await Promise.allSettled(
+        [o, second].map((x) =>
+          run((tx, s) =>
+            sales.reserve(tx, s, x.id, {
+              externalKey: x.id,
+              lines: [{ lineId: x.lines[0]!.id, quantity: 1 }],
+            }),
+          ),
+        ),
+      );
+      expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+      await run(async (tx, s) => {
+        const itemId = o.lines[0]!.itemId;
+        await sales.moveStock(tx, s, itemId, {
+          externalKey: randomUUID(),
+          kind: "return",
+          delta: 2,
+          reason: "Returned units",
+        });
+        await sales.moveStock(tx, s, itemId, {
+          externalKey: randomUUID(),
+          kind: "adjustment",
+          delta: -1,
+          reason: "Count correction",
+        });
+        const row = await tx.financeStockItem.findUniqueOrThrow({
+          where: { id: itemId },
+        });
+        const moves = await tx.financeStockMovement.findMany({
+          where: { itemId, projectId },
+        });
+        expect(moves.reduce((a, m) => a + m.delta, 0)).toBe(row.onHand);
+        expect(row.onHand - row.reserved).toBe(1);
+      });
+    });
+    it("protects company data, finance, disabled modules and cross-project IDs", async () => {
+      expect((await call("viewer", "GET", "/finance/sales")).statusCode).toBe(
+        403,
+      );
+      expect(
+        (
+          await call("employee", "POST", "/finance/sales/issuer-releases", {
+            profileVersion: 1,
+            confirmed: true,
+            fields: ["legalName", "address"],
+          })
+        ).statusCode,
+      ).toBe(403);
+      expect(
+        (
+          await call(
+            "owner",
+            "GET",
+            "/finance/sales",
+            undefined,
+            otherProjectId,
+          )
+        ).statusCode,
+      ).toBe(404);
+      expect((await call("", "GET", "/finance/sales")).statusCode).toBe(401);
+      await run(async (tx, s) => {
+        const items = await tx.financeIssuedInvoice.findMany({
+          where: { projectId },
+        });
+        const foreign = { ...s, projectId: otherProjectId };
+        await expect(
+          sales.issuedView(tx, foreign, items[0]!.id),
+        ).rejects.toMatchObject({ code: "NOT_FOUND" });
+      });
+    });
+    it("night shift, break, DST and approved correction are separate from project time and HR ownership", async () => {
+      expect(
+        hr.shiftMinutes({
+          startsAt: "2026-10-24T22:00:00+02:00",
+          endsAt: "2026-10-25T06:00:00+01:00",
+          breaks: [
+            {
+              startsAt: "2026-10-25T01:00:00+02:00",
+              endsAt: "2026-10-25T01:30:00+02:00",
+            },
+          ],
+        }),
+      ).toBe(510);
+      expect(
+        hr.shiftMinutes({
+          startsAt: "2026-03-28T22:00:00+01:00",
+          endsAt: "2026-03-29T06:00:00+02:00",
+          breaks: [
+            {
+              startsAt: "2026-03-29T01:00:00+01:00",
+              endsAt: "2026-03-29T01:30:00+01:00",
+            },
+          ],
+        }),
+      ).toBe(390);
+      await run((tx, s) =>
+        hr.grantHr(tx, s, {
+          userId: people.manager,
+          active: true,
+          confirmed: true,
+        }),
+      );
+      await run(
+        (tx, s) =>
+          hr.createEmployee(tx, s, {
+            userId: people.employee,
+            managerId: people.manager,
+            timeZone: "Europe/Berlin",
+            scheduledMinutes: 480,
+            personnel: {
+              displayName: "Synthetic employee",
+              notes: "PRIVATE PERSONNEL",
+            },
+          }),
+        "manager",
+      );
+      const shift = {
+        startsAt: "2026-11-29T22:00:00+01:00",
+        endsAt: "2026-11-30T06:00:00+01:00",
+        breaks: [
+          {
+            startsAt: "2026-11-30T02:00:00+01:00",
+            endsAt: "2026-11-30T02:30:00+01:00",
+          },
+        ],
+      };
+      const entry = await run(
+        (tx, s) => hr.recordAttendance(tx, s, shift),
+        "employee",
+      );
+      expect(entry.minutes).toBe(450);
+      const correction = await run(
+        (tx, s) =>
+          hr.requestCorrection(tx, s, entry.id, {
+            expectedVersion: 1,
+            shift: { ...shift, endsAt: "2026-11-30T06:30:00+01:00" },
+            reason: "Forgot last thirty minutes",
+          }),
+        "employee",
+      );
+      await expect(
+        run(
+          (tx, s) =>
+            hr.decideCorrection(tx, s, correction.id, { approve: true }),
+          "employee",
+        ),
+      ).rejects.toMatchObject({ code: "HR_APPROVER_REQUIRED" });
+      const decision = await run(
+        (tx, s) => hr.decideCorrection(tx, s, correction.id, { approve: true }),
+        "manager",
+      );
+      expect(decision.decidedBy).toBe(people.manager);
+      expect(decision.before).toMatchObject({ minutes: 450 });
+      expect(decision.after).toMatchObject({ minutes: 480 });
+      const own = await run(hr.personnelOverview, "employee");
+      expect(own.attendance[0]).toMatchObject({
+        minutes: 480,
+        scheduledMinutes: 480,
+        overtimeMinutes: 0,
+      });
+      const hidden = await call("owner", "GET", "/work/personnel");
+      expect(hidden.statusCode, hidden.body).toBe(200);
+      expect(hidden.json()).toMatchObject({
+        admin: false,
+        employees: [],
+        attendance: [],
+        corrections: [],
+      });
+      expect(hidden.body).not.toContain("PRIVATE PERSONNEL");
+      const absence = await run(
+        (tx, s) =>
+          hr.requestAbsence(tx, s, {
+            startsOn: "2026-12-10",
+            endsOn: "2026-12-11",
+            reason: "Private reason",
+            shareAvailability: false,
+          }),
+        "employee",
+      );
+      await run(
+        (tx, s) => hr.decideAbsence(tx, s, absence.id, { approve: true }),
+        "manager",
+      );
+      expect(
+        await run((tx) => tx.workTimeEntry.count({ where: { projectId } })),
+      ).toBe(0);
+      expect(
+        await run((tx) => tx.workEmployee.count({ where: { projectId } })),
+      ).toBe(0);
+    });
+    it("replaces a contract deadline, retains document versions and deduplicates seats and billing periods", async () => {
+      const c = await run((tx, s) =>
+        contracts.createContract(tx, s, {
+          companyId,
+          kind: "supplier",
+          title: "Synthetic annual license",
+          responsibleId: people.owner,
+          readerIds: [people.owner],
+        }),
+      );
+      const revision = (
+        version: number,
+        documentNumber: number,
+        deadlineLocal: string,
+      ) =>
+        run((tx, s) =>
+          contracts.approveContractRevision(tx, s, c.id, {
+            version,
+            documentId,
+            documentNumber,
+            wording: `Notice clause revision ${documentNumber}`,
+            deadlineLocal,
+            timeZone: "Europe/Berlin",
+            confirmed: true,
+          }),
+        );
+      const one = await revision(1, 1, "2026-12-01T09:00");
+      const two = await revision(2, 2, "2026-12-02T09:00");
+      const wider = await run((tx, s) =>
+        contracts.createContract(tx, s, {
+          companyId,
+          kind: "supplier",
+          title: "Attempted wider audience",
+          responsibleId: people.owner,
+          readerIds: [people.owner, people.employee],
+        }),
+      );
+      await expect(
+        run((tx, s) =>
+          contracts.approveContractRevision(tx, s, wider.id, {
+            version: 1,
+            documentId,
+            documentNumber: 1,
+            wording: "Must not broaden the existing document audience",
+            deadlineLocal: "2027-01-01T09:00",
+            timeZone: "Europe/Berlin",
+            confirmed: true,
+          }),
+        ),
+      ).rejects.toMatchObject({ code: "DOCUMENT_AUDIENCE_CONFLICT" });
+      await run(async (tx, s) => {
+        await remindContracts(tx, s, new Date("2026-12-01T08:00:00Z"));
+        expect(
+          (
+            await tx.financeContractRevision.findUniqueOrThrow({
+              where: { id: one.id },
+            })
+          ).reminderState,
+        ).toBe("superseded");
+        expect(
+          (
+            await tx.financeContractRevision.findUniqueOrThrow({
+              where: { id: two.id },
+            })
+          ).reminderState,
+        ).toBe("pending");
+        await remindContracts(tx, s, new Date("2026-12-02T08:00:00Z"));
+        await remindContracts(tx, s, new Date("2026-12-02T08:00:00Z"));
+        expect(
+          (
+            await tx.financeContractRevision.findUniqueOrThrow({
+              where: { id: two.id },
+            })
+          ).reminderState,
+        ).toBe("sent");
+      });
+      expect(
+        (await call("employee", "GET", `/finance/contracts/${c.id}`))
+          .statusCode,
+      ).toBe(404);
+      expect((await run(clientRecords, "employee")).documents).toHaveLength(0);
+      const sub = await run((tx, s) =>
+        contracts.createSubscription(tx, s, {
+          contractId: c.id,
+          revisionId: two.id,
+          direction: "sale",
+          product: "Synthetic licensed product",
+          currency: "EUR",
+          unitNet: "10.00",
+          taxBasisPoints: 1900,
+          categoryId,
+          seatLimit: 10,
+          intervalMonths: 1,
+          startsOn: "2026-11-01",
+        }),
+      );
+      const seatResults = await Promise.allSettled(
+        Array.from({ length: 11 }, (_, i) =>
+          run((tx, s) =>
+            contracts.assignSeat(tx, s, sub.id, {
+              holderId: `license-user-${i}`,
+            }),
+          ),
+        ),
+      );
+      expect(seatResults.filter((x) => x.status === "fulfilled")).toHaveLength(
+        10,
+      );
+      const seat = (
+        seatResults.find(
+          (x) => x.status === "fulfilled",
+        ) as PromiseFulfilledResult<any>
+      ).value;
+      await run((tx, s) => contracts.returnSeat(tx, s, sub.id, seat.id));
+      await run((tx, s) =>
+        contracts.assignSeat(tx, s, sub.id, { holderId: "replacement" }),
+      );
+      const periods = await Promise.all([
+        run((tx, s) =>
+          contracts.draftPeriod(tx, s, sub.id, { period: "2026-11" }),
+        ),
+        run((tx, s) =>
+          contracts.draftPeriod(tx, s, sub.id, { period: "2026-11" }),
+        ),
+      ]);
+      expect(periods[0].id).toBe(periods[1].id);
+      expect(periods[0].snapshot).toMatchObject({
+        quantity: 10,
+        net: "100.00",
+        revisionId: two.id,
+      });
+      await run(async (tx, s) => {
+        const invoice = await tx.financeInvoice.findFirstOrThrow({
+          where: {
+            projectId,
+            direction: "receivable",
+            kind: "invoice",
+            currency: "EUR",
+          },
+        });
+        const modules = await tx.projectModule.findMany({
+          where: { projectId },
+          orderBy: { moduleId: "asc" },
+        });
+        const notice = {
+          sourceKey: "synthetic-provider:payment-1",
+          invoiceId: invoice.id,
+          accountId: bankId,
+          amount: "10.00",
+          occurredOn: "2026-11-30",
+          confirmed: true,
+        };
+        const first = await reconcilePaymentNotice(tx, s, sub.id, notice);
+        const count = await tx.financePayment.count({ where: { projectId } });
+        const delayed = await reconcilePaymentNotice(tx, s, sub.id, notice);
+        expect(delayed.paymentId).toBe(first.paymentId);
+        expect(await tx.financePayment.count({ where: { projectId } })).toBe(
+          count,
+        );
+        expect(
+          await tx.projectModule.findMany({
+            where: { projectId },
+            orderBy: { moduleId: "asc" },
+          }),
+        ).toEqual(modules);
+      });
+    });
+    it("issues, transfers and returns one equipment item with historical holders and one maintenance notice", async () => {
+      const device = await run((tx, s) =>
+        equipment.createEquipment(tx, s, {
+          inventoryNumber: "LAPTOP-001",
+          serialNumber: "SYNTHETIC-SERIAL",
+          assetType: "Laptop",
+          location: "Store",
+          maintenanceAt: "2026-12-01T09:00:00Z",
+        }),
+      );
+      const start = Date.now();
+      const issue = {
+        externalKey: "issue-laptop",
+        expectedVersion: 1,
+        kind: "issue",
+        holderId: people.employee,
+        location: "Office",
+        at: new Date(start).toISOString(),
+      };
+      const issued = await Promise.allSettled([
+        run((tx, s) => equipment.equipmentEvent(tx, s, device.id, issue)),
+        run((tx, s) =>
+          equipment.equipmentEvent(tx, s, device.id, {
+            ...issue,
+            externalKey: "other-issue",
+            holderId: people.manager,
+          }),
+        ),
+      ]);
+      expect(issued.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+      const transferAt = new Date().toISOString();
+      await run((tx, s) =>
+        equipment.equipmentEvent(tx, s, device.id, {
+          externalKey: "transfer-laptop",
+          expectedVersion: 2,
+          kind: "transfer",
+          holderId: people.manager,
+          location: "Workshop",
+          at: transferAt,
+        }),
+      );
+      await run((tx, s) =>
+        equipment.equipmentEvent(tx, s, device.id, {
+          externalKey: "return-laptop",
+          expectedVersion: 3,
+          kind: "return",
+          holderId: null,
+          location: "Store",
+          at: new Date().toISOString(),
+        }),
+      );
+      const historical = await run((tx, s) =>
+        equipment.equipmentView(tx, s, device.id, transferAt),
+      );
+      expect(historical.asOf?.holderId).toBe(people.manager);
+      const current = await run((tx, s) =>
+        equipment.equipmentView(tx, s, device.id),
+      );
+      expect(current.holderId).toBeNull();
+      expect(current.events).toHaveLength(4);
+      expect(
+        (
+          await run((tx, s) =>
+            equipment.createEquipment(tx, s, {
+              inventoryNumber: "LAPTOP-001",
+              serialNumber: "SYNTHETIC-SERIAL",
+              assetType: "Laptop",
+              location: "Store",
+            }),
+          )
+        ).id,
+      ).toBe(device.id);
+      await run(async (tx, s) => {
+        await remindEquipment(tx, s, new Date("2026-12-01T10:00:00Z"));
+        await remindEquipment(tx, s, new Date("2026-12-01T10:00:00Z"));
+        expect(
+          (
+            await tx.workEquipment.findUniqueOrThrow({
+              where: { id: device.id },
+            })
+          ).remindedAt,
+        ).not.toBeNull();
+      });
+      expect(
+        (await call("", "GET", `/work/equipment/${device.id}`)).statusCode,
+      ).toBe(401);
+    });
+    it("pins the instruction revision and separates one corrective Work task from independent effectiveness review", async () => {
+      const release = (documentNumber: number) =>
+        run((tx, s) =>
+          quality.releaseInstruction(tx, s, {
+            instructionKey: "device-issue",
+            title: "Device issue",
+            text: `Approved wording ${documentNumber}`,
+            steps: [{ key: "inspection", label: "Inspect housing" }],
+            documentId,
+            documentNumber,
+            validFrom: "2026-01-01T00:00:00Z",
+            confirmed: true,
+          }),
+        );
+      const r1 = await release(1);
+      const check = await run((tx, s) =>
+        quality.startCheck(tx, s, { instructionKey: "device-issue" }),
+      );
+      const r2 = await release(2);
+      const next = await run((tx, s) =>
+        quality.startCheck(tx, s, { instructionKey: "device-issue" }),
+      );
+      expect(check.revisionId).toBe(r1.id);
+      expect(next.revisionId).toBe(r2.id);
+      const input = {
+        expectedVersion: 1,
+        confirmed: true,
+        results: [
+          {
+            stepKey: "inspection",
+            passed: false,
+            evidence: "Scratch observed",
+            cause: "Packaging damage",
+            actionTitle: "Replace protective packaging",
+            assigneeUserId: people.owner,
+            dueDate: "2026-12-05",
+          },
+        ],
+      };
+      const completed = await run((tx, s) =>
+        quality.submitCheck(tx, s, check.id, input),
+      );
+      const retry = await run((tx, s) =>
+        quality.submitCheck(tx, s, check.id, input),
+      );
+      expect(completed.measures[0]!.id).toBe(retry.measures[0]!.id);
+      expect(completed.measures).toHaveLength(1);
+      const measure = completed.measures[0]!;
+      await expect(
+        run(
+          (tx, s) =>
+            quality.confirmEffectiveness(tx, s, measure.id, {
+              evidence: "Too early",
+              confirmed: true,
+            }),
+          "manager",
+        ),
+      ).rejects.toMatchObject({ code: "MEASURE_NOT_COMPLETED" });
+      await run(async (tx, s) => {
+        const task = await tx.workTask.findUniqueOrThrow({
+          where: { id: measure.taskId },
+        });
+        const settings = (await readWorkSettings(tx, s)).settings;
+        const done = settings.workflow.statuses.find(
+          (x) => x.category === "done",
+        )!;
+        await updateTask(
+          tx,
+          s,
+          task.id,
+          { expectedVersion: task.version, status: done.key },
+          userActor(s),
+        );
+        await quality.completeMeasure(tx, s, measure.id);
+      });
+      const verified = await run(
+        (tx, s) =>
+          quality.confirmEffectiveness(tx, s, measure.id, {
+            evidence: "Second sample passed after packaging replacement",
+            confirmed: true,
+          }),
+        "manager",
+      );
+      expect(verified.completedBy).toBe(people.owner);
+      expect(verified.effectivenessBy).toBe(people.manager);
+    });
+    it("isolates every new relational table from another project and organization, and keeps snapshot grants append-only", async () => {
+      const names = [
+        "FinancePaymentNotice",
+        "FinanceIssuerRelease",
+        "FinanceSaleOffer",
+        "FinanceStockItem",
+        "FinanceSaleOrder",
+        "FinanceSaleLine",
+        "FinanceStockMovement",
+        "FinanceDelivery",
+        "FinanceIssuedInvoice",
+        "FinanceContract",
+        "FinanceContractRevision",
+        "FinanceSubscription",
+        "FinanceLicenseSeat",
+        "FinanceSubscriptionPeriod",
+        "WorkHrGrant",
+        "WorkEmployee",
+        "WorkAttendance",
+        "WorkTimeCorrection",
+        "WorkAbsence",
+        "WorkEquipment",
+        "WorkEquipmentEvent",
+        "WorkInstructionRevision",
+        "WorkQualityCheck",
+        "WorkQualityMeasure",
+      ];
+      for (const name of names) {
+        await run(async (tx) => {
+          const grants = await tx.$queryRaw<
+            Array<{ canRead: boolean; canDelete: boolean }>
+          >`SELECT has_table_privilege(current_user, ${'"' + name + '"'}, 'SELECT') AS "canRead", has_table_privilege(current_user, ${'"' + name + '"'}, 'DELETE') AS "canDelete"`;
+          expect(grants[0], name).toEqual({ canRead: true, canDelete: false });
+        });
+        const own = await run(async (tx, s) => {
+          await hr.hrContext(tx, { ...s, userId: people.manager! });
+          return tx.$queryRawUnsafe<Array<{ n: bigint }>>(
+            `SELECT count(*) n FROM "${name}"`,
+          );
+        });
+        expect(Number(own[0]!.n), name).toBeGreaterThan(0);
+        for (const [w, p] of [
+          [workspaceId, otherProjectId],
+          [foreignWorkspace, foreignProject],
+        ]) {
+          const other = await scoped(w!, p!, (tx) =>
+            tx.$queryRawUnsafe<Array<{ n: bigint }>>(
+              `SELECT count(*) n FROM "${name}" WHERE "projectId"=$1::uuid`,
+              projectId,
+            ),
+          );
+          expect(Number(other[0]!.n), name).toBe(0);
+        }
+      }
+    });
+  },
+);

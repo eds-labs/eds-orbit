@@ -1,0 +1,35 @@
+/* Native sales/operations views share the shell's full-width panels. */
+.root :global(.panel) {
+  padding: 20px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.root :global(.panel) > :is(h2, h3, p, form) {
+  margin: 0;
+  padding: 0;
+}
+.root :global(.support-form) {
+  padding: 0;
+}
+.root details > summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+  font-weight: 600;
+}
+.root details[open] > summary {
+  margin-bottom: 16px;
+}
+.root :global(.support-check) {
+  min-height: 44px;
+}
+.root article:not(:global(.panel)) {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.root :global(.text-link) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}

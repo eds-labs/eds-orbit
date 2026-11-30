@@ -138,7 +138,7 @@ export async function clientRecords(tx: DbTx, scope: Scope) {
   const [companies, contacts, documents] = await Promise.all([
     tx.crmCompany.findMany({ where, orderBy: { name: "asc" } }),
     tx.crmContact.findMany({ where, orderBy: { name: "asc" } }),
-    tx.clientDocument.findMany({ where, orderBy: { title: "asc" } }),
+    tx.clientDocument.findMany({ where: { ...where, OR: [{ readerIds: { isEmpty: true } }, { readerIds: { has: scope.userId } }] }, orderBy: { title: "asc" } }),
   ]);
   const versions = await tx.clientDocumentVersion.findMany({
     where: {
@@ -301,7 +301,7 @@ export async function versionFile(
   number: number,
 ) {
   const doc = await tx.clientDocument.findFirst({
-    where: { projectId: scope.projectId, id },
+    where: { projectId: scope.projectId, id, OR: [{ readerIds: { isEmpty: true } }, { readerIds: { has: scope.userId } }] },
   });
   const version =
     doc &&

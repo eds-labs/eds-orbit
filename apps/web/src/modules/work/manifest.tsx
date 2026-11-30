@@ -1,3 +1,6 @@
+import { PersonnelView } from "./personnel";
+import { EquipmentView } from "./equipment";
+import { QualityView } from "./quality";
 import { Collaboration } from "./collaboration";
 import {
   CalendarCheck,
@@ -54,6 +57,9 @@ export const workWeb: WebModule = {
   attention: workAttention,
   actionRequests: workActionRequests,
   views: [
+    { key: "work-personnel", path: "personnel", component: PersonnelView, nav: { label: { de: "Personalzeit", en: "Attendance" }, icon: UsersRound, order: 70 } },
+    { key: "work-equipment", path: "equipment", component: EquipmentView, nav: { label: { de: "Betriebsmittel", en: "Equipment" }, icon: ListChecks, order: 71 } },
+    { key: "work-quality", path: "quality", component: QualityView, nav: { label: { de: "Qualität", en: "Quality" }, icon: ListChecks, order: 72 } },
     {
       key: "work-collaboration",
       path: "collaboration",
