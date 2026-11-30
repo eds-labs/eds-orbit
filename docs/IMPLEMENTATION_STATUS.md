@@ -1,5 +1,20 @@
 # Implementation status
 
+## EOP #37: shipping, returns and external customer access (2026-11-30, local)
+
+The Finance pilot links existing #22 orders/reservations and delivery positions to
+reconciled shipping labels, deduplicated tracking and origin-linked returns.
+External customers use invitation-bound accounts and explicit per-object grants;
+source withdrawal and grant revocation are rechecked on every read and download.
+The open portal refreshes current access without requiring sign-out. Native
+shipping/customer-access views and the standalone customer page have local
+integration and browser acceptance. No production carrier, deployment or enablement
+is included. Mario explicitly deferred **all #28 implementation** to a later REST
+API/external e-commerce module; its duplicate event exists only in test fixtures.
+The selected #23 path is a return; full repair/warranty processing remains open.
+See [pilot guide](CUSTOMER_SHIPPING_PILOT.md), [plan](plans/EOP_37.md) and
+[validation evidence](evidence/CUSTOMER_SHIPPING_VALIDATION.md).
+
 ## EOP #36: sales and internal operations pilot (2026-11-30, deployed)
 
 The Finance and Work slices now cover accepted offers, reservations, partial

@@ -1,5 +1,21 @@
 # Requirements traceability
 
+## EOP #37 customer/shipping acceptance (local technical pilot)
+
+| Requirement | Verification |
+| --- | --- |
+| #22: replay the same synthetic shop message concurrently; exactly one order and one reservation, including a repeat after delivery. #28 remains deferred. | `customer-shipping.integration.test.ts` |
+| #31: persist intent, lose the response after provider booking, reconstruct the adapter from its durable ledger and recover one label/file; unknown lookup never authorizes a new booking. | `customer-shipping.integration.test.ts`, `customer-shipping.spec.ts` |
+| #31: delivery-position quantity limits, second package, deduplicated/stale tracking, one visible notification per forward status. | `customer-shipping.integration.test.ts` |
+| #23 selected return path: retain the original package, reverse label and physical-receipt stock movement exactly once. | `customer-shipping.integration.test.ts`, native return creation in `customer-shipping.spec.ts` |
+| #25: two customer companies, explicit released document versions, current offer acceptance, external accounts without internal memberships, forwarded links denied. | Both customer-shipping suites |
+| #25: revoke one document in an open session, deny same-cookie and forwarded downloads; member revocation clears remaining access; revoke during slow storage IO. | Both customer-shipping suites |
+| Tenant/module isolation, immutable grant bindings, single-use/expired/revoked invitations. | Domain suite, access matrix, RLS matrix, queue dispatch |
+
+[Validation and remaining provider/repair scope](evidence/CUSTOMER_SHIPPING_VALIDATION.md).
+No shop adapter, external commerce API, real carrier booking or production rollout
+is claimed by this checkpoint.
+
 ## EOP #36 sales and internal operations (deployed technical pilot)
 
 | Requirement | Verification |
