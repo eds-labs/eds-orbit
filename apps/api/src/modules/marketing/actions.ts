@@ -21,6 +21,8 @@ import {
 } from "../../shared.ts";
 import { renderProjectAsset } from "./brand/render-asset.ts";
 import { importMatomoReport, matomoImportInput } from "./analytics/matomo.ts";
+import { requestMatomoSync } from "./analytics/matomo-sync.ts";
+import { matomoSyncInput } from "./analytics/matomo-sync-data.ts";
 import { configureMatomoSchedule } from "./analytics/matomo-schedule.ts";
 import {
   correctMetric,
@@ -353,6 +355,9 @@ export const marketingActions: Record<string, ActionHandler> = {
       "reconcile-manual:" + pub.id + ":" + pub.version,
     );
   }),
+  "request-matomo-sync": sharedTransaction((tx, { scope, input }) =>
+    requestMatomoSync(tx, scope, matomoSyncInput.parse(input)),
+  ),
   "configure-matomo-schedule": sharedTransaction((tx, { scope, input }) =>
     configureMatomoSchedule(tx, scope, input),
   ),

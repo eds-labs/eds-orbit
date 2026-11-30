@@ -88,6 +88,7 @@ describe("module contributions", () => {
         "agent",
         "agent_work",
         "analytics",
+        "matomo_sync",
         // Proactive layer (ADR 0023): delivery decisions, digests, briefings.
         "assistant_briefing",
         "notification_delivery",
@@ -183,6 +184,7 @@ describe("module contributions", () => {
       "knowledge_proposals",
       "knowledge_runs",
       "knowledge_site_runs",
+      "matomo_sync_runs",
       // Proactive layer (ADR 0023): user-private preferences and scheduler marks.
       "notification_preferences",
       "orbit_tasks",
@@ -380,6 +382,7 @@ describe("module contributions", () => {
       "reject-content",
       "release-publication-recovery",
       "render",
+      "request-matomo-sync",
       "resolve-exception",
       "restore-draft-cleanup",
       "resume-live-draft-batch",

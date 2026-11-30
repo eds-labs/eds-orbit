@@ -3,7 +3,7 @@ import {
   authorize,
   PROJECT_OWN,
 } from "../../../platform/tenancy/permissions.ts";
-import { scoped, type DbTx } from "../../../../../../packages/db/src/index.ts";
+import { type DbTx } from "../../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../../packages/schemas/src/index.ts";
 import {
   audit,
@@ -11,23 +11,16 @@ import {
   data,
   DomainError,
   entity,
-  exception,
   list,
   update,
 } from "../../../shared.ts";
-import {
-  matomoGoogleSearchReport,
-  matomoImportMethods,
-  matomoOrganicReports,
-} from "../../../../../../packages/connectors/src/matomo.ts";
-import { importMatomoReport } from "./matomo.ts";
+import { matomoImportMethods } from "../../../../../../packages/connectors/src/matomo.ts";
+import { matomoDayOffset, matomoSiteDay } from "./matomo-sync-data.ts";
 import { connectionVerified } from "../../../platform/connections/connections.ts";
 
 /**
- * Saved Matomo import settings. The worker reads yesterday's and today's
- * aggregate reports twice a day. With organic reports enabled, each run also
- * fills at most two dates in a rolling 28-day window. Re-reading corrections
- * preserves the existing metric identities.
+ * The saved Matomo connection, reporting calendar and streams.
+ * Scheduled and manually requested syncs share this configuration.
  */
 export const matomoScheduleInput = z
   .object({
@@ -46,9 +39,7 @@ export const matomoScheduleInput = z
   .strict();
 
 export const MATOMO_INTERVAL_MS = 12 * 3600_000;
-const ORGANIC_HISTORY_DAYS = 28;
-const ORGANIC_HISTORY_PER_RUN = 2;
-type Schedule = z.infer<typeof matomoScheduleInput>;
+export type MatomoScheduleSettings = z.infer<typeof matomoScheduleInput>;
 
 export async function matomoSchedule(tx: DbTx, scope: Scope) {
   return (await list(tx, scope, "matomo_schedules"))[0] ?? null;
@@ -103,6 +94,9 @@ export async function configureMatomoSchedule(
     configuredBy: scope.userId,
     configuredAt: new Date().toISOString(),
     lastRunAt: unchanged ? (data(existing).lastRunAt ?? null) : null,
+    ...(unchanged && data(existing).syncInitializedFor
+      ? { syncInitializedFor: data(existing).syncInitializedFor }
+      : {}),
   };
   const row = existing
     ? await update(tx, scope, existing, settings)
@@ -122,157 +116,24 @@ export async function nextMatomoRunAt(tx: DbTx, scope: Scope) {
   return Number.isFinite(last) ? new Date(last + MATOMO_INTERVAL_MS) : null;
 }
 
-function siteDay(at: Date, timezone: string) {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: timezone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(at);
-}
-
-/** Calendar subtraction, not 24 elapsed hours: DST can otherwise skip yesterday. */
+/** Calendar subtraction keeps the window stable over DST changes. */
 export function matomoImportDays(now: Date, zone: string) {
-  const today = siteDay(now, zone);
-  return [daysBefore(today, 1), today];
-}
-
-function daysBefore(day: string, days: number) {
-  return new Date(Date.parse(day + "T00:00:00Z") - days * 86400000)
-    .toISOString()
-    .slice(0, 10);
+  const today = matomoSiteDay(now, zone);
+  return [matomoDayOffset(today, -1), today];
 }
 
 /** Search Console data can arrive several days after the reporting date. */
 export function matomoSearchImportDays(today: string) {
-  return Array.from({ length: 7 }, (_, index) => daysBefore(today, 7 - index));
+  return Array.from({ length: 7 }, (_, index) =>
+    matomoDayOffset(today, index - 7),
+  );
 }
 
-async function organicHistory(
-  tx: DbTx,
-  scope: Scope,
-  schedule: Schedule,
-  now: Date,
-  today: string,
-) {
-  const eligible = Array.from(
-    { length: ORGANIC_HISTORY_DAYS - 1 },
-    (_, index) => daysBefore(today, index + 2),
+export function matomoScheduleSettings(row: { data: unknown }) {
+  const settings = data(row);
+  return matomoScheduleInput.parse(
+    Object.fromEntries(
+      Object.keys(matomoScheduleInput.shape).map((key) => [key, settings[key]]),
+    ),
   );
-  // Rotate the starting date so an unavailable archive cannot starve the rest.
-  const offset =
-    Math.floor(now.valueOf() / MATOMO_INTERVAL_MS) % eligible.length;
-  const dates = [...eligible.slice(offset), ...eligible.slice(0, offset)];
-  const completed = await tx.auditEvent.findMany({
-    where: {
-      workspaceId: scope.workspaceId,
-      projectId: scope.projectId,
-      resourceId: schedule.connectorId,
-      action: "matomo.report_imported",
-      AND: [
-        { metadata: { path: ["siteId"], equals: schedule.siteId } },
-        { metadata: { path: ["segment"], equals: "organic_search" } },
-        { metadata: { path: ["timezone"], equals: schedule.siteTimezone } },
-        { metadata: { path: ["currency"], equals: schedule.currency } },
-        { metadata: { path: ["date"], gte: eligible.at(-1)! } },
-        { metadata: { path: ["date"], lte: eligible[0]! } },
-      ],
-    },
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    take: 400,
-    select: { metadata: true },
-  });
-  const observed = new Set(
-    completed.map(({ metadata }) => {
-      const item = metadata as { date: string; method: string };
-      return `${item.date}:${item.method}`;
-    }),
-  );
-  return dates
-    .map((date) => ({
-      date,
-      methods: matomoOrganicReports.filter(
-        (method) => !observed.has(`${date}:${method}`),
-      ),
-    }))
-    .filter((row) => row.methods.length)
-    .slice(0, ORGANIC_HISTORY_PER_RUN);
-}
-
-/** Worker entry: runs due imports for one project and records failures. */
-export async function runScheduledMatomo(scope: Scope, now = new Date()) {
-  const due = await scoped(scope.workspaceId, scope.projectId, async (tx) => {
-    const row = await matomoSchedule(tx, scope);
-    if (!row || data(row).enabled !== true) return null;
-    const last = Date.parse(data(row).lastRunAt ?? "");
-    if (Number.isFinite(last) && now.valueOf() - last < MATOMO_INTERVAL_MS)
-      return null;
-    // Compare-and-swap the run so a slow import cannot start twice.
-    await update(tx, scope, row, {
-      ...data(row),
-      lastRunAt: now.toISOString(),
-    });
-    const schedule = data(row) as Schedule;
-    const days = matomoImportDays(now, schedule.siteTimezone);
-    const history = schedule.organicSearch
-      ? await organicHistory(tx, scope, schedule, now, days[1]!)
-      : [];
-    return { schedule, days, history };
-  });
-  if (!due) return { ran: false };
-  const { schedule, days, history } = due;
-  let failed = 0;
-  const daily = schedule.methods.flatMap((method) =>
-    (method === matomoGoogleSearchReport
-      ? matomoSearchImportDays(days[1]!)
-      : days
-    ).map((date) => ({ method, date, segment: undefined })),
-  );
-  const organic = schedule.organicSearch
-    ? [
-        ...days.map((date) => ({ date, methods: matomoOrganicReports })),
-        ...history,
-      ].flatMap(({ date, methods }) =>
-        methods.map((method) => ({
-          method,
-          date,
-          segment: "organic_search" as const,
-        })),
-      )
-    : [];
-  for (const { method, date, segment } of [...organic, ...daily]) {
-    try {
-      await importMatomoReport(
-        { ...scope, role: "owner" },
-        {
-          connectorId: schedule.connectorId,
-          siteId: schedule.siteId,
-          date,
-          siteTimezone: schedule.siteTimezone,
-          currency: schedule.currency,
-          method,
-          ...(segment ? { segment } : {}),
-        },
-      );
-    } catch (error) {
-      failed++;
-      if (
-        error instanceof DomainError &&
-        ["MATOMO_AUTHENTICATION_FAILED", "MATOMO_RATE_LIMITED"].includes(
-          error.code,
-        )
-      )
-        break;
-    }
-  }
-  if (failed)
-    await scoped(scope.workspaceId, scope.projectId, (tx) =>
-      exception(
-        tx,
-        scope,
-        "MATOMO_SCHEDULED_IMPORT_FAILED",
-        schedule.connectorId,
-      ),
-    );
-  return { ran: true, failed };
 }

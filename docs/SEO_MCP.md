@@ -255,3 +255,10 @@ and [Google URL Inspection API](https://developers.google.com/webmaster-tools/v1
 
 See the [SEO MCP regression report](evidence/SEO_MCP_REGRESSION.md) for the
 FamilyPlan follow-up, rollout and production acceptance steps.
+
+## Matomo historical imports
+
+Use the separately project-scoped Marketing tools `matomo_sync_request`,
+`matomo_sync_status` and `matomo_data_coverage` for the site's import workflow and
+coverage. A request uses Orbit owner approval and the existing background worker.
+The read tools consume stored observations. See [Matomo synchronization and MCP contracts](MATOMO_SYNC.md).

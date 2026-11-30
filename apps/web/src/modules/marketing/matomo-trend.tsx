@@ -24,7 +24,13 @@ type Measurement = Partial<
     unknown
   >
 >;
-export type MatomoTrendData = { items: Measurement[]; truncated: boolean };
+export type MatomoTrendData = {
+  items: Measurement[];
+  truncated: boolean;
+  window?: { startDate: string; endDate: string };
+  days?: number;
+  rowLimit?: number;
+};
 const reportMetrics: ReadonlyMap<string, readonly Metric[]> = new Map([
   ["VisitsSummary.get", ["sessions"]],
   ["Actions.get", ["pageviews", "outlinkClicks"]],
@@ -86,12 +92,11 @@ function reportSeries(items: Measurement[]) {
 }
 
 const TREND_DAYS = 30;
-function dailyValues(series: Series, metric: Metric) {
-  const last = [...series.byDay.keys()].sort().at(-1)!;
-  return Array.from({ length: TREND_DAYS }, (_, index) => {
-    const date = new Date(
-      Date.parse(last) - (TREND_DAYS - 1 - index) * 86_400_000,
-    );
+function dailyValues(series: Series, metric: Metric, data: MatomoTrendData) {
+  const last = data.window?.endDate ?? [...series.byDay.keys()].sort().at(-1)!;
+  const days = data.days ?? TREND_DAYS;
+  return Array.from({ length: days }, (_, index) => {
+    const date = new Date(Date.parse(last) - (days - 1 - index) * 86_400_000);
     const day = date.toISOString().slice(0, 10);
     const value = series.byDay.get(day)?.[metric];
     return {
@@ -121,7 +126,7 @@ export function MatomoTrend({
   const metric = selected?.metrics.includes(metricKey)
     ? metricKey
     : selected?.metrics[0];
-  const points = selected && metric ? dailyValues(selected, metric) : [];
+  const points = selected && metric ? dailyValues(selected, metric, data) : [];
   const observed = points.filter(({ value }) => value !== null);
   const max = Math.max(0, ...observed.map(({ value }) => value ?? 0));
   const number = new Intl.NumberFormat(locale);
@@ -151,8 +156,8 @@ export function MatomoTrend({
       {data.truncated && (
         <p className={styles.note}>
           {de
-            ? "Angezeigt werden bis zu 500 zuletzt importierte Matomo-Tagesmessungen."
-            : "The chart uses up to 500 of the most recently imported daily Matomo measurements."}
+            ? `Angezeigt werden bis zu ${data.rowLimit ?? 500} importierte Matomo-Tagesmessungen.`
+            : `The chart uses up to ${data.rowLimit ?? 500} imported daily Matomo measurements.`}
         </p>
       )}
       {selected && metric ? (
@@ -192,8 +197,8 @@ export function MatomoTrend({
             {longDate.format(points[0]!.date)} –{" "}
             {longDate.format(points.at(-1)!.date)} ·{" "}
             {de
-              ? `${observed.length} von ${TREND_DAYS} Tagen mit Messwerten`
-              : `${observed.length} of ${TREND_DAYS} days with measurements`}
+              ? `${observed.length} von ${points.length} Tagen mit Messwerten`
+              : `${observed.length} of ${points.length} days with measurements`}
           </p>
           {selected.method === googleSearchReport && (
             <p className={styles.note}>
@@ -209,7 +214,13 @@ export function MatomoTrend({
                   {max > 0 && <span>{number.format(max)}</span>}
                   <span>0</span>
                 </div>
-                <div className={styles.bars}>
+                <div
+                  className={styles.bars}
+                  style={{
+                    gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))`,
+                  }}
+                  data-dense={points.length > 90 ? "" : undefined}
+                >
                   {points.map((point) => (
                     <div className={styles.slot} key={point.day}>
                       {point.value !== null && (
@@ -226,7 +237,11 @@ export function MatomoTrend({
                   ))}
                 </div>
                 <div className={styles.dates}>
-                  {[points[0]!, points[14]!, points.at(-1)!].map((point) => (
+                  {[
+                    points[0]!,
+                    points[Math.floor((points.length - 1) / 2)]!,
+                    points.at(-1)!,
+                  ].map((point) => (
                     <span key={point.day}>{date.format(point.date)}</span>
                   ))}
                 </div>

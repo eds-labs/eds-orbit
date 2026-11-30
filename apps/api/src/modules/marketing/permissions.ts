@@ -17,6 +17,7 @@ export const marketingActionPermissions = actionPermissions("marketing", {
     "correct-metric",
     "discard-content",
     "import-matomo",
+    "request-matomo-sync",
     "memory-lifecycle",
     "postiz-assign-channels",
     "postiz-draft-handoff",

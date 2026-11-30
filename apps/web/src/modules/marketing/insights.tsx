@@ -5,6 +5,7 @@ import { RecordDetail } from "@/platform/ui/record-detail";
 import { marketingRecordActions } from "./record-actions";
 import { useState } from "react";
 import { MatomoImport, MatomoSchedule } from "./matomo-tools";
+import { MatomoSync } from "./matomo-sync";
 import { MatomoTrend, type MatomoTrendData } from "./matomo-trend";
 import { matomoReportLabel } from "./matomo-reports";
 import { BarChart3, Brain, Plus, FlaskConical } from "lucide-react";
@@ -52,8 +53,9 @@ export function Analytics() {
   const metrics = useCollection("metrics"),
     insights = useCollection("insights"),
     experiments = useCollection("experiments");
+  const [matomoDays, setMatomoDays] = useState<number>(28);
   const trend = useResource<MatomoTrendData>(
-    `/projects/${project.id}/marketing/matomo-trend?revision=${revision}`,
+    `/projects/${project.id}/marketing/matomo-trend?revision=${revision}&days=${matomoDays}`,
   );
   const [csvImport, setCsvImport] = useState(false),
     [tab, setTab] = useState("metrics"),
@@ -94,6 +96,7 @@ export function Analytics() {
           </>
         )}
       </PageHead>
+      <MatomoSync days={matomoDays} setDays={setMatomoDays} onFinished={trend.refresh} />
       {trend.loading && <Loading />}
       <ResourceError error={trend.error} retry={trend.refresh} />
       {trend.data && <MatomoTrend data={trend.data} locale={locale} />}

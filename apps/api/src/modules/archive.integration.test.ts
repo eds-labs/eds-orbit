@@ -7,11 +7,12 @@ import {
   type DbTx,
 } from "../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../packages/schemas/src/index.ts";
-import { create, data, encrypt } from "../shared.ts";
+import { create, data, encrypt, entity } from "../shared.ts";
+import { configureMatomoSchedule } from "./matomo-schedule.ts";
 import {
-  configureMatomoSchedule,
+  matomoSyncJob,
   runScheduledMatomo,
-} from "./matomo-schedule.ts";
+} from "./marketing/analytics/matomo-sync.ts";
 import { archiveMission } from "./mission-archive.ts";
 import { sweepProject } from "./lifecycle.ts";
 import {
@@ -165,25 +166,39 @@ describe.skipIf(!enabled)("archiving missions and chats", () => {
       run((tx) => configureMatomoSchedule(tx, scope, { ...input, siteId: 4 })),
     ).rejects.toThrow("MATOMO_CONNECTOR_SCOPE");
     await run((tx) => configureMatomoSchedule(tx, scope, input));
-    vi.stubEnv("CREDENTIAL_KEY", "");
     const now = new Date("2026-10-01T06:00:00Z");
-    expect(await runScheduledMatomo(scope, now)).toEqual({
-      ran: true,
-      failed: 2,
+    const first = await runScheduledMatomo(scope, now);
+    expect(first).toMatchObject({ ran: true, run: { status: "queued" } });
+    if (!first.ran) throw new Error("Missing Matomo run");
+    const job = await run(async (tx) => {
+      const row = await entity(tx, scope, "matomo_sync_runs", first.run.id);
+      return entity(tx, scope, "jobs", data(row).currentJobId);
     });
+    vi.stubEnv("CREDENTIAL_KEY", "af".repeat(32));
+    try {
+      expect(
+        await matomoSyncJob.handler({
+          scope,
+          jobId: job.id,
+          job: { ...data(job), attempts: 1 },
+          executionMode: "test",
+        }),
+      ).toEqual({ status: "failed", errorCode: "MATOMO_CONNECTION_REQUIRED" });
+    } finally {
+      vi.unstubAllEnvs();
+    }
     expect(
       await runScheduledMatomo(scope, new Date(now.valueOf() + 3600_000)),
     ).toEqual({ ran: false });
     expect(
       await runScheduledMatomo(scope, new Date(now.valueOf() + 12 * 3600_000)),
-    ).toMatchObject({ ran: true });
-    vi.unstubAllEnvs();
+    ).toMatchObject({ ran: true, run: { mode: "missing" } });
     const failures = await run((tx) =>
       tx.entity.count({
         where: {
           projectId: scope.projectId,
           kind: "exceptions",
-          data: { path: ["code"], equals: "MATOMO_SCHEDULED_IMPORT_FAILED" },
+          data: { path: ["code"], equals: "MATOMO_CONNECTION_REQUIRED" },
         },
       }),
     );

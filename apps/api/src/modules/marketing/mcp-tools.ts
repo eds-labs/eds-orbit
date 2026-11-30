@@ -1,3 +1,4 @@
+import { matomoReadTools, matomoSyncProposal } from "./analytics/matomo-mcp.ts";
 import { mission } from "../../../../../packages/schemas/src/index.ts";
 import { validateDraftMission } from "./assistant/proposals.ts";
 import { proposeImageRequest } from "./brand/image-requests.ts";
@@ -282,10 +283,11 @@ const writes = [
     },
   }),
 ];
-const allWrites = [...writes, ...creativeWrites];
+const allWrites = [...writes, ...creativeWrites, matomoSyncProposal];
 export const marketingMcpTools = [
   ...reads,
   ...creativeReads,
+  ...matomoReadTools,
   ...allWrites.map((w) => w.tool),
 ];
 export const marketingMcpActions = Object.fromEntries(

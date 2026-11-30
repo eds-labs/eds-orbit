@@ -1,3 +1,4 @@
+import { matomoSyncJob } from "./analytics/matomo-sync.ts";
 import { scoped } from "../../../../../packages/db/src/index.ts";
 import type { JobDef } from "../../platform/jobs/types.ts";
 import { data, entity, exception, update } from "../../shared.ts";
@@ -39,6 +40,7 @@ export const AUTOPILOT_ON_SOCIAL_NOT_APPROVED =
  * rules moved unchanged from apps/worker/src/main.ts.
  */
 export const marketingJobs: JobDef[] = [
+  matomoSyncJob,
   {
     queueClass: "publishing",
     concurrency: 2,

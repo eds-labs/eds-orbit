@@ -1,8 +1,6 @@
 import type { PeriodicTask } from "../../platform/jobs/types.ts";
-import {
-  nextMatomoRunAt,
-  runScheduledMatomo,
-} from "./analytics/matomo-schedule.ts";
+import { nextMatomoRunAt } from "./analytics/matomo-schedule.ts";
+import { runScheduledMatomo } from "./analytics/matomo-sync.ts";
 import {
   checkPostizQueue,
   nextPostizQueueCheckAt,

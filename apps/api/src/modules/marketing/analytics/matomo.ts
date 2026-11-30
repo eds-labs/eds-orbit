@@ -1,3 +1,5 @@
+import { matomoSchedule, matomoScheduleSettings } from "./matomo-schedule.ts";
+import { matomoDateWindow, type MatomoSyncInput } from "./matomo-sync-data.ts";
 import { connectionAccess } from "../../../platform/connections/connections.ts";
 import { lockMetrics } from "./metric-report.ts";
 import { z } from "zod";
@@ -463,9 +465,16 @@ function matomoFailure(error: ConnectorError, report: MatomoReportInput) {
   return "MATOMO_REPORT_UNAVAILABLE";
 }
 
+type MatomoExecution = {
+  verify(tx: DbTx): Promise<void>;
+  takeSlot(baseUrl: string): Promise<void>;
+  onImported(tx: DbTx, observedVisits: boolean): Promise<void>;
+};
+
 export async function importMatomoReport(
   scope: Scope,
   rawInput: MatomoImportInput,
+  execution?: MatomoExecution,
 ) {
   authorize(scope, PROJECT_OWN, "OWNER_REQUIRED");
   const input = matomoImportInput.parse(rawInput);
@@ -473,6 +482,7 @@ export async function importMatomoReport(
     scope.workspaceId,
     scope.projectId,
     async (tx) => {
+      await execution?.verify(tx);
       const row = await entity(tx, scope, "connectors", input.connectorId);
       // The project's own key, or a granted central connection's (ADR 0014).
       return {
@@ -489,8 +499,9 @@ export async function importMatomoReport(
   )
     throw new DomainError("MATOMO_CONNECTOR_SCOPE", 403);
   if (!access) throw new DomainError("CREDENTIAL_CONFIGURATION_REQUIRED");
+  const baseUrl = access.baseUrl ?? c.baseUrl;
   const client = createMatomoClient({
-    baseUrl: access.baseUrl ?? c.baseUrl,
+    baseUrl,
     token: access.credential,
     allowedSiteIds: [input.siteId],
   });
@@ -503,8 +514,9 @@ export async function importMatomoReport(
     ...(input.goalId ? { goalId: input.goalId } : {}),
     ...(input.segment ? { segment: input.segment } : {}),
   };
-  const readReport = (report: MatomoReportInput) =>
-    client.report(report).catch(async (error: unknown) => {
+  const readReport = async (report: MatomoReportInput) => {
+    await execution?.takeSlot(baseUrl);
+    return client.report(report).catch(async (error: unknown) => {
       if (!(error instanceof ConnectorError)) throw error;
       const code = matomoFailure(error, report);
       await scoped(scope.workspaceId, scope.projectId, async (tx) => {
@@ -519,6 +531,7 @@ export async function importMatomoReport(
       });
       throw new DomainError(code, code === "MATOMO_RATE_LIMITED" ? 429 : 502);
     });
+  };
   const snapshot = await readReport(request);
   let goalsConfigured: boolean | null = null;
   if (input.method === "Goals.get") {
@@ -544,6 +557,7 @@ export async function importMatomoReport(
       throw new DomainError("MATOMO_GOAL_NOT_CONFIGURED");
   }
   return scoped(scope.workspaceId, scope.projectId, async (tx) => {
+    await execution?.verify(tx);
     const current = await entity(tx, scope, "connectors", connector.id);
     if (
       current.version !== connector.version ||
@@ -559,7 +573,7 @@ export async function importMatomoReport(
       accessNow.baseUrl !== access.baseUrl
     )
       throw new DomainError("CONNECTOR_CHANGED", 409);
-    return importMatomoSnapshot(
+    const result = await importMatomoSnapshot(
       tx,
       scope,
       input,
@@ -567,12 +581,32 @@ export async function importMatomoReport(
       goalsConfigured,
       current.version,
     );
+    if (execution) {
+      const observed =
+        input.method !== "VisitsSummary.get" ||
+        count((snapshot.data as Record<string, unknown>).nb_visits) !== null;
+      await execution.onImported(tx, observed);
+    }
+    return result;
   });
 }
 
 /** Keep high-volume campaign and page detail out of the website-wide trend. */
-export async function readMatomoTrend(tx: DbTx, scope: Scope) {
-  const rowLimit = 500;
+export async function readMatomoTrend(
+  tx: DbTx,
+  scope: Scope,
+  days?: MatomoSyncInput["days"],
+) {
+  const scheduled = days ? await matomoSchedule(tx, scope) : null;
+  const site = scheduled ? matomoScheduleSettings(scheduled) : null;
+  const window =
+    site && days
+      ? matomoDateWindow(new Date(), site.siteTimezone, {
+          mode: "historical",
+          days,
+        })
+      : null;
+  const rowLimit = window ? days! * 3 : 500;
   const rows = await tx.entity.findMany({
     where: {
       workspaceId: scope.workspaceId,
@@ -582,6 +616,16 @@ export async function readMatomoTrend(tx: DbTx, scope: Scope) {
         { data: { path: ["source"], equals: "matomo" } },
         { data: { path: ["synthetic"], equals: false } },
         { data: { path: ["segment"], equals: Prisma.AnyNull } },
+        ...(site && window
+          ? [
+              { data: { path: ["connectorId"], equals: site.connectorId } },
+              { data: { path: ["siteId"], equals: site.siteId } },
+              { data: { path: ["timezone"], equals: site.siteTimezone } },
+              { data: { path: ["currency"], equals: site.currency } },
+              { data: { path: ["date"], gte: window.startDate } },
+              { data: { path: ["date"], lte: window.endDate } },
+            ]
+          : []),
         {
           OR: [
             "VisitsSummary.get",
@@ -627,5 +671,6 @@ export async function readMatomoTrend(tx: DbTx, scope: Scope) {
       };
     }),
     truncated: rows.length > rowLimit,
+    ...(window ? { window, days, rowLimit } : {}),
   };
 }

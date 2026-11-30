@@ -1,3 +1,5 @@
+import { matomoDataCoverage, matomoSyncStatus } from "./analytics/matomo-sync.ts";
+import { matomoCoverageInput, matomoSyncDays } from "./analytics/matomo-sync-data.ts";
 import { readMatomoTrend } from "./analytics/matomo.ts";
 import { assertModuleEnabled } from "../../platform/modules/enforcement.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
@@ -100,15 +102,27 @@ export const marketingRoutes: RoutesContribution = (context) => {
   marketingPlanRoutes(context);
   marketingReportRoutes(context);
   creativeRoutes(context);
+  app.get("/api/projects/:projectId/marketing/matomo-sync", async (req) => {
+    const { projectId } = z.object({ projectId: schemas.id }).parse(req.params);
+    const query = z.object({ days: z.coerce.number().optional() }).parse(req.query);
+    const { days } = matomoCoverageInput.parse({ days: query.days });
+    const scope = moduleScope(await scopeFor(auth, req, projectId), "marketing");
+    return scoped(scope.workspaceId, scope.projectId, async (tx) => {
+      await assertModuleEnabled(tx, scope, "marketing");
+      return { ...await matomoSyncStatus(tx, scope), coverage: await matomoDataCoverage(tx, scope, days) };
+    });
+  });
   app.get("/api/projects/:projectId/marketing/matomo-trend", async (req) => {
     const { projectId } = z.object({ projectId: schemas.id }).parse(req.params);
+    const query = z.object({ days: z.coerce.number().optional() }).parse(req.query);
+    const days = matomoSyncDays.optional().parse(query.days);
     const scope = moduleScope(
       await scopeFor(auth, req, projectId),
       "marketing",
     );
     return scoped(scope.workspaceId, scope.projectId, async (tx) => {
       await assertModuleEnabled(tx, scope, "marketing");
-      return readMatomoTrend(tx, scope);
+      return readMatomoTrend(tx, scope, days);
     });
   });
   app.post(

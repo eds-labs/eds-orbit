@@ -57,9 +57,12 @@
 .bars {
   height: 136px;
   display: grid;
-  grid-template-columns: repeat(30, minmax(0, 1fr));
   gap: clamp(1px, 0.5vw, 5px);
   border-block: 1px solid var(--border);
+}
+
+.bars[data-dense] {
+  gap: 0;
 }
 
 .slot {

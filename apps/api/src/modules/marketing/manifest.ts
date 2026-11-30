@@ -96,6 +96,7 @@ export const marketingModule: ServerModule = {
     },
     { kind: "community_groups", description: "Linked community groups" },
     { kind: "matomo_schedules", description: "Saved Matomo imports" },
+    { kind: "matomo_sync_runs", description: "Matomo import checkpoints", exported: false },
     { kind: "slack_actions", description: "Slack approval actions" },
     { kind: "slack_messages", description: "Sent Slack digests" },
     {

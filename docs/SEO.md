@@ -105,3 +105,5 @@ saved analysis remain associated with the earlier revision until expiry.
 See [SEO MCP](SEO_MCP.md) for contracts and [implementation evidence](evidence/SEO_INTELLIGENCE_IMPLEMENTATION.md) for verification.
 
 See the [SEO MCP regression report](evidence/SEO_MCP_REGRESSION.md) for the FamilyPlan diagnosis, release steps and current verification.
+
+For a larger historical import or a missing-days repair, use [Matomo synchronization in Marketing](MATOMO_SYNC.md).

@@ -1,8 +1,17 @@
 import {
+  matomoDataCoverage,
+  matomoSyncJob,
+  matomoSyncStatus,
+  requestMatomoSync,
+  runScheduledMatomo,
+} from "./matomo-sync.ts";
+import { matomoDateWindow, matomoWindowDates } from "./matomo-sync-data.ts";
+import { matomoSyncProposal } from "./matomo-mcp.ts";
+import { decideActionRequest } from "../../../platform/governance/action-requests.ts";
+import {
   configureMatomoSchedule,
   matomoImportDays,
   matomoSearchImportDays,
-  runScheduledMatomo,
 } from "./matomo-schedule.ts";
 import {
   afterAll,
@@ -21,9 +30,10 @@ import {
   type PrismaClient,
 } from "../../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../../packages/schemas/src/index.ts";
-import { create, data, encrypt, update } from "../../../shared.ts";
+import { create, data, encrypt, entity, update } from "../../../shared.ts";
 import { analyze } from "../pipeline/workflow.ts";
 import { readImportedMatomoSummary } from "./seo-summary.ts";
+vi.mock("./matomo-rate.ts", () => ({ takeMatomoSlot: async () => undefined }));
 const transport = vi.hoisted(() => ({ report: vi.fn() }));
 vi.mock(
   import("../../../../../../packages/connectors/src/matomo.ts"),
@@ -70,6 +80,17 @@ const snapshot = (
   goalsConfigured: null,
 });
 describe("Matomo schedule calendar days", () => {
+  it("limits historic selections to exact completed site days", () => {
+    const now = new Date("2026-03-29T22:30:00Z");
+    for (const days of [7, 28, 90, 180, 365] as const) {
+      const window = matomoDateWindow(now, "Europe/Berlin", {
+        days,
+        mode: "historical",
+      });
+      expect(window.endDate).toBe("2026-03-29");
+      expect(matomoWindowDates(window)).toHaveLength(days);
+    }
+  });
   it("does not skip yesterday after a short daylight-saving day", () => {
     expect(
       matomoImportDays(new Date("2026-03-29T22:30:00Z"), "Europe/Berlin"),
@@ -232,6 +253,27 @@ describe.skipIf(!enabled)(
       connectorId: string;
     const run = <T>(fn: Parameters<typeof scoped<T>>[2]) =>
       scoped(scope.workspaceId, scope.projectId, fn);
+    async function processBatch(id: string, attempts = 1) {
+      const current = await run(async (tx) => {
+        const row = await entity(tx, scope, "matomo_sync_runs", id);
+        if (!["queued", "retry_scheduled"].includes(data(row).status))
+          return null;
+        return entity(tx, scope, "jobs", data(row).currentJobId);
+      });
+      if (!current) return false;
+      await matomoSyncJob.handler({
+        scope,
+        jobId: current.id,
+        job: { ...data(current), attempts },
+        executionMode: "test",
+      });
+      return true;
+    }
+    async function drain(id: string) {
+      for (let batches = 0; batches < 100; batches++)
+        if (!(await processBatch(id))) return;
+      throw new Error("Matomo run did not finish");
+    }
     beforeAll(() => {
       auth = createClient(process.env.TEST_AUTH_DATABASE_URL!);
       vi.stubEnv("CREDENTIAL_KEY", randomBytes(32).toString("hex"));
@@ -463,16 +505,17 @@ describe.skipIf(!enabled)(
           metrics[request.method as keyof typeof metrics],
         );
       });
-      const now = new Date("2026-09-16T12:00:00Z");
-      expect(await runScheduledMatomo(scope, now)).toEqual({
-        ran: true,
-        failed: 0,
-      });
+      const now = new Date("2026-09-17T12:00:00Z");
+      const initial = await runScheduledMatomo(scope, now);
+      expect(initial).toMatchObject({ ran: true, run: { mode: "missing" } });
+      if (!initial.ran) throw new Error("Initial run was not scheduled");
+      expect(transport.report).not.toHaveBeenCalled();
+      await drain(initial.run.id);
       const organic = transport.report.mock.calls
         .map(([request]) => request)
         .filter((request) => request.segment === "organic_search");
-      expect(new Set(organic.map((request) => request.date)).size).toBe(4);
-      expect(organic).toHaveLength(20);
+      expect(new Set(organic.map((request) => request.date)).size).toBe(28);
+      expect(organic).toHaveLength(28 * 5);
       expect(await runScheduledMatomo(scope, now)).toEqual({ ran: false });
       const period = { startDate: "2026-09-15", endDate: "2026-09-16" };
       const binding = { connectionId: connectorId, siteId: 17 };
@@ -513,9 +556,16 @@ describe.skipIf(!enabled)(
       ]);
 
       transport.report.mockClear();
-      expect(
-        await runScheduledMatomo(scope, new Date("2026-09-17T00:00:00Z")),
-      ).toEqual({ ran: true, failed: 0 });
+      const refresh = await runScheduledMatomo(
+        scope,
+        new Date("2026-09-18T00:00:00Z"),
+      );
+      expect(refresh).toMatchObject({
+        ran: true,
+        run: { mode: "incremental" },
+      });
+      if (!refresh.ran) throw new Error("Refresh was not scheduled");
+      await drain(refresh.run.id);
       const priorHistory = new Set(
         organic
           .filter((item) => item.date < "2026-09-15")
@@ -528,6 +578,200 @@ describe.skipIf(!enabled)(
             priorHistory.has(request.date),
         ),
       ).toBe(false);
+    });
+
+    it("fills FamilyPlan site 2 from two observed days, preserves zero, and reuses SEO and Marketing reads", async () => {
+      await run(async (tx) => {
+        const connector = await entity(tx, scope, "connectors", connectorId);
+        await update(tx, scope, connector, { ...data(connector), siteId: 2 });
+        await configureMatomoSchedule(tx, scope, {
+          enabled: false,
+          organicSearch: true,
+          connectorId,
+          siteId: 2,
+          siteTimezone: "Europe/Berlin",
+          currency: "EUR",
+          methods: ["VisitsSummary.get", "Actions.get"],
+        });
+      });
+      const now = new Date();
+      const window = matomoDateWindow(now, "Europe/Berlin", {
+        days: 28,
+        mode: "missing",
+      });
+      const days = matomoWindowDates(window);
+      const payload = (method: string) => {
+        if (method === "VisitsSummary.get") return { nb_visits: 3 };
+        if (method === "Actions.get") return { nb_pageviews: 6 };
+        if (method === "Goals.get") return { nb_conversions: 0 };
+        if (method === "Goals.getGoals") return [];
+        return [];
+      };
+      transport.report.mockImplementation(async (request) =>
+        snapshot({ ...input, ...request }, payload(request.method)),
+      );
+      for (const date of days.slice(-2))
+        await importMatomoReport(scope, {
+          ...input,
+          siteId: 2,
+          date,
+          segment: "organic_search",
+        });
+      const coverage = () => run((tx) => matomoDataCoverage(tx, scope, 28));
+      expect((await coverage())?.organic?.importedDays).toHaveLength(2);
+      expect((await coverage())?.organic?.missingDays).toHaveLength(26);
+
+      const ctx = {
+        scope,
+        runId: randomUUID(),
+        conversationId: randomUUID(),
+        callIndex: 1,
+      };
+      const request = {
+        days: 28,
+        mode: "missing",
+        idempotencyKey: randomUUID(),
+      };
+      const pending = await matomoSyncProposal.tool.execute(ctx, request);
+      const proposal = pending.output as {
+        actionRequestId: string;
+        requiresApproval: boolean;
+      };
+      expect(proposal.requiresApproval).toBe(true);
+      expect((await run((tx) => matomoSyncStatus(tx, scope))).run).toBeNull();
+      await run(async (tx) => {
+        const row = await entity(
+          tx,
+          scope,
+          "action_requests",
+          proposal.actionRequestId,
+        );
+        await decideActionRequest(tx, scope, row.id, {
+          decision: "approve",
+          version: row.version,
+          packageHash: data(row).packageHash,
+        });
+      });
+      const status = () => run((tx) => matomoSyncStatus(tx, scope));
+      const id = (await status()).run!.id;
+      expect(
+        (
+          await run((tx) =>
+            requestMatomoSync(tx, scope, { days: 28, mode: "missing" }, now),
+          )
+        ).id,
+      ).toBe(id);
+      await expect(
+        run((tx) =>
+          requestMatomoSync(tx, scope, { days: 7, mode: "historical" }, now),
+        ),
+      ).rejects.toMatchObject({ code: "MATOMO_SYNC_IN_PROGRESS" });
+      transport.report.mockRejectedValueOnce(
+        new ConnectorError("RATE_LIMITED", "rejected"),
+      );
+      await expect(processBatch(id)).rejects.toThrow("MATOMO_RATE_LIMITED");
+      expect((await status()).run).toMatchObject({
+        status: "retry_scheduled",
+        processedReports: 0,
+      });
+      await processBatch(id, 2);
+      await drain(id);
+      expect((await status()).run).toMatchObject({
+        status: "succeeded",
+        skippedReports: 2,
+      });
+      expect((await status()).lastSuccessfulSyncAt).toBeTruthy();
+      expect((await coverage())?.organic?.missingDays).toEqual([]);
+      const seo = await run((tx) =>
+        readImportedMatomoSummary(tx, scope, window, {
+          connectionId: connectorId,
+          siteId: 2,
+        }),
+      );
+      expect(seo.coverage).toMatchObject({
+        expectedDays: 28,
+        importedDays: 28,
+      });
+      expect(seo.metrics.organicVisits).toBe(84);
+      const marketing = await run((tx) => readMatomoTrend(tx, scope, 28));
+      expect(
+        marketing.items.filter(
+          (row) => row.reportMethod === "VisitsSummary.get",
+        ),
+      ).toHaveLength(28);
+
+      const date = days[0]!;
+      transport.report.mockResolvedValueOnce(
+        snapshot({ ...input, siteId: 2, date }, {}),
+      );
+      await importMatomoReport(scope, { ...input, siteId: 2, date });
+      expect((await coverage())?.all.missingDays).toEqual([date]);
+      transport.report.mockResolvedValueOnce(
+        snapshot({ ...input, siteId: 2, date }, { nb_visits: 0 }),
+      );
+      await importMatomoReport(scope, { ...input, siteId: 2, date });
+      expect((await coverage())?.all.missingDays).toEqual([]);
+
+      await expect(
+        run((tx) =>
+          requestMatomoSync(
+            tx,
+            { ...scope, role: "viewer" },
+            { days: 7, mode: "missing" },
+          ),
+        ),
+      ).rejects.toMatchObject({ code: "OWNER_REQUIRED" });
+      const foreignWorkspace = await auth.workspace.create({
+        data: { name: "Other tenant" },
+      });
+      const foreignProject = await auth.project.create({
+        data: { name: "Other project", workspaceId: foreignWorkspace.id },
+      });
+      const foreign = {
+        ...scope,
+        workspaceId: foreignWorkspace.id,
+        projectId: foreignProject.id,
+      };
+      expect(
+        await scoped(foreign.workspaceId, foreign.projectId, (tx) =>
+          matomoDataCoverage(tx, foreign, 28),
+        ),
+      ).toBeNull();
+      await auth.workspace.delete({ where: { id: foreignWorkspace.id } });
+    });
+
+    it("rechecks the connector revision before provider work", async () => {
+      await run((tx) =>
+        configureMatomoSchedule(tx, scope, {
+          enabled: false,
+          connectorId,
+          siteId: input.siteId,
+          siteTimezone: input.siteTimezone,
+          currency: input.currency,
+          methods: ["VisitsSummary.get"],
+        }),
+      );
+      const requested = await run((tx) =>
+        requestMatomoSync(tx, scope, { mode: "historical", days: 7 }),
+      );
+      const job = await run(async (tx) => {
+        const connector = await entity(tx, scope, "connectors", connectorId);
+        await update(tx, scope, connector, {
+          ...data(connector),
+          name: "Changed connector",
+        });
+        const row = await entity(tx, scope, "matomo_sync_runs", requested.id);
+        return entity(tx, scope, "jobs", data(row).currentJobId);
+      });
+      expect(
+        await matomoSyncJob.handler({
+          scope,
+          jobId: job.id,
+          job: { ...data(job), attempts: 1 },
+          executionMode: "test",
+        }),
+      ).toEqual({ status: "failed", errorCode: "MATOMO_SOURCE_CHANGED" });
+      expect(transport.report).not.toHaveBeenCalled();
     });
 
     it("marks recent imported dates stale when no recent successful import is known", async () => {
