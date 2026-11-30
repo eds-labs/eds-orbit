@@ -106,7 +106,18 @@ describe("mapped organic Matomo SEO summary", () => {
     convertedSessions: 2,
   };
   const streams = dates.flatMap((date) => [
-    row(date, "VisitsSummary.get", organic),
+    row(
+      date,
+      "VisitsSummary.get",
+      date === period.startDate
+        ? organic
+        : {
+            ...organic,
+            sessions: 30,
+            bounceCount: 3,
+            visitDurationSeconds: 330,
+          },
+    ),
     row(date, "Actions.get", organic),
     row(date, "Goals.get", organic),
     row(date, "Actions.getEntryPageUrls", {
@@ -124,13 +135,13 @@ describe("mapped organic Matomo SEO summary", () => {
       period,
     );
     expect(result.metrics).toMatchObject({
-      organicVisits: 20,
+      organicVisits: 40,
       organicVisitors: null,
       pageViews: 40,
       conversions: 4,
-      averageVisitDuration: 30,
-      bounceRate: 0.4,
-      organicConversionRate: 0.2,
+      averageVisitDuration: 15.75,
+      bounceRate: 0.175,
+      organicConversionRate: 0.1,
     });
     expect(result.landingPages).toEqual([
       { page: "https://site.example.invalid/hello", sessions: 10 },
@@ -149,5 +160,52 @@ describe("mapped organic Matomo SEO summary", () => {
     );
     const duplicate = summarizeOrganicMatomo([...streams, streams[0]!], period);
     expect(duplicate.metrics.organicVisits).toBeNull();
+  });
+});
+
+it("does not add other goals, missing visits, or ingestion rows from different sites", () => {
+  const source = { segment: "organic_search" };
+  const known = summarizeOrganicMatomo(
+    ["2026-10-01", "2026-10-02"].flatMap((date) => [
+      row(date, "VisitsSummary.get", { ...source, convertedSessions: 3 }),
+      row(date, "Actions.get", source),
+      row(date, "Goals.get", {
+        ...source,
+        conversions: 7,
+        convertedSessions: null,
+      }),
+      row(date, "Goals.get", {
+        ...source,
+        accountId: "fixture:goal:12:segment:organic_search",
+        conversions: 4,
+        convertedSessions: 2,
+      }),
+    ]),
+    period,
+  );
+  expect(known).toMatchObject({
+    state: "complete",
+    metrics: { organicVisits: 20, conversions: 14, organicConversionRate: 0.3 },
+  });
+  const mixed = summarizeOrganicMatomo(
+    [
+      row(period.startDate, "VisitsSummary.get", source),
+      row(period.endDate, "VisitsSummary.get", { ...source, siteId: 20 }),
+    ],
+    period,
+  );
+  expect(mixed).toMatchObject({
+    state: "partial",
+    metrics: { organicVisits: null },
+  });
+  expect(mixed.warnings).toContain("MATOMO_MULTIPLE_SITES_OR_TIMEZONES");
+  const missing = summarizeOrganicMatomo(
+    [row(period.startDate, "VisitsSummary.get", { ...source, sessions: null })],
+    period,
+  );
+  expect(missing.coverage).toEqual({
+    importedDays: 0,
+    expectedDays: 2,
+    missingDays: ["2026-10-01", "2026-10-02"],
   });
 });

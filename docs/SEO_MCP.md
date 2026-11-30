@@ -1,4 +1,4 @@
-# Read-only SEO tools for MCP and Orbit agents
+# SEO tools for MCP and Orbit agents
 
 The SEO module contributes the same read capabilities to ChatGPT, Claude, Orbit's
 assistant and configured agents. It reuses existing websites, property assignments,
@@ -80,9 +80,11 @@ Each report uses `schemaVersion: 1`, `projectId`, `report`, `provider`, `website
 Legacy `startDate`, `endDate`, `dimension` and `rows` remain at the top level.
 
 `freshness.queriedAt` is request time; `fetchedAt` is the actual provider fetch time,
-including on cache hits. `dataThrough` and `lastSyncedAt` remain null where there is
-no provider watermark or persisted synchronization. They are not guessed from the
-requested end date. Matomo has its own imported data dates and last-fetch timestamps.
+including on cache hits. `lastSyncedAt` is the latest successful local import on the
+active binding. Live and cached performance can carry that timestamp alongside an
+unknown provider `dataThrough`. Stored date reports advance `dataThrough` through
+observed calendar days contiguous from the requested start. Matomo reports its
+separate import dates and times.
 `error` contains only a fixed safe code and retryability. Authorization failures stay
 MCP errors instead of being presented as successfully retrieved data.
 
@@ -164,8 +166,12 @@ applied to these imported all-traffic aggregates.
 
 Legacy unmapped imports retain their all-traffic meaning. An explicitly mapped
 site can provide organic segment visits, single-day unique visitors, duration,
-bounce rate, landing pages and conversions when its configured imports cover
-the requested data. Google clicks and Matomo visits remain separate. See
+bounce rate, landing pages, search engines and conversions when its configured
+imports cover the requested data. The additive `state` distinguishes
+`unconfigured`, `auth_error`, `permission_denied`, `not_imported`, `partial`,
+`no_traffic`, `stale` and `complete`. `coverage` lists observed and missing
+calendar days by report stream. A matching schedule with organic imports turned
+off reports `MATOMO_ORGANIC_SCHEDULE_DISABLED` when no organic data exists. Google clicks and Matomo visits remain separate. See
 [SEO Intelligence setup](SEO.md#seo-intelligence).
 
 ## External FamilyPlan acceptance on 2026-11-29
@@ -195,17 +201,24 @@ on unfiltered web date-grain performance to read saved daily rows, or
 `source: auto` to try live first. An outage fallback is marked stale and
 still needs a currently verifiable provider property grant. Range coverage
 and missing days are reported separately. `freshness.source` identifies
-live, cache or persisted data.
+live, cache or persisted data. `partialMetrics` and `comparisonPartialMetrics`
+aggregate only observed days when their windows are incomplete. The full-window
+fields remain null for incomplete windows. `observedDayCoverage` and
+`comparisonObservedDayCoverage` distinguish complete, partial and empty sets.
+An explicitly recorded zero day contributes zero clicks and impressions.
 
 `seo_audit` reads findings from the latest completed run and accepts
 `severity`, `limit` and `cursor`. `seo_recommendations` accepts
 `recommendationStatus`, `priority`, `category`, `limit` and `cursor`.
-Both return saved records and a last analysis time. A configured website
-without saved records returns the empty state. Reads do not enqueue work.
+Both return saved records and a last analysis time. `data.auditCoverage` can
+identify complete, partial or unavailable crawl results. Recommendation records
+include `title`, `description` and `action` in addition to the existing
+`message`, status and evidence. A configured website with no runs returns an
+empty list and null analysis time. Both tools are read-only.
 
 | Added read | Purpose |
 | --- | --- |
-| `seo_sync_status` | Binding, latest synchronization state and checkpoint |
+| `seo_sync_status` | Binding, latest synchronization attempt and checkpoint, last successful local import |
 | `seo_audit_runs_list`, `seo_audit_get` | Saved runs and paged findings |
 | `seo_recommendation_get` | One recommendation, evidence and task association |
 | `seo_reports_list`, `seo_report_get` | Stored report history and report details |
@@ -227,3 +240,17 @@ After a separately approved rollout, refresh the ChatGPT tool catalog for
 FamilyPlan and verify the live baseline again. Then authorize and exercise
 the new sync, audit, recommendation and report flow, including scope step-up,
 paging, revoked property access and the mapped Matomo data coverage.
+
+### Google sitemap and URL inspection
+
+`seo_sitemaps` returns submitted counts, errors and warnings. Its existing
+`contents[].indexed` field is nullable and returns null because Google deprecated
+the sitemap indexed-count field. `seo_indexing` describes the version of one
+property-scoped URL known to Google, including verdict, canonical URLs, last
+crawl, robots and page fetch when available. A technical crawl reports observed
+HTML and HTTP indexability separately.
+[Google sitemap API](https://developers.google.com/webmaster-tools/v1/sitemaps)
+and [Google URL Inspection API](https://developers.google.com/webmaster-tools/v1/urlInspection.index/inspect).
+
+See the [SEO MCP regression report](evidence/SEO_MCP_REGRESSION.md) for the
+FamilyPlan follow-up, rollout and productive acceptance steps.

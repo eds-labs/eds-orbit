@@ -92,7 +92,7 @@ beforeEach(() => {
     lastAnalysisAt: null,
   });
   vi.mocked(actorScope).mockResolvedValue(scope);
-  vi.mocked(assertSeoReportAccess).mockResolvedValue(undefined);
+  vi.mocked(assertSeoReportAccess).mockResolvedValue(null);
   vi.mocked(canReadSeoMatomoSummary).mockResolvedValue(true);
   vi.mocked(listSeoWebsites).mockImplementation(async (_tx, current) => {
     if (current.moduleRoles?.seo === "none")
@@ -298,7 +298,28 @@ describe("shared project SEO reports", () => {
       websiteId,
       "google-search-console",
       "synthetic-credential-binding",
+      true,
     );
+  });
+  it("separates local import time from live and cached provider freshness", async () => {
+    const sync = "2026-11-29T08:00:00.000Z";
+    vi.mocked(assertSeoReportAccess).mockResolvedValue(sync);
+    const live = await readSeoReport(scope, "search_performance", dates);
+    expect(live.freshness).toMatchObject({
+      source: "live",
+      dataThrough: null,
+      lastSyncedAt: sync,
+    });
+    vi.mocked(readSeoPerformance).mockImplementation(async () => ({
+      ...report([{ keys: [], ...measure }]),
+      cached: true,
+    }));
+    const cached = await readSeoReport(scope, "search_performance", dates);
+    expect(cached.freshness).toMatchObject({
+      source: "cache",
+      dataThrough: null,
+      lastSyncedAt: sync,
+    });
   });
   it("refuses mixed credential revisions even when the property ID stays the same", async () => {
     vi.mocked(readSeoPerformance)
@@ -357,7 +378,7 @@ describe("shared project SEO reports", () => {
           path: "https://familyplan.example.invalid/sitemap.xml",
           errors: "0",
           warnings: "9007199254740993",
-          contents: [{ type: "web", submitted: "123" }],
+          contents: [{ type: "web", submitted: "123", indexed: "0" }],
         },
       ],
     });
@@ -369,6 +390,9 @@ describe("shared project SEO reports", () => {
       contents: [{ type: "web", submitted: 123, indexed: null }],
     });
     expect(result.pagination.sortBy).toBe("key");
+    expect(result.warnings).toContain(
+      "GOOGLE_SITEMAP_INDEXED_COUNT_DEPRECATED",
+    );
   });
   it("normalizes single-URL inspection and distinguishes last crawl from live state", async () => {
     vi.mocked(readSeoIndexing).mockResolvedValue({

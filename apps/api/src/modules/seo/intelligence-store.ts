@@ -210,3 +210,18 @@ export async function readStoredSeo<T>(
     return read(tx, latest);
   });
 }
+
+/** Read completion for an already authorized provider binding inside the scoped transaction. */
+export async function latestSuccessfulSeoSync(tx: DbTx, identity: SeoIdentity) {
+  const run = await tx.seoIntelligenceRun.findFirst({
+    where: {
+      ...identity,
+      kind: "sync",
+      status: "succeeded",
+      finishedAt: { not: null },
+    },
+    orderBy: { finishedAt: "desc" },
+    select: { finishedAt: true },
+  });
+  return run?.finishedAt?.toISOString() ?? null;
+}

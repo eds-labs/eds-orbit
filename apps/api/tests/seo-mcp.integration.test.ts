@@ -42,6 +42,14 @@ const required = [
   "seo_recommendations",
   "seo_integrations_get",
 ];
+const savedReads = [
+  "seo_sync_status",
+  "seo_audit_runs_list",
+  "seo_audit_get",
+  "seo_recommendation_get",
+  "seo_reports_list",
+  "seo_report_get",
+];
 const scopes = "openid email profile offline_access orbit:read orbit:seo.read";
 const client = `https://client.test/seo-${randomUUID()}.json`;
 const limitedClient = `https://client.test/seo-limited-${randomUUID()}.json`;
@@ -321,6 +329,57 @@ describe.skipIf(!enabled)(
         expect(seoTools.find((item) => item.name === name)?.risk).toBe(
           "R0_read",
         );
+      }
+    });
+
+    it("discovers saved-data reads and enforces project, website and consent at the gateway", async () => {
+      const tools = await listing();
+      for (const name of savedReads) {
+        const tool = tools.find((item) => item.name === name)!;
+        expect(tool.annotations.readOnlyHint, name).toBe(true);
+        expect(tool._meta.securitySchemes, name).toEqual([
+          { type: "oauth2", scopes: ["orbit:read", "orbit:seo.read"] },
+        ]);
+        expect(tool.inputSchema.required, name).toEqual(
+          expect.arrayContaining(["projectId", "websiteId"]),
+        );
+        const args = name.endsWith("_get") ? { id: randomUUID() } : {};
+        expect((await call(name, args)).result.isError, name).toBeTruthy();
+        const denied = await call(name, { websiteId, ...args }, limitedToken);
+        expect(denied.result.structuredContent.code, name).toBe(
+          "INSUFFICIENT_SCOPE",
+        );
+        const foreign = await call(name, {
+          websiteId: foreignWebsiteId,
+          ...args,
+        });
+        expect(foreign.result.isError, name).toBeTruthy();
+      }
+      const cms = tools.find((item) => item.name === "seo_content_performance");
+      expect(cms?._meta.securitySchemes).toEqual([
+        {
+          type: "oauth2",
+          scopes: ["orbit:read", "orbit:seo.read", "orbit:cms"],
+        },
+      ]);
+      const noCms = await call("seo_content_performance", {
+        websiteId,
+        entryId: randomUUID(),
+      });
+      expect(noCms.result.structuredContent.code).toBe("INSUFFICIENT_SCOPE");
+      for (const name of [
+        "seo_sync_request",
+        "seo_audit_request",
+        "seo_recommendations_refresh",
+        "seo_recommendation_update",
+        "seo_report_generate",
+        "seo_task_propose",
+        "seo_content_propose",
+      ]) {
+        expect(
+          tools.some((item) => item.name === name),
+          name,
+        ).toBe(false);
       }
     });
 
@@ -743,7 +802,9 @@ describe.skipIf(!enabled)(
         expect(result.data.matomo?.available).toBe(false);
         expect(result.data.matomoComparison?.available).toBe(false);
         expect(result.data.matomo?.metrics.sessions).toBeNull();
-        expect(JSON.stringify(result)).not.toContain(String(privateSessionCount));
+        expect(JSON.stringify(result)).not.toContain(
+          String(privateSessionCount),
+        );
         expect(JSON.stringify(result)).not.toContain(
           "authorizationFingerprint",
         );

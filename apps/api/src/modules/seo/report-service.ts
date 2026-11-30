@@ -385,7 +385,7 @@ export async function readSeoReport(
       throw new DomainError("SEO_PROPERTY_CHANGED", 409);
     authorizationFingerprint = fingerprint;
   };
-  // Every report, including unsupported stored capabilities, requires current SEO access.
+  // All report paths, including stored analyses, require current SEO access.
   const websites = await scoped(scope.workspaceId, scope.projectId, (tx) =>
     listSeoWebsites(tx, scope),
   );
@@ -477,6 +477,8 @@ export async function readSeoReport(
           result.pagination = page.pagination;
           result.data.records = page.rows.map((row) => byId.get(row.keys[0]!)!);
           result.data.lastAnalysisAt = saved.lastAnalysisAt;
+          if ("auditCoverage" in saved && saved.auditCoverage)
+            result.data.auditCoverage = saved.auditCoverage;
           result.freshness.source = "persisted";
           if (!records.length) result.warnings.push("SEO_SAVED_ANALYSIS_EMPTY");
           result.status = "ok";
@@ -505,7 +507,7 @@ export async function readSeoReport(
             contents: (sitemap.contents ?? []).slice(0, 10).map((content) => ({
               type: content.type === undefined ? null : clean(content.type, 64),
               submitted: count(content.submitted),
-              indexed: count(content.indexed),
+              indexed: null,
             })),
           }));
           const normalizedByPath = new Map(
@@ -546,6 +548,7 @@ export async function readSeoReport(
           result.freshness.cached = report.cached;
           result.warnings.push(
             "SITEMAP_STATUS_IS_NOT_A_SITEWIDE_INDEX_COVERAGE_REPORT",
+            "GOOGLE_SITEMAP_INDEXED_COUNT_DEPRECATED",
           );
         } else if (kind === "indexing") {
           const report = await readSeoIndexing(
@@ -695,14 +698,19 @@ export async function readSeoReport(
   if (
     authorizationFingerprint &&
     result.status !== "unavailable" &&
-    result.websiteId
+    result.websiteId &&
+    result.freshness.source !== "persisted"
   ) {
-    await assertSeoReportAccess(
+    const performanceReport =
+      result.dimension !== null && input.searchType === "web";
+    const lastSyncedAt = await assertSeoReportAccess(
       scope,
       result.websiteId,
       input.provider,
       authorizationFingerprint,
+      performanceReport,
     );
+    if (performanceReport) result.freshness.lastSyncedAt = lastSyncedAt ?? null;
   }
   // Recheck activation on local-only paths and after optional source reads as well.
   const after = await actorScope(
@@ -732,15 +740,23 @@ export async function readSeoReport(
     if (
       input.includeMatomo &&
       (hash(currentMatomo) !== hash(matomoBinding) ||
-        !(await canReadSeoMatomoSummary(tx, after, matomoBinding ?? undefined)))
+        ((result.data.matomo?.available ||
+          result.data.matomoComparison?.available) &&
+          !(await canReadSeoMatomoSummary(
+            tx,
+            after,
+            matomoBinding ?? undefined,
+          ))))
     ) {
       delete result.data.matomoLandingPageMatches;
       result.data.matomo = unavailableMatomoSummary(
-        "MATOMO_MODULE_UNAVAILABLE",
+        "MATOMO_PERMISSION_OR_MAPPING_CHANGED",
+        "permission_denied",
       );
       if (result.data.matomoComparison)
         result.data.matomoComparison = unavailableMatomoSummary(
-          "MATOMO_MODULE_UNAVAILABLE",
+          "MATOMO_PERMISSION_OR_MAPPING_CHANGED",
+          "permission_denied",
         );
     }
     if (result.websiteId && result.propertyId) {
@@ -810,7 +826,7 @@ async function performance(
   result.warnings.push(
     "CTR_IS_A_FRACTION_POSITION_IS_AN_AVERAGE",
     "TOTALS_ARE_QUERIED_SEPARATELY_NOT_SUMMED_FROM_ROWS",
-    "NO_PERSISTED_SYNC_OR_PROVIDER_DATA_WATERMARK_AVAILABLE",
+    "LIVE_REPORT_HAS_NO_PROVIDER_DATA_WATERMARK",
     "DIMENSION_KEYS_TRIMMED_TO_256_CHARACTERS_CONTROL_CHARACTERS_REMOVED",
   );
   if (!result.metrics)
@@ -906,6 +922,8 @@ async function applyPersistedPerformance(
   );
   result.metrics = current.metrics;
   result.comparisonMetrics = previous?.metrics ?? null;
+  result.partialMetrics = current.partialMetrics;
+  if (previous) result.comparisonPartialMetrics = previous.partialMetrics;
   result.freshness = {
     ...result.freshness,
     fetchedAt: current.fetchedAt,
@@ -926,8 +944,15 @@ async function applyPersistedPerformance(
       ...(fallback ? ["PROVIDER_FALLBACK_STALE"] : []),
     ],
     coveredPeriod: current.coveredPeriod,
+    observedDayCoverage: current.observedDayCoverage,
     missingDays: current.missingDays,
-    ...(previous ? { comparisonMissingDays: previous.missingDays } : {}),
+    ...(previous
+      ? {
+          comparisonMissingDays: previous.missingDays,
+          comparisonCoveredPeriod: previous.coveredPeriod,
+          comparisonObservedDayCoverage: previous.observedDayCoverage,
+        }
+      : {}),
   };
   result.status = "partial";
   if (!current.rows.length)

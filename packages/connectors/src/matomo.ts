@@ -2,12 +2,20 @@ import { z } from "zod";
 import { ConnectorError, jsonTransport, type HttpOptions } from "./http.ts";
 export const matomoGoogleSearchReport =
   "SearchEngineKeywordsPerformance.getKeywordsGoogleWeb";
+export const matomoOrganicReports = [
+  "VisitsSummary.get",
+  "Actions.get",
+  "Actions.getEntryPageUrls",
+  "Goals.get",
+  "Referrers.getSearchEngines",
+] as const;
 export const matomoImportMethods = [
   "VisitsSummary.get",
   "Actions.getPageUrls",
   "Actions.getEntryPageUrls",
   "Actions.get",
   "Referrers.getCampaigns",
+  "Referrers.getSearchEngines",
   "Goals.get",
   matomoGoogleSearchReport,
 ] as const;
@@ -24,6 +32,24 @@ export type MatomoReportInput = {
   goalId?: number;
   segment?: "organic_search";
 };
+function matomoReportError(result: { message?: unknown }) {
+  const message =
+    typeof result.message === "string" ? result.message.slice(0, 512) : "";
+  if (
+    /(?:token_auth|authentication token).{0,45}(?:invalid|not valid|expired|incorrect)|invalid.{0,24}(?:token_auth|authentication token)|authentication failed/i.test(
+      message,
+    )
+  )
+    return new ConnectorError("MATOMO_AUTHENTICATION_FAILED", "rejected");
+  if (
+    /you (?:can(?:not|'t)|do not have permission to) access|requires ['"](?:view|admin|superuser)['"] access|insufficient permissions/i.test(
+      message,
+    )
+  )
+    return new ConnectorError("MATOMO_PERMISSION_DENIED", "rejected");
+  return new ConnectorError("REPORT_UNAVAILABLE", "rejected");
+}
+
 export function createMatomoClient(
   options: HttpOptions & { allowedSiteIds: number[] },
 ) {
@@ -81,12 +107,7 @@ export function createMatomoClient(
       if (input.segment !== undefined) {
         if (
           input.segment !== "organic_search" ||
-          ![
-            "VisitsSummary.get",
-            "Actions.get",
-            "Actions.getEntryPageUrls",
-            "Goals.get",
-          ].includes(input.method)
+          !matomoOrganicReports.some((method) => method === input.method)
         )
           throw new ConnectorError("SEGMENT_NOT_ALLOWED");
         body.set("segment", "referrerType==search");
@@ -110,7 +131,7 @@ export function createMatomoClient(
         "result" in result &&
         result.result === "error"
       )
-        throw new ConnectorError("REPORT_UNAVAILABLE", "rejected");
+        throw matomoReportError(result as { message?: unknown });
       if (
         !Array.isArray(result) &&
         !z.record(z.string(), z.unknown()).safeParse(result).success

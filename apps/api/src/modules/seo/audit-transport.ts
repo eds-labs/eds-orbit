@@ -5,6 +5,7 @@ import {
 } from "node:http";
 import { request as httpsRequest, type RequestOptions } from "node:https";
 import { isIP } from "node:net";
+import { performance } from "node:perf_hooks";
 import {
   isPublicAddress,
   resolvePublic,
@@ -15,12 +16,16 @@ const MAX_RESPONSE_BYTES = 512_000;
 const REQUEST_TIMEOUT_MS = 6_000;
 const AZURE_PLATFORM_ADDRESS = "168.63.129.16";
 
+/** Single server-side observation. Both durations include DNS and connection setup. */
+export type AuditHttpTiming = { headersMs: number; responseMs: number };
+
 export type AuditResponse = {
   status: number;
   location: string | null;
   contentType: string;
-  robotsHeader: string;
+  robotsHeaders: string[];
   body: string;
+  timing?: AuditHttpTiming;
   bodyError?: "compressed" | "oversized" | "invalid_encoding";
 };
 
@@ -56,6 +61,8 @@ export async function fetchAuditUrl(
   ) {
     throw new Error("SEO_CRAWL_TARGET_BLOCKED");
   }
+  const requestStarted = performance.now();
+  const elapsed = () => Math.round(performance.now() - requestStarted);
   const signal = AbortSignal.any([
     parentSignal,
     AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -105,6 +112,7 @@ export async function fetchAuditUrl(
         },
       },
       (response) => {
+        const headersMs = elapsed();
         const result: AuditResponse = {
           status: response.statusCode ?? 502,
           location: response.headers.location ?? null,
@@ -112,7 +120,7 @@ export async function fetchAuditUrl(
             .split(";")[0]!
             .trim()
             .toLowerCase(),
-          robotsHeader: String(response.headers["x-robots-tag"] ?? ""),
+          robotsHeaders: response.headersDistinct?.["x-robots-tag"] ?? [],
           body: "",
         };
         const failBody = (
@@ -148,9 +156,11 @@ export async function fetchAuditUrl(
           else chunks.push(chunk);
         });
         response.on("end", () => {
+          const responseMs = elapsed();
           try {
             resolve({
               ...result,
+              timing: { headersMs, responseMs },
               body: new TextDecoder("utf-8", { fatal: true }).decode(
                 Buffer.concat(chunks),
               ),

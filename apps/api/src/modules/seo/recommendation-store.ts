@@ -33,6 +33,7 @@ export function shouldReopenSeoRecommendation(
   const evidenceChanged = hash(detected.evidence) !== hash(existing.evidence);
   if (detected.source === "cms") return evidenceChanged;
   if (
+    detected.source === "crawl" ||
     detected.source === "google_sitemaps" ||
     detected.source === "google_url_inspection"
   ) {

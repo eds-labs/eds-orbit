@@ -56,11 +56,14 @@ saved analysis remain associated with the earlier revision until expiry.
   optional top queries, submitted sitemaps and up to three inspected page URLs
   per sync. The run shows its checkpoint, retry state and cancellation.
 - **Coverage.** `queriedAt` is report time, `fetchedAt` is the upstream fetch time
-  of the returned data, and `lastSyncedAt` identifies the latest completed sync
-  marker. The requested range and observed coverage are separate. A missing day
+  of the returned data, and `lastSyncedAt` identifies the latest successful local
+  sync for the active binding. Search performance can show both its provider
+  fetch time and the independent local sync time on live and cached reads. The requested range and observed coverage are separate. A missing day
   remains unknown. For stored daily reports, `dataThrough` only advances through
   returned days contiguous from the requested start. GSC can omit provider data
-  even from finalized responses.
+  even from finalized responses. If only some dates were observed,
+  `partialMetrics` sums those dates and leaves the complete-window `metrics` null.
+  Comparison coverage is independent.
 - **Privacy.** Aggregate retention defaults to 180 days. Search query persistence
   defaults to zero days. Turning it off purges query snapshots, report keywords
   and query-derived recommendations. Regular retention also covers archived
@@ -72,7 +75,9 @@ saved analysis remain associated with the earlier revision until expiry.
   site uses the existing importer and `referrerType==search` segment. Visits, bounce
   rate, duration, pageviews and goals respect per-stream coverage and denominators.
   Daily unique visitors do not provide a deduplicated multi-day visitor total.
-  Entry-page results cover the imported rows. GSC clicks and Matomo visits retain
+  The mapped feed reports configuration, authorization, import and freshness
+  states along with missing days. The enabled organic schedule backfills a bounded
+  rolling 28-day window. Entry pages and search engines cover the imported rows. GSC clicks and Matomo visits retain
   separate sources, calendars and attribution. [Matomo segment reference](https://developer.matomo.org/api-reference/reporting-api-segmentation)
 - **Audits.** Enable crawling explicitly on a website whose URL is covered by the
   assigned and currently accessible Google property. Start the job from SEO.
@@ -80,7 +85,10 @@ saved analysis remain associated with the earlier revision until expiry.
   DNS, size/depth/time limits and inert parsers. It uses the registered URL and
   eligible sitemap, inspection, Search Console and CMS URLs as seeds. Each
   finding identifies crawl evidence and the URL. Google indexing and CMS metadata
-  remain separate sources in recommendations. Audit runs are on demand.
+  remain separate sources in recommendations. Saved crawl coverage indicates
+  complete, partial or unavailable analysis within configured limits. Hreflang
+  checks examine fetched HTML, duplicate checks use normalized static page text,
+  and HTTP timings describe the worker requests. Audit runs are on demand.
 - **CMS and Work.** Assign a CMS site in SEO settings, or use an unambiguous
   accessible site on the same origin. Only published revisions qualify for content
   performance. A same-URL revision comparison uses equal observed windows and
@@ -95,3 +103,5 @@ saved analysis remain associated with the earlier revision until expiry.
   remains subject to Orbit's budget and approval policy.
 
 See [SEO MCP](SEO_MCP.md) for contracts and [implementation evidence](evidence/SEO_INTELLIGENCE_IMPLEMENTATION.md) for verification.
+
+See the [SEO MCP regression report](evidence/SEO_MCP_REGRESSION.md) for the FamilyPlan diagnosis, release steps and current verification.

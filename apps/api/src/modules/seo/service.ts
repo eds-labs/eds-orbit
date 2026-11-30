@@ -18,6 +18,7 @@ import {
 import { requireSeoAccess } from "./gate.ts";
 import { SEO_MANAGE, SEO_READ } from "./permissions.ts";
 import { requireSeoProvider } from "./providers.ts";
+import { latestSuccessfulSeoSync } from "./intelligence-store.ts";
 
 const project = ({ workspaceId, projectId }: Scope) => ({
   workspaceId,
@@ -476,10 +477,11 @@ export async function assertSeoReportAccess(
   websiteId: string,
   providerId: string,
   expectedFingerprint?: string,
-): Promise<void> {
+  includeLocalSync = false,
+) {
   const current = await requireCurrentActor(scope);
   const provider = requireSeoProvider(providerId);
-  await scoped(current.workspaceId, current.projectId, async (tx) => {
+  return scoped(current.workspaceId, current.projectId, async (tx) => {
     await requireSeoAccess(tx, current, SEO_READ);
     const binding = await requireBoundProperty(
       tx,
@@ -506,5 +508,13 @@ export async function assertSeoReportAccess(
       ) !== expectedFingerprint
     )
       throw new DomainError("SEO_PROPERTY_CHANGED", 409);
+    return includeLocalSync
+      ? latestSuccessfulSeoSync(tx, {
+          ...project(current),
+          websiteId,
+          provider: providerId,
+          bindingId: binding.bindingId,
+        })
+      : null;
   });
 }

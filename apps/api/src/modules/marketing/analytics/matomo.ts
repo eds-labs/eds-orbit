@@ -21,7 +21,6 @@ import type { Scope } from "../../../../../../packages/schemas/src/index.ts";
 import {
   create,
   entity,
-  list,
   data,
   hash,
   audit,
@@ -152,16 +151,13 @@ function displayLabel(raw: string, method: string) {
   if (raw.length > 2000 || /[\u0000-\u001f]/.test(raw))
     throw new DomainError("INVALID_MATOMO_LABEL");
   if (["Actions.getPageUrls", "Actions.getEntryPageUrls"].includes(method)) {
-    try {
-      const u = new URL(raw);
-      if (!["https:", "http:"].includes(u.protocol) || u.username || u.password)
-        throw new Error();
-      u.search = "";
-      u.hash = "";
-      return u.toString().slice(0, 500);
-    } catch {
-      return raw.split(/[?#]/)[0]!.slice(0, 500);
-    }
+    const u = URL.parse(raw);
+    if (!u) return raw.split(/[?#]/)[0]!.slice(0, 500);
+    if (!["https:", "http:"].includes(u.protocol) || u.username || u.password)
+      return "unavailable";
+    u.search = "";
+    u.hash = "";
+    return u.toString().slice(0, 500);
   }
   if (raw.length > 200) throw new DomainError("INVALID_MATOMO_LABEL");
   return raw;
@@ -186,6 +182,7 @@ export function normalizeMatomoReport(
   const search = input.method === matomoGoogleSearchReport;
   const table = [
     "Referrers.getCampaigns",
+    "Referrers.getSearchEngines",
     "Actions.getPageUrls",
     "Actions.getEntryPageUrls",
   ].includes(input.method);
@@ -254,6 +251,9 @@ export function normalizeMatomoReport(
             bounceCount: count(row.bounce_count),
             visitDurationSeconds: count(row.sum_visit_length),
             entryVisits: count(row.entry_nb_visits),
+            ...(input.method === "Goals.get"
+              ? { goalId: input.goalId ?? null }
+              : {}),
           }
         : {}),
       reportMethod: input.method,
@@ -317,19 +317,38 @@ export async function importMatomoSnapshot(
   input: MatomoImportInput,
   snapshot: MatomoSnapshot,
   goalsConfigured: boolean | null = null,
+  connectorVersion?: number,
 ) {
   await lockMetrics(tx, scope);
-  const normalized = normalizeMatomoReport(input, snapshot, goalsConfigured),
-    existing = await list(tx, scope, "metrics");
+  const normalized = normalizeMatomoReport(input, snapshot, goalsConfigured);
+  const existing = await tx.entity.findMany({
+    where: {
+      workspaceId: scope.workspaceId,
+      projectId: scope.projectId,
+      kind: "metrics",
+      AND: [
+        { data: { path: ["source"], equals: "matomo" } },
+        { data: { path: ["synthetic"], equals: false } },
+        { data: { path: ["connectorId"], equals: input.connectorId } },
+        { data: { path: ["siteId"], equals: input.siteId } },
+        { data: { path: ["reportMethod"], equals: input.method } },
+        { data: { path: ["date"], equals: input.date } },
+        {
+          data: { path: ["segment"], equals: input.segment ?? Prisma.AnyNull },
+        },
+      ],
+    },
+  });
+  const byExternalId = new Map(
+    existing.map((row) => [data(row).externalId, row]),
+  );
+  const returned = new Set(normalized.map((row) => row.externalId));
   let created = 0,
     unchanged = 0,
     corrected = 0;
   const metricIds: string[] = [];
   for (const row of normalized) {
-    const prior = existing.find(
-      (m) =>
-        data(m).source === "matomo" && data(m).externalId === row.externalId,
-    );
+    const prior = byExternalId.get(row.externalId);
     if (prior) {
       metricIds.push(prior.id);
       if (data(prior).contentHash === row.contentHash) {
@@ -341,7 +360,9 @@ export async function importMatomoSnapshot(
         scope,
         prior.id,
         prior.version,
-        row,
+        data(prior).missingFromLatest === true
+          ? { ...row, missingFromLatest: false }
+          : row,
         "MATOMO_REPORT_CORRECTION",
       );
       corrected++;
@@ -351,10 +372,55 @@ export async function importMatomoSnapshot(
       created++;
     }
   }
+  // Table reports describe the latest bounded set. Rows no longer returned must
+  // not continue to contribute to SEO, but their previous versions remain stored.
+  if (
+    input.segment &&
+    ["Actions.getEntryPageUrls", "Referrers.getSearchEngines"].includes(
+      input.method,
+    )
+  ) {
+    for (const prior of existing) {
+      const old = data(prior);
+      if (
+        returned.has(old.externalId) ||
+        old.missingFromLatest === true ||
+        old.timezone !== input.siteTimezone ||
+        old.currency !== input.currency
+      )
+        continue;
+      const {
+        contentHash: _oldHash,
+        providerFetchedAt: _oldFetch,
+        ...rest
+      } = old;
+      const next = {
+        ...rest,
+        missingFromLatest: true,
+        sessions: null,
+        entryVisits: null,
+        uniqueVisitors: null,
+        sampleSize: 0,
+        sampleSizeMissing: true,
+      };
+      await correctMetric(
+        tx,
+        scope,
+        prior.id,
+        prior.version,
+        {
+          ...next,
+          contentHash: hash(next),
+          providerFetchedAt: snapshot.fetchedAt,
+        },
+        "MATOMO_REPORT_CORRECTION",
+      );
+      corrected++;
+    }
+  }
   await audit(tx, scope, "matomo.report_imported", input.connectorId, {
-    siteId: input.siteId,
-    method: input.method,
-    date: input.date,
+    ...matomoReceipt(input),
+    ...(connectorVersion !== undefined ? { connectorVersion } : {}),
     created,
     unchanged,
     corrected,
@@ -369,6 +435,34 @@ export async function importMatomoSnapshot(
     source: "matomo" as const,
   };
 }
+function matomoReceipt(input: MatomoImportInput) {
+  return {
+    siteId: input.siteId,
+    method: input.method,
+    date: input.date,
+    timezone: input.siteTimezone,
+    currency: input.currency,
+    ...(input.segment ? { segment: input.segment } : {}),
+  };
+}
+
+function matomoFailure(error: ConnectorError, report: MatomoReportInput) {
+  if (error.code === "MATOMO_PERMISSION_DENIED" || error.status === 403)
+    return "MATOMO_PERMISSION_DENIED";
+  if (
+    error.code === "MATOMO_AUTHENTICATION_FAILED" ||
+    error.code === "PROVIDER_AUTH"
+  )
+    return "MATOMO_AUTHENTICATION_FAILED";
+  if (error.code === "RATE_LIMITED") return "MATOMO_RATE_LIMITED";
+  if (
+    report.method === matomoGoogleSearchReport &&
+    error.code === "REPORT_UNAVAILABLE"
+  )
+    return "MATOMO_SEARCH_REPORT_UNAVAILABLE";
+  return "MATOMO_REPORT_UNAVAILABLE";
+}
+
 export async function importMatomoReport(
   scope: Scope,
   rawInput: MatomoImportInput,
@@ -410,15 +504,20 @@ export async function importMatomoReport(
     ...(input.segment ? { segment: input.segment } : {}),
   };
   const readReport = (report: MatomoReportInput) =>
-    client.report(report).catch((error: unknown) => {
+    client.report(report).catch(async (error: unknown) => {
       if (!(error instanceof ConnectorError)) throw error;
-      throw new DomainError(
-        report.method === matomoGoogleSearchReport &&
-          error.code === "REPORT_UNAVAILABLE"
-          ? "MATOMO_SEARCH_REPORT_UNAVAILABLE"
-          : "MATOMO_REPORT_UNAVAILABLE",
-        502,
-      );
+      const code = matomoFailure(error, report);
+      await scoped(scope.workspaceId, scope.projectId, async (tx) => {
+        const active = await entity(tx, scope, "connectors", connector.id);
+        if (active.version === connector.version)
+          await audit(tx, scope, "matomo.report_failed", connector.id, {
+            ...matomoReceipt(input),
+            connectorVersion: connector.version,
+            providerMethod: report.method,
+            code,
+          });
+      });
+      throw new DomainError(code, code === "MATOMO_RATE_LIMITED" ? 429 : 502);
     });
   const snapshot = await readReport(request);
   let goalsConfigured: boolean | null = null;
@@ -451,7 +550,23 @@ export async function importMatomoReport(
       data(current).status !== c.status
     )
       throw new DomainError("CONNECTOR_CHANGED");
-    return importMatomoSnapshot(tx, scope, input, snapshot, goalsConfigured);
+    const accessNow = await connectionAccess(tx, scope, data(current)).catch(
+      () => null,
+    );
+    if (
+      !accessNow ||
+      accessNow.credential !== access.credential ||
+      accessNow.baseUrl !== access.baseUrl
+    )
+      throw new DomainError("CONNECTOR_CHANGED", 409);
+    return importMatomoSnapshot(
+      tx,
+      scope,
+      input,
+      snapshot,
+      goalsConfigured,
+      current.version,
+    );
   });
 }
 

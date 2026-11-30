@@ -72,10 +72,10 @@ export async function syncSeoData(run: SyncSession) {
     }),
   );
   const retention = settings.retentionDays;
-  const days = Math.min(
-    resume.plannedDays ?? options.historyDays ?? (existing ? 7 : 90),
-    retention,
-  );
+  // Resume the same partition plan. A reduced retention limit still applies at write time.
+  const days =
+    resume.plannedDays ??
+    Math.min(options.historyDays ?? (existing ? 7 : 90), retention);
   const windows = syncWindows(endDate, days);
   const progress = {
     plannedEnd: endDate,

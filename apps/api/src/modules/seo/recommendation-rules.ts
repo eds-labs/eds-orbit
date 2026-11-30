@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { SeoMetrics, SeoPeriod } from "./report-contract.ts";
 
 const DAY_MS = 86_400_000;
-export const SEO_RECOMMENDATION_RULE_VERSION = "1";
+export const SEO_RECOMMENDATION_RULE_VERSION = "2";
 export const seoRecommendationStatuses = [
   "open",
   "accepted",
@@ -22,6 +22,7 @@ export const seoRecommendationCategories = [
   "indexing",
   "sitemap",
   "content",
+  "technical",
 ] as const;
 
 export const seoRecommendationThresholds = z.strictObject({
@@ -69,6 +70,15 @@ type Sitemap = {
   isPending?: boolean | null;
   fetchedAt?: string | null;
 };
+export type SeoCrawlRecommendationFinding = {
+  auditRunId: string;
+  observedAt: string;
+  code: string;
+  severity: "error" | "warning" | "info";
+  url: string;
+  evidence: Readonly<Record<string, string | number | boolean | null>>;
+};
+
 export type SeoRecommendationAnalysis = {
   websiteUrl: string;
   period: SeoPeriod;
@@ -78,6 +88,7 @@ export type SeoRecommendationAnalysis = {
   queryPages?: readonly SeoQueryPageMetric[];
   inspections?: readonly Inspection[];
   sitemaps?: readonly Sitemap[];
+  auditFindings?: readonly SeoCrawlRecommendationFinding[];
   content?: readonly SeoContentFact[];
   persistKeywords: boolean;
   thresholds?: z.input<typeof seoRecommendationThresholds>;
@@ -91,6 +102,7 @@ export type SeoRecommendationDraft = {
     | "search_console"
     | "google_url_inspection"
     | "google_sitemaps"
+    | "crawl"
     | "cms"
     | "search_console_and_cms";
   url: string | null;
@@ -120,8 +132,10 @@ export function isSeoLowCtr(
 ) {
   return (
     metric.impressions !== null &&
+    Number.isFinite(metric.impressions) &&
     metric.impressions >= minImpressions &&
     metric.ctr !== null &&
+    metric.ctr >= 0 &&
     metric.ctr < ctrFloor
   );
 }
@@ -388,6 +402,183 @@ function technical(add: Add, input: SeoRecommendationAnalysis) {
   }
 }
 
+const crawlActions = {
+  BROKEN_INTERNAL_LINK: {
+    title: "Broken internal link",
+    description:
+      "The saved website crawl confirmed that a linked internal page returned an HTTP error.",
+    action:
+      "Update the link target or restore the destination, then verify the link on the source page.",
+  },
+  PAGE_HTTP_STATUS: {
+    title: "Crawled page returned an HTTP error",
+    description:
+      "The saved website crawl received a 4xx or 5xx HTTP response for this URL.",
+    action:
+      "Verify whether this URL should be accessible, correct the status or update links that still point to it.",
+  },
+  REDIRECT_LOOP: {
+    title: "Redirect loop",
+    description:
+      "The saved website crawl encountered a repeated URL while following this redirect chain.",
+    action:
+      "Remove the circular redirect and verify that the source reaches the intended destination.",
+  },
+  NOINDEX_IN_SITEMAP: {
+    title: "Sitemap URL served with noindex",
+    description:
+      "A URL found in the sitemap returned a noindex directive during the saved crawl.",
+    action:
+      "Align the sitemap and noindex directive with the intended visibility of the page.",
+  },
+  SITEMAP_XML_INVALID: {
+    title: "Invalid sitemap XML",
+    description:
+      "The saved website crawl could not parse the XML at this sitemap URL.",
+    action:
+      "Correct the sitemap XML and verify that the sitemap renders successfully.",
+  },
+  TITLE_MISSING: {
+    title: "Missing HTML title",
+    description:
+      "The saved website crawl found no title element in the fetched HTML.",
+    action:
+      "Add a unique, descriptive title and verify it in the published HTML.",
+  },
+  TITLE_MULTIPLE: {
+    title: "Multiple HTML titles",
+    description:
+      "The saved website crawl found multiple title elements in the fetched HTML.",
+    action:
+      "Keep one descriptive title in the published HTML and remove the extra elements.",
+  },
+  TITLE_DUPLICATE: {
+    title: "Duplicate HTML title across pages",
+    description:
+      "The saved website crawl found the same title on more than one fetched page.",
+    action:
+      "Give each intended landing page a unique title that reflects its content.",
+  },
+  DESCRIPTION_MISSING: {
+    title: "Missing meta description",
+    description:
+      "The saved website crawl found no meta description in the fetched HTML.",
+    action:
+      "Add a concise description that matches the page and verify it after publication.",
+  },
+  DESCRIPTION_MULTIPLE: {
+    title: "Multiple meta descriptions",
+    description:
+      "The saved website crawl found multiple meta descriptions in the fetched HTML.",
+    action:
+      "Keep one description that matches the page and remove the extra tags.",
+  },
+  CANONICAL_MULTIPLE: {
+    title: "Multiple HTML canonical URLs",
+    description:
+      "The saved website crawl found multiple canonical elements in the fetched HTML.",
+    action:
+      "Publish one canonical URL that matches the desired version of the page.",
+  },
+  CANONICAL_INVALID: {
+    title: "Invalid HTML canonical URL",
+    description:
+      "The saved website crawl found a canonical element with an invalid destination.",
+    action: "Correct the canonical URL and validate it in the published HTML.",
+  },
+  H1_COUNT: {
+    title: "Review the primary heading",
+    description:
+      "The saved website crawl found an unexpected number of H1 elements.",
+    action:
+      "Review the visible heading hierarchy and make the primary heading clear to readers.",
+  },
+  IMAGE_ALT_MISSING: {
+    title: "Missing image alt attributes",
+    description:
+      "The saved website crawl found image elements without an alt attribute.",
+    action:
+      "Supply appropriate alternative text for informative images and empty alt attributes for decorative images.",
+  },
+  STRUCTURED_DATA_INVALID: {
+    title: "Invalid structured data",
+    description:
+      "The saved website crawl detected invalid JSON-LD markup in the fetched HTML.",
+    action:
+      "Correct the markup and validate it against the applicable structured data schema.",
+  },
+  HTTPS_ABSENT: {
+    title: "Site registered over HTTP",
+    description:
+      "The saved crawl used the registered site URL with the HTTP scheme.",
+    action:
+      "Confirm HTTPS availability and use the HTTPS URL when the site supports it.",
+  },
+} as const;
+
+function crawlAction(code: string) {
+  return Object.hasOwn(crawlActions, code)
+    ? crawlActions[code as keyof typeof crawlActions]
+    : undefined;
+}
+
+function fromCrawl(add: Add, input: SeoRecommendationAnalysis) {
+  for (const finding of input.auditFindings ?? []) {
+    if (finding.severity === "info") continue;
+    const rule = crawlAction(finding.code);
+    const observed = sourceTime(finding.observedAt);
+    const url = seoPageUrl(finding.url, input.websiteUrl);
+    if (!rule || !observed.sourceObservedAt || !url) continue;
+    const rawTarget = finding.evidence.target ?? finding.evidence.sameAs;
+    const target =
+      typeof rawTarget === "string"
+        ? seoPageUrl(rawTarget, input.websiteUrl)
+        : null;
+    const status = finding.evidence.status;
+    if (
+      finding.code === "BROKEN_INTERNAL_LINK" &&
+      (!target || (status !== 404 && status !== 410))
+    )
+      continue;
+    if (
+      finding.code === "PAGE_HTTP_STATUS" &&
+      (typeof status !== "number" ||
+        !Number.isInteger(status) ||
+        status < 400 ||
+        status > 599)
+    )
+      continue;
+    const facts = {
+      auditRunId: finding.auditRunId,
+      findingCode: finding.code,
+      ...(target ? { target } : {}),
+      ...Object.fromEntries(
+        Object.entries(finding.evidence).filter(
+          ([key, value]) =>
+            ["status", "hops", "count", "countAtLeast", "total"].includes(
+              key,
+            ) &&
+            typeof value === "number" &&
+            Number.isFinite(value),
+        ),
+      ),
+    };
+    add(
+      "crawl_issue",
+      JSON.stringify([finding.code, url, target]),
+      {
+        url,
+        category: "technical",
+        source: "crawl",
+        confidence: "high",
+        priority: finding.severity === "error" ? "high" : "medium",
+        message: rule.action,
+      },
+      { ...observed, facts },
+    );
+  }
+}
+
 function cmsContent(
   add: Add,
   input: SeoRecommendationAnalysis,
@@ -647,6 +838,7 @@ export function runSeoRecommendationRules(
     : [];
   for (const row of keywords) performance(add, row, null, thresholds, previous);
   technical(add, input);
+  fromCrawl(add, input);
   cmsContent(add, input, pages, thresholds, previous);
   keywordOpportunities(add, input, keywords, thresholds);
   return [...drafts.values()].sort(
@@ -654,5 +846,126 @@ export function runSeoRecommendationRules(
       seoRecommendationPriorities.indexOf(a.priority) -
         seoRecommendationPriorities.indexOf(b.priority) ||
       a.key.localeCompare(b.key, "en"),
+  );
+}
+
+const count = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+const percent = new Intl.NumberFormat("en-US", {
+  style: "percent",
+  maximumFractionDigits: 2,
+});
+const recommendationDisplayEvidence = z.object({
+  rule: z.string(),
+  current: z
+    .object({
+      impressions: z.number().nullish(),
+      ctr: z.number().nullish(),
+      clicks: z.number().nullish(),
+      position: z.number().nullish(),
+    })
+    .nullish(),
+  previous: z
+    .object({ clicks: z.number().nullish(), position: z.number().nullish() })
+    .nullish(),
+  facts: z.record(z.string(), z.unknown()).optional(),
+});
+
+/** Enrich both new and existing records without modifying persisted evidence or rule identity. */
+export function describeSeoRecommendation(row: {
+  message: string;
+  evidence: unknown;
+  source: string;
+}): { title: string; description: string; action: string } {
+  const evidence = recommendationDisplayEvidence.safeParse(row.evidence).data;
+  const { rule, current, previous, facts } = evidence ?? {};
+  const action = row.message;
+  const observedCtr =
+    current?.impressions != null && current.ctr != null
+      ? `The measured CTR was ${percent.format(current.ctr)} across ${count.format(current.impressions)} impressions.`
+      : "The stored Search Console result met the configured low-CTR rule.";
+  const position =
+    previous?.position != null && current?.position != null
+      ? `Average position moved from ${count.format(previous.position)} to ${count.format(current.position)} across the compared periods.`
+      : "The saved Search Console comparison met the configured ranking-loss rule.";
+  const clicks =
+    previous?.clicks != null && current?.clicks != null
+      ? `Measured clicks moved from ${count.format(previous.clicks)} to ${count.format(current.clicks)} across the compared periods.`
+      : "The saved Search Console comparison met the configured click-change rule.";
+  const view = (title: string, description: string) => ({
+    title,
+    description,
+    action,
+  });
+  switch (rule) {
+    case "quick_win_keyword":
+      return view(
+        "Keyword ranking opportunity",
+        current?.position != null
+          ? `The keyword's observed average position was ${count.format(current.position)}.`
+          : "The saved keyword average position met the configured ranking opportunity rule.",
+      );
+    case "high_impressions_low_ctr":
+      return view("High impressions with low click-through rate", observedCtr);
+    case "underperforming_landing_page":
+      return view("Landing page with low click-through rate", observedCtr);
+    case "page_ranking_loss":
+      return view("Landing page ranking loss", position);
+    case "keyword_ranking_loss":
+      return view("Keyword ranking loss", position);
+    case "page_click_loss":
+      return view("Landing page organic click loss", clicks);
+    case "keyword_click_loss":
+      return view("Keyword organic click loss", clicks);
+    case "growing_query":
+      return view("Growing search query", clicks);
+    case "cannibalization_hypothesis":
+      return view(
+        "Potential overlap between ranking pages",
+        "Several observed URLs earned search impressions for the same query.",
+      );
+    case "indexing_problem":
+      return view(
+        "Google URL Inspection indexing issue",
+        "The saved Google inspection reported an indexing failure or a blocking directive for this URL.",
+      );
+    case "canonical_mismatch":
+      return view(
+        "Different Google and declared canonical URLs",
+        "The canonical selected by Google differed from the declared canonical in the saved inspection.",
+      );
+    case "sitemap_errors":
+      return view(
+        "Search Console sitemap processing issue",
+        "The saved Search Console sitemap status reported processing errors or warnings.",
+      );
+    case "cms_metadata_review":
+      return view(
+        "Published CMS metadata needs review",
+        "The saved SEO title or meta description fell below the configured minimum length.",
+      );
+    case "content_refresh_hypothesis":
+      return view("Possible content refresh opportunity", clicks);
+    case "new_blog_topic_hypothesis":
+      return view(
+        "Possible new article topic",
+        "The query earned measured impressions and lacked a matching article in the reviewed published CMS entries.",
+      );
+    case "internal_link_hypothesis":
+      return view(
+        "Possible related internal links",
+        "Published CMS entries shared title terms and may cover related topics.",
+      );
+    case "crawl_issue": {
+      const finding =
+        row.source === "crawl" && typeof facts?.findingCode === "string"
+          ? crawlAction(facts.findingCode)
+          : undefined;
+      if (finding) return view(finding.title, finding.description);
+      break;
+    }
+  }
+  return view(
+    "SEO recommendation",
+    "The stored evidence contains the measurements or observations for this recommendation.",
   );
 }

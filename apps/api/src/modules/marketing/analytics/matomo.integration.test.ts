@@ -1,4 +1,9 @@
-import { matomoImportDays, matomoSearchImportDays } from "./matomo-schedule.ts";
+import {
+  configureMatomoSchedule,
+  matomoImportDays,
+  matomoSearchImportDays,
+  runScheduledMatomo,
+} from "./matomo-schedule.ts";
 import {
   afterAll,
   beforeAll,
@@ -57,6 +62,7 @@ const snapshot = (
   period: "day",
   date: input.date,
   siteTimezone: input.siteTimezone,
+  ...(input.segment ? { segment: input.segment } : {}),
   fetchedAt: new Date().toISOString(),
   data: payload as MatomoSnapshot["data"],
   complete: false,
@@ -334,6 +340,226 @@ describe.skipIf(!enabled)(
       expect(
         await run((tx) => readImportedMatomoSummary(tx, scope, period, valid)),
       ).toMatchObject({ available: false });
+    });
+
+    it("distinguishes all-traffic, no organic import, OAuth-independent provider denial, and recovery", async () => {
+      await importMatomoReport(scope, input);
+      const period = { startDate: input.date, endDate: input.date };
+      const binding = { connectionId: connectorId, siteId: 17 };
+      const summary = () =>
+        run((tx) => readImportedMatomoSummary(tx, scope, period, binding));
+      expect(await summary()).toMatchObject({
+        state: "not_imported",
+        available: false,
+        coverage: {
+          expectedDays: 1,
+          importedDays: 0,
+          missingDays: [input.date],
+        },
+        warnings: expect.arrayContaining([
+          "MATOMO_ORGANIC_SCHEDULE_NOT_CONFIGURED_FOR_SITE",
+        ]),
+      });
+
+      await run((tx) =>
+        configureMatomoSchedule(tx, scope, {
+          enabled: true,
+          connectorId,
+          siteId: input.siteId,
+          siteTimezone: input.siteTimezone,
+          currency: input.currency,
+          methods: [input.method],
+        }),
+      );
+      expect(await summary()).toMatchObject({
+        state: "not_imported",
+        warnings: expect.arrayContaining(["MATOMO_ORGANIC_SCHEDULE_DISABLED"]),
+      });
+
+      const organic = { ...input, segment: "organic_search" as const };
+      const report = () =>
+        snapshot(organic, { nb_visits: 0, nb_uniq_visitors: 0 });
+      transport.report.mockResolvedValue(report());
+      await importMatomoReport(scope, organic);
+      expect(await summary()).toMatchObject({
+        state: "no_traffic",
+        metrics: { organicVisits: 0, organicVisitors: 0 },
+      });
+
+      for (const [status, state, code] of [
+        [401, "auth_error", "MATOMO_AUTHENTICATION_FAILED"],
+        [403, "permission_denied", "MATOMO_PERMISSION_DENIED"],
+      ] as const) {
+        transport.report.mockRejectedValueOnce(
+          new ConnectorError(
+            "PROVIDER_AUTH",
+            "rejected",
+            false,
+            status,
+            "synthetic-secret",
+          ),
+        );
+        await expect(importMatomoReport(scope, organic)).rejects.toMatchObject({
+          code,
+        });
+        const failed = await summary();
+        expect(failed).toMatchObject({
+          state,
+          available: false,
+          metrics: { sessions: null },
+          warnings: [code],
+        });
+        expect(JSON.stringify(failed)).not.toContain("synthetic-secret");
+
+        const restored = report();
+        restored.fetchedAt = "2026-09-16T11:45:00Z";
+        transport.report.mockResolvedValue(restored);
+        expect(await importMatomoReport(scope, organic)).toMatchObject({
+          unchanged: 1,
+        });
+        // A successful unchanged import still advances synchronization freshness.
+        expect((await summary()).lastSyncedAt! > restored.fetchedAt).toBe(true);
+      }
+    });
+
+    it("backfills two closed days per enabled run and preserves current landing-page and search-engine snapshots", async () => {
+      const configured = {
+        enabled: true,
+        organicSearch: true,
+        connectorId,
+        siteId: 17,
+        siteTimezone: input.siteTimezone,
+        currency: input.currency,
+        methods: [input.method],
+      };
+      await run((tx) => configureMatomoSchedule(tx, scope, configured));
+      transport.report.mockImplementation(async (request) => {
+        const metrics = {
+          "VisitsSummary.get": {
+            nb_visits: 12,
+            nb_uniq_visitors: 10,
+            bounce_count: 5,
+            sum_visit_length: 180,
+          },
+          "Actions.get": { nb_pageviews: 21 },
+          "Actions.getEntryPageUrls": [
+            {
+              url: "https://example.invalid/entry?test=private",
+              entry_nb_visits: 7,
+            },
+          ],
+          "Goals.get": { nb_conversions: 4, nb_visits_converted: 3 },
+          "Goals.getGoals": [{ idgoal: 1 }],
+          "Referrers.getSearchEngines": [
+            {
+              label: "Google",
+              nb_visits: 8,
+              subtable: [{ label: "query stays unimported" }],
+            },
+          ],
+        };
+        return snapshot(
+          { ...input, ...request },
+          metrics[request.method as keyof typeof metrics],
+        );
+      });
+      const now = new Date("2026-09-16T12:00:00Z");
+      expect(await runScheduledMatomo(scope, now)).toEqual({
+        ran: true,
+        failed: 0,
+      });
+      const organic = transport.report.mock.calls
+        .map(([request]) => request)
+        .filter((request) => request.segment === "organic_search");
+      expect(new Set(organic.map((request) => request.date)).size).toBe(4);
+      expect(organic).toHaveLength(20);
+      expect(await runScheduledMatomo(scope, now)).toEqual({ ran: false });
+      const period = { startDate: "2026-09-15", endDate: "2026-09-16" };
+      const binding = { connectionId: connectorId, siteId: 17 };
+      const summary = () =>
+        run((tx) => readImportedMatomoSummary(tx, scope, period, binding));
+      const result = await summary();
+      expect(result).toMatchObject({
+        state: "complete",
+        coverage: { expectedDays: 2, importedDays: 2, missingDays: [] },
+        metrics: {
+          sessions: 24,
+          organicVisitors: null,
+          pageViews: 42,
+          conversions: 8,
+          organicConversionRate: 0.25,
+        },
+        landingPages: [{ page: "https://example.invalid/entry", sessions: 14 }],
+        searchEngines: [{ name: "Google", sessions: 16 }],
+      });
+      expect(JSON.stringify(result)).not.toMatch(
+        /test=private|query stays unimported/,
+      );
+      const landing = {
+        ...input,
+        method: "Actions.getEntryPageUrls",
+        segment: "organic_search",
+      } as const;
+      transport.report.mockResolvedValueOnce(snapshot(landing, []));
+      expect(await importMatomoReport(scope, landing)).toMatchObject({
+        corrected: 1,
+      });
+      expect((await summary()).landingPages).toEqual([
+        { page: "https://example.invalid/entry", sessions: 7 },
+      ]);
+      await importMatomoReport(scope, landing);
+      expect((await summary()).landingPages).toEqual([
+        { page: "https://example.invalid/entry", sessions: 14 },
+      ]);
+
+      transport.report.mockClear();
+      expect(
+        await runScheduledMatomo(scope, new Date("2026-09-17T00:00:00Z")),
+      ).toEqual({ ran: true, failed: 0 });
+      const priorHistory = new Set(
+        organic
+          .filter((item) => item.date < "2026-09-15")
+          .map((item) => item.date),
+      );
+      expect(
+        transport.report.mock.calls.some(
+          ([request]) =>
+            request.segment === "organic_search" &&
+            priorHistory.has(request.date),
+        ),
+      ).toBe(false);
+    });
+
+    it("marks recent imported dates stale when no recent successful import is known", async () => {
+      const now = Date.now();
+      const date = new Date(now - 86_400_000).toISOString().slice(0, 10);
+      const before = new Date(now - 2 * 86_400_000).toISOString();
+      const organic = { ...input, date, segment: "organic_search" as const };
+      const [metric] = normalizeMatomoReport(organic, {
+        ...snapshot(organic, {
+          nb_visits: 4,
+          nb_uniq_visitors: 2,
+          bounce_count: 1,
+          sum_visit_length: 20,
+        }),
+        fetchedAt: before,
+      });
+      await run((tx) => create(tx, scope, "metrics", metric!));
+      const result = await run((tx) =>
+        readImportedMatomoSummary(
+          tx,
+          scope,
+          { startDate: date, endDate: date },
+          { connectionId: connectorId, siteId: input.siteId },
+        ),
+      );
+      expect(result).toMatchObject({
+        state: "stale",
+        dataThrough: date,
+        lastSyncedAt: before,
+        metrics: { sessions: 4 },
+        warnings: expect.arrayContaining(["MATOMO_DATA_STALE"]),
+      });
     });
 
     it("serializes competing repeated imports without duplicate metric identities", async () => {

@@ -2,12 +2,14 @@ import { isIP } from "node:net";
 import { robotsAllows } from "../../../../../packages/knowledge/src/safe-fetch.ts";
 import {
   analyzeAuditHtml,
-  containsNoindex,
+  auditRobotsHeaders,
+  MAX_AUDIT_URL_LENGTH,
   parseAuditSitemap,
 } from "./audit-analysis.ts";
 import {
   fetchAuditUrl,
   type AuditFetch,
+  type AuditHttpTiming,
   type AuditResponse,
 } from "./audit-transport.ts";
 
@@ -16,8 +18,9 @@ const MAX_REQUESTS = 120;
 const MAX_REDIRECTS = 4;
 const MAX_FINDINGS = 400;
 const MAX_SITEMAPS = 6;
-const MAX_URL_LENGTH = 2_048;
 const REDIRECT_STATUS = new Set([301, 302, 303, 307, 308]);
+const HREFLANG_SHAPE = /^(?:[a-z]{2}(?:-[a-z]{4})?(?:-[a-z]{2})?|x-default)$/u;
+const AUDIT_SCOPE = ["html_without_javascript", "registered_origin_path_only"];
 
 export type SeoAuditFinding = {
   code: string;
@@ -38,12 +41,37 @@ export type SeoAuditInput = {
   onProgress?: (progress: SeoAuditProgress) => Promise<void>;
 };
 export type SeoAuditResult = SeoAuditProgress & {
+  analyzedPages: number;
+  coverageStatus: "complete" | "partial" | "unavailable";
+  httpTiming: {
+    method: "crawler_http";
+    sampledPages: number;
+    medianHeadersMs: number;
+    medianResponseMs: number;
+    slowestResponseMs: number;
+  } | null;
   findings: SeoAuditFinding[];
   coverage: string[];
 };
 
 type PageCandidate = { url: URL; depth: number; from: Set<string> };
 type Observation = { url: URL; response: AuditResponse };
+type HtmlAnalysis = ReturnType<typeof analyzeAuditHtml>;
+type CheckedDocument = Pick<
+  HtmlAnalysis,
+  "titles" | "contentFingerprint" | "alternatesTruncated"
+> & {
+  hreflangTargets: Set<string>;
+  hasHtmlAlternates: boolean;
+};
+
+const median = (values: number[]) => {
+  const ordered = values.toSorted((a, b) => a - b);
+  const right = Math.floor(ordered.length / 2);
+  return Math.round(
+    (ordered[right]! + ordered[Math.floor((ordered.length - 1) / 2)]!) / 2,
+  );
+};
 const clamp = (
   value: number | undefined,
   defaultValue: number,
@@ -76,7 +104,7 @@ function approvedWebsite(input: SeoAuditInput) {
 }
 
 function allowedTarget(raw: string, site: URL, base = site) {
-  if (raw.length > MAX_URL_LENGTH) return null;
+  if (raw.length > MAX_AUDIT_URL_LENGTH) return null;
   const url = URL.parse(raw, base);
   if (
     !url ||
@@ -104,20 +132,15 @@ function allowedTarget(raw: string, site: URL, base = site) {
   }
   url.hash = "";
   url.search = "";
-  return url.href.length <= MAX_URL_LENGTH ? url : null;
+  return url.href.length <= MAX_AUDIT_URL_LENGTH ? url : null;
 }
 
 class AuditCrawler {
   private readonly findings: SeoAuditFinding[] = [];
-  private readonly coverage = new Set<string>([
-    "html_without_javascript",
-    "registered_origin_path_only",
-  ]);
-  private readonly observed = new Map<string, Observation | null>();
-  private readonly documents = new Map<
-    string,
-    NonNullable<ReturnType<typeof analyzeAuditHtml>>
-  >();
+  private readonly coverage = new Set<string>();
+  private readonly observed = new Map<string, number | null>();
+  private readonly documents = new Map<string, CheckedDocument>();
+  private readonly timings: AuditHttpTiming[] = [];
   private readonly sitemapPages = new Set<string>();
   private readonly pagePool = new Map<string, PageCandidate>();
   private readonly maxPages: number;
@@ -188,10 +211,20 @@ class AuditCrawler {
         this.finding("SITE_RATE_LIMIT", "warning", url, { status: 429 });
       }
       return response;
-    } catch {
+    } catch (error) {
       this.hasBudget();
-      this.coverage.add("request_failed");
-      this.finding("FETCH_UNAVAILABLE", "warning", url);
+      const timedOut =
+        error instanceof Error &&
+        (error.name === "TimeoutError" ||
+          error.message === "SOURCE_TIMEOUT" ||
+          (error.cause instanceof Error &&
+            error.cause.name === "TimeoutError"));
+      this.coverage.add(timedOut ? "request_timed_out" : "request_failed");
+      this.finding(
+        timedOut ? "FETCH_TIMED_OUT" : "FETCH_UNAVAILABLE",
+        "warning",
+        url,
+      );
       return null;
     }
   }
@@ -244,6 +277,7 @@ class AuditCrawler {
     for (;;) {
       if (seen.has(current.href)) {
         this.finding("REDIRECT_LOOP", "error", start, { hops: seen.size });
+        this.coverage.add("redirect_loop");
         return null;
       }
       if (seen.size > MAX_REDIRECTS) {
@@ -312,8 +346,8 @@ class AuditCrawler {
       const declared = /^\s*sitemap:\s*(\S+)/i.exec(line);
       if (declared?.[1]) add(declared[1]);
     }
-    const conventional = new URL("/sitemap.xml", this.site);
-    if (!queue.size) add(conventional.href);
+    const conventional = queue.size === 0;
+    if (conventional) add(new URL("/sitemap.xml", this.site).href);
 
     for (const url of queue.values()) {
       if (!this.hasBudget()) break;
@@ -321,6 +355,8 @@ class AuditCrawler {
       if (!observation) continue;
       const { response, url: fetchedUrl } = observation;
       if (response.status !== 200 || response.bodyError) {
+        if (!conventional || ![404, 410].includes(response.status))
+          this.coverage.add("sitemap_unavailable");
         this.finding("SITEMAP_UNAVAILABLE", "warning", fetchedUrl, {
           status: response.status,
           bodyError: response.bodyError ?? null,
@@ -345,14 +381,24 @@ class AuditCrawler {
           this.addPage(member.href, 0);
         }
       } catch {
+        this.coverage.add("sitemap_invalid_xml");
         this.finding("SITEMAP_XML_INVALID", "error", fetchedUrl);
       }
     }
   }
 
-  private inspectPage(url: URL, response: AuditResponse) {
-    const page = analyzeAuditHtml(response.body);
-    this.documents.set(url.href, page);
+  private inspectPage(url: URL, response: AuditResponse, page: HtmlAnalysis) {
+    const hreflangTargets = this.inspectHtmlAlternates(url, page);
+    this.documents.set(url.href, {
+      hreflangTargets,
+      hasHtmlAlternates: !!(
+        page.alternates.length || page.alternateOutsideHead
+      ),
+      alternatesTruncated: page.alternatesTruncated,
+      titles: page.titles,
+      contentFingerprint: page.contentFingerprint,
+    });
+    if (response.timing) this.timings.push(response.timing);
     if (!page.titles.some(Boolean))
       this.finding("TITLE_MISSING", "warning", url);
     if (page.titles.length > 1)
@@ -365,6 +411,10 @@ class AuditCrawler {
       });
     if (page.headings !== 1)
       this.finding("H1_COUNT", "warning", url, { count: page.headings });
+    if (page.headingLevelSkips)
+      this.finding("HEADING_LEVEL_SKIP", "info", url, {
+        count: page.headingLevelSkips,
+      });
     if (page.missingAlt)
       this.finding("IMAGE_ALT_MISSING", "warning", url, {
         count: page.missingAlt,
@@ -377,7 +427,15 @@ class AuditCrawler {
     if (!page.jsonLd) this.finding("STRUCTURED_DATA_ABSENT", "info", url);
 
     const base = page.base ? (URL.parse(page.base, url) ?? url) : url;
-    const noindex = page.noindex || containsNoindex(response.robotsHeader);
+    const headerRobots = auditRobotsHeaders(
+      response.robotsHeaders,
+      "googlebot",
+    );
+    const noindex = page.noindex || headerRobots.noindex;
+    const nofollow =
+      page.nofollow ||
+      headerRobots.nofollow ||
+      auditRobotsHeaders(response.robotsHeaders, "eds-orbit-seo").nofollow;
     if (noindex)
       this.finding(
         this.sitemapPages.has(url.href)
@@ -387,7 +445,7 @@ class AuditCrawler {
         url,
         {
           meta: page.noindex,
-          responseHeader: containsNoindex(response.robotsHeader),
+          responseHeader: headerRobots.noindex,
         },
       );
     if (page.canonicals.length === 0) {
@@ -421,8 +479,13 @@ class AuditCrawler {
     if (!internalLinks.length)
       this.finding("INTERNAL_LINKS_ABSENT", "info", url);
     if (page.linksTruncated) this.coverage.add("per_page_link_limit");
-    if (page.nofollow) this.coverage.add("nofollow_links_skipped");
-    return { base, internalLinks: page.nofollow ? [] : internalLinks };
+    if (nofollow && internalLinks.length) {
+      this.coverage.add("nofollow_links_skipped");
+      this.finding("NOFOLLOW_PRESENT", "info", url, {
+        excludedInternalLinks: internalLinks.length,
+      });
+    }
+    return { base, internalLinks: nofollow ? [] : internalLinks };
   }
 
   private async loadPages() {
@@ -434,11 +497,15 @@ class AuditCrawler {
       if (!this.hasBudget()) break;
       if (this.observed.has(candidate.url.href)) continue;
       const observation = await this.observe(candidate.url);
-      this.observed.set(candidate.url.href, observation);
+      this.observed.set(
+        candidate.url.href,
+        observation?.response.status ?? null,
+      );
       if (!observation) continue;
       this.checkedUrls++;
       const { url, response } = observation;
       if (response.status >= 400) {
+        this.coverage.add("http_error_pages");
         this.finding("PAGE_HTTP_STATUS", "error", url, {
           status: response.status,
         });
@@ -457,12 +524,20 @@ class AuditCrawler {
         continue;
       }
       if (this.documents.has(url.href)) continue;
-      const { base, internalLinks } = this.inspectPage(url, response);
+      let page: HtmlAnalysis;
+      try {
+        page = analyzeAuditHtml(response.body);
+      } catch {
+        this.coverage.add("html_analysis_failed");
+        this.finding("PAGE_HTML_ANALYSIS_FAILED", "warning", url);
+        continue;
+      }
+      const { base, internalLinks } = this.inspectPage(url, response, page);
       for (const link of internalLinks)
         this.addPage(link, candidate.depth + 1, url.href, base);
     }
     for (const [key, candidate] of this.pagePool) {
-      const status = this.observed.get(key)?.response.status;
+      const status = this.observed.get(key);
       if (status === 404 || status === 410) {
         for (const from of candidate.from) {
           this.finding("BROKEN_INTERNAL_LINK", "error", from, {
@@ -474,16 +549,99 @@ class AuditCrawler {
     }
   }
 
-  private findDuplicateTitles() {
+  private inspectHtmlAlternates(url: URL, page: HtmlAnalysis) {
+    const inScopeTargets = new Set<string>();
+    const byLanguage = new Map<string, string>();
+    let invalid = 0;
+    let conflicts = 0;
+    let selfReference = false;
+    for (const { language, href } of page.alternates) {
+      const target = /^https?:\/\//i.test(href) ? URL.parse(href) : null;
+      if (
+        !HREFLANG_SHAPE.test(language) ||
+        !target ||
+        !["https:", "http:"].includes(target.protocol) ||
+        target.href.length > MAX_AUDIT_URL_LENGTH ||
+        target.username ||
+        target.password ||
+        target.hash
+      ) {
+        invalid++;
+        continue;
+      }
+      const earlier = byLanguage.get(language);
+      if (earlier && earlier !== target.href) conflicts++;
+      else byLanguage.set(language, target.href);
+      if (target.href === url.href) selfReference = true;
+      const inScope = allowedTarget(target.href, this.site);
+      if (inScope) inScopeTargets.add(inScope.href);
+      else this.coverage.add("hreflang_target_outside_scope");
+    }
+    if (page.alternateOutsideHead)
+      this.finding("HREFLANG_HTML_OUTSIDE_HEAD", "warning", url, {
+        count: page.alternateOutsideHead,
+      });
+    if (invalid)
+      this.finding("HREFLANG_HTML_INVALID", "warning", url, { count: invalid });
+    if (conflicts)
+      this.finding("HREFLANG_HTML_LOCALE_CONFLICT", "warning", url, {
+        count: conflicts,
+      });
+    if (page.alternatesTruncated)
+      this.coverage.add("hreflang_declaration_limit");
+    if (byLanguage.size && !selfReference && !page.alternatesTruncated)
+      this.finding("HREFLANG_HTML_SELF_MISSING", "info", url);
+    return inScopeTargets;
+  }
+
+  private compareDocuments() {
     const byTitle = new Map<string, string>();
+    const byText = new Map<string, string>();
     for (const [url, page] of this.documents) {
       const title = page.titles[0]?.toLowerCase();
-      if (!title) continue;
-      const first = byTitle.get(title);
-      if (first)
-        this.finding("TITLE_DUPLICATE", "warning", url, { sameAs: first });
-      else byTitle.set(title, url);
+      if (title) {
+        const first = byTitle.get(title);
+        if (first)
+          this.finding("TITLE_DUPLICATE", "warning", url, { sameAs: first });
+        else byTitle.set(title, url);
+      }
+      if (page.contentFingerprint) {
+        const { digest, characters } = page.contentFingerprint;
+        const first = byText.get(digest);
+        if (first)
+          this.finding("DUPLICATE_VISIBLE_TEXT", "info", url, {
+            sameAs: first,
+            characters,
+          });
+        else byText.set(digest, url);
+      }
+      for (const target of page.hreflangTargets) {
+        if (target === url) continue;
+        const alternate = this.documents.get(target);
+        if (!alternate) {
+          this.coverage.add("hreflang_target_not_analyzed");
+          continue;
+        }
+        if (
+          alternate.hasHtmlAlternates &&
+          !alternate.alternatesTruncated &&
+          !alternate.hreflangTargets.has(url)
+        )
+          this.finding("HREFLANG_HTML_RETURN_MISSING", "info", url, { target });
+      }
     }
+  }
+
+  private httpTiming(): SeoAuditResult["httpTiming"] {
+    if (!this.timings.length) return null;
+    const timings = this.timings.map(({ responseMs }) => responseMs);
+    return {
+      method: "crawler_http",
+      sampledPages: this.timings.length,
+      medianHeadersMs: median(this.timings.map(({ headersMs }) => headersMs)),
+      medianResponseMs: median(timings),
+      slowestResponseMs: Math.max(...timings),
+    };
   }
 
   async run(): Promise<SeoAuditResult> {
@@ -495,14 +653,21 @@ class AuditCrawler {
         this.addPage(raw, 0);
       await this.loadSitemaps();
       await this.loadPages();
-      this.findDuplicateTitles();
+      this.compareDocuments();
     }
     this.input.signal?.throwIfAborted();
     await this.input.onProgress?.(this.progress());
     return {
       ...this.progress(),
+      analyzedPages: this.documents.size,
+      coverageStatus: this.documents.size
+        ? this.coverage.size
+          ? "partial"
+          : "complete"
+        : "unavailable",
+      httpTiming: this.httpTiming(),
       findings: this.findings,
-      coverage: [...this.coverage],
+      coverage: [...AUDIT_SCOPE, ...this.coverage],
     };
   }
 }

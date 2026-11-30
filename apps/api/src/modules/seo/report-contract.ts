@@ -165,6 +165,28 @@ const matomoMetrics = z.strictObject({
 });
 export const seoMatomoSummary = z.strictObject({
   source: z.literal("matomo"),
+  state: z
+    .enum([
+      "unconfigured",
+      "auth_error",
+      "permission_denied",
+      "not_imported",
+      "partial",
+      "no_traffic",
+      "stale",
+      "complete",
+    ])
+    .optional(),
+  searchEngines: z
+    .array(z.strictObject({ name: z.string(), sessions: z.number() }))
+    .optional(),
+  coverage: z
+    .strictObject({
+      expectedDays: z.int().nonnegative(),
+      importedDays: z.int().nonnegative(),
+      missingDays: z.array(z.iso.date()),
+    })
+    .optional(),
   available: z.boolean(),
   metrics: matomoMetrics,
   groups: z.array(
@@ -202,6 +224,8 @@ export const seoReportOutput = z.strictObject({
   comparisonPeriod: seoPeriod.nullable(),
   metrics: seoMetrics.nullable(),
   comparisonMetrics: seoMetrics.nullable(),
+  partialMetrics: seoMetrics.nullable().optional(),
+  comparisonPartialMetrics: seoMetrics.nullable().optional(),
   rows: z.array(seoReportRow),
   pagination: z.strictObject({
     limit: z.int(),
@@ -225,6 +249,11 @@ export const seoReportOutput = z.strictObject({
     state: z.enum(["partial", "unavailable", "not_applicable"]),
     reasons: z.array(z.string()),
     coveredPeriod: seoPeriod.nullable().optional(),
+    comparisonCoveredPeriod: seoPeriod.nullable().optional(),
+    observedDayCoverage: z.enum(["complete", "partial", "empty"]).optional(),
+    comparisonObservedDayCoverage: z
+      .enum(["complete", "partial", "empty"])
+      .optional(),
     missingDays: z.array(z.iso.date()).optional(),
     comparisonMissingDays: z.array(z.iso.date()).optional(),
   }),
@@ -302,6 +331,7 @@ export const seoReportOutput = z.strictObject({
       .optional(),
     records: z.array(z.record(z.string(), z.unknown())).optional(),
     lastAnalysisAt: z.string().nullable().optional(),
+    auditCoverage: z.enum(["complete", "partial", "unavailable"]).optional(),
   }),
 });
 export type SeoReportOutput = z.infer<typeof seoReportOutput>;

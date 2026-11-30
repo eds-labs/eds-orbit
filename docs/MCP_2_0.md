@@ -274,3 +274,6 @@ scope permits proposals only, together with `orbit:propose` and the active
 MCP proposal settings. Owners approve the exact action in Orbit. Work and
 CMS handoffs retain their own modules' access and scopes. Existing grants
 are unchanged. See [SEO MCP](SEO_MCP.md#seo-intelligence-mcp-v2).
+
+For SEO report freshness, partial-period totals, saved audit coverage and mapped
+Matomo states, see the [SEO MCP contracts](SEO_MCP.md#seo-intelligence-mcp-v2).

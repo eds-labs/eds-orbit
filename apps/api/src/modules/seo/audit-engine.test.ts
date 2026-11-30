@@ -15,7 +15,7 @@ const input = { websiteUrl, blockedHosts: ["orbit.example"] };
 const html = (body: string, fields: Partial<AuditResponse> = {}) => ({
   status: 200,
   contentType: "text/html",
-  robotsHeader: "",
+  robotsHeaders: [],
   location: null,
   body,
   ...fields,
@@ -159,11 +159,231 @@ describe("SEO audit observations", () => {
     );
   });
 
+  it("validates HTML hreflang without fetching external or unobserved alternate pages", async () => {
+    const fetch = fixture({
+      "/": html(`<head>
+        <link rel="alternate" hreflang="en-GB" href="${websiteUrl}">
+        <link rel="alternate" hreflang="EN-gb" href="${websiteUrl}other">
+        <link rel="alternate" hreflang="de" href="${websiteUrl}de">
+        <link rel="alternate" hreflang="pt" href="/relative">
+        <link rel="alternate" hreflang="x-default" href="https://external.example/">
+        <link rel="alternate" hreflang="de_DE" href="${websiteUrl}">
+        <link rel="alternate" hreflang="zh-Hant-TW" href="${websiteUrl}">
+      </head><body>
+        <h1>Home</h1><a href="/de">German</a>
+        <link rel="alternate" hreflang="fr" href="${websiteUrl}">
+      </body>`),
+      "/de": html(
+        `<head><link rel="alternate" hreflang="de" href="${websiteUrl}de"></head><body><h1>Deutsch</h1></body>`,
+      ),
+    });
+    const result = await runSeoAudit(input, { fetch });
+    expect(fetch.mock.calls.map(([url]) => url.pathname)).toEqual([
+      "/robots.txt",
+      "/sitemap.xml",
+      "/",
+      "/de",
+    ]);
+    expect(result.findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "HREFLANG_HTML_OUTSIDE_HEAD",
+          evidence: { count: 1 },
+        }),
+        expect.objectContaining({
+          code: "HREFLANG_HTML_INVALID",
+          evidence: { count: 2 },
+        }),
+        expect.objectContaining({
+          code: "HREFLANG_HTML_LOCALE_CONFLICT",
+          evidence: { count: 1 },
+        }),
+        expect.objectContaining({
+          code: "HREFLANG_HTML_RETURN_MISSING",
+          evidence: { target: websiteUrl + "de" },
+        }),
+      ]),
+    );
+    expect(result.coverage).toEqual(
+      expect.arrayContaining([
+        "hreflang_target_outside_scope",
+        "hreflang_target_not_analyzed",
+      ]),
+    );
+    expect(JSON.stringify(result)).not.toContain("external.example");
+  });
+
+  it("preserves the distinction between a missing HTML self-reference and a reciprocal pair", async () => {
+    const fetch = fixture({
+      "/": html(`<head><link rel="alternate" hreflang="de" href="${websiteUrl}de"></head>
+        <body><a href="/de">German</a></body>`),
+      "/de": html(`<head>
+        <link rel="alternate" hreflang="en" href="${websiteUrl}">
+        <link rel="alternate" hreflang="de" href="${websiteUrl}de">
+      </head><body><h1>German</h1></body>`),
+    });
+    const result = await runSeoAudit(input, { fetch });
+    expect(result.coverageStatus).toBe("complete");
+    expect(
+      result.findings.filter(({ code }) => code.startsWith("HREFLANG_")),
+    ).toEqual([
+      expect.objectContaining({
+        code: "HREFLANG_HTML_SELF_MISSING",
+        url: websiteUrl,
+      }),
+    ]);
+  });
+
+  it("matches substantial static content across crawled URLs and ignores layout content", async () => {
+    const text =
+      "The guidance explains how visitors can compare plans and request help with everyday website settings. ".repeat(
+        3,
+      );
+    const fetch = fixture({
+      "/": html(`<title>Landing</title><nav>Global navigation</nav><main><p>${text}</p></main>
+        <a href="/copy">Copy</a><a href="/different">Different</a><a href="/short-a">A</a><a href="/short-b">B</a>`),
+      "/copy": html(
+        `<title>Another page</title><header>Different header</header><main><p>${text.replaceAll(" ", "  ")}</p></main>`,
+      ),
+      "/different": html(
+        `<title>Unique page</title><main><p>${text.replaceAll("guidance", "handbook")}</p></main>`,
+      ),
+      "/short-a": html("<main>A short label</main>"),
+      "/short-b": html("<main>A short label</main>"),
+    });
+    const result = await runSeoAudit(input, { fetch });
+    expect(
+      result.findings.filter(({ code }) => code === "DUPLICATE_VISIBLE_TEXT"),
+    ).toEqual([
+      expect.objectContaining({
+        url: websiteUrl + "copy",
+        evidence: { sameAs: websiteUrl, characters: text.trim().length },
+      }),
+    ]);
+    expect(JSON.stringify(result)).not.toContain("The guidance");
+  });
+
+  it("retains findings after individual failures and labels a partial audit with measured HTTP samples", async () => {
+    const fetch = vi.fn(async (url: URL) => {
+      switch (url.pathname) {
+        case "/":
+          return html(
+            '<h1>Home</h1><h3>Details</h3><a href="/unreachable">A</a><a href="/next">B</a><a href="/large">C</a>',
+            { timing: { headersMs: 45, responseMs: 80 } },
+          );
+        case "/unreachable":
+          throw new Error("Fixture unavailable");
+        case "/next":
+          return html("<h1>Next</h1>", {
+            timing: { headersMs: 55, responseMs: 90 },
+          });
+        case "/large":
+          return html("", { bodyError: "oversized" });
+        default:
+          return status(404);
+      }
+    });
+    const result = await runSeoAudit(input, { fetch });
+    expect(result).toMatchObject({
+      coverageStatus: "partial",
+      checkedUrls: 3,
+      analyzedPages: 2,
+      httpTiming: {
+        method: "crawler_http",
+        sampledPages: 2,
+        medianHeadersMs: 50,
+        medianResponseMs: 85,
+        slowestResponseMs: 90,
+      },
+    });
+    expect(result.coverage).toEqual(
+      expect.arrayContaining(["request_failed", "non_html_or_unreadable"]),
+    );
+    expect(result.findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "HEADING_LEVEL_SKIP",
+          url: websiteUrl,
+          evidence: { count: 1 },
+        }),
+        expect.objectContaining({
+          code: "FETCH_UNAVAILABLE",
+          url: websiteUrl + "unreachable",
+        }),
+        expect.objectContaining({
+          code: "PAGE_HTML_UNAVAILABLE",
+          url: websiteUrl + "large",
+        }),
+      ]),
+    );
+  });
+
+  it("applies X-Robots-Tag rules only to the relevant bot and keeps header fields distinct", async () => {
+    const fetch = fixture({
+      "/": html('<h1>Home</h1><a href="/not-followed">Next</a>', {
+        robotsHeaders: [
+          "anotherbot: noindex, nofollow",
+          "EDS-Orbit-SEO: nofollow",
+        ],
+      }),
+      "/explicit": html("<h1>Explicit</h1>", {
+        robotsHeaders: ["anotherbot: nofollow", "noindex"],
+      }),
+    });
+    const result = await runSeoAudit(
+      { ...input, knownUrls: [websiteUrl + "explicit"] },
+      { fetch },
+    );
+    expect(fetch.mock.calls.map(([url]) => url.pathname)).not.toContain(
+      "/not-followed",
+    );
+    expect(
+      result.findings.filter(({ code }) => code === "NOINDEX_PRESENT"),
+    ).toEqual([
+      expect.objectContaining({
+        url: websiteUrl + "explicit",
+        evidence: { meta: false, responseHeader: true },
+      }),
+    ]);
+    expect(result.findings).toContainEqual(
+      expect.objectContaining({ code: "NOFOLLOW_PRESENT", url: websiteUrl }),
+    );
+  });
+
+  it("records a timed-out page and retains other analyzed pages", async () => {
+    const fallback = fixture({ "/": html("<h1>Home</h1>") });
+    const fetch = async (url: URL) => {
+      if (url.pathname === "/slow")
+        throw new DOMException("Fixture timeout", "TimeoutError");
+      return fallback(url);
+    };
+    const result = await runSeoAudit(
+      { ...input, knownUrls: [websiteUrl + "slow"] },
+      { fetch },
+    );
+    expect(result).toMatchObject({
+      analyzedPages: 1,
+      coverageStatus: "partial",
+    });
+    expect(result.coverage).toContain("request_timed_out");
+    expect(result.findings).toContainEqual(
+      expect.objectContaining({
+        code: "FETCH_TIMED_OUT",
+        url: websiteUrl + "slow",
+      }),
+    );
+  });
+
   it("fails closed when robots cannot be read", async () => {
     const fetch = fixture({ "/robots.txt": status(503) });
     const result = await runSeoAudit(input, { fetch });
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(result.checkedUrls).toBe(0);
+    expect(result).toMatchObject({
+      checkedUrls: 0,
+      analyzedPages: 0,
+      coverageStatus: "unavailable",
+      httpTiming: null,
+    });
     expect(result.coverage).toContain("robots_unavailable");
   });
 
@@ -377,5 +597,39 @@ describe("SEO audit transport", () => {
       bodyError: "oversized",
     });
     expect(resolve).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports server-side headers and full-response durations only for a completed body", async () => {
+    const resolve = async () => [{ address: "93.184.216.34", family: 4 }];
+    const dial: NonNullable<Parameters<typeof fetchAuditUrl>[2]>["dial"] = (
+      _url,
+      _options,
+      onResponse,
+    ) => {
+      const response = Object.assign(new PassThrough(), {
+        statusCode: 200,
+        headers: { "content-type": "text/html" },
+      });
+      return Object.assign(new EventEmitter(), {
+        end: () => {
+          onResponse(response as unknown as IncomingMessage);
+          response.end(Buffer.from("<h1>Fixture</h1>"));
+        },
+      }) as unknown as ClientRequest;
+    };
+    const result = await fetchAuditUrl(
+      new URL(websiteUrl),
+      new AbortController().signal,
+      { resolve, dial },
+    );
+    expect(result.body).toBe("<h1>Fixture</h1>");
+    expect(result.timing).toEqual({
+      headersMs: expect.any(Number),
+      responseMs: expect.any(Number),
+    });
+    expect(result.timing!.headersMs).toBeGreaterThanOrEqual(0);
+    expect(result.timing!.responseMs).toBeGreaterThanOrEqual(
+      result.timing!.headersMs,
+    );
   });
 });

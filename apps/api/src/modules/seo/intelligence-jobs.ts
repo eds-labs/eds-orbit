@@ -30,6 +30,7 @@ import { persistSeoRecommendations } from "./recommendation-store.ts";
 import {
   resolveSeoPeriods,
   seoReportInput,
+  type SeoPeriod,
   type SeoReportOutput,
 } from "./report-contract.ts";
 import { readSeoReport } from "./report-service.ts";
@@ -55,16 +56,35 @@ const compact = (report: SeoReportOutput) => ({
   comparisonPeriod: report.comparisonPeriod,
   metrics: report.metrics,
   comparisonMetrics: report.comparisonMetrics,
+  partialMetrics: report.partialMetrics,
+  comparisonPartialMetrics: report.comparisonPartialMetrics,
   freshness: report.freshness,
   completeness: report.completeness,
   warnings: report.warnings,
   status: report.status,
   error: report.error,
 });
+const auditFindingSchema = z.object({
+  code: z.string(),
+  source: z.literal("crawl"),
+  severity: z.enum(["error", "warning", "info"]),
+  url: z.string(),
+  evidence: z.record(
+    z.string(),
+    z.union([z.string(), z.number(), z.boolean(), z.null()]),
+  ),
+});
+function requireAvailable(report: SeoReportOutput) {
+  if (report.status === "unavailable")
+    throw new DomainError(
+      report.error?.code ?? "SEO_REPORT_UNAVAILABLE",
+      report.error?.retryable ? 503 : 409,
+    );
+}
 const metricRows = (report?: SeoReportOutput) =>
   report?.rows.flatMap(
     ({ keys: [key], signals: _signals, change: _change, ...metrics }) =>
-      key ? [{ key, ...metrics }] : [],
+      key && key.length < 256 ? [{ key, ...metrics }] : [],
   ) ?? [];
 
 async function blockSeoJob(tx: DbTx, scope: Scope, id: string, error: string) {
@@ -330,11 +350,41 @@ export const seoJob: JobDef = {
         };
         await charge(4);
         const pages = await readSeoReport(actor, "pages", request);
+        requireAvailable(pages);
         const { comparisonPeriod } = pages;
+        // Finalized date rows provide observed coverage for comparisons.
+        const observed = async (period: SeoPeriod) => {
+          await charge();
+          const daily = await readSeoPerformance(actor, row.websiteId, {
+            ...period,
+            provider: row.provider,
+            dimension: "date",
+            searchType: "web",
+            limit: 90,
+          });
+          const days = new Set(daily.rows.map((item) => item.keys[0]));
+          for (
+            let day = period.startDate;
+            day <= period.endDate;
+            day = shiftSeoDay(day, 1)
+          ) {
+            if (!days.has(day)) return false;
+          }
+          return true;
+        };
+        const comparable =
+          comparisonPeriod !== null &&
+          (await observed(pages.period)) &&
+          (await observed(comparisonPeriod));
+        if (!comparable)
+          pages.warnings.push(
+            "SEO_CHANGE_REQUIRES_OBSERVED_DAYS_IN_BOTH_PERIODS",
+          );
         let keywords: SeoReportOutput | undefined;
         if (settings.keywordRetentionDays > 0) {
           await charge(4);
           keywords = await readSeoReport(actor, "keywords", request);
+          requireAvailable(keywords);
         }
         if (row.kind === "recommendations") {
           const queryPages: SeoQueryPageMetric[] = [];
@@ -394,11 +444,38 @@ export const seoJob: JobDef = {
               cmsSiteId: current.cmsSiteId,
               limit: 100,
             });
+            const audit = await tx.seoIntelligenceRun.findFirst({
+              where: {
+                ...identity,
+                kind: "audit",
+                status: "succeeded",
+                finishedAt: { not: null },
+              },
+              orderBy: [{ finishedAt: "desc" }, { id: "desc" }],
+              select: { id: true, finishedAt: true, result: true },
+            });
+            const savedFindings = (
+              audit?.result as { findings?: unknown } | undefined
+            )?.findings;
+            const findings = Array.isArray(savedFindings)
+              ? savedFindings.slice(0, 400)
+              : [];
+            const observedAt = audit?.finishedAt?.toISOString();
+            const auditFindings =
+              audit && observedAt
+                ? findings.flatMap((finding) => {
+                    const parsed = auditFindingSchema.safeParse(finding);
+                    return parsed.success
+                      ? [{ ...parsed.data, auditRunId: audit.id, observedAt }]
+                      : [];
+                  })
+                : [];
             return persistSeoRecommendations(tx, actor, identity, {
               content,
               websiteUrl: site.url,
               period: pages.period,
-              comparisonPeriod,
+              comparisonPeriod: comparable ? comparisonPeriod : null,
+              auditFindings,
               pages: metricRows(pages),
               keywords: metricRows(keywords),
               queryPages,
@@ -497,9 +574,9 @@ export const seoJob: JobDef = {
                 },
               });
             }
-            const rankChanges = pages.rows.filter(
-              (item) => item.change?.position != null,
-            );
+            const rankChanges = comparable
+              ? pages.rows.filter((item) => item.change?.position != null)
+              : [];
             const ranking = {
               winners: rankChanges
                 .filter((item) => item.change!.position! < 0)
@@ -600,7 +677,11 @@ export const seoJob: JobDef = {
       const code = safeError(error);
       const canceled = code === "SEO_RUN_CANCELED";
       const retryable =
-        retryableJobError(code) && job.attempts < job.maxAttempts;
+        (!(error instanceof DomainError) ||
+          error.status === 429 ||
+          error.status >= 500) &&
+        retryableJobError(code) &&
+        job.attempts < job.maxAttempts;
       if (canceled) return { status: "canceled", errorCode: null };
       await txFor((tx) =>
         tx.seoIntelligenceRun.updateMany({
@@ -617,6 +698,7 @@ export const seoJob: JobDef = {
           },
         }),
       );
+      if (!retryable) return { status: "failed", errorCode: code };
       throw new Error(code);
     }
   },

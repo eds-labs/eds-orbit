@@ -14,12 +14,15 @@ import {
   DAY_MS,
   DEFAULT_SEO_PROVIDER,
   currentSeoActor,
+  latestSuccessfulSeoSync,
   readStoredSeo,
   seoIdentity,
   seoSite,
+  seoTenant,
   shiftSeoDay,
 } from "./intelligence-store.ts";
 import { aggregateSeoDays } from "./intelligence-sync.ts";
+import { describeSeoRecommendation } from "./recommendation-rules.ts";
 import { SEO_READ } from "./permissions.ts";
 import type { SeoPeriod, SeoReportInput } from "./report-contract.ts";
 
@@ -40,6 +43,7 @@ async function allowsWorkDetails(tx: DbTx, actor: Scope) {
 }
 const optionalAudit = z.object({
   findings: z.array(z.record(z.string(), z.unknown())).default([]),
+  coverageStatus: z.enum(["complete", "partial", "unavailable"]).optional(),
 });
 
 export async function seoWebsiteStatus(scope: Scope, websiteId: string) {
@@ -55,7 +59,13 @@ export async function seoWebsiteStatus(scope: Scope, websiteId: string) {
       ? { propertyId: bound.propertyId, provider: bound.provider }
       : null;
     if (!bound)
-      return { settings, binding, latestSync: null, latestAudit: null };
+      return {
+        settings,
+        binding,
+        latestSync: null,
+        latestAudit: null,
+        lastSyncedAt: null,
+      };
     const latestRun = (kind: string) =>
       tx.seoIntelligenceRun.findFirst({
         where: {
@@ -68,14 +78,21 @@ export async function seoWebsiteStatus(scope: Scope, websiteId: string) {
         },
         orderBy: { createdAt: "desc" },
       });
-    const [latestSync, latestAudit] = await Promise.all([
+    const [latestSync, latestAudit, lastSyncedAt] = await Promise.all([
       latestRun("sync"),
       latestRun("audit"),
+      latestSuccessfulSeoSync(tx, {
+        ...seoTenant(current),
+        websiteId,
+        provider: bound.provider,
+        bindingId: bound.bindingId,
+      }),
     ]);
     return {
       settings,
       binding,
       latestSync: latestSync && runSummary(latestSync),
+      lastSyncedAt,
       latestAudit: latestAudit && runSummary(latestAudit),
     };
   });
@@ -229,15 +246,14 @@ export async function readSavedAnalysis(
         where: { ...ctx.identity, kind, status: "succeeded" },
         orderBy: { finishedAt: "desc" },
       });
-      const rows = run
-        ? optionalAudit
-            .parse(run.result)
-            .findings.filter(
-              (item) => !input.severity || item.severity === input.severity,
-            )
-        : [];
+      const audit = run ? optionalAudit.parse(run.result) : null;
+      const rows =
+        audit?.findings.filter(
+          (item) => !input.severity || item.severity === input.severity,
+        ) ?? [];
       return {
         records: rows,
+        auditCoverage: audit?.coverageStatus,
         lastAnalysisAt: run?.finishedAt?.toISOString() ?? null,
       };
     }
@@ -322,9 +338,12 @@ async function recommendationRows(
     orderBy: [{ lastDetectedAt: "desc" }, { id: "asc" }],
     take: 500,
   });
-  return (await allowsWorkDetails(tx, scope))
-    ? rows
-    : rows.map((row) => ({ ...row, taskId: null }));
+  const showTasks = await allowsWorkDetails(tx, scope);
+  return rows.map((row) => ({
+    ...row,
+    ...describeSeoRecommendation(row),
+    taskId: showTasks ? row.taskId : null,
+  }));
 }
 
 export async function getSeoRecommendation(
@@ -381,6 +400,12 @@ export async function persistedSeoPerformance(
           signals: [],
         })),
         metrics: missingDays.length ? null : summary,
+        partialMetrics: missingDays.length ? summary : null,
+        observedDayCoverage: !days.length
+          ? ("empty" as const)
+          : missingDays.length
+            ? ("partial" as const)
+            : ("complete" as const),
         missingDays,
         dataThrough: missingDays.length
           ? missingDays[0] === period.startDate
@@ -397,14 +422,10 @@ export async function persistedSeoPerformance(
           : null,
       };
     };
-    const marker = await tx.seoSnapshot.findFirst({
-      where: { ...ctx.identity, kind: "sync_complete", key: "web" },
-      select: { fetchedAt: true },
-    });
     return {
       current: await load(period),
       previous: comparison ? await load(comparison) : null,
-      lastSyncedAt: marker?.fetchedAt.toISOString() ?? null,
+      lastSyncedAt: await latestSuccessfulSeoSync(tx, ctx.identity),
     };
   });
 }

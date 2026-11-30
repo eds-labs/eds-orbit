@@ -4,9 +4,25 @@ import { registeredAnalyticsSummary } from "../modules/contributions.ts";
 
 export type AnalyticsBinding = { connectionId: string; siteId: number };
 export type AnalyticsPeriod = { startDate: string; endDate: string };
+export type AnalyticsSummaryState =
+  | "unconfigured"
+  | "auth_error"
+  | "permission_denied"
+  | "not_imported"
+  | "partial"
+  | "no_traffic"
+  | "stale"
+  | "complete";
 export type AnalyticsSummary = {
   source: "matomo";
   available: boolean;
+  state?: AnalyticsSummaryState;
+  coverage?: {
+    expectedDays: number;
+    importedDays: number;
+    missingDays: string[];
+  };
+  searchEngines?: Array<{ name: string; sessions: number }>;
   metrics: {
     organicVisitors: number | null;
     sessions: number | null;
@@ -58,10 +74,14 @@ export async function canReadSeoMatomoSummary(
   return source ? source.canRead(tx, scope, binding) : false;
 }
 
-export function unavailableMatomoSummary(warning: string): AnalyticsSummary {
+export function unavailableMatomoSummary(
+  warning: string,
+  state?: AnalyticsSummaryState,
+): AnalyticsSummary {
   return {
     source: "matomo",
     available: false,
+    ...(state ? { state } : {}),
     metrics: {
       organicVisitors: null,
       sessions: null,
@@ -88,5 +108,5 @@ export async function getSeoMatomoSummary(
   const read = registeredAnalyticsSummary("matomo");
   return read
     ? read.read(tx, scope, period, binding)
-    : unavailableMatomoSummary("MATOMO_UNAVAILABLE");
+    : unavailableMatomoSummary("MATOMO_UNAVAILABLE", "unconfigured");
 }

@@ -227,6 +227,53 @@ describe.skipIf(!enabled)(
       });
     });
 
+    it("keeps status changes scoped to owners with current provider access", async () => {
+      await project.run((tx) =>
+        persistSeoRecommendations(tx, project.owner, identity, analysis),
+      );
+      const recommendation = await project.run((tx) =>
+        tx.seoRecommendation.findFirstOrThrow({
+          where: { ...identity, containsKeyword: false },
+        }),
+      );
+      const change = (scope = project.owner) =>
+        project.run((tx) =>
+          changeSeoRecommendationStatus(
+            tx,
+            scope,
+            identity,
+            recommendation.id,
+            "in_progress",
+          ),
+        );
+      await expect(change(project.viewer)).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
+      claims.available = false;
+      try {
+        await expect(change()).rejects.toMatchObject({
+          code: "SEO_PROPERTY_NOT_AVAILABLE",
+        });
+      } finally {
+        claims.available = true;
+      }
+      expect(
+        await project.run((tx) =>
+          tx.seoRecommendation.findUnique({ where: { id: recommendation.id } }),
+        ),
+      ).toMatchObject({
+        status: recommendation.status,
+        statusChangedAt: recommendation.statusChangedAt,
+      });
+      const changed = await change();
+      expect(changed).toMatchObject({
+        id: recommendation.id,
+        status: "in_progress",
+        statusChangedAt: expect.any(Date),
+      });
+      expect(await change()).toEqual(changed);
+    });
+
     it("creates one Work task only after approval and refuses a provider permission revocation", async () => {
       await project.run((tx) =>
         persistSeoRecommendations(tx, project.owner, identity, analysis),
@@ -359,6 +406,61 @@ describe.skipIf(!enabled)(
           }),
         ),
       ).toBe(1);
+    });
+
+    it("stores one recommendation from repeated crawl observations", async () => {
+      const { websiteUrl, period } = analysis;
+      const finding = {
+        code: "BROKEN_INTERNAL_LINK",
+        url: websiteUrl,
+        severity: "error" as const,
+        evidence: { status: 410, target: websiteUrl + "missing/" },
+      };
+      const firstId = randomUUID();
+      const secondId = randomUUID();
+      const refresh = (auditRunId: string, observedAt: string) =>
+        project.run((tx) =>
+          persistSeoRecommendations(
+            tx,
+            project.owner,
+            identity,
+            {
+              websiteUrl,
+              period,
+              persistKeywords: false,
+              auditFindings: [{ ...finding, auditRunId, observedAt }],
+            },
+            new Date(observedAt),
+          ),
+        );
+      expect(await refresh(firstId, "2026-11-28T08:00:00Z")).toMatchObject({
+        detected: 1,
+        created: 1,
+      });
+      const original = await project.run((tx) =>
+        tx.seoRecommendation.findFirstOrThrow({
+          where: { ...identity, category: "technical" },
+        }),
+      );
+      expect(await refresh(secondId, "2026-11-29T08:00:00Z")).toMatchObject({
+        detected: 1,
+        created: 0,
+      });
+      const records = await project.run((tx) =>
+        tx.seoRecommendation.findMany({
+          where: { ...identity, category: "technical" },
+        }),
+      );
+      expect(records).toMatchObject([
+        {
+          id: original.id,
+          detectedAt: original.detectedAt,
+          lastDetectedAt: new Date("2026-11-29T08:00:00Z"),
+          source: "crawl",
+          containsKeyword: false,
+          evidence: { facts: { auditRunId: secondId, status: 410 } },
+        },
+      ]);
     });
   },
 );

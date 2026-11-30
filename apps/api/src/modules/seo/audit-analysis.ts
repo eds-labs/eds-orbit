@@ -1,17 +1,84 @@
+import { createHash } from "node:crypto";
 import sanitizeHtml from "sanitize-html";
 
 const MAX_LINKS_PER_PAGE = 100;
+const MAX_ALTERNATES_PER_PAGE = 40;
+export const MAX_AUDIT_URL_LENGTH = 2_048;
+const MIN_DUPLICATE_TEXT_LENGTH = 240;
+const contentChrome = new Set([
+  "head",
+  "title",
+  "header",
+  "footer",
+  "nav",
+  "aside",
+  "template",
+  "noscript",
+  "style",
+  "script",
+  "iframe",
+  "svg",
+  "math",
+  "textarea",
+  "select",
+  "button",
+]);
+const headingTags = ["h1", "h2", "h3", "h4", "h5", "h6"];
 const directives = (value: string | undefined) =>
   (value ?? "").toLowerCase().split(/[\s,]+/);
-export const containsNoindex = (value: string | undefined) =>
+const hasDirective = (
+  value: string | undefined,
+  wanted: "noindex" | "nofollow",
+) =>
   directives(value).some(
-    (directive) => directive === "noindex" || directive === "none",
+    (directive) => directive === wanted || directive === "none",
   );
+const parameterizedRobotsRules = new Set([
+  "max-snippet",
+  "max-image-preview",
+  "max-video-preview",
+  "unavailable_after",
+]);
+
+/** Keep each field separate so a bot-specific rule does not scope another header. */
+export function auditRobotsHeaders(headers: readonly string[], bot: string) {
+  let noindex = false;
+  let nofollow = false;
+  for (const header of headers) {
+    let applies = true;
+    for (const token of header.toLowerCase().split(",")) {
+      let rule = token.trim();
+      const prefix = /^([a-z][a-z0-9_-]*)\s*:\s*(.*)$/.exec(rule);
+      if (prefix) {
+        const name = prefix[1]!;
+        if (parameterizedRobotsRules.has(name)) continue;
+        applies = name === bot;
+        rule = prefix[2]!;
+      }
+      if (applies) {
+        noindex ||= hasDirective(rule, "noindex");
+        nofollow ||= hasDirective(rule, "nofollow");
+      }
+    }
+  }
+  return { noindex, nofollow };
+}
 
 export function analyzeAuditHtml(html: string) {
   const anchors = new Set<string>();
   const titles: string[] = [];
   const canonicals: string[] = [];
+  const alternates: { language: string; href: string }[] = [];
+  const mainText: string[] = [];
+  const bodyText: string[] = [];
+  let excludedFromText = 0;
+  let mainDepth = 0;
+  let sawBody = false;
+  let closedHead = false;
+  let alternateOutsideHead = 0;
+  let alternatesTruncated = false;
+  let lastHeadingLevel = 0;
+  let headingLevelSkips = 0;
   let descriptionCount = 0;
   let headings = 0;
   let missingAlt = 0;
@@ -21,10 +88,45 @@ export function analyzeAuditHtml(html: string) {
   let nofollow = false;
   let linksTruncated = false;
   let base: string | undefined;
+  const inspectHeading = (tagName: string, attribs: Record<string, string>) => {
+    const level = Number(tagName.slice(1));
+    if (level === 1) headings++;
+    if (lastHeadingLevel && level > lastHeadingLevel + 1) headingLevelSkips++;
+    lastHeadingLevel = level;
+    return { tagName, attribs };
+  };
 
   // Only the parser callbacks are used. The resulting markup is discarded here.
   sanitizeHtml(html, {
-    allowedTags: ["a", "base", "h1", "img", "link", "meta", "title", "script"],
+    allowedTags: [
+      "a",
+      "base",
+      ...headingTags,
+      "img",
+      "link",
+      "meta",
+      "title",
+      "script",
+    ],
+    onOpenTag: (name) => {
+      if (contentChrome.has(name)) excludedFromText++;
+      if (name === "main") mainDepth++;
+      if (name === "body") sawBody = true;
+    },
+    onCloseTag: (name, implied) => {
+      if (contentChrome.has(name) && excludedFromText) excludedFromText--;
+      if (name === "main" && mainDepth) mainDepth--;
+      if (name === "head" && !implied) closedHead = true;
+    },
+    textFilter: (escaped) => {
+      if (!excludedFromText && escaped.trim()) {
+        const text = escaped.replace(/&(amp|lt|gt);/g, (entity) =>
+          entity === "&amp;" ? "&" : entity === "&lt;" ? "<" : ">",
+        );
+        (mainDepth ? mainText : bodyText).push(text);
+      }
+      return escaped;
+    },
     allowedAttributes: { script: ["type"] },
     allowVulnerableTags: true,
     nestingLimit: 80,
@@ -46,7 +148,8 @@ export function analyzeAuditHtml(html: string) {
           !href.startsWith("#") &&
           !directives(attribs.rel).includes("nofollow")
         ) {
-          if (anchors.size < MAX_LINKS_PER_PAGE) anchors.add(href);
+          if (href.length > MAX_AUDIT_URL_LENGTH) linksTruncated = true;
+          else if (anchors.size < MAX_LINKS_PER_PAGE) anchors.add(href);
           else if (!anchors.has(href)) linksTruncated = true;
         }
         return { tagName, attribs };
@@ -55,20 +158,28 @@ export function analyzeAuditHtml(html: string) {
         base ??= attribs.href;
         return { tagName, attribs };
       },
-      h1: (tagName, attribs) => {
-        headings++;
-        return { tagName, attribs };
-      },
+      ...Object.fromEntries(headingTags.map((tag) => [tag, inspectHeading])),
       img: (tagName, attribs) => {
         if (!Object.hasOwn(attribs, "alt")) missingAlt++;
         return { tagName, attribs };
       },
       link: (tagName, attribs) => {
-        if (
-          directives(attribs.rel).includes("canonical") &&
-          canonicals.length < 2
-        ) {
-          canonicals.push(attribs.href?.trim() ?? "");
+        const rel = directives(attribs.rel);
+        const href = attribs.href?.trim() ?? "";
+        const boundedHref = href.length <= MAX_AUDIT_URL_LENGTH ? href : "";
+        if (rel.includes("canonical") && canonicals.length < 2)
+          canonicals.push(boundedHref);
+        if (rel.includes("alternate") && typeof attribs.hreflang === "string") {
+          if (sawBody || closedHead) alternateOutsideHead++;
+          else if (alternates.length >= MAX_ALTERNATES_PER_PAGE)
+            alternatesTruncated = true;
+          else {
+            const language = attribs.hreflang.trim().toLowerCase();
+            alternates.push({
+              language: language.length <= 20 ? language : "",
+              href: boundedHref,
+            });
+          }
         }
         return { tagName, attribs };
       },
@@ -77,10 +188,8 @@ export function analyzeAuditHtml(html: string) {
         if (name === "description" && attribs.content?.trim())
           descriptionCount++;
         if (name === "robots" || name === "googlebot") {
-          noindex ||= containsNoindex(attribs.content);
-          nofollow ||= directives(attribs.content).some(
-            (directive) => directive === "nofollow" || directive === "none",
-          );
+          noindex ||= hasDirective(attribs.content, "noindex");
+          nofollow ||= hasDirective(attribs.content, "nofollow");
         }
         return { tagName, attribs };
       },
@@ -118,8 +227,25 @@ export function analyzeAuditHtml(html: string) {
     },
   });
 
+  const text = (mainText.length ? mainText : bodyText)
+    .join(" ")
+    .normalize("NFC")
+    .replace(/\s+/g, " ")
+    .trim();
+  const contentFingerprint =
+    text.length >= MIN_DUPLICATE_TEXT_LENGTH
+      ? {
+          digest: createHash("sha256").update(text).digest("hex"),
+          characters: text.length,
+        }
+      : null;
   return {
     anchors: [...anchors],
+    alternates,
+    alternatesTruncated,
+    alternateOutsideHead,
+    contentFingerprint,
+    headingLevelSkips,
     titles,
     canonicals,
     descriptionCount,

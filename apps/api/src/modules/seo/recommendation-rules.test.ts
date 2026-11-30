@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  describeSeoRecommendation,
   isSeoLowCtr,
   runSeoRecommendationRules,
   seoPageUrl,
@@ -123,6 +124,7 @@ describe("rule-based SEO recommendations", () => {
     expect(isSeoLowCtr({ impressions: 100, ctr: 0.019 })).toBe(true);
     expect(isSeoLowCtr({ impressions: 100, ctr: 0.02 })).toBe(false);
     expect(isSeoLowCtr({ impressions: null, ctr: 0 })).toBe(false);
+    expect(isSeoLowCtr({ impressions: 100, ctr: -1 })).toBe(false);
     const result = runSeoRecommendationRules({
       ...seoFacts,
       thresholds: { minImpressions: 1_001 },
@@ -134,6 +136,26 @@ describe("rule-based SEO recommendations", () => {
       result.some((draft) => draft.evidence.rule === "cms_metadata_review"),
     ).toBe(true);
   });
+
+  it.each([
+    [3.99, false],
+    [4, true],
+    [20, true],
+    [20.01, false],
+  ])(
+    "checks measured keyword position %s against the inclusive quick-win range",
+    (position, expected) => {
+      const result = runSeoRecommendationRules({
+        websiteUrl,
+        period,
+        persistKeywords: true,
+        keywords: [{ key: "weekly planning", ...metric(20, 200, position) }],
+      });
+      expect(
+        result.some((draft) => draft.evidence.rule === "quick_win_keyword"),
+      ).toBe(expected);
+    },
+  );
 
   it("omits all query evidence and query identities with persistence disabled", () => {
     const result = runSeoRecommendationRules({
@@ -166,6 +188,146 @@ describe("rule-based SEO recommendations", () => {
         /loss|cannibalization|growing_query/.test(draft.evidence.rule),
       ),
     ).toBe(false);
+  });
+
+  it("returns no findings without substantive observations and uses measured zeros only", () => {
+    const input = { period, websiteUrl, persistKeywords: true };
+    expect(runSeoRecommendationRules(input)).toEqual([]);
+    expect(
+      runSeoRecommendationRules({
+        ...input,
+        comparisonPeriod,
+        pages: [
+          {
+            key: page,
+            clicks: null,
+            impressions: null,
+            ctr: null,
+            position: null,
+            comparison: metric(40, 600, 7),
+          },
+        ],
+        inspections: [
+          { url: page, verdict: "NEUTRAL", indexingState: "INDEXING_ALLOWED" },
+        ],
+        sitemaps: [
+          { path: websiteUrl + "sitemap.xml", errors: 0, warnings: 0 },
+        ],
+      }),
+    ).toEqual([]);
+    const measured = runSeoRecommendationRules({
+      ...input,
+      comparisonPeriod,
+      pages: [
+        { key: page, ...metric(0, 600, 7), comparison: metric(40, 600, 7) },
+      ],
+    });
+    expect(
+      measured.find((draft) => draft.evidence.rule === "page_click_loss")
+        ?.evidence,
+    ).toMatchObject({
+      current: { clicks: 0 },
+      previous: { clicks: 40 },
+      comparisonPeriod,
+    });
+  });
+
+  it("presents saved facts and the existing action without copying keywords into the prose", () => {
+    const recommendations = new Map(
+      runSeoRecommendationRules(seoFacts).map((draft) => [
+        draft.evidence.rule,
+        draft,
+      ]),
+    );
+    const lost = recommendations.get("keyword_click_loss")!;
+    expect(describeSeoRecommendation(lost)).toMatchObject({
+      title: "Keyword organic click loss",
+      description:
+        "Measured clicks moved from 50 to 10 across the compared periods.",
+      action: lost.message,
+    });
+    expect(JSON.stringify(describeSeoRecommendation(lost))).not.toContain(
+      "planning guide",
+    );
+    expect(
+      describeSeoRecommendation(recommendations.get("keyword_ranking_loss")!)
+        .description,
+    ).toContain("from 4 to 11");
+    expect(
+      describeSeoRecommendation(
+        recommendations.get("high_impressions_low_ctr")!,
+      ).description,
+    ).toContain("1% across 1,000 impressions");
+    expect(
+      describeSeoRecommendation(
+        recommendations.get("new_blog_topic_hypothesis")!,
+      ).title,
+    ).toBe("Possible new article topic");
+    expect(
+      describeSeoRecommendation(recommendations.get("indexing_problem")!).title,
+    ).toBe("Google URL Inspection indexing issue");
+    expect(
+      describeSeoRecommendation({
+        source: "search_console",
+        message: "Review the URL.",
+        evidence: null,
+      }),
+    ).toMatchObject({ title: "SEO recommendation", action: "Review the URL." });
+  });
+
+  it("converts verified saved audit evidence without importing unrelated or inconclusive findings", () => {
+    const base = {
+      auditRunId: "saved-audit",
+      observedAt: "2026-11-04T04:00:00Z",
+      code: "BROKEN_INTERNAL_LINK",
+      severity: "error" as const,
+      url: page,
+      evidence: {
+        status: 404,
+        target: otherPage,
+        rawHtml: "ignored raw content",
+      },
+    };
+    const input = { period, websiteUrl, persistKeywords: false };
+    const [draft] = runSeoRecommendationRules({
+      ...input,
+      auditFindings: [
+        base,
+        { ...base, evidence: { target: otherPage } },
+        { ...base, url: "https://unrelated.example/" },
+        { ...base, severity: "info" },
+        { ...base, code: "FETCH_UNAVAILABLE" },
+      ],
+    });
+    expect(draft).toMatchObject({
+      priority: "high",
+      source: "crawl",
+      category: "technical",
+      url: page,
+      evidence: {
+        rule: "crawl_issue",
+        sourceObservedAt: "2026-11-04T04:00:00.000Z",
+        facts: {
+          auditRunId: "saved-audit",
+          findingCode: "BROKEN_INTERNAL_LINK",
+          status: 404,
+          target: otherPage,
+        },
+      },
+    });
+    expect(draft.evidence.facts).not.toHaveProperty("rawHtml");
+    expect(describeSeoRecommendation(draft).title).toBe("Broken internal link");
+    const [repeat] = runSeoRecommendationRules({
+      ...input,
+      auditFindings: [
+        {
+          ...base,
+          auditRunId: "new-audit",
+          observedAt: "2026-11-05T04:00:00Z",
+        },
+      ],
+    });
+    expect(repeat.key).toBe(draft.key);
   });
 
   it("keeps rule-resource identities stable when metrics or thresholds change", () => {

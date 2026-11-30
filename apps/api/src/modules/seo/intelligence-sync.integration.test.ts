@@ -1,5 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { authDb, closeDatabase } from "../../../../../packages/db/src/index.ts";
 import {
   createAdsProject,
@@ -7,7 +16,10 @@ import {
 } from "../../../tests/support/ads-fixtures.ts";
 import { data, DomainError } from "../../shared.ts";
 import { decideActionRequest } from "../../platform/governance/action-requests.ts";
-import { seoIntelligenceOperations } from "./intelligence-tools.ts";
+import {
+  seoIntelligenceOperations,
+  seoIntelligenceReadTools,
+} from "./intelligence-tools.ts";
 import { getSeoHistory } from "./intelligence-reads.ts";
 import { seoJob } from "./intelligence-jobs.ts";
 import {
@@ -28,6 +40,8 @@ const fixture = vi.hoisted(() => ({
   dates: [] as Array<{ startDate: string; endDate: string }>,
   requests: 0,
   failAt: 0,
+  analysis: false,
+  denyPages: false,
   total: 1,
 }));
 const provider = "google-search-console";
@@ -67,9 +81,38 @@ vi.mock("./providers.ts", async (original) => {
                   ],
                 };
               }
+              if (fixture.denyPages)
+                throw new DomainError("SEO_GOOGLE_AUTH_REQUIRED", 401);
+              if (
+                fixture.analysis &&
+                (input.dimension === "page" || input.dimension == null)
+              ) {
+                return {
+                  rows: [
+                    {
+                      keys: input.dimension ? [baseUrl + "guide/"] : [],
+                      clicks: 10,
+                      impressions: 1000,
+                      ctr: 0.01,
+                      position: 11,
+                    },
+                    ...(input.dimension
+                      ? [
+                          {
+                            keys: [baseUrl + "another/"],
+                            clicks: 5,
+                            impressions: 400,
+                            ctr: 0.0125,
+                            position: 12,
+                          },
+                        ]
+                      : []),
+                  ],
+                };
+              }
               return { rows: [] };
             },
-            { cacheKey: "synthetic" },
+            { cacheKey: fixture.denyPages ? "synthetic-refused" : "synthetic" },
           ),
         prepareSitemaps: async () => async () => ({ sitemaps: [] }),
       };
@@ -88,10 +131,12 @@ vi.mock("./audit-engine.ts", () => ({
     return {
       checkedUrls: 1,
       requests: 2,
-      coverage: [],
+      coverage: ["PAGE_LIMIT_REACHED"],
+      coverageStatus: "partial",
+      analyzedPages: 1,
       findings: [
         {
-          code: "META_TITLE_MISSING",
+          code: "TITLE_MISSING",
           severity: "warning",
           source: "crawl",
           url: baseUrl,
@@ -111,12 +156,36 @@ describe("SEO sync math", () => {
       endDate: "2026-11-28",
     });
     expect(windows.at(-1)?.startDate).toBe("2026-08-31");
+    expect(aggregateSeoDays([])).toBeNull();
+    expect(
+      aggregateSeoDays([{ clicks: 0, impressions: 0, position: 0 }]),
+    ).toEqual({ clicks: 0, impressions: 0, ctr: 0, position: null });
     expect(
       aggregateSeoDays([
         { clicks: 4, impressions: 10, position: 4 },
         { clicks: 0, impressions: 40, position: 9 },
       ]),
     ).toEqual({ clicks: 4, impressions: 50, ctr: 0.08, position: 8 });
+  });
+
+  it("resolves identical-length previous windows across the Pacific New Year boundary", () => {
+    const input = seoReportInput.parse({ preset: 7, comparePrevious: true });
+    const beforePacificMidnight = resolveSeoPeriods(
+      input,
+      new Date("2027-01-01T07:59:59Z"),
+    );
+    const afterPacificMidnight = resolveSeoPeriods(
+      input,
+      new Date("2027-01-01T08:00:00Z"),
+    );
+    expect(beforePacificMidnight).toEqual({
+      period: { startDate: "2026-12-24", endDate: "2026-12-30" },
+      comparisonPeriod: { startDate: "2026-12-17", endDate: "2026-12-23" },
+    });
+    expect(afterPacificMidnight).toEqual({
+      period: { startDate: "2026-12-25", endDate: "2026-12-31" },
+      comparisonPeriod: { startDate: "2026-12-18", endDate: "2026-12-24" },
+    });
   });
 
   it("leaves unspecified settings out of a partial patch", () => {
@@ -137,6 +206,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL || !process.env.REDIS_URL)(
     const websiteId = randomUUID();
     const connectionId = randomUUID();
     const bindingId = randomUUID();
+
+    const testNamespace = process.env.QUEUE_NAMESPACE ?? "test";
+    beforeEach(() => {
+      process.env.QUEUE_NAMESPACE = "seo-" + randomUUID();
+    });
+    afterEach(() => {
+      process.env.QUEUE_NAMESPACE = testNamespace;
+    });
 
     beforeAll(async () => {
       vi.stubEnv("ORBIT_SEO", "true");
@@ -184,6 +261,67 @@ describe.skipIf(!process.env.TEST_DATABASE_URL || !process.env.REDIS_URL)(
       await closeDatabase();
       vi.unstubAllEnvs();
     });
+
+    async function propose(name: string, args: object, scope = project.owner) {
+      const { tool } = seoIntelligenceOperations.find(
+        ({ tool }) => tool.name === name,
+      )!;
+      const output = await tool.execute(
+        {
+          scope,
+          runId: randomUUID(),
+          conversationId: randomUUID(),
+          callIndex: 1,
+        },
+        { websiteId, idempotencyKey: randomUUID(), ...args },
+      );
+      return output.output as {
+        actionRequestId: string;
+        requiresApproval: boolean;
+      };
+    }
+
+    function approve(id: string, scope = project.owner) {
+      return project.run(async (tx) => {
+        const row = await tx.entity.findFirstOrThrow({
+          where: { id, kind: "action_requests" },
+        });
+        return decideActionRequest(tx, scope, id, {
+          decision: "approve",
+          version: row.version,
+          packageHash: data(row).packageHash,
+        });
+      });
+    }
+
+    function work(id: string, attempts = 1) {
+      return seoJob.handler({
+        scope: project.owner,
+        jobId: randomUUID(),
+        job: { resourceId: id, attempts, maxAttempts: 3 },
+        executionMode: "test",
+      });
+    }
+
+    async function readTool(
+      name: string,
+      args: object,
+      scope = project.viewer,
+    ) {
+      const tool = seoIntelligenceReadTools.find((tool) => tool.name === name)!;
+      const response = await tool.execute(
+        {
+          scope,
+          runId: randomUUID(),
+          conversationId: randomUUID(),
+          callIndex: 1,
+        },
+        { websiteId, ...args },
+      );
+      return tool.outputSchema!.parse(response.output) as {
+        result: Record<string, unknown>;
+      };
+    }
 
     it("uses one durable job per request, resumes after an upstream failure and exposes observed coverage", async () => {
       const key = randomUUID();
@@ -241,6 +379,37 @@ describe.skipIf(!process.env.TEST_DATABASE_URL || !process.env.REDIS_URL)(
       });
       expect(report.rows).toHaveLength(1);
       expect(report.metrics).toBeNull();
+      expect(report.partialMetrics).toEqual({
+        clicks: 1,
+        impressions: 10,
+        ctr: 0.1,
+        position: 5,
+      });
+      expect(report.completeness.observedDayCoverage).toBe("partial");
+      expect(report.freshness.lastSyncedAt).toBe(
+        completed.finishedAt?.toISOString(),
+      );
+      const compare = await readSeoReport(
+        project.viewer,
+        "search_performance",
+        {
+          websiteId,
+          startDate: period.startDate,
+          endDate: period.startDate,
+          compareStartDate: period.endDate,
+          compareEndDate: period.endDate,
+          source: "persisted",
+        },
+      );
+      expect(compare.metrics).toEqual(report.partialMetrics);
+      expect(compare.partialMetrics).toBeNull();
+      expect(compare.comparisonMetrics).toBeNull();
+      expect(compare.comparisonPartialMetrics).toBeNull();
+      expect(compare.completeness).toMatchObject({
+        observedDayCoverage: "complete",
+        comparisonObservedDayCoverage: "empty",
+        comparisonMissingDays: [period.endDate],
+      });
       expect(report.freshness).toMatchObject({
         source: "persisted",
         dataThrough: period.startDate,
@@ -256,6 +425,44 @@ describe.skipIf(!process.env.TEST_DATABASE_URL || !process.env.REDIS_URL)(
       expect(refused.error?.code).toBe("SEO_PROPERTY_NOT_AVAILABLE");
       expect(refused.rows).toEqual([]);
       fixture.access = true;
+    });
+
+    it("updates a changed day during rolling synchronization without repeating the historical import", async () => {
+      fixture.total = 3;
+      try {
+        const before = fixture.dates.length;
+        const run = await project.run((tx) =>
+          requestSeoRun(tx, project.owner, websiteId, { action: "sync" }),
+        );
+        await work(run.id);
+        expect(fixture.dates.slice(before)).toMatchObject([
+          resolveSeoPeriods(seoReportInput.parse({ preset: 7 })).period,
+        ]);
+        const period = resolveSeoPeriods(
+          seoReportInput.parse({ preset: 7 }),
+        ).period;
+        const report = await readSeoReport(
+          project.viewer,
+          "search_performance",
+          { ...period, websiteId, source: "persisted" },
+        );
+        expect(report.partialMetrics).toMatchObject({
+          clicks: 3,
+          impressions: 10,
+        });
+        const repeated = await project.run((tx) =>
+          requestSeoRun(tx, project.owner, websiteId, { action: "sync" }),
+        );
+        await work(repeated.id);
+        const count = await project.run((tx) =>
+          tx.seoPerformanceDaily.count({
+            where: { websiteId, day: period.startDate },
+          }),
+        );
+        expect(count).toBe(1);
+      } finally {
+        fixture.total = 1;
+      }
     });
 
     it("cancels queued jobs, and a changed binding cannot inherit stored rows", async () => {
@@ -288,7 +495,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL || !process.env.REDIS_URL)(
       await project.run(async (tx) => {
         expect(
           await tx.seoPerformanceDaily.count({ where: { websiteId } }),
-        ).toBe(4);
+        ).toBe(5);
         await purgeSeoHistory(
           tx,
           project.owner,
@@ -349,18 +556,48 @@ describe.skipIf(!process.env.TEST_DATABASE_URL || !process.env.REDIS_URL)(
         status: "ok",
         data: { records: [], lastAnalysisAt: null },
       });
-      const run = await request();
-      await seoJob.handler({
-        scope: project.owner,
-        jobId: randomUUID(),
-        job: { resourceId: run.id, attempts: 1, maxAttempts: 3 },
-        executionMode: "test",
+      const proposal = await propose("seo_audit_request", {});
+      expect(proposal.requiresApproval).toBe(true);
+      expect(
+        await project.run((tx) =>
+          tx.seoIntelligenceRun.count({
+            where: { websiteId, kind: "audit" },
+          }),
+        ),
+      ).toBe(0);
+      await expect(
+        approve(proposal.actionRequestId, project.viewer),
+      ).rejects.toBeDefined();
+      await approve(proposal.actionRequestId);
+      const run = await project.run((tx) =>
+        tx.seoIntelligenceRun.findFirstOrThrow({
+          where: { websiteId, kind: "audit" },
+        }),
+      );
+      await work(run.id);
+      expect(
+        (await readTool("seo_audit_runs_list", { limit: 1 })).result,
+      ).toMatchObject({
+        items: [{ id: run.id, status: "succeeded" }],
+        nextCursor: null,
+      });
+      expect(
+        (await readTool("seo_audit_get", { id: run.id, limit: 1, offset: 0 }))
+          .result,
+      ).toMatchObject({
+        id: run.id,
+        result: {
+          coverageStatus: "partial",
+          analyzedPages: 1,
+          findings: [{ code: "TITLE_MISSING" }],
+        },
       });
       const saved = await readSeoReport(project.viewer, "audit", input);
       expect(saved.status).toBe("ok");
       expect(saved.data.lastAnalysisAt).not.toBeNull();
+      expect(saved.data.auditCoverage).toBe("partial");
       expect(saved.data.records).toMatchObject([
-        { code: "META_TITLE_MISSING", source: "crawl", severity: "warning" },
+        { code: "TITLE_MISSING", source: "crawl", severity: "warning" },
       ]);
       const filtered = await readSeoReport(project.viewer, "audit", {
         ...input,
@@ -372,6 +609,104 @@ describe.skipIf(!process.env.TEST_DATABASE_URL || !process.env.REDIS_URL)(
           tx.seoIntelligenceRun.count({ where: { websiteId, kind: "audit" } }),
         ),
       ).toBe(1);
+    });
+
+    it("executes approved recommendations, paginates evidence, deduplicates and applies a separately approved status change", async () => {
+      fixture.analysis = true;
+      try {
+        await expect(
+          propose("seo_recommendations_refresh", {}, project.viewer),
+        ).rejects.toBeDefined();
+        const refresh = async () => {
+          const proposal = await propose("seo_recommendations_refresh", {});
+          expect(proposal.requiresApproval).toBe(true);
+          const before = await project.run((tx) =>
+            tx.seoIntelligenceRun.count({
+              where: { websiteId, kind: "recommendations", status: "queued" },
+            }),
+          );
+          expect(before).toBe(0);
+          await approve(proposal.actionRequestId);
+          const run = await project.run((tx) =>
+            tx.seoIntelligenceRun.findFirstOrThrow({
+              where: { websiteId, kind: "recommendations", status: "queued" },
+            }),
+          );
+          await work(run.id);
+        };
+        await refresh();
+        const request = {
+          websiteId,
+          category: "performance",
+          recommendationStatus: "open" as const,
+          limit: 1,
+        };
+        const first = await readSeoReport(
+          project.viewer,
+          "recommendations",
+          request,
+        );
+        expect(first.data.records).toMatchObject([
+          {
+            status: "open",
+            title: expect.any(String),
+            description: expect.any(String),
+            action: expect.any(String),
+            evidence: expect.any(Object),
+          },
+        ]);
+        expect(first.data.lastAnalysisAt).not.toBeNull();
+        expect(first.pagination.nextCursor).toBeTruthy();
+        const second = await readSeoReport(project.viewer, "recommendations", {
+          ...request,
+          cursor: first.pagination.nextCursor!,
+        });
+        const id = first.data.records![0]!.id as string;
+        expect(second.data.records?.[0]?.id).not.toBe(id);
+        const technical = await readSeoReport(
+          project.viewer,
+          "recommendations",
+          { websiteId, category: "technical" },
+        );
+        expect(technical.data.records).toMatchObject([{ source: "crawl" }]);
+        const ids = () =>
+          project.run(async (tx) =>
+            (
+              await tx.seoRecommendation.findMany({
+                where: { websiteId },
+                orderBy: { id: "asc" },
+                select: { id: true },
+              })
+            ).map((row) => row.id),
+          );
+        const before = await ids();
+        await refresh();
+        expect(await ids()).toEqual(before);
+        expect(
+          (await readTool("seo_recommendation_get", { id })).result,
+        ).toMatchObject({ id, status: "open" });
+        const update = await propose("seo_recommendation_update", {
+          id,
+          status: "accepted",
+        });
+        expect(
+          (await readTool("seo_recommendation_get", { id })).result.status,
+        ).toBe("open");
+        await approve(update.actionRequestId);
+        expect(
+          (await readTool("seo_recommendation_get", { id })).result.status,
+        ).toBe("accepted");
+        expect(
+          (
+            await readSeoReport(project.viewer, "recommendations", {
+              websiteId,
+              recommendationStatus: "accepted",
+            })
+          ).data.records,
+        ).toMatchObject([{ id }]);
+      } finally {
+        fixture.analysis = false;
+      }
     });
 
     it("enforces a shared Redis cost budget per property", async () => {
@@ -472,6 +807,30 @@ describe.skipIf(!process.env.TEST_DATABASE_URL || !process.env.REDIS_URL)(
           tx.seoIntelligenceRun.count({ where: { websiteId, kind: "report" } }),
         ),
       ).toBe(before + 1);
+    });
+
+    it("records a provider authorization outage as a failed analysis and report", async () => {
+      fixture.denyPages = true;
+      try {
+        for (const action of ["recommendations", "report"] as const) {
+          const run = await project.run((tx) =>
+            requestSeoRun(tx, project.owner, websiteId, { action }),
+          );
+          expect(await work(run.id)).toEqual({
+            status: "failed",
+            errorCode: "SEO_GOOGLE_AUTH_REQUIRED",
+          });
+          const failed = await project.run((tx) =>
+            tx.seoIntelligenceRun.findUniqueOrThrow({ where: { id: run.id } }),
+          );
+          expect(failed).toMatchObject({
+            status: "failed",
+            error: "SEO_GOOGLE_AUTH_REQUIRED",
+          });
+        }
+      } finally {
+        fixture.denyPages = false;
+      }
     });
 
     it("forces tenant policies on all new SEO storage tables", async () => {
