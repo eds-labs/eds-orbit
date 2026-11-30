@@ -4,6 +4,7 @@ import { buildServer } from "../src/server.ts";
 import { makeAuth } from "../src/auth.ts";
 import { CLIENT_IP_HEADER } from "../src/client-ip.ts";
 import { ingestMessage } from "../src/platform/email/inbound.ts";
+import { registeredJobs } from "../src/platform/modules/contributions.ts";
 import { processWorkMail } from "../src/modules/webmail/work-automation.ts";
 import { create } from "../src/platform/shared.ts";
 import {
@@ -259,16 +260,24 @@ describe.skipIf(!enabled)("Automation workflows (ADR 0014)", () => {
         duplicate = await incoming("pilot-1");
       expect(first.stored).toBe(true);
       expect(duplicate).toMatchObject({ stored: false, rowId: first.rowId });
-      const queued = await scoped(ws, p1, (tx) =>
-        tx.outbox.count({
+      const queued = await scoped(ws, p1, async (tx) => {
+        const events = await tx.outbox.findMany({
           where: { projectId: p1, topic: "webmail_work_intake" },
-        }),
-      );
-      expect(queued).toBe(1);
-      await Promise.all([
-        processWorkMail(scope, first.rowId),
-        processWorkMail(scope, duplicate.rowId),
-      ]);
+        });
+        expect(events).toHaveLength(1);
+        return tx.entity.findUniqueOrThrow({
+          where: { id: events[0]!.entityId },
+        });
+      });
+      const worker = registeredJobs().get("webmail_work_intake")!;
+      const dispatch = () =>
+        worker.handler({
+          scope: { ...scope, userId: "worker" },
+          jobId: queued.id,
+          job: queued.data as Record<string, unknown>,
+          executionMode: "test",
+        });
+      await Promise.all([dispatch(), dispatch()]);
       const items = async () =>
         (await call("GET", path + "/work-intake")).json().items;
       const [proposal] = await items();

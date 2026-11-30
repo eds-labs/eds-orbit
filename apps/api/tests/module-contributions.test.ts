@@ -130,6 +130,7 @@ describe("module contributions", () => {
         "telegram_notification",
         // Outbound webhooks (ADR 0029, CH1.3).
         "webhook_delivery",
+        "webmail_work_intake",
         "work_pm",
       ].sort(),
     );
