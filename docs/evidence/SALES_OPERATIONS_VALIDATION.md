@@ -1,5 +1,9 @@
 # EOP #36 local validation — 2026-11-30
 
+The subsequent owner-approved production rollout and live verification are recorded
+in [EOP #36 production rollout](../deployment/EOP_36.md). This document preserves
+the local acceptance checkpoint.
+
 ## Scope and source
 
 EDS-Labs/EOP area task #36 and plans #13, #22, #21, #26, #27, #29 and #30 were read through the Orbit connector. Implementation started from `42dd08a7`; current upstream `8c5996a0` (independent CMS schema fix) was integrated before final validation. The work is local on `codex/orbit-eop36`. No production migration, enablement, customer send or real payroll/accounting data was used.

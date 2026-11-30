@@ -1,6 +1,6 @@
 # Implementation status
 
-## EOP #36: sales and internal operations pilot (2026-11-30, local)
+## EOP #36: sales and internal operations pilot (2026-11-30, deployed)
 
 The Finance and Work slices now cover accepted offers, reservations, partial
 shipment and immutable invoice issuance with exactly-once Finance handoff; explicit
@@ -9,8 +9,10 @@ corrections, commercial contract amendments, managed seats and period drafts,
 equipment history, and quality actions with independent effectiveness review.
 Mario confirmed B2B/B2C, initially EUR/USD, configurable tax with 19% in the pilot,
 and an eight-hour schedule. Jurisdiction and HR location remain open. This is a
-synthetic technical pilot; no production deployment, real invoice dispatch or
-country-specific compliance acceptance is claimed. See the [pilot guide](SALES_OPERATIONS_PILOT.md),
+technical pilot. Mario approved its production rollout; commit `909270ab` and the
+additive migration are deployed, with authenticated read-only production checks passed.
+Real invoice dispatch and country-specific compliance acceptance remain outside this
+pilot. See the [production record](deployment/EOP_36.md), [pilot guide](SALES_OPERATIONS_PILOT.md),
 [change plan](plans/EOP_36.md) and [validation](evidence/SALES_OPERATIONS_VALIDATION.md).
 
 ## Reusable Blog & SEO agent (2026-11-30, local)

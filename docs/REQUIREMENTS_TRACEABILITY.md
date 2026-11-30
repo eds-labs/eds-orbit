@@ -1,6 +1,6 @@
 # Requirements traceability
 
-## EOP #36 sales and internal operations (local technical pilot)
+## EOP #36 sales and internal operations (deployed technical pilot)
 
 | Requirement | Verification |
 | --- | --- |
@@ -12,6 +12,9 @@
 | #29: inventory issue/transfer/return, cutoff holder, duplicate/event race and maintenance reminder. | `sales-operations.integration.test.ts`, browser issue/return/history |
 | #30: fixed instruction/document revision, one Work task per failed step, separate implementation/effectiveness evidence and scoped export. | `sales-operations.integration.test.ts`, browser failed inspection/export |
 | New records retain tenant isolation, restricted grants and effective module roles. | Domain integration fixtures, RLS matrix, access matrix, queue dispatch |
+
+Production rollout, additive migration, live RLS/grants and authenticated read-only
+checks are recorded in [EOP #36 deployment](deployment/EOP_36.md).
 
 Legal invoice formats, jurisdictional tax and working-time rules, native invoice email,
 HR calendar projection and barcode scanning remain outside this bounded pilot;
