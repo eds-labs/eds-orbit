@@ -126,3 +126,5 @@ approved schema hash/grants, the portal flag decision and actual carrier
 acceptance. Roll back application code/portal activation while retaining booking
 references, label files and history. Never reset an uncertain booking to a new
 reference. Retention and production provider terms are a rollout decision.
+
+The subsequent authorized production rollout is tracked in [EOP #37 deployment](deployment/EOP_37.md).

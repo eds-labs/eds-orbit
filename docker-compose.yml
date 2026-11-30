@@ -76,6 +76,8 @@ x-api-environment: &api-environment
   ORBIT_SUPPORT: ${ORBIT_SUPPORT:-false}
   # Finance module: off until its rollout is approved.
   ORBIT_FINANCE: ${ORBIT_FINANCE:-false}
+  # External customer access: explicit object grants still required.
+  ORBIT_CUSTOMER_PORTAL: ${ORBIT_CUSTOMER_PORTAL:-false}
   # Webmail module (ADR 0026); see also ORBIT_WEBMAIL_REPLICAS on the services.
   ORBIT_WEBMAIL: ${ORBIT_WEBMAIL:-false}
   WEBMAIL_ORIGIN: ${WEBMAIL_ORIGIN:-}
