@@ -8,5 +8,12 @@ export const inventoryModule: ServerModule = {
   defaultEnabled: false,
   entityKinds: [],
   permissions,
-  tables: ["FinanceStockItem", "FinanceStockMovement"],
+  tables: [
+    "FinanceStockItem",
+    "FinanceStockMovement",
+    "InventoryArticle",
+    "InventoryCategory",
+    "InventoryArticleCategory",
+    "ProjectListPreference",
+  ],
 };

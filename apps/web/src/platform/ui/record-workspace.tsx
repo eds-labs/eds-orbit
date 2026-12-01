@@ -1,0 +1,517 @@
+"use client";
+
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  GripHorizontal,
+  SlidersHorizontal,
+} from "lucide-react";
+import { Button, Input, Tabs } from "@/components/ui/primitives";
+import type { Locale } from "@/lib/i18n";
+import styles from "./record-workspace.module.css";
+
+export function RecordWorkspace({
+  navigation,
+  children,
+}: {
+  navigation: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className={styles.workspace}>
+      <div className={styles.context}>{navigation}</div>
+      <div className={styles.content}>{children}</div>
+    </div>
+  );
+}
+
+export type TableColumn<Row, Id extends string> = {
+  id: Id;
+  label: string;
+  render: (row: Row) => ReactNode;
+  align?: "end";
+  primary?: boolean;
+};
+
+export type TableView<Id extends string> = {
+  columns: { id: Id; visible: boolean; width: number }[];
+  sort: { id: Id; direction: "asc" | "desc" };
+};
+
+const scrollPositions = new Map<string, { left: number; top: number }>();
+const minimumWidth = 80;
+const maximumWidth = 600;
+
+export function ConfigurableTable<Row, Id extends string>({
+  label,
+  rows,
+  columns,
+  view,
+  defaults,
+  onViewChange,
+  rowId,
+  rowLabel,
+  selectedId,
+  onSelect,
+  loading,
+  empty,
+  locale,
+  scrollKey,
+}: {
+  label: string;
+  rows: Row[];
+  columns: TableColumn<Row, Id>[];
+  view: TableView<Id>;
+  defaults: TableView<Id>;
+  onViewChange: (next: TableView<Id>) => void;
+  rowId: (row: Row) => string;
+  rowLabel?: (row: Row) => string;
+  selectedId: string | null;
+  onSelect: (row: Row) => void;
+  loading?: boolean;
+  empty?: ReactNode;
+  locale: Locale;
+  scrollKey?: string;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const restored = useRef<string | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (
+      !scrollKey ||
+      !box.current ||
+      !rows.length ||
+      restored.current === scrollKey
+    )
+      return;
+    const saved = scrollPositions.get(scrollKey);
+    if (saved) box.current.scrollTo(saved.left, saved.top);
+    restored.current = scrollKey;
+  }, [rows.length, scrollKey]);
+
+  const L = (de: string, en: string) => (locale === "de" ? de : en);
+  const byId = new Map(columns.map((column) => [column.id, column]));
+  const configured = view.columns.filter((column) => byId.has(column.id));
+  const visible = configured.filter((column) => column.visible);
+  const opener = visible.find(({ id }) => byId.get(id)?.primary) ?? visible[0];
+
+  function sort(id: Id, direction: "asc" | "desc") {
+    onViewChange({ ...view, sort: { id, direction } });
+  }
+  function updateColumn(
+    id: Id,
+    change: Partial<
+      Pick<TableView<Id>["columns"][number], "visible" | "width">
+    >,
+  ) {
+    onViewChange({
+      ...view,
+      columns: configured.map((column) =>
+        column.id === id ? { ...column, ...change } : column,
+      ),
+    });
+  }
+  function moveColumn(index: number, offset: number) {
+    const next = [...configured];
+    const target = index + offset;
+    [next[index], next[target]] = [next[target], next[index]];
+    onViewChange({ ...view, columns: next });
+  }
+
+  return (
+    <div className={styles.tableSurface}>
+      <details className={styles.columnSettings}>
+        <summary>
+          <SlidersHorizontal aria-hidden="true" size={16} />
+          {L("Spalten und Sortierung", "Columns and sorting")}
+        </summary>
+        <div className={styles.columnControls}>
+          <div className={styles.sortControls}>
+            <label>
+              {L("Sortieren nach", "Sort by")}
+              <select
+                className="input"
+                value={view.sort.id}
+                onChange={(event) =>
+                  sort(event.currentTarget.value as Id, view.sort.direction)
+                }
+              >
+                {columns.map(({ id, label: title }) => (
+                  <option key={id} value={id}>
+                    {title}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {L("Sortierreihenfolge", "Sort direction")}
+              <select
+                className="input"
+                value={view.sort.direction}
+                onChange={(event) =>
+                  sort(
+                    view.sort.id,
+                    event.currentTarget.value === "desc" ? "desc" : "asc",
+                  )
+                }
+              >
+                <option value="asc">{L("Aufsteigend", "Ascending")}</option>
+                <option value="desc">{L("Absteigend", "Descending")}</option>
+              </select>
+            </label>
+          </div>
+          <ul className={styles.columnList}>
+            {configured.map(({ id, width, visible: shown }, index) => {
+              const title = byId.get(id)!.label;
+              return (
+                <li key={id}>
+                  <label className={styles.visibility}>
+                    <input
+                      type="checkbox"
+                      checked={shown}
+                      disabled={shown && visible.length === 1}
+                      onChange={(event) =>
+                        updateColumn(id, {
+                          visible: event.currentTarget.checked,
+                        })
+                      }
+                    />
+                    {title}
+                  </label>
+                  <ColumnWidth
+                    width={width}
+                    label={L(
+                      `Mindestbreite in Pixeln: ${title}`,
+                      `Minimum width in pixels: ${title}`,
+                    )}
+                    onChange={(value) => updateColumn(id, { width: value })}
+                  />
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    disabled={index === 0}
+                    aria-label={L(
+                      `${title} nach oben verschieben`,
+                      `Move ${title} up`,
+                    )}
+                    onClick={() => moveColumn(index, -1)}
+                  >
+                    <ArrowUp aria-hidden="true" />
+                  </Button>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    disabled={index === configured.length - 1}
+                    aria-label={L(
+                      `${title} nach unten verschieben`,
+                      `Move ${title} down`,
+                    )}
+                    onClick={() => moveColumn(index, 1)}
+                  >
+                    <ArrowDown aria-hidden="true" />
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => onViewChange(defaults)}
+          >
+            {L(
+              "Standardeinstellungen wiederherstellen",
+              "Restore default columns",
+            )}
+          </Button>
+        </div>
+      </details>
+      <div
+        ref={box}
+        className={`table-wrap ${styles.tableScroll}`}
+        role="region"
+        aria-label={label}
+        aria-busy={loading || undefined}
+        tabIndex={0}
+        onScroll={(event) => {
+          if (!scrollKey || restored.current !== scrollKey || !rows.length)
+            return;
+          const { scrollLeft: left, scrollTop: top } = event.currentTarget;
+          if (!scrollPositions.has(scrollKey) && scrollPositions.size >= 24)
+            scrollPositions.delete(scrollPositions.keys().next().value!);
+          scrollPositions.set(scrollKey, { left, top });
+        }}
+      >
+        <table
+          className={`table-plain-head stacked-table ${styles.table}`}
+          aria-label={label}
+          role="table"
+          style={{
+            minWidth: visible.reduce(
+              (width, column) => width + column.width,
+              0,
+            ),
+          }}
+        >
+          <colgroup>
+            {visible.map(({ id, width }) => (
+              <col key={id} style={{ width }} />
+            ))}
+          </colgroup>
+          <thead role="rowgroup">
+            <tr role="row">
+              {visible.map(({ id }) => {
+                const column = byId.get(id)!;
+                const current = view.sort.id === id;
+                const descending = view.sort.direction === "desc";
+                const Direction = descending ? ArrowDown : ArrowUp;
+                return (
+                  <th
+                    key={id}
+                    scope="col"
+                    role="columnheader"
+                    data-align={column.align}
+                    aria-sort={
+                      current
+                        ? descending
+                          ? "descending"
+                          : "ascending"
+                        : undefined
+                    }
+                  >
+                    <button
+                      className={styles.sortButton}
+                      type="button"
+                      onClick={() =>
+                        sort(id, current && !descending ? "desc" : "asc")
+                      }
+                    >
+                      {column.label}
+                      {current && <Direction size={14} aria-hidden="true" />}
+                    </button>
+                    <span className={styles.mobileHeader}>{column.label}</span>
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            {rows.map((row) => {
+              const id = rowId(row);
+              const active = selectedId === id;
+              return (
+                <tr
+                  key={id}
+                  role="row"
+                  data-active={active || undefined}
+                  onClick={() => onSelect(row)}
+                >
+                  {visible.map((setting) => {
+                    const column = byId.get(setting.id)!;
+                    const primary = setting.id === opener?.id;
+                    return (
+                      <td
+                        key={setting.id}
+                        role="cell"
+                        data-align={column.align}
+                        data-primary={primary || undefined}
+                      >
+                        {!primary && (
+                          <span
+                            className={styles.mobileLabel}
+                            aria-hidden="true"
+                          >
+                            {column.label}
+                          </span>
+                        )}
+                        {primary ? (
+                          <button
+                            type="button"
+                            className="row-button"
+                            aria-label={rowLabel?.(row)}
+                            aria-current={active || undefined}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              onSelect(row);
+                            }}
+                          >
+                            {column.render(row)}
+                          </button>
+                        ) : (
+                          column.render(row)
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {!rows.length && empty}
+      </div>
+    </div>
+  );
+}
+
+function ColumnWidth({
+  width,
+  label,
+  onChange,
+}: {
+  width: number;
+  label: string;
+  onChange: (width: number) => void;
+}) {
+  // A text edit commits on blur; native arrow and pointer adjustments use the same path.
+  const [edit, setEdit] = useState<string | null>(null);
+  return (
+    <Input
+      aria-label={label}
+      type="number"
+      min={minimumWidth}
+      max={maximumWidth}
+      step={1}
+      value={edit ?? width}
+      onChange={(event) => setEdit(event.currentTarget.value)}
+      onBlur={() => {
+        if (edit?.trim()) {
+          const value = Number(edit);
+          if (Number.isFinite(value))
+            onChange(
+              Math.min(maximumWidth, Math.max(minimumWidth, Math.round(value))),
+            );
+        }
+        setEdit(null);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          event.currentTarget.blur();
+        }
+      }}
+    />
+  );
+}
+
+const minimumPaneHeight = 170;
+const maximumPaneHeight = 780;
+
+export function ResizableRecordPane({
+  title,
+  label,
+  children,
+}: {
+  title: ReactNode;
+  label: string;
+  children: ReactNode;
+}) {
+  const [height, setHeight] = useState(330);
+  const drag = useRef<{ y: number; height: number } | null>(null);
+  const bodyId = useId();
+  function resize(value: number) {
+    setHeight(Math.min(maximumPaneHeight, Math.max(minimumPaneHeight, value)));
+  }
+  return (
+    <section
+      className={styles.recordPane}
+      aria-label={typeof title === "string" ? title : undefined}
+    >
+      <div
+        className={styles.divider}
+        role="separator"
+        aria-controls={bodyId}
+        aria-label={label}
+        aria-orientation="horizontal"
+        aria-valuenow={height}
+        aria-valuemin={minimumPaneHeight}
+        aria-valuemax={maximumPaneHeight}
+        tabIndex={0}
+        onPointerDown={(event) => {
+          if (event.button !== 0) return;
+          drag.current = { y: event.clientY, height };
+          event.currentTarget.setPointerCapture(event.pointerId);
+          event.currentTarget.focus();
+        }}
+        onPointerMove={(event) => {
+          if (drag.current)
+            resize(drag.current.height + event.clientY - drag.current.y);
+        }}
+        onLostPointerCapture={() => {
+          drag.current = null;
+        }}
+        onKeyDown={(event) => {
+          const value = {
+            ArrowUp: height - 24,
+            ArrowDown: height + 24,
+            Home: minimumPaneHeight,
+            End: maximumPaneHeight,
+          }[event.key as "ArrowUp" | "ArrowDown" | "Home" | "End"];
+          if (typeof value !== "number") return;
+          event.preventDefault();
+          resize(value);
+        }}
+      >
+        <GripHorizontal size={17} aria-hidden="true" />
+      </div>
+      <div className={styles.recordIdentity}>{title}</div>
+      <div
+        className={styles.recordBody}
+        id={bodyId}
+        style={{ blockSize: height }}
+      >
+        {children}
+      </div>
+    </section>
+  );
+}
+
+export function RecordTabs<Id extends string>({
+  tabs,
+  active,
+  onChange,
+  label,
+  children,
+}: {
+  tabs: ReadonlyArray<{ id: Id; label: string }>;
+  active: Id;
+  onChange: (id: Id) => void;
+  label: string;
+  children: ReactNode;
+}) {
+  const prefix = useId();
+  return (
+    <>
+      <div className={styles.tabBar}>
+        <Tabs
+          idPrefix={prefix}
+          label={label}
+          tabs={tabs.map(({ id, label }) => ({ key: id, label }))}
+          value={active}
+          onChange={(key) => {
+            const tab = tabs.find(({ id }) => id === key);
+            if (tab) onChange(tab.id);
+          }}
+        />
+      </div>
+      <div
+        id={`${prefix}-panel`}
+        aria-labelledby={`${prefix}-${active}`}
+        role="tabpanel"
+        tabIndex={0}
+        className={styles.tabPanel}
+      >
+        {children}
+      </div>
+    </>
+  );
+}

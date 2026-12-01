@@ -1,5 +1,16 @@
 # Implementation status
 
+## Inventory article workspace (2026-12-01, local)
+
+Inventory has a persisted article master with location-specific stock positions, an
+internal category hierarchy and personal article table preferences. The quick pane
+uses versioned master-data edits and a separate reconciled stock booking flow.
+Existing stock IDs, Sales and Logistics references, quantities and movement history
+retain their original contract. The implementation is based on the ERP guidance
+from PR #200. See the [contract and release plan](plans/INVENTORY_ARTICLE_WORKSPACE.md)
+and [verification evidence](evidence/INVENTORY_ARTICLE_WORKSPACE_VALIDATION.md).
+Production migration and deployment require release approval.
+
 ## Modular Architecture V2 (2026-12-01, local validation)
 
 Ten business domains extracted from Finance/Work; shared catalog, public contracts,

@@ -1,7 +1,7 @@
-import { buildServer } from "../apps/api/src/server.ts";
 import { writeFileSync } from "node:fs";
 if (process.env.ORBIT_CONFIG_FILE)
   process.loadEnvFile(process.env.ORBIT_CONFIG_FILE);
+const { buildServer } = await import("../apps/api/src/server.ts");
 const app = await buildServer();
 const spec = app.swagger() as {
   info: Record<string, unknown>;

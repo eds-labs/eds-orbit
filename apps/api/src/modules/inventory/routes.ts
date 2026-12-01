@@ -1,34 +1,194 @@
 import { z } from "zod";
+import type { RouteShorthandOptions } from "fastify";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
-import { scopeFor } from "../../platform/tenancy/auth.ts";
-import { PROJECT_OWN } from "../../platform/tenancy/permissions.ts";
-import { scoped } from "../../../../../packages/db/src/index.ts";
-import { DomainError } from "../../shared.ts";
-import { requireModule as requireFinance } from "./gate.ts";
-import { inModule as inFinance } from "./http.ts";
-import { READ as FINANCE_READ, WRITE as FINANCE_WRITE } from "./permissions.ts";
-import * as sales from "./service.ts";
+import { inModule } from "./http.ts";
+import { READ, WRITE } from "./permissions.ts";
+import * as stock from "./service.ts";
+import * as articles from "./articles.ts";
+import { listArticles } from "./article-list.ts";
+import {
+  getArticlePreference,
+  setArticlePreference,
+} from "./article-preferences.ts";
+import {
+  articleDetail,
+  articlePage,
+  articlePreferenceView,
+  articleQuery,
+  categoryView,
+  createArticleInput,
+  createCategoryInput,
+  createPositionInput,
+  movementResult,
+  patchArticleInput,
+  patchCategoryInput,
+} from "./article-schemas.ts";
+
+const uuid = z.uuid();
+const jsonSchema = (schema: z.ZodType, io: "input" | "output") => {
+  const { $schema, ...contract } = z.toJSONSchema(schema, {
+    target: "draft-7",
+    io,
+  });
+  return contract;
+};
+function routeContract(
+  response: z.ZodType,
+  input?: { body: z.ZodType } | { querystring: z.ZodType },
+): RouteShorthandOptions {
+  return {
+    config: { openApiResponse: "declared" },
+    schema: {
+      ...(input && "body" in input
+        ? { body: jsonSchema(input.body, "input") }
+        : {}),
+      ...(input && "querystring" in input
+        ? { querystring: jsonSchema(input.querystring, "input") }
+        : {}),
+      response: { 200: jsonSchema(response, "output") },
+    },
+    // The handler validates raw values once project and module access are established.
+    validatorCompiler: () => (value) => ({ value }),
+  };
+}
+
 export const routes: RoutesContribution = ({ app, auth }) => {
-  const b = "/api/projects/:projectId/finance";
-  const id = (p: { id?: string }) => z.uuid().parse(p.id);
-  app.get("/api/projects/:projectId/inventory/items", (req) =>
-    inFinance(auth, req, FINANCE_READ, async (tx, s) => ({
-      items: await sales.listItems(tx, s),
+  const base = "/api/projects/:projectId/inventory";
+  const itemBase = `${base}/items`;
+  const articleBase = `${base}/articles`;
+  const categoryBase = `${base}/categories`;
+  const preference = `${base}/article-list-preference`;
+  const id = (p: { id?: string }) => uuid.parse(p.id);
+
+  app.get(itemBase, (req) =>
+    inModule(auth, req, READ, async (tx, s) => ({
+      items: await stock.listItems(tx, s),
     })),
   );
-  for (const itemBase of [
-    b + "/sales/items",
-    "/api/projects/:projectId/inventory/items",
+  for (const path of [
+    "/api/projects/:projectId/finance/sales/items",
+    itemBase,
   ]) {
-    app.post(itemBase, (req) =>
-      inFinance(auth, req, FINANCE_WRITE, (tx, s) =>
-        sales.createStockItem(tx, s, req.body),
+    app.post(path, (req) =>
+      inModule(auth, req, WRITE, (tx, s) =>
+        stock.createStockItem(tx, s, req.body),
       ),
     );
-    app.post(itemBase + "/:id/movements", (req) =>
-      inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
-        sales.moveStock(tx, s, id(p), req.body),
+    app.post(`${path}/:id/movements`, (req) =>
+      inModule(auth, req, WRITE, (tx, s, p) =>
+        stock.moveStock(tx, s, id(p), req.body),
       ),
     );
   }
+  app.get(
+    `${itemBase}/:id/movements/:externalKey`,
+    routeContract(movementResult),
+    (req) =>
+      inModule(auth, req, WRITE, (tx, s, p) =>
+        stock.movementStatus(tx, s, id(p), p.externalKey),
+      ),
+  );
+
+  app.get(
+    articleBase,
+    routeContract(articlePage, { querystring: articleQuery }),
+    (req) =>
+      inModule(auth, req, READ, (tx, s) =>
+        listArticles(tx, s, articleQuery.parse(req.query)),
+      ),
+  );
+  app.get(`${articleBase}/:id`, routeContract(articleDetail), (req) =>
+    inModule(auth, req, READ, (tx, s, p) =>
+      articles.articleDetails(tx, s, id(p)),
+    ),
+  );
+  app.post(
+    articleBase,
+    routeContract(articleDetail, { body: createArticleInput }),
+    (req) =>
+      inModule(auth, req, WRITE, async (tx, s) => {
+        await stock.requireInventoryAccess(tx, s, true);
+        return articles.createArticle(
+          tx,
+          s,
+          createArticleInput.parse(req.body),
+        );
+      }),
+  );
+  app.patch(
+    `${articleBase}/:id`,
+    routeContract(articleDetail, { body: patchArticleInput }),
+    (req) =>
+      inModule(auth, req, WRITE, async (tx, s, p) => {
+        await stock.requireInventoryAccess(tx, s, true);
+        return articles.patchArticle(
+          tx,
+          s,
+          id(p),
+          patchArticleInput.parse(req.body),
+        );
+      }),
+  );
+  app.post(
+    `${articleBase}/:id/positions`,
+    routeContract(articleDetail, { body: createPositionInput }),
+    (req) =>
+      inModule(auth, req, WRITE, async (tx, s, p) => {
+        await stock.requireInventoryAccess(tx, s, true);
+        return articles.createPosition(
+          tx,
+          s,
+          id(p),
+          createPositionInput.parse(req.body),
+        );
+      }),
+  );
+
+  app.post(
+    categoryBase,
+    routeContract(categoryView, { body: createCategoryInput }),
+    (req) =>
+      inModule(auth, req, WRITE, async (tx, s) => {
+        await stock.requireInventoryAccess(tx, s, true);
+        return articles.createCategory(
+          tx,
+          s,
+          createCategoryInput.parse(req.body),
+        );
+      }),
+  );
+  app.patch(
+    `${categoryBase}/:id`,
+    routeContract(categoryView, { body: patchCategoryInput }),
+    (req) =>
+      inModule(auth, req, WRITE, async (tx, s, p) => {
+        await stock.requireInventoryAccess(tx, s, true);
+        return articles.patchCategory(
+          tx,
+          s,
+          id(p),
+          patchCategoryInput.parse(req.body),
+        );
+      }),
+  );
+
+  app.get(preference, routeContract(articlePreferenceView), (req) =>
+    inModule(auth, req, READ, getArticlePreference, { personal: true }),
+  );
+  app.put(
+    preference,
+    routeContract(articlePreferenceView, { body: articlePreferenceView }),
+    (req) =>
+      inModule(
+        auth,
+        req,
+        READ,
+        async (tx, s) => {
+          await stock.requireInventoryAccess(tx, s);
+          const { preference } = articlePreferenceView.parse(req.body);
+          return setArticlePreference(tx, s, preference);
+        },
+        { personal: true },
+      ),
+  );
 };

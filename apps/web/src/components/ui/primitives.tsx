@@ -202,7 +202,10 @@ export function Modal({
       ref={ref}
       className={cn("modal", wide && "modal-wide")}
       aria-labelledby={id}
-      onCancel={onClose}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -229,10 +232,14 @@ export function Tabs({
   tabs,
   value,
   onChange,
+  label,
+  idPrefix,
 }: {
   tabs: Array<{ key: string; label: string }>;
   value: string;
   onChange: (value: string) => void;
+  label?: string;
+  idPrefix?: string;
 }) {
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   const bar = tabBarId(tabs.map((tab) => tab.key));
@@ -257,7 +264,7 @@ export function Tabs({
     onChange(key);
   }
   return (
-    <div className="tabs" role="tablist">
+    <div className="tabs" role="tablist" aria-label={label}>
       {tabs.map((tab, i) => (
         <button
           key={tab.key}
@@ -265,6 +272,8 @@ export function Tabs({
             refs.current[i] = node;
           }}
           role="tab"
+          id={idPrefix ? `${idPrefix}-${tab.key}` : undefined}
+          aria-controls={idPrefix ? `${idPrefix}-panel` : undefined}
           aria-selected={value === tab.key}
           tabIndex={value === tab.key ? 0 : -1}
           className={cn("tab", value === tab.key && "tab-active")}

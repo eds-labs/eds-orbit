@@ -1,0 +1,175 @@
+import { z } from "zod";
+import {
+  key as domainKey,
+  text as domainText,
+} from "../../../../../packages/module-contracts/src/domain-values.ts";
+
+const hasNoNul = (value: string) => !value.includes("\0");
+const key = domainKey.refine(hasNoNul);
+const text = domainText.refine(hasNoNul);
+const uuid = z.uuid();
+const inputUuid = uuid.transform((value) => value.toLowerCase());
+const version = z.int().positive().max(2_147_483_647);
+const eanDigits = z.string().regex(/^(?:[0-9]{8}|[0-9]{12,14})$/);
+const eanInput = z
+  .union([z.string().trim(), z.null()])
+  .refine(
+    (value) => !value || eanDigits.safeParse(value).success,
+    "ARTICLE_EAN_INVALID",
+  )
+  .transform((value) => value || null);
+const categoryIds = z
+  .array(inputUuid)
+  .max(500)
+  .refine(
+    (values) => new Set(values).size === values.length,
+    "ARTICLE_CATEGORY_INVALID",
+  );
+
+export const articleSort = z.enum([
+  "sku",
+  "name",
+  "onHand",
+  "reserved",
+  "available",
+  "ean",
+  "unit",
+]);
+const direction = z.enum(["asc", "desc"]);
+const positiveQueryInt = (max: number, fallback: number) =>
+  z
+    .string()
+    .regex(/^[1-9][0-9]*$/)
+    .transform(Number)
+    .pipe(z.int().max(max))
+    .default(fallback);
+export const articleQuery = z.strictObject({
+  q: z.string().trim().max(500).refine(hasNoNul).default(""),
+  location: key.optional(),
+  category: z
+    .union([z.enum(["all", "uncategorized"]), inputUuid])
+    .default("all"),
+  descendants: z.enum(["true", "false"]).default("true"),
+  sort: articleSort.default("sku"),
+  direction: direction.default("asc"),
+  page: positiveQueryInt(1_000_000, 1),
+  pageSize: positiveQueryInt(100, 25),
+});
+
+export const createArticleInput = z.strictObject({
+  sku: key,
+  name: text,
+  unit: key,
+  ean: eanInput.optional(),
+  location: key.optional(),
+});
+export const createPositionInput = z.strictObject({ location: key });
+export const patchArticleInput = z
+  .strictObject({
+    version,
+    name: text.optional(),
+    ean: eanInput.optional(),
+    categoryIds: categoryIds.optional(),
+  })
+  .refine(
+    (input) =>
+      input.name !== undefined ||
+      input.ean !== undefined ||
+      input.categoryIds !== undefined,
+    "At least one editable field is required",
+  );
+
+export const createCategoryInput = z.strictObject({
+  name: text,
+  parentId: inputUuid.nullable(),
+  sortOrder: z.int().min(0).max(10_000),
+});
+export const patchCategoryInput = createCategoryInput
+  .partial()
+  .refine(
+    (input) => Object.keys(input).length > 0,
+    "At least one category field is required",
+  );
+
+const quantities = {
+  onHand: z.int().nonnegative(),
+  reserved: z.int().nonnegative(),
+  available: z.int().nonnegative(),
+};
+const identity = {
+  id: uuid,
+  sku: z.string(),
+  name: z.string(),
+  unit: z.string(),
+  ean: eanDigits.nullable(),
+  version,
+};
+export const articleDetail = z.strictObject({
+  ...identity,
+  categoryIds: z.array(uuid),
+  positions: z.array(
+    z.strictObject({ id: uuid, location: z.string(), ...quantities }),
+  ),
+});
+export const categoryView = z.strictObject({
+  id: uuid,
+  name: z.string(),
+  parentId: uuid.nullable(),
+  sortOrder: z.int().min(0).max(10_000),
+});
+const listRow = z.strictObject({ ...identity, ...quantities });
+const countedCategory = categoryView.extend({ count: z.int().nonnegative() });
+const counts = z.strictObject({
+  all: z.int().nonnegative(),
+  uncategorized: z.int().nonnegative(),
+});
+export const articlePage = z.strictObject({
+  items: z.array(listRow),
+  total: z.int().nonnegative(),
+  page: z.int().positive(),
+  pageSize: z.int().positive(),
+  locations: z.array(z.string()),
+  categories: z.array(countedCategory),
+  counts,
+});
+
+export const articleColumnPreference = z.strictObject({
+  id: articleSort,
+  visible: z.boolean(),
+  width: z.int().min(80).max(600),
+});
+export const articleSortPreference = z.strictObject({
+  id: articleSort,
+  direction,
+});
+export const articleListPreference = z.strictObject({
+  columns: z
+    .array(articleColumnPreference)
+    .max(articleSort.options.length)
+    .refine(
+      (columns) =>
+        columns.some(({ visible }) => visible) &&
+        new Set(columns.map(({ id }) => id)).size === columns.length,
+      "Column IDs must be unique and at least one column must be visible",
+    ),
+  sort: articleSortPreference,
+});
+export const articlePreferenceView = z.strictObject({
+  preference: articleListPreference.nullable(),
+});
+export const movementResult = z.strictObject({
+  movement: z
+    .strictObject({
+      id: uuid,
+      itemId: uuid,
+      externalKey: z.string(),
+      kind: z.string(),
+      delta: z.int(),
+      reason: z.string(),
+    })
+    .nullable(),
+});
+
+export type ArticlePage = z.infer<typeof articlePage>;
+export type ArticleQuery = z.infer<typeof articleQuery>;
+export type ArticleListPreference = z.infer<typeof articleListPreference>;

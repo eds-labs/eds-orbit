@@ -22,32 +22,19 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
   const sku = `PILOT-${suffix}`,
     description =
       "Synthetic five-piece order with a long inventory description";
-  await page.getByText("Create item", { exact: true }).click();
-  const item = page.getByRole("form", { name: "item", exact: true });
+  await page.getByRole("button", { name: "Create item", exact: true }).click();
+  const item = page.getByRole("dialog", { name: "Create item", exact: true });
   await item.getByLabel("SKU", { exact: true }).fill(sku);
-  await item.getByLabel("Name / variant", { exact: true }).fill(description);
-  await item
-    .getByLabel("Location", { exact: true })
-    .fill("Synthetic warehouse");
+  await item.getByLabel("Name", { exact: true }).fill(description);
+  await item.getByLabel("Location (optional)", { exact: true }).fill("Synthetic warehouse");
   await item.getByRole("button", { name: "Save item", exact: true }).click();
-  const stock = page.getByRole("form", { name: sku, exact: true });
-  await expect(stock).toBeVisible();
-  await stock.locator("[name=delta]").fill("5");
-  await stock.locator("[name=reason]").fill("Synthetic receipt of five units");
-  await stock
-    .getByRole("button", { name: "Record stock movement", exact: true })
-    .click();
-  await expect(
-    page
-      .getByRole("article")
-      .filter({
-        has: page.getByRole("heading", {
-          name: sku + " · " + description,
-          exact: true,
-        }),
-      })
-      .getByText("On hand: 5", { exact: false }),
-  ).toBeVisible();
+  await page.getByRole("tab", { name: "Stock booking", exact: true }).click();
+  await page.getByLabel("Booking location", { exact: true }).selectOption({ label: "Synthetic warehouse" });
+  await page.getByLabel("Movement type", { exact: true }).selectOption("receipt");
+  await page.getByLabel(/^Quantity change/).fill("5");
+  await page.getByLabel("Reason", { exact: true }).fill("Synthetic receipt of five units");
+  await page.getByRole("button", { name: "Record stock movement", exact: true }).click();
+  await expect(page.getByText("Stock booking confirmed.", { exact: true })).toBeVisible();
   await page.goto(`/p/${projectId}/sales`);
   await expect(page.getByRole("heading",{name:"Sales",exact:true})).toBeVisible();
   await page.getByText("Create offer", { exact: true }).click();

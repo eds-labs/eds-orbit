@@ -1,124 +1,648 @@
 "use client";
+
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { Plus } from "lucide-react";
 import { useWorkspace } from "@/components/workspace-context";
-import { Loading, Empty } from "@/components/ui/primitives";
-import { post, useResource } from "@/lib/api";
-import { PageHead, ResourceError } from "@/platform/ui/collection";
-import { ActionForm, formNumber as n } from "@/platform/ui/action-form";
-import { useFinanceAccess } from "./access";
-import styles from "@/platform/ui/operations.module.css";
-type Item = {
-  id: string;
-  sku: string;
-  variant: string;
+import {
+  Alert,
+  Button,
+  Empty,
+  Input,
+  Loading,
+} from "@/components/ui/primitives";
+import { api, ApiError } from "@/lib/api";
+import type { Locale } from "@/lib/i18n";
+import { PageHead } from "@/platform/ui/collection";
+import {
+  ConfigurableTable,
+  RecordWorkspace,
+  type TableColumn,
+  type TableView,
+} from "@/platform/ui/record-workspace";
+import { useRecordTransition } from "@/platform/ui/record-transition";
+import { useInventoryAccess } from "./access";
+import {
+  articleListPath,
+  articlePath,
+  articlePreferencePath,
+  inventoryPath,
+  patchArticle,
+  type ArticleCategory,
+  type ArticleColumn,
+  type ArticleDetail,
+  type ArticleList,
+  type ArticleRow,
+} from "./api";
+import { ArticleDetails } from "./article-details";
+import { useArticleDraft } from "./article-drafts";
+import {
+  defaultArticleView,
+  useArticleListPreference,
+} from "./article-list-preference";
+import { CategoryNavigation } from "./category-navigation";
+import { CategoryDialog, CreateArticleDialog } from "./setup-dialogs";
+import { useInventoryQuery } from "./use-inventory-query";
+import styles from "./inventory.module.css";
+
+type ListContext = {
+  q: string;
+  category: string;
+  descendants: boolean;
   location: string;
-  onHand: number;
-  reserved: number;
+  page: number;
+  selectedId: string | null;
 };
-export function InventoryView() {
-  const { project, locale } = useWorkspace();
-  const { write } = useFinanceAccess();
-  const L = (de: string, en: string) => (locale === "de" ? de : en);
-  const base = `/projects/${project.id}/inventory`;
-  const data = useResource<{ items: Item[] }>(base + "/items");
-  const act = async (path: string, body: unknown) => {
-    await post(base + path, body);
-    data.refresh();
-  };
-  if (data.loading) return <Loading />;
-  if (data.error)
-    return <ResourceError error={data.error} retry={data.refresh} />;
-  if (!data.data) return null;
-  const s = data.data;
+
+const initialContext: ListContext = {
+  q: "",
+  category: "all",
+  descendants: true,
+  location: "",
+  page: 1,
+  selectedId: null,
+};
+const pages = new Map<string, ListContext>();
+const pageSize = 25;
+const noCategories: ArticleCategory[] = [];
+const noLocations: string[] = [];
+
+function restricted(error: Error | null) {
+  return error instanceof ApiError && [401, 403, 404].includes(error.status);
+}
+
+function RequestError({
+  error,
+  retry,
+  locale,
+}: {
+  error: Error;
+  retry: () => void;
+  locale: Locale;
+}) {
   return (
-    <div className={`support-page ${styles.root}`}>
-      <PageHead
-        title={L("Warenwirtschaft", "Inventory")}
-        description={L(
-          "Artikel, Bestände und Bestandsbewegungen.",
-          "Items, stock and stock movements.",
-        )}
-      />
-      {write && (
-        <details className="panel">
-          <summary>{L("Artikel anlegen", "Create item")}</summary>
-          <ActionForm
-            title="item"
-            submit={L("Artikel speichern", "Save item")}
-            fields={[
-              { name: "sku", label: "SKU" },
-              {
-                name: "variant",
-                label: L("Bezeichnung / Variante", "Name / variant"),
-              },
-              {
-                name: "unit",
-                label: L("Einheit", "Unit"),
-                value: L("Stück", "piece"),
-              },
-              { name: "location", label: L("Lagerort", "Location") },
-            ]}
-            onSubmit={(f, requestKey) => act("/items", Object.fromEntries(f))}
-          />
-        </details>
-      )}
-      <section className="panel work-stack">
-        <h2>{L("Bestand", "Stock")}</h2>
-        {!s.items.length && (
-          <Empty title={L("Noch keine Artikel.", "No items yet.")} />
-        )}
-        {s.items.map((item) => (
-          <article className="panel work-stack" key={item.id}>
-            <h3>
-              {item.sku} · {item.variant}
-            </h3>
-            <p>
-              {item.location} · {L("Bestand", "On hand")}: {item.onHand} ·{" "}
-              {L("Reserviert", "Reserved")}: {item.reserved} ·{" "}
-              {L("Verfügbar", "Available")}: {item.onHand - item.reserved}
-            </p>
-            {write && (
-              <ActionForm
-                title={item.sku}
-                submit={L("Lagerbewegung buchen", "Record stock movement")}
-                fields={[
-                  {
-                    name: "kind",
-                    label: L("Bewegung", "Movement"),
-                    options: [
-                      { value: "receipt", label: L("Wareneingang", "Receipt") },
-                      { value: "return", label: L("Retoure", "Return") },
-                      {
-                        value: "withdrawal",
-                        label: L("Entnahme", "Withdrawal"),
-                      },
-                      {
-                        value: "adjustment",
-                        label: L("Inventurkorrektur", "Count correction"),
-                      },
-                    ],
-                  },
-                  {
-                    name: "delta",
-                    label: L(
-                      "Mengenänderung (Entnahme negativ)",
-                      "Quantity change (negative for withdrawal)",
-                    ),
-                    type: "number",
-                  },
-                  { name: "reason", label: L("Begründung", "Reason") },
-                ]}
-                onSubmit={(f, requestKey) =>
-                  act(`/items/${item.id}/movements`, {
-                    ...Object.fromEntries(f),
-                    delta: n(f, "delta"),
-                    externalKey: requestKey,
-                  })
+    <Alert kind="error">
+      <p>
+        {restricted(error)
+          ? locale === "de"
+            ? "Der Inhalt ist für dieses Projekt oder deine Rolle nicht verfügbar."
+            : "This content is unavailable for this project or role."
+          : locale === "de"
+            ? "Die Daten konnten nicht geladen werden."
+            : "The data could not be loaded."}
+      </p>
+      <Button type="button" size="sm" variant="outline" onClick={retry}>
+        {locale === "de" ? "Erneut versuchen" : "Try again"}
+      </Button>
+    </Alert>
+  );
+}
+
+export function InventoryView() {
+  const { project, identity, locale } = useWorkspace();
+  const { write } = useInventoryAccess();
+  const scopeKey = `${project.workspaceId}:${project.id}:${identity.user.id}`;
+  return (
+    <ArticleWorkspace
+      key={scopeKey}
+      scopeKey={scopeKey}
+      base={inventoryPath(project.id)}
+      locale={locale}
+      write={write}
+    />
+  );
+}
+
+function ArticleWorkspace({
+  base,
+  scopeKey,
+  locale,
+  write,
+}: {
+  base: string;
+  scopeKey: string;
+  locale: Locale;
+  write: boolean;
+}) {
+  const L = (de: string, en: string) => (locale === "de" ? de : en);
+  const [context, setContext] = useState(
+    () => pages.get(scopeKey) ?? initialContext,
+  );
+  const [search, setSearch] = useState(context.q);
+  const [notice, setNotice] = useState<
+    "missing" | "created" | "category" | null
+  >(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [categoryDialog, setCategoryDialog] = useState<{
+    category: ArticleCategory | null;
+  } | null>(null);
+  const selectedAtCreation = useRef<string | null>(null);
+  const createdDetail = useRef<ArticleDetail | null>(null);
+  const searchId = useId();
+  const locationId = useId();
+  const listHeadingId = useId();
+  const listHeading = useRef<HTMLHeadingElement>(null);
+  const quickDetails = useRef<HTMLDivElement>(null);
+  const preference = useArticleListPreference(
+    scopeKey,
+    articlePreferencePath(base),
+  );
+  const selectedId = context.selectedId;
+  const listPath =
+    preference.status === "loading"
+      ? null
+      : articleListPath(base, {
+          q: context.q,
+          category: context.category,
+          descendants: context.descendants,
+          location: context.location,
+          page: context.page,
+          pageSize,
+          sort: preference.view.sort.id,
+          direction: preference.view.sort.direction,
+        });
+  const list = useInventoryQuery<ArticleList>(listPath);
+  const detail = useInventoryQuery<ArticleDetail>(
+    selectedId && !restricted(list.error)
+      ? articlePath(base, selectedId)
+      : null,
+  );
+  const article =
+    detail.data ??
+    (detail.loading && createdDetail.current?.id === selectedId
+      ? createdDetail.current
+      : null);
+  const categories = list.last?.categories ?? noCategories;
+  const locations = list.last?.locations ?? noLocations;
+  const lastResult = useRef<ArticleList | null>(null);
+
+  function onChanged(confirmed?: ArticleDetail) {
+    list.refresh();
+    if (!confirmed || confirmed.id === selectedId) detail.refresh(confirmed);
+  }
+  const draft = useArticleDraft(article, {
+    scopeKey,
+    articleId: selectedId,
+    save: (id, patch) => patchArticle(base, id, patch),
+    load: (id) => api<ArticleDetail>(articlePath(base, id)),
+    onSaved: onChanged,
+  });
+  const transition = useRecordTransition({
+    dirty: draft.dirty,
+    saving: draft.saving,
+    save: draft.save,
+    discard: draft.discard,
+    locale,
+  });
+
+  useEffect(() => {
+    // Retain navigation metadata in this tab only, keyed by identity and project.
+    pages.delete(scopeKey);
+    pages.set(scopeKey, context);
+    if (pages.size > 30) {
+      const oldest = pages.keys().next().value;
+      if (oldest) pages.delete(oldest);
+    }
+  }, [scopeKey, context]);
+
+  useEffect(() => {
+    const result = list.fresh;
+    if (!result || lastResult.current === result) return;
+    const maxPage = Math.max(1, Math.ceil(result.total / result.pageSize));
+    if (context.page > maxPage) {
+      lastResult.current = result;
+      setContext((previous) => ({ ...previous, page: maxPage }));
+      return;
+    }
+    if (draft.dirty || draft.saving) return;
+    lastResult.current = result;
+    if (!selectedId) return;
+    if (result.items.some(({ id }) => id === selectedId)) {
+      selectedAtCreation.current = null;
+      return;
+    }
+    if (selectedAtCreation.current === selectedId) return;
+    setContext((previous) => ({ ...previous, selectedId: null }));
+    setNotice("missing");
+    listHeading.current?.focus({ preventScroll: true });
+  }, [list.fresh, context.page, selectedId, draft.dirty, draft.saving]);
+
+  useEffect(() => {
+    // Search as the user types while the detail pane is clean. A dirty draft
+    // uses the explicit search action so the dialog never interrupts typing.
+    const q = search.trim();
+    if (q === context.q || draft.dirty || draft.saving || createOpen) return;
+    const timer = window.setTimeout(() => {
+      selectedAtCreation.current = null;
+      setNotice(null);
+      setContext((previous) => ({ ...previous, q, page: 1 }));
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [search, context.q, draft.dirty, draft.saving, createOpen]);
+
+  function changeFilters(
+    change: Partial<
+      Pick<ListContext, "q" | "category" | "descendants" | "location" | "page">
+    >,
+  ) {
+    transition.run(() => {
+      selectedAtCreation.current = null;
+      setNotice(null);
+      setContext((previous) => ({ ...previous, page: 1, ...change }));
+    });
+  }
+
+  function submitSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const q = search.trim();
+    if (q !== context.q) changeFilters({ q });
+  }
+
+  function changeView(next: TableView<ArticleColumn>) {
+    const sortChanged =
+      next.sort.id !== preference.view.sort.id ||
+      next.sort.direction !== preference.view.sort.direction;
+    if (!sortChanged) {
+      preference.update(next);
+      return;
+    }
+    transition.run(() => {
+      selectedAtCreation.current = null;
+      setNotice(null);
+      setContext((previous) => ({ ...previous, page: 1 }));
+      preference.update(next);
+    });
+  }
+
+  function selectArticle(row: ArticleRow) {
+    if (row.id === selectedId) return;
+    transition.run(() => {
+      selectedAtCreation.current = null;
+      createdDetail.current = null;
+      setNotice(null);
+      setContext((previous) => ({ ...previous, selectedId: row.id }));
+    });
+  }
+
+  function selectCategory(category: string) {
+    if (category !== context.category) changeFilters({ category });
+  }
+
+  function onCreated(created: ArticleDetail) {
+    setCreateOpen(false);
+    selectedAtCreation.current = created.id;
+    createdDetail.current = created;
+    setSearch(created.sku);
+    setContext((current) => ({
+      ...current,
+      q: created.sku,
+      page: 1,
+      location: "",
+      category: "all",
+      selectedId: created.id,
+    }));
+    setNotice("created");
+    list.refresh();
+  }
+
+  const format = new Intl.NumberFormat(locale);
+  const columns: TableColumn<ArticleRow, ArticleColumn>[] = [
+    { id: "sku", label: L("Artikelnummer", "SKU"), render: (row) => row.sku },
+    {
+      id: "name",
+      label: L("Bezeichnung", "Name"),
+      render: (row) => row.name,
+      primary: true,
+    },
+    {
+      id: "onHand",
+      label: L("Bestand", "On hand"),
+      render: (row) => format.format(row.onHand),
+      align: "end",
+    },
+    {
+      id: "reserved",
+      label: L("Reserviert", "Reserved"),
+      render: (row) => format.format(row.reserved),
+      align: "end",
+    },
+    {
+      id: "available",
+      label: L("Verfügbar", "Available"),
+      render: (row) => format.format(row.available),
+      align: "end",
+    },
+    { id: "ean", label: "EAN/GTIN", render: (row) => row.ean ?? "—" },
+    { id: "unit", label: L("Einheit", "Unit"), render: (row) => row.unit },
+  ];
+  const total = list.data?.total ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const pageFrom = total ? (context.page - 1) * pageSize + 1 : 0;
+  const pageTo = Math.min(total, context.page * pageSize);
+  const unavailable = restricted(list.error);
+  const categoryNavigation = (
+    <CategoryNavigation
+      categories={categories}
+      counts={list.data?.counts}
+      selected={context.category}
+      descendants={context.descendants}
+      locale={locale}
+      write={write && !unavailable}
+      onSelect={selectCategory}
+      onDescendants={(descendants) => {
+        if (
+          context.category === "all" ||
+          context.category === "uncategorized"
+        ) {
+          setContext((previous) => ({ ...previous, descendants }));
+        } else changeFilters({ descendants });
+      }}
+      onCreate={() => setCategoryDialog({ category: null })}
+      onEdit={(category) => setCategoryDialog({ category })}
+    />
+  );
+
+  return (
+    <RecordWorkspace navigation={categoryNavigation}>
+      <div className={styles.main}>
+        <PageHead
+          title={L("Warenwirtschaft", "Inventory")}
+          description={L(
+            "Artikel, Lagerbestände und Bestandsbuchungen",
+            "Articles, stock and stock bookings",
+          )}
+        >
+          {write && !unavailable && (
+            <Button
+              type="button"
+              onClick={() => transition.run(() => setCreateOpen(true))}
+            >
+              <Plus aria-hidden="true" /> {L("Artikel anlegen", "Create item")}
+            </Button>
+          )}
+        </PageHead>
+        <section className={styles.results} aria-labelledby={listHeadingId}>
+          <h2
+            id={listHeadingId}
+            tabIndex={-1}
+            ref={listHeading}
+            className={styles.listHeading}
+          >
+            {L("Artikelübersicht", "Article list")}
+          </h2>
+          <div className={styles.filters}>
+            <form
+              role="search"
+              className={styles.searchForm}
+              onSubmit={submitSearch}
+            >
+              <div className={styles.searchField}>
+                <label className="field-label" htmlFor={searchId}>
+                  {L("Artikel suchen", "Search articles")}
+                </label>
+                <Input
+                  id={searchId}
+                  type="search"
+                  aria-describedby={`${searchId}-hint`}
+                  value={search}
+                  onChange={(event) => setSearch(event.currentTarget.value)}
+                  maxLength={500}
+                />
+                <span id={`${searchId}-hint`} className="sr-only">
+                  {L(
+                    "Nach Artikelnummer, Bezeichnung oder EAN/GTIN suchen.",
+                    "Search by SKU, name or EAN/GTIN.",
+                  )}
+                </span>
+              </div>
+              <Button type="submit" variant="outline">
+                {L("Suchen", "Search")}
+              </Button>
+            </form>
+            <div className={styles.locationField}>
+              <label className="field-label" htmlFor={locationId}>
+                {L("Lagerort", "Stock location")}
+              </label>
+              <select
+                id={locationId}
+                className="input"
+                value={context.location}
+                onChange={(event) =>
+                  changeFilters({ location: event.currentTarget.value })
                 }
-              />
+              >
+                <option value="">{L("Alle Lagerorte", "All locations")}</option>
+                {context.location && !locations.includes(context.location) && (
+                  <option value={context.location}>{context.location}</option>
+                )}
+                {locations.map((location) => (
+                  <option key={location} value={location}>
+                    {location}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          {notice && (
+            <Alert kind={notice === "missing" ? "info" : "success"}>
+              {notice === "missing"
+                ? L(
+                    "Der ausgewählte Artikel liegt außerhalb dieser Ergebnisse.",
+                    "The selected article is outside these results.",
+                  )
+                : notice === "created"
+                  ? L("Der Artikel wurde angelegt.", "The item was created.")
+                  : L(
+                      "Die Kategorie wurde gespeichert.",
+                      "The category was saved.",
+                    )}
+            </Alert>
+          )}
+          {(preference.status === "load-error" ||
+            preference.status === "save-error") && (
+            <Alert kind="warning">
+              <p>
+                {preference.status === "load-error"
+                  ? L(
+                      "Spalteneinstellungen konnten nicht geladen werden. Die Standardansicht ist aktiv.",
+                      "Column preferences could not be loaded. The default view is active.",
+                    )
+                  : L(
+                      "Spalteneinstellungen konnten nicht gespeichert werden.",
+                      "Column preferences could not be saved.",
+                    )}
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={preference.retry}
+              >
+                {L("Erneut versuchen", "Try again")}
+              </Button>
+            </Alert>
+          )}
+          {preference.status === "saving" && (
+            <span className={styles.help} role="status">
+              {L(
+                "Spalteneinstellungen werden gespeichert …",
+                "Saving column preferences…",
+              )}
+            </span>
+          )}
+          {list.error && (
+            <RequestError
+              error={list.error}
+              retry={list.refresh}
+              locale={locale}
+            />
+          )}
+          <ConfigurableTable
+            label={L("Artikel", "Articles")}
+            rows={list.data?.items ?? []}
+            columns={columns}
+            view={preference.view}
+            defaults={defaultArticleView}
+            onViewChange={changeView}
+            rowId={(row) => row.id}
+            rowLabel={(row) => `${row.sku} · ${row.name}`}
+            selectedId={selectedId}
+            onSelect={selectArticle}
+            loading={list.loading || preference.status === "loading"}
+            empty={
+              !list.error && (
+                <Empty
+                  title={L("Keine Artikel gefunden", "No articles found")}
+                />
+              )
+            }
+            locale={locale}
+            scrollKey={scopeKey}
+          />
+          {list.data && (
+            <div className={styles.pagination}>
+              <span className={styles.pageCount} role="status">
+                {format.format(pageFrom)}–{format.format(pageTo)}{" "}
+                {L("von", "of")} {format.format(total)}
+              </span>
+              {pageCount > 1 && (
+                <div className={styles.pageButtons}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={list.loading || context.page <= 1}
+                    onClick={() => changeFilters({ page: context.page - 1 })}
+                  >
+                    {L("Zurück", "Previous")}
+                  </Button>
+                  <span>
+                    {L("Seite", "Page")} {format.format(context.page)} /{" "}
+                    {format.format(pageCount)}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={list.loading || context.page >= pageCount}
+                    onClick={() => changeFilters({ page: context.page + 1 })}
+                  >
+                    {L("Weiter", "Next")}
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+          {article && (
+            <Button
+              className={styles.mobileDetailsLink}
+              type="button"
+              variant="outline"
+              onClick={() => {
+                quickDetails.current?.focus({ preventScroll: true });
+                quickDetails.current?.scrollIntoView({ block: "start" });
+              }}
+            >
+              {L("Zu den Schnelldetails", "Go to quick details")}
+            </Button>
+          )}
+        </section>
+        {selectedId && detail.loading && !article && (
+          <Loading
+            label={L(
+              "Artikeldetails werden geladen …",
+              "Loading article details…",
             )}
-          </article>
-        ))}
-      </section>
-    </div>
+          />
+        )}
+        {detail.error && (
+          <RequestError
+            error={detail.error}
+            retry={detail.refresh}
+            locale={locale}
+          />
+        )}
+        <div
+          ref={quickDetails}
+          tabIndex={article ? -1 : undefined}
+          className={styles.detailTarget}
+          aria-label={
+            article
+              ? L("Artikelschnelldetails", "Article quick details")
+              : undefined
+          }
+          role={article ? "region" : undefined}
+        >
+          <ArticleDetails
+            detail={article}
+            draft={draft}
+            categories={categories}
+            locations={locations}
+            location={context.location}
+            base={base}
+            write={write && !unavailable && !restricted(detail.error)}
+            locale={locale}
+            scopeKey={scopeKey}
+            onChanged={onChanged}
+          />
+        </div>
+        {!selectedId && !unavailable && (
+          <div className={styles.detailEmpty}>
+            {L(
+              "Wähle einen Artikel für Details und Bearbeitung aus.",
+              "Select an item to view or edit its details.",
+            )}
+          </div>
+        )}
+      </div>
+      {transition.dialog}
+      {write && !unavailable && createOpen && (
+        <CreateArticleDialog
+          base={base}
+          locale={locale}
+          locations={locations}
+          onClose={() => setCreateOpen(false)}
+          onCreated={onCreated}
+        />
+      )}
+      {write && !unavailable && categoryDialog && (
+        <CategoryDialog
+          base={base}
+          locale={locale}
+          categories={categories}
+          category={categoryDialog.category}
+          initialParent={
+            categories.some(({ id }) => id === context.category)
+              ? context.category
+              : ""
+          }
+          onClose={() => setCategoryDialog(null)}
+          onSaved={() => {
+            setCategoryDialog(null);
+            setNotice("category");
+            list.refresh();
+          }}
+        />
+      )}
+    </RecordWorkspace>
   );
 }

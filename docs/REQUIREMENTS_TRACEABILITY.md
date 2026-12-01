@@ -1,5 +1,15 @@
 # Requirements traceability
 
+## Inventory article workspace (local, 2026-12-01)
+
+| Requirement | Implementation / verification |
+| --- | --- |
+| Stable article identity and preserved stock, movement, Sales and Logistics references | `202612010006_inventory_article_workspace`, `scripts/test-inventory-migration.ts`, Sales and shipping integration suites |
+| Scoped list search, ordering, pagination, quantities and distinct category facets | `inventory/article-list.ts`, `inventory-articles.integration.test.ts` |
+| Session-scoped personal layouts and separate Inventory activation | `inventory/article-preferences.ts`, access matrix and enabled Inventory integration fixtures |
+| Versioned drafts, category assignments and exactly-once movement recovery | `inventory/article-drafts.ts`, `inventory/article-booking.ts`, `inventory-articles.spec.ts` |
+| Accessible responsive layout in the Orbit shell | `platform/ui/record-workspace.tsx`, Inventory browser suite and [validation evidence](evidence/INVENTORY_ARTICLE_WORKSPACE_VALIDATION.md) |
+
 ## Modular Architecture V2 (local, 2026-12-01)
 
 | Requirement | Implementation / verification |

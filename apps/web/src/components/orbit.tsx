@@ -38,6 +38,7 @@ import {
   WorkspaceContext,
   type WorkspaceContextValue,
 } from "./workspace-context";
+import { requestRecordNavigation } from "@/platform/ui/record-transition";
 import { NotificationBell } from "./notification-bell";
 import {
   availableHomeWidgets,
@@ -915,6 +916,14 @@ function OrbitSession({
       </div>
     );
   const me = identity.data;
+  const signOut = () =>
+    requestRecordNavigation(() => {
+      void signout.run(async () => {
+        await post("/auth/sign-out", {});
+        clearAttentionCache();
+        clearSessionCache();
+      });
+    });
   const signoutButton = (
     <button
       className="signout"
@@ -922,13 +931,7 @@ function OrbitSession({
       aria-label={t("signOut")}
       title={t("signOut")}
       disabled={signout.pending}
-      onClick={() =>
-        signout.run(async () => {
-          await post("/auth/sign-out", {});
-          clearAttentionCache();
-          clearSessionCache();
-        })
-      }
+      onClick={signOut}
     >
       <LogOut aria-hidden="true" />
       <span>{t("signOut")}</span>
@@ -940,13 +943,7 @@ function OrbitSession({
       role={role}
       t={t}
       signingOut={signout.pending}
-      onSignOut={() =>
-        signout.run(async () => {
-          await post("/auth/sign-out", {});
-          clearAttentionCache();
-          clearSessionCache();
-        })
-      }
+      onSignOut={signOut}
     />
   );
   // The personal assistant (ADR 0022, WP3.8) around every authenticated page:
@@ -1237,9 +1234,11 @@ function OrbitSession({
       : "Account & personal settings";
   const homeHref = shell.hrefOf("home");
   function changeProject(id: string) {
-    router.push(
-      projectHref(id, route ?? table.routes.find((r) => !r.segments.length)!),
-    );
+    requestRecordNavigation(() => {
+      router.push(
+        projectHref(id, route ?? table.routes.find((r) => !r.segments.length)!),
+      );
+    });
   }
   const multipleOrganizations = me.workspaces.length > 1;
   const organizationLinkLabel = multipleOrganizations

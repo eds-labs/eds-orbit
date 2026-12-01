@@ -3498,10 +3498,61 @@ acceptedBy String?
 @@unique([projectId, externalKey, revision])
 }
 
+/// Master record for independently tracked stock positions. SKU is not a unique identifier.
+model InventoryArticle {
+  id          String @id @db.Uuid
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  sku         String
+  name        String
+  unit        String
+  ean         String?
+  version     Int    @default(1)
+
+  @@unique([workspaceId, projectId, id])
+  @@unique([workspaceId, projectId, id, sku, unit])
+  @@index([projectId, sku])
+}
+
+model InventoryCategory {
+  id          String  @id @db.Uuid
+  workspaceId String  @db.Uuid
+  projectId   String  @db.Uuid
+  name        String
+  parentId    String? @db.Uuid
+  sortOrder   Int     @default(0)
+
+  @@unique([workspaceId, projectId, id])
+  @@index([projectId, parentId, sortOrder])
+}
+
+model InventoryArticleCategory {
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  articleId   String @db.Uuid
+  categoryId  String @db.Uuid
+
+  @@id([projectId, articleId, categoryId])
+  @@index([projectId, categoryId])
+}
+
+/// Private UI metadata for a stable list belonging to a signed-in project member.
+model ProjectListPreference {
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  userId      String
+  listId      String
+  preferences Json
+
+  @@id([projectId, userId, listId])
+  @@index([userId])
+}
+
 model FinanceStockItem {
 id String @id @db.Uuid
 workspaceId String @db.Uuid
 projectId String @db.Uuid
+articleId String @db.Uuid
 createdAt DateTime @default(now()) @db.Timestamptz(3)
 sku String
 variant String
@@ -3512,6 +3563,8 @@ reserved Int @default(0)
 version Int @default(1)
 @@unique([projectId, id])
 @@unique([projectId, sku, location])
+@@index([projectId, articleId, location])
+@@index([projectId, location, articleId])
 }
 
 model FinanceSaleOrder {

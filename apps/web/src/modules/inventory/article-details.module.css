@@ -1,0 +1,158 @@
+.titleName,
+.titleSku,
+.facts dd,
+.quantities dd,
+.categoryChoice,
+.operationReason {
+  overflow-wrap: anywhere;
+}
+
+.title {
+  margin: 0;
+  font: inherit;
+}
+
+.titleSku {
+  margin-inline-start: 0.4em;
+  color: var(--muted-foreground);
+  font-size: 0.78em;
+  font-weight: 500;
+}
+
+.stack,
+.bookingFields {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.stack > :is(h3, p),
+.stack > div > :is(h3, p),
+.stack > dl {
+  margin: 0;
+}
+
+.formGrid,
+.facts,
+.quantities {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 12px 18px;
+}
+
+.formGrid > *,
+.facts > *,
+.quantities > * {
+  min-width: 0;
+}
+
+.formGrid :global(.input) {
+  width: 100%;
+  min-width: 0;
+}
+
+.facts dt,
+.quantities dt {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+
+.facts dd,
+.quantities dd {
+  margin: 4px 0 0;
+}
+
+.quantities > div {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+
+.quantities dd {
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.bookingFields {
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+
+.reason {
+  min-height: 72px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.actions > p {
+  margin: 0;
+}
+
+.positionForm summary {
+  align-content: center;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.positionForm[open] summary {
+  margin-bottom: 8px;
+}
+
+.stockTable td {
+  overflow-wrap: anywhere;
+}
+
+.stockTable td:not(:first-child) {
+  font-variant-numeric: tabular-nums;
+}
+
+.assignments {
+  min-width: 0;
+  padding: 8px 12px;
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+
+.categoryChoice {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 36px;
+  cursor: pointer;
+}
+
+.mobileLabel {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .formGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .categoryChoice {
+    min-height: 44px;
+  }
+
+  .stockTable :global(tbody) .positionLocation {
+    grid-column: 1 / -1;
+    font-weight: 600;
+  }
+
+  .mobileLabel {
+    display: block;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    font-weight: 600;
+  }
+}

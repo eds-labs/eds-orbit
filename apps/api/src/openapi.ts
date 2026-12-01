@@ -10,6 +10,12 @@ import {
   draftCleanupInput,
   draftCleanupRestoreInput,
 } from "./modules/draft-cleanup.ts";
+declare module "fastify" {
+  interface FastifyContextConfig {
+    openApiResponse?: "declared";
+  }
+}
+
 const entity = {
   type: "object",
   required: ["id", "kind", "version", "data"],
@@ -74,14 +80,18 @@ export function installOpenApiSchemas(app: FastifyInstance) {
       response = z.toJSONSchema(webmailInboxSummary, { target: "draft-7" });
     if (route.url.endsWith("/webmail/unread"))
       response = z.toJSONSchema(webmailUnreadSummary, { target: "draft-7" });
+    const declaredResponse =
+      route.config?.openApiResponse === "declared"
+        ? (route.schema?.response as Record<number, object> | undefined)
+        : undefined;
     route.schema = {
       ...route.schema,
       operationId: method + "_" + route.url.replace(/[^a-z0-9]/gi, "_"),
       summary: route.url,
       ...(params ? { params: params as any } : {}),
       response: {
-        200: response,
-        201: response,
+        200: declaredResponse?.[200] ?? response,
+        201: declaredResponse?.[201] ?? declaredResponse?.[200] ?? response,
         400: error,
         401: error,
         403: error,

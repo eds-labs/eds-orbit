@@ -1,0 +1,1092 @@
+"use client";
+
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import {
+  Alert,
+  Button,
+  Field,
+  FieldLabel,
+  Input,
+  Textarea,
+} from "@/components/ui/primitives";
+import { ApiError } from "@/lib/api";
+import type { Locale } from "@/lib/i18n";
+import {
+  RecordTabs,
+  ResizableRecordPane,
+} from "@/platform/ui/record-workspace";
+import {
+  addArticlePosition,
+  type ArticleCategory,
+  type ArticleDetail,
+  type StockPosition,
+} from "./api";
+import {
+  bookingKinds,
+  bookingQuantity,
+  useArticleBooking,
+  type ArticleBooking,
+  type BookingKind,
+} from "./article-booking";
+import type { ArticleDraft, ArticleDraftField } from "./article-drafts";
+import styles from "./article-details.module.css";
+
+type Localize = (de: string, en: string) => string;
+type ArticleTab =
+  "overview" | "master" | "positions" | "booking" | "categories";
+const fieldForTab: Record<ArticleDraftField, ArticleTab> = {
+  name: "master",
+  ean: "master",
+  categoryIds: "categories",
+};
+
+function quantity(value: number, unit: string, locale: Locale) {
+  return `${new Intl.NumberFormat(locale).format(value)} ${unit}`;
+}
+function signedQuantity(value: number, unit: string, locale: Locale) {
+  return `${new Intl.NumberFormat(locale, { signDisplay: "always" }).format(value)} ${unit}`;
+}
+function quantityLabels(L: Localize) {
+  return [
+    L("Bestand", "On hand"),
+    L("Reserviert", "Reserved"),
+    L("Verfügbar", "Available"),
+  ];
+}
+function categoryName(id: string, all: Map<string, ArticleCategory>) {
+  const path: string[] = [];
+  const seen = new Set<string>();
+  let current = all.get(id);
+  while (current && !seen.has(current.id)) {
+    path.unshift(current.name);
+    seen.add(current.id);
+    current = current.parentId ? all.get(current.parentId) : undefined;
+  }
+  return path.join(" / ") || "—";
+}
+function movementLabels(L: Localize): Record<BookingKind, string> {
+  return {
+    receipt: L("Wareneingang", "Receipt"),
+    return: L("Retoure", "Return"),
+    withdrawal: L("Entnahme", "Withdrawal"),
+    adjustment: L("Inventurkorrektur", "Count correction"),
+  };
+}
+
+/** Controlled article fields are reusable by the full article editor. */
+export function ArticleMasterFields({
+  article,
+  draft,
+  id,
+  write,
+  L,
+}: {
+  article: ArticleDetail;
+  draft: ArticleDraft;
+  id: string;
+  write: boolean;
+  L: Localize;
+}) {
+  const field =
+    draft.issue && "field" in draft.issue ? draft.issue.field : null;
+  const immutable = `${id}-immutable`;
+  return (
+    <>
+      <div className={styles.formGrid}>
+        <Field>
+          <FieldLabel htmlFor={`${id}-sku`}>
+            {L("Artikelnummer / SKU", "Item number / SKU")}
+          </FieldLabel>
+          <Input
+            id={`${id}-sku`}
+            value={article.sku}
+            readOnly
+            aria-describedby={immutable}
+          />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor={`${id}-unit`}>{L("Einheit", "Unit")}</FieldLabel>
+          <Input
+            id={`${id}-unit`}
+            value={article.unit}
+            readOnly
+            aria-describedby={immutable}
+          />
+        </Field>
+      </div>
+      <p className="field-hint" id={immutable}>
+        {L(
+          "Artikelnummer und Einheit sind schreibgeschützt. Sie bleiben mit den vorhandenen Lagerpositionen verknüpft.",
+          "The item number and unit are read-only and remain linked to the existing stock positions.",
+        )}
+      </p>
+      <div className={styles.formGrid}>
+        <Field>
+          <FieldLabel htmlFor={`${id}-name`}>
+            {L("Bezeichnung", "Name")}
+          </FieldLabel>
+          <Input
+            id={`${id}-name`}
+            value={draft.name}
+            onChange={(event) => draft.setName(event.target.value)}
+            disabled={draft.saving}
+            readOnly={!write}
+            required
+            maxLength={500}
+            aria-invalid={field === "name" || undefined}
+            aria-describedby={field === "name" ? `${id}-error` : undefined}
+          />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor={`${id}-ean`}>EAN / GTIN</FieldLabel>
+          <Input
+            id={`${id}-ean`}
+            value={draft.ean}
+            onChange={(event) => draft.setEan(event.target.value)}
+            inputMode="numeric"
+            disabled={draft.saving}
+            readOnly={!write}
+            aria-invalid={field === "ean" || undefined}
+            aria-describedby={
+              field === "ean" ? `${id}-error` : `${id}-ean-hint`
+            }
+          />
+          <p className="field-hint" id={`${id}-ean-hint`}>
+            {L(
+              "Optional, 8, 12, 13 oder 14 Ziffern.",
+              "Optional, 8, 12, 13 or 14 digits.",
+            )}
+          </p>
+        </Field>
+      </div>
+    </>
+  );
+}
+
+function DraftFeedback({
+  draft,
+  id,
+  categories,
+  L,
+}: {
+  draft: ArticleDraft;
+  id: string;
+  categories: Map<string, ArticleCategory>;
+  L: Localize;
+}) {
+  const issue = draft.issue;
+  if (!issue) return null;
+  if (issue.kind === "conflict") {
+    const latest = issue.latest;
+    return (
+      <Alert kind="warning">
+        <div className={styles.stack}>
+          <p>
+            {L(
+              "Der Artikel wurde inzwischen geändert. Dein Entwurf ist erhalten.",
+              "The article changed while you were editing. Your draft is still here.",
+            )}
+          </p>
+          {latest ? (
+            <>
+              <dl className={styles.facts}>
+                {draft.changedFields.includes("name") && (
+                  <div>
+                    <dt>{L("Aktuelle Bezeichnung", "Current name")}</dt>
+                    <dd>{latest.name}</dd>
+                  </div>
+                )}
+                {draft.changedFields.includes("ean") && (
+                  <div>
+                    <dt>{L("Aktuelle EAN / GTIN", "Current EAN / GTIN")}</dt>
+                    <dd>{latest.ean ?? "—"}</dd>
+                  </div>
+                )}
+                {draft.changedFields.includes("categoryIds") && (
+                  <div>
+                    <dt>{L("Aktuelle Kategorien", "Current categories")}</dt>
+                    <dd>
+                      {latest.categoryIds
+                        .map((categoryId) =>
+                          categoryName(categoryId, categories),
+                        )
+                        .join(", ") || "—"}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+              <p>
+                {L(
+                  "Prüfe die aktuellen Werte. Übernimm die neue Version, um anschließend deinen Entwurf zu speichern.",
+                  "Review the current values. Accept the new version before saving your draft.",
+                )}
+              </p>
+              <div>
+                <Button type="button" variant="outline" onClick={draft.rebase}>
+                  {L(
+                    "Neue Version übernehmen und Entwurf behalten",
+                    "Use the new version and keep my draft",
+                  )}
+                </Button>
+              </div>
+            </>
+          ) : (
+            <div>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={draft.saving}
+                onClick={() => void draft.loadLatest()}
+              >
+                {draft.saving
+                  ? L("Wird geladen …", "Loading…")
+                  : L("Aktuelle Version laden", "Load the current version")}
+              </Button>
+            </div>
+          )}
+        </div>
+      </Alert>
+    );
+  }
+  const message = {
+    "invalid-name": L(
+      "Gib eine Bezeichnung mit bis zu 500 Zeichen ein.",
+      "Enter a name of up to 500 characters.",
+    ),
+    "invalid-ean": L(
+      "Gib eine EAN / GTIN mit 8, 12, 13 oder 14 Ziffern ein oder lasse das Feld leer.",
+      "Enter an EAN / GTIN with 8, 12, 13 or 14 digits, or leave it blank.",
+    ),
+    "invalid-categories": L(
+      "Prüfe die Kategoriezuordnungen. Es können bis zu 500 vorhandene Kategorien zugeordnet werden.",
+      "Review the category assignments. You can assign up to 500 existing categories.",
+    ),
+    "save-failed": L(
+      "Die Änderungen konnten nicht gespeichert werden. Dein Entwurf ist erhalten.",
+      "The changes could not be saved. Your draft is still here.",
+    ),
+  }[issue.kind];
+  return (
+    <Alert kind="error">
+      <p id={`${id}-error`}>{message}</p>
+    </Alert>
+  );
+}
+
+function Overview({
+  article,
+  location,
+  locale,
+  L,
+}: {
+  article: ArticleDetail;
+  location: string;
+  locale: Locale;
+  L: Localize;
+}) {
+  const relevant = location
+    ? article.positions.filter((position) => position.location === location)
+    : article.positions;
+  const values = relevant.reduce(
+    ([onHand, reserved, available], position) => [
+      onHand + position.onHand,
+      reserved + position.reserved,
+      available + position.available,
+    ],
+    [0, 0, 0],
+  );
+  return (
+    <section className={styles.stack}>
+      <dl className={styles.facts}>
+        <div>
+          <dt>{L("Artikelnummer / SKU", "Item number / SKU")}</dt>
+          <dd>{article.sku}</dd>
+        </div>
+        <div>
+          <dt>{L("Bezeichnung", "Name")}</dt>
+          <dd>{article.name}</dd>
+        </div>
+        <div>
+          <dt>EAN / GTIN</dt>
+          <dd>{article.ean ?? "—"}</dd>
+        </div>
+        <div>
+          <dt>{L("Einheit", "Unit")}</dt>
+          <dd>{article.unit}</dd>
+        </div>
+      </dl>
+      <div>
+        <h3>
+          {location
+            ? L(
+                `Bestandsübersicht für ${location}`,
+                `Stock overview for ${location}`,
+              )
+            : L(
+                "Bestandsübersicht über alle Lagerorte",
+                "Stock overview across all locations",
+              )}
+        </h3>
+        {relevant.length === 0 && (
+          <p>
+            {L(
+              "Für diese Ansicht gibt es keine Lagerposition.",
+              "There is no stock position in this view.",
+            )}
+          </p>
+        )}
+      </div>
+      <dl className={styles.quantities}>
+        {quantityLabels(L).map((label, index) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{quantity(values[index], article.unit, locale)}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+function Positions({
+  article,
+  locations,
+  base,
+  write,
+  locale,
+  onChanged,
+  L,
+}: {
+  article: ArticleDetail;
+  locations: string[];
+  base: string;
+  write: boolean;
+  locale: Locale;
+  onChanged: (detail?: ArticleDetail) => void;
+  L: Localize;
+}) {
+  const id = useId();
+  const [location, setLocation] = useState("");
+  const [pending, setPending] = useState(false);
+  const [feedback, setFeedback] = useState<
+    "saved" | "conflict" | "failed" | null
+  >(null);
+  const lock = useRef(false);
+  async function add(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const value = location.trim();
+    if (!value || lock.current || !write) return;
+    lock.current = true;
+    setPending(true);
+    setFeedback(null);
+    try {
+      const detail = await addArticlePosition(base, article.id, {
+        location: value,
+      });
+      setLocation("");
+      setFeedback("saved");
+      onChanged(detail);
+    } catch (error) {
+      setFeedback(
+        error instanceof ApiError && error.code === "STOCK_POSITION_CONFLICT"
+          ? "conflict"
+          : "failed",
+      );
+    } finally {
+      lock.current = false;
+      setPending(false);
+    }
+  }
+  return (
+    <section className={styles.stack}>
+      <h3>
+        {L(
+          "Lagerpositionen an allen Lagerorten",
+          "Stock positions at all locations",
+        )}
+      </h3>
+      {article.positions.length ? (
+        <div
+          className="table-wrap"
+          role="region"
+          aria-label={L("Lagerpositionen", "Stock positions")}
+          tabIndex={0}
+        >
+          <table
+            className={`table-plain-head stacked-table ${styles.stockTable}`}
+            role="table"
+          >
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader">
+                  {L("Lagerort", "Location")}
+                </th>
+                {quantityLabels(L).map((label) => (
+                  <th key={label} scope="col" role="columnheader">
+                    {label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              {article.positions.map((position) => (
+                <tr key={position.id} role="row">
+                  <td role="cell" className={styles.positionLocation}>
+                    {position.location}
+                  </td>
+                  {[position.onHand, position.reserved, position.available].map(
+                    (value, index) => (
+                      <td key={index} role="cell">
+                        <span className={styles.mobileLabel} aria-hidden="true">
+                          {quantityLabels(L)[index]}
+                        </span>
+                        {quantity(value, article.unit, locale)}
+                      </td>
+                    ),
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p>
+          {L(
+            "Für den Artikel sind noch keine Lagerpositionen angelegt.",
+            "This article has no stock positions yet.",
+          )}
+        </p>
+      )}
+      {write && (
+        <details className={styles.positionForm}>
+          <summary>{L("Lagerposition anlegen", "Add stock position")}</summary>
+          <form className={styles.stack} onSubmit={(event) => void add(event)}>
+            <Field>
+              <FieldLabel htmlFor={`${id}-location`}>
+                {L("Lagerort", "Location")}
+              </FieldLabel>
+              <Input
+                id={`${id}-location`}
+                list={`${id}-locations`}
+                value={location}
+                onChange={(event) => setLocation(event.target.value)}
+                required
+                maxLength={160}
+                disabled={pending}
+              />
+              <datalist id={`${id}-locations`}>
+                {locations
+                  .filter(
+                    (value) =>
+                      !article.positions.some(
+                        (position) => position.location === value,
+                      ),
+                  )
+                  .map((value) => (
+                    <option key={value} value={value} />
+                  ))}
+              </datalist>
+            </Field>
+            <p className="field-hint">
+              {L(
+                "Die Lagerposition startet mit Bestand null.",
+                "The stock position starts with zero on hand.",
+              )}
+            </p>
+            {feedback && (
+              <Alert kind={feedback === "saved" ? "success" : "error"}>
+                {feedback === "saved"
+                  ? L("Lagerposition gespeichert.", "Stock position saved.")
+                  : feedback === "conflict"
+                    ? L(
+                        "Diese SKU ist an diesem Lagerort bereits einem anderen Artikel zugeordnet.",
+                        "This SKU at this location already belongs to another article.",
+                      )
+                    : L(
+                        "Die Lagerposition konnte nicht gespeichert werden.",
+                        "The stock position could not be saved.",
+                      )}
+              </Alert>
+            )}
+            <div>
+              <Button type="submit" disabled={pending}>
+                {pending
+                  ? L("Wird gespeichert …", "Saving…")
+                  : L("Lagerposition speichern", "Save stock position")}
+              </Button>
+            </div>
+          </form>
+        </details>
+      )}
+    </section>
+  );
+}
+
+function BookingFeedback({
+  booking,
+  write,
+  locale,
+  L,
+}: {
+  booking: ArticleBooking;
+  write: boolean;
+  locale: Locale;
+  L: Localize;
+}) {
+  const result = booking.result;
+  if (!result) return null;
+  if (!write)
+    return booking.locked ? (
+      <Alert kind="warning">
+        {L(
+          "Eine Bestandsbuchung ist noch offen. Der Statusabgleich ist für deine aktuelle Rolle nicht verfügbar.",
+          "A stock booking is still open. Your current role cannot check the result.",
+        )}
+      </Alert>
+    ) : null;
+  const { operation } = result;
+  const { kind, delta, reason } = operation.payload;
+  const descriptions = {
+    sending: L(
+      "Die Bestandsbuchung wird gesendet.",
+      "Sending the stock booking.",
+    ),
+    checking: L(
+      "Das Buchungsergebnis wird geprüft.",
+      "Checking the booking result.",
+    ),
+    uncertain: L(
+      "Das Buchungsergebnis ist noch offen. Prüfe den Status oder wiederhole dieselbe Buchung.",
+      "The booking result is still unknown. Check the status or retry the same booking.",
+    ),
+    conflict: L(
+      "Der Server hat unter dieser Anfragekennung abweichende Buchungsdaten gemeldet. Die Buchung bleibt zur Klärung gesperrt.",
+      "The server reported different booking data under this request identifier. The booking stays locked pending resolution.",
+    ),
+    confirmed: L("Bestandsbuchung bestätigt.", "Stock booking confirmed."),
+    rejected:
+      result.status === "rejected" && result.code === "STOCK_UNAVAILABLE"
+        ? L(
+            "Die Buchung würde den reservierten Bestand unterschreiten.",
+            "The booking would bring stock below the reserved quantity.",
+          )
+        : L(
+            "Der Server hat die Bestandsbuchung abgewiesen. Die Eingaben bleiben erhalten.",
+            "The server rejected the stock booking. Your inputs are still here.",
+          ),
+  };
+  return (
+    <Alert
+      kind={
+        result.status === "confirmed"
+          ? "success"
+          : result.status === "rejected" || result.status === "conflict"
+            ? "error"
+            : "warning"
+      }
+    >
+      <div className={styles.stack}>
+        <p>{descriptions[result.status]}</p>
+        <p>
+          <strong>{operation.sku}</strong> · {operation.location} ·{" "}
+          {movementLabels(L)[kind]} ·{" "}
+          {signedQuantity(delta, operation.unit, locale)}
+        </p>
+        <p className={styles.operationReason}>
+          {L("Begründung", "Reason")} · {reason}
+        </p>
+        {result.status === "conflict" && (
+          <p className={styles.operationReason}>
+            {L("Vorgangskennung", "Request identifier")} ·{" "}
+            <code>{operation.payload.externalKey}</code>
+          </p>
+        )}
+        {result.status === "uncertain" && (
+          <div className={styles.actions}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void booking.reconcile(false)}
+            >
+              {L("Buchungsstatus prüfen", "Check booking status")}
+            </Button>
+            <Button type="button" onClick={() => void booking.reconcile(true)}>
+              {L("Dieselbe Buchung wiederholen", "Retry the same booking")}
+            </Button>
+          </div>
+        )}
+        {!booking.locked && (
+          <div>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={booking.dismissResult}
+            >
+              {L("Hinweis schließen", "Dismiss message")}
+            </Button>
+          </div>
+        )}
+      </div>
+    </Alert>
+  );
+}
+
+function BookingForm({
+  article,
+  booking,
+  write,
+  locale,
+  L,
+}: {
+  article: ArticleDetail;
+  booking: ArticleBooking;
+  write: boolean;
+  locale: Locale;
+  L: Localize;
+}) {
+  const id = useId();
+  const draft = booking.draftFor(article.id);
+  const position = article.positions.find(
+    (value) => value.id === draft.positionId,
+  );
+  const delta = bookingQuantity(draft);
+  const canBook =
+    position &&
+    delta !== null &&
+    draft.reason.trim() &&
+    position.onHand + delta >= position.reserved;
+  const kinds = movementLabels(L);
+  if (!write)
+    return (
+      <p>
+        {L(
+          "Du hast Lesezugriff auf diesen Artikel.",
+          "You have read-only access to this article.",
+        )}
+      </p>
+    );
+  if (!article.positions.length)
+    return (
+      <p>
+        {L(
+          "Lege unter Bestände eine Lagerposition an, um eine Buchung auszuführen.",
+          "Add a stock position under Stock to record a movement.",
+        )}
+      </p>
+    );
+  return (
+    <form
+      className={styles.stack}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (canBook && position && !booking.locked)
+          void booking.start(article, position);
+      }}
+    >
+      <fieldset className={styles.bookingFields} disabled={booking.locked}>
+        <legend className="sr-only">
+          {L("Bestandsbuchung", "Stock booking")}
+        </legend>
+        <div className={styles.formGrid}>
+          <Field>
+            <FieldLabel htmlFor={`${id}-position`}>
+              {L("Lagerort der Buchung", "Booking location")}
+            </FieldLabel>
+            <select
+              className="input"
+              id={`${id}-position`}
+              required
+              value={draft.positionId}
+              onChange={(event) =>
+                booking.updateDraft(article.id, {
+                  positionId: event.target.value,
+                })
+              }
+            >
+              <option value="">
+                {L("Lagerort auswählen", "Choose a location")}
+              </option>
+              {article.positions.map((value) => (
+                <option key={value.id} value={value.id}>
+                  {value.location}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor={`${id}-kind`}>
+              {L("Buchungsart", "Movement type")}
+            </FieldLabel>
+            <select
+              className="input"
+              id={`${id}-kind`}
+              value={draft.kind}
+              onChange={(event) =>
+                booking.updateDraft(article.id, {
+                  kind: event.target.value as BookingKind,
+                })
+              }
+            >
+              {bookingKinds.map((value) => (
+                <option key={value} value={value}>
+                  {kinds[value]}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor={`${id}-delta`}>
+              {L("Mengenänderung", "Quantity change")} ({article.unit})
+            </FieldLabel>
+            <Input
+              id={`${id}-delta`}
+              type="number"
+              step={1}
+              min={-1_000_000}
+              max={1_000_000}
+              required
+              value={draft.delta}
+              aria-describedby={`${id}-sign`}
+              aria-invalid={(draft.delta !== "" && delta === null) || undefined}
+              onChange={(event) =>
+                booking.updateDraft(article.id, { delta: event.target.value })
+              }
+            />
+            <p className="field-hint" id={`${id}-sign`}>
+              {L(
+                "Wareneingang und Retoure positiv, Entnahme negativ.",
+                "Receipts and returns are positive. Withdrawals are negative.",
+              )}
+            </p>
+          </Field>
+        </div>
+        <Field>
+          <FieldLabel htmlFor={`${id}-reason`}>
+            {L("Begründung", "Reason")}
+          </FieldLabel>
+          <Textarea
+            id={`${id}-reason`}
+            required
+            maxLength={500}
+            rows={2}
+            className={styles.reason}
+            value={draft.reason}
+            onChange={(event) =>
+              booking.updateDraft(article.id, { reason: event.target.value })
+            }
+          />
+        </Field>
+      </fieldset>
+      {position && delta !== null && (
+        <Alert
+          kind={
+            position.onHand + delta < position.reserved ? "warning" : "info"
+          }
+        >
+          {position.onHand + delta < position.reserved ? (
+            L(
+              "Vorschau · Die Änderung unterschreitet den reservierten Bestand.",
+              "Preview · The change would bring stock below the reserved quantity.",
+            )
+          ) : (
+            <p>
+              {L("Vorschau", "Preview")} · {article.sku} · {position.location} ·{" "}
+              {kinds[draft.kind]} ·{" "}
+              {signedQuantity(delta, article.unit, locale)}
+              <br />
+              {L("Bestand", "On hand")}{" "}
+              {quantity(position.onHand + delta, article.unit, locale)} ·{" "}
+              {L("Reserviert", "Reserved")}{" "}
+              {quantity(position.reserved, article.unit, locale)} ·{" "}
+              {L("Verfügbar", "Available")}{" "}
+              {quantity(position.available + delta, article.unit, locale)}
+            </p>
+          )}
+        </Alert>
+      )}
+      <div className={styles.actions}>
+        <Button type="submit" disabled={!canBook || booking.locked}>
+          {L("Lagerbewegung buchen", "Record stock movement")}
+        </Button>
+        {(draft.positionId ||
+          draft.kind !== "receipt" ||
+          draft.delta ||
+          draft.reason) && (
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={booking.locked}
+            onClick={() => booking.clearDraft(article.id)}
+          >
+            {L("Buchungsentwurf verwerfen", "Discard booking draft")}
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+function CategoryForm({
+  draft,
+  categories,
+  id,
+  write,
+  L,
+}: {
+  draft: ArticleDraft;
+  categories: Map<string, ArticleCategory>;
+  id: string;
+  write: boolean;
+  L: Localize;
+}) {
+  const choices = [...categories.values()].map(({ id: categoryId }) => ({
+    id: categoryId,
+    name: categoryName(categoryId, categories),
+  }));
+  const invalid = draft.issue?.kind === "invalid-categories";
+  return (
+    <fieldset
+      id={`${id}-categoryIds`}
+      tabIndex={-1}
+      aria-invalid={invalid || undefined}
+      aria-describedby={invalid ? `${id}-error` : undefined}
+      className={styles.assignments}
+      disabled={draft.saving}
+    >
+      <legend>{L("Kategoriezuordnungen", "Category assignments")}</legend>
+      {write ? (
+        choices.length ? (
+          choices.map((choice) => {
+            const assigned = draft.categoryIds.includes(choice.id);
+            return (
+              <label key={choice.id} className={styles.categoryChoice}>
+                <input
+                  type="checkbox"
+                  checked={assigned}
+                  onChange={(event) =>
+                    draft.setCategories(
+                      event.target.checked
+                        ? [...draft.categoryIds, choice.id]
+                        : draft.categoryIds.filter(
+                            (value) => value !== choice.id,
+                          ),
+                    )
+                  }
+                />
+                {choice.name}
+              </label>
+            );
+          })
+        ) : (
+          <p>
+            {L(
+              "Lege eine Kategorie im Kategoriebaum an.",
+              "Create a category in the category tree.",
+            )}
+          </p>
+        )
+      ) : draft.categoryIds.length ? (
+        <ul>
+          {draft.categoryIds.map((value) => (
+            <li key={value}>{categoryName(value, categories)}</li>
+          ))}
+        </ul>
+      ) : (
+        <p>{L("Ohne Kategorie", "Uncategorized")}</p>
+      )}
+    </fieldset>
+  );
+}
+
+export function ArticleDetails({
+  detail,
+  draft,
+  locations,
+  location,
+  categories,
+  base,
+  scopeKey,
+  write,
+  locale,
+  onChanged,
+}: {
+  detail: ArticleDetail | null;
+  draft: ArticleDraft;
+  locations: string[];
+  location: string;
+  categories: ArticleCategory[];
+  base: string;
+  scopeKey: string;
+  write: boolean;
+  locale: Locale;
+  onChanged: (detail?: ArticleDetail) => void;
+}) {
+  const L: Localize = (de, en) => (locale === "de" ? de : en);
+  const id = useId();
+  const booking = useArticleBooking({ scopeKey, base, onConfirmed: onChanged });
+  const [tab, setTab] = useState<{ articleId: string; tab: ArticleTab } | null>(
+    null,
+  );
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const [handledIssue, setHandledIssue] = useState<ArticleDraft["issue"]>(null);
+  const articleId = detail?.id;
+  const selectedTab =
+    tab?.articleId === articleId ? (tab?.tab ?? "overview") : "overview";
+  const field =
+    draft.issue && "field" in draft.issue ? draft.issue.field : null;
+  const shouldFocus = field && draft.issue !== handledIssue;
+  const active = shouldFocus ? fieldForTab[field] : selectedTab;
+  useEffect(() => {
+    if (!articleId || !field || !shouldFocus) return;
+    setTab({ articleId, tab: fieldForTab[field] });
+    setHandledIssue(draft.issue);
+    requestAnimationFrame(() => {
+      document.getElementById(`${id}-${field}`)?.focus();
+    });
+  }, [articleId, draft.issue, field, id, shouldFocus]);
+  const categoryMap = new Map(
+    categories.map((category) => [category.id, category]),
+  );
+  const tabs: { id: ArticleTab; label: string }[] = [
+    { id: "overview", label: L("Übersicht", "Overview") },
+    { id: "master", label: L("Stammdaten", "Master data") },
+    { id: "positions", label: L("Bestände", "Stock") },
+    { id: "booking", label: L("Bestandsbuchung", "Stock booking") },
+    { id: "categories", label: L("Kategorien", "Categories") },
+  ];
+  const editing = active === "master" || active === "categories";
+  async function save(event: FormEvent<HTMLFormElement>, targetId: string) {
+    event.preventDefault();
+    if (write && (await draft.save())) setSavedId(targetId);
+  }
+  return (
+    <>
+      <BookingFeedback booking={booking} write={write} locale={locale} L={L} />
+      {detail && (
+        <ResizableRecordPane
+          title={
+            <h2 className={styles.title}>
+              <span className={styles.titleName}>{detail.name}</span>{" "}
+              <small className={styles.titleSku}>{detail.sku}</small>
+            </h2>
+          }
+          label={L("Höhe der Schnelldetails ändern", "Resize quick details")}
+        >
+          <RecordTabs
+            tabs={tabs}
+            active={active}
+            onChange={(next) => setTab({ articleId: detail.id, tab: next })}
+            label={L("Artikelbereiche", "Article sections")}
+          >
+            {draft.issue && (
+              <DraftFeedback
+                draft={draft}
+                id={id}
+                categories={categoryMap}
+                L={L}
+              />
+            )}
+            {active === "overview" && (
+              <Overview
+                article={detail}
+                location={location}
+                locale={locale}
+                L={L}
+              />
+            )}
+            {active === "positions" && (
+              <Positions
+                key={detail.id}
+                article={detail}
+                locations={locations}
+                base={base}
+                write={write}
+                locale={locale}
+                onChanged={onChanged}
+                L={L}
+              />
+            )}
+            {active === "booking" && (
+              <BookingForm
+                article={detail}
+                booking={booking}
+                write={write}
+                locale={locale}
+                L={L}
+              />
+            )}
+            {editing && (
+              <form
+                className={styles.stack}
+                onSubmit={(event) => void save(event, detail.id)}
+                noValidate
+              >
+                {!write && (
+                  <p>
+                    {L(
+                      "Du hast Lesezugriff auf diesen Artikel.",
+                      "You have read-only access to this article.",
+                    )}
+                  </p>
+                )}
+                {active === "master" && (
+                  <ArticleMasterFields
+                    article={detail}
+                    draft={draft}
+                    id={id}
+                    write={write}
+                    L={L}
+                  />
+                )}
+                {active === "categories" && (
+                  <CategoryForm
+                    draft={draft}
+                    categories={categoryMap}
+                    id={id}
+                    write={write}
+                    L={L}
+                  />
+                )}
+                {write && (
+                  <div className={styles.actions}>
+                    <Button
+                      type="submit"
+                      disabled={
+                        !draft.dirty ||
+                        draft.saving ||
+                        draft.issue?.kind === "conflict"
+                      }
+                    >
+                      {draft.saving
+                        ? L("Wird gespeichert …", "Saving…")
+                        : L("Änderungen speichern", "Save changes")}
+                    </Button>
+                    {draft.dirty && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        disabled={draft.saving}
+                        onClick={() => {
+                          draft.discard();
+                          setSavedId(null);
+                        }}
+                      >
+                        {L("Entwurf verwerfen", "Discard draft")}
+                      </Button>
+                    )}
+                    {!draft.dirty && savedId === detail.id && (
+                      <p role="status">
+                        {L("Änderungen gespeichert.", "Changes saved.")}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </form>
+            )}
+          </RecordTabs>
+        </ResizableRecordPane>
+      )}
+    </>
+  );
+}

@@ -22,5 +22,8 @@ export default defineConfig({
     screenshot: "only-on-failure",
     video: "off",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects:
+    process.env.PLAYWRIGHT_BROWSER === "webkit"
+      ? [{ name: "webkit", use: { ...devices["Desktop Safari"] } }]
+      : [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
 });

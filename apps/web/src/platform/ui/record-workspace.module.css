@@ -1,0 +1,269 @@
+.workspace {
+  display: grid;
+  grid-template-columns: clamp(152px, 28%, 232px) minmax(0, 1fr);
+  gap: var(--page-gutter);
+  align-items: start;
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+
+.context,
+.content {
+  min-inline-size: 0;
+}
+
+.content {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+
+.tableSurface,
+.recordPane {
+  min-inline-size: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.tableScroll {
+  max-block-size: clamp(260px, 48vh, 550px);
+  border-radius: 0 0 12px 12px;
+  scrollbar-gutter: stable;
+}
+
+.table {
+  table-layout: fixed;
+}
+
+.table th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  white-space: normal;
+  padding: 0 10px;
+}
+
+.table td {
+  padding: 8px 10px;
+  overflow-wrap: anywhere;
+}
+
+.table [data-align="end"] {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.table tbody tr {
+  cursor: pointer;
+}
+
+.table tbody tr[data-active] {
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+  box-shadow: inset 3px 0 var(--primary);
+}
+
+.sortButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-block-size: 38px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.sortButton svg {
+  flex: 0 0 auto;
+}
+
+.columnSettings {
+  border-block-end: 1px solid var(--border);
+}
+
+.columnSettings > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 42px;
+  padding: 4px 12px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.columnControls {
+  display: grid;
+  gap: 12px;
+  max-inline-size: 440px;
+  padding: 0 12px 12px;
+  font-size: 13px;
+}
+
+.columnControls > button {
+  justify-self: start;
+  white-space: normal;
+}
+
+.sortControls,
+.columnList > li {
+  display: grid;
+  align-items: center;
+  gap: 6px;
+}
+
+.sortControls {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.sortControls > label {
+  display: grid;
+  gap: 4px;
+}
+
+.columnList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.columnList > li {
+  grid-template-columns: minmax(0, 1fr) minmax(55px, 78px) auto auto;
+}
+
+.visibility {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 32px;
+  overflow-wrap: anywhere;
+}
+
+.mobileLabel,
+.mobileHeader {
+  display: none;
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  block-size: 23px;
+  border-block-end: 1px solid var(--border);
+  color: var(--muted-foreground);
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.recordIdentity {
+  padding: 12px 16px;
+  border-block-end: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.recordBody {
+  overflow: auto;
+  border-radius: 0 0 12px 12px;
+  scrollbar-gutter: stable;
+}
+
+.tabBar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  padding-inline: 8px;
+  background: var(--surface);
+  border-block-end: 1px solid var(--border);
+}
+
+.tabPanel {
+  min-inline-size: 0;
+  padding: 16px;
+}
+
+@media (max-width: 760px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .tableScroll {
+    max-block-size: min(52vh, 500px);
+  }
+
+  .recordBody {
+    block-size: auto !important;
+    scrollbar-gutter: auto;
+  }
+
+  .table {
+    min-width: 0 !important;
+  }
+
+  .table colgroup {
+    display: none;
+  }
+
+  .table :global(thead) button {
+    display: none;
+  }
+
+  .table :global(thead) th {
+    position: static;
+  }
+
+  .table :global(tbody) > tr > td[data-align="end"]:not([data-primary]) {
+    grid-column: auto;
+    text-align: start;
+  }
+
+  .table :global(tbody) > tr > td[data-primary] {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    text-align: start;
+  }
+
+  .mobileHeader,
+  .mobileLabel {
+    display: block;
+    font-size: 11px;
+    color: var(--muted-foreground);
+  }
+
+  .columnSettings > summary,
+  .visibility,
+  .columnList button,
+  .columnControls > button {
+    min-block-size: 44px;
+  }
+
+  .columnList {
+    gap: 6px;
+  }
+
+  .columnList > li {
+    grid-template-columns: minmax(0, 1fr) minmax(48px, 67px) auto auto;
+  }
+
+  .columnList input[type="number"] {
+    padding-inline: 6px;
+  }
+
+  .divider {
+    display: none;
+  }
+
+  .tabBar {
+    position: static;
+  }
+
+  .tabPanel {
+    padding: 12px;
+  }
+}

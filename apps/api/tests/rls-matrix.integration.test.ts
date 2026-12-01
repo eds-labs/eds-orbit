@@ -41,6 +41,9 @@ const PROJECT_TABLES = [
   "FileBlob",
   // Image provenance (ADR 0028).
   "ImageProvenance",
+  "InventoryArticle",
+  "InventoryArticleCategory",
+  "InventoryCategory",
   "KnowledgeChunk",
   "KnowledgeDocument",
   "KnowledgeIndex",
@@ -174,6 +177,7 @@ const CHAT_TABLES = [
   "Notification",
   "NotificationPreference",
   "ProjectHomeLayout",
+  "ProjectListPreference",
 ];
 // RLS for the business role, full control only for orbit_auth.
 const TENANCY_TABLES = [
@@ -244,6 +248,9 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     // Append-only audit log.
     AuditEvent: [true, true, false, false],
     ProjectCompanyData: [true, true, true, false],
+    InventoryArticle: [true, true, true, false],
+    InventoryArticleCategory: [true, true, false, true],
+    InventoryCategory: [true, true, true, false],
     // Disabling a module keeps its row (WP1.4).
     ProjectModule: [true, true, true, false],
     // ADR 0016: links are removed softly; events are append-only and
@@ -785,6 +792,19 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         projectId: s.projectId,
         userId: s.userId,
       };
+      await tx.projectListPreference.create({
+        data: { ...owner, listId: "inventory.articles", preferences: { columns: [] } },
+      });
+      const projectScope = { workspaceId: s.workspaceId, projectId: s.projectId };
+      const article = await tx.inventoryArticle.create({
+        data: { ...projectScope, id: randomUUID(), sku: "RLS", name: "Synthetic valve", unit: "piece" },
+      });
+      const inventoryCategory = await tx.inventoryCategory.create({
+        data: { ...projectScope, id: randomUUID(), name: "Synthetic parts" },
+      });
+      await tx.inventoryArticleCategory.create({
+        data: { ...projectScope, articleId: article.id, categoryId: inventoryCategory.id },
+      });
       await tx.notification.create({
         data: { ...owner, moduleId: "knowledge", kind: "rls_seed", title: "x" },
       });
@@ -2159,6 +2179,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         t.startsWith("Finance") ||
         t.startsWith("Work") ||
         t.startsWith("Issue") ||
+        t.startsWith("Inventory") ||
         t.startsWith("Social") ||
         t.startsWith("Cms") ||
         /^Ad[A-Z]/.test(t) ||
