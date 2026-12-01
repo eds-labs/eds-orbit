@@ -109,3 +109,24 @@ project change. It now waits for the selected project’s URL and value.
 
 Browser acceptance used the local synthetic fixture. Physical devices, production
 integrations and external providers were outside this navigation change.
+
+## Coordinated repository gates
+
+The coordinating agent completed these gates on the integrated change:
+
+| Gate | Result |
+| --- | --- |
+| `pnpm lint` | Passed |
+| `pnpm typecheck` | Passed |
+| `pnpm build` | Passed before the final browser run |
+| `pnpm framework:check` | Passed; 0 errors, 0 warnings |
+| `python3 scripts/check-secrets.py` | Passed |
+| `git diff --check` | Passed |
+| Web + module-contracts Vitest suite | 212 files, 2,155 tests passed |
+| Later focused routes/business-navigation/settings-center capabilities | 3 files, 73 tests passed; overlapping coverage, not an additional distinct total |
+
+The `Business sidebar browser acceptance` step in
+[orbit-ci.yml](../../.github/workflows/orbit-ci.yml) now prepares the isolated
+worktree database and invokes `pnpm test:e2e:sidebar`. CI artifact collection
+includes the dedicated screenshots and JSON results. This records the configured
+CI coverage; the local results above do not assert that a remote CI run finished.
