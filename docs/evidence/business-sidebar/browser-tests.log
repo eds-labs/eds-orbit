@@ -1,0 +1,32 @@
+$ tsx scripts/business-sidebar-acceptance.ts
+
+Running 9 tests using 1 worker
+
+(node:77753) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 apps/web/tests/business-sidebar.spec.ts:97:1 › eleven business areas expose two levels and preserve manual expansion independently (3.7s)
+  ✓  2 apps/web/tests/business-sidebar.spec.ts:156:1 › expansion preferences are scoped to user, organization and project (5.2s)
+  ✓  3 apps/web/tests/business-sidebar.spec.ts:177:1 › independent modules remain reachable without Marketing Support Finance or Work (17.4s)
+  ✓  4 apps/web/tests/business-sidebar.spec.ts:227:1 › server capabilities retain read-only settings but hide owner-only and denied destinations (2.3s)
+  ✓  5 apps/web/tests/business-sidebar.spec.ts:269:1 › responsive shell and mobile drawer keep every destination reachable in light and dark (8.0s)
+  ✓  6 apps/web/tests/business-sidebar.spec.ts:348:1 › module navigation preserves functional and expert URLs and uses server feature variants (38.7s)
+  ✓  7 apps/web/tests/business-sidebar.spec.ts:446:1 › compact rail opens links by keyboard and touch, Escape restores focus and mobile ignores compact mode (6.6s)
+  ✓  8 apps/web/tests/business-sidebar.spec.ts:527:1 › bookmarks retain module destinations, query/hash, breadcrumbs and mailbox redirects (19.8s)
+  ✓  9 apps/web/tests/business-sidebar.spec.ts:569:1 › module availability errors hide stale destinations and retry restores authorized navigation (3.1s)
+
+  9 passed (1.8m)
+
+Running 8 tests using 1 worker
+
+(node:81226) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 [chromium] › apps/web/tests/navigation.spec.ts:141:1 › pickers, project home and every page have their own URL (1.0m)
+  ✓  2 [chromium] › apps/web/tests/navigation.spec.ts:226:1 › legacy paths redirect, unknown paths say so (23.2s)
+  ✓  3 [chromium] › apps/web/tests/navigation.spec.ts:263:1 › home prompt opens the chat without sending, 390px, keyboard and German (10.6s)
+  ✓  4 [chromium] › apps/web/tests/navigation.spec.ts:325:1 › business areas default closed on home and retain multiple open preferences (10.1s)
+  ✓  5 [chromium] › apps/web/tests/navigation.spec.ts:363:1 › mobile bar shows Home, Chat and two module entries plus More (3.2s)
+  ✓  6 [chromium] › apps/web/tests/navigation.spec.ts:396:1 › support group lists Overview, Tickets, Contacts and Statistics (12.2s)
+  ✓  7 [chromium] › apps/web/tests/settings-center-on.spec.ts:456:3 › settings center as the one settings surface › the user menu and the sidebar offer one entry (1.6s)
+  ✓  8 [chromium] › apps/web/tests/settings-center-on.spec.ts:482:3 › settings center as the one settings surface › a local module Settings link opens the module's section (1.2s)
+
+  8 passed (2.1m)
