@@ -58,6 +58,28 @@ const moduleIcons: Readonly<Record<string, LucideIcon>> = {
   "customer-portal": UserRound,
 };
 
+/** Business areas are a presentation layer, independent of module licensing. */
+const businessIcons: Readonly<Record<string, LucideIcon>> = {
+  marketing: Megaphone,
+  communication: MessagesSquare,
+  "support-service": LifeBuoy,
+  "erp-inventory": Package,
+  "finance-contracts": Wallet,
+  "project-management": Kanban,
+  people: Users,
+  "operations-quality": ClipboardCheck,
+  "knowledge-documents": BookOpen,
+  "ai-automation": BrainCircuit,
+  system: Settings,
+};
+
+export function businessGroupIcon(
+  id: string,
+  fallback: LucideIcon = LayoutGrid,
+): LucideIcon {
+  return businessIcons[id] ?? moduleIcons[id] ?? fallback;
+}
+
 const settingsIcons: Readonly<Record<string, LucideIcon>> = {
   overview: Activity,
   users: Users,
@@ -75,8 +97,11 @@ const settingsIcons: Readonly<Record<string, LucideIcon>> = {
   assistant: Sparkles,
 };
 
-export function workspaceGroupIcon(id: string, fallback: LucideIcon): LucideIcon {
-  return id === "project" ? Settings : moduleIcons[id] ?? fallback;
+export function workspaceGroupIcon(
+  id: string,
+  fallback: LucideIcon,
+): LucideIcon {
+  return id === "project" ? Settings : (moduleIcons[id] ?? fallback);
 }
 
 export function settingsGroupIcon(id: string): LucideIcon {

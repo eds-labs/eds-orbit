@@ -1,0 +1,286 @@
+/* Business navigation keeps two levels and shares the existing appearance tokens. */
+.orbit .sidebar {
+  width: 272px;
+  padding-inline: 12px;
+}
+.orbit .workspace {
+  margin-left: 272px;
+}
+.business-nav {
+  gap: 4px;
+}
+.business-nav .nav-top {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 12px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.business-nav .nav-group-head {
+  min-height: 44px;
+  padding: 10px 12px;
+  gap: 10px;
+}
+.business-nav .nav-group-label {
+  line-height: 1.35;
+}
+.business-nav .nav-group-current > .nav-group-head {
+  color: light-dark(#0758c9, var(--dark-accent));
+  background: light-dark(#eaf3ff, var(--dark-hover));
+}
+.business-nav .nav-group-list {
+  margin: 3px 0 8px 20px;
+  padding-left: 10px;
+}
+.business-nav .nav-sub-link,
+.business-nav-flyout .nav-sub-link {
+  min-height: 44px;
+  padding: 9px 10px;
+  line-height: 1.35;
+}
+.business-nav :is(a, button):focus-visible,
+.business-nav-flyout a:focus-visible {
+  outline: 3px solid light-dark(#0758c9, #74b8ff);
+  outline-offset: 2px;
+}
+.business-nav .nav-entry-label,
+.business-nav-flyout .nav-entry-label {
+  overflow-wrap: anywhere;
+}
+.business-nav-flyout {
+  position: fixed;
+  z-index: 80;
+  width: min(292px, calc(100vw - 100px));
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: light-dark(#f8fcff, var(--dark-surface));
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px;
+  box-shadow: 0 12px 36px #07152226;
+}
+.business-nav-flyout-title {
+  padding: 8px 10px 12px;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.business-nav-flyout .nav-group-list {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.business-nav-flyout .nav-sub-link {
+  color: light-dark(#2c3e52, var(--dark-text));
+}
+/* Keep the non-navigation rail controls operable at every density. */
+.orbit .sidebar .brand-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 0 16px;
+}
+.orbit .sidebar .brand {
+  min-height: 44px;
+  min-width: 0;
+}
+.orbit .sidebar .sidebar-size-toggle {
+  flex: none;
+  margin-inline-start: auto;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+}
+.orbit .sidebar .project-control {
+  position: relative;
+}
+.orbit .sidebar .project-switch-icon {
+  display: none;
+}
+.orbit .sidebar .organization-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: -10px 6px 12px;
+  padding: 6px;
+  border-radius: 8px;
+}
+.orbit .sidebar .organization-link svg {
+  flex: none;
+}
+.orbit .sidebar .organization-link > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.orbit .sidebar .sidebar-personal,
+.orbit .sidebar .signout {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  width: 100%;
+  padding: 10px 8px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--foreground);
+}
+.orbit .sidebar .sidebar-personal > span,
+.orbit .sidebar .signout > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.orbit .sidebar .sidebar-personal svg,
+.orbit .sidebar .signout svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.orbit .sidebar :is(.sidebar-personal, .signout, .organization-link):hover {
+  background: light-dark(#dfefff80, var(--dark-hover));
+}
+.orbit
+  .sidebar
+  :is(
+    .sidebar-personal,
+    .signout,
+    .organization-link,
+    .sidebar-size-toggle,
+    .project-control select,
+    .project-control button,
+    .brand
+  ):focus-visible {
+  outline: 3px solid light-dark(#0758c9, #74b8ff);
+  outline-offset: 2px;
+}
+
+@media (min-width: 761px) {
+  .orbit .sidebar.sidebar-compact {
+    width: 72px;
+    padding-inline: 10px;
+  }
+  .orbit.sidebar-layout-compact .workspace {
+    margin-left: 72px;
+  }
+  .business-nav-compact .nav-link,
+  .business-nav-compact .nav-group-head {
+    justify-content: center;
+    padding: 12px;
+    gap: 0;
+    position: relative;
+  }
+  .business-nav-compact .nav-badge {
+    position: absolute;
+    top: -1px;
+    right: -2px;
+    min-width: 17px;
+    height: 17px;
+    padding-inline: 4px;
+    font-size: 10px;
+  }
+  .business-nav-compact .nav-inventory-count {
+    display: none;
+  }
+  .orbit .sidebar.sidebar-compact .brand-row {
+    flex-direction: column;
+    padding: 0 0 12px;
+    gap: 4px;
+  }
+  .orbit .sidebar.sidebar-compact .brand {
+    justify-content: center;
+    width: 44px;
+  }
+  .orbit .sidebar.sidebar-compact .brand > span {
+    display: none;
+  }
+  .orbit .sidebar.sidebar-compact .sidebar-size-toggle {
+    margin-inline-start: 0;
+  }
+  .orbit .sidebar.sidebar-compact .project-control {
+    flex-direction: column;
+    align-items: stretch;
+    margin: 0 0 8px;
+    border: 0;
+    background: transparent;
+    gap: 4px;
+  }
+  .orbit .sidebar.sidebar-compact .project-control select {
+    flex: none;
+    width: 100%;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: transparent;
+    background: transparent;
+    cursor: pointer;
+  }
+  .orbit .sidebar.sidebar-compact .project-control :is(option, optgroup) {
+    color: var(--foreground);
+    background: light-dark(#f8fcff, var(--dark-surface));
+  }
+  .orbit .sidebar.sidebar-compact .project-switch-icon {
+    display: block;
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    top: 12px;
+    left: calc(50% - 10px);
+    pointer-events: none;
+    color: var(--foreground);
+  }
+  .orbit .sidebar.sidebar-compact .project-control .button-icon {
+    width: 100%;
+    min-width: 44px;
+    min-height: 44px;
+    height: 44px;
+  }
+  .orbit .sidebar.sidebar-compact .organization-link {
+    justify-content: center;
+    margin: 0 0 8px;
+    padding: 10px;
+  }
+  .orbit .sidebar.sidebar-compact .organization-link > span,
+  .orbit .sidebar.sidebar-compact .sidebar-personal > span,
+  .orbit .sidebar.sidebar-compact .signout > span {
+    display: none;
+  }
+  .orbit .sidebar.sidebar-compact .sidebar-personal,
+  .orbit .sidebar.sidebar-compact .signout {
+    justify-content: center;
+    padding: 10px;
+  }
+
+  .orbit .sidebar.sidebar-compact .sidebar-footer {
+    padding-inline: 0;
+  }
+}
+@media (max-width: 760px) {
+  .orbit .sidebar .sidebar-size-toggle {
+    display: none;
+  }
+  .orbit .sidebar {
+    width: min(280px, calc(100vw - 44px));
+  }
+  .orbit .workspace {
+    margin-left: 0;
+  }
+  .business-nav .nav-group-head,
+  .business-nav .nav-sub-link {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orbit .sidebar,
+  .business-nav
+    :is(.nav-link, .nav-sub-link, .nav-group-head, .nav-group-chevron),
+  .business-nav-flyout .nav-sub-link {
+    transition: none;
+    scroll-behavior: auto;
+  }
+}

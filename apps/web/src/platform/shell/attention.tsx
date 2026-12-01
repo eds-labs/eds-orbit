@@ -220,25 +220,6 @@ export function navBadges(attention: AttentionState): {
   };
 }
 
-/**
- * The badge of the bottom bar's "More" button: the counts of the sidebar
- * entries the bar does not show (such as Operations), urgent if any of them
- * is. Keys without a visible entry are left out, as in the sidebar.
- */
-export function overflowBadge(
-  badges: ReturnType<typeof navBadges>,
-  visibleKeys: readonly string[],
-  barKeys: readonly string[],
-): { count: number; urgent: boolean } {
-  const hidden = visibleKeys.filter(
-    (key) => !barKeys.includes(key) && (badges.counts[key] ?? 0) > 0,
-  );
-  return {
-    count: hidden.reduce((sum, key) => sum + badges.counts[key]!, 0),
-    urgent: hidden.some((key) => badges.urgent.has(key)),
-  };
-}
-
 /** Every attention renderer by kind: the platform's and each module's. */
 export function attentionRenderers(
   registry: WebRegistry,

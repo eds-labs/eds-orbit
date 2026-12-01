@@ -276,6 +276,7 @@ function WebmailSettingsPanel() {
 /** Joins the platform's Integrations section of the project settings. */
 export const webmailSettings: readonly SettingsSection[] = [
   {
+    access: "owner",
     tab: {
       key: "integrations",
       label: { en: "Integrations", de: "Integrationen" },

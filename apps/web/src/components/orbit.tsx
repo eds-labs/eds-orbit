@@ -11,6 +11,11 @@ import {
   Plus,
   LogOut,
   MoreHorizontal,
+  PanelLeftClose,
+  PanelLeftOpen,
+  UserRound,
+  Building2,
+  FolderOpen,
   ArrowUpRight,
 } from "lucide-react";
 import {
@@ -35,16 +40,12 @@ import {
 } from "./workspace-context";
 import { NotificationBell } from "./notification-bell";
 import {
-  activeNavKey,
   availableHomeWidgets,
-  crumbs,
-  pageTitle,
   knownModuleStates,
   waitsForModuleStates,
   type SettledModuleStates,
   moduleShown,
   defaultProject,
-  navGroupOf,
   homeSections,
   keptSuffix,
   locate,
@@ -74,15 +75,16 @@ import {
   withCenterEntry,
   withSettingsLinks,
   mobileCurrentKey,
-  mobileEntries,
+  businessNavigation,
+  businessBreadcrumbs,
+  businessActiveKey,
+  businessAreaOf,
+  businessMobileEntries,
+  localModuleNavigation,
+  localActiveKey,
 } from "@/platform/shell/nav-groups";
 import { shellLinks } from "@/platform/shell/shell-links";
-import {
-  readCollapsed,
-  revealGroup,
-  toggleCollapsed,
-  writeCollapsed,
-} from "@/platform/shell/nav-collapse";
+import { ModuleNavigation } from "@/platform/shell/module-navigation";
 import { NavBadge, SidebarNav } from "@/platform/shell/sidebar-nav";
 import { useNavigationCounts } from "@/platform/shell/nav-counts";
 import { useScrollTopOnNavigate } from "@/platform/shell/scroll-reset";
@@ -93,7 +95,6 @@ import {
   attentionRenderers,
   clearAttentionCache,
   navBadges,
-  overflowBadge,
   useAttentionLoad,
 } from "@/platform/shell/attention";
 import {
@@ -158,6 +159,35 @@ const lastProject = () => {
  * shell imports no module; it learns them from `registry`.
  */
 export function Orbit({ registry }: { registry: WebRegistry }) {
+  // Cached across the remount on every navigation (session.ts).
+  const setup = useSessionResource<{
+    configured: boolean;
+    passwordReset?: boolean;
+  }>("/setup");
+  const identity = useSessionResource<Identity>(
+    setup.data?.configured ? "/me" : null,
+  );
+  return (
+    <OrbitSession
+      key={identity.data?.user.id ?? "guest"}
+      registry={registry}
+      setup={setup}
+      identity={identity}
+    />
+  );
+}
+
+function OrbitSession({
+  registry,
+  setup,
+  identity,
+}: {
+  registry: WebRegistry;
+  setup: ReturnType<
+    typeof useSessionResource<{ configured: boolean; passwordReset?: boolean }>
+  >;
+  identity: ReturnType<typeof useSessionResource<Identity>>;
+}) {
   const pathname = usePathname() || "/";
   const router = useRouter();
   const table = useMemo(() => routeTable(registry), [registry]);
@@ -168,21 +198,12 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
     [newProject, setNewProject] = useState(false),
     [createdProject, setCreatedProject] = useState(""),
     [revision, setRevision] = useState(0),
-    [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set()),
-    [collapsedLoaded, setCollapsedLoaded] = useState(false);
+    [compact, setCompact] = useState(false);
   const menuTrigger = useRef<HTMLButtonElement>(null);
   function openMenu(trigger: HTMLButtonElement) {
     menuTrigger.current = trigger;
     setMenu(true);
   }
-  // Cached across the remount on every navigation (session.ts).
-  const setup = useSessionResource<{
-    configured: boolean;
-    passwordReset?: boolean;
-  }>("/setup");
-  const identity = useSessionResource<Identity>(
-    setup.data?.configured ? "/me" : null,
-  );
   const t: Text = (key) => translate(locale, key);
   const mutation = useMutation(() => {
     setNewProject(false);
@@ -242,15 +263,16 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
     place.kind !== "manage" &&
     addressPath !== null &&
     mayBeOldAddress(addressPath);
-  const settingsTabs = useMemo(() => moduleTabIndex(registry.modules), [registry]);
+  const settingsTabs = useMemo(
+    () => moduleTabIndex(registry.modules),
+    [registry],
+  );
   // A system administrator who does not own an organization manages it on
   // its system page (P54-D4); for the redirect and for links alike.
   const member = identity.data;
   const systemAdminOnly = useMemo(
     () =>
-      member
-        ? systemAdminOnlyFor(member)
-        : (_organizationId: string) => false,
+      member ? systemAdminOnlyFor(member) : (_organizationId: string) => false,
     [member],
   );
   const mapContext = {
@@ -379,7 +401,10 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
               ...mapContext,
               moduleShown: shownFromStates(
                 registry.modules,
-                { projectId: statesProjectId, settled: statesNow ?? statesSettled },
+                {
+                  projectId: statesProjectId,
+                  settled: statesNow ?? statesSettled,
+                },
                 false,
               ),
             })
@@ -406,7 +431,14 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
       ),
     };
     return (href) => centerLink(href, ctx);
-  }, [table, settingsTabs, registry, statesProjectId, statesSettled, systemAdminOnly]);
+  }, [
+    table,
+    settingsTabs,
+    registry,
+    statesProjectId,
+    statesSettled,
+    systemAdminOnly,
+  ]);
   // The agents entry (ADR 0021, WP1.8): owners and editors only, and only
   // while the agents API answers (it is 404 with ORBIT_AGENT_PLATFORM off).
   const memberRole = project
@@ -415,24 +447,36 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
         ?.role ||
       "viewer"
     : undefined;
-  const agentsProbe = useResource<unknown>(
+  const agentsPath =
     project && (memberRole === "owner" || memberRole === "editor")
       ? agentPaths.templates(project.id)
-      : null,
+      : null;
+  const agentsProbe = useResource<unknown>(agentsPath);
+  const agentPlatform = Boolean(
+    agentsPath &&
+    agentsProbe.path === agentsPath &&
+    agentPlatformVisible(memberRole, agentsProbe),
   );
-  const agentPlatform = agentPlatformVisible(memberRole, agentsProbe);
   // The Google Drive page (design 2026-11-05 §5.2): listed while the project
   // has a Drive folder. The status is read from Orbit, not from Google.
   // It reloads with the workspace revision, like the module states.
-  const driveStatus = useResource<DriveStatus>(
-    project ? `${drivePaths(project.id).status}?revision=${revision}` : null,
-  );
+  const drivePath = project
+    ? `${drivePaths(project.id).status}?revision=${revision}`
+    : null;
+  const driveStatus = useResource<DriveStatus>(drivePath);
   const [driveKnown, setDriveKnown] = useState<DriveFeature>(null);
   const drive = project
-    ? driveFeature(driveKnown, project.id, driveStatus.data)
+    ? driveFeature(
+        driveStatus.errorPath === drivePath ? null : driveKnown,
+        project.id,
+        driveStatus.path === drivePath ? driveStatus.data : null,
+      )
     : null;
   // Kept in state so a reload keeps it (render-time update, converges at once).
-  if (drive?.projectId !== driveKnown?.projectId || drive?.enabled !== driveKnown?.enabled)
+  if (
+    drive?.projectId !== driveKnown?.projectId ||
+    drive?.enabled !== driveKnown?.enabled
+  )
     setDriveKnown(drive);
   const googleDrive = drive?.enabled === true;
   // Shared by the sidebar badges and the home page (§4.4), through a 30 s
@@ -468,9 +512,11 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
       /* Defaults apply without storage. */
     }
     setLocaleLoaded(true);
-    // After mount like the locale, so the server markup matches.
-    setCollapsed(readCollapsed());
-    setCollapsedLoaded(true);
+    try {
+      setCompact(localStorage.getItem("orbit.nav.compact.v2") === "true");
+    } catch {
+      /* Optional display preference. */
+    }
   }, []);
   // A language saved in the account (ADR 0013) wins over this browser's.
   const accountLocale = identity.data?.user.locale;
@@ -478,19 +524,6 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
     if (localeLoaded && (accountLocale === "de" || accountLocale === "en"))
       setLocale(accountLocale);
   }, [localeLoaded, accountLocale]);
-  // Navigating opens the page's sidebar group; not before the stored groups
-  // are read, and not on a click, so the open page's group can collapse.
-  useEffect(() => {
-    if (!collapsedLoaded || place.kind !== "view") return;
-    const key = activeNavKey(place.route);
-    const entry = table.routes.find((r) => r.key === key) ?? place.route;
-    const next = revealGroup(collapsed, navGroupOf(entry));
-    if (next === collapsed) return;
-    setCollapsed(next);
-    writeCollapsed(next);
-    // `place` is derived from the pathname; `collapsed` must not retrigger.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname, collapsedLoaded, table]);
   useEffect(() => {
     document.documentElement.lang = locale;
     // Not before the stored choice is read, or the default would replace it.
@@ -528,8 +561,16 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
     if (redirect.kind === "closed" || redirect.kind === "failed") return;
     if (place.kind === "redirect") {
       const suffix = keptSuffix(window.location.search, window.location.hash);
-      const rewritten = rewriteLegacyHref(table, place.projectId, pathname + suffix);
-      router.replace(rewritten !== pathname + suffix ? rewritten : projectHref(place.projectId, place.route) + suffix);
+      const rewritten = rewriteLegacyHref(
+        table,
+        place.projectId,
+        pathname + suffix,
+      );
+      router.replace(
+        rewritten !== pathname + suffix
+          ? rewritten
+          : projectHref(place.projectId, place.route) + suffix,
+      );
     }
     if (place.kind !== "start" && place.kind !== "legacy") return;
     const id = defaultProject(me, lastProject());
@@ -596,18 +637,25 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
   }, [menu]);
   const base = useMemo((): Omit<ShellContextValue, "attention"> | null => {
     if (!project) return null;
-    const states = knownStates?.modules;
-    // Until the states load, or if they fail, every module counts as enabled.
+    const states = currentModuleError ? undefined : knownStates?.modules;
+    // Build navigation only from the current member’s server-confirmed availability.
     // A module the member has no access to (WP4.5) is hidden like a disabled one.
     // So is one whose `minAccess` the member's access does not reach.
     const enabled = (id: string) => {
       const module = registry.modules.find((m) => m.id === id);
-      return moduleShown(states, id, module?.optIn === true, module?.minAccess);
+      return (
+        Boolean(states) &&
+        moduleShown(states, id, module?.optIn === true, module?.minAccess)
+      );
     };
     const features: Record<string, boolean> = {
-      ...knownStates?.features,
+      ...(currentModuleError ? {} : knownStates?.features),
       agentPlatform,
       googleDrive,
+      appDecisions:
+        memberRole === "owner" ||
+        memberRole === "editor" ||
+        Boolean(states?.some((state) => state.access === "editor")),
     };
     const nav = navOrder(navigationForFeatures(table.routes, features));
     const active = registry.modules.filter((m) => enabled(m.id));
@@ -630,7 +678,10 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
         enabled: enabled(m.id),
         access: states?.find((state) => state.id === m.id)?.access,
         nav: nav.filter((r) => r.moduleId === m.id),
-        settingsSection: moduleSettingsSection(m.id, m.settings ?? []),
+        settingsSection: moduleSettingsSection(m.id, m.settings ?? [], {
+          moduleRole: states?.find((state) => state.id === m.id)?.access,
+          projectRole: memberRole,
+        }),
       })),
       homeSections: homeSections(registry.modules, enabled),
       homeWidgets:
@@ -676,12 +727,14 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
     };
   }, [
     project,
+    currentModuleError,
     knownStates,
     registry,
     table,
     renderers,
     agentPlatform,
     googleDrive,
+    memberRole,
     centerMap,
   ]);
   const countRoutes = useMemo(
@@ -706,13 +759,36 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
       base && { ...base, attention, navCounts, refreshNavCounts },
     [base, attention, navCounts, refreshNavCounts],
   );
-  // The label of a sidebar group, for the breadcrumb and the document title.
-  const groupLabel = (group: string) =>
-    group === "top"
-      ? undefined
-      : group === "project"
-        ? t("navProject")
-        : registry.modules.find((m) => m.id === group)?.displayName[locale];
+  const navigation = useMemo(() => {
+    if (!base || !project) return null;
+    return businessNavigation(
+      withCenterEntry(
+        withSettingsLinks(
+          buildNavGroups(base.table.routes, base.modules),
+          base.modules,
+          moduleSettingsHref({
+            projectId: project.id,
+            platformKeys: PLATFORM_TAB_KEYS,
+          }),
+        ),
+      ),
+    );
+  }, [base, project]);
+  const activeRoute =
+    place.kind === "view"
+      ? (base?.table.routes.find((r) => r.key === place.route.key) ??
+        place.route)
+      : null;
+  const trail =
+    activeRoute && navigation
+      ? businessBreadcrumbs(
+          navigation,
+          activeRoute,
+          base?.table ?? table,
+          locale,
+        )
+      : [];
+  const pageTrail = trail.join(" / ");
   const manageTitle = manageTitleKey(center?.kind ?? null);
   useEffect(() => {
     const page = manageTitle
@@ -728,13 +804,7 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
             : projectId && !project
               ? t("projectNotFound")
               : place.kind === "view"
-                ? pageTitle(
-                    base?.table.routes.find((r) => r.key === place.route.key) ??
-                      place.route,
-                    base?.table ?? table,
-                    locale,
-                    groupLabel,
-                  )
+                ? pageTrail
                 : place.kind === "standalone"
                   ? place.view.title[locale]
                   : place.kind === "notFound"
@@ -747,7 +817,7 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
     // the capabilities arrive (loading → scope or not found); it is null on
     // every other place, so it never changes there.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname, project?.name, locale, knownStates, manageTitle]);
+  }, [pathname, project?.name, locale, pageTrail, manageTitle]);
   async function createProject(v: FormValues, workspaceId?: string) {
     const result = await mutation.run(() =>
       post<Project>("/projects", {
@@ -845,6 +915,9 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
   const signoutButton = (
     <button
       className="signout"
+      type="button"
+      aria-label={t("signOut")}
+      title={t("signOut")}
       disabled={signout.pending}
       onClick={() =>
         signout.run(async () => {
@@ -854,8 +927,8 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
         })
       }
     >
-      <LogOut />
-      {t("signOut")}
+      <LogOut aria-hidden="true" />
+      <span>{t("signOut")}</span>
     </button>
   );
   const userMenu = (role?: string) => (
@@ -944,7 +1017,11 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
     </div>,
     (kind) =>
       framed(
-        <OldAddressScreen kind={kind} locale={locale} onRetry={retryCapabilities} />,
+        <OldAddressScreen
+          kind={kind}
+          locale={locale}
+          onRetry={retryCapabilities}
+        />,
       ),
   );
   if (redirecting) return redirecting;
@@ -1000,7 +1077,7 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
       <div className="boot">
         <Brand />
         <Loading label={t("loading")} />
-      </div>
+      </div>,
     );
   // The settings center.
   if (place.kind === "manage" && center) {
@@ -1011,7 +1088,7 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
         <div className="boot">
           <Brand />
           <Loading label={t("loading")} />
-        </div>
+        </div>,
       );
     if (center.kind === "error")
       return frame(
@@ -1102,7 +1179,7 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
         }}
       />,
     );
-  if (!project || !shell)
+  if (!project || !shell || !navigation)
     return frame(<NotFound t={t} project={Boolean(projectId)} />);
   const route: Route | null =
     place.kind === "view"
@@ -1137,30 +1214,24 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
       !moduleShown(states, id, module.optIn === true, module.minAccess)
     );
   })();
-  const navGroups = withCenterEntry(
-    withSettingsLinks(
-      buildNavGroups(shell.table.routes, shell.modules),
-      shell.modules,
-      moduleSettingsHref({
-        projectId: project.id,
-        platformKeys: PLATFORM_TAB_KEYS,
-      }),
-    ),
-  );
-  const mobileBar = mobileEntries(shell.table.routes, isOn);
+  const navGroups = navigation.groups;
+  const activeEntry = businessActiveKey(navGroups, route);
+  const mobileBar = businessMobileEntries(navigation);
   const mobileCurrent = mobileCurrentKey(mobileBar, route);
-  // No badges while loading or after a failed load; navigation still works.
   const badges = navBadges(attention);
-  const moreBadge = overflowBadge(
-    badges,
-    navGroups.flatMap((g) => g.entries.map((r) => r.key)),
-    mobileBar.map((r) => r.key),
-  );
-  function toggleGroup(id: string) {
-    const next = toggleCollapsed(collapsed, id);
-    setCollapsed(next);
-    writeCollapsed(next);
-  }
+  const localGroup = localModuleNavigation(navigation.localModules, route);
+  const localActive = localActiveKey(localGroup, route);
+  const compactLabel = compact
+    ? locale === "de"
+      ? "Seitenleiste erweitern"
+      : "Expand sidebar"
+    : locale === "de"
+      ? "Seitenleiste verkleinern"
+      : "Compact sidebar";
+  const accountLabel =
+    locale === "de"
+      ? "Konto & persönliche Einstellungen"
+      : "Account & personal settings";
   const homeHref = shell.hrefOf("home");
   function changeProject(id: string) {
     router.push(
@@ -1168,6 +1239,9 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
     );
   }
   const multipleOrganizations = me.workspaces.length > 1;
+  const organizationLinkLabel = multipleOrganizations
+    ? `${organization?.name ?? t("organization")} · ${t("switchOrganization")}`
+    : t("projects");
   const projectOptions = (prefix: string) =>
     multipleOrganizations
       ? me.workspaces.map((w) => (
@@ -1189,7 +1263,7 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
   const label = (r: Route) => r.nav?.label[locale] ?? r.key;
   return withAssistant(
     <ShellContext.Provider value={shell}>
-      <div className="orbit">
+      <div className={cn("orbit", compact && "sidebar-layout-compact")}>
         <a href="#main" className="skip-link">
           Skip to content
         </a>
@@ -1202,7 +1276,11 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
         )}
         <aside
           id="workspace-navigation"
-          className={cn("sidebar", menu && "sidebar-open")}
+          className={cn(
+            "sidebar",
+            compact && "sidebar-compact",
+            menu && "sidebar-open",
+          )}
           role={menu ? "dialog" : undefined}
           aria-modal={menu || undefined}
           aria-label={menu ? "Workspace navigation" : undefined}
@@ -1216,6 +1294,27 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
           <div className="brand-row">
             <Brand />
             <Button
+              className="sidebar-size-toggle"
+              size="icon"
+              variant="ghost"
+              aria-label={compactLabel}
+              title={compactLabel}
+              aria-pressed={compact}
+              onClick={() => {
+                setCompact(!compact);
+                try {
+                  localStorage.setItem(
+                    "orbit.nav.compact.v2",
+                    String(!compact),
+                  );
+                } catch {
+                  /* Optional. */
+                }
+              }}
+            >
+              {compact ? <PanelLeftOpen /> : <PanelLeftClose />}
+            </Button>
+            <Button
               className="mobile-only"
               size="icon"
               variant="ghost"
@@ -1226,11 +1325,13 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
             </Button>
           </div>
           <div className="project-control">
+            <FolderOpen className="project-switch-icon" aria-hidden="true" />
             <label className="sr-only" htmlFor="project">
               {t("project")}
             </label>
             <select
               id="project"
+              title={`${t("project")}: ${project.name}`}
               value={project.id}
               onChange={(e) => changeProject(e.target.value)}
             >
@@ -1240,6 +1341,7 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
               size="icon"
               variant="ghost"
               aria-label={t("newProject")}
+              title={t("newProject")}
               disabled={!me.workspaces.some((w) => w.role === "owner")}
               onClick={() => setNewProject(true)}
             >
@@ -1248,32 +1350,44 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
           </div>
           <Link
             className="organization-link"
+            aria-label={organizationLinkLabel}
+            title={organizationLinkLabel}
             href={
               multipleOrganizations
                 ? "/o"
                 : `/o/${encodeURIComponent(project.workspaceId)}`
             }
           >
-            {multipleOrganizations
-              ? `${organization?.name ?? t("organization")} · ${t("switchOrganization")}`
-              : t("projects")}
+            <Building2 size={16} aria-hidden="true" />
+            <span>{organizationLinkLabel}</span>
           </Link>
           <SidebarNav
             groups={navGroups}
-            activeKey={activeNavKey(route)}
+            activeKey={activeEntry}
+            activeGroupId={activeEntry ? businessAreaOf(route) : undefined}
+            navigationKey={pathname}
+            scope={{
+              userId: me.user.id,
+              workspaceId: project.workspaceId,
+              projectId: project.id,
+            }}
+            compact={compact}
             hrefOf={(r) => navEntryHref(r, project.id)}
             badges={badges.counts}
             navCounts={navCounts}
             urgent={badges.urgent}
             locale={locale}
-            collapsed={collapsed}
-            onToggle={toggleGroup}
           />
           <div className="sidebar-footer">
-            <p>{t("brandTagline")}</p>
-            <span>
-              EDS Orbit <span className="version">0.1 RC</span>
-            </span>
+            <Link
+              href="/manage/me"
+              className="sidebar-personal"
+              aria-label={accountLabel}
+              title={accountLabel}
+            >
+              <UserRound size={17} aria-hidden="true" />
+              <span>{accountLabel}</span>
+            </Link>
             {signoutButton}
           </div>
         </aside>
@@ -1303,16 +1417,15 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
               <span>{project.name}</span>
               <span>/</span>
               {route ? (
-                crumbs(route, shell.table, locale, groupLabel).map(
-                  (part, i, all) =>
-                    i < all.length - 1 ? (
-                      <span key={i}>
-                        {part}
-                        <span aria-hidden="true"> / </span>
-                      </span>
-                    ) : (
-                      <strong key={i}>{part}</strong>
-                    ),
+                trail.map((part, i, all) =>
+                  i < all.length - 1 ? (
+                    <span key={i}>
+                      {part}
+                      <span aria-hidden="true"> / </span>
+                    </span>
+                  ) : (
+                    <strong key={i}>{part}</strong>
+                  ),
                 )
               ) : (
                 <strong>{t("notFound")}</strong>
@@ -1346,6 +1459,18 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
                   .map((m) => m.id)
                   .join(",")}`}
               >
+                {currentModuleError && (
+                  <div role="alert">
+                    <p>
+                      {locale === "de"
+                        ? "Modulverfügbarkeit konnte nicht geladen werden."
+                        : "Module availability could not be loaded."}
+                    </p>
+                    <Button onClick={moduleStates.refresh}>
+                      {locale === "de" ? "Erneut versuchen" : "Try again"}
+                    </Button>
+                  </div>
+                )}
                 {!canEdit && route && <Alert>{t("viewer")}</Alert>}
                 {!route?.component ? (
                   // An old settings address has no page: the redirect decides it.
@@ -1356,14 +1481,24 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
                     lastStates,
                     project.id,
                   ) ? (
-                  // The page waits for the project's first module states (a
-                  // failed load renders with the defaults), so it mounts once:
-                  // no "module off" flash and no remount for an opt-in module.
+                  // Wait for the current project before mounting its module view.
                   <Loading label={t("loading")} />
-                ) : moduleOff ? (
+                ) : moduleOff && currentModuleError ? null : moduleOff ? (
                   <ModuleOff t={t} homeHref={homeHref} noAccess={noAccess} />
                 ) : (
-                  <route.component />
+                  <>
+                    {localGroup && (
+                      <ModuleNavigation
+                        group={localGroup}
+                        activeKey={localActive}
+                        locale={locale}
+                        hrefOf={(entry) => navEntryHref(entry, project.id)}
+                        counts={badges.counts}
+                        urgent={badges.urgent}
+                      />
+                    )}
+                    <route.component />
+                  </>
                 )}
               </div>
             </WorkspaceContext.Provider>
@@ -1375,7 +1510,9 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
         </div>
         <nav
           className="mobile-nav"
-          aria-label="Mobile workspace"
+          aria-label={
+            locale === "de" ? "Mobiler Arbeitsbereich" : "Mobile workspace"
+          }
           inert={menu || undefined}
         >
           {mobileBar.map((n) => {
@@ -1405,11 +1542,6 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
           >
             <MoreHorizontal aria-hidden="true" />
             <span>{t("more")}</span>
-            <NavBadge
-              count={moreBadge.count}
-              urgent={moreBadge.urgent}
-              locale={locale}
-            />
           </button>
         </nav>
         {newProject && (

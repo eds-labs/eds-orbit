@@ -74,13 +74,19 @@ export function settingsSectionHref(settingsHref: string, key: string) {
     : `${settingsHref}?section=${encodeURIComponent(key)}`;
 }
 
-/** The key of a module's first own section by order (spec §3.4), if any. */
+/**
+ * First visible own section. Explicit module access wins over the project role.
+ * Omitted context retains legacy callers; the shell supplies context, including
+ * while roles are loading, so owner-only links cannot appear accidentally.
+ */
 export function moduleSettingsSection(
   moduleId: string,
   sections: readonly SettingsSection[],
+  access?: { moduleRole?: string; projectRole?: string },
 ): string | undefined {
   return sections
     .filter((s) => (s.tab.group ?? moduleId) === moduleId)
+    .filter((s) => !s.access || access === undefined || (access.moduleRole ?? access.projectRole) === s.access)
     .reduce<SettingsSection["tab"] | undefined>(
       (first, s) => (!first || s.tab.order < first.order ? s.tab : first),
       undefined,

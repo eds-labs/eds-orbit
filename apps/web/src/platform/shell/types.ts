@@ -120,6 +120,8 @@ export type StandaloneView = {
  * name; a module section shows above the platform's content of that tab.
  */
 export type SettingsSection = {
+  /** Navigation visibility only; the section hook and server remain authoritative. */
+  access?: "owner";
   tab: {
     key: string;
     label: Label;

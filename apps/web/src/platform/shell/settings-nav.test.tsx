@@ -6,7 +6,11 @@ import {
   PLATFORM_TAB_KEYS,
   projectModuleSections,
 } from "@/platform/settings-center/sections/project";
-import { buildNavGroups, moduleSettingsHref, withSettingsLinks } from "./nav-groups";
+import {
+  buildNavGroups,
+  moduleSettingsHref,
+  withSettingsLinks,
+} from "./nav-groups";
 import { locate, projectHref, routeTable, type Route } from "./routes";
 import { SidebarNav } from "./sidebar-nav";
 import type { SettingsSection } from "./types";
@@ -91,7 +95,12 @@ describe("settingsSectionHref", () => {
   });
 });
 
-const tab = (key: string, en: string, de: string, group: string): SettingsTab => ({
+const tab = (
+  key: string,
+  en: string,
+  de: string,
+  group: string,
+): SettingsTab => ({
   key,
   label: { en, de },
   order: 0,
@@ -189,26 +198,28 @@ describe("module settings links in the sidebar", () => {
   }));
 
   it("the first section by order is the module's settings section", () => {
-    expect(shellModules.map((m) => [m.id, m.settingsSection])).toEqual(expect.arrayContaining([
-      ["knowledge", undefined],
-      ["marketing", "policy"],
-      ["support", "support"],
-      ["finance", "finance-mailboxes"],
-      ["work", "work"],
-      ["issues", "issues"],
-      ["social", undefined],
-      ["webmail", "integrations"],
-      ["ads", undefined],
-      ["cms", "cms-sites"],
-      ["seo", undefined],
-    ]));
+    expect(shellModules.map((m) => [m.id, m.settingsSection])).toEqual(
+      expect.arrayContaining([
+        ["knowledge", undefined],
+        ["marketing", "policy"],
+        ["support", "support"],
+        ["finance", "finance-mailboxes"],
+        ["work", "work"],
+        ["issues", "issues"],
+        ["social", undefined],
+        ["webmail", "integrations"],
+        ["ads", undefined],
+        ["cms", "cms-sites"],
+        ["seo", undefined],
+      ]),
+    );
   });
 
-  it("the first section is never a conditional one", () => {
+  it("does not target transient API-only sections as the default destination", () => {
     // The sidebar link targets the lowest-order section, so it must be shown
-    // whenever the module is. Sections whose hook can return null (hidden
-    // until an API answers) must not come first; none is left since the
-    // assignments became a page.
+    // whenever the module and its access permit it. Transient API-only
+    // sections must not come first; role-only visibility uses explicit
+    // access metadata and is tested separately below.
     const conditional = new Set<string>([]);
     for (const m of webRegistry.modules) {
       const key = moduleSettingsSection(m.id, m.settings ?? []);
@@ -221,7 +232,7 @@ describe("module settings links in the sidebar", () => {
     );
   });
 
-  it("the sidebar group shows Einstellungen linking to ?section=policy for marketing", () => {
+  it("the global sidebar leaves qualified settings links to local module navigation", () => {
     const groups = withSettingsLinks(
       buildNavGroups(table.routes, shellModules),
       shellModules,
@@ -231,26 +242,18 @@ describe("module settings links in the sidebar", () => {
       <SidebarNav
         groups={groups}
         activeKey={undefined}
+        activeGroupId="marketing"
         hrefOf={hrefOf}
         locale="de"
-        collapsed={new Set()}
-        onToggle={() => {}}
+        scope={{ userId: "u1", workspaceId: "o1", projectId: "p1" }}
+        navigationKey="/p/p1/marketing"
       />,
     );
-    const list = (id: string) =>
-      new RegExp(`<ul id="nav-group-${id}"[^>]*>.*?</ul>`).exec(html)?.[0] ??
-      "";
-    const marketing = list("marketing");
-    // The last entry of the group, with the module in its accessible name.
-    expect(marketing).toMatch(
-      /<li><a[^>]*href="\/p\/p1\/settings\?section=policy"[^>]*>.*Einstellungen<\/a><\/li><\/ul>$/,
+    expect(groups.find((group) => group.id === "marketing")?.settingsHref).toBe(
+      "/p/p1/settings?section=policy",
     );
-    expect(marketing).toContain('<span class="sr-only">Marketing </span>');
-    expect(list("support")).toContain('href="/p/p1/settings?section=support"');
-    // Knowledge has no settings section, so no link.
-    expect(list("knowledge")).not.toContain("settings?section");
-    // Not a route: no badge and never the current page.
-    expect(marketing).not.toMatch(/section=policy"[^>]*aria-current/);
+    expect(html).not.toContain('href="/p/p1/settings?section=policy"');
+    expect(html).not.toContain("nav-settings-link");
   });
 });
 
@@ -266,7 +269,10 @@ describe("module settings links into the settings center (P5-R6)", () => {
       withSettingsLinks(
         buildNavGroups(table.routes, shellModules),
         shellModules,
-        moduleSettingsHref({ projectId: "p1", platformKeys: PLATFORM_TAB_KEYS }),
+        moduleSettingsHref({
+          projectId: "p1",
+          platformKeys: PLATFORM_TAB_KEYS,
+        }),
       ).flatMap((g) => (g.settingsHref ? [[g.id, g.settingsHref]] : [])),
     );
 
@@ -296,7 +302,32 @@ describe("module settings links into the settings center (P5-R6)", () => {
     ).sections;
     for (const [id, href] of Object.entries(links())) {
       const rest = href.replace("/manage/p/p1/modules/", "").split("/");
-      expect(resolveSection(sections, "modules", rest)?.section.id, id).toBeDefined();
+      expect(
+        resolveSection(sections, "modules", rest)?.section.id,
+        id,
+      ).toBeDefined();
+    }
+  });
+});
+
+
+describe("module settings visibility metadata", () => {
+  const webmail = webRegistry.modules.find(module => module.id === "webmail")!;
+  it("keeps owner-only Webmail configuration out of viewer and editor navigation", () => {
+    for (const moduleRole of ["viewer", "editor", "none"]) {
+      expect(moduleSettingsSection("webmail", webmail.settings!, { moduleRole, projectRole: "owner" })).toBeUndefined();
+    }
+    expect(moduleSettingsSection("webmail", webmail.settings!, { moduleRole: "owner", projectRole: "viewer" })).toBe("integrations");
+  });
+  it("falls back to the supplied project role only when module access is not advertised", () => {
+    expect(moduleSettingsSection("webmail", webmail.settings!, { projectRole: "owner" })).toBe("integrations");
+    expect(moduleSettingsSection("webmail", webmail.settings!, { projectRole: "viewer" })).toBeUndefined();
+    expect(moduleSettingsSection("webmail", webmail.settings!, {})).toBeUndefined();
+    expect(moduleSettingsSection("webmail", webmail.settings!)).toBe("integrations");
+  });
+  it("preserves readable settings for other enabled modules", () => {
+    for (const module of webRegistry.modules.filter(module => module.id !== "webmail")) {
+      expect(moduleSettingsSection(module.id, module.settings ?? [], { moduleRole: "viewer" })).toBe(moduleSettingsSection(module.id, module.settings ?? []));
     }
   });
 });

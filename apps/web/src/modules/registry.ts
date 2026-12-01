@@ -225,6 +225,7 @@ export const webRegistry: WebRegistry = {
       component: Decisions,
       navGroup: "project",
       nav: {
+        feature: "appDecisions",
         label: { en: "App approvals", de: "App-Freigaben" },
         icon: CircleCheck,
         order: 95,

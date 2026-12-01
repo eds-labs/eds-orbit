@@ -1,166 +1,125 @@
-import { isValidElement, type ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { webRegistry } from "@/modules/registry";
-import { labels } from "@/lib/i18n";
-import { buildNavGroups, navEntryHref, withCenterEntry } from "./nav-groups";
+import type { NavGroup } from "./nav-groups";
 import { projectHref, routeTable, type Route } from "./routes";
-import { SidebarNav } from "./sidebar-nav";
-
+import { SidebarNav, type SidebarNavProps } from "./sidebar-nav";
 const table = routeTable(webRegistry);
-const groups = buildNavGroups(
-  table.routes,
-  webRegistry.modules.map((m) => ({ ...m, enabled: true })),
-);
+const route = (key: string) => table.routes.find((r) => r.key === key)!;
+const groups: NavGroup[] = [
+  { id: "top", label: null, entries: [route("home"), route("chat")] },
+  {
+    id: "marketing",
+    label: { en: "Marketing", de: "Marketing" },
+    entries: [route("missions"), route("approvals")],
+  },
+  {
+    id: "support-service",
+    label: { en: "Support & service", de: "Support & Service" },
+    entries: [route("support"), route("support-tickets")],
+  },
+];
 const hrefOf = (r: Route) => projectHref("p1", r);
-const href = (key: string) =>
-  `href="${hrefOf(table.routes.find((r) => r.key === key)!)}"`;
-
-function render(
-  options: {
-    collapsed?: string[];
-    activeKey?: string;
-    badges?: Record<string, number>;
-    locale?: "en" | "de";
-  } = {},
-) {
-  return renderToStaticMarkup(
-    <SidebarNav
-      groups={groups}
-      activeKey={options.activeKey}
-      hrefOf={hrefOf}
-      badges={options.badges}
-      locale={options.locale ?? "en"}
-      collapsed={new Set(options.collapsed ?? [])}
-      onToggle={() => {}}
-    />,
-  );
-}
-
-/** The header button of a group, with its content. */
-function head(html: string, id: string) {
-  return new RegExp(
-    `<button[^>]*aria-controls="nav-group-${id}"[^>]*>.*?</button>`,
+const href = (key: string) => `href="${hrefOf(route(key))}"`;
+const props: SidebarNavProps = {
+  groups,
+  activeKey: "missions",
+  activeGroupId: "marketing",
+  hrefOf,
+  locale: "en",
+  scope: { userId: "u1", workspaceId: "o1", projectId: "p1" },
+  navigationKey: "/p/p1/marketing/missions",
+};
+const render = (options: Partial<SidebarNavProps> = {}) =>
+  renderToStaticMarkup(<SidebarNav {...props} {...options} />);
+const head = (html: string, id: string) =>
+  new RegExp(
+    `<button[^>]*aria-controls="workspace-nav-group-${id}"[^>]*>.*?</button>`,
   ).exec(html)?.[0];
-}
-
-describe("SidebarNav", () => {
-  it("renders every group open, top without a header, with section labels", () => {
-    const html = render({ locale: "de" });
+describe("business sidebar semantics", () => {
+  it("starts only the current area open, with direct top links and no module headings", () => {
+    const html = render();
+    expect(head(html, "marketing")).toContain('aria-expanded="true"');
+    expect(head(html, "support-service")).toContain('aria-expanded="false"');
     expect(head(html, "top")).toBeUndefined();
-    for (const id of ["marketing", "support", "knowledge", "project"]) {
-      expect(head(html, id), id).toContain('aria-expanded="true"');
-      expect(head(html, id), id).toContain('type="button"');
-      expect(html, id).toContain(`id="nav-group-${id}"`);
-    }
-    for (const route of groups.flatMap((g) => g.entries))
-      expect(html, route.key).toContain(href(route.key));
-    // "Module" before the first module group, "Projekt" before project.
-    const modules = html.indexOf(">Marketing und Kommunikation<");
-    const project = html.indexOf(">Projekt<");
-    expect(modules).toBeGreaterThan(html.indexOf(href("chat")));
-    expect(modules).toBeLessThan(
-      html.indexOf('aria-controls="nav-group-marketing"'),
+    for (const key of ["home", "chat", "missions", "approvals"])
+      expect(html).toContain(href(key));
+    expect(html).not.toContain(href("support-tickets"));
+    expect(html).not.toContain("nav-section-label");
+    expect(html).not.toContain("nav-settings-link");
+  });
+  it("keeps controlled elements present and only two levels", () => {
+    const html = render();
+    expect(html).toContain(
+      'id="workspace-nav-group-support-service" class="nav-group-list" hidden=""',
     );
-    expect(project).toBeGreaterThan(html.indexOf(href("knowledge")));
-    expect(project).toBeLessThan(
-      html.indexOf('aria-controls="nav-group-project"'),
-    );
+    expect(html.match(/<button/g)).toHaveLength(2);
+    expect(html.match(/<ul/g)).toHaveLength(2);
+    expect(html).not.toMatch(/<li[^>]*><button/);
   });
-
-  it("does not render the entries of a collapsed group", () => {
-    const html = render({ collapsed: ["support"] });
-    expect(head(html, "support")).toContain('aria-expanded="false"');
-    expect(html).not.toContain(href("support-contacts"));
-    expect(html).toContain(href("missions"));
-  });
-
-  it("marks the active entry and lets its group collapse", () => {
-    const open = render({ activeKey: "missions", locale: "de" });
-    expect(open).toContain(">Missionen<");
-    expect(
-      new RegExp(`<a[^>]*${href("missions")}[^>]*>`).exec(open)?.[0],
-    ).toContain('aria-current="page"');
-    // The shell reopens it on navigation (revealGroup); a click may close it.
-    const closed = render({ collapsed: ["marketing"], activeKey: "missions" });
-    expect(head(closed, "marketing")).toContain('aria-expanded="false"');
-    expect(closed).not.toContain(href("missions"));
-  });
-
-  it("toggles a group from its header", () => {
-    const onToggle = vi.fn();
-    const tree = SidebarNav({
-      groups,
-      activeKey: "support",
-      hrefOf,
-      locale: "en",
-      collapsed: new Set(),
-      onToggle,
-    });
-    const buttons: Array<{ props: Record<string, any> }> = [];
-    const walk = (node: ReactNode) => {
-      if (Array.isArray(node)) return node.forEach(walk);
-      if (!isValidElement<Record<string, any>>(node)) return;
-      if (node.type === "button") buttons.push(node);
-      walk(node.props.children);
-    };
-    walk(tree);
-    const support = buttons.find(
-      (b) => b.props["aria-controls"] === "nav-group-support",
-    )!;
-    support.props.onClick();
-    expect(onToggle).toHaveBeenCalledExactlyOnceWith("support");
-  });
-
-  it("sums badges of a collapsed group", () => {
-    const badges = { approvals: 3, content: 2 };
-    const collapsed = render({
-      collapsed: ["marketing"],
-      badges,
+  it("marks real destinations current and uses localized group labels", () => {
+    const html = render({
       locale: "de",
+      activeGroupId: "support-service",
+      activeKey: "support-tickets",
     });
-    const header = head(collapsed, "marketing")!;
-    expect(header).toContain(">5<");
-    expect(header).toContain(" zu erledigen<");
-    expect(collapsed).not.toContain(href("approvals"));
-    // Open, the header has no sum and every entry shows its own badge.
-    const open = render({ badges });
+    expect(html).toContain('aria-label="Arbeitsbereich"');
+    expect(head(html, "support-service")).toContain("Support &amp; Service");
+    expect(
+      new RegExp(`<a[^>]*${href("support-tickets")}[^>]*>`).exec(html)?.[0],
+    ).toContain('aria-current="page"');
+  });
+  it("never sums different destination badges in a collapsed heading", () => {
+    const html = render({
+      activeGroupId: "support-service",
+      badges: { approvals: 3, missions: 2 },
+      urgent: new Set(["approvals"]),
+    });
+    expect(head(html, "marketing")).not.toContain("nav-badge");
+    const single = render({
+      activeGroupId: "support-service",
+      badges: { approvals: 3 },
+      urgent: new Set(["approvals"]),
+    });
+    expect(head(single, "marketing")).toContain(">3<");
+    expect(head(single, "marketing")).toContain("to do, urgent");
+    const open = render({ badges: { approvals: 3 } });
     expect(head(open, "marketing")).not.toContain("nav-badge");
-    expect(open).toMatch(
-      new RegExp(`${href("approvals")}.*?nav-badge[^>]*>3<.*? to do<`),
-    );
+    expect(
+      new RegExp(`<a[^>]*${href("approvals")}.*?</a>`).exec(open)?.[0],
+    ).toContain(">3<");
   });
-
-  it("an unknown stored id is harmless", () => {
-    const html = render({ collapsed: ["gone"] });
-    for (const id of ["marketing", "support", "knowledge", "project"])
-      expect(head(html, id), id).toContain('aria-expanded="true"');
+  it("shows unknown inventory counts as unknown, never as zero or added attention", () => {
+    const base = route("missions");
+    const counted: Route = {
+      ...base,
+      nav: {
+        ...base.nav!,
+        count: {
+          path: () => "/synthetic",
+          label: (n, complete) =>
+            complete ? `${n} records` : "Record count incomplete",
+        },
+      },
+    };
+    const html = render({
+      groups: [
+        { id: "marketing", label: groups[1]!.label, entries: [counted] },
+      ],
+      navCounts: { missions: { total: 0, complete: false, counts: {} } },
+    });
+    expect(html).toContain('aria-hidden="true">?</span>');
+    expect(html).toContain("Record count incomplete");
+    expect(html).not.toContain(">0<");
+    expect(head(html, "marketing")).not.toContain("nav-badge");
   });
-
-  it("shows one settings entry and no connectors entry", () => {
-    const renderCenter = (locale: "en" | "de") =>
-      renderToStaticMarkup(
-        <SidebarNav
-          groups={withCenterEntry(groups)}
-          activeKey={undefined}
-          hrefOf={(r) => navEntryHref(r, "p1")}
-          locale={locale}
-          collapsed={new Set()}
-          onToggle={() => {}}
-        />,
-      );
-    for (const locale of ["en", "de"] as const) {
-      const html = renderCenter(locale);
-      const words = labels[locale].manageTitle.replace("&", "&amp;");
-      expect(html).toContain('href="/manage/p/p1"');
-      expect(html).toContain(`>${words}<`);
-      expect(html).not.toContain(href("connectors"));
-      expect(html).not.toContain(href("settings"));
-      expect(html).not.toContain(`>${labels[locale].connectors}<`);
-      // Every other entry keeps its address.
-      for (const route of groups.flatMap((g) => g.entries))
-        if (route.key !== "settings" && route.key !== "connectors")
-          expect(html, route.key).toContain(href(route.key));
-    }
+  it("omits empty areas and does not synthesize arbitrary settings links", () => {
+    const html = render({
+      groups: [...groups, { id: "gone", label: null, entries: [] }].map(
+        (g) => ({ ...g, settingsHref: "/ambiguous-settings" }),
+      ),
+    });
+    expect(head(html, "gone")).toBeUndefined();
+    expect(html).not.toContain("/ambiguous-settings");
   });
 });

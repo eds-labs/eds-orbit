@@ -10,16 +10,57 @@ export const MODULE_GROUPS = {
   "system-administration": { en: "System and administration", de: "System und Verwaltung" },
 } as const;
 export type ModuleGroup = keyof typeof MODULE_GROUPS;
+/** Business areas organize navigation only; they never grant module access or licenses. */
+export const BUSINESS_AREAS = {
+  marketing: { en: "Marketing", de: "Marketing" },
+  communication: { en: "Communication", de: "Kommunikation" },
+  "support-service": { en: "Support & service", de: "Support & Service" },
+  "erp-inventory": { en: "ERP & inventory", de: "ERP & Warenwirtschaft" },
+  "finance-contracts": { en: "Finance & contracts", de: "Finanzen & Verträge" },
+  "project-management": { en: "Project management", de: "Projektmanagement" },
+  people: { en: "People", de: "Personal" },
+  "operations-quality": { en: "Operations & quality", de: "Betrieb & Qualität" },
+  "knowledge-documents": { en: "Knowledge & documents", de: "Wissen & Dokumente" },
+  "ai-automation": { en: "AI & automation", de: "KI & Automatisierung" },
+  system: { en: "System", de: "System" },
+} as const;
+export type BusinessAreaId = keyof typeof BUSINESS_AREAS;
+type NavigationLabel = { en: string; de: string };
+export type ModuleNavigation = {
+  area: BusinessAreaId;
+  order: number;
+  /** Landing: one main entry plus the module's actual local views. Views: direct area entries. */
+  mode: "landing" | "views";
+  /** Main landing/root label; does not rename the technical module or a local overview. */
+  label?: NavigationLabel;
+  /** Qualified or clearer business-facing labels for specific direct entries. */
+  viewLabels?: Readonly<Record<string, NavigationLabel>>;
+};
+/** Platform routes remain platform-owned even when presented inside a business area. */
+export const PLATFORM_NAVIGATION: Readonly<Record<string, {
+  area: BusinessAreaId | "top"; order: number; label: NavigationLabel;
+}>> = {
+  home: { area: "top", order: 0, label: { en: "Overview", de: "Übersicht" } },
+  chat: { area: "top", order: 10, label: { en: "Orbit Chat", de: "Orbit Chat" } },
+  drive: { area: "knowledge-documents", order: 20, label: { en: "Google Drive", de: "Google Drive" } },
+  agents: { area: "ai-automation", order: 10, label: { en: "Agents", de: "Agenten" } },
+  decisions: { area: "ai-automation", order: 20, label: { en: "App approvals", de: "App-Freigaben" } },
+  activity: { area: "ai-automation", order: 30, label: { en: "Activity log", de: "Aktivitätslog" } },
+  settings: { area: "system", order: 10, label: { en: "Administration", de: "Verwaltung" } },
+  operations: { area: "system", order: 20, label: { en: "Operations & diagnostics", de: "Betrieb & Diagnose" } },
+};
 export type ModuleDefinition = {
   id: string; version: string; displayName: {en: string; de: string};
   description: {en: string; de: string}; group: ModuleGroup; licensable: boolean;
   entitlementKey: string; dependsOn: readonly string[]; optionalIntegrations: readonly string[];
   status: "implemented" | "planned"; projectScoped: boolean;
   legacyModule?: string; installationFlag?: string;
+  navigation: ModuleNavigation;
 };
 export const moduleCatalog: readonly ModuleDefinition[] = [
   {
     "id": "crm",
+    "navigation": {"area": "erp-inventory", "order": 10, "mode": "views", "label": {"en": "CRM / customers", "de": "CRM / Kunden"}},
     "version": "1.0.0",
     "displayName": {
       "en": "CRM",
@@ -41,6 +82,7 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
   },
   {
     "id": "sales",
+    "navigation": {"area": "erp-inventory", "order": 20, "mode": "views", "label": {"en": "Sales", "de": "Vertrieb"}},
     "version": "1.0.0",
     "displayName": {
       "en": "Sales",
@@ -66,6 +108,7 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
   },
   {
     "id": "finance",
+    "navigation": {"area": "finance-contracts", "order": 10, "mode": "views", "viewLabels": {"finance.review": {"en": "Document review", "de": "Belegprüfung"}, "finance.recurring": {"en": "Recurring costs", "de": "Wiederkehrende Kosten"}}},
     "version": "1.0.0",
     "displayName": {
       "en": "Finance",
@@ -89,6 +132,7 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
   },
   {
     "id": "inventory",
+    "navigation": {"area": "erp-inventory", "order": 30, "mode": "views", "label": {"en": "Items & stock", "de": "Artikel & Lager"}},
     "version": "1.0.0",
     "displayName": {
       "en": "Inventory",
@@ -112,6 +156,7 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
   },
   {
     "id": "logistics",
+    "navigation": {"area": "erp-inventory", "order": 40, "mode": "views", "label": {"en": "Shipping & returns", "de": "Versand & Retouren"}},
     "version": "1.0.0",
     "displayName": {
       "en": "Logistics",
@@ -137,6 +182,7 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
   },
   {
     "id": "contracts",
+    "navigation": {"area": "finance-contracts", "order": 20, "mode": "views", "label": {"en": "Contracts & licenses", "de": "Verträge & Lizenzen"}},
     "version": "1.0.0",
     "displayName": {
       "en": "Contracts",
@@ -161,6 +207,7 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
   },
   {
     "id": "hr",
+    "navigation": {"area": "people", "order": 10, "mode": "views", "label": {"en": "Employees & time tracking", "de": "Mitarbeiter & Zeiterfassung"}},
     "version": "1.0.0",
     "displayName": {
       "en": "Human resources",
@@ -182,6 +229,7 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
   },
   {
     "id": "assets",
+    "navigation": {"area": "operations-quality", "order": 10, "mode": "views", "label": {"en": "Equipment", "de": "Betriebsmittel"}},
     "version": "1.0.0",
     "displayName": {
       "en": "Assets",
@@ -203,6 +251,7 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
   },
   {
     "id": "quality",
+    "navigation": {"area": "operations-quality", "order": 20, "mode": "views", "label": {"en": "Quality management", "de": "Qualitätsmanagement"}},
     "version": "1.0.0",
     "displayName": {
       "en": "Quality",
@@ -227,6 +276,7 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
   },
   {
     "id": "work",
+    "navigation": {"area": "project-management", "order": 10, "mode": "views"},
     "version": "1.0.0",
     "displayName": {
       "en": "Project management",
@@ -249,6 +299,7 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
   },
   {
     "id": "collaboration",
+    "navigation": {"area": "communication", "order": 20, "mode": "views", "label": {"en": "Collaboration", "de": "Zusammenarbeit"}},
     "version": "1.0.0",
     "displayName": {
       "en": "Collaboration",
@@ -272,6 +323,7 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
   },
   {
     "id": "customer-portal",
+    "navigation": {"area": "support-service", "order": 20, "mode": "views", "label": {"en": "Customer portal", "de": "Kundenportal"}},
     "version": "1.0.0",
     "displayName": {
       "en": "Customer portal",
@@ -297,6 +349,7 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
   },
   {
     "id": "marketing",
+    "navigation": {"area": "marketing", "order": 10, "mode": "landing", "label": {"en": "Marketing management", "de": "Marketingsteuerung"}},
     "version": "1.0.0",
     "displayName": {
       "en": "Marketing",
@@ -319,6 +372,7 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
   },
   {
     "id": "social",
+    "navigation": {"area": "marketing", "order": 20, "mode": "landing", "label": {"en": "Social media", "de": "Social Media"}},
     "version": "1.0.0",
     "displayName": {
       "en": "Social media",
@@ -339,6 +393,7 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
   },
   {
     "id": "ads",
+    "navigation": {"area": "marketing", "order": 30, "mode": "landing", "label": {"en": "Advertising", "de": "Werbung"}},
     "version": "1.0.0",
     "displayName": {
       "en": "Ads",
@@ -359,6 +414,7 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
   },
   {
     "id": "webmail",
+    "navigation": {"area": "communication", "order": 10, "mode": "views", "label": {"en": "Mailboxes", "de": "Postfächer"}},
     "version": "1.0.0",
     "displayName": {
       "en": "Webmail",
@@ -379,6 +435,7 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
   },
   {
     "id": "support",
+    "navigation": {"area": "support-service", "order": 10, "mode": "views", "viewLabels": {"support-stats": {"en": "Statistics", "de": "Statistiken"}, "support-contacts": {"en": "Support contacts", "de": "Supportkontakte"}}},
     "version": "1.0.0",
     "displayName": {
       "en": "Support",
@@ -399,6 +456,7 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
   },
   {
     "id": "knowledge",
+    "navigation": {"area": "knowledge-documents", "order": 10, "mode": "landing", "label": {"en": "Project knowledge", "de": "Projektwissen"}},
     "version": "1.0.0",
     "displayName": {
       "en": "Knowledge",
@@ -419,6 +477,7 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
   },
   {
     "id": "cms",
+    "navigation": {"area": "marketing", "order": 40, "mode": "landing", "label": {"en": "Website content", "de": "Website-Inhalte"}},
     "version": "1.0.0",
     "displayName": {
       "en": "CMS",
@@ -439,6 +498,7 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
   },
   {
     "id": "seo",
+    "navigation": {"area": "marketing", "order": 50, "mode": "landing", "label": {"en": "SEO", "de": "SEO"}},
     "version": "1.0.0",
     "displayName": {
       "en": "SEO",
@@ -462,6 +522,7 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
   },
   {
     "id": "issues",
+    "navigation": {"area": "project-management", "order": 20, "mode": "landing", "label": {"en": "Issues & releases", "de": "Issues & Releases"}},
     "version": "1.0.0",
     "displayName": {
       "en": "Issues",
@@ -482,6 +543,7 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
   },
   {
     "id": "service",
+    "navigation": {"area": "support-service", "order": 30, "mode": "views"},
     "version": "1.0.0",
     "displayName": {
       "en": "Service",
@@ -501,6 +563,7 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
   },
   {
     "id": "representatives",
+    "navigation": {"area": "erp-inventory", "order": 50, "mode": "views"},
     "version": "1.0.0",
     "displayName": {
       "en": "Representatives",
@@ -524,6 +587,7 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
   },
   {
     "id": "commerce",
+    "navigation": {"area": "erp-inventory", "order": 60, "mode": "views"},
     "version": "1.0.0",
     "displayName": {
       "en": "Commerce",
@@ -559,6 +623,10 @@ export function validateModuleCatalog(definitions: readonly ModuleDefinition[]) 
   for (const definition of definitions) {
     if (!/^[a-z][a-z0-9_-]{1,30}$/.test(definition.id) || ids.has(definition.id)) throw new Error("MODULE_CATALOG_ID_INVALID");
     if (keys.has(definition.entitlementKey)) throw new Error("MODULE_CATALOG_ENTITLEMENT_DUPLICATE");
+    if (!definition.navigation || !BUSINESS_AREAS[definition.navigation.area] ||
+      !["landing", "views"].includes(definition.navigation.mode) ||
+      !Number.isInteger(definition.navigation.order) || definition.navigation.order < 0)
+      throw new Error("MODULE_CATALOG_NAVIGATION_INVALID");
     if (!MODULE_GROUPS[definition.group]) throw new Error("MODULE_CATALOG_GROUP_INVALID");
     ids.add(definition.id); keys.add(definition.entitlementKey);
   }

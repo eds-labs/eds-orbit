@@ -1,4 +1,4 @@
-import { moduleDefinition, MODULE_GROUPS } from "../../../../../packages/module-contracts/src/catalog";
+import { BUSINESS_AREAS, PLATFORM_NAVIGATION, moduleDefinition, MODULE_GROUPS } from "../../../../../packages/module-contracts/src/catalog";
 import { labels } from "@/lib/i18n";
 import { moduleSectionId } from "@/platform/settings-center/registry";
 import { manageHref } from "@/platform/settings-center/routes";
@@ -9,6 +9,7 @@ import {
   projectHref,
   routeEnabled,
   type Route,
+  type RouteTable,
 } from "./routes";
 import type { Label } from "./types";
 
@@ -16,9 +17,9 @@ import type { Label } from "./types";
 // restructure): pure, so the shell only renders what it returns.
 
 export type NavGroup = {
-  /** "top", a module id, or "project". */
+  /** Owner groups: top/module/project; projected groups: top or a business area. */
   id: string;
-  /** Null for "top"; a module's display name; "Project" for "project". */
+  /** Localized group heading; null for the ungrouped top entries. */
   label: Label | null;
   /** Entries sorted by nav.order. */
   entries: Route[];
@@ -198,4 +199,183 @@ export function mobileCurrentKey(
   // A platform page in the group (Approvals in Marketing) stands for nothing.
   const own = group.filter((n) => n.moduleId && n.moduleId === active.moduleId);
   return (root ?? (own.length === 1 ? own[0] : undefined))?.key;
+}
+
+/** A presentation projection of already authorized, feature-filtered owner groups. */
+export type BusinessNavigation = {
+  groups: NavGroup[];
+  localModules: NavGroup[];
+};
+
+/** One authoritative module assignment, independent of route ownership and licensing. */
+export function businessNavigation(
+  groups: readonly NavGroup[],
+): BusinessNavigation {
+  const chunks = new Map<string, Array<{ order: number; entries: Route[] }>>();
+  const localModules: NavGroup[] = [];
+  const add = (area: string, order: number, entries: Route[]) => {
+    if (entries.length)
+      chunks.set(area, [...(chunks.get(area) ?? []), { order, entries }]);
+  };
+  const relabel = (route: Route, label?: Label): Route =>
+    label && route.nav ? { ...route, nav: { ...route.nav, label } } : route;
+  for (const group of groups) {
+    const entries = group.entries.filter(
+      (route) => route.nav && !route.nav.planned,
+    );
+    const definition = moduleDefinition(group.id);
+    if (definition?.status === "implemented") {
+      const nav = definition.navigation;
+      if (nav.mode === "landing") {
+        const root = entries.find(
+          (route) => route.moduleId === group.id && route.path === "",
+        );
+        if (root) add(nav.area, nav.order, [relabel(root, nav.label)]);
+        if (entries.length || group.settingsHref)
+          localModules.push({ ...group, entries });
+      } else {
+        add(
+          nav.area,
+          nav.order,
+          entries.map((route) =>
+            relabel(
+              route,
+              nav.viewLabels?.[route.key] ??
+                (route.moduleId === group.id && route.path === ""
+                  ? nav.label
+                  : undefined),
+            ),
+          ),
+        );
+        if (group.settingsHref) localModules.push({ ...group, entries: [] });
+      }
+    } else if (!definition) {
+      for (const route of entries) {
+        const nav = PLATFORM_NAVIGATION[route.key];
+        if (nav) add(nav.area, nav.order, [relabel(route, nav.label)]);
+      }
+    }
+  }
+  return {
+    groups: ["top", ...Object.keys(BUSINESS_AREAS)].flatMap((id) => {
+      const entries = (chunks.get(id) ?? [])
+        .sort((a, b) => a.order - b.order)
+        .flatMap((chunk) => chunk.entries);
+      return entries.length
+        ? [
+            {
+              id,
+              label:
+                id === "top"
+                  ? null
+                  : BUSINESS_AREAS[id as keyof typeof BUSINESS_AREAS],
+              entries,
+            },
+          ]
+        : [];
+    }),
+    localModules,
+  };
+}
+
+const ownerModule = (route: Route) =>
+  route.moduleId ??
+  (moduleDefinition(navGroupOf(route)) ? navGroupOf(route) : undefined);
+
+/** Presentation area only; availability comes from the projected navigation, never this lookup. */
+export function businessAreaOf(
+  active: Route | null | undefined,
+): string | undefined {
+  if (!active) return undefined;
+  const owner = ownerModule(active);
+  return owner
+    ? moduleDefinition(owner)?.navigation.area
+    : PLATFORM_NAVIGATION[active.key]?.area;
+}
+
+export function businessActiveKey(
+  groups: readonly NavGroup[],
+  active: Route | null | undefined,
+): string | undefined {
+  if (!active) return undefined;
+  const entries = groups.flatMap((group) => group.entries);
+  const own = entries.find((entry) => entry.key === active.key);
+  if (own) return own.key;
+  const parent = entries.find((entry) => entry.key === activeNavKey(active));
+  if (parent) return parent.key;
+  const owner = ownerModule(active);
+  return owner && moduleDefinition(owner)?.navigation.mode === "landing"
+    ? entries.find((entry) => entry.moduleId === owner && entry.path === "")
+        ?.key
+    : undefined;
+}
+
+export function localModuleNavigation(
+  localModules: readonly NavGroup[],
+  active: Route | null | undefined,
+): NavGroup | undefined {
+  return active
+    ? localModules.find((group) => group.id === ownerModule(active))
+    : undefined;
+}
+
+/** Prefer an effective visible variant's own entry over an inherited navKey. */
+export function localActiveKey(
+  group: NavGroup | undefined,
+  active: Route | null | undefined,
+): string | undefined {
+  if (!group || !active) return undefined;
+  return (
+    group.entries.find((entry) => entry.key === active.key)?.key ??
+    group.entries.find((entry) => entry.key === activeNavKey(active))?.key
+  );
+}
+
+/** Same effective entries and labels as desktop, including opt-in Knowledge variants. */
+export function businessMobileEntries(nav: BusinessNavigation): Route[] {
+  const entries = new Map<string, Route>();
+  for (const route of nav.localModules.flatMap((group) => group.entries))
+    entries.set(route.key, route);
+  for (const route of nav.groups.flatMap((group) => group.entries))
+    if (!entries.has(route.key)) entries.set(route.key, route);
+  return mobileEntries([...entries.values()], () => true);
+}
+
+/** Business area, direct/module entry, then effective local view or expert detail. */
+export function businessBreadcrumbs(
+  nav: BusinessNavigation,
+  route: Route,
+  table: RouteTable,
+  locale: keyof Label,
+): string[] {
+  const mainKey = businessActiveKey(nav.groups, route);
+  const area = nav.groups.find((group) =>
+    group.entries.some((entry) => entry.key === mainKey),
+  );
+  const main = area?.entries.find((entry) => entry.key === mainKey);
+  const local = localModuleNavigation(nav.localModules, route);
+  const visible = local?.entries.find((entry) => entry.key === route.key);
+  const parent = route.navKey
+    ? local?.entries.find((entry) => entry.key === route.navKey)
+    : undefined;
+  // The table is already feature-projected by the shell. Titles name URL-only expert views.
+  const effective =
+    table.routes.find((entry) => entry.key === route.key) ?? route;
+  const trail = [area?.label?.[locale], main?.nav?.label[locale]];
+  if (visible && visible.key !== main?.key)
+    trail.push(visible.nav?.label[locale]);
+  else if (!visible && route.key !== main?.key) {
+    if (parent && parent.key !== main?.key)
+      trail.push(parent.nav?.label[locale]);
+    trail.push(
+      effective.title?.[locale] ?? effective.nav?.label[locale] ?? route.key,
+    );
+  }
+  if (!trail.some(Boolean))
+    trail.push(
+      effective.title?.[locale] ?? effective.nav?.label[locale] ?? route.key,
+    );
+  return trail.filter(
+    (part, index): part is string => Boolean(part) && part !== trail[index - 1],
+  );
 }

@@ -317,7 +317,7 @@ describe("MA-08 Marketing navigation", () => {
   });
   it("retains expert/legacy URLs but hides agent-only navigation when the flag is off", () => {
     const table = routeTable(webRegistry);
-    const off = navigationForFeatures(table.routes, {});
+    const off = navigationForFeatures(table.routes, { appDecisions: true });
     expect(off.map((r) => r.key)).not.toContain("marketing-plans");
     expect(off.map((r) => r.key)).not.toContain("assignments");
     expect(
@@ -329,6 +329,7 @@ describe("MA-08 Marketing navigation", () => {
       routeEnabled(r, (id) => id !== "marketing"),
     );
     expect(visible.map((r) => r.key)).toContain("decisions");
+    expect(navigationForFeatures(table.routes, { appDecisions: false }).map((r) => r.key)).not.toContain("decisions");
     expect(visible.map((r) => r.key)).not.toContain("approvals");
     expect(visible.map((r) => r.key)).toContain("chat");
   });

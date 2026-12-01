@@ -632,6 +632,8 @@ export function routesForFeatures(
     ) {
       return {
         ...variant,
+        // Expert and former links keep a readable title even when their nav is hidden.
+        title: variant.title ?? r.nav?.label,
         nav: undefined,
         navKey:
           variant.navKey ??

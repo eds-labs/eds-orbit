@@ -11,7 +11,6 @@ import {
   GenericAttentionRow,
   initialAttention,
   navBadges,
-  overflowBadge,
   renderAttention,
   useAttention,
   type AttentionState,
@@ -54,14 +53,20 @@ function Sidebar({ locale = "en" }: { locale?: "en" | "de" }) {
   const { counts, urgent } = navBadges(useAttention());
   return (
     <SidebarNav
-      groups={groups}
+      groups={[
+        {
+          id: "top",
+          label: null,
+          entries: groups.flatMap((group) => group.entries),
+        },
+      ]}
       activeKey={undefined}
       hrefOf={hrefOf}
       badges={counts}
       urgent={urgent}
       locale={locale}
-      collapsed={new Set()}
-      onToggle={() => {}}
+      scope={{ userId: "u1", workspaceId: "o1", projectId: "p1" }}
+      navigationKey="/p/p1"
     />
   );
 }
@@ -543,32 +548,8 @@ describe("attention state", () => {
   });
 });
 
-describe("overflowBadge", () => {
-  it("sums visible entries that are not on the bottom bar", () => {
-    const counts = {
-      operations: 1,
-      "support-tickets": 2,
-      "knowledge-sources": 3,
-      gone: 9,
-    };
-    const visible = ["support-tickets", "operations", "knowledge-sources"];
-    const bar = ["home", "support-tickets"];
-    expect(
-      overflowBadge({ counts, urgent: new Set(["operations"]) }, visible, bar),
-    ).toEqual({ count: 4, urgent: true });
-    expect(
-      overflowBadge(
-        { counts, urgent: new Set(["support-tickets"]) },
-        visible,
-        bar,
-      ),
-    ).toEqual({ count: 4, urgent: false });
-    expect(
-      overflowBadge({ counts: {}, urgent: new Set() }, visible, bar),
-    ).toEqual({ count: 0, urgent: false });
-  });
-
-  it("the More button shows it in the urgent style with a mark", () => {
+describe("individual attention badge", () => {
+  it("shows urgency with a mark and localized text, not color alone", () => {
     const html = renderToStaticMarkup(
       <NavBadge count={4} urgent locale="de" />,
     );

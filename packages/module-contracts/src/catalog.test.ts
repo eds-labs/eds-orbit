@@ -26,3 +26,19 @@ describe("authoritative product catalog", () => {
     }
   });
 });
+
+describe("business navigation metadata", () => {
+  it("assigns each product once without changing technical module groups or dependencies", () => {
+    for (const module of moduleCatalog) {
+      expect(module.navigation.area).toBeTruthy();
+      expect(module.navigation.order).toBeGreaterThanOrEqual(0);
+    }
+    expect(moduleCatalog.filter(module => module.navigation.mode === "landing").map(module => module.id).sort()).toEqual(["ads", "cms", "issues", "knowledge", "marketing", "seo", "social"]);
+    expect(moduleDefinition("marketing")?.group).toBe("marketing-communication");
+    expect(moduleDefinition("marketing")?.navigation.area).toBe("marketing");
+  });
+  it("rejects malformed business area definitions", () => {
+    const source = moduleDefinition("hr")!;
+    expect(() => validateModuleCatalog([{ ...source, legacyModule: undefined, navigation: { ...source.navigation, order: -1 } }])).toThrow("NAVIGATION_INVALID");
+  });
+});
