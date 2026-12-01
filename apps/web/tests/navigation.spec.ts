@@ -141,7 +141,9 @@ const LEGACY: Array<[old: string, now: string, where: "project" | "center"]> = [
 test("pickers, project home and every page have their own URL", async ({
   page,
 }) => {
-  test.setTimeout(120_000);
+  // This case starts the shell from scratch at every available URL. The
+  // per-assertion timeout still catches an individual page that fails to load.
+  test.setTimeout(60_000 + 5_000 * PAGES.length);
   await page.setViewportSize({ width: 1440, height: 960 });
   const user = await signIn(page);
   const me = await (await page.request.get("/api/me")).json();
