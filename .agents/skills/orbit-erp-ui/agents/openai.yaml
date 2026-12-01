@@ -1,0 +1,4 @@
+interface:
+  display_name: "Orbit ERP UI"
+  short_description: "Design Orbit inventory and ERP record workspaces"
+  default_prompt: "Use $orbit-erp-ui to plan an Inventory article workspace against the current Orbit contracts."

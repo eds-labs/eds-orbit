@@ -1,6 +1,6 @@
 ---
 name: orbit-ui-ux
-description: Build, refine, or review UI and UX in the EDS Orbit web app, including module views, sidebar and mobile navigation, and administration. Use for inconsistent spacing, alignment, iconography, list and table layout, and mobile rendering.
+description: Build, refine, or review UI and UX in the EDS Orbit web app, including module views, sidebar and mobile navigation, and administration. Use for inconsistent spacing, alignment, iconography, list and table layout, personal table views, record editing, and mobile rendering.
 ---
 
 # Orbit UI/UX
@@ -21,6 +21,8 @@ Use this skill for Orbit web UI implementation, responsive fixes and visual revi
 
 Start with the [Orbit design system](../../../docs/DESIGN_SYSTEM.md). Use its Arctic Blue / Liquid Glass palette, typography and appearance modes. For changes to the shell, home, module navigation or settings, also read the [navigation and layout spec](../../../docs/superpowers/specs/2026-10-18-orbit-ui-restructure-design.md) alongside the current design system and implementation.
 
+For Inventory article and stock workspaces, and when applying the pattern to ERP records, also use [`orbit-erp-ui`](../orbit-erp-ui/SKILL.md).
+
 ## Vorgehen
 
 ### Reuse Orbit patterns
@@ -36,10 +38,20 @@ Start with the [Orbit design system](../../../docs/DESIGN_SYSTEM.md). Use its Ar
 - Use the dashboard as the layout reference. Let page sections, forms, lists and tables fill the available content area and start headings, content and empty states at their shared left inset. This applies to every module, the settings center and standalone pages. Use the responsive page gutters in the shared shell. Keep the settings section rail and other functional columns within that layout.
 - Keep width limits within the components that need them for readable prose, compact controls or overlays. Let tables that need wider columns scroll within their own region.
 
+### Compose business record workspaces
+
+Follow the [approved workspace pattern](../../../docs/DESIGN_SYSTEM.md#business-record-workspaces). On wide screens, place context navigation immediately after the global sidebar, then the workspace. In list mode, the context navigation shows categories, groups or saved views. Use a tree when the domain has a meaningful hierarchy and a simple list for flat groups. Place the list or table above a height-adjustable tabbed quick-detail and edit pane. In full-record mode, put record-section navigation in the same slot and the record header and complete editor to its right.
+
+- Give business tables controls to show or hide columns, reorder and resize them, sort ascending or descending, and reset to sensible defaults. Persist view preferences through a contract scoped to the signed-in user, stable list ID, and applicable organization and project. Follow the design system's storage rules. Use stable column IDs independent of translations. Reconcile saved preferences against the current allowed columns and supported sorts, discard unknown or forbidden entries, and keep the server's permissions authoritative.
+- Apply filters and sorting to the entire authorized result set. A paginated list needs a server query contract that applies both before pagination and keeps ordering deterministic across pages. Preserve semantic headers and set `aria-sort` on the active sort header. Provide labeled controls for reordering, resizing and resetting with a keyboard. Give the pane divider a labeled keyboard resize interaction with visible focus.
+- Track the active record by its stable scoped ID independently of row position and bulk selection. On return from the full editor, restore the category or active view, filters, sort, columns, page, scroll position and selected row where it remains visible and authorized. If the record moved or access changed, announce the change and focus the list heading or another logical control.
+- Share field components, validation and API adapters across quick and full edit. Keep one coherent draft for the record across both modes. Keep the draft in memory during tab and section changes. Persist changes only on explicit save. Submit only intended changes and preserve untouched or hidden fields according to the write contract. Protect dirty drafts when navigation would discard them, including a change of active record. Preserve inputs on save failure and keep background updates from overwriting dirty fields. Surface errors in a visible summary that identifies and opens the affected tab or section and focuses the field. Keep business data and drafts out of browser storage and view preferences.
+
 ### Compose for narrow screens
 
 - Follow the shell's 760 px mobile breakpoint. Stack filters, controls and inspectors when their content needs room. Let action labels wrap and keep the primary action visible and reachable. Use the existing 44 px mobile targets and 16 px mobile form text.
 - For record tables used to browse and open items, stack cells at 760 px and below. Give the title and long metadata their own full-width lines, keep status and date legible, and preserve table associations and keyboard actions. Use [the stacked rows pattern](../../../apps/web/src/platform/ui/collection.tsx) where it fits. When the title already opens the record, it can be the only opener on phones.
+- For record workspaces, use a labeled context chooser above the list and a labeled section chooser above the full editor at 760 px and below. Stack the list and quick details or give quick details a focused single-column view when space is limited. Keep the record identity and primary controls reachable. Move focus to the record heading on explicit open, keep focus on the activating control during ordinary list selection, and restore row or fallback focus on return. Keep tabs keyboard operable with Arrow, Home and End and scroll the tab strip within its container. Use the shell's drawer only for global navigation.
 - For calendars, prefer a dated agenda or list by default on phones when available. Preserve explicit Month and Week links. Let grids that compare dates scroll in a labelled, focusable region with a usable minimum day width. Keep grid previews short and show full titles in the list or details.
 - Check that grid and flex children can shrink. Let translated labels and ordinary text wrap at word boundaries and use emergency wrapping for long unbroken values. Keep status words readable and horizontal scrolling inside surfaces that need width.
 - Check the whole screen in the real shell. Verify that the bottom navigation and assistant button leave room for the final row or action, the drawer and sheets handle focus, and controls remain reachable when the viewport shrinks or the keyboard is open. Follow the existing safe-area and mobile navigation spacing.

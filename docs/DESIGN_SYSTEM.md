@@ -68,6 +68,16 @@ The Integrations area of the settings center (phase 3, `platform/settings-center
 
 At 760 px and below, navigation moves to a focus-managed drawer with the same grouped rail and a five-item bottom bar (four entries chosen by priority from the enabled ones, plus More). Forms and inspectors stack; primary actions remain visible. Tab rows scroll without stretching the page. Schedule editing uses an accessible form rather than requiring drag and drop. The project timezone is displayed; datetime fields explicitly use browser-local time and submit UTC instants.
 
+### Business record workspaces
+
+The approved pattern places global navigation first, context navigation immediately beside it, and the workspace to the right. In list mode, the context column holds categories, groups or saved views and uses a tree where the domain has a hierarchy. The workspace holds the list or table above a height-adjustable quick-detail pane with a visible record identity and tabs. In full-record mode, the same context column holds record sections and the workspace holds the record header and complete editor. These are design requirements for applicable workspaces. Check the owning module's current contracts and implementation before exposing a control.
+
+Business tables let members show and hide columns, reorder and resize them, sort in either direction and restore defaults. Save personal layouts by stable list and column IDs within the signed-in member's organization and project scope. Apply filtering and sorting to the full authorized result before pagination. Keep the selected record independent of row position and bulk selection, and restore the list context and focus on return. Quick and full editors share one record draft, validation and an explicit save flow. Keep drafts and business data out of preference storage.
+
+At 760 px and below, the context or section chooser sits above the content and the record surfaces use a single column. Preserve the shell's 44 px touch targets, 16 px mobile form text and bottom navigation clearance. Keep tab scrolling within the tab strip and wide table scrolling within a labeled, keyboard-accessible region when the columns require side-by-side comparison. The table controls, tabs and pane resize interaction are keyboard operable. Keep focus visible and restore it to the originating row or a logical fallback when leaving the full record.
+
+Use [`orbit-ui-ux`](../.agents/skills/orbit-ui-ux/SKILL.md#compose-business-record-workspaces) for implementation and verification details and [`orbit-erp-ui`](../.agents/skills/orbit-erp-ui/SKILL.md) for the Inventory article workspace and ERP domain rules.
+
 ## Components and behavior
 
 The code-owned UI primitives use shadcn-compatible composition (CVA Button variants, Radix Slot `asChild`, FieldGroup/Field, Input/Textarea, Alert, Badge, Skeleton, Empty) and Lucide outline icons. Native dialogs provide focus trapping, Escape behavior and an accessible title. Theme choices are centralized in `apps/web/src/app/globals.css`.

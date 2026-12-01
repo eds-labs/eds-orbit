@@ -1,0 +1,40 @@
+---
+name: orbit-erp-ui
+description: Plan, implement, or review EDS Orbit Inventory article workspaces, category navigation, article editing, and stock booking. Use when adapting the ERP record workspace to CRM, Sales, or Logistics.
+---
+
+# Orbit ERP UI
+
+## Name
+
+`orbit-erp-ui`
+
+## Zweck
+
+Apply Orbit's business record workspace to articles, categories, stock and related ERP records.
+
+## Auslöser
+
+Use for Inventory article and stock workspaces or when transferring the ERP pattern to CRM, Sales or Logistics.
+
+## Voraussetzungen
+
+Apply [`orbit-ui-ux`](../orbit-ui-ux/SKILL.md) first for shared layout, personal table views, draft handling and accessibility. Review the [source map](references/source-map.md) and recheck relevant routes, models, query and write contracts, and permissions on your branch.
+
+## Vorgehen
+
+- Read [Article workspace](references/article-workspace.md) for the approved Inventory list, quick details and full editor.
+- Read [Data contracts](references/data-contracts.md) for identity, categories, identifiers, quantities, bookings and module boundaries.
+- Identify the supporting contract and authorized role for each field, filter and action. Offer functional sections when those contracts exist. When adapting the pattern, use the owning module's record identity, meaningful navigation and lifecycle operations.
+
+## Erwarteter Output
+
+Describe the workspace and the contracts it depends on. Distinguish the approved target, current implementation and behavior actually verified.
+
+## Sicherheitsregeln
+
+Respect server permissions, independent module activation and licensing, and declared optional integrations. Keep master-data saves and stock movements separate.
+
+## Abschlusskriterien
+
+For product changes, verify list-to-editor return state, keyboard and phone interactions, and independent category and location filters where applicable. Cover role and module access, hidden-field preservation, failed saves and, when booking is in scope, request replay and ambiguous outcomes.

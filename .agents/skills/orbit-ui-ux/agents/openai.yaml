@@ -1,0 +1,4 @@
+interface:
+  display_name: "Orbit UI/UX"
+  short_description: "Build and review consistent Orbit web app interfaces"
+  default_prompt: "Use $orbit-ui-ux to review an Orbit record workspace for shared layout, editing, and accessibility requirements."
