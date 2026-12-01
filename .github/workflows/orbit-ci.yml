@@ -52,6 +52,11 @@ jobs:
         run: pnpm audit --audit-level high
       - if: matrix.shard == ''
         run: pnpm exec playwright install --with-deps chromium
+      - name: Business sidebar browser acceptance
+        if: matrix.shard == ''
+        run: |
+          node scripts/test-db-for-worktree.ts
+          pnpm test:e2e:sidebar
       - name: Browser acceptance
         if: matrix.shard == ''
         # Invitations need the administration feature, as in production.
@@ -72,4 +77,5 @@ jobs:
           path: |
             docs/evidence/
             .runtime/playwright-results/**/*.png
+            .runtime/business-sidebar-playwright/**/*.png
           retention-days: 14

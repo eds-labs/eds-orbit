@@ -1,0 +1,140 @@
+/** Reproducible local browser acceptance; owns and stops only its child processes. */
+import { spawn, type ChildProcess } from "node:child_process";
+import { createServer } from "node:net";
+import { createRequire } from "node:module";
+import { existsSync, mkdirSync, openSync, closeSync } from "node:fs";
+import { resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+const root = process.cwd();
+const config = resolve(process.env.ORBIT_CONFIG_FILE ?? ".runtime/local.env");
+if (!existsSync(config) || !existsSync(".runtime/test.env"))
+  throw new Error(
+    "Set ORBIT_CONFIG_FILE to a local runtime file and prepare this worktree's test database first.",
+  );
+mkdirSync(".runtime", { recursive: true });
+for (const port of [4320, 4321]) {
+  const probe = createServer();
+  await new Promise<void>((done, reject) => {
+    probe.once("error", () =>
+      reject(
+        new Error(
+          `Port ${port} is already occupied; stop the existing local fixture first.`,
+        ),
+      ),
+    );
+    probe.listen(port, "127.0.0.1", () => probe.close(() => done()));
+  });
+}
+const children: ChildProcess[] = [];
+const env = {
+  ...process.env,
+  ORBIT_API_ORIGIN: "http://127.0.0.1:4321",
+  PLAYWRIGHT_BASE_URL: "http://localhost:4320",
+  E2E_SEED: resolve(".runtime/business-sidebar-e2e-user.json"),
+  E2E_SUPPORT: "1",
+  E2E_SOCIAL: "1",
+  E2E_CMS: "1",
+  E2E_AGENTS: "1",
+};
+function start(args: string[], cwd: string, log?: string) {
+  const fd = log ? openSync(log, "w", 0o600) : undefined;
+  const child = spawn(process.execPath, args, {
+    cwd,
+    env,
+    stdio: fd === undefined ? "inherit" : ["ignore", fd, fd],
+  });
+  if (fd !== undefined) closeSync(fd);
+  children.push(child);
+  return child;
+}
+async function stop(child: ChildProcess) {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  child.kill("SIGTERM");
+  for (
+    let attempt = 0;
+    attempt < 150 && child.exitCode === null && child.signalCode === null;
+    attempt++
+  )
+    await delay(100);
+  if (child.exitCode === null && child.signalCode === null) {
+    child.kill("SIGKILL");
+    console.error(
+      "A local child required forced shutdown; inspect fixture cleanup before reuse.",
+    );
+  }
+}
+let stopping: Promise<void> | undefined;
+function cleanup() {
+  return (stopping ??= (async () => {
+    for (const child of [...children].reverse()) await stop(child);
+  })());
+}
+for (const signal of ["SIGINT", "SIGTERM"] as const)
+  process.on(signal, () => {
+    void cleanup().then(() => process.exit(130));
+  });
+async function ready(child: ChildProcess, url: string) {
+  for (let attempt = 0; attempt < 180; attempt++) {
+    if (child.exitCode !== null || child.signalCode !== null)
+      throw new Error(
+        `Local fixture exited before ${url} was ready; see .runtime/sidebar-*.log`,
+      );
+    try {
+      if ((await fetch(url, { signal: AbortSignal.timeout(1000) })).ok) return;
+    } catch {
+      /* Start-up is still in progress. */
+    }
+    await delay(500);
+  }
+  throw new Error(`Local fixture readiness timed out: ${url}`);
+}
+const require = createRequire(import.meta.url);
+const cli = require.resolve("@playwright/test/cli");
+async function run(args: string[]) {
+  const child = start([cli, "test", ...args], root);
+  const code = await new Promise<number>((done) => {
+    child.once("exit", (code) => done(code ?? 1));
+    child.once("error", () => done(1));
+  });
+  if (code !== 0) throw new Error(`Browser acceptance exited ${code}.`);
+}
+try {
+  const api = start(
+    [
+      `--env-file=${config}`,
+      "--import",
+      "tsx",
+      "scripts/business-sidebar-browser.ts",
+    ],
+    root,
+    ".runtime/sidebar-api.log",
+  );
+  await ready(api, "http://127.0.0.1:4321/api/setup");
+  const web = start(
+    [
+      resolve("apps/web/node_modules/next/dist/bin/next"),
+      "dev",
+      "--port",
+      "4320",
+    ],
+    resolve("apps/web"),
+    ".runtime/sidebar-web.log",
+  );
+  await ready(web, "http://localhost:4320");
+  await run(["-c", "scripts/business-sidebar-browser.config.ts"]);
+  await run([
+    "apps/web/tests/navigation.spec.ts",
+    "apps/web/tests/settings-center-on.spec.ts",
+    "--grep",
+    "pickers|legacy paths|home prompt|business areas|mobile bar|support group|the user menu|a local module",
+  ]);
+} catch (error) {
+  console.error(
+    error instanceof Error
+      ? error.message
+      : "Sidebar browser acceptance failed.",
+  );
+  process.exitCode = 1;
+} finally {
+  await cleanup();
+}

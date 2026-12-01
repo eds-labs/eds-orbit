@@ -19,8 +19,8 @@ const agentPage = (name: string, path: string): [string, string, string] => [
   path,
 ];
 const BAR = SUPPORT
-  ? ["Home", "Orbit Chat", "Tickets", "Approvals"]
-  : ["Home", "Orbit Chat", "Approvals", "Content"];
+  ? ["Overview", "Orbit Chat", "Tickets", "Approvals"]
+  : ["Overview", "Orbit Chat", "Approvals", "Content"];
 
 // A navigation entry's text or accessible name, with or without its
 // attention badge ("Tickets 2 to do"; UI restructure §4.4): the counts depend
@@ -32,7 +32,7 @@ function badged(name: string): RegExp {
 
 function account() {
   return JSON.parse(
-    readFileSync(resolve(".runtime/e2e-user.json"), "utf8"),
+    readFileSync(resolve(process.env.E2E_SEED ?? ".runtime/e2e-user.json"), "utf8"),
   ) as { email: string; password: string; projectId: string };
 }
 
@@ -95,7 +95,7 @@ const SUPPORT_PAGES: Array<[group: string, name: string, path: string]> = [
   ["support", "Statistics", "/support/stats"],
 ];
 const PAGES: Array<[group: string, name: string, path: string]> = [
-  ["top", "Home", ""],
+  ["top", "Overview", ""],
   ["top", "Orbit Chat", "/assistant"],
   ["marketing", "Overview", "/marketing"],
   ...(AGENTS ? [agentPage("Plans", "/marketing/plans")] : []),
@@ -119,20 +119,6 @@ const PAGES: Array<[group: string, name: string, path: string]> = [
   ["project", "App approvals", "/decisions"],
   ["project", "Operations", "/operations"],
 ];
-
-// The project group ends with the one settings entry, which opens the
-// settings center (P5-D1); the center is no page of the shell, so the walk
-// below leaves it out.
-const CENTER_ENTRY = "Administration & settings";
-// The sidebar's links in order: PAGES, with each module group ending in its
-// settings link (spec §3.4; its name carries the group: "Marketing Settings"),
-// then the settings entry. Knowledge has no settings section.
-const SETTINGS_LINK: Record<string, string> = {
-  marketing: "Marketing Settings",
-  cms: "Content Settings",
-  support: "Support Settings",
-};
-
 
 // The 13 paths from before WP1.7 and the page each one opens now: below the
 // project, or (the two settings paths) in its settings center.
@@ -206,69 +192,35 @@ test("pickers, project home and every page have their own URL", async ({
     page.getByRole("heading", { level: 2, name: "System status" }),
   ).toBeVisible();
 
-  // Every page from the sidebar, in order; the URL is shareable.
-  const nav = page.getByRole("navigation", { name: "Workspace" });
-  // Other independently activated modules may share this fixture project.
-  // Pin each baseline group's complete contents; catalog category order is tested
-  // separately and does not change the page URLs or labels within a module.
-  for (const group of new Set(PAGES.map(([owner]) => owner).filter(owner => owner !== "top"))) {
-    const expected: Array<string | RegExp> = PAGES.filter(([owner]) => owner === group).map(([,name]) => badged(name));
-    if (SETTINGS_LINK[group]) expected.push(SETTINGS_LINK[group]!);
-    if (group === "project") expected.push(CENTER_ENTRY);
-    await expect(nav.locator(`#nav-group-${group}`).getByRole("link")).toHaveText(expected);
-  }
-  const entry = (group: string, name: string) =>
-    (group === "top" ? nav : nav.locator(`#nav-group-${group}`)).getByRole(
-      "link",
-      { name: badged(name) },
-    );
-  await expect(entry("project", CENTER_ENTRY)).toHaveAttribute(
-    "href",
-    `/manage/p/${user.projectId}`,
-  );
-  for (const [group, name, path] of PAGES) {
-    await entry(group, name).click();
-    await expect(page).toHaveURL(new RegExp(`${base}${path}$`));
-    await expect(entry(group, name)).toHaveAttribute("aria-current", "page");
-    await expect(page.getByText("Page not found")).toHaveCount(0);
-  }
-  // The tab title carries the group, so the two "Overview" pages differ.
-  for (const [group, path] of [
-    ["Marketing", "/marketing"],
-    ["Knowledge", "/knowledge"],
-  ])
-    await test.step(`${group} overview title`, async () => {
-      await page.goto(`${base}${path}`);
-      await expect(page).toHaveTitle(
-        new RegExp(`^${group} / Overview · ${project.name} · EDS Orbit$`),
-      );
-    });
-  // The module groups and the project group, each with its entries.
-  for (const group of ["Marketing", "Knowledge", "Project"])
-    await expect(
-      nav.getByRole("button", { name: badged(group) }),
-    ).toHaveAttribute("aria-expanded", "true");
-  // Deep links survive a reload: one platform page and one module page.
-  // Not every page: the whole suite shares one client address and the API's
-  // read limit (600 per minute).
-  for (const [group, name, path] of [
-    ["project", "Operations", "/operations"],
-    ["marketing", "Editorial plan", "/marketing/calendar"],
-  ]) {
+  // Every existing URL remains reachable. Global business entries stay marked
+  // current; module-specific destinations now live in local navigation.
+  const nav = page.getByRole("navigation", { name: "Workspace", exact: true });
+  for (const [group, , path] of PAGES) {
     await page.goto(`${base}${path}`);
-    await expect(entry(group, name)).toHaveAttribute("aria-current", "page");
+    await expect(page).toHaveURL(new RegExp(`${base}${path}$`));
+    await expect(page.getByText("Page not found", { exact: true })).toHaveCount(
+      0,
+    );
+    await expect(nav.locator('a[aria-current="page"]')).toHaveCount(1);
+    if (["marketing", "knowledge", "cms", "social"].includes(group)) {
+      await expect(
+        page.getByRole("navigation", { name: /^Module navigation:/ }),
+      ).toBeVisible();
+    }
   }
-
-  // The module root is the module's overview, not a redirect to a page.
+  for (const path of ["/operations", "/marketing/calendar"]) {
+    await page.goto(`${base}${path}`);
+    await page.reload();
+    await expect(nav.locator('a[aria-current="page"]')).toHaveCount(1);
+    await expect(page.locator(".breadcrumb")).toContainText(project.name);
+  }
   await page.goto(`${base}/marketing`);
-  await expect(page).toHaveURL(new RegExp(`${base}/marketing$`));
   await expect(
-    page.getByRole("heading", { level: 1, name: "Marketing" }),
+    page.getByRole("heading", { level: 1, name: "Marketing", exact: true }),
   ).toBeVisible();
-  await expect(entry("marketing", "Overview")).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
+  await expect(
+    nav.getByRole("link", { name: "Marketing management", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
 });
 
 test("legacy paths redirect, unknown paths say so", async ({ page }) => {
@@ -330,8 +282,9 @@ test("home prompt opens the chat without sending, 390px, keyboard and German", a
   await expect(
     page.getByRole("link", { name: "Skip to content" }),
   ).toBeFocused();
+  await page.goto(`${base}/marketing`);
   await page
-    .getByRole("navigation", { name: "Workspace" })
+    .getByRole("navigation", { name: /^Module navigation:/ })
     .getByRole("link", { name: "Approvals", exact: true })
     .focus();
   await page.keyboard.press("Enter");
@@ -355,12 +308,13 @@ test("home prompt opens the chat without sending, 390px, keyboard and German", a
 
   // German labels in the shell.
   await page.getByRole("button", { name: "DE", exact: true }).click();
-  await expect(mobile.getByRole("link")).toHaveText(
+  const germanMobile = page.getByRole("navigation", { name: "Mobiler Arbeitsbereich" });
+  await expect(germanMobile.getByRole("link")).toHaveText(
     SUPPORT
-      ? ["Start", "Orbit Chat", "Tickets", "Freigaben"].map(badged)
-      : ["Start", "Orbit Chat", "Freigaben", "Inhalte"].map(badged),
+      ? ["Übersicht", "Orbit Chat", "Tickets", "Freigaben"].map(badged)
+      : ["Übersicht", "Orbit Chat", "Freigaben", "Inhalte"].map(badged),
   );
-  await expect(mobile.getByRole("button", { name: "Mehr" })).toBeVisible();
+  await expect(germanMobile.getByRole("button", { name: "Mehr" })).toBeVisible();
   await page.goto(`${base}/nope`);
   await expect(
     page.getByRole("heading", { name: "Seite nicht gefunden" }),
@@ -368,87 +322,42 @@ test("home prompt opens the chat without sending, 390px, keyboard and German", a
   await page.getByRole("button", { name: "EN", exact: true }).click();
 });
 
-const COLLAPSED_KEY = "orbit.nav.collapsed";
-
-test("sidebar groups collapse and stay collapsed after reload", async ({
+test("business areas default closed on home and retain multiple open preferences", async ({
   page,
 }) => {
-  test.setTimeout(120_000);
+  const { projectId } = await signIn(page);
   await page.setViewportSize({ width: 1440, height: 960 });
-  const user = await signIn(page);
-  const base = `/p/${user.projectId}`;
-  await openHome(page, base);
-  const nav = page.getByRole("navigation", { name: "Workspace" });
-  const marketing = nav.getByRole("button", { name: /^Marketing/ });
-  const knowledge = nav.getByRole("button", { name: /^Knowledge/ });
-  const missions = nav.getByRole("link", { name: "Missions", exact: true });
-
-  // All groups are open by default.
-  await expect(marketing).toHaveAttribute("aria-expanded", "true");
-  await expect(knowledge).toHaveAttribute("aria-expanded", "true");
-  await expect(missions).toBeVisible();
-
-  // Collapsing hides the entries of that group only.
-  await marketing.click();
+  await openHome(page, `/p/${projectId}`);
+  const nav = page.getByRole("navigation", { name: "Workspace", exact: true });
+  const marketing = nav.getByRole("button", { name: "Marketing", exact: true });
+  const knowledge = nav.getByRole("button", {
+    name: "Knowledge & documents",
+    exact: true,
+  });
   await expect(marketing).toHaveAttribute("aria-expanded", "false");
-  await expect(missions).toBeHidden();
+  await marketing.click();
+  await knowledge.click();
   await expect(
-    nav.getByRole("link", { name: "Sources", exact: true }),
+    nav.getByRole("link", { name: "Marketing management", exact: true }),
   ).toBeVisible();
-
-  // The state is remembered in this browser: still collapsed on Home after a
-  // reload (wait for the shell before looking for the missing link).
+  await expect(
+    nav.getByRole("link", { name: "Project knowledge", exact: true }),
+  ).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel("Message for Orbit Chat")).toBeVisible();
-  await expect(marketing).toHaveAttribute("aria-expanded", "false");
-  await expect(missions).toBeHidden();
+  await expect(marketing).toHaveAttribute("aria-expanded", "true");
   await expect(knowledge).toHaveAttribute("aria-expanded", "true");
-
-  // The header opens the group again.
   await marketing.click();
-  await expect(marketing).toHaveAttribute("aria-expanded", "true");
-  await expect(missions).toBeVisible();
-});
-
-test("navigating to a page opens its collapsed group", async ({ page }) => {
-  test.setTimeout(120_000);
-  await page.setViewportSize({ width: 1440, height: 960 });
-  const user = await signIn(page);
-  const base = `/p/${user.projectId}`;
-  await openHome(page, base);
-  const nav = page.getByRole("navigation", { name: "Workspace" });
-  const marketing = nav.getByRole("button", { name: /^Marketing/ });
-  const missions = nav.getByRole("link", { name: "Missions", exact: true });
-
-  // Marketing is collapsed in storage, then a deep link opens one of its pages.
-  await page.evaluate(
-    (key) => localStorage.setItem(key, JSON.stringify(["marketing"])),
-    COLLAPSED_KEY,
-  );
-  await page.goto(`${base}/marketing/missions`);
-  await expect(marketing).toHaveAttribute("aria-expanded", "true");
-  await expect(missions).toBeVisible();
-  await expect(missions).toHaveAttribute("aria-current", "page");
-
-  // The page opened the group for good: the storage no longer lists it.
-  expect(
-    await page.evaluate((key) => localStorage.getItem(key), COLLAPSED_KEY),
-  ).toBe("[]");
-
-  // The open page's group is not locked: its header still collapses it.
-  await marketing.click();
-  await expect(marketing).toHaveAttribute("aria-expanded", "false");
-  await expect(missions).toBeHidden();
-  expect(
-    await page.evaluate((key) => localStorage.getItem(key), COLLAPSED_KEY),
-  ).toBe(JSON.stringify(["marketing"]));
-
-  // Navigating to another page of that group opens it again.
-  await page.goto(`${base}/marketing/calendar`);
+  await page.goto(`/p/${projectId}/marketing/missions`);
   await expect(marketing).toHaveAttribute("aria-expanded", "true");
   await expect(
-    nav.getByRole("link", { name: "Editorial plan", exact: true }),
+    page
+      .getByRole("navigation", { name: /^Module navigation:/ })
+      .getByRole("link", { name: "Missions", exact: true }),
   ).toHaveAttribute("aria-current", "page");
+  await marketing.click();
+  await expect(marketing).toHaveAttribute("aria-expanded", "false");
+  await page.goto(`/p/${projectId}/marketing/calendar`);
+  await expect(marketing).toHaveAttribute("aria-expanded", "true");
 });
 
 test("mobile bar shows Home, Chat and two module entries plus More", async ({
@@ -475,7 +384,7 @@ test("mobile bar shows Home, Chat and two module entries plus More", async ({
   const drawer = page.getByRole("dialog", { name: "Workspace navigation" });
   await expect(drawer).toBeInViewport();
   // The drawer scrolls; each group header is reachable in it.
-  for (const group of ["Marketing", "Knowledge", "Project"]) {
+  for (const group of ["Marketing", "Knowledge & documents", "System"]) {
     const header = drawer.getByRole("button", {
       name: badged(group),
     });
@@ -498,22 +407,23 @@ test("support group lists Overview, Tickets, Contacts and Statistics", async ({
   const base = `/p/${user.projectId}`;
   await openHome(page, base);
   const nav = page.getByRole("navigation", { name: "Workspace" });
-  const group = nav.locator("#nav-group-support");
-  // The group ends with its settings link (spec §3.4).
-  await expect(group.getByRole("link")).toHaveText([
-    ...["Overview", "Tickets", "Contacts", "Statistics"].map(badged),
-    "Support Settings",
-  ]);
-  await expect(
-    group.getByRole("link", { name: "Support Settings", exact: true }),
-  ).toHaveAttribute(
-    "href",
-    `/manage/p/${user.projectId}/modules/support/settings`,
-  );
+  await nav
+    .getByRole("button", { name: "Support & service", exact: true })
+    .click();
+  const group = nav.locator("#workspace-nav-group-support-service");
+  for (const [label, path] of [
+    ["Overview", "/support"],
+    ["Tickets", "/support/tickets"],
+    ["Support contacts", "/support/contacts"],
+    ["Statistics", "/support/stats"],
+  ])
+    await expect(
+      group.getByRole("link", { name: badged(label!) }),
+    ).toHaveAttribute("href", `${base}${path}`);
   for (const [name, path] of [
     ["Overview", "/support"],
     ["Tickets", "/support/tickets"],
-    ["Contacts", "/support/contacts"],
+    ["Support contacts", "/support/contacts"],
     ["Statistics", "/support/stats"],
   ]) {
     await group.getByRole("link", { name: badged(name!) }).click();
@@ -528,7 +438,7 @@ test("support group lists Overview, Tickets, Contacts and Statistics", async ({
   await openHome(page, base);
   const mobile = page.getByRole("navigation", { name: "Mobile workspace" });
   await expect(mobile.getByRole("link")).toHaveText(
-    ["Home", "Orbit Chat", "Tickets", "Approvals"].map(badged),
+    ["Overview", "Orbit Chat", "Tickets", "Approvals"].map(badged),
   );
   await expect(
     mobile.getByRole("link", { name: badged("Tickets") }),

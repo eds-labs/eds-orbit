@@ -132,19 +132,14 @@ const open = (page: Page, projectId: string, view: keyof typeof VIEW) =>
 // the project overview.
 const openSettings = (page: Page, projectId: string) =>
   page.goto(`/manage/p/${projectId}/overview`);
-// The knowledge pages are entries of the sidebar's Knowledge group (UI
-// restructure); on a phone the sidebar opens from the menu button first.
+// Knowledge views live in module-local navigation; the mobile disclosure
+// contains the same effective links as its desktop rail.
 async function knowledgePage(page: Page, name: string) {
-  const menu = page.getByRole("button", {
-    name: "Open navigation",
-    exact: true,
-  });
-  if (await menu.isVisible()) await menu.click();
-  await page
-    .getByRole("navigation", { name: "Workspace" })
-    .locator("#nav-group-knowledge")
-    .getByRole("link", { name, exact: true })
-    .click();
+  const local = page.getByRole("navigation", { name: /^Module navigation:/ });
+  const disclosure = local.locator("summary");
+  if (await disclosure.isVisible() && !(await local.locator("details").evaluate((element) => (element as HTMLDetailsElement).open)))
+    await disclosure.click();
+  await local.getByRole("link", { name, exact: true }).click();
 }
 // The settings sections (UI restructure §5.4): a list beside the content,
 // below 760px a select; either way the open section is marked current.

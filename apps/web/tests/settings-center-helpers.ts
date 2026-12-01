@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 // (system administrator and organization owner) and the sign-in that
 // respects the real authentication throttle.
 
-export const SEED = resolve(".runtime/e2e-user.json");
+export const SEED = resolve(process.env.E2E_SEED ?? ".runtime/e2e-user.json");
 
 export async function signIn(page: Page) {
   const user = JSON.parse(readFileSync(SEED, "utf8")) as {

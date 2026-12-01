@@ -458,10 +458,11 @@ test.describe("settings center as the one settings surface", () => {
     await page.goto(`/p/${p}`);
     await expect(page.getByLabel("Message for Orbit Chat")).toBeVisible();
     const nav = page.getByRole("navigation", { name: "Workspace" });
-    const entry = nav.getByRole("link", { name: "Administration & settings", exact: true });
+    await nav.getByRole("button", { name: /^System(?:\s*!?\d+.*)?$/ }).click();
+    const entry = nav.getByRole("link", { name: /^Administration(?:\s*!?\d+.*)?$/ });
     await expect(entry).toHaveCount(1);
     await expect(entry).toHaveAttribute("href", `/manage/p/${p}`);
-    for (const name of ["Settings", "Connectors", "Account", "Organization settings", "Administration"])
+    for (const name of ["Settings", "Connectors", "Account", "Organization settings"])
       await expect(nav.getByRole("link", { name, exact: true }), name).toHaveCount(0);
 
     await page.getByLabel(/^Account menu/).click();
@@ -478,15 +479,15 @@ test.describe("settings center as the one settings surface", () => {
     await expect.poll(() => here(page)).toMatch(new RegExp(`^/manage/p/${p}(/|$)`));
   });
 
-  test("a module group's Settings link opens the module's section", async ({ page }) => {
+  test("a local module Settings link opens the module's section", async ({ page }) => {
     test.skip(!moduleOn("marketing"), "Marketing is not on for the project");
     test.skip(!projectCaps().includes("project.modules"), "the member cannot open the project's modules");
     const p = projectId();
-    await page.goto(`/p/${p}`);
-    await expect(page.getByLabel("Message for Orbit Chat")).toBeVisible();
-    const link = page
-      .getByRole("navigation", { name: "Workspace" })
-      .getByRole("link", { name: "Marketing Settings", exact: true });
+    await page.goto(`/p/${p}/marketing`);
+    const local = page.getByRole("navigation", { name: /^Module navigation:/ });
+    const disclosure = local.locator("summary");
+    if (await disclosure.isVisible()) await disclosure.click();
+    const link = local.getByRole("link", { name: "Marketing settings", exact: true });
     await expect(link).toHaveAttribute("href", `/manage/p/${p}/modules/marketing/policy`);
     await link.click();
     await expect.poll(() => here(page)).toBe(`/manage/p/${p}/modules/marketing/policy`);

@@ -28,6 +28,7 @@
     "test:unit": "vitest run --exclude '**/*.integration.test.ts'",
     "test:integration": "vitest run integration",
     "test:e2e": "playwright test",
+    "test:e2e:sidebar": "tsx scripts/business-sidebar-acceptance.ts",
     "test:webmail": "bash infra/webmail/test/run.sh",
     "test:migration-profile": "tsx scripts/test-marketing-profile-migration.ts",
     "build": "pnpm db:generate && tsc --noEmit && pnpm --dir apps/web build",
