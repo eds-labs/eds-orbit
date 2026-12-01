@@ -1,6 +1,11 @@
 import { useSyncExternalStore } from "react";
-import { ApiError } from "@/lib/api";
-import type { ArticleDetail, ArticlePatch } from "./api";
+import { api, ApiError } from "@/lib/api";
+import {
+  articlePath,
+  patchArticle,
+  type ArticleDetail,
+  type ArticlePatch,
+} from "./api";
 
 export const articleEanInputPattern = "[0-9]{8}|[0-9]{12,14}";
 const articleEan = new RegExp(`^(?:${articleEanInputPattern})$`);
@@ -252,3 +257,18 @@ export function useArticleDraft(
 }
 
 export type ArticleDraft = ReturnType<typeof useArticleDraft>;
+
+/** Both Inventory surfaces resolve and save the draft through the same HTTP contract. */
+export function useInventoryArticleDraft(
+  detail: ArticleDetail | null,
+  options: Pick<DraftAdapter, "scopeKey" | "articleId" | "onSaved"> & {
+    base: string;
+  },
+) {
+  const { base, ...adapter } = options;
+  return useArticleDraft(detail, {
+    ...adapter,
+    save: (id, patch) => patchArticle(base, id, patch),
+    load: (id) => api<ArticleDetail>(articlePath(base, id)),
+  });
+}

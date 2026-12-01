@@ -337,6 +337,7 @@ export function ConfigurableTable<Row, Id extends string>({
                           <button
                             type="button"
                             className="row-button"
+                            data-record-row-id={id}
                             aria-label={rowLabel?.(row)}
                             aria-current={active || undefined}
                             onClick={(event) => {

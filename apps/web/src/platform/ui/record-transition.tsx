@@ -20,12 +20,15 @@ export function useRecordTransition({
   save,
   discard,
   locale,
+  preserveDraftOnPath,
 }: {
   dirty: boolean;
   saving: boolean;
   save: () => Promise<boolean>;
   discard: () => void;
   locale: Locale;
+  /** A sibling editor that reads the same in-memory draft. */
+  preserveDraftOnPath?: string;
 }) {
   const [next, setNext] = useState<(() => void) | null>(null);
   const lock = useRef(false);
@@ -77,6 +80,7 @@ export function useRecordTransition({
       const destination = new URL(link.href, location.href);
       if (
         destination.origin !== location.origin ||
+        (preserveDraftOnPath && destination.pathname === preserveDraftOnPath) ||
         (destination.pathname === location.pathname &&
           destination.search === location.search)
       )
@@ -96,7 +100,7 @@ export function useRecordTransition({
       document.removeEventListener("click", routeClick, true);
       window.removeEventListener("beforeunload", beforeUnload);
     };
-  }, [dirty, saving]);
+  }, [dirty, saving, preserveDraftOnPath]);
 
   async function saveAndContinue() {
     if (!next || saving || lock.current) return;

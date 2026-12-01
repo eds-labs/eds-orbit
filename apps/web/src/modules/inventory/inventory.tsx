@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { Plus } from "lucide-react";
+import Link from "next/link";
+import { ArrowUpRight, Plus } from "lucide-react";
 import { useWorkspace } from "@/components/workspace-context";
 import {
   Alert,
@@ -10,7 +11,6 @@ import {
   Input,
   Loading,
 } from "@/components/ui/primitives";
-import { api, ApiError } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import { PageHead } from "@/platform/ui/collection";
 import {
@@ -26,7 +26,6 @@ import {
   articlePath,
   articlePreferencePath,
   inventoryPath,
-  patchArticle,
   type ArticleCategory,
   type ArticleColumn,
   type ArticleDetail,
@@ -34,7 +33,20 @@ import {
   type ArticleRow,
 } from "./api";
 import { ArticleDetails } from "./article-details";
-import { useArticleDraft } from "./article-drafts";
+import { useInventoryArticleDraft } from "./article-drafts";
+import {
+  articleHref,
+  articleVisit,
+  clearArticleVisit,
+  rememberArticleVisit,
+  readArticleList,
+  rememberArticleList,
+  type ListContext,
+} from "./article-navigation";
+import {
+  InventoryRequestError,
+  restrictedInventoryError,
+} from "./inventory-request-error";
 import {
   defaultArticleView,
   useArticleListPreference,
@@ -44,58 +56,9 @@ import { CategoryDialog, CreateArticleDialog } from "./setup-dialogs";
 import { useInventoryQuery } from "./use-inventory-query";
 import styles from "./inventory.module.css";
 
-type ListContext = {
-  q: string;
-  category: string;
-  descendants: boolean;
-  location: string;
-  page: number;
-  selectedId: string | null;
-};
-
-const initialContext: ListContext = {
-  q: "",
-  category: "all",
-  descendants: true,
-  location: "",
-  page: 1,
-  selectedId: null,
-};
-const pages = new Map<string, ListContext>();
 const pageSize = 25;
 const noCategories: ArticleCategory[] = [];
 const noLocations: string[] = [];
-
-function restricted(error: Error | null) {
-  return error instanceof ApiError && [401, 403, 404].includes(error.status);
-}
-
-function RequestError({
-  error,
-  retry,
-  locale,
-}: {
-  error: Error;
-  retry: () => void;
-  locale: Locale;
-}) {
-  return (
-    <Alert kind="error">
-      <p>
-        {restricted(error)
-          ? locale === "de"
-            ? "Der Inhalt ist für dieses Projekt oder deine Rolle nicht verfügbar."
-            : "This content is unavailable for this project or role."
-          : locale === "de"
-            ? "Die Daten konnten nicht geladen werden."
-            : "The data could not be loaded."}
-      </p>
-      <Button type="button" size="sm" variant="outline" onClick={retry}>
-        {locale === "de" ? "Erneut versuchen" : "Try again"}
-      </Button>
-    </Alert>
-  );
-}
 
 export function InventoryView() {
   const { project, identity, locale } = useWorkspace();
@@ -105,6 +68,7 @@ export function InventoryView() {
     <ArticleWorkspace
       key={scopeKey}
       scopeKey={scopeKey}
+      projectId={project.id}
       base={inventoryPath(project.id)}
       locale={locale}
       write={write}
@@ -114,19 +78,19 @@ export function InventoryView() {
 
 function ArticleWorkspace({
   base,
+  projectId,
   scopeKey,
   locale,
   write,
 }: {
   base: string;
+  projectId: string;
   scopeKey: string;
   locale: Locale;
   write: boolean;
 }) {
   const L = (de: string, en: string) => (locale === "de" ? de : en);
-  const [context, setContext] = useState(
-    () => pages.get(scopeKey) ?? initialContext,
-  );
+  const [context, setContext] = useState(() => readArticleList(scopeKey));
   const [search, setSearch] = useState(context.q);
   const [notice, setNotice] = useState<
     "missing" | "created" | "category" | null
@@ -141,6 +105,8 @@ function ArticleWorkspace({
   const locationId = useId();
   const listHeadingId = useId();
   const listHeading = useRef<HTMLHeadingElement>(null);
+  const listSection = useRef<HTMLElement>(null);
+  const returning = useRef(articleVisit(scopeKey));
   const quickDetails = useRef<HTMLDivElement>(null);
   const preference = useArticleListPreference(
     scopeKey,
@@ -162,7 +128,7 @@ function ArticleWorkspace({
         });
   const list = useInventoryQuery<ArticleList>(listPath);
   const detail = useInventoryQuery<ArticleDetail>(
-    selectedId && !restricted(list.error)
+    selectedId && !restrictedInventoryError(list.error)
       ? articlePath(base, selectedId)
       : null,
   );
@@ -179,29 +145,26 @@ function ArticleWorkspace({
     list.refresh();
     if (!confirmed || confirmed.id === selectedId) detail.refresh(confirmed);
   }
-  const draft = useArticleDraft(article, {
+  const draft = useInventoryArticleDraft(article, {
     scopeKey,
     articleId: selectedId,
-    save: (id, patch) => patchArticle(base, id, patch),
-    load: (id) => api<ArticleDetail>(articlePath(base, id)),
+    base,
     onSaved: onChanged,
   });
+  const selectedArticleHref = article
+    ? articleHref(projectId, article.id)
+    : undefined;
   const transition = useRecordTransition({
     dirty: draft.dirty,
     saving: draft.saving,
     save: draft.save,
     discard: draft.discard,
+    preserveDraftOnPath: selectedArticleHref,
     locale,
   });
 
   useEffect(() => {
-    // Retain navigation metadata in this tab only, keyed by identity and project.
-    pages.delete(scopeKey);
-    pages.set(scopeKey, context);
-    if (pages.size > 30) {
-      const oldest = pages.keys().next().value;
-      if (oldest) pages.delete(oldest);
-    }
+    rememberArticleList(scopeKey, context);
   }, [scopeKey, context]);
 
   useEffect(() => {
@@ -225,6 +188,33 @@ function ArticleWorkspace({
     setNotice("missing");
     listHeading.current?.focus({ preventScroll: true });
   }, [list.fresh, context.page, selectedId, draft.dirty, draft.saving]);
+
+  useEffect(() => {
+    const visit = returning.current;
+    const result = list.fresh;
+    if (!visit || (!result && !list.error)) return;
+    if (
+      result &&
+      context.page > Math.max(1, Math.ceil(result.total / result.pageSize))
+    )
+      return;
+    const frame = requestAnimationFrame(() => {
+      returning.current = undefined;
+      clearArticleVisit(scopeKey);
+      if (visit.scroll) window.scrollTo(visit.scroll.left, visit.scroll.top);
+      const opener = listSection.current?.querySelector<HTMLButtonElement>(
+        `button[data-record-row-id="${CSS.escape(visit.articleId)}"]`,
+      );
+      if (!opener) {
+        setNotice("missing");
+        listHeading.current?.focus();
+        return;
+      }
+      opener.focus({ preventScroll: true });
+      opener.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [context.page, list.error, list.fresh, scopeKey]);
 
   useEffect(() => {
     // Search as the user types while the detail pane is clean. A dirty draft
@@ -338,7 +328,7 @@ function ArticleWorkspace({
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const pageFrom = total ? (context.page - 1) * pageSize + 1 : 0;
   const pageTo = Math.min(total, context.page * pageSize);
-  const unavailable = restricted(list.error);
+  const unavailable = restrictedInventoryError(list.error);
   const categoryNavigation = (
     <CategoryNavigation
       categories={categories}
@@ -380,7 +370,11 @@ function ArticleWorkspace({
             </Button>
           )}
         </PageHead>
-        <section className={styles.results} aria-labelledby={listHeadingId}>
+        <section
+          ref={listSection}
+          className={styles.results}
+          aria-labelledby={listHeadingId}
+        >
           <h2
             id={listHeadingId}
             tabIndex={-1}
@@ -490,7 +484,7 @@ function ArticleWorkspace({
             </span>
           )}
           {list.error && (
-            <RequestError
+            <InventoryRequestError
               error={list.error}
               retry={list.refresh}
               locale={locale}
@@ -575,7 +569,7 @@ function ArticleWorkspace({
           />
         )}
         {detail.error && (
-          <RequestError
+          <InventoryRequestError
             error={detail.error}
             retry={detail.refresh}
             locale={locale}
@@ -599,10 +593,32 @@ function ArticleWorkspace({
             locations={locations}
             location={context.location}
             base={base}
-            write={write && !unavailable && !restricted(detail.error)}
+            write={
+              write && !unavailable && !restrictedInventoryError(detail.error)
+            }
             locale={locale}
             scopeKey={scopeKey}
             onChanged={onChanged}
+            navigation={
+              article && selectedArticleHref
+                ? {
+                    kind: "quick",
+                    action: (
+                      <Button asChild size="sm" variant="outline">
+                        <Link
+                          href={selectedArticleHref}
+                          onNavigate={() =>
+                            rememberArticleVisit(scopeKey, article.id)
+                          }
+                        >
+                          {L("Artikeldetails öffnen", "Open article details")}
+                          <ArrowUpRight aria-hidden="true" size={16} />
+                        </Link>
+                      </Button>
+                    ),
+                  }
+                : undefined
+            }
           />
         </div>
         {!selectedId && !unavailable && (

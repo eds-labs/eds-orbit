@@ -1,0 +1,160 @@
+"use client";
+
+import { useEffect } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
+import { Button, Loading } from "@/components/ui/primitives";
+import { useWorkspace } from "@/components/workspace-context";
+import { useRecordTransition } from "@/platform/ui/record-transition";
+import { useInventoryAccess } from "./access";
+import {
+  articlePath,
+  inventoryPath,
+  type ArticleDetail,
+  type ArticleList,
+} from "./api";
+import { ArticleDetails } from "./article-details";
+import { useInventoryArticleDraft } from "./article-drafts";
+import {
+  articleIdFromPath,
+  ensureArticleReturn,
+  readArticleList,
+  inventoryHref,
+} from "./article-navigation";
+import {
+  InventoryRequestError,
+  restrictedInventoryError,
+} from "./inventory-request-error";
+import { useInventoryQuery } from "./use-inventory-query";
+
+export function InventoryArticleView() {
+  const { project, identity, locale } = useWorkspace();
+  const pathname = usePathname();
+  const router = useRouter();
+  const listHref = inventoryHref(project.id);
+  const entrance = pathname.replace(/\/$/, "") === `${listHref}/articles`;
+  const articleId = articleIdFromPath(project.id, pathname);
+  const scopeKey = `${project.workspaceId}:${project.id}:${identity.user.id}`;
+  useEffect(() => {
+    // The global project switcher opens the equivalent view without the old project's article ID.
+    if (entrance) router.replace(listHref);
+  }, [entrance, listHref, router]);
+  if (entrance) return <Loading />;
+  return (
+    <ArticlePage
+      key={`${scopeKey}:${articleId}`}
+      {...{ articleId, projectId: project.id, listHref, scopeKey, locale }}
+    />
+  );
+}
+
+function ArticlePage({
+  articleId,
+  projectId,
+  listHref,
+  scopeKey,
+  locale,
+}: {
+  articleId: string | null;
+  projectId: string;
+  listHref: string;
+  scopeKey: string;
+  locale: "en" | "de";
+}) {
+  const { write } = useInventoryAccess();
+  const base = inventoryPath(projectId);
+  const detail = useInventoryQuery<ArticleDetail>(
+    articleId ? articlePath(base, articleId) : null,
+  );
+  // The list contract supplies all category and location options even at page size one.
+  const metadata = useInventoryQuery<
+    Pick<ArticleList, "locations" | "categories">
+  >(detail.data ? `${base}/articles?pageSize=1` : null);
+  const draft = useInventoryArticleDraft(detail.data, {
+    scopeKey,
+    articleId,
+    base,
+    onSaved: detail.refresh,
+  });
+  const sharesDraft =
+    articleId !== null && readArticleList(scopeKey).selectedId === articleId;
+  useEffect(() => {
+    if (sharesDraft) ensureArticleReturn(scopeKey, articleId);
+  }, [articleId, scopeKey, sharesDraft]);
+  const transition = useRecordTransition({
+    dirty: draft.dirty,
+    saving: draft.saving,
+    save: draft.save,
+    discard: draft.discard,
+    preserveDraftOnPath: sharesDraft ? listHref : undefined,
+    locale,
+  });
+  const de = locale === "de";
+  const back = (
+    <Button asChild size="sm" variant="outline">
+      <Link href={listHref}>
+        <ArrowLeft size={16} aria-hidden="true" />
+        {de ? "Zur Artikelübersicht" : "Back to article list"}
+      </Link>
+    </Button>
+  );
+  const error = detail.error ?? metadata.error;
+  const retry = detail.error ? detail.refresh : metadata.refresh;
+  const denied =
+    restrictedInventoryError(detail.error) ||
+    restrictedInventoryError(metadata.error);
+  return (
+    <>
+      {!articleId || denied ? (
+        <div className="work-stack">
+          <h1>{de ? "Artikel nicht verfügbar" : "Article unavailable"}</h1>
+          <div>{back}</div>
+        </div>
+      ) : detail.data && metadata.data ? (
+        <>
+          {error && (
+            <InventoryRequestError
+              error={error}
+              locale={locale}
+              retry={retry}
+            />
+          )}
+          <ArticleDetails
+            detail={detail.data}
+            draft={draft}
+            categories={metadata.data.categories}
+            locations={metadata.data.locations}
+            location=""
+            base={base}
+            scopeKey={scopeKey}
+            write={write && !error}
+            locale={locale}
+            onChanged={detail.refresh}
+            navigation={{ kind: "full", action: back }}
+          />
+        </>
+      ) : (
+        <div className="work-stack">
+          <div>{back}</div>
+          {error ? (
+            <InventoryRequestError
+              error={error}
+              locale={locale}
+              retry={retry}
+            />
+          ) : (
+            <Loading
+              label={
+                de
+                  ? "Artikeldetails werden geladen …"
+                  : "Loading article details…"
+              }
+            />
+          )}
+        </div>
+      )}
+      {transition.dialog}
+    </>
+  );
+}

@@ -51,4 +51,12 @@ The master-data draft holds field edits in memory per member, project and articl
 
 Stock booking keeps a separate frozen command in scope above the tab and row. It compares returned command details with the submitted operation, checks the server after an ambiguous response and retries with the same key and payload when the result is still absent. Booking recovery spans in-shell navigation within the browser tab. A forced full reload or tab close ends this in-memory recovery, even when the browser displayed an unload prompt.
 
-The shared platform workspace supplies context layout, table configuration, tabs, pane resizing and navigation decisions. Inventory owns article draft and field adapters, category management and the stock operation. These can be used by a later full article view.
+The shared platform workspace supplies context layout, table configuration, tabs, pane resizing and navigation decisions. Inventory owns article draft and field adapters, category management and the stock operation. The full article editor reuses the article form, versioned draft adapter, inventory reads and booking operation.
+
+## Full article editor
+
+Open a selected article from its quick-details header. The canonical article route is `/p/:projectId/inventory/articles/:articleId`. It belongs to the Inventory module and uses its existing article read, patch, category and stock contracts. It supports General (basic information and identifiers), Stock & logistics (stock positions and booking), and Categories. The mobile layout exposes a section selector.
+
+The quick details and full editor share the same in-session master-data draft and stock booking state. Opening the full view of the selected article and returning to its list context keep this draft intact. Navigation to other records or modules retains the normal save and discard guard. The list restores its existing filters, sort, page and selection. Focus returns to the article row or falls back to the list heading if the item is no longer in the results.
+
+This local web feature uses the existing database schema, API and authorization. Pricing, dimensions, purchasing, media and sales channels need their own data contracts before the editor can display those sections.

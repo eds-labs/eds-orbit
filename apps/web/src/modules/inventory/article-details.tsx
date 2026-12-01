@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import {
   Alert,
   Button,
@@ -13,6 +20,7 @@ import { ApiError } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import {
   RecordTabs,
+  RecordWorkspace,
   ResizableRecordPane,
 } from "@/platform/ui/record-workspace";
 import {
@@ -899,6 +907,103 @@ function CategoryForm({
   );
 }
 
+const fullSections = [
+  { id: "master", label: { de: "Allgemein", en: "General" } },
+  {
+    label: { de: "Bestand & Logistik", en: "Stock & logistics" },
+    children: [
+      {
+        id: "positions",
+        label: { de: "Lagerpositionen", en: "Stock positions" },
+      },
+      { id: "booking", label: { de: "Bestandsbuchung", en: "Stock booking" } },
+    ],
+  },
+  { id: "categories", label: { de: "Kategorien", en: "Categories" } },
+] as const;
+type FullArticleSection = "master" | "positions" | "booking" | "categories";
+
+function ArticleSections({
+  active,
+  locale,
+  onChange,
+}: {
+  active: FullArticleSection;
+  locale: Locale;
+  onChange: (section: FullArticleSection, moveFocus: boolean) => void;
+}) {
+  const title = locale === "de" ? "Artikelbereiche" : "Article sections";
+  const selector = useId();
+  function sectionLink(id: FullArticleSection, label: string) {
+    return (
+      <button
+        type="button"
+        className={styles.sectionLink}
+        aria-current={active === id ? "true" : undefined}
+        onClick={() => onChange(id, true)}
+      >
+        {label}
+      </button>
+    );
+  }
+  return (
+    <div className={`panel ${styles.sectionRail}`}>
+      <nav className={styles.desktopSections} aria-label={title}>
+        <h2>{title}</h2>
+        <ul>
+          {fullSections.map((section) => (
+            <li key={section.label.en}>
+              {"id" in section ? (
+                sectionLink(section.id, section.label[locale])
+              ) : (
+                <>
+                  <span className={styles.sectionGroup}>
+                    {section.label[locale]}
+                  </span>
+                  <ul>
+                    {section.children.map(({ id, label }) => (
+                      <li key={id}>{sectionLink(id, label[locale])}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <div className={styles.mobileSections}>
+        <label className="field-label" htmlFor={selector}>
+          {title}
+        </label>
+        <select
+          className="input"
+          id={selector}
+          value={active}
+          onChange={(event) => {
+            onChange(event.currentTarget.value as FullArticleSection, false);
+          }}
+        >
+          {fullSections.map((section) =>
+            "id" in section ? (
+              <option key={section.id} value={section.id}>
+                {section.label[locale]}
+              </option>
+            ) : (
+              <optgroup key={section.label.en} label={section.label[locale]}>
+                {section.children.map(({ id, label }) => (
+                  <option key={id} value={id}>
+                    {label[locale]}
+                  </option>
+                ))}
+              </optgroup>
+            ),
+          )}
+        </select>
+      </div>
+    </div>
+  );
+}
+
 export function ArticleDetails({
   detail,
   draft,
@@ -910,6 +1015,7 @@ export function ArticleDetails({
   write,
   locale,
   onChanged,
+  navigation,
 }: {
   detail: ArticleDetail | null;
   draft: ArticleDraft;
@@ -921,9 +1027,13 @@ export function ArticleDetails({
   write: boolean;
   locale: Locale;
   onChanged: (detail?: ArticleDetail) => void;
+  navigation?: { kind: "quick" | "full"; action: ReactNode };
 }) {
   const L: Localize = (de, en) => (locale === "de" ? de : en);
   const id = useId();
+  const full = navigation?.kind === "full";
+  const heading = useRef<HTMLHeadingElement>(null);
+  const sectionHeading = useRef<HTMLHeadingElement>(null);
   const booking = useArticleBooking({ scopeKey, base, onConfirmed: onChanged });
   const [tab, setTab] = useState<{ articleId: string; tab: ArticleTab } | null>(
     null,
@@ -932,7 +1042,18 @@ export function ArticleDetails({
   const [handledIssue, setHandledIssue] = useState<ArticleDraft["issue"]>(null);
   const articleId = detail?.id;
   const selectedTab =
-    tab?.articleId === articleId ? (tab?.tab ?? "overview") : "overview";
+    tab?.articleId === articleId && tab?.tab
+      ? tab.tab
+      : full
+        ? "master"
+        : "overview";
+  useEffect(() => {
+    if (!full || !articleId) return;
+    const frame = requestAnimationFrame(() =>
+      heading.current?.focus({ preventScroll: true }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [full, articleId]);
   const field =
     draft.issue && "field" in draft.issue ? draft.issue.field : null;
   const shouldFocus = field && draft.issue !== handledIssue;
@@ -960,133 +1081,180 @@ export function ArticleDetails({
     event.preventDefault();
     if (write && (await draft.save())) setSavedId(targetId);
   }
+  const feedback = (
+    <BookingFeedback booking={booking} write={write} locale={locale} L={L} />
+  );
+  if (!detail) return feedback;
+  const body = (
+    <>
+      {draft.issue && (
+        <DraftFeedback draft={draft} id={id} categories={categoryMap} L={L} />
+      )}
+      {active === "overview" && (
+        <Overview article={detail} location={location} locale={locale} L={L} />
+      )}
+      {active === "positions" && (
+        <Positions
+          key={detail.id}
+          article={detail}
+          locations={locations}
+          base={base}
+          write={write}
+          locale={locale}
+          onChanged={onChanged}
+          L={L}
+        />
+      )}
+      {active === "booking" && (
+        <BookingForm
+          article={detail}
+          booking={booking}
+          write={write}
+          locale={locale}
+          L={L}
+        />
+      )}
+      {editing && (
+        <form
+          className={styles.stack}
+          onSubmit={(event) => void save(event, detail.id)}
+          noValidate
+        >
+          {!write && (
+            <p>
+              {L(
+                "Du hast Lesezugriff auf diesen Artikel.",
+                "You have read-only access to this article.",
+              )}
+            </p>
+          )}
+          {active === "master" && (
+            <ArticleMasterFields
+              article={detail}
+              draft={draft}
+              id={id}
+              write={write}
+              L={L}
+            />
+          )}
+          {active === "categories" && (
+            <CategoryForm
+              draft={draft}
+              categories={categoryMap}
+              id={id}
+              write={write}
+              L={L}
+            />
+          )}
+          {write && (
+            <div className={styles.actions}>
+              <Button
+                type="submit"
+                disabled={
+                  !draft.dirty ||
+                  draft.saving ||
+                  draft.issue?.kind === "conflict"
+                }
+              >
+                {draft.saving
+                  ? L("Wird gespeichert …", "Saving…")
+                  : L("Änderungen speichern", "Save changes")}
+              </Button>
+              {draft.dirty && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={draft.saving}
+                  onClick={() => {
+                    draft.discard();
+                    setSavedId(null);
+                  }}
+                >
+                  {L("Entwurf verwerfen", "Discard draft")}
+                </Button>
+              )}
+              {!draft.dirty && savedId === detail.id && (
+                <p role="status">
+                  {L("Änderungen gespeichert.", "Changes saved.")}
+                </p>
+              )}
+            </div>
+          )}
+        </form>
+      )}
+    </>
+  );
+
+  if (full) {
+    const section = active === "overview" ? "master" : active;
+    const label =
+      section === "master"
+        ? L("Grunddaten und Kennungen", "Basic information and identifiers")
+        : tabs.find(({ id }) => id === section)?.label;
+    return (
+      <RecordWorkspace
+        navigation={
+          <ArticleSections
+            active={section}
+            locale={locale}
+            onChange={(next, moveFocus) => {
+              setTab({ articleId: detail.id, tab: next });
+              if (moveFocus)
+                requestAnimationFrame(() => sectionHeading.current?.focus());
+            }}
+          />
+        }
+      >
+        <header className={styles.fullIdentity}>
+          {navigation.action}
+          <h1 ref={heading} tabIndex={-1}>
+            {detail.name}
+          </h1>
+          <p>{detail.sku}</p>
+        </header>
+        {feedback}
+        <section
+          className={`panel ${styles.fullSection}`}
+          aria-labelledby={`${id}-section`}
+        >
+          <h2
+            className={styles.fullSectionTitle}
+            id={`${id}-section`}
+            ref={sectionHeading}
+            tabIndex={-1}
+          >
+            {label}
+          </h2>
+          {body}
+        </section>
+      </RecordWorkspace>
+    );
+  }
+
   return (
     <>
-      <BookingFeedback booking={booking} write={write} locale={locale} L={L} />
-      {detail && (
-        <ResizableRecordPane
-          title={
+      {feedback}
+      <ResizableRecordPane
+        title={
+          <div className={styles.quickIdentity}>
             <h2 className={styles.title}>
               <span className={styles.titleName}>{detail.name}</span>{" "}
               <small className={styles.titleSku}>{detail.sku}</small>
             </h2>
-          }
-          label={L("Höhe der Schnelldetails ändern", "Resize quick details")}
+            {navigation?.action}
+          </div>
+        }
+        label={L("Höhe der Schnelldetails ändern", "Resize quick details")}
+      >
+        <RecordTabs
+          tabs={tabs}
+          active={active}
+          onChange={(next) => setTab({ articleId: detail.id, tab: next })}
+          label={L("Artikelbereiche", "Article sections")}
         >
-          <RecordTabs
-            tabs={tabs}
-            active={active}
-            onChange={(next) => setTab({ articleId: detail.id, tab: next })}
-            label={L("Artikelbereiche", "Article sections")}
-          >
-            {draft.issue && (
-              <DraftFeedback
-                draft={draft}
-                id={id}
-                categories={categoryMap}
-                L={L}
-              />
-            )}
-            {active === "overview" && (
-              <Overview
-                article={detail}
-                location={location}
-                locale={locale}
-                L={L}
-              />
-            )}
-            {active === "positions" && (
-              <Positions
-                key={detail.id}
-                article={detail}
-                locations={locations}
-                base={base}
-                write={write}
-                locale={locale}
-                onChanged={onChanged}
-                L={L}
-              />
-            )}
-            {active === "booking" && (
-              <BookingForm
-                article={detail}
-                booking={booking}
-                write={write}
-                locale={locale}
-                L={L}
-              />
-            )}
-            {editing && (
-              <form
-                className={styles.stack}
-                onSubmit={(event) => void save(event, detail.id)}
-                noValidate
-              >
-                {!write && (
-                  <p>
-                    {L(
-                      "Du hast Lesezugriff auf diesen Artikel.",
-                      "You have read-only access to this article.",
-                    )}
-                  </p>
-                )}
-                {active === "master" && (
-                  <ArticleMasterFields
-                    article={detail}
-                    draft={draft}
-                    id={id}
-                    write={write}
-                    L={L}
-                  />
-                )}
-                {active === "categories" && (
-                  <CategoryForm
-                    draft={draft}
-                    categories={categoryMap}
-                    id={id}
-                    write={write}
-                    L={L}
-                  />
-                )}
-                {write && (
-                  <div className={styles.actions}>
-                    <Button
-                      type="submit"
-                      disabled={
-                        !draft.dirty ||
-                        draft.saving ||
-                        draft.issue?.kind === "conflict"
-                      }
-                    >
-                      {draft.saving
-                        ? L("Wird gespeichert …", "Saving…")
-                        : L("Änderungen speichern", "Save changes")}
-                    </Button>
-                    {draft.dirty && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        disabled={draft.saving}
-                        onClick={() => {
-                          draft.discard();
-                          setSavedId(null);
-                        }}
-                      >
-                        {L("Entwurf verwerfen", "Discard draft")}
-                      </Button>
-                    )}
-                    {!draft.dirty && savedId === detail.id && (
-                      <p role="status">
-                        {L("Änderungen gespeichert.", "Changes saved.")}
-                      </p>
-                    )}
-                  </div>
-                )}
-              </form>
-            )}
-          </RecordTabs>
-        </ResizableRecordPane>
-      )}
+          {body}
+        </RecordTabs>
+      </ResizableRecordPane>
     </>
   );
 }

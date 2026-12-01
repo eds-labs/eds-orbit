@@ -1,5 +1,13 @@
 # Implementation status
 
+## Full Inventory article editor (2026-12-01, local)
+
+The article list opens a dedicated project-scoped record page for General,
+Stock & logistics, and Categories. List and detail views share the persisted
+record, master-data draft and booking state. Returning restores the active
+list context with focus on the original row where available.
+See the [article workspace contract](plans/INVENTORY_ARTICLE_WORKSPACE.md#full-article-editor).
+
 ## Inventory article workspace (2026-12-01, local)
 
 Inventory has a persisted article master with location-specific stock positions, an

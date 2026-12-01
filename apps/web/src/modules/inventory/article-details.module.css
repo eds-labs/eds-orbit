@@ -156,3 +156,131 @@
     font-weight: 600;
   }
 }
+
+.quickIdentity {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.quickIdentity :global(.button) {
+  white-space: normal;
+}
+
+.fullIdentity {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fullIdentity h1 {
+  margin: 0;
+  hyphens: auto;
+}
+
+.fullIdentity p {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-weight: 600;
+}
+
+.fullSection {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: var(--panel-inset-block) var(--panel-inset);
+}
+
+.fullSectionTitle {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.3;
+}
+
+.sectionRail {
+  min-width: 0;
+  padding: 14px;
+}
+
+.sectionRail h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.sectionRail ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sectionRail li > ul {
+  padding-inline-start: 10px;
+}
+
+.sectionGroup {
+  display: block;
+  padding: 8px 9px 5px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sectionLink {
+  width: 100%;
+  min-height: 38px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 6px 9px;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sectionLink:hover,
+.sectionLink[aria-current] {
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+}
+
+.sectionLink[aria-current] {
+  border-color: color-mix(in srgb, var(--primary) 45%, transparent);
+  font-weight: 600;
+}
+
+.mobileSections {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .desktopSections {
+    display: none;
+  }
+
+  .mobileSections {
+    display: grid;
+    gap: 5px;
+  }
+
+  .mobileSections select {
+    min-width: 0;
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .fullIdentity h1 {
+    font-size: clamp(23px, 7vw, 29px);
+  }
+
+  .quickIdentity :global(.button),
+  .fullIdentity :global(.button) {
+    min-height: 44px;
+  }
+}
