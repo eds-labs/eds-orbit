@@ -324,7 +324,10 @@ function OrbitSession({
   const currentModuleError =
     moduleStates.errorPath === statesPath ? moduleStates.error : null;
   // Whether the last address the shell knew needed the capabilities.
-  const capsNeeded = manage !== null || firstMapping !== null;
+  // /me confirms the profile. Apps or the personal assistant can still expose
+  // account settings on installations where the profile itself is disabled.
+  const capsNeeded = manage !== null || firstMapping !== null ||
+    Boolean(project && !identity.data?.account);
   const [capsBefore, setCapsBefore] = useState(false);
   const capsBeforeKey = identity.data && !locationWaits ? capsNeeded : null;
   useEffect(() => {
@@ -1379,7 +1382,7 @@ function OrbitSession({
             locale={locale}
           />
           <div className="sidebar-footer">
-            <Link
+            {(me.account || (!caps.failed && Boolean(caps.data?.account.length))) && <Link
               href="/manage/me"
               className="sidebar-personal"
               aria-label={accountLabel}
@@ -1387,7 +1390,7 @@ function OrbitSession({
             >
               <UserRound size={17} aria-hidden="true" />
               <span>{accountLabel}</span>
-            </Link>
+            </Link>}
             {signoutButton}
           </div>
         </aside>

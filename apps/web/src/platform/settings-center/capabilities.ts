@@ -10,8 +10,8 @@ import type {
 
 /**
  * What the member may do in the settings center. Requested only while
- * `enabled`: pages other than /manage never need it, and a visitor without a
- * session must not request it.
+ * `enabled` by the settings center, its legacy redirects, or the project
+ * footer when /me does not confirm a personal profile.
  */
 export function useManagementCapabilities(enabled: boolean): {
   data: ManagementCapabilities | null;
