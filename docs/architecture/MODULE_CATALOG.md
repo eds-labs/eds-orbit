@@ -5,6 +5,14 @@ Baseline: 23533105, reviewed 2026-12-01. The target catalog is implemented in
 ownership remain validated in ServerModule + ModuleContributions. Metadata is not
 proof of independent activation: see phase acceptance evidence.
 
+Each module defines its sidebar area, display order and entry mode in its
+`navigation` metadata in the shared catalog. `BUSINESS_AREAS` supplies the German
+and English area labels. `PLATFORM_NAVIGATION` places the project and system
+destinations. The web shell resolves those assignments after applying effective
+availability and route features. The `group` column below serves product
+administration. Route `navGroup` identifies the owning module or platform group
+for route validation and contributed views.
+
 | Key | Responsibility / existing source | Baseline → target tables or capability | Group |
 | --- | --- | --- | --- |
 | crm | finance/client-records, counterparties, document-revision | FinanceCounterparty, CrmCompany, CrmContact, ClientDocument, ClientDocumentVersion | sales-commerce |
