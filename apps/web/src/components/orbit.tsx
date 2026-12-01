@@ -1407,15 +1407,15 @@ function OrbitSession({
             >
               <Menu />
             </Button>
-            <div className="breadcrumb">
+            <nav className="breadcrumb" aria-label={locale === "de" ? "Brotkrumennavigation" : "Breadcrumb"}>
               {multipleOrganizations && organization && (
                 <>
                   <span>{organization.name}</span>
-                  <span>/</span>
+                  <span aria-hidden="true">/</span>
                 </>
               )}
               <span>{project.name}</span>
-              <span>/</span>
+              <span aria-hidden="true">/</span>
               {route ? (
                 trail.map((part, i, all) =>
                   i < all.length - 1 ? (
@@ -1424,13 +1424,13 @@ function OrbitSession({
                       <span aria-hidden="true"> / </span>
                     </span>
                   ) : (
-                    <strong key={i}>{part}</strong>
+                    <strong key={i} aria-current="page">{part}</strong>
                   ),
                 )
               ) : (
                 <strong>{t("notFound")}</strong>
               )}
-            </div>
+            </nav>
             <div className="topbar-actions">
               <NotificationBell project={project} locale={locale} />
               {languageControl}
