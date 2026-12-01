@@ -97,30 +97,15 @@ German accessible names, project-route preservation, the deliberate organization
 weakened. A fixture restart cleanup race was eliminated by waiting for owned
 process shutdown and deleting only identity files matching that fixture.
 
-## Limits
+## Supplemental WebKit check
 
-This acceptance covers Chromium/Chrome on the local real shell and API. It does
-not claim Safari/device acceptance, production licensing, provider connectivity,
-or complete business-process regression. The broader lint, type, unit/integration,
-framework and production build checks are recorded by the coordinating change.
+The responsive shell and compact keyboard navigation scenarios also passed on
+Playwright WebKit (two tests). The run covered the same six widths, both color
+schemes, the mobile drawer, the compact flyout and the native project selector.
+The initial compact test attempted a second navigation immediately after a
+project change. It now waits for the selected project’s URL and value.
 
-## Coordinated repository gates
+## Coverage limits
 
-The coordinating agent completed these gates on the integrated change:
-
-| Gate | Result |
-| --- | --- |
-| `pnpm lint` | Passed |
-| `pnpm typecheck` | Passed |
-| `pnpm build` | Passed before the final browser run |
-| `pnpm framework:check` | Passed; 0 errors, 0 warnings |
-| `python3 scripts/check-secrets.py` | Passed |
-| `git diff --check` | Passed |
-| Web + module-contracts Vitest suite | 212 files, 2,155 tests passed |
-| Later focused routes/business-navigation/settings-center capabilities | 3 files, 73 tests passed; overlapping coverage, not an additional distinct total |
-
-The `Business sidebar browser acceptance` step in
-[orbit-ci.yml](../../.github/workflows/orbit-ci.yml) now prepares the isolated
-worktree database and invokes `pnpm test:e2e:sidebar`. CI artifact collection
-includes the dedicated screenshots and JSON results. This records the configured
-CI coverage; the local results above do not assert that a remote CI run finished.
+Browser acceptance used the local synthetic fixture. Physical devices, production
+integrations and external providers were outside this navigation change.

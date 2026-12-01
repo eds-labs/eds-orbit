@@ -506,7 +506,8 @@ test("compact rail opens links by keyboard and touch, Escape restores focus and 
     new RegExp(`/p/${fixture().independentProjectId}/social$`),
   );
   await page.locator("#project").selectOption(fixture().projectId);
-  await visit(page, "/social");
+  await expect(page).toHaveURL(new RegExp(`/p/${fixture().projectId}/social$`));
+  await expect(page.locator("#project")).toHaveValue(fixture().projectId);
   await page.setViewportSize({ width: 390, height: 844 });
   await page
     .getByRole("navigation", { name: "Mobile workspace" })
