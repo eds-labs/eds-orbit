@@ -19,11 +19,8 @@ import type { ServerModule } from "../../../packages/module-contracts/src/index.
 import { makeAuth } from "../src/auth.ts";
 import { CLIENT_IP_HEADER } from "../src/client-ip.ts";
 import { buildServer } from "../src/server.ts";
-import {
-  moduleRegistry,
-  registerModules,
-  registerTestModules,
-} from "../src/modules/registry.ts";
+import { moduleRegistry, registerModules } from "../src/modules/registry.ts";
+import { registerTestModules } from "./support/test-modules.ts";
 import { setModuleEnabled } from "../src/platform/modules/activation.ts";
 import { sortAttention } from "../src/platform/attention/attention.ts";
 import type {

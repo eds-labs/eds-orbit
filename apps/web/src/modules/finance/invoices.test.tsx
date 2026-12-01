@@ -158,7 +158,7 @@ beforeEach(() => {
   answers["/accounts"] = { items: [bank] };
   answers["/categories"] = { items: [] };
   answers["/cost-centers"] = { items: [] };
-  answers["/counterparties"] = {
+  answers["/partner-references"] = {
     items: [{ id: "cp1", name: "Hosting GmbH" }],
   };
   answers["/settings"] = {

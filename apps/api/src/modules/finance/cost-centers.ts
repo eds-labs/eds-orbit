@@ -1,3 +1,4 @@
+import {partnerReferenceCount} from "../crm/contract.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { authDb, type DbTx } from "../../../../../packages/db/src/index.ts";
@@ -135,9 +136,7 @@ export async function deleteCostCenter(tx: DbTx, scope: Scope, id: string) {
   });
   assertUnreferenced([
     await tx.financeJournalLine.count({ where: { ...where, costCenterId: id } }),
-    await tx.financeCounterparty.count({
-      where: inAllocation("defaultAllocation"),
-    }),
+    await partnerReferenceCount(tx,scope,{allocationCostCenterId:id}),
     await tx.financeRecurring.count({ where: inAllocation("allocation") }),
     await tx.financeInvoiceLine.count({ where: inAllocation("allocation") }),
   ]);

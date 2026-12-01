@@ -1,3 +1,4 @@
+import { assertModuleEnabled } from "../../platform/modules/enforcement.ts";
 import { loadConfig } from "../../../../../packages/config/src/index.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { PermissionDef } from "../../../../../packages/module-contracts/src/index.ts";
@@ -19,18 +20,14 @@ export async function requireSeoAccess(
   permission: PermissionDef,
 ) {
   authorize(moduleScope(scope, SEO_MODULE_ID), permission);
-  if (!seoSwitchedOn()) throw new DomainError("SEO_DISABLED", 404);
-  const row = await tx.projectModule.findUnique({
-    where: {
-      workspaceId_projectId_moduleId: {
-        workspaceId: scope.workspaceId,
-        projectId: scope.projectId,
-        moduleId: SEO_MODULE_ID,
-      },
-    },
-    select: { enabled: true },
-  });
-  if (!row?.enabled) throw new DomainError("SEO_DISABLED", 404);
+  try { await assertModuleEnabled(tx, scope, SEO_MODULE_ID); }
+  catch (error) {
+    if (error instanceof DomainError && error.code === "MODULE_ENTITLEMENT_REQUIRED")
+      throw new DomainError("SEO_ENTITLEMENT_REQUIRED", 403);
+    if (error instanceof DomainError && error.status === 404)
+      throw new DomainError("SEO_DISABLED", 404);
+    throw error;
+  }
   const entitlements = await entitlementsFor(scope.workspaceId);
   if (!entitled(entitlements, { module: SEO_MODULE_ID }))
     throw new DomainError("SEO_ENTITLEMENT_REQUIRED", 403);

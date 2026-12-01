@@ -14,6 +14,7 @@ import { create } from "../src/shared.ts";
 import { CONNECTION_KIND } from "../src/platform/connections/connections.ts";
 import { setObjectStoreForTests } from "../src/platform/files/files.ts";
 import type { ObjectStore } from "../src/platform/files/s3.ts";
+import { defaultEntitlements, setEntitlementsResolver } from "../src/platform/entitlements/entitlements.ts";
 import { ingestDocument } from "../src/modules/finance/intake/documents.ts";
 
 const enabled = Boolean(
@@ -234,6 +235,7 @@ describe.skipIf(!enabled)("finance http api", () => {
     counterpartyId = counterparty.json().id;
   });
   afterEach(() => {
+    setEntitlementsResolver();
     process.env.ORBIT_FINANCE = "true";
   });
   afterAll(async () => {
@@ -245,6 +247,26 @@ describe.skipIf(!enabled)("finance http api", () => {
     await authDb.user.deleteMany({ where: { id: { in: users } } });
     await app?.close();
     await closeDatabase();
+  });
+
+  it("retains authorized original documents and bounded recovery exports without a license", async () => {
+    const uploaded = await upload("editor", pdf(), "application/pdf");
+    expect(uploaded.statusCode).toBe(201);
+    const id = uploaded.json().id;
+    setEntitlementsResolver(() => ({ ...defaultEntitlements(), modulesAllowed: new Set(["knowledge", "marketing"]) }));
+    expect((await call("editor", "GET", "/documents")).statusCode).toBe(403);
+    const exportBody = { kind: "journal_csv", from: "2026-10-01", to: "2026-10-31" };
+    expect((await call("editor", "POST", "/exports", exportBody)).statusCode).toBe(403);
+    expect((await call("editor", "GET", `/documents/${id}/file`)).statusCode).toBe(200);
+    expect((await call("viewer", "GET", `/documents/${id}/file`)).statusCode).toBe(403);
+    expect((await call("editor", "GET", `/documents/${randomUUID()}/file`)).statusCode).toBe(404);
+    // Installation deactivation also retains explicitly authorized recovery only.
+    process.env.ORBIT_FINANCE = "false";
+    expect((await call("editor", "GET", `/documents/${id}/file`)).statusCode).toBe(200);
+    expect((await call("viewer", "POST", "/recovery/exports", exportBody)).statusCode).toBe(403);
+    const recovered = await call("editor", "POST", "/recovery/exports", exportBody);
+    expect(recovered.statusCode).toBe(201);
+    expect((await call("editor", "GET", `/exports/${recovered.json().id}/file`)).statusCode).toBe(200);
   });
 
   it("viewer gets 403 on finance reads by default", async () => {

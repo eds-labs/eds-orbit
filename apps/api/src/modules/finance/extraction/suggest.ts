@@ -1,3 +1,4 @@
+import {partnerReference,partnerReferences} from "../../crm/contract.ts";
 import type { DbTx } from "../../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../../packages/schemas/src/index.ts";
 import { allocationSchema } from "../common.ts";
@@ -41,28 +42,17 @@ export async function matchCounterparty(tx: DbTx, scope: Scope, n: Normalized) {
   const { taxId, normalizedName, email } = n.counterparty;
   if (taxId) {
     const key = taxKey(taxId);
-    const withTax = await tx.financeCounterparty.findMany({
-      where: { projectId: scope.projectId, taxId: { not: null } },
-      select: { id: true, taxId: true },
-    });
+    const withTax = await partnerReferences(tx,scope,{taxIdPresent:true});
     const hit = withTax.find((c) => taxKey(c.taxId!) === key);
     if (hit) return hit.id;
   }
   if (normalizedName) {
-    const byName = await tx.financeCounterparty.findFirst({
-      where: { projectId: scope.projectId, normalizedName },
-      orderBy: { createdAt: "asc" },
-      select: { id: true },
-    });
+    const byName = await partnerReference(tx,scope,{normalizedName});
     if (byName) return byName.id;
   }
   const domain = emailDomain(email);
   if (domain) {
-    const byDomain = await tx.financeCounterparty.findFirst({
-      where: { projectId: scope.projectId, emailDomains: { has: domain } },
-      orderBy: { createdAt: "asc" },
-      select: { id: true },
-    });
+    const byDomain = await partnerReference(tx,scope,{emailDomain:domain});
     if (byDomain) return byDomain.id;
   }
   return null;
@@ -151,10 +141,7 @@ export async function suggestBooking(
         allocation: allocationOf(line.allocation),
         source: "history" as const,
       });
-    const counterparty = await tx.financeCounterparty.findFirst({
-      where: { projectId: scope.projectId, id: counterpartyId },
-      select: { defaultCategoryId: true, defaultAllocation: true },
-    });
+    const counterparty = await partnerReference(tx,scope,{ids:[counterpartyId]});
     if (counterparty?.defaultCategoryId)
       return clean({
         ...base,

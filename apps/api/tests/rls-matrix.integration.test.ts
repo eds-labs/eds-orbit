@@ -24,7 +24,7 @@ const enabled = Boolean(
  */
 // Populated isolation and restricted-grant fixtures live in sales-operations and customer-shipping integration suites.
 // HR reader policies and immutable records need domain fixtures instead of generic CRUD seeds.
-const OPERATIONS_TABLES = ["FinanceShipment","FinanceTrackingEvent","FinanceReturnCase","CustomerPortalMember","CustomerPortalGrant","FinancePaymentNotice","FinanceIssuerRelease", "FinanceSaleOffer", "FinanceStockItem", "FinanceSaleOrder", "FinanceSaleLine", "FinanceStockMovement", "FinanceDelivery", "FinanceIssuedInvoice", "FinanceContract", "FinanceContractRevision", "FinanceSubscription", "FinanceLicenseSeat", "FinanceSubscriptionPeriod", "WorkHrGrant", "WorkEmployee", "WorkAttendance", "WorkTimeCorrection", "WorkAbsence", "WorkEquipment", "WorkEquipmentEvent", "WorkInstructionRevision", "WorkQualityCheck", "WorkQualityMeasure"];
+const OPERATIONS_TABLES = ["FinanceDocumentHandoff","FinanceShipment","FinanceTrackingEvent","FinanceReturnCase","CustomerPortalMember","CustomerPortalGrant","FinancePaymentNotice","FinanceIssuerRelease", "FinanceSaleOffer", "FinanceStockItem", "FinanceSaleOrder", "FinanceSaleLine", "FinanceStockMovement", "FinanceDelivery", "FinanceIssuedInvoice", "FinanceContract", "FinanceContractRevision", "FinanceSubscription", "FinanceLicenseSeat", "FinanceSubscriptionPeriod", "WorkHrGrant", "WorkEmployee", "WorkAttendance", "WorkTimeCorrection", "WorkAbsence", "WorkEquipment", "WorkEquipmentEvent", "WorkInstructionRevision", "WorkQualityCheck", "WorkQualityMeasure"];
 const PROJECT_TABLES = [
   "AgentRun",
   "AgentSpan",
@@ -177,6 +177,8 @@ const CHAT_TABLES = [
 ];
 // RLS for the business role, full control only for orbit_auth.
 const TENANCY_TABLES = [
+  "OrganizationModule",
+  "OrganizationEntitlement",
   // Project API keys (ADR 0029, CH1.1): resolved by orbit_auth alone.
   "ApiKey",
   "Project",
@@ -222,6 +224,8 @@ const GRANTED_READ_TABLES = [
 const COUNTER_TABLES = ["OrganizationSpendCounter", "SpendCounter"];
 // Tenancy tables the business role must not touch at all.
 const NO_APP_ACCESS = [
+  "OrganizationModule",
+  "OrganizationEntitlement",
   "ApiKey",
   "ProjectMember",
   "ProjectMemberModuleRole",

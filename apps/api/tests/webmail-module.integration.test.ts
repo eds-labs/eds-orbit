@@ -18,10 +18,8 @@ import type { ServerModule } from "../../../packages/module-contracts/src/index.
 import type { Scope } from "../../../packages/schemas/src/index.ts";
 import { makeAuth } from "../src/auth.ts";
 import { CLIENT_IP_HEADER } from "../src/client-ip.ts";
-import {
-  registerModules,
-  registerTestModules,
-} from "../src/modules/registry.ts";
+import { registerModules } from "../src/modules/registry.ts";
+import { registerTestModules } from "./support/test-modules.ts";
 import { buildBridgeApp } from "../src/modules/webmail/bridge.ts";
 import { WEBMAIL_BRIDGE_PREFIX } from "../src/modules/webmail/bridge-contract.ts";
 import { webmailMailboxUse } from "../src/modules/webmail/mailboxes.ts";

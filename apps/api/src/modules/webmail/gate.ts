@@ -1,3 +1,4 @@
+import { moduleActive } from "../../platform/modules/enforcement.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { loadConfig } from "../../../../../packages/config/src/index.ts";
@@ -14,17 +15,7 @@ export const webmailSwitchedOn = () => webmailConfigured(loadConfig());
 
 /** True when webmail may run in the project. */
 export async function webmailActive(tx: DbTx, scope: Scope) {
-  if (!webmailSwitchedOn()) return false;
-  const row = await tx.projectModule.findUnique({
-    where: {
-      workspaceId_projectId_moduleId: {
-        workspaceId: scope.workspaceId,
-        projectId: scope.projectId,
-        moduleId: "webmail",
-      },
-    },
-  });
-  return row?.enabled === true;
+  return moduleActive(tx, scope, "webmail");
 }
 
 /** Throws 404 WEBMAIL_DISABLED unless webmail may run in the project. */

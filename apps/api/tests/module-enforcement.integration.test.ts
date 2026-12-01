@@ -1,3 +1,6 @@
+import { executeCapability } from "../src/platform/agents/capabilities.ts";
+import { authorizeMcpCall } from "../src/platform/mcp/visibility.ts";
+import { defaultEntitlements, setEntitlementsResolver } from "../src/platform/entitlements/entitlements.ts";
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -121,6 +124,7 @@ describe.skipIf(!enabled)("Module activation enforcement", () => {
   });
   // Every test starts with knowledge and marketing on, even after a failed one.
   afterEach(async () => {
+    setEntitlementsResolver();
     process.env.ORBIT_MODULES = "true";
     await switchModule("knowledge", true);
     await switchModule("marketing", true);
@@ -139,9 +143,35 @@ describe.skipIf(!enabled)("Module activation enforcement", () => {
     delete process.env.ORBIT_MODULES;
     expect((await call("GET", "/missions")).statusCode).toBe(200);
     expect((await call("GET", "/marketing-profile")).statusCode).toBe(200);
-    expect(await run((tx) => enabledModules(tx, scope))).toBeUndefined();
+    expect(await run((tx) => enabledModules(tx, scope))).toEqual(new Set(["knowledge", "marketing"]));
     process.env.ORBIT_MODULES = "true";
     expect((await switchModule("marketing", true)).statusCode).toBe(200);
+  });
+
+  it("blocks direct routes, actions, collections, tools and scheduler without entitlement even with activation switching off", async () => {
+    process.env.ORBIT_MODULES = "false";
+    const principal = {
+      userId: scope.userId, clientId: "synthetic", grantId: "synthetic",
+      workspaceId: scope.workspaceId, projectIds: [scope.projectId], modules: [],
+      scopes: new Set(["orbit:read"]),
+    };
+    await expect(authorizeMcpCall(principal, "project_status", scope.projectId)).resolves.toMatchObject({ tool: { name: "project_status" } });
+    const cachedTool = registeredTools().find((t) => t.name === "project_status")!;
+    setEntitlementsResolver(() => ({ ...defaultEntitlements(), modulesAllowed: new Set(["knowledge"]) }));
+    for (const [method, url, payload] of [
+      ["GET", "/marketing-profile"], ["GET", "/missions"],
+      ["POST", "/actions/analyze", {}],
+    ] as const) {
+      const response = await call(method, url, payload);
+      expect(response.statusCode).toBe(403);
+      expect(response.json().error.code).toBe("MODULE_ENTITLEMENT_REQUIRED");
+    }
+    await expect(authorizeMcpCall(principal, "project_status", scope.projectId)).rejects.toMatchObject({ code: "MCP_TOOL_NOT_ALLOWED" });
+    await expect(executeCapability(cachedTool, { scope, runId: randomUUID(), conversationId: randomUUID(), callIndex: 0 }, {})).rejects.toMatchObject({ code: "MODULE_ENTITLEMENT_REQUIRED" });
+    const effective = await run((tx) => enabledModules(tx, scope));
+    expect(registeredTools(effective).filter((t) => registeredToolOwner(t.name) === "marketing")).toEqual([]);
+    expect(await run((tx) => sweepProject(tx, scope))).toEqual({ queued: 0 });
+    expect((await call("GET", "/sources")).statusCode).toBe(200);
   });
 
   it("hides and blocks a disabled module everywhere and loses nothing", async () => {

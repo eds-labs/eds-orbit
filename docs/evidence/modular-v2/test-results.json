@@ -1,0 +1,233 @@
+{
+  "date": "2026-12-01",
+  "baseline": "235331057ad44df3eb8e0b188752bcd14feda061",
+  "scope": "Local isolated worktree; synthetic data; no production or paid-provider acceptance.",
+  "command": "node --env-file=<local-config> ./node_modules/vitest/vitest.mjs run --reporter=default --reporter=json --outputFile.json=<report>",
+  "full_run": {
+    "numTotalTestSuites": 2201,
+    "numPassedTestSuites": 2183,
+    "numFailedTestSuites": 18,
+    "numPendingTestSuites": 0,
+    "numTotalTests": 8551,
+    "numPassedTests": 8535,
+    "numFailedTests": 9,
+    "numPendingTests": 7,
+    "success": false,
+    "startTime": 1796115120139
+  },
+  "full_run_file_counts": {
+    "passed": 740,
+    "failed": 9,
+    "skipped": 1,
+    "total": 750
+  },
+  "corrected_files_run": {
+    "numTotalTestSuites": 22,
+    "numPassedTestSuites": 22,
+    "numFailedTestSuites": 0,
+    "numPendingTestSuites": 0,
+    "numTotalTests": 49,
+    "numPassedTests": 49,
+    "numFailedTests": 0,
+    "numPendingTests": 0,
+    "success": true,
+    "startTime": 1796117440796
+  },
+  "corrections": [
+    {
+      "file": "evals/operator/cross-module.test.ts",
+      "initial_failed_cases": [
+        "Cross-module operator eval (cases-v3, 7c90fdc756a5716b71e73ec002df7f875861f59b5f1e43ed8dddcef7efb7e964) JC30-cross-module-tasks"
+      ],
+      "final_passed_tests": 4
+    },
+    {
+      "file": "apps/api/tests/ads-module.test.ts",
+      "initial_failed_cases": [
+        "ads module skeleton (ADR 0025) registers ads as an opt-in module with sensitive read permissions"
+      ],
+      "final_passed_tests": 5
+    },
+    {
+      "file": "apps/api/tests/cms-module.test.ts",
+      "initial_failed_cases": [
+        "content module skeleton (ADR 0029, CH1.4) registers cms as an opt-in module; editors may decide publications by permission (E-4)"
+      ],
+      "final_passed_tests": 4
+    },
+    {
+      "file": "apps/api/tests/extensibility.integration.test.ts",
+      "initial_failed_cases": [
+        "a third module through the contracts alone registers next to the static modules, never in production"
+      ],
+      "final_passed_tests": 5
+    },
+    {
+      "file": "apps/api/tests/issues-module.test.ts",
+      "initial_failed_cases": [
+        "issue center module skeleton (ADR 0018) registers issues as an opt-in module with its permissions"
+      ],
+      "final_passed_tests": 6
+    },
+    {
+      "file": "apps/api/tests/seo-core.integration.test.ts",
+      "initial_failed_cases": [
+        "SEO Core routes and persistence uses organization entitlements and serializes concurrent website creation at a quota"
+      ],
+      "final_passed_tests": 4
+    },
+    {
+      "file": "apps/api/src/modules/seo/content-service.test.ts",
+      "initial_failed_cases": [
+        "SEO content and work handoffs rejects an ambiguous inferred site, an explicit foreign origin and a CMS module override"
+      ],
+      "final_passed_tests": 5
+    },
+    {
+      "file": "apps/web/src/modules/social/social.test.tsx",
+      "initial_failed_cases": [
+        "social module web (ADR 0020, S1) registers the opt-in module with its six views next to Marketing"
+      ],
+      "final_passed_tests": 6
+    },
+    {
+      "file": "apps/web/src/platform/settings-center/sections/organization.test.tsx",
+      "initial_failed_cases": [
+        "organization scope shows integrations and AI only with their capabilities"
+      ],
+      "final_passed_tests": 10
+    }
+  ],
+  "reconciled": {
+    "passed_files": 749,
+    "skipped_files": 1,
+    "failed_files": 0,
+    "passed_tests": 8544,
+    "skipped_tests": 7,
+    "failed_tests": 0,
+    "total_tests": 8551,
+    "method": "Full run followed by all nine failed files rerun together on corrected source; repeated passing assertions counted once. Not a clean first full run."
+  },
+  "skipped": [
+    {
+      "file": "apps/api/tests/customer-context-n8n.integration.test.ts",
+      "test": "customer context end to end through n8n verifies both integrations through n8n and the products, binds the inboxes",
+      "reason": "Opt-in local n8n integration runtime not provisioned (CUSTOMER_CONTEXT_E2E_N8N/N8N_BIN)."
+    },
+    {
+      "file": "apps/api/tests/customer-context-n8n.integration.test.ts",
+      "test": "customer context end to end through n8n 1. Desk: active subscription with 0 AI credits, from Desk's own numbers",
+      "reason": "Opt-in local n8n integration runtime not provisioned (CUSTOMER_CONTEXT_E2E_N8N/N8N_BIN)."
+    },
+    {
+      "file": "apps/api/tests/customer-context-n8n.integration.test.ts",
+      "test": "customer context end to end through n8n 2. Desk: a feature outside the plan is denied with its reason",
+      "reason": "Opt-in local n8n integration runtime not provisioned (CUSTOMER_CONTEXT_E2E_N8N/N8N_BIN)."
+    },
+    {
+      "file": "apps/api/tests/customer-context-n8n.integration.test.ts",
+      "test": "customer context end to end through n8n 3. FamilyPlan: customer without valid Premium",
+      "reason": "Opt-in local n8n integration runtime not provisioned (CUSTOMER_CONTEXT_E2E_N8N/N8N_BIN)."
+    },
+    {
+      "file": "apps/api/tests/customer-context-n8n.integration.test.ts",
+      "test": "customer context end to end through n8n 4. Verified customers with an active subscription (Desk and FamilyPlan, several families)",
+      "reason": "Opt-in local n8n integration runtime not provisioned (CUSTOMER_CONTEXT_E2E_N8N/N8N_BIN)."
+    },
+    {
+      "file": "apps/api/tests/customer-context-n8n.integration.test.ts",
+      "test": "customer context end to end through n8n 5. Unverified customers and other tenants get nothing",
+      "reason": "Opt-in local n8n integration runtime not provisioned (CUSTOMER_CONTEXT_E2E_N8N/N8N_BIN)."
+    },
+    {
+      "file": "apps/api/tests/customer-context-n8n.integration.test.ts",
+      "test": "customer context end to end through n8n 6. n8n or the product unreachable: 'cannot be checked', never a guessed status",
+      "reason": "Opt-in local n8n integration runtime not provisioned (CUSTOMER_CONTEXT_E2E_N8N/N8N_BIN)."
+    }
+  ],
+  "browser": {
+    "passed": 93,
+    "skipped": 48,
+    "failed": 0,
+    "not_run": 0,
+    "total": 141,
+    "evidence": "../MODULAR_ARCHITECTURE_V2_BROWSER.md"
+  },
+  "vitest_suite_count_note": "Raw num*TestSuites fields include describe groups; explicit file counts are reported separately.",
+  "post_review_domain_run": {
+    "passed_files": 41,
+    "passed_tests": 389,
+    "failed_tests": 0,
+    "skipped_tests": 0,
+    "scope": "Finance, Sales, Portal, Contracts reviewers, Work/HR role refresh and relevant web/domain regression; includes new security cases after full run.",
+    "new_security_cases": 4,
+    "files": [
+      "apps/api/tests/contract-reviewers.integration.test.ts",
+      "apps/api/tests/customer-shipping.integration.test.ts",
+      "apps/api/tests/finance-booking.integration.test.ts",
+      "apps/api/tests/finance-exports.integration.test.ts",
+      "apps/api/tests/finance-exports.test.ts",
+      "apps/api/tests/finance-extraction.integration.test.ts",
+      "apps/api/tests/finance-extraction.test.ts",
+      "apps/api/tests/finance-fx.integration.test.ts",
+      "apps/api/tests/finance-fx.test.ts",
+      "apps/api/tests/finance-intake.integration.test.ts",
+      "apps/api/tests/finance-integrity.integration.test.ts",
+      "apps/api/tests/finance-ledger.integration.test.ts",
+      "apps/api/tests/finance-master-data.integration.test.ts",
+      "apps/api/tests/finance-mcp.integration.test.ts",
+      "apps/api/tests/finance-mcp.unit.test.ts",
+      "apps/api/tests/finance-module.test.ts",
+      "apps/api/tests/finance-money.test.ts",
+      "apps/api/tests/finance-posting.test.ts",
+      "apps/api/tests/finance-processing.integration.test.ts",
+      "apps/api/tests/finance-reports.integration.test.ts",
+      "apps/api/tests/finance-routes.integration.test.ts",
+      "apps/api/tests/finance-tools.integration.test.ts",
+      "apps/api/tests/modular-work.integration.test.ts",
+      "apps/api/tests/module-scope.unit.test.ts",
+      "apps/api/tests/project-operations.characterization.integration.test.ts",
+      "apps/api/tests/sales-operations.integration.test.ts",
+      "apps/api/tests/work-integrations.integration.test.ts",
+      "apps/api/tests/work-routes.integration.test.ts",
+      "apps/api/tests/work-services.integration.test.ts",
+      "apps/web/src/modules/finance/allocation-editor.test.tsx",
+      "apps/web/src/modules/finance/booking-form.test.tsx",
+      "apps/web/src/modules/finance/charts.test.tsx",
+      "apps/web/src/modules/finance/document.test.tsx",
+      "apps/web/src/modules/finance/entries.test.tsx",
+      "apps/web/src/modules/finance/invoices.test.tsx",
+      "apps/web/src/modules/finance/money.test.tsx",
+      "apps/web/src/modules/finance/overview.test.tsx",
+      "apps/web/src/modules/finance/reports.test.tsx",
+      "apps/web/src/modules/finance/settings.test.tsx",
+      "apps/web/src/modules/finance/upload-access.test.tsx",
+      "apps/web/src/modules/finance/upload.test.tsx"
+    ]
+  },
+  "post_review_knowledge_run": {
+    "passed_files": 7,
+    "passed_tests": 115,
+    "failed_tests": 0,
+    "skipped_tests": 0,
+    "new_security_cases": 7,
+    "scope": "Knowledge-only queue ownership, dispatch, pre-transmission and between-batch revocation; shared ingestion remains Platform.",
+    "files": [
+      "apps/worker/tests/module-disabled.integration.test.ts",
+      "apps/worker/tests/module-licensing.integration.test.ts",
+      "apps/worker/tests/queue-dispatch.integration.test.ts",
+      "apps/api/tests/knowledge-evaluation-set.integration.test.ts",
+      "apps/api/tests/knowledge-indexing.integration.test.ts",
+      "apps/api/tests/module-licensing.unit.test.ts",
+      "apps/api/tests/paid.integration.test.ts"
+    ]
+  },
+  "final_latest_per_file": {
+    "files": 751,
+    "passed_tests": 8555,
+    "failed_tests": 0,
+    "skipped_tests": 7,
+    "total_tests": 8562,
+    "method": "Latest complete result for each file across full run, initial correction run, post-review domain run and post-review Knowledge run. Includes eleven new security tests. This is not a second clean all-suite execution."
+  }
+}

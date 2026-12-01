@@ -1,3 +1,15 @@
+import { installedModuleDefinitions, moduleDefinition } from "../../../../packages/module-contracts/src/catalog";
+import type { WebModule } from "@/platform/shell/types";
+import { crmWeb } from "./crm/manifest";
+import { salesWeb } from "./sales/manifest";
+import { inventoryWeb } from "./inventory/manifest";
+import { logisticsWeb } from "./logistics/manifest";
+import { contractsWeb } from "./contracts/manifest";
+import { customer_portalWeb } from "./customer-portal/manifest";
+import { hrWeb } from "./hr/manifest";
+import { assetsWeb } from "./assets/manifest";
+import { qualityWeb } from "./quality/manifest";
+import { collaborationWeb } from "./collaboration/manifest";
 import {
   Activity,
   Bot,
@@ -375,7 +387,18 @@ export const webRegistry: WebRegistry = {
     },
   ],
   // Same order as the server registry (apps/api/src/modules/registry.ts).
-  modules: [
+  modules: catalogWebModules([
+    crmWeb,
+    salesWeb,
+    inventoryWeb,
+    logisticsWeb,
+    contractsWeb,
+    customer_portalWeb,
+    hrWeb,
+    assetsWeb,
+    qualityWeb,
+    collaborationWeb,
+
     knowledgeWeb,
     marketingWeb,
     supportWeb,
@@ -387,5 +410,22 @@ export const webRegistry: WebRegistry = {
     adsWeb,
     cmsWeb,
     seoWeb,
-  ],
+  ]),
 };
+
+function catalogWebModules(implementations: readonly WebModule[]): WebModule[] {
+  return installedModuleDefinitions.map(definition => {
+    const implementation = implementations.find(module => module.id === definition.id);
+    if (!implementation) throw new Error(`Missing web module implementation: ${definition.id}`);
+    return { ...implementation, displayName: definition.displayName, description: definition.description };
+  });
+}
+
+/** Serializable UI projection of the same catalog; no separately maintained module list. */
+export function registeredWebModuleManifests() {
+  return webRegistry.modules.map(module => ({
+    ...moduleDefinition(module.id),
+    uiRoutes: module.views.map(({ key, path, title, nav }) => ({ key, path, title, navigation: nav ? { label: nav.label, order: nav.order, feature: nav.feature, planned: nav.planned } : null })),
+    settings: (module.settings ?? []).map(section => section.tab.key),
+  }));
+}

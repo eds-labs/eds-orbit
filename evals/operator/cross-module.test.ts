@@ -61,8 +61,8 @@ import { runChat } from "../../apps/api/src/modules/chat-runner.ts";
 import {
   moduleRegistry,
   registerModules,
-  registerTestModules,
 } from "../../apps/api/src/modules/registry.ts";
+import { registerTestModules } from "../../apps/api/tests/support/test-modules.ts";
 import { setModuleEnabled } from "../../apps/api/src/platform/modules/activation.ts";
 import { tasksFixture } from "../../apps/api/tests/fixtures/modules/tasks/contributions.ts";
 import { createPackageProject } from "../../apps/api/tests/support/package-project.ts";

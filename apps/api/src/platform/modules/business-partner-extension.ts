@@ -1,0 +1,35 @@
+import type { DbTx } from "../../../../../packages/db/src/index.ts";
+import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import { DomainError } from "../shared.ts";
+export type BusinessPartnerExtension = {
+  validateDefaults(
+    tx: DbTx,
+    s: Scope,
+    input: { categoryId?: string | null; allocation?: unknown },
+  ): Promise<void>;
+  assertUnreferenced(tx: DbTx, s: Scope, id: string): Promise<void>;
+};
+let extensions: readonly BusinessPartnerExtension[] = [];
+export function registerBusinessPartnerExtensions(
+  values: readonly BusinessPartnerExtension[],
+) {
+  extensions = [...values];
+}
+export async function validateBusinessPartnerDefaults(
+  tx: DbTx,
+  s: Scope,
+  input: { categoryId?: string | null; allocation?: unknown },
+) {
+  if (!extensions.length && (input.categoryId || input.allocation))
+    throw new DomainError("PARTNER_DEFAULTS_UNAVAILABLE", 409);
+  for (const extension of extensions)
+    await extension.validateDefaults(tx, s, input);
+}
+export async function assertBusinessPartnerUnreferenced(
+  tx: DbTx,
+  s: Scope,
+  id: string,
+) {
+  for (const extension of extensions)
+    await extension.assertUnreferenced(tx, s, id);
+}

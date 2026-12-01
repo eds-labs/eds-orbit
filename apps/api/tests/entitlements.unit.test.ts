@@ -14,7 +14,7 @@ const WORKSPACE = "00000000-0000-4000-8000-000000000001";
 describe("entitlements port", () => {
   afterEach(() => setEntitlementsResolver());
 
-  it("gives every workspace the unlimited code default", async () => {
+  it("gives internal workspaces the pinned compatibility grant", async () => {
     const e = await entitlementsFor(WORKSPACE);
     expect(e.agentsMax).toBeNull();
     expect(e.agentsAutomation).toBe(true);
@@ -23,7 +23,8 @@ describe("entitlements port", () => {
       "manual",
       "schedule",
     ]);
-    expect(e.modulesAllowed).toBeNull();
+    expect(e.modulesAllowed?.has("sales")).toBe(true);
+    expect(e.modulesAllowed?.has("future-unknown-module")).toBe(false);
     expect(e.modelsAllowed).toBeNull();
     expect(e.assistantPersonal).toBe(true);
     expect(e.assistantVoice).toBe(true);

@@ -1,3 +1,5 @@
+import { registerTestModules } from "./support/test-modules.ts";
+import { tasksFixture } from "./fixtures/modules/tasks/contributions.ts";
 import { randomBytes } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -25,12 +27,14 @@ import {
 import { setObjectStoreForTests } from "../src/platform/files/files.ts";
 import type { ObjectStore } from "../src/platform/files/s3.ts";
 
+registerTestModules([tasksFixture]);
 const enabled = Boolean(
   process.env.TEST_DATABASE_URL && process.env.TEST_AUTH_DATABASE_URL,
 );
 
 const ENV = {
   ORBIT_EMAIL: "true",
+  ORBIT_SUPPORT: "true",
   ORBIT_FILES: "true",
   FILES_S3_ENDPOINT: "https://files.example.invalid",
   FILES_S3_BUCKET: "orbit-files-test",
@@ -138,6 +142,7 @@ describe.skipIf(!enabled)("several e-mail mailboxes per project", () => {
     const project = await authDb.project.create({
       data: { workspaceId: workspace.id, name: "Synthetic mailboxes" },
     });
+    await scoped(workspace.id, project.id, (tx) => tx.projectModule.create({ data: { workspaceId: workspace.id, projectId: project.id, moduleId: "support", enabled: true, moduleVersion: "1.0.0" } }));
     scope = {
       workspaceId: workspace.id,
       projectId: project.id,

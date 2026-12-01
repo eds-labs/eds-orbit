@@ -56,7 +56,7 @@ describe("SidebarNav", () => {
     for (const route of groups.flatMap((g) => g.entries))
       expect(html, route.key).toContain(href(route.key));
     // "Module" before the first module group, "Projekt" before project.
-    const modules = html.indexOf(">Module<");
+    const modules = html.indexOf(">Marketing und Kommunikation<");
     const project = html.indexOf(">Projekt<");
     expect(modules).toBeGreaterThan(html.indexOf(href("chat")));
     expect(modules).toBeLessThan(

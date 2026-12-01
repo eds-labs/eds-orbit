@@ -1,3 +1,4 @@
+import { moduleDefinition, MODULE_GROUPS } from "../../../../../packages/module-contracts/src/catalog";
 import { labels } from "@/lib/i18n";
 import { moduleSectionId } from "@/platform/settings-center/registry";
 import { manageHref } from "@/platform/settings-center/routes";
@@ -70,9 +71,13 @@ export function buildNavGroups(
 ): NavGroup[] {
   const enabled = (id: string) => modules.some((m) => m.id === id && m.enabled);
   const visible = navOrder(
-    routes.filter((r) => r.nav && routeEnabled(r, enabled)),
+    routes.filter((r) => r.nav && !r.nav.planned && routeEnabled(r, enabled)),
   );
-  const ordered = groupedModules(modules);
+  const categories = Object.keys(MODULE_GROUPS);
+  const ordered = groupedModules(modules).sort((a, b) => {
+    const rank = (id: string) => { const group = moduleDefinition(id)?.group; return group ? categories.indexOf(group) : categories.length; };
+    return rank(a.id) - rank(b.id);
+  });
   const candidates: Array<{ id: string; label: Label | null }> = [
     { id: "top", label: null },
     ...ordered.map((m) => ({ id: m.id, label: m.displayName })),

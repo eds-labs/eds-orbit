@@ -86,7 +86,11 @@ test("private chat blocks without a paid mandate and resumes after reload and pr
       timezone: "Europe/Berlin",
       language: "en",
     },
-    headers: { Origin: "http://localhost:4310" },
+    headers: {
+      Origin: new URL(
+        process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:4310",
+      ).origin,
+    },
   });
   expect(project.status()).toBe(201);
   const otherId = (await project.json()).id as string;
@@ -1019,6 +1023,10 @@ test("Postiz owner selects exact channels for the current project", async ({
   await expect.poll(() => selected).toEqual(["uliquid-x"]);
   await open(page, user.projectId, "content");
   await page.getByRole("button", { name: "New draft" }).first().click();
-  await expect(page.getByRole("option", { name: /uLiquid X/ })).toBeAttached();
-  await expect(page.getByRole("option", { name: /FamilyPlan/ })).toHaveCount(0);
+  await expect(
+    page.getByRole("dialog").getByRole("option", { name: /uLiquid X/ }),
+  ).toBeAttached();
+  await expect(
+    page.getByRole("dialog").getByRole("option", { name: /FamilyPlan/ }),
+  ).toHaveCount(0);
 });

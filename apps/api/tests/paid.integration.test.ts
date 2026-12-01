@@ -105,6 +105,7 @@ import {
   startIndexRefresh,
 } from "../src/modules/knowledge/index-refresh.ts";
 import { setKnowledgeOperations } from "../src/modules/knowledge/operations.ts";
+import { defaultEntitlements, setEntitlementsResolver } from "../src/platform/entitlements/entitlements.ts";
 import { assertManagedIndexRefresh } from "../src/platform/knowledge/index-refresh-authority.ts";
 const enabled = Boolean(
   process.env.TEST_DATABASE_URL && process.env.TEST_AUTH_DATABASE_URL,
@@ -2431,6 +2432,38 @@ describe.skipIf(!enabled)(
       };
       return { index, input };
     }
+    it.each([
+      ["reindex", "revoked"], ["reindex", "disabled"],
+      ["evaluation", "revoked"], ["evaluation", "disabled"],
+    ])("manual %s stops a %s module after reservation without a provider call", async (kind, change) => {
+      let execute: () => Promise<unknown>;
+      if (kind === "reindex") {
+        const index = await run((tx) => beginIndexBuild(tx, s, EMBEDDING_PROFILE));
+        execute = () => buildIndexBatch(s, index.id, randomUUID());
+      } else {
+        const { input } = await evaluationFixture();
+        const job = await run((tx) => queueIndexEvaluation(tx, s, input));
+        execute = () => runIndexEvaluation(s, data(job).resourceId, job.id);
+      }
+      provider.embed.mockClear();
+      provider.afterReserve = async (category) => {
+        if (category !== (kind === "reindex" ? "reindex" : "reindex_evaluation")) return;
+        if (change === "revoked") {
+          const grants = defaultEntitlements();
+          setEntitlementsResolver(() => ({ ...grants, modulesAllowed: new Set([...grants.modulesAllowed!].filter((id) => id !== "knowledge")) }));
+        } else {
+          await auth.organizationModule.create({ data: { workspaceId: s.workspaceId, moduleId: "knowledge", enabled: false } });
+        }
+      };
+      try {
+        await expect(execute()).rejects.toThrow(change === "revoked" ? "MODULE_ENTITLEMENT_REQUIRED" : "ORGANIZATION_MODULE_DISABLED");
+        expect(provider.embed).not.toHaveBeenCalled();
+      } finally {
+        provider.afterReserve = null;
+        setEntitlementsResolver();
+      }
+    });
+
     async function refreshCorpus() {
       await run(async (tx) => {
         for (let i = 0; i < 16; i++)

@@ -1,3 +1,4 @@
+import {registerModules} from "../src/modules/registry.ts";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -140,6 +141,7 @@ describe.skipIf(!enabled)("finance master data", () => {
   let foreign: Scope;
 
   beforeAll(async () => {
+    registerModules();
     const workspace = await newWorkspace();
     owner = await newProject(workspace);
     sibling = await newProject(workspace);

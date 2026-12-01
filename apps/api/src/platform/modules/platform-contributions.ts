@@ -26,17 +26,11 @@ import { sourceSyncScheduler } from "../knowledge/source-sync.ts";
 import { runChatJob } from "../../modules/chat-runner.ts";
 import { stopChatRunForPause } from "../../modules/chat.ts";
 import { embedDocument, syncSource } from "../knowledge/ingestion.ts";
-import { buildIndexBatch } from "../knowledge/reindex.ts";
 import {
   failSiteRun,
   runSiteBatch,
   SITE_QUEUE,
 } from "../knowledge/site-run.ts";
-import { runIndexEvaluation } from "../knowledge/index-evaluation.ts";
-import {
-  EVALUATION_SET_QUEUE,
-  generateEvaluationSet,
-} from "../knowledge/evaluation-set.ts";
 import { pauseCallback, telegramEnabled, telegramWebhook } from "../connections/telegram.ts";
 import { loadConfig } from "../../../../../packages/config/src/index.ts";
 import { sendNotification } from "../notifications/sender.ts";
@@ -283,11 +277,6 @@ export const platformContributions: ModuleContributions = {
         embedDocument(scope, job.resourceId, jobId).then(() => undefined),
     },
     {
-      queueClass: "reindex",
-      handler: ({ scope, job, jobId }) =>
-        buildIndexBatch(scope, job.resourceId, jobId).then(() => undefined),
-    },
-    {
       // One batch of a site source's pages per job; it enqueues the next one.
       queueClass: SITE_QUEUE,
       concurrency: 1,
@@ -328,18 +317,6 @@ export const platformContributions: ModuleContributions = {
       // owner module asked for (IMAP). Records its outcome on the message.
       queueClass: ARCHIVE_QUEUE,
       handler: ({ scope, job }) => archiveInboundEmail(scope, job.resourceId),
-    },
-    {
-      queueClass: "index_evaluation",
-      handler: ({ scope, job, jobId }) =>
-        runIndexEvaluation(scope, job.resourceId, jobId).then(() => undefined),
-    },
-    {
-      // One batch of generated test questions per job (one model call).
-      queueClass: EVALUATION_SET_QUEUE,
-      leaseMs: 180000,
-      handler: ({ scope, job, jobId }) =>
-        generateEvaluationSet(scope, job.resourceId, jobId),
     },
     // One domain event for one subscriber (ADR 0016).
     eventJob,

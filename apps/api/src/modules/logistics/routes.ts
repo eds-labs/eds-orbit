@@ -1,0 +1,85 @@
+import { z } from "zod";
+import type { FastifyRequest } from "fastify";
+import {
+  authDb,
+  scoped,
+  jsonSafe,
+  type DbTx,
+} from "../../../../../packages/db/src/index.ts";
+import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import type { RoutesContribution } from "../../platform/http/routes.ts";
+import {
+  scopeFor,
+  sessionFor,
+  fromNodeHeaders,
+} from "../../platform/tenancy/auth.ts";
+import { PROJECT_OWN } from "../../platform/tenancy/permissions.ts";
+import { readFile } from "../../platform/files/files.ts";
+import { DomainError } from "../../shared.ts";
+import { requireModule as requireFinance } from "./gate.ts";
+import { inModule as inFinance } from "./http.ts";
+import { READ as FINANCE_READ, WRITE as FINANCE_WRITE } from "./permissions.ts";
+import * as ship from "./service.ts";
+
+export const routes: RoutesContribution = ({ app, auth }) => {
+  const b = "/api/projects/:projectId/finance";
+  const id = (params: { id?: string }) => z.uuid().parse(params.id);
+  const projectId = (req: FastifyRequest) =>
+    z.uuid().parse((req.params as { projectId: string }).projectId);
+  app.get(b + "/shipping", (req) =>
+    inFinance(auth, req, FINANCE_READ, ship.shippingOverview),
+  );
+  app.post(b + "/shipping", (req) =>
+    inFinance(auth, req, FINANCE_WRITE, (tx, s) =>
+      ship.createShipment(tx, s, req.body),
+    ),
+  );
+  app.post(b + "/shipping/:id/book", async (req) => {
+    const s = await scopeFor(auth, req, projectId(req), FINANCE_WRITE);
+    return jsonSafe(
+      await ship.bookShipment(s, id(req.params as { id: string })),
+    );
+  });
+  app.post(b + "/shipping/:id/tracking", async (req) => {
+    const s = await scopeFor(auth, req, projectId(req), FINANCE_WRITE);
+    return jsonSafe(
+      await ship.syncTracking(s, id(req.params as { id: string })),
+    );
+  });
+  app.get(b + "/shipping/:id/label", async (req, reply) => {
+    const s = await scopeFor(auth, req, projectId(req), FINANCE_READ);
+    const row = await scoped(s.workspaceId, s.projectId, async (tx) => {
+      await requireFinance(tx, s);
+      return ship.shipment(tx, s, id(req.params as { id: string }));
+    });
+    if (!row.labelFileId) throw new DomainError("NOT_FOUND", 404);
+    const file = await readFile(s, row.labelFileId);
+    return reply
+      .type("application/pdf")
+      .header(
+        "Content-Disposition",
+        'attachment; filename="shipping-label.pdf"',
+      )
+      .send(Buffer.from(file.bytes));
+  });
+  app.post(b + "/shipping/:id/returns", (req) =>
+    inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+      ship.createReturn(tx, s, id(p), req.body),
+    ),
+  );
+  app.post(b + "/returns/:id/receive", (req) =>
+    inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+      ship.receiveReturn(tx, s, id(p)),
+    ),
+  );
+  app.post(
+    b + "/shipping/:id/reconcile",
+    { config: { orbitModuleRecovery: "external.reconcile" } },
+    async (req) => {
+      const s = await scopeFor(auth, req, projectId(req), FINANCE_WRITE);
+      return jsonSafe(
+        await ship.reconcileShipment(s, id(req.params as { id: string })),
+      );
+    },
+  );
+};

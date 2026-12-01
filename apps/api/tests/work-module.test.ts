@@ -19,7 +19,7 @@ describe("project management module skeleton (ADR 0016)", () => {
   afterEach(clear);
 
   it("registers work as an opt-in module with its permissions", () => {
-    expect(modules).toContain(workModule);
+    expect(modules.find(m => m.id === "work")).toMatchObject({id:workModule.id,tables:workModule.tables,permissions:workModule.permissions});
     expect(() => validateRegistry(modules, platformDeclaration)).not.toThrow();
     expect(workModule).toMatchObject({
       id: "work",

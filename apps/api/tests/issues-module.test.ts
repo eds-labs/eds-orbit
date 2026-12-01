@@ -1,3 +1,4 @@
+import { moduleDefinition } from "../../../packages/module-contracts/src/catalog.ts";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -20,7 +21,16 @@ describe("issue center module skeleton (ADR 0018)", () => {
   afterEach(clear);
 
   it("registers issues as an opt-in module with its permissions", () => {
-    expect(modules).toContain(issuesModule);
+    const definition = moduleDefinition(issuesModule.id)!;
+    const registered = modules.find((module) => module.id === issuesModule.id);
+    expect(registered).toEqual({
+      ...issuesModule,
+      definition,
+      displayName: definition.displayName,
+      version: definition.version,
+      dependsOn: definition.dependsOn,
+    });
+    expect(registered!.definition).toBe(definition);
     expect(() => validateRegistry(modules, platformDeclaration)).not.toThrow();
     expect(issuesModule).toMatchObject({
       id: "issues",

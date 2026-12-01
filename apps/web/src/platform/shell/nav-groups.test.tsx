@@ -16,21 +16,15 @@ const enabledIn = (off: string[]) => (id: string) => !off.includes(id);
 describe("buildNavGroups", () => {
   it("orders top, modules by groupOrder, project", () => {
     const groups = buildNavGroups(table.routes, modulesWith());
-    expect(groups.map((g) => g.id)).toEqual([
-      "top",
-      "marketing",
-      "cms",
-      "social",
-      "ads",
-      "seo",
-      "work",
-      "support",
-      "webmail",
-      "issues",
-      "knowledge",
-      "finance",
-      "project",
-    ]);
+    const ids = groups.map(group => group.id);
+    expect(ids[0]).toBe("top");
+    expect(ids.at(-1)).toBe("project");
+    expect(ids.indexOf("crm")).toBeLessThan(ids.indexOf("finance"));
+    expect(ids.indexOf("hr")).toBeLessThan(ids.indexOf("work"));
+    expect(ids.indexOf("work")).toBeLessThan(ids.indexOf("marketing"));
+    expect(ids.indexOf("marketing")).toBeLessThan(ids.indexOf("knowledge"));
+    expect(ids.indexOf("knowledge")).toBeLessThan(ids.indexOf("support"));
+    expect(groups.flatMap(group => group.entries).some(route => route.nav?.planned)).toBe(false);
     expect(groups[0]!.label).toBeNull();
     expect(groups.at(-1)!.label).toEqual({ en: "Project", de: "Projekt" });
   });

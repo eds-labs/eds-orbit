@@ -104,7 +104,9 @@ export async function scoped<T>(
  * A read-only project transaction without the project lock: row-level
  * security applies exactly as in `scoped()`, but no writer of the project can
  * delay it. Only for reads that run on every request of a caller with a short
- * timeout (the webmail bridge, ADR 0026); everything else uses `scoped()`.
+ * timeout (the webmail bridge, ADR 0026), and count-only organization quota
+ * checks while the creator holds its organization quota lock. Other business
+ * operations use `scoped()`.
  */
 export async function scopedRead<T>(
   workspaceId: string,

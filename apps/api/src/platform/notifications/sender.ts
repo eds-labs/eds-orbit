@@ -1,20 +1,24 @@
+import { notificationModuleAvailable } from "./availability.ts";
 import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
   ConnectorError,
   type FetchLike,
 } from "../../../../../packages/connectors/src/index.ts";
-import { audit, data, entity, exception, update } from "../shared.ts";
+import {
+  audit,
+  data,
+  entity,
+  exception,
+  update,
+  DomainError,
+} from "../shared.ts";
 import {
   linkedTelegramConnection,
   telegramEnabled,
   telegramSender,
 } from "../connections/telegram.ts";
-import {
-  ownerEnabled,
-  registeredNotification,
-} from "../modules/contributions.ts";
-import { enabledModules } from "../modules/enforcement.ts";
+import { registeredNotification } from "../modules/contributions.ts";
 
 /**
  * Renders and sends one queued `telegram_notification` job to the owner's
@@ -191,7 +195,7 @@ export async function sendNotification(
       if (!key) return skip("UNKNOWN_KIND");
       if (!telegramEnabled()) return skip("DISABLED");
       // A disabled module's notices are not sent (WP2.4).
-      if (!ownerEnabled(key.owner, await enabledModules(tx, scope)))
+      if (!(await notificationModuleAvailable(tx, scope, key.owner)))
         return skip("MODULE_DISABLED");
       // Only a bot bound to a current owner (R61); anything else is not retried.
       const connection = await linkedTelegramConnection(tx, scope);
@@ -206,6 +210,7 @@ export async function sendNotification(
           notification: { outcome: "sending", at: new Date().toISOString() },
         });
       return {
+        owner: key.owner,
         kind: key.kind,
         ref: key.ref,
         sender,
@@ -241,9 +246,35 @@ export async function sendNotification(
     });
     steps.push({ send: text });
   } else steps.push({ send: text });
+  let transmitted = false;
+  const guarded = (send: () => Promise<unknown>) => async () => {
+    const allowed = await scoped(scope.workspaceId, scope.projectId, (tx) =>
+      notificationModuleAvailable(tx, scope, prepared.owner),
+    );
+    if (!allowed) throw new DomainError("NOTIFICATION_MODULE_UNAVAILABLE", 403);
+    transmitted = true;
+    return send();
+  };
   try {
-    await deliver(steps, sleep, preserveUncertainDelivery);
+    await deliver(
+      steps.map((step) => ({
+        send: guarded(step.send),
+        ...(step.fallback ? { fallback: guarded(step.fallback) } : {}),
+      })),
+      sleep,
+      preserveUncertainDelivery,
+    );
   } catch (error) {
+    if (
+      error instanceof DomainError &&
+      error.code === "NOTIFICATION_MODULE_UNAVAILABLE"
+    ) {
+      await record(scope, jobId, {
+        outcome: transmitted ? "unknown" : "skipped",
+        reason: "MODULE_DISABLED",
+      });
+      return;
+    }
     const code = error instanceof ConnectorError ? error.code : "UNEXPECTED";
     const status =
       error instanceof ConnectorError ? (error.status ?? null) : null;

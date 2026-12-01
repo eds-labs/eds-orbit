@@ -5,7 +5,7 @@ import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import type { Auth } from "../tenancy/auth.ts";
 import { scopeFor } from "../tenancy/auth.ts";
 import { moduleScope } from "../tenancy/module-roles.ts";
-import type { PermissionDef } from "../../../../../packages/module-contracts/src/index.ts";
+import { MODULE_ID, type PermissionDef } from "../../../../../packages/module-contracts/src/index.ts";
 import {
   authorize,
   PROJECT_OWN,
@@ -13,7 +13,7 @@ import {
   PROJECT_WRITE,
 } from "../tenancy/permissions.ts";
 import { assertModuleEnabled } from "../modules/enforcement.ts";
-import { registeredPrivateFiles } from "../modules/contributions.ts";
+import { registeredPrivateFiles, registeredRegistry } from "../modules/contributions.ts";
 import { DomainError } from "../shared.ts";
 import { loadConfig } from "../../../../../packages/config/src/index.ts";
 import { deleteFile, fileRow, readFile, storeFile } from "./files.ts";
@@ -28,7 +28,7 @@ import { deleteFile, fileRow, readFile, storeFile } from "./files.ts";
 // so before parsing).
 
 export const FILE_ROUTE_PREFIX = "/api/projects/:projectId/files";
-const moduleId = z.string().regex(/^[a-z][a-z0-9_]{1,30}$/);
+const moduleId = z.string().regex(MODULE_ID);
 
 /** The member's scope in the file's module, with the permission checked. */
 async function inModule(
@@ -111,7 +111,7 @@ export async function registerFileRoutes(app: FastifyInstance, auth: Auth) {
           const member = await scopeFor(auth, req, projectId);
           const query = z.object({ module: moduleId }).parse(req.query ?? {});
           // The platform writes its own files; members never do.
-          if (query.module === "platform")
+          if (query.module === "platform" || !registeredRegistry().modules.some(module => module.id === query.module))
             throw new DomainError("MODULE_UNKNOWN", 409);
           // Nor into a module that keeps its files to its own routes.
           if (registeredPrivateFiles(query.module))

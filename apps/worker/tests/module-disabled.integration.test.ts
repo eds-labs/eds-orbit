@@ -54,7 +54,8 @@ describe.skipIf(!enabled)("Worker with a disabled module", () => {
     };
     await scoped(scope.workspaceId, scope.projectId, async (tx) => {
       await setModuleEnabled(tx, scope, moduleRegistry(), "marketing", false);
-      for (const topic of ["generation", "ingestion"])
+      await setModuleEnabled(tx, scope, moduleRegistry(), "knowledge", false);
+      for (const topic of ["generation", "ingestion", "reindex", "index_evaluation", "index_evaluation_set"])
         jobs[topic] = (
           await enqueue(
             tx,
@@ -101,6 +102,9 @@ describe.skipIf(!enabled)("Worker with a disabled module", () => {
         error: "MODULE_DISABLED",
         attempts: 0,
       },
+      ...Object.fromEntries(["reindex", "index_evaluation", "index_evaluation_set"].map((queue) => [queue, {
+        status: "blocked_dependency", error: "MODULE_DISABLED", attempts: 0,
+      }])),
       // The platform's ingestion job runs and stops on its missing source.
       ingestion: {
         status: "blocked_dependency",

@@ -155,6 +155,8 @@ export const platformDeclaration: PlatformDeclaration = {
     "AiProfile",
     "AiModelPrice",
     "OrganizationAiBudget",
+    "OrganizationModule",
+    "OrganizationEntitlement",
     "OrganizationSpendCounter",
     "KnowledgeShare",
     "WorkflowBinding",

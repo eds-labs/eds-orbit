@@ -170,6 +170,8 @@ async function runIndexEvaluationBatch(
       `index-evaluation:${requestId}`,
       { agentRunId, taskClass: "index_evaluation", model: index.model },
     );
+    // License/activation may change while budget or provider configuration is awaited.
+    await assertManagedIndexRefresh(tx, s, index.id);
     await markTransmitted(tx, s, reservation.id);
     return {
       request,

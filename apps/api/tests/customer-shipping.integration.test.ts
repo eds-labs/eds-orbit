@@ -156,6 +156,33 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         "uncertain",
       );
       expect(carrier.data().attempts).toBe(1);
+      const oldLogistics = process.env.ORBIT_LOGISTICS;
+      try {
+        process.env.ORBIT_LOGISTICS = "false";
+        expect(
+          (await call("owner", "POST", `${base()}/shipping/${row.id}/book`))
+            .statusCode,
+        ).toBe(404);
+        const uncertain = await call(
+          "owner",
+          "POST",
+          `${base()}/shipping/${row.id}/reconcile`,
+        );
+        expect(uncertain.statusCode, uncertain.body).toBe(409);
+        expect(carrier.data().attempts).toBe(1);
+        carrier.unknownLookup = false;
+        const recovered = await call(
+          "owner",
+          "POST",
+          `${base()}/shipping/${row.id}/reconcile`,
+        );
+        expect(recovered.statusCode, recovered.body).toBe(200);
+        expect(recovered.json().bookingState).toBe("booked");
+        expect(carrier.data().attempts).toBe(1);
+      } finally {
+        if (oldLogistics === undefined) delete process.env.ORBIT_LOGISTICS;
+        else process.env.ORBIT_LOGISTICS = oldLogistics;
+      }
       carrier.unknownLookup = false;
       await Promise.all([
         ship.bookShipment(f.scope(), row.id),
@@ -626,6 +653,51 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         releaseRead();
         setObjectStoreForTests(null);
       }
+    });
+    it("retains Logistics history with Sales disabled and denies new Sales-linked shipments", async () => {
+      const previous = process.env.ORBIT_SALES;
+      process.env.ORBIT_SALES = "false";
+      try {
+        const history = await f.run(ship.shippingOverview);
+        expect(history.shipments.some((row) => row.id === packageId)).toBe(
+          true,
+        );
+        expect(history.deliveries).toEqual([]);
+        const row = history.shipments.find((row) => row.id === packageId)!;
+        await expect(
+          f.run((tx, s) =>
+            ship.createShipment(tx, s, {
+              externalKey: randomUUID(),
+              deliveryId: row.deliveryId,
+              carrier: carrier.id,
+              service: "test-parcel",
+              parcel: f.parcel,
+              lines: [{ lineId: order.lines[0]!.id, quantity: 1 }],
+            }),
+          ),
+        ).rejects.toMatchObject({ status: 404 });
+      } finally {
+        if (previous === undefined) delete process.env.ORBIT_SALES;
+        else process.env.ORBIT_SALES = previous;
+      }
+    });
+    it("removes a released portal object when its source module is disabled and restores it on reactivation", async () => {
+      const previous = process.env.ORBIT_CRM;
+      const url = customer(grants.customerB) + "/file";
+      expect((await call("customerB", "GET", url)).statusCode).toBe(200);
+      process.env.ORBIT_CRM = "false";
+      try {
+        expect((await call("customerB", "GET", url)).statusCode).toBe(404);
+        const overview = await call("customerB", "GET", customer());
+        expect(overview.statusCode).toBe(200);
+        expect(
+          overview.json().items.map((item: { id: string }) => item.id),
+        ).not.toContain(grants.customerB);
+      } finally {
+        if (previous === undefined) delete process.env.ORBIT_CRM;
+        else process.env.ORBIT_CRM = previous;
+      }
+      expect((await call("customerB", "GET", url)).statusCode).toBe(200);
     });
     it("fails closed for disabled modules, permissions, source withdrawal and tenant-scoped database access", async () => {
       for (const who of ["viewer", "customerB", "outsider", ""])

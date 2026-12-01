@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { OrganizationModules } from "./organization-modules";
 import { useResource } from "@/lib/api";
 import { Alert, Button, Loading } from "@/components/ui/primitives";
 import { ResourceError } from "@/platform/ui/collection";
@@ -210,6 +211,13 @@ function AppsSection({ scope }: SectionProps) {
 }
 
 export const organizationSections: readonly ManagementSection[] = [
+  {
+    id: "modules", scope: "organization", area: "overview", order: 10,
+    capability: "organization.members",
+    label: { en: "Modules and licenses", de: "Module und Lizenzen" },
+    description: { en: "Organization activation and Orbit product entitlements.", de: "Organisationsfreigaben und Orbit-Produktlizenzen." },
+    component: OrganizationModules,
+  },
   {
     id: "summary",
     scope: "organization",

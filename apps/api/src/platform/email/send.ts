@@ -1,3 +1,4 @@
+import { assertModuleEnabled } from "../modules/enforcement.ts";
 import { z } from "zod";
 import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -48,7 +49,7 @@ export const outgoingEmail = z
       .max(200)
       .refine((s) => !/[\r\n]/.test(s), "One line"),
     text: z.string().min(1).max(100_000),
-    moduleId: z.string().regex(/^[a-z][a-z0-9_]{1,30}$/),
+    moduleId: z.string().regex(/^[a-z][a-z0-9_-]{1,30}$/),
     /** A notification is marked as automatic, so replies stay away. */
     automatic: z.boolean().default(false),
     inReplyTo: z.string().max(998).optional(),
@@ -78,6 +79,7 @@ export async function queueEmail(
 ) {
   if (!emailEnabled()) throw new DomainError("NOT_FOUND", 404);
   const input = outgoingEmail.parse(raw);
+  await assertModuleEnabled(tx, scope, input.moduleId);
   // RFC 3834: automatic mail (auto-replies, lists, bounces) is never
   // answered, or two auto-responders mail each other forever.
   if (input.inReplyTo && !options.replyingAsPerson) {
@@ -128,6 +130,16 @@ export async function sendQueuedEmail(scope: Scope, messageId: string) {
       if (!["queued", "retry"].includes(d.status)) return null;
       if (!emailEnabled())
         return finish({ status: "skipped", code: "DISABLED" });
+      // The shared queue does not own the business permission: the persisted
+      // sender module must still be entitled before any new SMTP transmission.
+      try {
+        if (typeof d.moduleId !== "string") throw new DomainError("MODULE_NOT_FOUND", 404);
+        await assertModuleEnabled(tx, scope, d.moduleId);
+      } catch (error) {
+        if (!(error instanceof DomainError) || ![403, 404, 409].includes(error.status)) throw error;
+        await audit(tx, scope, "email.module_blocked", row.id, { moduleId: String(d.moduleId ?? ""), reason: error.code });
+        return finish({ status: "failed", code: error.code });
+      }
       const connection = await verifiedEmailConnection(
         tx,
         scope,

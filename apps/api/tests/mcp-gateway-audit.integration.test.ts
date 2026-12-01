@@ -26,10 +26,8 @@ import { loadConfig } from "../../../packages/config/src/index.ts";
 import { makeAuth } from "../src/auth.ts";
 import { buildServer } from "../src/server.ts";
 import { create } from "../src/shared.ts";
-import {
-  registerModules,
-  registerTestModules,
-} from "../src/modules/registry.ts";
+import { registerModules } from "../src/modules/registry.ts";
+import { registerTestModules } from "./support/test-modules.ts";
 import { hashText } from "../src/platform/ai/telemetry.ts";
 import { argsHash } from "../src/platform/mcp/audit.ts";
 import { DPOP_SIGNING_ALGORITHMS } from "better-auth/oauth2";

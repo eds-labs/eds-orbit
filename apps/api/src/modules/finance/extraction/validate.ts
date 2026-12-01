@@ -1,4 +1,4 @@
-import { normalizeCounterpartyName } from "../counterparties.ts";
+import { normalizeCounterpartyName } from "../../crm/contract.ts";
 import { CURRENCY_DECIMALS, isCurrency, parseAmount } from "../money.ts";
 import type { FinanceSettings } from "../settings.ts";
 import { EXTRACTION_SCHEMA_VERSION, type Extraction } from "./schema.ts";

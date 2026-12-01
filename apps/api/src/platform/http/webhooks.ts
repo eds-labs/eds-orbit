@@ -10,6 +10,7 @@ import {
   decryptCredential,
 } from "../connections/connections.ts";
 import { registeredWebhook } from "../modules/contributions.ts";
+import { assertModuleEnabled } from "../modules/enforcement.ts";
 import { enqueue } from "../jobs/enqueue.ts";
 import { clientIp } from "../../client-ip.ts";
 
@@ -32,7 +33,7 @@ export const WEBHOOK_URL = new RegExp(
  * every public ingress, exist only while ORBIT_PUBLIC_INGRESS is on.
  */
 export const CALLBACK_PREFIX = "/api/callbacks/";
-export const CALLBACK_URL = /^\/api\/callbacks\/[a-z][a-z0-9_]{1,30}\/[a-z0-9-]{1,40}$/;
+export const CALLBACK_URL = /^\/api\/callbacks\/[a-z][a-z0-9_-]{1,30}\/[a-z0-9-]{1,40}$/;
 const MAX_BYTES = 262_144;
 /** Hook calls per minute from one client address, across all connections. */
 export const HOOKS_PER_ADDRESS = 600;
@@ -186,6 +187,8 @@ export async function registerWebhookRoutes(
             });
             return { status: 401 as const };
           }
+          // A verified webhook may not start new business after license or activation withdrawal.
+          await assertModuleEnabled(tx, scope, provider.owner);
           let body: unknown;
           try {
             body = JSON.parse(rawBody);

@@ -1,3 +1,4 @@
+import { assertOrganizationMemberLimit } from "../entitlements/member-limit.ts";
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import {
@@ -233,6 +234,7 @@ async function grant(
   const current = await tx.workspaceMember.findUnique({
     where: { workspaceId_userId: { workspaceId, userId } },
   });
+  await assertOrganizationMemberLimit(tx, workspaceId, userId, input.role === "owner");
   // An invitation never demotes an owner.
   if (!current || (input.role === "owner" && current.role !== "owner"))
     await tx.workspaceMember.upsert({

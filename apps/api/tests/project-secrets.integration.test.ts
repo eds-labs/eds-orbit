@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { authDb, closeDatabase, scoped } from "../../../packages/db/src/index.ts";
 import type { ServerModule } from "../../../packages/module-contracts/src/index.ts";
-import { registerModules, registerTestModules } from "../src/modules/registry.ts";
+import { registerModules } from "../src/modules/registry.ts";
+import { registerTestModules } from "./support/test-modules.ts";
 import { connectionSecret } from "../src/platform/connections/central.ts";
 import { centralProviders } from "../src/platform/administration/connections.ts";
 import { platformActions } from "../src/platform/http/platform-actions.ts";

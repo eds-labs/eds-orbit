@@ -1,3 +1,4 @@
+import { moduleDefinition } from "../../../packages/module-contracts/src/catalog.ts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadConfig } from "../../../packages/config/src/index.ts";
 import { validateRegistry } from "../../../packages/module-contracts/src/index.ts";
@@ -24,7 +25,16 @@ describe("content module skeleton (ADR 0029, CH1.4)", () => {
   });
 
   it("registers cms as an opt-in module; editors may decide publications by permission (E-4)", () => {
-    expect(modules).toContain(cmsModule);
+    const definition = moduleDefinition(cmsModule.id)!;
+    const registered = modules.find((module) => module.id === cmsModule.id);
+    expect(registered).toEqual({
+      ...cmsModule,
+      definition,
+      displayName: definition.displayName,
+      version: definition.version,
+      dependsOn: definition.dependsOn,
+    });
+    expect(registered!.definition).toBe(definition);
     expect(() => validateRegistry(modules, platformDeclaration)).not.toThrow();
     expect(cmsModule).toMatchObject({
       id: "cms",

@@ -1,6 +1,6 @@
 {
   "format": "orbit-dependency-inventory-v1",
-  "generatedAt": "2026-09-17T13:16:05.789Z",
+  "generatedAt": "2026-12-01T08:42:02.645Z",
   "scope": "installed local workspace dependency packages; not a complete container SBOM",
   "components": [
     {
@@ -8,6 +8,12 @@
       "version": "5.3.0",
       "license": "MIT",
       "repository": "https://github.com/aleclarson/quick-lru"
+    },
+    {
+      "name": "@anthropic-ai/sdk",
+      "version": "0.135.0",
+      "license": "MIT",
+      "repository": "github:anthropics/anthropic-sdk-typescript"
     },
     {
       "name": "@babel/code-frame",
@@ -22,52 +28,70 @@
       "repository": "https://github.com/babel/babel.git"
     },
     {
+      "name": "@babel/runtime",
+      "version": "7.29.10",
+      "license": "MIT",
+      "repository": "https://github.com/babel/babel.git"
+    },
+    {
+      "name": "@better-auth/cimd",
+      "version": "1.7.10",
+      "license": "MIT",
+      "repository": "git+https://github.com/better-auth/better-auth.git"
+    },
+    {
       "name": "@better-auth/core",
-      "version": "1.7.5",
+      "version": "1.7.10",
       "license": "MIT",
       "repository": "git+https://github.com/better-auth/better-auth.git"
     },
     {
       "name": "@better-auth/drizzle-adapter",
-      "version": "1.7.5",
+      "version": "1.7.10",
       "license": "MIT",
       "repository": "git+https://github.com/better-auth/better-auth.git"
     },
     {
       "name": "@better-auth/kysely-adapter",
-      "version": "1.7.5",
+      "version": "1.7.10",
+      "license": "MIT",
+      "repository": "git+https://github.com/better-auth/better-auth.git"
+    },
+    {
+      "name": "@better-auth/mcp",
+      "version": "1.7.10",
       "license": "MIT",
       "repository": "git+https://github.com/better-auth/better-auth.git"
     },
     {
       "name": "@better-auth/memory-adapter",
-      "version": "1.7.5",
+      "version": "1.7.10",
       "license": "MIT",
       "repository": "git+https://github.com/better-auth/better-auth.git"
     },
     {
       "name": "@better-auth/mongo-adapter",
-      "version": "1.7.5",
+      "version": "1.7.10",
+      "license": "MIT",
+      "repository": "git+https://github.com/better-auth/better-auth.git"
+    },
+    {
+      "name": "@better-auth/oauth-provider",
+      "version": "1.7.10",
       "license": "MIT",
       "repository": "git+https://github.com/better-auth/better-auth.git"
     },
     {
       "name": "@better-auth/prisma-adapter",
-      "version": "1.7.5",
+      "version": "1.7.10",
       "license": "MIT",
       "repository": "git+https://github.com/better-auth/better-auth.git"
     },
     {
       "name": "@better-auth/telemetry",
-      "version": "1.7.5",
+      "version": "1.7.10",
       "license": "MIT",
       "repository": "git+https://github.com/better-auth/better-auth.git"
-    },
-    {
-      "name": "@better-auth/utils",
-      "version": "0.4.2",
-      "license": "MIT",
-      "repository": "git+https://github.com/better-auth/utils.git"
     },
     {
       "name": "@better-auth/utils",
@@ -80,6 +104,30 @@
       "version": "1.3.2",
       "license": "MIT",
       "repository": "git+https://github.com/better-auth/better-fetch.git"
+    },
+    {
+      "name": "@dnd-kit/accessibility",
+      "version": "3.1.1",
+      "license": "MIT",
+      "repository": "git+https://github.com/clauderic/dnd-kit.git"
+    },
+    {
+      "name": "@dnd-kit/core",
+      "version": "6.3.1",
+      "license": "MIT",
+      "repository": "git+https://github.com/clauderic/dnd-kit.git"
+    },
+    {
+      "name": "@dnd-kit/sortable",
+      "version": "10.0.0",
+      "license": "MIT",
+      "repository": "git+https://github.com/clauderic/dnd-kit.git"
+    },
+    {
+      "name": "@dnd-kit/utilities",
+      "version": "3.2.2",
+      "license": "MIT",
+      "repository": "git+https://github.com/clauderic/dnd-kit.git"
     },
     {
       "name": "@electric-sql/pglite",
@@ -166,6 +214,24 @@
       "repository": "git+https://github.com/fastify/fastify-swagger.git"
     },
     {
+      "name": "@floating-ui/core",
+      "version": "1.8.0",
+      "license": "MIT",
+      "repository": "https://github.com/floating-ui/floating-ui.git"
+    },
+    {
+      "name": "@floating-ui/dom",
+      "version": "1.8.0",
+      "license": "MIT",
+      "repository": "https://github.com/floating-ui/floating-ui.git"
+    },
+    {
+      "name": "@floating-ui/utils",
+      "version": "0.2.12",
+      "license": "MIT",
+      "repository": "https://github.com/floating-ui/floating-ui.git"
+    },
+    {
       "name": "@img/colour",
       "version": "1.1.0",
       "license": "MIT",
@@ -173,13 +239,13 @@
     },
     {
       "name": "@img/sharp-darwin-arm64",
-      "version": "0.35.4",
+      "version": "0.35.5",
       "license": "Apache-2.0",
       "repository": "git+https://github.com/lovell/sharp.git"
     },
     {
       "name": "@img/sharp-libvips-darwin-arm64",
-      "version": "1.3.3",
+      "version": "1.3.4",
       "license": "LGPL-3.0-or-later",
       "repository": "git+https://github.com/lovell/sharp-libvips.git"
     },
@@ -226,6 +292,18 @@
       "repository": "lukeed/ms"
     },
     {
+      "name": "@modelcontextprotocol/core",
+      "version": "2.3.1",
+      "license": "Apache-2.0",
+      "repository": "git+https://github.com/modelcontextprotocol/typescript-sdk.git"
+    },
+    {
+      "name": "@modelcontextprotocol/server",
+      "version": "2.3.1",
+      "license": "Apache-2.0",
+      "repository": "git+https://github.com/modelcontextprotocol/typescript-sdk.git"
+    },
+    {
       "name": "@msgpackr-extract/msgpackr-extract-darwin-arm64",
       "version": "3.0.4",
       "license": "MIT",
@@ -245,13 +323,13 @@
     },
     {
       "name": "@next/env",
-      "version": "16.3.5",
+      "version": "16.4.5",
       "license": "MIT",
       "repository": "https://github.com/vercel/next.js"
     },
     {
       "name": "@next/swc-darwin-arm64",
-      "version": "16.3.5",
+      "version": "16.4.5",
       "license": "MIT",
       "repository": "https://github.com/vercel/next.js"
     },
@@ -268,6 +346,30 @@
       "repository": "git+https://github.com/paulmillr/noble-hashes.git"
     },
     {
+      "name": "@openai/chatkit",
+      "version": "1.9.0",
+      "license": "MIT",
+      "repository": "https://github.com/openai/chatkit-js"
+    },
+    {
+      "name": "@openai/chatkit-react",
+      "version": "1.6.1",
+      "license": "MIT",
+      "repository": "https://github.com/openai/chatkit-js"
+    },
+    {
+      "name": "@opencoredev/social-sdk",
+      "version": "0.5.0",
+      "license": "MIT",
+      "repository": "git+https://github.com/opencoredev/social-sdk.git"
+    },
+    {
+      "name": "@opentelemetry/api",
+      "version": "1.9.1",
+      "license": "Apache-2.0",
+      "repository": "open-telemetry/opentelemetry-js"
+    },
+    {
       "name": "@opentelemetry/semantic-conventions",
       "version": "1.43.0",
       "license": "Apache-2.0",
@@ -275,7 +377,7 @@
     },
     {
       "name": "@oxc-project/types",
-      "version": "0.149.0",
+      "version": "0.154.0",
       "license": "MIT",
       "repository": "git+https://github.com/oxc-project/oxc.git"
     },
@@ -467,7 +569,7 @@
     },
     {
       "name": "@rolldown/binding-darwin-arm64",
-      "version": "1.2.8",
+      "version": "1.2.14",
       "license": "MIT",
       "repository": "git+https://github.com/rolldown/rolldown.git"
     },
@@ -476,6 +578,12 @@
       "version": "1.0.1",
       "license": "MIT",
       "repository": "git+https://github.com/rolldown/plugins.git"
+    },
+    {
+      "name": "@stablelib/base64",
+      "version": "1.0.1",
+      "license": "MIT",
+      "repository": "https://github.com/StableLib/stablelib"
     },
     {
       "name": "@standard-schema/spec",
@@ -512,6 +620,174 @@
       "version": "4.3.3",
       "license": "MIT",
       "repository": "https://github.com/tailwindlabs/tailwindcss.git"
+    },
+    {
+      "name": "@tiptap/core",
+      "version": "3.32.2",
+      "license": "MIT",
+      "repository": "https://github.com/ueberdosis/tiptap"
+    },
+    {
+      "name": "@tiptap/extension-blockquote",
+      "version": "3.32.2",
+      "license": "MIT",
+      "repository": "https://github.com/ueberdosis/tiptap"
+    },
+    {
+      "name": "@tiptap/extension-bold",
+      "version": "3.32.2",
+      "license": "MIT",
+      "repository": "https://github.com/ueberdosis/tiptap"
+    },
+    {
+      "name": "@tiptap/extension-bubble-menu",
+      "version": "3.32.2",
+      "license": "MIT",
+      "repository": "https://github.com/ueberdosis/tiptap"
+    },
+    {
+      "name": "@tiptap/extension-bullet-list",
+      "version": "3.32.2",
+      "license": "MIT",
+      "repository": "https://github.com/ueberdosis/tiptap"
+    },
+    {
+      "name": "@tiptap/extension-code",
+      "version": "3.32.2",
+      "license": "MIT",
+      "repository": "https://github.com/ueberdosis/tiptap"
+    },
+    {
+      "name": "@tiptap/extension-code-block",
+      "version": "3.32.2",
+      "license": "MIT",
+      "repository": "https://github.com/ueberdosis/tiptap"
+    },
+    {
+      "name": "@tiptap/extension-document",
+      "version": "3.32.2",
+      "license": "MIT",
+      "repository": "https://github.com/ueberdosis/tiptap"
+    },
+    {
+      "name": "@tiptap/extension-dropcursor",
+      "version": "3.32.2",
+      "license": "MIT",
+      "repository": "https://github.com/ueberdosis/tiptap"
+    },
+    {
+      "name": "@tiptap/extension-floating-menu",
+      "version": "3.32.2",
+      "license": "MIT",
+      "repository": "https://github.com/ueberdosis/tiptap"
+    },
+    {
+      "name": "@tiptap/extension-gapcursor",
+      "version": "3.32.2",
+      "license": "MIT",
+      "repository": "https://github.com/ueberdosis/tiptap"
+    },
+    {
+      "name": "@tiptap/extension-hard-break",
+      "version": "3.32.2",
+      "license": "MIT",
+      "repository": "https://github.com/ueberdosis/tiptap"
+    },
+    {
+      "name": "@tiptap/extension-heading",
+      "version": "3.32.2",
+      "license": "MIT",
+      "repository": "https://github.com/ueberdosis/tiptap"
+    },
+    {
+      "name": "@tiptap/extension-horizontal-rule",
+      "version": "3.32.2",
+      "license": "MIT",
+      "repository": "https://github.com/ueberdosis/tiptap"
+    },
+    {
+      "name": "@tiptap/extension-italic",
+      "version": "3.32.2",
+      "license": "MIT",
+      "repository": "https://github.com/ueberdosis/tiptap"
+    },
+    {
+      "name": "@tiptap/extension-link",
+      "version": "3.32.2",
+      "license": "MIT",
+      "repository": "https://github.com/ueberdosis/tiptap"
+    },
+    {
+      "name": "@tiptap/extension-list",
+      "version": "3.32.2",
+      "license": "MIT",
+      "repository": "https://github.com/ueberdosis/tiptap"
+    },
+    {
+      "name": "@tiptap/extension-list-item",
+      "version": "3.32.2",
+      "license": "MIT",
+      "repository": "https://github.com/ueberdosis/tiptap"
+    },
+    {
+      "name": "@tiptap/extension-list-keymap",
+      "version": "3.32.2",
+      "license": "MIT",
+      "repository": "https://github.com/ueberdosis/tiptap"
+    },
+    {
+      "name": "@tiptap/extension-ordered-list",
+      "version": "3.32.2",
+      "license": "MIT",
+      "repository": "https://github.com/ueberdosis/tiptap"
+    },
+    {
+      "name": "@tiptap/extension-paragraph",
+      "version": "3.32.2",
+      "license": "MIT",
+      "repository": "https://github.com/ueberdosis/tiptap"
+    },
+    {
+      "name": "@tiptap/extension-strike",
+      "version": "3.32.2",
+      "license": "MIT",
+      "repository": "https://github.com/ueberdosis/tiptap"
+    },
+    {
+      "name": "@tiptap/extension-text",
+      "version": "3.32.2",
+      "license": "MIT",
+      "repository": "https://github.com/ueberdosis/tiptap"
+    },
+    {
+      "name": "@tiptap/extension-underline",
+      "version": "3.32.2",
+      "license": "MIT",
+      "repository": "https://github.com/ueberdosis/tiptap"
+    },
+    {
+      "name": "@tiptap/extensions",
+      "version": "3.32.2",
+      "license": "MIT",
+      "repository": "https://github.com/ueberdosis/tiptap"
+    },
+    {
+      "name": "@tiptap/pm",
+      "version": "3.32.2",
+      "license": "MIT",
+      "repository": "https://github.com/ueberdosis/tiptap"
+    },
+    {
+      "name": "@tiptap/react",
+      "version": "3.32.2",
+      "license": "MIT",
+      "repository": "https://github.com/ueberdosis/tiptap"
+    },
+    {
+      "name": "@tiptap/starter-kit",
+      "version": "3.32.2",
+      "license": "MIT",
+      "repository": "https://github.com/ueberdosis/tiptap"
     },
     {
       "name": "@types/chai",
@@ -616,6 +892,12 @@
       "repository": "https://github.com/DefinitelyTyped/DefinitelyTyped.git"
     },
     {
+      "name": "@types/nodemailer",
+      "version": "8.0.2",
+      "license": "MIT",
+      "repository": "https://github.com/DefinitelyTyped/DefinitelyTyped.git"
+    },
+    {
       "name": "@types/pg",
       "version": "8.23.1",
       "license": "MIT",
@@ -640,10 +922,10 @@
       "repository": "https://github.com/DefinitelyTyped/DefinitelyTyped.git"
     },
     {
-      "name": "@typescript/typescript-darwin-arm64",
-      "version": "7.0.2",
-      "license": "Apache-2.0",
-      "repository": "https://github.com/microsoft/TypeScript.git"
+      "name": "@types/use-sync-external-store",
+      "version": "0.0.6",
+      "license": "MIT",
+      "repository": "https://github.com/DefinitelyTyped/DefinitelyTyped.git"
     },
     {
       "name": "@visx/curve",
@@ -716,6 +998,12 @@
       "version": "0.8.15",
       "license": "MIT",
       "repository": "git://github.com/xmldom/xmldom.git"
+    },
+    {
+      "name": "@zone-eu/mailsplit",
+      "version": "5.4.19",
+      "license": "(MIT OR EUPL-1.1+)",
+      "repository": "https://github.com/zone-eu/mailsplit.git"
     },
     {
       "name": "abstract-logging",
@@ -803,13 +1091,13 @@
     },
     {
       "name": "better-auth",
-      "version": "1.7.5",
+      "version": "1.7.10",
       "license": "MIT",
       "repository": "git+https://github.com/better-auth/better-auth.git"
     },
     {
       "name": "better-call",
-      "version": "1.4.0",
+      "version": "1.4.2",
       "license": "MIT",
       "repository": "git+https://github.com/better-auth/better-call.git"
     },
@@ -940,6 +1228,12 @@
       "repository": "git@github.com:moxystudio/node-cross-spawn.git"
     },
     {
+      "name": "cross-spawn",
+      "version": "7.1.0",
+      "license": "MIT",
+      "repository": "git@github.com:moxystudio/node-cross-spawn.git"
+    },
+    {
       "name": "csstype",
       "version": "3.2.3",
       "license": "MIT",
@@ -1048,12 +1342,6 @@
       "repository": "git+https://github.com/RebeccaStevens/deepmerge-ts.git"
     },
     {
-      "name": "deepmerge-ts",
-      "version": "7.1.5",
-      "license": "BSD-3-Clause",
-      "repository": "git+https://github.com/RebeccaStevens/deepmerge-ts.git"
-    },
-    {
       "name": "defu",
       "version": "6.1.7",
       "license": "MIT",
@@ -1157,7 +1445,7 @@
     },
     {
       "name": "effect",
-      "version": "3.20.0",
+      "version": "3.22.1",
       "license": "MIT",
       "repository": "https://github.com/Effect-TS/effect.git"
     },
@@ -1172,6 +1460,12 @@
       "version": "2.0.0",
       "license": "MIT",
       "repository": "lukeed/empathic"
+    },
+    {
+      "name": "encoding-japanese",
+      "version": "2.4.0",
+      "license": "MIT",
+      "repository": "https://github.com/polygonplanet/encoding.js.git"
     },
     {
       "name": "enhanced-resolve",
@@ -1258,6 +1552,12 @@
       "repository": "git+https://github.com/epoberezkin/fast-deep-equal.git"
     },
     {
+      "name": "fast-equals",
+      "version": "5.4.5",
+      "license": "MIT",
+      "repository": "git+https://github.com/planttheidea/fast-equals.git"
+    },
+    {
       "name": "fast-json-stringify",
       "version": "7.0.1",
       "license": "MIT",
@@ -1268,6 +1568,12 @@
       "version": "1.1.2",
       "license": "MIT",
       "repository": "git+https://github.com/anonrig/fast-querystring.git"
+    },
+    {
+      "name": "fast-sha256",
+      "version": "1.3.0",
+      "license": "Unlicense",
+      "repository": "https://github.com/dchest/fast-sha256-js"
     },
     {
       "name": "fast-uri",
@@ -1396,6 +1702,12 @@
       "repository": "https://github.com/pillarjs/iconv-lite.git"
     },
     {
+      "name": "imapflow",
+      "version": "2.2.1",
+      "license": "MIT",
+      "repository": "git+https://github.com/postalsys/imapflow.git"
+    },
+    {
       "name": "immediate",
       "version": "3.0.6",
       "license": "MIT",
@@ -1504,6 +1816,12 @@
       "repository": "git+https://github.com/Eomm/json-schema-resolver.git"
     },
     {
+      "name": "json-schema-to-ts",
+      "version": "3.1.1",
+      "license": "MIT",
+      "repository": "git+https://github.com/ThomasAribart/json-schema-to-ts.git"
+    },
+    {
       "name": "json-schema-traverse",
       "version": "1.0.0",
       "license": "MIT",
@@ -1526,6 +1844,24 @@
       "version": "1.7.1",
       "license": "MIT",
       "repository": "https://github.com/apostrophecms/apostrophe.git"
+    },
+    {
+      "name": "libbase64",
+      "version": "1.3.1",
+      "license": "MIT",
+      "repository": "git://github.com/nodemailer/libbase64.git"
+    },
+    {
+      "name": "libmime",
+      "version": "5.4.6",
+      "license": "MIT",
+      "repository": "git+https://github.com/nodemailer/libmime.git"
+    },
+    {
+      "name": "libqp",
+      "version": "2.1.2",
+      "license": "MIT",
+      "repository": "git://github.com/nodemailer/libqp.git"
     },
     {
       "name": "lie",
@@ -1562,6 +1898,12 @@
       "version": "1.33.0",
       "license": "MPL-2.0",
       "repository": "https://github.com/parcel-bundler/lightningcss.git"
+    },
+    {
+      "name": "linkifyjs",
+      "version": "4.4.0",
+      "license": "MIT",
+      "repository": "git+https://github.com/nfrasser/linkifyjs.git"
     },
     {
       "name": "lodash",
@@ -1648,12 +1990,6 @@
       "repository": "git+https://github.com/sidorares/node-mysql2.git"
     },
     {
-      "name": "mysql2",
-      "version": "3.15.3",
-      "license": "MIT",
-      "repository": "git+https://github.com/sidorares/node-mysql2.git"
-    },
-    {
       "name": "named-placeholders",
       "version": "1.1.6",
       "license": "MIT",
@@ -1673,7 +2009,7 @@
     },
     {
       "name": "next",
-      "version": "16.3.5",
+      "version": "16.4.5",
       "license": "MIT",
       "repository": "vercel/next.js"
     },
@@ -1688,6 +2024,12 @@
       "version": "5.2.2",
       "license": "MIT",
       "repository": "https://github.com/prebuild/node-gyp-build.git"
+    },
+    {
+      "name": "nodemailer",
+      "version": "10.0.13",
+      "license": "MIT-0",
+      "repository": "https://github.com/nodemailer/nodemailer.git"
     },
     {
       "name": "obug",
@@ -1709,7 +2051,7 @@
     },
     {
       "name": "openai",
-      "version": "7.17.0",
+      "version": "7.25.0",
       "license": "Apache-2.0",
       "repository": "github:openai/openai-node"
     },
@@ -1730,6 +2072,12 @@
       "version": "0.2.4",
       "license": "BSD-2-Clause",
       "repository": "https://github.com/mwilliamson/node-options.git"
+    },
+    {
+      "name": "orderedmap",
+      "version": "2.1.1",
+      "license": "MIT",
+      "repository": "git+https://github.com/marijnh/orderedmap.git"
     },
     {
       "name": "pako",
@@ -1882,6 +2230,12 @@
       "repository": "https://github.com/blakeembrey/pluralize.git"
     },
     {
+      "name": "postal-mime",
+      "version": "4.0.11",
+      "license": "MIT-0",
+      "repository": "git+https://github.com/postalsys/postal-mime.git"
+    },
+    {
       "name": "postcss",
       "version": "8.5.28",
       "license": "MIT",
@@ -1964,6 +2318,84 @@
       "version": "4.1.2",
       "license": "MIT",
       "repository": "git@github.com:moxystudio/node-proper-lockfile.git"
+    },
+    {
+      "name": "prosemirror-changeset",
+      "version": "2.4.6",
+      "license": "MIT",
+      "repository": "git+https://code.haverbeke.berlin/prosemirror/prosemirror-changeset.git"
+    },
+    {
+      "name": "prosemirror-commands",
+      "version": "1.7.2",
+      "license": "MIT",
+      "repository": "git+https://code.haverbeke.berlin/prosemirror/prosemirror-commands.git"
+    },
+    {
+      "name": "prosemirror-dropcursor",
+      "version": "1.8.4",
+      "license": "MIT",
+      "repository": "git+https://code.haverbeke.berlin/prosemirror/prosemirror-dropcursor.git"
+    },
+    {
+      "name": "prosemirror-gapcursor",
+      "version": "1.4.1",
+      "license": "MIT",
+      "repository": "git://github.com/prosemirror/prosemirror-gapcursor.git"
+    },
+    {
+      "name": "prosemirror-history",
+      "version": "1.5.1",
+      "license": "MIT",
+      "repository": "git+https://code.haverbeke.berlin/prosemirror/prosemirror-history.git"
+    },
+    {
+      "name": "prosemirror-inputrules",
+      "version": "1.6.0",
+      "license": "MIT",
+      "repository": "git+https://code.haverbeke.berlin/prosemirror/prosemirror-inputrules.git"
+    },
+    {
+      "name": "prosemirror-keymap",
+      "version": "1.2.3",
+      "license": "MIT",
+      "repository": "git://github.com/prosemirror/prosemirror-keymap.git"
+    },
+    {
+      "name": "prosemirror-model",
+      "version": "1.25.13",
+      "license": "MIT",
+      "repository": "git+https://code.haverbeke.berlin/prosemirror/prosemirror-model.git"
+    },
+    {
+      "name": "prosemirror-schema-list",
+      "version": "1.6.0",
+      "license": "MIT",
+      "repository": "git+https://code.haverbeke.berlin/prosemirror/prosemirror-schema-list.git"
+    },
+    {
+      "name": "prosemirror-state",
+      "version": "1.4.4",
+      "license": "MIT",
+      "repository": "git://github.com/prosemirror/prosemirror-state.git"
+    },
+    {
+      "name": "prosemirror-tables",
+      "version": "1.8.5",
+      "license": "MIT",
+      "repository": "https://github.com/ProseMirror/prosemirror-tables.git"
+    },
+    {
+      "name": "prosemirror-transform",
+      "version": "1.12.6",
+      "license": "MIT",
+      "repository": "git+https://code.haverbeke.berlin/prosemirror/prosemirror-transform.git"
+    },
+    {
+      "name": "prosemirror-view",
+      "version": "1.42.9",
+      "license": "MIT",
+      "repository": "git+https://code.haverbeke.berlin/prosemirror/prosemirror-view.git"
     },
     {
       "name": "pure-rand",
@@ -2069,9 +2501,15 @@
     },
     {
       "name": "rolldown",
-      "version": "1.2.8",
+      "version": "1.2.14",
       "license": "MIT",
       "repository": "git+https://github.com/rolldown/rolldown.git"
+    },
+    {
+      "name": "rope-sequence",
+      "version": "1.3.4",
+      "license": "MIT",
+      "repository": "git+https://github.com/marijnh/rope-sequence.git"
     },
     {
       "name": "rou3",
@@ -2128,12 +2566,6 @@
       "repository": "git+https://github.com/npm/node-semver.git"
     },
     {
-      "name": "seq-queue",
-      "version": "0.0.5",
-      "license": "REVIEW_REQUIRED",
-      "repository": "git@github.com:changchang/seq-queue.git"
-    },
-    {
       "name": "set-cookie-parser",
       "version": "3.1.2",
       "license": "MIT",
@@ -2153,7 +2585,7 @@
     },
     {
       "name": "sharp",
-      "version": "0.35.4",
+      "version": "0.35.5",
       "license": "Apache-2.0",
       "repository": "git+https://github.com/lovell/sharp.git"
     },
@@ -2188,6 +2620,18 @@
       "repository": "https://github.com/tapjs/signal-exit.git"
     },
     {
+      "name": "smart-buffer",
+      "version": "4.2.0",
+      "license": "MIT",
+      "repository": "https://github.com/JoshGlazebrook/smart-buffer.git"
+    },
+    {
+      "name": "socks",
+      "version": "2.8.10",
+      "license": "MIT",
+      "repository": "git+https://github.com/JoshGlazebrook/socks.git"
+    },
+    {
       "name": "sonic-boom",
       "version": "4.2.1",
       "license": "MIT",
@@ -2195,7 +2639,7 @@
     },
     {
       "name": "source-map-js",
-      "version": "1.2.1",
+      "version": "1.2.2",
       "license": "BSD-3-Clause",
       "repository": "7rulnik/source-map-js"
     },
@@ -2218,12 +2662,6 @@
       "repository": "git+https://github.com/mysqljs/sql-escaper.git"
     },
     {
-      "name": "sqlstring",
-      "version": "2.3.3",
-      "license": "MIT",
-      "repository": "mysqljs/sqlstring"
-    },
-    {
       "name": "stackback",
       "version": "0.0.2",
       "license": "MIT",
@@ -2234,6 +2672,12 @@
       "version": "2.1.0",
       "license": "MIT",
       "repository": "git+https://github.com/luin/asCallback.git"
+    },
+    {
+      "name": "standardwebhooks",
+      "version": "1.1.1",
+      "license": "MIT",
+      "repository": "https://github.com/standard-webhooks/standard-webhooks"
     },
     {
       "name": "std-env",
@@ -2314,6 +2758,12 @@
       "repository": "git+https://github.com/kibertoad/toad-cache.git"
     },
     {
+      "name": "ts-algebra",
+      "version": "2.0.0",
+      "license": "MIT",
+      "repository": "git+https://github.com/ThomasAribart/ts-algebra.git"
+    },
+    {
       "name": "tslib",
       "version": "2.8.1",
       "license": "0BSD",
@@ -2338,12 +2788,6 @@
       "repository": "https://github.com/microsoft/TypeScript.git"
     },
     {
-      "name": "typescript",
-      "version": "7.0.2",
-      "license": "Apache-2.0",
-      "repository": "https://github.com/microsoft/TypeScript.git"
-    },
-    {
       "name": "underscore",
       "version": "1.13.8",
       "license": "MIT",
@@ -2362,6 +2806,12 @@
       "repository": "git+https://github.com/andreinwald/uri-js-replace.git"
     },
     {
+      "name": "use-sync-external-store",
+      "version": "1.7.0",
+      "license": "MIT",
+      "repository": "https://github.com/react/react.git"
+    },
+    {
       "name": "util-deprecate",
       "version": "1.0.2",
       "license": "MIT",
@@ -2375,7 +2825,7 @@
     },
     {
       "name": "vite",
-      "version": "8.3.0",
+      "version": "8.3.3",
       "license": "MIT",
       "repository": "git+https://github.com/vitejs/vite.git"
     },
@@ -2384,6 +2834,12 @@
       "version": "5.0.1",
       "license": "MIT",
       "repository": "git+https://github.com/vitest-dev/vitest.git"
+    },
+    {
+      "name": "w3c-keyname",
+      "version": "2.2.8",
+      "license": "MIT",
+      "repository": "git+https://github.com/marijnh/w3c-keyname.git"
     },
     {
       "name": "which",
@@ -2435,7 +2891,7 @@
     },
     {
       "name": "zod",
-      "version": "4.6.5",
+      "version": "4.6.7",
       "license": "MIT",
       "repository": "git+https://github.com/colinhacks/zod.git"
     }

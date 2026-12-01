@@ -1,4 +1,8 @@
 import {
+  defaultEntitlements,
+  setEntitlementsResolver,
+} from "../src/platform/entitlements/entitlements.ts";
+import {
   afterAll,
   afterEach,
   beforeEach,
@@ -309,6 +313,7 @@ describe.skipIf(!enabled)("Orbit Agents Telegram notifications", () => {
     registerAgentSpecialists();
   });
   afterEach(async () => {
+    setEntitlementsResolver();
     vi.useRealTimers();
     delete process.env.ORBIT_AGENTS;
     delete process.env.ORBIT_AGENT_REVIEW_AUTHORITY;
@@ -322,8 +327,12 @@ describe.skipIf(!enabled)("Orbit Agents Telegram notifications", () => {
     await h.run(async (tx) => {
       await setKnowledgeOperations(tx, project.owner, { monitoring: true });
       await recordKnowledgeIssue(
-        tx, project.owner, "index", project.owner.projectId,
-        "EVALUATION_SET_TOO_SMALL", at,
+        tx,
+        project.owner,
+        "index",
+        project.owner.projectId,
+        "EVALUATION_SET_TOO_SMALL",
+        at,
       );
     });
     const [job] = await jobsOf("knowledge_operation_problem");
@@ -341,7 +350,11 @@ describe.skipIf(!enabled)("Orbit Agents Telegram notifications", () => {
       ]);
       await lockKnowledge(tx, project.owner);
       await resolveKnowledgeIssue(
-        tx, project.owner, "index", project.owner.projectId, at,
+        tx,
+        project.owner,
+        "index",
+        project.owner.projectId,
+        at,
       );
     });
     const [recovery] = await jobsOf("knowledge_operation_recovered");
@@ -521,6 +534,58 @@ describe.skipIf(!enabled)("Orbit Agents Telegram notifications", () => {
       );
       delete process.env.ORBIT_MODULES;
     }
+  });
+
+  it("denies a queued module notification after its entitlement is withdrawn", async () => {
+    await linkBot();
+    const pub = await post();
+    await queue("preview", pub.id);
+    const job = (await jobOf("preview", pub.id))!;
+    setEntitlementsResolver(() => ({
+      ...defaultEntitlements(),
+      modulesAllowed: new Set(),
+    }));
+    await send(job.id);
+    expect(sent()).toHaveLength(0);
+    expect((await jobOf("preview", pub.id))!.notification).toMatchObject({
+      outcome: "skipped",
+      reason: "MODULE_DISABLED",
+    });
+  });
+
+  it("checks licensing again before a transport retry and preserves the captured outcome", async () => {
+    await linkBot();
+    const pub = await post();
+    await queue("preview", pub.id);
+    const job = (await jobOf("preview", pub.id))!;
+    failWith = () =>
+      new Response(
+        JSON.stringify({
+          ok: false,
+          error_code: 429,
+          description: "Too Many Requests",
+          parameters: { retry_after: 1 },
+        }),
+        { status: 429, headers: { "content-type": "application/json" } },
+      );
+    await sendNotification(h.worker(), job.id, {
+      fetch,
+      sleep: async () => {
+        setEntitlementsResolver(() => ({
+          ...defaultEntitlements(),
+          modulesAllowed: new Set(),
+        }));
+      },
+    });
+    expect(sent()).toHaveLength(1);
+    expect((await jobOf("preview", pub.id))!.notification).toMatchObject({
+      outcome: "unknown",
+      reason: "MODULE_DISABLED",
+    });
+    setEntitlementsResolver();
+    failWith = null;
+    await send(job.id);
+    expect(sent()).toHaveLength(1);
   });
 
   it("does nothing while Orbit Agents is off", async () => {

@@ -1,15 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import {
-  authDb,
-  Prisma,
-  type DbTx,
-} from "../../../../../packages/db/src/index.ts";
+import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import type { Actor } from "../../../../../packages/module-contracts/src/index.ts";
 import { audit, DomainError } from "../../shared.ts";
 import { publishEvent } from "../../platform/events/events.ts";
-import { moduleRolesEnabled } from "../../platform/tenancy/module-roles.ts";
+import { moduleMembers } from "../../platform/tenancy/module-members.ts";
 
 // Helpers shared by the module's services. History rows, audits and domain
 // events carry ids, field names and keys only: text changes are recorded
@@ -55,9 +51,7 @@ export function workEvent(
   tx: DbTx,
   scope: Scope,
   subject:
-    | { taskId: string }
-    | { initiativeId: string }
-    | { milestoneId: string },
+    { taskId: string } | { initiativeId: string } | { milestoneId: string },
   type: string,
   actor: WorkActor,
   before: Record<string, unknown> = {},
@@ -86,7 +80,8 @@ export function workDomainEvent(
   scope: Scope,
   type: string,
   subject: {
-    type: "work.task" | "work.initiative" | "work.milestone" | "work.coding_run";
+    type:
+      "work.task" | "work.initiative" | "work.milestone" | "work.coding_run";
     id: string;
   },
   actor: WorkActor,
@@ -106,36 +101,7 @@ export function workDomainEvent(
  * count as owners, module roles apply while ORBIT_MODULE_ROLES is on.
  * Members with module role "none" are left out.
  */
-export async function workMembers(scope: Scope) {
-  const [owners, members] = await Promise.all([
-    authDb.workspaceMember.findMany({
-      where: { workspaceId: scope.workspaceId, role: "owner" },
-    }),
-    authDb.projectMember.findMany({
-      where: { projectId: scope.projectId },
-      ...(moduleRolesEnabled()
-        ? { include: { moduleRoles: { where: { moduleId: MODULE } } } }
-        : {}),
-    }),
-  ]);
-  const roles = new Map<string, "owner" | "editor" | "viewer">(
-    owners.map((o) => [o.userId, "owner"]),
-  );
-  for (const member of members) {
-    if (roles.get(member.userId) === "owner") continue;
-    const override = (member as { moduleRoles?: Array<{ role: string }> })
-      .moduleRoles?.[0]?.role;
-    const role = member.role === "owner" ? "owner" : (override ?? member.role);
-    if (role === "owner" || role === "editor" || role === "viewer")
-      roles.set(member.userId, role);
-  }
-  const users = await authDb.user.findMany({
-    where: { id: { in: [...roles.keys()] }, banned: false },
-    select: { id: true, name: true },
-    orderBy: { name: "asc" },
-  });
-  return users.map((u) => ({ userId: u.id, name: u.name, role: roles.get(u.id)! }));
-}
+export const workMembers = (scope: Scope) => moduleMembers(scope, "work");
 
 /** Members who may own work: owners and editors in the module. */
 export async function assignableIds(scope: Scope) {
@@ -157,18 +123,30 @@ export const initiativePath = (projectId: string, initiativeId: string) =>
  * caller's transaction; the platform's hourly file cleanup removes their
  * content. A file still attached elsewhere, or under a retention lock, stays.
  */
-export async function releaseFiles(tx: DbTx, scope: Scope, fileIds: readonly string[]) {
+export async function releaseFiles(
+  tx: DbTx,
+  scope: Scope,
+  fileIds: readonly string[],
+) {
   for (const fileId of new Set(fileIds)) {
     const held = await tx.workAttachment.count({
       where: { projectId: scope.projectId, fileId },
     });
     if (held) continue;
     const file = await tx.file.findFirst({
-      where: { projectId: scope.projectId, id: fileId, moduleId: MODULE, deletedAt: null },
+      where: {
+        projectId: scope.projectId,
+        id: fileId,
+        moduleId: MODULE,
+        deletedAt: null,
+      },
       select: { id: true, retainUntil: true },
     });
     if (!file || (file.retainUntil && file.retainUntil > new Date())) continue;
-    await tx.file.update({ where: { id: file.id }, data: { deletedAt: new Date() } });
+    await tx.file.update({
+      where: { id: file.id },
+      data: { deletedAt: new Date() },
+    });
     await audit(tx, scope, "file.deleted", file.id, { moduleId: MODULE });
   }
 }

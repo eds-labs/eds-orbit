@@ -1,3 +1,5 @@
+import { partnerReferences, createCounterparty } from "../crm/contract.ts";
+import { withModuleRecovery } from "../../platform/modules/recovery.ts";
 import { z } from "zod";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
@@ -33,13 +35,6 @@ import {
   listCostCenters,
   updateCostCenter,
 } from "./cost-centers.ts";
-import {
-  createCounterparty,
-  deleteCounterparty,
-  listCounterparties,
-  updateCounterparty,
-} from "./counterparties.ts";
-import { appendVersion, clientRecords, createClientDocument, importContacts, ownedDocument, releaseVersion, versionFile } from "./client-records.ts";
 import { createExport } from "./exports/exporter.ts";
 import {
   listProcessingErrors,
@@ -212,7 +207,11 @@ export async function inFinance<T>(
 
 function decodeFileName(header: string | string[] | undefined) {
   if (typeof header !== "string") return undefined;
-  try { return decodeURIComponent(header); } catch { return undefined; }
+  try {
+    return decodeURIComponent(header);
+  } catch {
+    return undefined;
+  }
 }
 
 const idOf = (p: Params) => recordId.parse(p.id);
@@ -283,6 +282,25 @@ type MasterData = {
 
 /** Finance HTTP routes (spec §8). */
 export const financeRoutes: RoutesContribution = ({ app, auth }) => {
+  // Minimal shared identity references, not CRM contact/document administration.
+  app.get(`${BASE}/partner-references`, (req) =>
+    inFinance(auth, req, FINANCE_READ, async (tx, s) => ({
+      items: await partnerReferences(tx, s),
+    })),
+  );
+  app.post(`${BASE}/partner-references`, (req) =>
+    inFinance(auth, req, FINANCE_WRITE, (tx, s) =>
+      createCounterparty(
+        tx,
+        s,
+        z
+          .object({ name: z.string().trim().min(1).max(160) })
+          .strict()
+          .parse(req.body),
+      ),
+    ),
+  );
+
   /** List, create, update, archive and delete of one kind of master data. */
   const masterData = (
     path: string,
@@ -371,23 +389,6 @@ export const financeRoutes: RoutesContribution = ({ app, auth }) => {
       { parseAs: "buffer", bodyLimit: loadConfig().FILES_MAX_BYTES },
       (_req, body, done) => done(null, body),
     );
-    child.post(`${BASE}/client-documents/:id/versions`, {
-      bodyLimit: loadConfig().FILES_MAX_BYTES, config: UPLOAD_RATE,
-      onRequest: async req => {
-        (req as { orbitModule?: string }).orbitModule = MODULE;
-        const scope = await financeScope(auth, req, FINANCE_WRITE);
-        await assertModuleEnabledFor(scope, MODULE);
-        await scoped(scope.workspaceId, scope.projectId, tx => ownedDocument(tx, scope, z.uuid().parse((req.params as Params).id)));
-        uploadScope.set(req, scope);
-      },
-    }, async (req, reply) => {
-      const scope = uploadScope.get(req);
-      if (!scope || !Buffer.isBuffer(req.body)) throw new DomainError("FILE_BODY_REQUIRED", 415);
-      const result = await appendVersion(scope, z.uuid().parse((req.params as Params).id), {
-        bytes: req.body, mime: String(req.headers["x-file-type"] ?? ""), name: decodeFileName(req.headers["x-file-name"]) ?? "",
-      });
-      return reply.code(201).send(result);
-    });
     child.post(
       `${BASE}/documents`,
       {
@@ -428,18 +429,6 @@ export const financeRoutes: RoutesContribution = ({ app, auth }) => {
         return reply.code(201).send(toJson(result));
       },
     );
-  });
-  app.get(`${BASE}/clients`, req => inFinance(auth, req, FINANCE_READ, clientRecords));
-  app.post(`${BASE}/clients/import`, req => inFinance(auth, req, FINANCE_WRITE, (tx, scope) => importContacts(tx, scope, req.body)));
-  app.post(`${BASE}/client-documents`, req => inFinance(auth, req, FINANCE_WRITE, (tx, scope) => createClientDocument(tx, scope, req.body)));
-  const versionNumber = z.coerce.number().int().positive();
-  app.put(`${BASE}/client-documents/:id/versions/:number/release`, req => inFinance(auth, req, FINANCE_WRITE,
-    (tx, scope, p) => releaseVersion(tx, scope, idOf(p), versionNumber.parse(p.number), req.body)));
-  app.get(`${BASE}/client-documents/:id/versions/:number/file`, async (req, reply) => {
-    const scope = await financeScope(auth, req, FINANCE_READ);
-    const p = req.params as Params;
-    const file = await scoped(scope.workspaceId, scope.projectId, tx => versionFile(tx, scope, idOf(p), versionNumber.parse(p.number)));
-    return sendFile(reply, scope, file.id, "attachment");
   });
   app.get(`${BASE}/documents`, (req) =>
     inFinance(auth, req, FINANCE_READ, (tx, scope) =>
@@ -504,17 +493,36 @@ export const financeRoutes: RoutesContribution = ({ app, auth }) => {
   );
   // The original, inline only for types a browser shows without running
   // anything (PDF and images); everything else is an attachment.
-  app.get(`${BASE}/documents/:id/file`, async (req, reply) => {
-    const scope = await financeScope(auth, req, FINANCE_READ);
-    const id = idOf(req.params as Params);
-    const { disposition } = dispositionQuery.parse(req.query ?? {});
-    const target = await scoped(scope.workspaceId, scope.projectId, (tx) =>
-      documentFile(tx, scope, id),
-    );
-    if (disposition === "inline" && !INLINE_TYPES.has(target.mime))
-      throw new DomainError("FINANCE_INLINE_NOT_ALLOWED", 415);
-    return sendFile(reply, scope, target.fileId, disposition);
-  });
+  app.get(
+    `${BASE}/documents/:id/file`,
+    { config: { orbitModuleRecovery: "document.read" } },
+    async (req, reply) => {
+      const scope = await scopeFor(
+        auth,
+        req,
+        (req.params as Params).projectId,
+        FINANCE_READ,
+      );
+      const id = idOf(req.params as Params);
+      const { disposition } = dispositionQuery.parse(req.query ?? {});
+      const target = await scoped(scope.workspaceId, scope.projectId, (tx) =>
+        withModuleRecovery(
+          tx,
+          scope,
+          {
+            moduleId: MODULE,
+            operation: "document.read",
+            objectId: id,
+            permission: FINANCE_READ,
+          },
+          (current) => documentFile(tx, current, id),
+        ),
+      );
+      if (disposition === "inline" && !INLINE_TYPES.has(target.mime))
+        throw new DomainError("FINANCE_INLINE_NOT_ALLOWED", 415);
+      return sendFile(reply, scope, target.fileId, disposition);
+    },
+  );
 
   // Journal. Only manual entries are reversed here; invoice and payment
   // postings are corrected by voiding the invoice or payment, which keeps
@@ -601,15 +609,6 @@ export const financeRoutes: RoutesContribution = ({ app, auth }) => {
     archive: archiveCostCenter,
     remove: deleteCostCenter,
   });
-  masterData("counterparties", FINANCE_WRITE, {
-    list: (tx, scope, query) => {
-      z.object({}).strict().parse(query);
-      return listCounterparties(tx, scope);
-    },
-    create: createCounterparty,
-    update: updateCounterparty,
-    remove: deleteCounterparty,
-  });
   masterData("recurring", FINANCE_WRITE, {
     list: (tx, scope, query) =>
       listRecurring(tx, scope, {
@@ -675,12 +674,64 @@ export const financeRoutes: RoutesContribution = ({ app, auth }) => {
     });
     return reply.code(201).send(toJson(result));
   });
-  app.get(`${BASE}/exports/:id/file`, async (req, reply) => {
-    const scope = await financeScope(auth, req, FINANCE_EXPORT);
-    const id = idOf(req.params as Params);
-    const target = await scoped(scope.workspaceId, scope.projectId, (tx) =>
-      exportFile(tx, scope, id),
-    );
-    return sendFile(reply, scope, target.fileId, "attachment");
-  });
+  // A deliberate recovery operation: generates an artifact from retained books,
+  // never a new invoice, payment or journal entry. Existing export bounds apply.
+  app.post(
+    `${BASE}/recovery/exports`,
+    { config: { ...EXPORT_RATE, orbitModuleRecovery: "data.export" } },
+    async (req, reply) => {
+      const member = await scopeFor(
+        auth,
+        req,
+        (req.params as Params).projectId,
+        FINANCE_EXPORT,
+      );
+      const input = exportInput.parse(req.body);
+      const current = await scoped(member.workspaceId, member.projectId, (tx) =>
+        withModuleRecovery(
+          tx,
+          member,
+          {
+            moduleId: MODULE,
+            operation: "data.export",
+            objectId: member.projectId,
+            permission: FINANCE_EXPORT,
+          },
+          async (scope) => scope,
+        ),
+      );
+      const result = await createExport(current, {
+        ...input,
+        userId: current.userId,
+      });
+      return reply.code(201).send(toJson(result));
+    },
+  );
+  app.get(
+    `${BASE}/exports/:id/file`,
+    { config: { orbitModuleRecovery: "data.export" } },
+    async (req, reply) => {
+      const scope = await scopeFor(
+        auth,
+        req,
+        (req.params as Params).projectId,
+        FINANCE_EXPORT,
+      );
+      const id = idOf(req.params as Params);
+      const target = await scoped(scope.workspaceId, scope.projectId, (tx) =>
+        withModuleRecovery(
+          tx,
+          scope,
+          {
+            moduleId: MODULE,
+            operation: "data.export",
+            objectId: id,
+            permission: FINANCE_EXPORT,
+          },
+          (current) => exportFile(tx, current, id),
+        ),
+      );
+      return sendFile(reply, scope, target.fileId, "attachment");
+    },
+  );
 };

@@ -57,7 +57,9 @@ export function duplicateTarget(doc: FinanceDocument): string | null {
 const PENDING_AI_FLAGS = ["ai_off", "ai_ceiling", "extraction_failed"];
 
 /** A document in review that has no AI result yet and may still get one. */
-export const awaitsExtraction = (doc: Pick<FinanceDocument, "status" | "flags">) =>
+export const awaitsExtraction = (
+  doc: Pick<FinanceDocument, "status" | "flags">,
+) =>
   doc.status === "needs_review" &&
   !doc.flags.includes("too_long") &&
   doc.flags.some((flag) => PENDING_AI_FLAGS.includes(flag));
@@ -70,7 +72,10 @@ export function lastErrorOf(doc: Pick<FinanceDocument, "extraction">) {
     } | null
   )?.processing;
   return processing?.lastErrorCode && processing.lastErrorAt
-    ? { lastErrorCode: processing.lastErrorCode, lastErrorAt: processing.lastErrorAt }
+    ? {
+        lastErrorCode: processing.lastErrorCode,
+        lastErrorAt: processing.lastErrorAt,
+      }
     : null;
 }
 
@@ -347,7 +352,7 @@ export function withCreated(
 function useLists(projectId: string) {
   const path = (rest: string) => financePath(projectId, rest);
   const counterparties = useResource<Items<Counterparty>>(
-    path("/counterparties"),
+    path("/partner-references"),
   );
   const categories = useResource<Items<Category>>(
     path(`/categories${query({ includeArchived: true })}`),
@@ -657,7 +662,7 @@ export function FinanceDocumentDetail({
                 onCreateCounterparty={async (name) => {
                   // Appended locally and selected by the form; no refetch.
                   const made = await act(
-                    () => finance.counterparties.create({ name }),
+                    () => finance.partnerReferences.create({ name }),
                     null,
                   );
                   if (made) setCreated((list) => [...list, made]);
@@ -682,7 +687,8 @@ export function FinanceDocumentDetail({
                 }
               >
                 <RotateCcw aria-hidden size={14} />
-                {awaitsExtraction(doc) && !doc.flags.includes("extraction_failed")
+                {awaitsExtraction(doc) &&
+                !doc.flags.includes("extraction_failed")
                   ? r.startExtraction
                   : r.retry}
               </Button>

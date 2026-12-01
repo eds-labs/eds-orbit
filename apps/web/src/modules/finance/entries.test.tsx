@@ -169,7 +169,7 @@ beforeEach(() => {
   };
   answers["/categories"] = { items: [] };
   answers["/cost-centers"] = { items: [] };
-  answers["/counterparties"] = { items: [] };
+  answers["/partner-references"] = { items: [] };
   answers["/settings"] = {
     settings: { baseCurrency: "USD", currencies: ["USD", "EUR", "USDC"] },
     version: 1,

@@ -132,15 +132,7 @@ const SETTINGS_LINK: Record<string, string> = {
   cms: "Content Settings",
   support: "Support Settings",
 };
-const SIDEBAR_LINKS = [
-  ...PAGES.flatMap(([group, name], i) => {
-    const last = PAGES[i + 1]?.[0] !== group;
-    return last && SETTINGS_LINK[group]
-      ? [badged(name), SETTINGS_LINK[group]]
-      : [badged(name)];
-  }),
-  CENTER_ENTRY,
-];
+
 
 // The 13 paths from before WP1.7 and the page each one opens now: below the
 // project, or (the two settings paths) in its settings center.
@@ -216,7 +208,15 @@ test("pickers, project home and every page have their own URL", async ({
 
   // Every page from the sidebar, in order; the URL is shareable.
   const nav = page.getByRole("navigation", { name: "Workspace" });
-  await expect(nav.getByRole("link")).toHaveText(SIDEBAR_LINKS);
+  // Other independently activated modules may share this fixture project.
+  // Pin each baseline group's complete contents; catalog category order is tested
+  // separately and does not change the page URLs or labels within a module.
+  for (const group of new Set(PAGES.map(([owner]) => owner).filter(owner => owner !== "top"))) {
+    const expected: Array<string | RegExp> = PAGES.filter(([owner]) => owner === group).map(([,name]) => badged(name));
+    if (SETTINGS_LINK[group]) expected.push(SETTINGS_LINK[group]!);
+    if (group === "project") expected.push(CENTER_ENTRY);
+    await expect(nav.locator(`#nav-group-${group}`).getByRole("link")).toHaveText(expected);
+  }
   const entry = (group: string, name: string) =>
     (group === "top" ? nav : nav.locator(`#nav-group-${group}`)).getByRole(
       "link",
@@ -246,7 +246,7 @@ test("pickers, project home and every page have their own URL", async ({
   // The module groups and the project group, each with its entries.
   for (const group of ["Marketing", "Knowledge", "Project"])
     await expect(
-      nav.getByRole("button", { name: new RegExp(`^${group}`) }),
+      nav.getByRole("button", { name: badged(group) }),
     ).toHaveAttribute("aria-expanded", "true");
   // Deep links survive a reload: one platform page and one module page.
   // Not every page: the whole suite shares one client address and the API's
@@ -477,7 +477,7 @@ test("mobile bar shows Home, Chat and two module entries plus More", async ({
   // The drawer scrolls; each group header is reachable in it.
   for (const group of ["Marketing", "Knowledge", "Project"]) {
     const header = drawer.getByRole("button", {
-      name: new RegExp(`^${group}`),
+      name: badged(group),
     });
     await header.scrollIntoViewIfNeeded();
     await expect(header).toBeInViewport();

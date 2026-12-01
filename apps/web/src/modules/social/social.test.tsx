@@ -1,3 +1,4 @@
+import { moduleDefinition } from "../../../../../packages/module-contracts/src/catalog";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -111,7 +112,8 @@ describe("social module web (ADR 0020, S1)", () => {
 
   it("registers the opt-in module with its six views next to Marketing", () => {
     const module = webRegistry.modules.find((m) => m.id === "social")!;
-    expect(module).toMatchObject({ optIn: true, groupOrder: 12, displayName: { en: "Social", de: "Social Media" } });
+    const definition = moduleDefinition("social")!;
+    expect(module).toMatchObject({ optIn: true, groupOrder: 12, displayName: definition.displayName, description: definition.description });
     expect(module.minAccess).toBeUndefined();
     expect(module.views.map((v) => [v.key, v.path])).toEqual([
       ["social", ""],

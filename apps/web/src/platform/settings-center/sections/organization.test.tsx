@@ -26,7 +26,9 @@ describe("organization scope", () => {
 
   it("shows integrations and AI only with their capabilities", () => {
     const base = keys(["organization.overview", "organization.members"]);
-    expect(base).toEqual(["overview/summary", "members/members"]);
+    expect(base).toEqual(["overview/summary", "overview/modules", "members/members"]);
+    expect(keys(["organization.overview"])).toEqual(["overview/summary"]);
+    expect(keys(["organization.members"])).toEqual(["overview/modules", "members/members"]);
     expect(keys(["organization.connections"])).toEqual([
       "integrations/integrations",
       "integrations/setup",

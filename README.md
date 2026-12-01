@@ -1,8 +1,24 @@
 # EDS Orbit
 
-A self-hosted marketing workspace with project-scoped knowledge, verified facts, hybrid retrieval, evidence-bound content review, durable workers and conservative publishing controls.
+A modular enterprise workspace for SaaS and self-hosted installations, with project-scoped business modules, knowledge, collaboration, durable workers and explicit approval controls.
 
 **Locally tested release candidate.** Test publishing writes an internal receipt and never sends a real post. Live OpenAI, embedding quality and provider acceptance require separately authorized credentials and budgets. See [release readiness](docs/RELEASE_READINESS.md) and the [acceptance report](docs/ACCEPTANCE_REPORT.md).
+
+## Modular architecture and licensing
+
+The shared catalog defines 21 implemented business modules and 3 future definitions.
+Finance and Work retain their own domains; CRM, Sales, Inventory, Logistics, Contracts,
+Customer Portal, HR, Assets, Quality and Collaboration have independent runtime owners.
+See the [module catalog](docs/architecture/MODULE_CATALOG.md),
+[architecture plan](docs/plans/ORBIT_MODULAR_ARCHITECTURE_V2.md) and
+[validation status](docs/evidence/MODULAR_ARCHITECTURE_V2_VALIDATION.md).
+
+`ORBIT_ENTITLEMENT_MODE=internal` preserves the explicitly supported compatibility grant.
+`licensed` requires verified organization evidence and separate activation; it never falls
+back to internal grants. Organization owners manage activation and signed evidence under
+Settings → Organization → Modules and licenses. Technical availability, license, activation
+and user/object permissions are independent. See [configuration and lifecycle](docs/architecture/LICENSING_AND_ENTITLEMENTS.md).
+This implementation does not authorize a production licensing switch or migration.
 
 ## Local isolated setup
 

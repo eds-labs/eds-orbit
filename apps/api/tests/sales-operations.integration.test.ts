@@ -1,3 +1,9 @@
+import { postIssuedDocument } from "../src/modules/finance/contract.ts";
+import {
+  handoffIssuedInvoice,
+  listFulfilments,
+} from "../src/modules/sales/contract.ts";
+import { createCounterparty } from "../src/modules/crm/contract.ts";
 import { reconcilePaymentNotice } from "../src/modules/finance/payment-notices.ts";
 import { randomUUID, randomBytes } from "node:crypto";
 import { beforeAll, afterAll, describe, it, expect } from "vitest";
@@ -380,8 +386,10 @@ describe.skipIf(!enabled)(
           run((tx, s) => sales.issueDelivery(tx, s, delivery.id, input)),
         ]);
         expect(result[0].id).toBe(result[1].id);
-        expect(result[0].finance.totalMicros).toBe(357000000n);
-        expect(result[0].finance.lines).toHaveLength(1);
+        expect(result[0].invoiceId).not.toBeNull();
+        expect(result[0].finance).not.toBeNull();
+        expect(result[0].finance!.totalMicros).toBe(357000000n);
+        expect(result[0].finance!.lines).toHaveLength(1);
         expect((result[0].snapshot as any).lines[0].quantity).toBe(3);
         expect(
           (await run((tx, s) => sales.orderView(tx, s, o.id))).lines[0],
@@ -409,14 +417,14 @@ describe.skipIf(!enabled)(
             currency: c,
             amountMicros: 100000000n,
             allocations: [
-              { invoiceId: result[0].invoiceId, amountMicros: 100000000n },
+              { invoiceId: result[0].invoiceId!, amountMicros: 100000000n },
             ],
           });
           await createInvoice(tx, s, {
             kind: "credit_note",
             direction: "receivable",
             counterpartyId: partnerId,
-            creditsInvoiceId: result[0].invoiceId,
+            creditsInvoiceId: result[0].invoiceId!,
             issueDate: "2026-11-30",
             currency: c,
             lines: [
@@ -430,10 +438,10 @@ describe.skipIf(!enabled)(
             ],
           });
           const v = await sales.issuedView(tx, s, result[0].id);
-          expect(v.finance.openAmountMicros).toBe(197500000n);
+          expect(v.finance!.openAmountMicros).toBe(197500000n);
           expect(
-            (await invoiceDetail(tx, s, result[0].invoiceId)).openAmountMicros,
-          ).toBe(v.finance.openAmountMicros);
+            (await invoiceDetail(tx, s, result[0].invoiceId!)).openAmountMicros,
+          ).toBe(v.finance!.openAmountMicros);
           await tx.crmCompany.update({
             where: { id: companyId },
             data: { name: "Changed customer name" },
@@ -513,7 +521,7 @@ describe.skipIf(!enabled)(
       );
       expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
       await run(async (tx, s) => {
-        const itemId = o.lines[0]!.itemId;
+        const itemId = o.lines[0]!.itemId!;
         await sales.moveStock(tx, s, itemId, {
           externalKey: randomUUID(),
           kind: "return",
@@ -568,7 +576,7 @@ describe.skipIf(!enabled)(
         const foreign = { ...s, projectId: otherProjectId };
         await expect(
           sales.issuedView(tx, foreign, items[0]!.id),
-        ).rejects.toMatchObject({ code: "NOT_FOUND" });
+        ).rejects.toMatchObject({ status: 404 });
       });
     });
     it("night shift, break, DST and approved correction are separate from project time and HR ownership", async () => {
@@ -1005,7 +1013,7 @@ describe.skipIf(!enabled)(
       ).rejects.toMatchObject({ code: "MEASURE_NOT_COMPLETED" });
       await run(async (tx, s) => {
         const task = await tx.workTask.findUniqueOrThrow({
-          where: { id: measure.taskId },
+          where: { id: measure.taskId! },
         });
         const settings = (await readWorkSettings(tx, s)).settings;
         const done = settings.workflow.statuses.find(
@@ -1084,6 +1092,399 @@ describe.skipIf(!enabled)(
           );
           expect(Number(other[0]!.n), name).toBe(0);
         }
+      }
+    });
+
+    it("runs service Sales without Inventory, CRM UI or Finance and hands off once after Finance activation", async () => {
+      const flags = [
+        "ORBIT_FINANCE",
+        "ORBIT_CRM",
+        "ORBIT_SALES",
+        "ORBIT_INVENTORY",
+      ] as const;
+      const saved = Object.fromEntries(flags.map((k) => [k, process.env[k]]));
+      try {
+        Object.assign(process.env, {
+          ORBIT_FINANCE: "false",
+          ORBIT_CRM: "false",
+          ORBIT_SALES: "true",
+          ORBIT_INVENTORY: "false",
+        });
+        const issued = await run(async (tx, s) => {
+          const offer = await sales.createOffer(tx, s, {
+            companyId,
+            externalKey: randomUUID(),
+            revision: 1,
+            snapshot: {
+              businessType: "B2B",
+              currency: "EUR",
+              recipient: {
+                name: "Service customer",
+                address: "Synthetic street",
+                country: "DE",
+              },
+              lines: [
+                {
+                  itemId: null,
+                  categoryId: null,
+                  quantity: 1,
+                  unitNet: "25.00",
+                  taxBasisPoints: 1900,
+                  description: "Service",
+                },
+              ],
+            },
+          });
+          await sales.acceptOffer(tx, s, offer.id);
+          const order = await sales.createOrder(tx, s, offer.id);
+          const delivery = await sales.deliver(tx, s, order.id, {
+            externalKey: randomUUID(),
+            deliveredOn: "2026-12-01",
+            lines: [{ lineId: order.lines[0]!.id, quantity: 1 }],
+          });
+          const invoice = await sales.issueDelivery(tx, s, delivery.id, {
+            issuerReleaseId: issuerId,
+            issueDate: "2026-12-01",
+            dueDate: "2026-12-31",
+            confirmed: true,
+          });
+          expect(invoice.invoiceId).toBeNull();
+          expect(invoice.finance).toBeNull();
+          expect(invoice.accountingStatus).toBe("pending");
+          expect(
+            await tx.financeDocumentHandoff.count({
+              where: { sourceDocumentId: invoice.id },
+            }),
+          ).toBe(0);
+          return { invoice, lineId: order.lines[0]!.id };
+        });
+        process.env.ORBIT_FINANCE = "true";
+        const results = await Promise.all([
+          run((tx, s) =>
+            handoffIssuedInvoice(tx, s, issued.invoice.id, {
+              categories: { [issued.lineId]: categoryId },
+            }),
+          ),
+          run((tx, s) =>
+            handoffIssuedInvoice(tx, s, issued.invoice.id, {
+              categories: { [issued.lineId]: categoryId },
+            }),
+          ),
+        ]);
+        expect(results[0]!.invoiceId).toBe(results[1]!.invoiceId);
+        expect(results[0]!.invoiceId).not.toBeNull();
+        expect(results[0]!.snapshot).toEqual(issued.invoice.snapshot);
+        await run(async (tx) => {
+          expect(
+            await tx.financeDocumentHandoff.count({
+              where: { sourceDocumentId: issued.invoice.id },
+            }),
+          ).toBe(1);
+        });
+      } finally {
+        for (const key of flags) {
+          if (saved[key] === undefined) delete process.env[key];
+          else process.env[key] = saved[key];
+        }
+      }
+    });
+    it("keeps independent CRM partner roles and Inventory writes available without Finance or Sales", async () => {
+      const flags = [
+        "ORBIT_FINANCE",
+        "ORBIT_CRM",
+        "ORBIT_SALES",
+        "ORBIT_INVENTORY",
+      ] as const;
+      const saved = Object.fromEntries(flags.map((k) => [k, process.env[k]]));
+      try {
+        Object.assign(process.env, {
+          ORBIT_FINANCE: "false",
+          ORBIT_CRM: "true",
+          ORBIT_SALES: "false",
+          ORBIT_INVENTORY: "true",
+        });
+        await run(async (tx, s) => {
+          const partner = await createCounterparty(tx, s, {
+            name: "Independent partner " + randomUUID(),
+            roles: ["customer", "supplier"],
+          });
+          expect(partner.roles).toEqual(["customer", "supplier"]);
+          const item = await sales.createStockItem(tx, s, {
+            sku: randomUUID(),
+            variant: "Independent stock",
+            unit: "piece",
+            location: "local",
+          });
+          await sales.moveStock(tx, s, item.id, {
+            externalKey: randomUUID(),
+            kind: "receipt",
+            delta: 4,
+            reason: "Opening stock",
+          });
+          expect(
+            (
+              await tx.financeStockItem.findUniqueOrThrow({
+                where: { id: item.id },
+              })
+            ).onHand,
+          ).toBe(4);
+        });
+      } finally {
+        for (const key of flags) {
+          if (saved[key] === undefined) delete process.env[key];
+          else process.env[key] = saved[key];
+        }
+      }
+    });
+    it("idempotently posts sales invoices and credits and rejects changed replay content", async () => {
+      await run(async (tx, s) => {
+        const document = {
+          kind: "invoice",
+          direction: "receivable",
+          counterpartyId: partnerId,
+          number: "CONTRACT-" + randomUUID(),
+          issueDate: "2026-12-01",
+          currency: "EUR",
+          lines: [
+            {
+              description: "Contract handoff",
+              amount: "10.00",
+              tax: "1.90",
+              categoryId,
+              allocation: [],
+            },
+          ],
+        };
+        const sourceDocumentId = randomUUID();
+        const first = await postIssuedDocument(tx, s, {
+          sourceModule: "sales",
+          sourceDocumentId,
+          document,
+        });
+        const again = await postIssuedDocument(tx, s, {
+          sourceModule: "sales",
+          sourceDocumentId,
+          document,
+        });
+        expect(again.invoiceId).toBe(first.invoiceId);
+        await expect(
+          postIssuedDocument(tx, s, {
+            sourceModule: "sales",
+            sourceDocumentId,
+            document: { ...document, number: "changed" },
+          }),
+        ).rejects.toMatchObject({ code: "FINANCE_HANDOFF_CONFLICT" });
+        const credit = {
+          ...document,
+          kind: "credit_note",
+          number: "CREDIT-" + randomUUID(),
+          creditsInvoiceId: first.invoiceId,
+        };
+        const creditId = randomUUID();
+        const c = await postIssuedDocument(tx, s, {
+          sourceModule: "sales",
+          sourceDocumentId: creditId,
+          document: credit,
+        });
+        expect(
+          (
+            await postIssuedDocument(tx, s, {
+              sourceModule: "sales",
+              sourceDocumentId: creditId,
+              document: credit,
+            })
+          ).invoiceId,
+        ).toBe(c.invoiceId);
+        expect(
+          (await invoiceDetail(tx, s, first.invoiceId)).openAmountMicros,
+        ).toBe(0n);
+      });
+    });
+    it("keeps Finance partner references usable without CRM management and restricts the common identity creation", async () => {
+      const previous = process.env.ORBIT_CRM;
+      process.env.ORBIT_CRM = "false";
+      try {
+        expect(
+          (await call("owner", "GET", "/finance/partner-references"))
+            .statusCode,
+        ).toBe(200);
+        const created = await call(
+          "owner",
+          "POST",
+          "/finance/partner-references",
+          { name: "Finance identity " + randomUUID() },
+        );
+        expect(created.statusCode).toBe(200);
+        expect(created.json().id).toBeTruthy();
+        expect(
+          (
+            await call("owner", "POST", "/finance/partner-references", {
+              name: "Restricted",
+              roles: ["supplier"],
+            })
+          ).statusCode,
+        ).toBe(400);
+        expect(
+          (
+            await call("viewer", "POST", "/finance/partner-references", {
+              name: "Denied",
+            })
+          ).statusCode,
+        ).toBe(403);
+        expect((await call("owner", "GET", "/crm/clients")).statusCode).toBe(
+          404,
+        );
+      } finally {
+        if (previous === undefined) delete process.env.ORBIT_CRM;
+        else process.env.ORBIT_CRM = previous;
+      }
+    });
+    it("creates approved Contracts and manages subscriptions and seats with Finance and CRM management disabled", async () => {
+      const previous = {
+        ORBIT_FINANCE: process.env.ORBIT_FINANCE,
+        ORBIT_CRM: process.env.ORBIT_CRM,
+        ORBIT_CONTRACTS: process.env.ORBIT_CONTRACTS,
+      };
+      Object.assign(process.env, {
+        ORBIT_FINANCE: "false",
+        ORBIT_CRM: "false",
+        ORBIT_CONTRACTS: "true",
+      });
+      try {
+        await run(async (tx, s) => {
+          const contract = await contracts.createContract(tx, s, {
+            companyId,
+            kind: "supplier",
+            title: "Independent vendor contract",
+            responsibleId: s.userId,
+            readerIds: [s.userId],
+          });
+          const revision = await contracts.approveContractRevision(
+            tx,
+            s,
+            contract.id,
+            {
+              version: 1,
+              wording: "Approved standalone contract terms",
+              deadlineLocal: "2027-01-01T09:00",
+              timeZone: "Europe/Berlin",
+              confirmed: true,
+            },
+          );
+          expect(revision.documentId).toBeNull();
+          await expect(
+            contracts.approveContractRevision(tx, s, contract.id, {
+              version: 2,
+              documentId,
+              documentNumber: 1,
+              wording: "Source attachment still requires CRM",
+              deadlineLocal: "2027-01-01T09:00",
+              timeZone: "Europe/Berlin",
+              confirmed: true,
+            }),
+          ).rejects.toMatchObject({ status: 404 });
+          const sub = await contracts.createSubscription(tx, s, {
+            contractId: contract.id,
+            revisionId: revision.id,
+            direction: "purchase",
+            product: "Managed vendor license",
+            currency: "EUR",
+            unitNet: "3.00",
+            taxBasisPoints: 1900,
+            categoryId: null,
+            seatLimit: 2,
+            intervalMonths: 1,
+            startsOn: "2026-12-01",
+          });
+          expect(sub.categoryId).toBeNull();
+          const seat = await contracts.assignSeat(tx, s, sub.id, {
+            holderId: "independent-seat",
+          });
+          expect(
+            (
+              await contracts.assignSeat(tx, s, sub.id, {
+                holderId: "independent-seat",
+              })
+            ).id,
+          ).toBe(seat.id);
+          expect(
+            (await contracts.contractOverview(tx, s)).contracts.some(
+              (row) => row.id === contract.id,
+            ),
+          ).toBe(true);
+        });
+      } finally {
+        for (const [key, value] of Object.entries(previous)) {
+          if (value === undefined) delete process.env[key];
+          else process.env[key] = value;
+        }
+      }
+    });
+    it("does not inherit a calling module writer role for Finance or Inventory mutations", async () => {
+      await run(async (tx, s) => {
+        const elevatedSource = {
+          ...s,
+          role: "editor" as const,
+          moduleRoles: { sales: "editor" as const },
+        };
+        await expect(
+          postIssuedDocument(tx, elevatedSource, {
+            sourceModule: "sales",
+            sourceDocumentId: randomUUID(),
+            document: {},
+          }),
+        ).rejects.toMatchObject({ status: 403 });
+        await expect(listFulfilments(tx, elevatedSource)).rejects.toMatchObject(
+          { status: 403 },
+        );
+        await expect(
+          sales.createStockItem(tx, elevatedSource, {
+            sku: randomUUID(),
+            variant: "Denied",
+            unit: "piece",
+            location: "local",
+          }),
+        ).rejects.toMatchObject({ status: 403 });
+      }, "viewer");
+    });
+    it("denies the legacy Sales API when the Sales module is disabled even while Finance is enabled", async () => {
+      await run((tx) =>
+        tx.projectModule.upsert({
+          where: {
+            workspaceId_projectId_moduleId: {
+              workspaceId,
+              projectId,
+              moduleId: "sales",
+            },
+          },
+          create: {
+            workspaceId,
+            projectId,
+            moduleId: "sales",
+            enabled: false,
+            moduleVersion: "2.0.0",
+            settings: {},
+          },
+          update: { enabled: false },
+        }),
+      );
+      try {
+        expect((await call("owner", "GET", "/finance/sales")).statusCode).toBe(
+          404,
+        );
+      } finally {
+        await run((tx) =>
+          tx.projectModule.update({
+            where: {
+              workspaceId_projectId_moduleId: {
+                workspaceId,
+                projectId,
+                moduleId: "sales",
+              },
+            },
+            data: { enabled: true },
+          }),
+        );
       }
     });
   },

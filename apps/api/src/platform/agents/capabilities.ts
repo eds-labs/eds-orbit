@@ -1,3 +1,4 @@
+import { assertModuleEnabledFor } from "../modules/enforcement.ts";
 /**
  * Capability layer (ADR 0021, plan agent-platform-phase-1 WP1.1): the one
  * place that decides which registry tools a member may be offered in a
@@ -128,6 +129,8 @@ export async function executeCapability(
     validate: "tool",
   },
 ): Promise<ToolResult> {
+  // Offered tool sets can outlive a license or activation decision within a run.
+  await assertModuleEnabledFor(context.scope, registeredToolOwner(tool.name));
   const input =
     options.validate === "host" ? await validateCapabilityArgs(tool, args) : args;
   const scope =

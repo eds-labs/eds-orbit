@@ -10,10 +10,8 @@ import type { Scope } from "../../../packages/schemas/src/index.ts";
 import { loadConfig } from "../../../packages/config/src/index.ts";
 import { buildServer } from "../src/server.ts";
 import { create, credentialKey, encrypt } from "../src/shared.ts";
-import {
-  registerModules,
-  registerTestModules,
-} from "../src/modules/registry.ts";
+import { registerModules } from "../src/modules/registry.ts";
+import { registerTestModules } from "./support/test-modules.ts";
 import { createPublicKey } from "../src/platform/http/public-api.ts";
 import {
   fixtureSignature,

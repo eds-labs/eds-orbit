@@ -281,6 +281,8 @@ describe.skipIf(!enabled)("Proactive signals (ADR 0023)", () => {
 
   it("gives a user without access to the module nothing", async () => {
     const projectId = await f.project("Synthetic work project", [[f.editor, "editor"]]);
+    process.env.ORBIT_WORK = "true";
+    await scoped(f.workspaceId, projectId, tx => tx.projectModule.create({ data: { workspaceId: f.workspaceId, projectId, moduleId: "work", enabled: true, moduleVersion: "1.0.0", settings: {} } }));
     await authDb.projectMemberModuleRole.create({
       data: { workspaceId: f.workspaceId, projectId, userId: f.editor, moduleId: "work", role: "none" },
     });
@@ -304,6 +306,8 @@ describe.skipIf(!enabled)("Proactive signals (ADR 0023)", () => {
   });
 
   it("maps Support's urgent notices without detecting them again", async () => {
+    process.env.ORBIT_SUPPORT = "true";
+    await scoped(f.workspaceId, f.businessId, tx => tx.projectModule.create({ data: { workspaceId: f.workspaceId, projectId: f.businessId, moduleId: "support", enabled: true, moduleVersion: "1.0.0", settings: {} } }));
     const support = registeredSignals().filter((s) => s.owner === "support");
     expect(support.map((s) => s.key)).toEqual(["support.urgent_ticket"]);
     expect(support.every((s) => !s.detect && "kinds" in s.source)).toBe(true);

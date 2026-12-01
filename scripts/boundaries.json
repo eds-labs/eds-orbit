@@ -1,5 +1,5 @@
 {
-  "$comment": "Zones and baseline for the import-boundary check (scripts/boundaries.mjs, ADR 0009 AD-13). Zones map today's files to their target owner (plans/orbit-modularization/04 §2, 05 §3); the longest matching prefix wins. Update the baseline only with `node scripts/source-check.mjs --update-boundaries`, and only when violations were removed or a reviewed exception is added. `forbiddenLiterals` lists string literals a zone must not contain: the knowledge engine names no entity kind of another module and leaves dependent records to registered impact handlers (plans/orbit-modularization/05 §4, WP3.1). `forbiddenImportPrefixes` lists import specifiers no file may name: the social module uses only direct platform adapters, never the SDK's managed providers (ADR 0020); the ads module (zones module:ads and web-module:ads) talks to Meta and Google Ads only through direct HTTP adapters, never an ads SDK or an automation intermediary such as n8n (ADR 0025).",
+  "$comment": "Zones and baseline for the import-boundary check (scripts/boundaries.mjs, ADR 0009 AD-13). Zones map today's files to their target owner (plans/orbit-modularization/04 \u00a72, 05 \u00a73); the longest matching prefix wins. Update the baseline only with `node scripts/source-check.mjs --update-boundaries`, and only when violations were removed or a reviewed exception is added. `forbiddenLiterals` lists string literals a zone must not contain: the knowledge engine names no entity kind of another module and leaves dependent records to registered impact handlers (plans/orbit-modularization/05 \u00a74, WP3.1). `forbiddenImportPrefixes` lists import specifiers no file may name: the social module uses only direct platform adapters, never the SDK's managed providers (ADR 0020); the ads module (zones module:ads and web-module:ads) talks to Meta and Google Ads only through direct HTTP adapters, never an ads SDK or an automation intermediary such as n8n (ADR 0025).",
   "roots": [
     "apps/api/src",
     "apps/worker/src",
@@ -146,6 +146,91 @@
     ],
     "package:content-doc": [
       "packages/content-doc/"
+    ],
+    "module:crm": [
+      "apps/api/src/modules/crm/",
+      "apps/api/src/modules/finance/client-records.ts",
+      "apps/api/src/modules/finance/counterparties.ts",
+      "apps/api/src/modules/finance/document-revision.ts"
+    ],
+    "web-module:crm": [
+      "apps/web/src/modules/crm/",
+      "apps/web/src/modules/finance/client-records.tsx"
+    ],
+    "module:sales": [
+      "apps/api/src/modules/sales/",
+      "apps/api/src/modules/finance/sales/service.ts",
+      "apps/api/src/modules/finance/sales/pdf.ts",
+      "apps/api/src/modules/finance/sales/routes.ts"
+    ],
+    "web-module:sales": [
+      "apps/web/src/modules/sales/",
+      "apps/web/src/modules/finance/sales.tsx"
+    ],
+    "module:inventory": [
+      "apps/api/src/modules/inventory/"
+    ],
+    "web-module:inventory": [
+      "apps/web/src/modules/inventory/"
+    ],
+    "module:logistics": [
+      "apps/api/src/modules/logistics/",
+      "apps/api/src/modules/finance/shipping/service.ts",
+      "apps/api/src/modules/finance/shipping/carrier.ts",
+      "apps/api/src/modules/finance/shipping/routes.ts"
+    ],
+    "web-module:logistics": [
+      "apps/web/src/modules/logistics/",
+      "apps/web/src/modules/finance/shipping-text.ts"
+    ],
+    "module:contracts": [
+      "apps/api/src/modules/contracts/",
+      "apps/api/src/modules/finance/contracts.ts",
+      "apps/api/src/modules/finance/contract-reminders.ts",
+      "apps/api/src/modules/finance/payment-notices.ts"
+    ],
+    "web-module:contracts": [
+      "apps/web/src/modules/contracts/",
+      "apps/web/src/modules/finance/contracts.tsx"
+    ],
+    "module:customer-portal": [
+      "apps/api/src/modules/customer-portal/",
+      "apps/api/src/modules/finance/shipping/portal.ts"
+    ],
+    "web-module:customer-portal": [
+      "apps/web/src/modules/customer-portal/",
+      "apps/web/src/modules/finance/customer-portal.tsx"
+    ],
+    "module:hr": [
+      "apps/api/src/modules/hr/",
+      "apps/api/src/modules/work/operations/personnel.ts"
+    ],
+    "web-module:hr": [
+      "apps/web/src/modules/hr/"
+    ],
+    "module:assets": [
+      "apps/api/src/modules/assets/",
+      "apps/api/src/modules/work/operations/equipment.ts",
+      "apps/api/src/modules/work/operations/reminders.ts"
+    ],
+    "web-module:assets": [
+      "apps/web/src/modules/assets/"
+    ],
+    "module:quality": [
+      "apps/api/src/modules/quality/",
+      "apps/api/src/modules/work/operations/quality.ts"
+    ],
+    "web-module:quality": [
+      "apps/web/src/modules/quality/"
+    ],
+    "module:collaboration": [
+      "apps/api/src/modules/collaboration/",
+      "apps/api/src/modules/work/meetings.ts",
+      "apps/api/src/modules/work/meeting-reminders.ts",
+      "apps/api/src/modules/work/team-chat.ts"
+    ],
+    "web-module:collaboration": [
+      "apps/web/src/modules/collaboration/"
     ]
   },
   "dependencies": {
@@ -154,7 +239,36 @@
       "module:social",
       "module:cms"
     ],
-    "module:seo": ["module:cms"]
+    "module:seo": [
+      "module:cms"
+    ],
+    "module:quality": [
+      "module:work"
+    ],
+    "module:collaboration": [
+      "module:work"
+    ],
+    "module:crm": [],
+    "module:finance": [
+      "module:crm"
+    ],
+    "module:sales": [
+      "module:crm",
+      "module:finance",
+      "module:inventory"
+    ],
+    "module:inventory": [],
+    "module:logistics": [
+      "module:sales",
+      "module:inventory"
+    ],
+    "module:contracts": [
+      "module:crm",
+      "module:finance"
+    ],
+    "module:customer-portal": [
+      "module:crm"
+    ]
   },
   "serverPackages": [
     "package:ai",

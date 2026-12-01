@@ -1,4 +1,6 @@
 "use client";
+import { moduleDefinition, MODULE_GROUPS } from "../../../../../packages/module-contracts/src/catalog";
+
 import { Fragment } from "react";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
@@ -119,7 +121,9 @@ export function SidebarNav({
   };
   return (
     <nav aria-label="Workspace">
-      {groups.map((group) => {
+      {groups.map((group, index) => {
+        const category = moduleDefinition(group.id)?.group;
+        const previousCategory = moduleDefinition(groups[index - 1]?.id ?? "")?.group;
         if (group.id === "top")
           return (
             <Fragment key="top">
@@ -131,9 +135,11 @@ export function SidebarNav({
         const Icon = workspaceGroupIcon(group.id, group.entries[0]!.nav!.icon);
         return (
           <Fragment key={group.id}>
-            {group.id === firstModule && (
+            {category && category !== previousCategory ? (
+              <div className="nav-section-label">{MODULE_GROUPS[category][locale]}</div>
+            ) : !category && group.id === firstModule ? (
               <div className="nav-section-label">{text.navModules}</div>
-            )}
+            ) : null}
             {group.id === "project" && (
               <div className="nav-section-label">{text.navProject}</div>
             )}

@@ -14,9 +14,9 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
   const failures: string[] = [];
   page.on("pageerror", (e) => failures.push(e.message));
   await signIn(page);
-  await page.goto(`/p/${projectId}/finance/sales`);
+  await page.goto(`/p/${projectId}/inventory`);
   await expect(
-    page.getByRole("heading", { name: "Sales and inventory", exact: true }),
+    page.getByRole("heading", { name: "Inventory", exact: true }),
   ).toBeVisible();
   const suffix = Date.now().toString();
   const sku = `PILOT-${suffix}`,
@@ -48,6 +48,8 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
       })
       .getByText("On hand: 5", { exact: false }),
   ).toBeVisible();
+  await page.goto(`/p/${projectId}/sales`);
+  await expect(page.getByRole("heading",{name:"Sales",exact:true})).toBeVisible();
   await page.getByText("Create offer", { exact: true }).click();
   const offer = page.getByRole("form", { name: "offer", exact: true });
   await offer
@@ -60,6 +62,7 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
   await offer
     .getByRole("combobox", { name: "Item", exact: true })
     .selectOption({ label: sku + " · " + description });
+  await offer.getByLabel("Service / description",{exact:true}).fill(description);
   await offer.getByLabel("Quantity", { exact: true }).fill("5");
   await offer.getByRole("button", { name: "Save offer", exact: true }).click();
   const acceptance = page
@@ -152,11 +155,12 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
     name: "SYNTHETIC-LAPTOP-001",
     exact: true,
   });
+  const equipmentPanel=page.locator("section").filter({has:device});
   await device
     .getByRole("combobox", { name: "Holder (empty on return)", exact: true })
     .selectOption(people.employee.id);
   await device.getByRole("button", { name: "Save event", exact: true }).click();
-  await expect(page.getByText(/Synthetic employee · assigned/)).toBeVisible();
+  await expect(equipmentPanel.getByText(/Synthetic employee · assigned/)).toBeVisible();
   await device
     .getByRole("combobox", { name: "Action", exact: true })
     .selectOption("return");
@@ -164,8 +168,8 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
     .getByRole("combobox", { name: "Holder (empty on return)", exact: true })
     .selectOption("");
   await device.getByRole("button", { name: "Save event", exact: true }).click();
-  await expect(page.getByText(/No holder · available/)).toBeVisible();
-  await page
+  await expect(equipmentPanel.getByText(/No holder · available/)).toBeVisible();
+  await equipmentPanel
     .getByRole("button", { name: "History and cutoff", exact: true })
     .click();
   await expect(page.getByText(/· return ·/)).toBeVisible();
@@ -204,8 +208,9 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
   for (const width of [320, 390, 760, 761, 2560]) {
     await page.setViewportSize({ width, height: width > 1000 ? 1200 : 900 });
     for (const [path, title] of [
-      ["finance/sales", "Sales and inventory"],
-      ["finance/contracts", "Contracts and licenses"],
+      ["inventory", "Inventory"],
+      ["sales", "Sales"],
+      ["contracts", "Contracts and managed licenses"],
       ["work/personnel", "Attendance"],
       ["work/equipment", "Equipment"],
       ["work/quality", "Quality"],

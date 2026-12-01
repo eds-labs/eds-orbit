@@ -1,3 +1,7 @@
+import { registerBusinessPartnerExtensions, type BusinessPartnerExtension } from "./business-partner-extension.ts";
+import { registerCustomerObjectProviders, type CustomerObjectProvider } from "./customer-objects.ts";
+import { moduleDefinition } from "../../../../../packages/module-contracts/src/catalog.ts";
+import { loadConfig } from "../../../../../packages/config/src/index.ts";
 import type { TeamSource } from "../analytics/team-report.ts";
 import type { ZodObject } from "zod";
 import type { AnalyticsSummaryContribution } from "../analytics/summary.ts";
@@ -89,6 +93,11 @@ export type WebhookEventDef = {
  * register every module's contributions once at startup.
  */
 export type ModuleContributions = {
+  businessPartnerExtension?: BusinessPartnerExtension;
+  customerObjects?: readonly CustomerObjectProvider[];
+  /** Optional privacy-preserving attendance reconciliation; never writes attendance. */
+  timeAvailability?: (tx: DbTx, scope: Scope, input: { userId: string; startsAt: string; endsAt: string }) => Promise<{ availableMinutes: number | null }>;
+
   releasedDocumentReference?: (tx: DbTx, scope: Scope, id: string, number: number) => Promise<{ documentId: string; number: number; sha256: string }>;
   teamSource?: TeamSource;
   /** Optional, permission-checked read of imported analytics; no provider writes. */
@@ -234,6 +243,8 @@ export type ModuleContributions = {
    * (404); MODULE_DISABLED when absent. Support and Finance keep their own.
    */
   unavailableCode?: string;
+  /** Established module HTTP denial code; service/worker enforcement stays canonical. */
+  entitlementRequiredCode?: string;
   /**
    * What needs the member's attention in the module (UI restructure §4.1),
    * read for GET /api/projects/:id/attention with the member's role in the
@@ -808,7 +819,7 @@ export function registerContributions(
         : declared;
       if (declared.triggerableEvents && !sub.types.length) continue;
       if (
-        !/^[a-z][a-z0-9_]{1,30}(\.[a-z][a-z0-9_]{1,40})+$/.test(sub.name) ||
+        !/^[a-z][a-z0-9_-]{1,30}(\.[a-z][a-z0-9_]{1,40})+$/.test(sub.name) ||
         !sub.name.startsWith(owner + ".")
       )
         problems.push(`${owner} has invalid event subscriber ${sub.name}`);
@@ -893,6 +904,8 @@ export function registerContributions(
       problems.push(`integration ${d.id} is also a connection provider`);
   if (problems.length)
     throw new Error(`MODULE_CONTRIBUTIONS_INVALID: ${problems.join("; ")}`);
+  registerBusinessPartnerExtensions(ordered.flatMap(([, contribution]) => contribution.businessPartnerExtension ? [contribution.businessPartnerExtension] : []));
+  registerCustomerObjectProviders(ordered.flatMap(([owner, contribution]) => (contribution.customerObjects ?? []).map(provider => ({ owner, provider }))));
   registered = {
     registry,
     byModule: new Map(ordered),
@@ -1066,11 +1079,26 @@ function fromOwners<T>(
  * installation (WP5.1). Before registration every module counts available.
  */
 export function moduleAvailable(id: string) {
-  return registered?.byModule.get(id)?.available?.() ?? true;
+  if (id === "platform") return true;
+  const contribution = registered?.byModule.get(id);
+  if (!contribution) return false;
+  const definition = moduleDefinition(id);
+  if (definition?.status === "planned") return false;
+  if (definition?.installationFlag) {
+    const config = loadConfig() as Record<string, unknown>;
+    const configured = config[definition.installationFlag];
+    const legacy = definition.legacyModule ? moduleDefinition(definition.legacyModule)?.installationFlag : undefined;
+    if ((configured ?? (legacy ? config[legacy] : undefined)) !== "true") return false;
+  }
+  return contribution.available?.() ?? true;
 }
 /** The code an unavailable module's requests answer with. */
 export function moduleUnavailableCode(id: string) {
   return registered?.byModule.get(id)?.unavailableCode ?? "MODULE_DISABLED";
+}
+/** HTTP compatibility only; never changes the underlying entitlement decision. */
+export function moduleEntitlementRequiredCode(id: string) {
+  return registered?.byModule.get(id)?.entitlementRequiredCode ?? "MODULE_ENTITLEMENT_REQUIRED";
 }
 /** The validated registry the contributions were registered for. */
 export function registeredRegistry(): ValidatedRegistry {
@@ -1470,4 +1498,39 @@ export function registeredTeamSources(): Array<[string, TeamSource]> {
 /** A registered document owner retains activation and permission checks. */
 export function registeredDocumentReference(owner: string) {
   return current().byModule.get(owner)?.releasedDocumentReference;
+}
+
+/** Providers retain their own object and personnel authorization. */
+export function registeredTimeAvailability(owner: string = "hr") {
+  return current().byModule.get(owner)?.timeAvailability;
+}
+
+const apiRouteManifest = new Map<string, Array<{ method: string; path: string }>>();
+/** Populated by the composition root's actual Fastify registration, never a second route list. */
+export function recordModuleApiRoute(owner: string, method: string | string[], path: string) {
+  const routes = apiRouteManifest.get(owner) ?? [];
+  for (const verb of Array.isArray(method) ? method : [method]) {
+    if (!routes.some(route => route.method === verb && route.path === path)) routes.push({ method: verb, path });
+  }
+  apiRouteManifest.set(owner, routes);
+}
+
+/** Reviewable manifest assembled from the authoritative catalog and registered contributions. */
+export function registeredModuleManifests() {
+  return current().registry.modules.map(module => {
+    const contribution = current().byModule.get(module.id)!;
+    return {
+      ...module.definition, id: module.id, version: module.version, displayName: module.displayName,
+      dependsOn: module.dependsOn, installed: moduleAvailable(module.id), defaultEnabled: module.defaultEnabled,
+      permissions: module.permissions, dataOwnership: { tables: module.tables, entityKinds: module.entityKinds },
+      apiRoutes: apiRouteManifest.get(module.id) ?? [],
+      settings: Object.keys(contribution.configurationSections ?? {}),
+      workers: (contribution.jobs ?? []).map(job => job.queueClass),
+      backgroundTasks: (contribution.periodic ?? []).map(task => task.name),
+      domainEvents: contribution.events?.publishes ?? [],
+      contributions: Object.keys(contribution).filter(key => key !== "available"),
+      mcpCapabilities: (contribution.tools ?? []).filter(tool => tool.exposure?.mcp).map(tool => tool.name),
+      agentCapabilities: (contribution.tools ?? []).map(tool => tool.name),
+    };
+  });
 }

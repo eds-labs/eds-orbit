@@ -15,7 +15,7 @@ describe("finance module skeleton", () => {
   afterEach(clear);
 
   it("registers finance with sensitive permissions", () => {
-    expect(modules).toContain(financeModule);
+    expect(modules.find(m=>m.id===financeModule.id)).toMatchObject(financeModule);
     expect(() => validateRegistry(modules, platformDeclaration)).not.toThrow();
     expect(financeModule).toMatchObject({
       id: "finance",

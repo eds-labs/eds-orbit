@@ -1,3 +1,4 @@
+import {partnerReferences} from "../crm/contract.ts";
 import type {TeamSource} from "../../platform/analytics/team-report.ts";
 import { FINANCE_READ, FINANCE_EXPORT } from "./permissions.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
@@ -575,17 +576,7 @@ export async function yearOverview(tx: DbTx, scope: Scope, year: number) {
   const rows = invoices.filter((i) => booked.has(i.documentId!));
   const names = new Map(
     (
-      await tx.financeCounterparty.findMany({
-        where: {
-          projectId: scope.projectId,
-          id: {
-            in: rows.flatMap((i) =>
-              i.counterpartyId ? [i.counterpartyId] : [],
-            ),
-          },
-        },
-        select: { id: true, name: true },
-      })
+      await partnerReferences(tx,scope,{ids:rows.flatMap(i=>i.counterpartyId?[i.counterpartyId]:[])})
     ).map((c) => [c.id, c.name]),
   );
   const entryNumbers = new Map(

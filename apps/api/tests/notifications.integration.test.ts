@@ -10,10 +10,8 @@ import { makeAuth } from "../src/auth.ts";
 import { CLIENT_IP_HEADER } from "../src/client-ip.ts";
 import { buildServer } from "../src/server.ts";
 import { data, list } from "../src/shared.ts";
-import {
-  registerModules,
-  registerTestModules,
-} from "../src/modules/registry.ts";
+import { registerModules } from "../src/modules/registry.ts";
+import { registerTestModules } from "./support/test-modules.ts";
 import { notifyMembers } from "../src/platform/notifications/members.ts";
 import { tasksFixture } from "./fixtures/modules/tasks/contributions.ts";
 

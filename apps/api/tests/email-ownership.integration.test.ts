@@ -23,7 +23,7 @@ import { setObjectStoreForTests } from "../src/platform/files/files.ts";
 import type { ObjectStore } from "../src/platform/files/s3.ts";
 import { createInbox } from "../src/modules/support/inboxes.ts";
 import { eraseContact } from "../src/modules/support/privacy.ts";
-import { registerTestModules } from "../src/modules/registry.ts";
+import { registerTestModules } from "./support/test-modules.ts";
 import { tasksFixture } from "./fixtures/modules/tasks/contributions.ts";
 
 const enabled = Boolean(

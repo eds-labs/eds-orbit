@@ -1,3 +1,4 @@
+import { defaultEntitlements, setEntitlementsResolver } from "../src/platform/entitlements/entitlements.ts";
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -290,6 +291,21 @@ describe.skipIf(!enabled)("module-level roles", () => {
           .json()
           .entities.map((e: { id: string }) => e.id),
       ).toContain(publication.id);
+    });
+
+    it("allows explicit audited public recovery after license loss while retaining role filters", async () => {
+      process.env.ORBIT_MODULE_ROLES = "true";
+      await setRoles(ids.editor, { marketing: "none" });
+      setEntitlementsResolver(async () => ({ ...defaultEntitlements(), modulesAllowed: new Set<string>() }));
+      try {
+        expect((await call("owner", "GET", "/missions")).statusCode).toBe(403);
+        const response = await call("editor", "GET", "/export");
+        expect(response.statusCode).toBe(200);
+        expect(response.json().entities.some((row: {kind: string}) => row.kind === "publications")).toBe(false);
+        const events = await scoped(workspaces[0]!, projectId, tx => tx.auditEvent.findMany({ where: { projectId, action: "platform.recovery_export", actorId: ids.editor }, orderBy: { createdAt: "desc" } }));
+        expect(events[0]?.metadata).toMatchObject({ policy: "project.public-export" });
+        expect(Object.keys(events[0]!.metadata as object).sort()).toEqual(["entityCount", "policy"]);
+      } finally { setEntitlementsResolver(); }
     });
 
     it("keeps a hidden module's records off the dashboard", async () => {

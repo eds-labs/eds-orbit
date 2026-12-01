@@ -1,3 +1,4 @@
+import { defaultEntitlements, setEntitlementsResolver } from "../src/platform/entitlements/entitlements.ts";
 import { randomBytes } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -8,10 +9,8 @@ import {
 } from "../../../packages/db/src/index.ts";
 import type { Scope } from "../../../packages/schemas/src/index.ts";
 import { data, entity, list, update } from "../src/shared.ts";
-import {
-  registerModules,
-  registerTestModules,
-} from "../src/modules/registry.ts";
+import { registerModules } from "../src/modules/registry.ts";
+import { registerTestModules } from "./support/test-modules.ts";
 import { registeredConnectionProvider } from "../src/platform/modules/contributions.ts";
 import { connectEmail } from "../src/platform/email/connection.ts";
 import {
@@ -169,6 +168,7 @@ describe.skipIf(!enabled)("e-mail over SMTP and IMAP", () => {
     };
   });
   afterEach(() => {
+    registerTestModules([tasksFixture]);
     Object.assign(process.env, ENV);
     delete process.env.EXECUTION_MODE;
     delete process.env.ENABLE_EXTERNAL_WRITES;
@@ -197,6 +197,28 @@ describe.skipIf(!enabled)("e-mail over SMTP and IMAP", () => {
   };
   const message = (id: string) =>
     run(async (tx) => data(await entity(tx, scope, "email_messages", id)));
+
+  it("refuses unknown module senders and blocks queued mail after entitlement withdrawal", async () => {
+    await connect();
+    process.env.EXECUTION_MODE = "live";
+    process.env.ENABLE_EXTERNAL_WRITES = "true";
+    const input = { to: ["customer@example.org"], subject: "Licensed reply", text: "Synthetic", moduleId: "tasks" };
+    await expect(run((tx) => queueEmail(tx, scope, { ...input, moduleId: "missing-module" }))).rejects.toMatchObject({ code: "MODULE_NOT_FOUND" });
+    const row = await run((tx) => queueEmail(tx, scope, input));
+    const before = sent.length;
+    setEntitlementsResolver(() => ({ ...defaultEntitlements(), modulesAllowed: new Set() }));
+    await expect(run((tx) => queueEmail(tx, scope, input))).rejects.toMatchObject({ code: "MODULE_ENTITLEMENT_REQUIRED" });
+    await sendQueuedEmail(scope, row.id);
+    expect(sent).toHaveLength(before);
+    expect(await message(row.id)).toMatchObject({ status: "failed", attempts: 0, code: "MODULE_ENTITLEMENT_REQUIRED" });
+    registerTestModules([tasksFixture]);
+    await sendQueuedEmail(scope, row.id);
+    expect(sent).toHaveLength(before); // Re-enabling never silently sends a blocked message.
+    const replacement = await run((tx) => queueEmail(tx, scope, input));
+    await sendQueuedEmail(scope, replacement.id);
+    expect(sent).toHaveLength(before + 1);
+    sent.splice(before);
+  });
 
   it("stores the connection without its password and refuses private hosts", async () => {
     await expect(

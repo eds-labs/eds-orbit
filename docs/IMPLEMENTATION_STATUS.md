@@ -1,5 +1,23 @@
 # Implementation status
 
+## Modular Architecture V2 (2026-12-01, local validation)
+
+Ten business domains extracted from Finance/Work; shared catalog, public contracts,
+organization activation, signed entitlement evidence and runtime enforcement implemented
+on `codex/orbit-modular-architecture-v2`. Additive compatibility migrations retain physical
+tables, explicit role denies and existing IDs. Grouped navigation and canonical module
+roots retain old bookmarks. Future Service/Representatives/Commerce remain unregistered.
+
+Local validation: 8,555 unit/integration tests passed in the full run plus consolidated
+correction and post-review runs (latest result per file),
+7 optional n8n tests skipped; 93 browser cases passed, 48 explicitly skipped. Lint,
+typecheck, build, framework, migration/RLS/access/worker gates passed. No unresolved test
+failures remain; skip details and raw-versus-corrected counts are in the evidence report.
+This entry is local implementation status, not deployment or commercial activation.
+See [phase plan](plans/ORBIT_MODULAR_ARCHITECTURE_V2.md),
+[ADR0030](adr/0030-modular-architecture-licensing.md),
+[actual checks and release gates](evidence/MODULAR_ARCHITECTURE_V2_VALIDATION.md).
+
 ## EOP #37: shipping, returns and external customer access (2026-11-30, deployed)
 
 The Finance pilot links existing #22 orders/reservations and delivery positions to

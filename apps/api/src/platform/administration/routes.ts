@@ -1,3 +1,7 @@
+import { registerEntitlementRoutes } from "../entitlements/routes.ts";
+import { listOrganizationModuleStates, setOrganizationModuleEnabled } from "../modules/activation.ts";
+import { registeredModuleManifests, registeredRegistry } from "../modules/contributions.ts";
+import { workspaceOwnerFor } from "./authz.ts";
 import { z } from "zod";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { authDb } from "../../../../../packages/db/src/index.ts";
@@ -109,10 +113,25 @@ export function registerAdministrationRoutes(
   auth: Auth,
   deps: Deps,
 ) {
+  registerEntitlementRoutes(app, auth);
   const admin = (req: FastifyRequest) => systemAdminFor(auth, req);
   const adminActor = async (req: FastifyRequest): Promise<Actor> => ({
     userId: (await admin(req)).userId,
     kind: "admin",
+  });
+
+  app.get("/api/organizations/:workspaceId/module-catalog", async (req) => {
+    await workspaceOwnerFor(auth, req, uuidParam(req, "workspaceId"));
+    return { modules: registeredModuleManifests() };
+  });
+  app.get("/api/organizations/:workspaceId/modules", async (req) => {
+    const scope = await workspaceOwnerFor(auth, req, uuidParam(req, "workspaceId"));
+    return listOrganizationModuleStates(scope, registeredRegistry());
+  });
+  app.put("/api/organizations/:workspaceId/modules/:moduleId", async (req) => {
+    const scope = await workspaceOwnerFor(auth, req, uuidParam(req, "workspaceId"));
+    const { enabled } = z.object({ enabled: z.boolean() }).strict().parse(req.body);
+    return setOrganizationModuleEnabled(scope, registeredRegistry(), param(req, "moduleId"), enabled);
   });
 
   // System administration: overview and metadata.

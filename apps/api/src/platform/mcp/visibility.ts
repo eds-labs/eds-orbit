@@ -21,13 +21,11 @@ import {
   projectCapabilities,
   type ProjectToolsPolicy,
 } from "../agents/project-calls.ts";
-import { moduleSwitchingEnabled } from "../modules/activation.ts";
 import {
   moduleAvailable,
   registeredAssistants,
   registeredRegistry,
   registeredToolOwner,
-  registeredTools,
 } from "../modules/contributions.ts";
 import { enabledModules } from "../modules/enforcement.ts";
 import { DomainError } from "../shared.ts";
@@ -65,49 +63,15 @@ export function requiredScope(tool: Pick<OrbitTool, "risk">): McpScope {
   }
 }
 
-/** Available modules that are off by default (support): an owner must enable them. */
-function optInModules(): string[] {
-  return registeredRegistry()
-    .modules.filter((m) => !m.defaultEnabled && moduleAvailable(m.id))
-    .map((m) => m.id);
-}
+/** Entitlements and organization activation can differ even with legacy switching off. */
+export function mcpToolsNeedActivationRows(): boolean { return true; }
 
-/**
- * Whether listing MCP tools must read the project's module activation. Not
- * while ORBIT_MODULES is off and no opt-in module owns an MCP-exposed tool:
- * the answer for the exposed tools is then the same for every project, so
- * the gateway saves one project transaction per granted project and request.
- */
-export function mcpToolsNeedActivationRows(): boolean {
-  if (moduleSwitchingEnabled()) return true;
-  const optIn = new Set(optInModules());
-  if (!optIn.size) return false;
-  return registeredTools().some(
-    (tool) => exposedToMcp(tool) && optIn.has(registeredToolOwner(tool.name)!),
-  );
-}
-
-/** The project's enabled modules (enabledModules), read in its own transaction. */
 const readEnabledModules = (scope: Scope) =>
   scoped(scope.workspaceId, scope.projectId, (tx) => enabledModules(tx, scope));
 
-/**
- * The enabled modules that decide the project's MCP tools. Without the read
- * (see mcpToolsNeedActivationRows) every available module counts except the
- * opt-in ones, which own no exposed tool then; their assistants contribute
- * no tool features (only marketing does, and it is on by default).
- */
-async function enabledForTools(
-  scope: Scope,
-): Promise<ReadonlySet<string> | undefined> {
-  if (mcpToolsNeedActivationRows()) return readEnabledModules(scope);
-  const optIn = optInModules();
-  if (!optIn.length) return undefined;
-  return new Set(
-    registeredRegistry().order.filter(
-      (id) => moduleAvailable(id) && !optIn.includes(id),
-    ),
-  );
+/** Never skip the current server-side product authorization for MCP. */
+async function enabledForTools(scope: Scope): Promise<ReadonlySet<string>> {
+  return readEnabledModules(scope);
 }
 
 /**

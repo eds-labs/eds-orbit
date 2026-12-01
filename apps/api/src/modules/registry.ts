@@ -1,3 +1,24 @@
+import { installedModuleDefinitions, moduleDefinition } from "../../../../packages/module-contracts/src/catalog.ts";
+import { crmModule } from "./crm/manifest.ts";
+import { crmContributions } from "./crm/contributions.ts";
+import { salesModule } from "./sales/manifest.ts";
+import { salesContributions } from "./sales/contributions.ts";
+import { inventoryModule } from "./inventory/manifest.ts";
+import { inventoryContributions } from "./inventory/contributions.ts";
+import { logisticsModule } from "./logistics/manifest.ts";
+import { logisticsContributions } from "./logistics/contributions.ts";
+import { contractsModule } from "./contracts/manifest.ts";
+import { contractsContributions } from "./contracts/contributions.ts";
+import { customer_portalModule } from "./customer-portal/manifest.ts";
+import { customer_portalContributions } from "./customer-portal/contributions.ts";
+import { hrModule } from "./hr/manifest.ts";
+import { hrContributions } from "./hr/contributions.ts";
+import { assetsModule } from "./assets/manifest.ts";
+import { assetsContributions } from "./assets/contributions.ts";
+import { qualityModule } from "./quality/manifest.ts";
+import { qualityContributions } from "./quality/contributions.ts";
+import { collaborationModule } from "./collaboration/manifest.ts";
+import { collaborationContributions } from "./collaboration/contributions.ts";
 import {
   validateRegistry,
   type ServerModule,
@@ -36,7 +57,18 @@ import { platformContributions } from "../platform/modules/platform-contribution
  * The static module registry (ADR 0009, AD-01). The API and the worker are
  * the only importers; both validate it when they start.
  */
-export const modules: readonly ServerModule[] = [
+const implementations: readonly ServerModule[] = [
+  crmModule,
+  salesModule,
+  inventoryModule,
+  logisticsModule,
+  contractsModule,
+  customer_portalModule,
+  hrModule,
+  assetsModule,
+  qualityModule,
+  collaborationModule,
+
   knowledgeModule,
   marketingModule,
   supportModule,
@@ -49,6 +81,14 @@ export const modules: readonly ServerModule[] = [
   cmsModule,
   seoModule,
 ];
+
+/** Catalog order and metadata are shared with web; implementations must match exactly. */
+export const modules: readonly ServerModule[] = installedModuleDefinitions.map((definition) => {
+  const implementation = implementations.find((module) => module.id === definition.id);
+  if (!implementation) throw new Error(`Missing server implementation: ${definition.id}`);
+  return { ...implementation, definition, displayName: definition.displayName, version: definition.version, dependsOn: definition.dependsOn };
+});
+if (implementations.some((module) => !moduleDefinition(module.id))) throw new Error("Uncatalogued server implementation");
 
 type ExtraModule = {
   module: ServerModule;
@@ -84,6 +124,16 @@ export function moduleRegistry(): ValidatedRegistry {
 export function registerModules(): ValidatedRegistry {
   const registry = moduleRegistry();
   registerContributions(registry, platformContributions, {
+    "crm": crmContributions,
+    "sales": salesContributions,
+    "inventory": inventoryContributions,
+    "logistics": logisticsContributions,
+    "contracts": contractsContributions,
+    "customer-portal": customer_portalContributions,
+    "hr": hrContributions,
+    "assets": assetsContributions,
+    "quality": qualityContributions,
+    "collaboration": collaborationContributions,
     knowledge: knowledgeContributions,
     marketing: marketingContributions,
     support: supportContributions,

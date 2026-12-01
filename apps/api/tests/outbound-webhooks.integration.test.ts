@@ -2,6 +2,7 @@ import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { authDb, closeDatabase, scoped } from "../../../packages/db/src/index.ts";
 import type { Scope } from "../../../packages/schemas/src/index.ts";
+import { defaultEntitlements, setEntitlementsResolver } from "../src/platform/entitlements/entitlements.ts";
 import { makeAuth } from "../src/auth.ts";
 import { CLIENT_IP_HEADER } from "../src/client-ip.ts";
 import { buildServer } from "../src/server.ts";
@@ -84,6 +85,7 @@ describe.skipIf(!enabled)("outbound webhooks", () => {
     workspaceId = workspace.id;
     projectId = (await authDb.project.create({ data: { workspaceId, name: "Synthetic hooks" } })).id;
     await authDb.projectMember.create({ data: { workspaceId, projectId, userId: ids.editor, role: "editor" } });
+    await scoped(workspaceId, projectId, (tx) => tx.projectModule.create({ data: { workspaceId, projectId, moduleId: "cms", enabled: true, moduleVersion: "1.0.0" } }));
     scope = { workspaceId, projectId, userId: "worker", role: "owner" };
     for (const who of ["owner", "editor"] as const) {
       const response = await app.inject({
@@ -110,6 +112,7 @@ describe.skipIf(!enabled)("outbound webhooks", () => {
     sent.length = 0;
   });
   afterEach(() => {
+    setEntitlementsResolver();
     for (const key of ["ORBIT_WEBHOOKS", "ORBIT_CMS", "EXECUTION_MODE", "ENABLE_EXTERNAL_WRITES"]) delete process.env[key];
   });
   afterAll(async () => {
@@ -118,6 +121,40 @@ describe.skipIf(!enabled)("outbound webhooks", () => {
     await authDb.user.deleteMany({ where: { id: { in: users } } });
     await app?.close();
     await closeDatabase();
+  });
+
+  it("blocks queued module data after withdrawal and only resumes through explicit authorized retry", async () => {
+    const endpoint = await createEndpoint();
+    const eventId = await emit();
+    const row = (await deliveriesOf(eventId!)).find((item) => item.endpointId === endpoint.id)!;
+    setEntitlementsResolver(() => ({ ...defaultEntitlements(), modulesAllowed: new Set(["knowledge"]) }));
+    await deliverWebhook(scope, row.id);
+    expect(sent).toHaveLength(0);
+    expect(await delivery(row.id)).toMatchObject({ status: "failed", attempts: 0, lastErrorCode: "MODULE_ENTITLEMENT_REQUIRED" });
+    expect((await call("owner", "POST", `/${endpoint.id}/ping`)).statusCode).toBe(403);
+    expect((await call("owner", "POST", `/deliveries/${row.id}/replay`)).statusCode).toBe(403);
+    await expect(emit()).rejects.toMatchObject({ code: "MODULE_ENTITLEMENT_REQUIRED" });
+    setEntitlementsResolver();
+    await deliverWebhook(scope, row.id);
+    expect(sent).toHaveLength(0);
+    const replay = await call("owner", "POST", `/deliveries/${row.id}/replay`);
+    expect(replay.statusCode).toBe(202);
+    await deliverWebhook(scope, row.id);
+    expect(sent).toHaveLength(1);
+    expect(await delivery(row.id)).toMatchObject({ status: "delivered" });
+  });
+
+  it("does not transmit a delivery through another tenant scope", async () => {
+    const endpoint = await createEndpoint();
+    const eventId = await emit();
+    const row = (await deliveriesOf(eventId!)).find((item) => item.endpointId === endpoint.id)!;
+    const foreign = await authDb.workspace.create({ data: { name: "Foreign webhook tenant" } });
+    try {
+      const project = await authDb.project.create({ data: { workspaceId: foreign.id, name: "Foreign webhook project" } });
+      await deliverWebhook({ ...scope, workspaceId: foreign.id, projectId: project.id }, row.id);
+      expect(sent).toHaveLength(0);
+      expect((await delivery(row.id)).status).toBe("pending");
+    } finally { await authDb.workspace.delete({ where: { id: foreign.id } }); }
   });
 
   it("does not exist while ORBIT_WEBHOOKS is off, and emits nothing", async () => {

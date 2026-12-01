@@ -499,6 +499,10 @@ export function financeApi(projectId: string) {
     categories: categoriesApi(projectId),
     costCenters: costCentersApi(projectId),
     counterparties: counterpartiesApi(projectId),
+    partnerReferences: {
+      create: (body: { name: string }) =>
+        post<Counterparty>(base("/partner-references"), body),
+    },
     recurring: recurringApi(projectId),
     mailboxes: {
       list: () => get<Items<MailboxBinding>>(base("/mailboxes")),

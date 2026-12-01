@@ -1,11 +1,14 @@
-import type { DbTx } from "../../../../../packages/db/src/index.ts";
+import { systemAudit } from "../administration/audit.ts";
+import { authDb, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { loadConfig } from "../../../../../packages/config/src/index.ts";
 import type { ValidatedRegistry } from "../../../../../packages/module-contracts/src/index.ts";
 import { audit, DomainError } from "../shared.ts";
 import { moduleAvailable } from "./contributions.ts";
+import { moduleDefinition } from "../../../../../packages/module-contracts/src/catalog.ts";
+import { entitled, entitlementsFor, entitlementMode } from "../entitlements/entitlements.ts";
 
-/** Owners may switch modules (ORBIT_MODULES); activation is not yet enforced. */
+/** Legacy project switching UI flag; organization/product enforcement is unconditional. */
 export function moduleSwitchingEnabled() {
   return loadConfig().ORBIT_MODULES === "true";
 }
@@ -16,6 +19,11 @@ export type ModuleState = {
   version: string;
   dependsOn: readonly string[];
   enabled: boolean;
+  entitled: boolean;
+  organizationEnabled: boolean;
+  effectiveEnabled: boolean;
+  blockedReasons: readonly string[];
+  inheritedFrom?: string;
   /** True when an owner or the migration recorded the choice; false: registry default. */
   explicit: boolean;
   changedBy: string | null;
@@ -35,17 +43,33 @@ export async function listModuleStates(
   const rows = await tx.projectModule.findMany({
     where: { workspaceId: scope.workspaceId, projectId: scope.projectId },
   });
+  const [rights, organizationRows] = await Promise.all([
+    entitlementsFor(scope.workspaceId),
+    authDb.organizationModule.findMany({ where: { workspaceId: scope.workspaceId } }),
+  ]);
+  const effective = new Set<string>();
   return registry.order.filter(moduleAvailable).map((id) => {
     const module = registry.modules.find((m) => m.id === id)!;
-    const row = rows.find((r) => r.moduleId === id);
+    const explicit = rows.find((r) => r.moduleId === id);
+    const legacy = moduleDefinition(id)?.legacyModule;
+    const row = explicit ?? (legacy ? rows.find((r) => r.moduleId === legacy) : undefined);
+    const enabled = row ? row.enabled : module.defaultEnabled;
+    // Existing default-enabled modules retain the historical flag-off behavior.
+    // New extracted modules still honor their inherited/explicit opt-in choice.
+    const projectEnabled = !moduleSwitchingEnabled() && module.defaultEnabled ? true : enabled;
+    const licensed = entitled(rights, { module: id });
+    const organizationEnabled = organizationRows.find((r) => r.moduleId === id)?.enabled ?? entitlementMode() === "internal";
+    const blockedReasons: string[] = [];
+    if (!licensed) blockedReasons.push("MODULE_ENTITLEMENT_REQUIRED");
+    if (!organizationEnabled) blockedReasons.push("ORGANIZATION_MODULE_DISABLED");
+    if (!projectEnabled) blockedReasons.push("MODULE_DISABLED");
+    if (module.dependsOn.some((dep) => !effective.has(dep))) blockedReasons.push("MODULE_DEPENDENCY_DISABLED");
+    if (!blockedReasons.length) effective.add(id);
     return {
-      id,
-      displayName: module.displayName,
-      version: module.version,
-      dependsOn: module.dependsOn,
-      enabled: row ? row.enabled : module.defaultEnabled,
-      explicit: Boolean(row),
-      changedBy: row?.changedBy ?? null,
+      id, displayName: module.displayName, version: module.version, dependsOn: module.dependsOn,
+      enabled, entitled: licensed, organizationEnabled, effectiveEnabled: !blockedReasons.length,
+      blockedReasons, ...(row && !explicit && legacy ? { inheritedFrom: legacy } : {}),
+      explicit: Boolean(explicit), changedBy: row?.changedBy ?? null,
       changedAt: row ? row.updatedAt.toISOString() : null,
     };
   });
@@ -76,8 +100,10 @@ export async function setModuleEnabled(
   const states = await listModuleStates(tx, scope, registry);
   const current = states.find((s) => s.id === moduleId)!;
   if (enabled) {
+    if (!current.entitled) throw new DomainError("MODULE_ENTITLEMENT_REQUIRED", 403);
+    if (!current.organizationEnabled) throw new DomainError("ORGANIZATION_MODULE_DISABLED", 409);
     const missing = module.dependsOn.filter(
-      (dep) => !states.find((s) => s.id === dep)?.enabled,
+      (dep) => !states.find((s) => s.id === dep)?.effectiveEnabled,
     );
     if (missing.length)
       throw new DomainError("MODULE_DEPENDENCY_DISABLED", 409);
@@ -135,4 +161,60 @@ export async function recordDefaultModules(
       })),
     skipDuplicates: true,
   });
+}
+
+export type OrganizationModuleScope = Pick<Scope, "workspaceId" | "userId">;
+
+async function requireOrganizationOwner(scope: OrganizationModuleScope, tx: Pick<DbTx, "workspaceMember" | "user"> = authDb) {
+  const [member, user] = await Promise.all([
+    tx.workspaceMember.findUnique({ where: { workspaceId_userId: { workspaceId: scope.workspaceId, userId: scope.userId } } }),
+    tx.user.findUnique({ where: { id: scope.userId }, select: { banned: true } }),
+  ]);
+  if (!member || member.role !== "owner" || !user || user.banned) throw new DomainError("FORBIDDEN", 403);
+}
+
+/** Organization control plane, separate from project membership and business data. */
+export async function listOrganizationModuleStates(scope: OrganizationModuleScope, registry: ValidatedRegistry) {
+  await requireOrganizationOwner(scope);
+  const [rows, rights] = await Promise.all([
+    authDb.organizationModule.findMany({ where: { workspaceId: scope.workspaceId } }),
+    entitlementsFor(scope.workspaceId),
+  ]);
+  return {
+    license: rights.license ?? null,
+    modules: registry.modules.filter((m) => moduleAvailable(m.id)).map((module) => ({
+      id: module.id, displayName: module.displayName, dependsOn: module.dependsOn,
+      enabled: rows.find((r) => r.moduleId === module.id)?.enabled ?? entitlementMode() === "internal",
+      entitled: entitled(rights, { module: module.id }),
+      explicit: rows.some((r) => r.moduleId === module.id),
+    })),
+  };
+}
+
+/** No dependency is activated or licensed as a side effect. */
+export async function setOrganizationModuleEnabled(scope: OrganizationModuleScope, registry: ValidatedRegistry, moduleId: string, enabled: boolean) {
+  const module = registry.modules.find((m) => m.id === moduleId);
+  if (!module || !moduleAvailable(moduleId)) throw new DomainError("MODULE_NOT_FOUND", 404);
+  const { lockWorkspace } = await import("../administration/memberships.ts");
+  await authDb.$transaction(async (tx) => {
+    await lockWorkspace(tx, scope.workspaceId);
+    await requireOrganizationOwner(scope, tx);
+    const rows = await tx.organizationModule.findMany({ where: { workspaceId: scope.workspaceId } });
+    const active = (id: string) => rows.find((r) => r.moduleId === id)?.enabled ?? entitlementMode() === "internal";
+    if (enabled) {
+      const rights = await entitlementsFor(scope.workspaceId);
+      if (!entitled(rights, { module: moduleId })) throw new DomainError("MODULE_ENTITLEMENT_REQUIRED", 403);
+      if (module.dependsOn.some((id) => !active(id) || !entitled(rights, { module: id }))) throw new DomainError("MODULE_DEPENDENCY_DISABLED", 409);
+    } else if (registry.modules.some((m) => active(m.id) && m.dependsOn.includes(moduleId))) {
+      throw new DomainError("MODULE_REQUIRED", 409);
+    }
+    const previous = active(moduleId);
+    await tx.organizationModule.upsert({
+      where: { workspaceId_moduleId: { workspaceId: scope.workspaceId, moduleId } },
+      create: { workspaceId: scope.workspaceId, moduleId, enabled, changedBy: scope.userId },
+      update: { enabled, changedBy: scope.userId },
+    });
+    await systemAudit({ actorId: scope.userId, action: enabled ? "organization.module.enabled" : "organization.module.disabled", targetType: "workspace", targetId: scope.workspaceId, workspaceId: scope.workspaceId, metadata: { moduleId, previous } }, tx);
+  });
+  return listOrganizationModuleStates(scope, registry);
 }

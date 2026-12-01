@@ -1,3 +1,4 @@
+import { moduleDefinition } from "../../../packages/module-contracts/src/catalog.ts";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadConfig } from "../../../packages/config/src/index.ts";
@@ -25,7 +26,16 @@ describe("ads module skeleton (ADR 0025)", () => {
   });
 
   it("registers ads as an opt-in module with sensitive read permissions", () => {
-    expect(modules).toContain(adsModule);
+    const definition = moduleDefinition(adsModule.id)!;
+    const registered = modules.find((module) => module.id === adsModule.id);
+    expect(registered).toEqual({
+      ...adsModule,
+      definition,
+      displayName: definition.displayName,
+      version: definition.version,
+      dependsOn: definition.dependsOn,
+    });
+    expect(registered!.definition).toBe(definition);
     expect(() => validateRegistry(modules, platformDeclaration)).not.toThrow();
     expect(adsModule).toMatchObject({
       id: "ads",

@@ -16,12 +16,19 @@ export type ModuleRow = {
   version: string;
   dependsOn: string[];
   enabled: boolean;
+  effectiveEnabled?: boolean;
+  entitled?: boolean;
+  organizationEnabled?: boolean;
+  blockedReasons?: readonly string[];
   explicit: boolean;
   changedBy: string | null;
   changedAt: string | null;
 };
 
 const errors: Record<string, [string, string]> = {
+  MODULE_ENTITLEMENT_REQUIRED: ["This organization has no valid entitlement for this module.", "Für dieses Modul fehlt der Organisation eine gültige Lizenz."],
+  ORGANIZATION_MODULE_DISABLED: ["This module is disabled for the organization.", "Dieses Modul ist für die Organisation ausgeschaltet."],
+  MODULE_DISABLED: ["This module is disabled for this project.", "Dieses Modul ist für dieses Projekt ausgeschaltet."],
   MODULE_REQUIRED: [
     "Another module that is on needs this one. Turn that module off first.",
     "Ein eingeschaltetes Modul braucht dieses. Schalte jenes zuerst aus.",
@@ -134,15 +141,16 @@ export function ModulePanel({
                 {m.dependsOn.length > 0 &&
                   ` · ${de ? "braucht" : "needs"} ${m.dependsOn.map(nameOf).join(", ")}`}
               </p>
+              {(m.blockedReasons ?? []).filter(reason => reason !== "MODULE_DISABLED").map(reason => <p key={reason}>{errors[reason]?.[de ? 1 : 0] ?? reason}</p>)}
             </div>
-            <Badge tone={m.enabled ? "success" : "neutral"}>
+            <Badge tone={(m.effectiveEnabled ?? m.enabled) ? "success" : "neutral"}>
               {m.enabled ? (de ? "an" : "on") : de ? "aus" : "off"}
             </Badge>
             {switchable && (
               <Button
                 variant="outline"
                 size="sm"
-                disabled={pending}
+                disabled={pending || (!m.enabled && (m.entitled === false || m.organizationEnabled === false))}
                 aria-label={`${m.enabled ? (de ? "Ausschalten" : "Turn off") : de ? "Einschalten" : "Turn on"}: ${name(m)}`}
                 onClick={() => (m.enabled ? onConfirm(m) : onChange(m, true))}
               >

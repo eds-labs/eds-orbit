@@ -1,3 +1,4 @@
+import {partnerReferences} from "../../crm/contract.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { scoped, type DbTx } from "../../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../../packages/schemas/src/index.ts";
@@ -114,10 +115,7 @@ async function invoiceContext(
   ];
   const names = new Map<string, string>();
   for (const ids of chunks(counterpartyIds))
-    for (const c of await tx.financeCounterparty.findMany({
-      where: { projectId: scope.projectId, id: { in: ids } },
-      select: { id: true, name: true },
-    }))
+    for (const c of await partnerReferences(tx,scope,{ids:ids}))
       names.set(c.id, c.name);
   return { invoices, names };
 }
@@ -283,10 +281,7 @@ async function buildDocuments(tx: DbTx, scope: Scope, period: ExportPeriod) {
       invoices.flatMap((i) => (i.counterpartyId ? [i.counterpartyId] : [])),
     ),
   ]))
-    for (const c of await tx.financeCounterparty.findMany({
-      where: { projectId: scope.projectId, id: { in: ids } },
-      select: { id: true, name: true },
-    }))
+    for (const c of await partnerReferences(tx,scope,{ids:ids}))
       counterpartyNames.set(c.id, c.name);
   const entryNumbers = new Map<string, string>();
   for (const ids of chunks(

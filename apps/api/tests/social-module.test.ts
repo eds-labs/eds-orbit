@@ -1,3 +1,4 @@
+import { moduleDefinition } from "../../../packages/module-contracts/src/catalog.ts";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadConfig } from "../../../packages/config/src/index.ts";
@@ -28,7 +29,16 @@ describe("social module skeleton (ADR 0020)", () => {
   });
 
   it("registers social as an opt-in module with its permissions", () => {
-    expect(modules).toContain(socialModule);
+    const definition = moduleDefinition(socialModule.id)!;
+    const registered = modules.find((module) => module.id === socialModule.id);
+    expect(registered).toEqual({
+      ...socialModule,
+      definition,
+      displayName: definition.displayName,
+      version: definition.version,
+      dependsOn: definition.dependsOn,
+    });
+    expect(registered!.definition).toBe(definition);
     expect(() => validateRegistry(modules, platformDeclaration)).not.toThrow();
     expect(socialModule).toMatchObject({
       id: "social",

@@ -4,8 +4,10 @@
 // Capability fields (routes, jobs, tools, action types, scheduler hooks) are
 // added by the work packages that open those registries (WP1.6, WP2.1).
 import { z } from "zod";
+import { moduleDefinition, type ModuleDefinition } from "./catalog.ts";
+export { moduleCatalog, moduleDefinition, MODULE_GROUPS } from "./catalog.ts";
 
-export const MODULE_ID = /^[a-z][a-z0-9_]{1,30}$/;
+export const MODULE_ID = /^[a-z][a-z0-9_-]{1,30}$/;
 const SEMVER = /^\d+\.\d+\.\d+$/;
 const ROLES = ["owner", "editor", "viewer"] as const;
 
@@ -38,7 +40,7 @@ export type PermissionDef = {
  * "<module>.<local type>", such as "work.task" or "support.ticket"; the id
  * is a uuid in the same project.
  */
-export const OBJECT_TYPE = /^[a-z][a-z0-9_]{1,30}\.[a-z][a-z0-9_]{1,40}$/;
+export const OBJECT_TYPE = /^[a-z][a-z0-9_-]{1,30}\.[a-z][a-z0-9_-]{1,40}$/;
 export type ObjectRef = { type: string; id: string };
 
 /** How two linked objects relate (ADR 0016); a closed list. */
@@ -64,10 +66,11 @@ export type ActorKind = (typeof ACTOR_KINDS)[number];
 export type Actor = { kind: ActorKind; id: string | null };
 
 /** "<module>.<object>.<verb>", such as "work.task.status_changed". */
-export const EVENT_TYPE = /^[a-z][a-z0-9_]{1,30}(\.[a-z][a-z0-9_]{1,40}){2,3}$/;
+export const EVENT_TYPE = /^[a-z][a-z0-9_-]{1,30}(\.[a-z][a-z0-9_-]{1,40}){2,3}$/;
 
 /** The server side of a module, as registered in the static module registry. */
 export type ServerModule = {
+  definition?: ModuleDefinition;
   id: ModuleId;
   version: string;
   displayName: { en: string; de: string };
@@ -81,9 +84,10 @@ export type ServerModule = {
   permissions: readonly PermissionDef[];
 };
 
-const kindName = z.string().regex(/^[a-z][a-z0-9_]{1,60}$/);
+const kindName = z.string().regex(/^[a-z][a-z0-9_-]{1,60}$/);
 const serverModuleSchema = z
   .object({
+    definition: z.custom<ModuleDefinition>().optional(),
     id: z.string().regex(MODULE_ID),
     version: z.string().regex(SEMVER),
     displayName: z
@@ -105,7 +109,7 @@ const serverModuleSchema = z
     permissions: z.array(
       z
         .object({
-          key: z.string().regex(/^[a-z][a-z0-9_]*\.[a-z0-9_.]+$/),
+          key: z.string().regex(/^[a-z][a-z0-9_-]*\.[a-z0-9_.]+$/),
           description: z.string().min(1),
           defaultRoles: z.array(z.enum(ROLES)),
           sensitive: z.boolean().optional(),
@@ -154,6 +158,13 @@ export function validateRegistry(
   platform: PlatformDeclaration,
 ): ValidatedRegistry {
   const problems: string[] = [];
+  for (const module of modules) {
+    const definition = moduleDefinition(module.id);
+    if (definition?.status === "planned") problems.push(`${module.id} is planned, not installed`);
+    if (definition && JSON.stringify([...module.dependsOn].sort()) !== JSON.stringify([...definition.dependsOn].sort()))
+      problems.push(`${module.id} dependencies differ from the authoritative catalog`);
+  }
+
   for (const m of modules) {
     const parsed = serverModuleSchema.safeParse(m);
     if (!parsed.success)

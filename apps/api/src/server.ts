@@ -1,3 +1,4 @@
+import { recordModuleApiRoute } from "./platform/modules/contributions.ts";
 import { registerTeamReads } from "./platform/analytics/team-report.ts";
 import {
   prepareContentNovelty,
@@ -52,6 +53,7 @@ import {
   registeredRoutesByOwner,
   moduleAvailable,
   moduleUnavailableCode,
+  moduleEntitlementRequiredCode,
 } from "./platform/modules/contributions.ts";
 import {
   assertModuleEnabled,
@@ -72,7 +74,7 @@ import {
   listRunSpans,
 } from "./modules/ai-usage.ts";
 import { pauseProject } from "./platform/governance/pause.ts";
-import { exportProject } from "./platform/governance/export.ts";
+import { exportProjectForRecovery } from "./platform/governance/export.ts";
 import { closeRealtime, realtimeEnabled } from "./platform/realtime/fanout.ts";
 import { serveEventStream } from "./platform/realtime/sse.ts";
 import {
@@ -1092,11 +1094,11 @@ export async function buildServer(
       projectAiConfigurationView(tx, scope),
     );
   });
-  app.get("/api/projects/:projectId/export", async (req) => {
+  app.get("/api/projects/:projectId/export", { config: { orbitPlatformRecovery: "project.public-export" } }, async (req) => {
     const { projectId } = req.params as any,
       scope = await scopeFor(auth, req, projectId);
     return scoped(scope.workspaceId, projectId, (tx) =>
-      exportProject(tx, scope),
+      exportProjectForRecovery(tx, scope),
     );
   });
 
@@ -1105,21 +1107,37 @@ export async function buildServer(
   // membership check (WP2.4); public webhooks keep their own checks.
   for (const [owner, routes] of registeredRoutesByOwner())
     await app.register(async (child) => {
+      child.addHook("onRoute", route => recordModuleApiRoute(owner, route.method, route.url));
       child.addHook("preHandler", async (req) => {
         // scopeFor gives the module's routes the member's role in the module (WP4.5).
         (req as { orbitModule?: string }).orbitModule = owner;
+        // Recovery is explicitly declared by trusted route registration, never
+        // inferred from GET or accepted from a request parameter. Its handler
+        // must use withModuleRecovery and the owning object's permission.
+        const recovery = (req.routeOptions.config as { orbitModuleRecovery?: string }).orbitModuleRecovery;
+        const recoveryRoute = (req.method === "GET" && ["document.read", "data.export"].includes(recovery ?? "")) || (req.method === "POST" && ["data.export", "external.reconcile"].includes(recovery ?? ""));
+        if (recoveryRoute && req.routeOptions.url?.startsWith("/api/projects/:projectId/")) {
+          await scopeFor(auth, req, (req.params as { projectId: string }).projectId);
+          return;
+        }
         // A module switched off for the installation (ORBIT_MARKETING,
-        // ORBIT_SUPPORT, …) has no routes at all, with its own code (ADR 0015).
+        // ORBIT_SUPPORT, …) has no ordinary business routes (ADR 0015).
         if (!moduleAvailable(owner))
           throw new DomainError(moduleUnavailableCode(owner), 404);
-        if (!moduleSwitchingEnabled()) return;
+        // Product licensing remains authoritative while the legacy activation flag is off.
         if (!req.routeOptions.url?.startsWith("/api/projects/:projectId/"))
           return;
         const { projectId } = req.params as { projectId: string };
-        await assertModuleEnabledFor(
-          await scopeFor(auth, req, projectId),
-          owner,
-        );
+        const currentScope = await scopeFor(auth, req, projectId);
+        try {
+          await assertModuleEnabledFor(currentScope, owner);
+        } catch (error) {
+          // Preserve declared legacy HTTP error contracts without weakening the
+          // authoritative decision or remapping membership/installation errors.
+          if (error instanceof DomainError && error.code === "MODULE_ENTITLEMENT_REQUIRED")
+            throw new DomainError(moduleEntitlementRequiredCode(owner), error.status);
+          throw error;
+        }
       });
       routes({ app: child, auth, config });
     });

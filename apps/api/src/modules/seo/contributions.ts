@@ -19,6 +19,7 @@ import { seoLinkTypes } from "./content-proposals.ts";
 export const seoContributions: ModuleContributions = {
   available: seoSwitchedOn,
   unavailableCode: "SEO_DISABLED",
+  entitlementRequiredCode: "SEO_ENTITLEMENT_REQUIRED",
   routes: seoRoutes,
   connections: { providers: seoConnectionProviders },
   periodic: [googleSearchConsoleOAuthStateCleanup, seoRetentionTask],

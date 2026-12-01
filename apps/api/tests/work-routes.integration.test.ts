@@ -1,3 +1,4 @@
+import { defaultEntitlements, setEntitlementsResolver } from "../src/platform/entitlements/entitlements.ts";
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { authDb, closeDatabase, scoped } from "../../../packages/db/src/index.ts";
@@ -344,6 +345,15 @@ describe.skipIf(!enabled)("project management routes", () => {
       expect(second.json().sha256).not.toBe(first.json().sha256);
       expect((await call("editor", "GET", versions + "/2/file")).body).toBe(changed);
       expect((await call("owner", "GET", versions + "/2/file")).statusCode).toBe(404);
+      const rights = defaultEntitlements();
+      setEntitlementsResolver(() => ({ ...rights, modulesAllowed: new Set([...rights.modulesAllowed!].filter(id => id !== "crm")), license: { ...rights.license!, modules: { ...rights.license!.modules, crm: "expired" } } }));
+      try {
+        expect((await call("editor", "GET", versions + "/2/file")).statusCode).toBe(404);
+        expect((await open()).body).toBe(original);
+        expect((await call("viewer", "GET", versions + "/1/file")).statusCode).not.toBe(200);
+      } finally { setEntitlementsResolver(); }
+      expect((await call("editor", "GET", versions + "/2/file")).body).toBe(changed);
+
       expect((await open()).body).toBe(original);
       expect((await call("viewer", "GET", versions + "/1/file")).statusCode).not.toBe(200);
       await call("editor", "PUT", versions + "/1/release", { released: false });

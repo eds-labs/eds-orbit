@@ -1,3 +1,4 @@
+import {partnerReferences} from "../crm/contract.ts";
 import { z } from "zod";
 import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -389,10 +390,7 @@ export const financeOpenInvoices = defineTool({
       const ids = [...new Set(shown.flatMap((r) => (r.invoice.counterpartyId ? [r.invoice.counterpartyId] : [])))];
       const names = new Map(
         (
-          await tx.financeCounterparty.findMany({
-            where: { projectId: scope.projectId, id: { in: ids } },
-            select: { id: true, name: true },
-          })
+          await partnerReferences(tx,scope,{ids:ids})
         ).map((c) => [c.id, c.name]),
       );
       return {
@@ -591,10 +589,7 @@ export const financeRecurring = defineTool({
       const ids = [...new Set(shown.flatMap((r) => (r.counterpartyId ? [r.counterpartyId] : [])))];
       const names = new Map(
         (
-          await tx.financeCounterparty.findMany({
-            where: { projectId: scope.projectId, id: { in: ids } },
-            select: { id: true, name: true },
-          })
+          await partnerReferences(tx,scope,{ids:ids})
         ).map((c) => [c.id, c.name]),
       );
       return {

@@ -1,3 +1,4 @@
+import {partnerReference} from "../crm/contract.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
@@ -105,10 +106,7 @@ async function assertLinks(
 ) {
   if (
     links.counterpartyId &&
-    !(await tx.financeCounterparty.findFirst({
-      where: { id: links.counterpartyId, projectId: scope.projectId },
-      select: { id: true },
-    }))
+    !(await partnerReference(tx,scope,{ids:[links.counterpartyId]}))
   )
     throw new DomainError("FINANCE_COUNTERPARTY_INVALID", 422);
   if (

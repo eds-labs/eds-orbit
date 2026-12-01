@@ -176,7 +176,7 @@ beforeEach(() => {
   for (const key of Object.keys(answers)) delete answers[key];
   requested.length = 0;
   search.value = "";
-  answers["/counterparties"] = { items: [] };
+  answers["/partner-references"] = { items: [] };
   answers["/accounts"] = { items: [] };
   answers["/categories"] = { items: [] };
   answers["/cost-centers"] = { items: [] };

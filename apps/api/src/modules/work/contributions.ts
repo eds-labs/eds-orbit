@@ -1,5 +1,3 @@
-import { equipmentReminders } from "./operations/reminders.ts";
-import { meetingReminders } from "./meeting-reminders.ts";
 import { workTeamSource } from "./team-source.ts";
 import type { ModuleContributions } from "../../platform/modules/contributions.ts";
 import { workAttention, workDueScan, workOverview } from "./attention.ts";
@@ -102,5 +100,5 @@ export const workContributions: ModuleContributions = {
     instructions: ({ all }) => [...workInstructions, ...(all || pmSwitchedOn() ? pmInstructions : [])],
   },
   // Due-date notices once a day per project (plan §4.6).
-  periodic: [equipmentReminders, meetingReminders, workDueScan, pmDailyScan, codingTimeouts],
+  periodic: [workDueScan, pmDailyScan, codingTimeouts],
 };

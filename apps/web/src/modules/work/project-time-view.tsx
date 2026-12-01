@@ -4,7 +4,7 @@ import { post, useResource } from "@/lib/api";
 import { ResourceError } from "@/platform/ui/collection";
 import { useWorkAccess } from "./shared";
 import { workPath } from "./api";
-import { Form, Field, useWords } from "./collaboration-forms";
+import { Form, Field, useWords } from "@/platform/ui/people-form";
 type Entry = {
   id: string;
   startsAt: string;
@@ -24,6 +24,12 @@ export function ProjectTime({ taskId }: { taskId: string }) {
   return (
     <section className="panel work-stack">
       <h2>{w("Projektzeit", "Project time")}</h2>
+      <p>
+        {w(
+          "Projektzeiten sind Arbeitszeit-Zuordnungen. Anwesenheit und Personalkorrekturen werden ausschließlich in Personal geführt.",
+          "Project time allocates working time. Attendance and personnel corrections are recorded only in Personnel.",
+        )}
+      </p>
       <ResourceError error={entries.error} retry={entries.refresh} />
       {access.write && (
         <>

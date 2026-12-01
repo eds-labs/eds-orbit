@@ -1,3 +1,4 @@
+import { registeredTimeAvailability } from "../../platform/modules/contributions.ts";
 import { z } from "zod";
 import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -147,4 +148,73 @@ export async function timeExport(tx: DbTx, s: Scope) {
     ),
     "",
   ].join("\r\n");
+}
+
+/** Work records allocate time; they never create or approve HR attendance. */
+export async function reconcileTime(tx: DbTx, s: Scope, raw: unknown) {
+  const query = z
+    .object({
+      startsAt: z.iso.datetime({ offset: true }),
+      endsAt: z.iso.datetime({ offset: true }),
+    })
+    .strict()
+    .refine(
+      (i) =>
+        Date.parse(i.endsAt) > Date.parse(i.startsAt) &&
+        Date.parse(i.endsAt) - Date.parse(i.startsAt) <= 31 * 86400000,
+    )
+    .parse(raw);
+  await workAudience(tx, s);
+  const start = Date.parse(query.startsAt),
+    end = Date.parse(query.endsAt);
+  const visible = await tx.workTask.findMany({
+    where: { projectId: s.projectId },
+    select: { id: true },
+  });
+  const rows = await tx.workTimeEntry.findMany({
+    where: {
+      projectId: s.projectId,
+      taskId: { in: visible.map((t) => t.id) },
+      userId: s.userId,
+      startsAt: { lt: new Date(end) },
+      minutes: { not: null },
+    },
+    orderBy: { startsAt: "asc" },
+  });
+  const allocations = rows
+    .map((row) => ({
+      start: Math.max(start, +row.startsAt),
+      end: Math.min(end, +row.startsAt + row.minutes! * 60000),
+    }))
+    .filter((row) => row.end > row.start);
+  const allocatedMinutes = allocations.reduce(
+    (sum, row) => sum + (row.end - row.start) / 60000,
+    0,
+  );
+  let availableMinutes: number | null = null;
+  const provider = registeredTimeAvailability("hr");
+  if (provider) {
+    try {
+      availableMinutes = (await provider(tx, s, { ...query, userId: s.userId }))
+        .availableMinutes;
+    } catch (error) {
+      if (!(error instanceof DomainError && [403, 404].includes(error.status)))
+        throw error;
+    }
+  }
+  let furthest = 0,
+    overlappingAllocations = false;
+  for (const row of allocations) {
+    if (row.start < furthest) overlappingAllocations = true;
+    furthest = Math.max(furthest, row.end);
+  }
+  return {
+    kind: "project-allocation" as const,
+    allocatedMinutes,
+    availableMinutes,
+    overlappingAllocations,
+    exceedsAttendance:
+      availableMinutes === null ? null : allocatedMinutes > availableMinutes,
+    attendanceStatus: availableMinutes === null ? "unavailable" : "available",
+  };
 }

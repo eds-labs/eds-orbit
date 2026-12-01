@@ -1,0 +1,132 @@
+import { companyDirectory, documentReferences } from "../crm/contract.ts";
+import {
+  accountingReferenceOptions,
+  CURRENCY_DECIMALS,
+} from "../finance/contract.ts";
+import { withModuleRecovery } from "../../platform/modules/recovery.ts";
+import { z } from "zod";
+import type { RoutesContribution } from "../../platform/http/routes.ts";
+import { scopeFor } from "../../platform/tenancy/auth.ts";
+import { PROJECT_OWN } from "../../platform/tenancy/permissions.ts";
+import { scoped } from "../../../../../packages/db/src/index.ts";
+import { DomainError } from "../../shared.ts";
+import { requireModule as requireFinance } from "./gate.ts";
+import { inModule as inFinance } from "./http.ts";
+import { READ as FINANCE_READ, WRITE as FINANCE_WRITE } from "./permissions.ts";
+import * as sales from "./service.ts";
+export const routes: RoutesContribution = ({ app, auth }) => {
+  const b = "/api/projects/:projectId/finance";
+  const id = (p: { id?: string }) => z.uuid().parse(p.id);
+  app.get(b + "/sales", (req) =>
+    inFinance(auth, req, FINANCE_READ, sales.salesOverview),
+  );
+  app.post(b + "/sales/issuer-releases", async (req) => {
+    const s = await scopeFor(
+      auth,
+      req,
+      (req.params as { projectId: string }).projectId,
+      PROJECT_OWN,
+    );
+    return scoped(s.workspaceId, s.projectId, async (tx) => {
+      await requireFinance(tx, s);
+      return sales.releaseIssuer(tx, s, req.body);
+    });
+  });
+  app.post(b + "/sales/offers", (req) =>
+    inFinance(auth, req, FINANCE_WRITE, (tx, s) =>
+      sales.createOffer(tx, s, req.body),
+    ),
+  );
+  app.post(b + "/sales/offers/:id/accept", (req) =>
+    inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+      sales.acceptOffer(tx, s, id(p)),
+    ),
+  );
+  app.post(b + "/sales/offers/:id/order", (req) =>
+    inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+      sales.createOrder(tx, s, id(p)),
+    ),
+  );
+  app.get(b + "/sales/orders/:id", (req) =>
+    inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+      sales.orderView(tx, s, id(p)),
+    ),
+  );
+  app.post(b + "/sales/orders/:id/reserve", (req) =>
+    inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+      sales.reserve(tx, s, id(p), req.body),
+    ),
+  );
+  app.post(b + "/sales/orders/:id/deliver", (req) =>
+    inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+      sales.deliver(tx, s, id(p), req.body),
+    ),
+  );
+  app.post(b + "/sales/orders/:id/cancel", (req) =>
+    inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+      sales.cancelRemainder(tx, s, id(p)),
+    ),
+  );
+  app.post(b + "/sales/deliveries/:id/issue", (req) =>
+    inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+      sales.issueDelivery(tx, s, id(p), req.body),
+    ),
+  );
+  app.get(b + "/sales/invoices/:id", (req) =>
+    inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+      sales.issuedView(tx, s, id(p)),
+    ),
+  );
+  app.get(
+    b + "/sales/invoices/:id/pdf",
+    { config: { orbitModuleRecovery: "document.read" } },
+    async (req, reply) => {
+      const p = req.params as { projectId: string; id: string };
+      const actor = await scopeFor(auth, req, p.projectId, FINANCE_READ);
+      const row = (await scoped(actor.workspaceId, actor.projectId, (tx) =>
+        withModuleRecovery(
+          tx,
+          actor,
+          {
+            moduleId: "sales",
+            operation: "document.read",
+            objectId: p.id,
+            permission: FINANCE_READ,
+          },
+          async (s) => {
+            const row = await tx.financeIssuedInvoice.findFirst({
+              where: { id: id(p), projectId: s.projectId },
+            });
+            if (!row) throw new DomainError("NOT_FOUND", 404);
+            return {
+              base64: Buffer.from(row.pdf).toString("base64"),
+              number: row.number,
+            };
+          },
+        ),
+      )) as { base64: string; number: string };
+      return reply
+        .header("Cache-Control", "no-store")
+        .header(
+          "Content-Disposition",
+          `attachment; filename="${row.number}.pdf"`,
+        )
+        .type("application/pdf")
+        .send(Buffer.from(row.base64, "base64"));
+    },
+  );
+
+  app.post(b + "/sales/invoices/:id/accounting", (req) =>
+    inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+      sales.handoffIssuedInvoice(tx, s, id(p), req.body ?? {}),
+    ),
+  );
+  app.get(b + "/sales/context", (req) =>
+    inFinance(auth, req, FINANCE_READ, async (tx, s) => ({
+      companies: await companyDirectory(tx, s),
+
+      categories: await accountingReferenceOptions(tx, s),
+      settings: { currencies: Object.keys(CURRENCY_DECIMALS) },
+    })),
+  );
+};

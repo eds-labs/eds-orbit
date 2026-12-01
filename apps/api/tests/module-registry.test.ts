@@ -70,33 +70,20 @@ describe("static module registry", () => {
   const registry = moduleRegistry();
 
   it("validates and orders marketing after knowledge", () => {
-    expect(modules.map((m) => m.id)).toEqual([
-      "knowledge",
-      "marketing",
-      "support",
-      "finance",
-      "work",
-      "issues",
-      "social",
-      "webmail",
-      "ads",
-      "cms",
-      "seo",
-    ]);
-    // Modules without pending dependencies are ordered by id.
-    expect(registry.order).toEqual([
-      "ads",
-      "cms",
-      "finance",
-      "issues",
-      "knowledge",
-      "seo",
-      "social",
-      "support",
-      "webmail",
-      "work",
-      "marketing",
-    ]);
+    expect(new Set(modules.map((m) => m.id))).toEqual(new Set([
+      "knowledge", "marketing", "support", "finance", "work", "issues", "social", "webmail", "ads", "cms", "seo",
+      "crm", "sales", "inventory", "logistics", "contracts", "customer-portal", "hr", "assets", "quality", "collaboration",
+    ]));
+    expect(registry.order.indexOf("marketing")).toBeGreaterThan(registry.order.indexOf("knowledge"));
+    expect(registry.tableOwner.get("CrmCompany")).toBe("crm");
+    expect(registry.tableOwner.get("FinanceSaleOrder")).toBe("sales");
+    expect(registry.tableOwner.get("FinanceStockItem")).toBe("inventory");
+    expect(registry.tableOwner.get("FinanceShipment")).toBe("logistics");
+    expect(registry.tableOwner.get("WorkAttendance")).toBe("hr");
+    expect(registry.tableOwner.get("WorkEquipment")).toBe("assets");
+    expect(registry.tableOwner.get("WorkQualityMeasure")).toBe("quality");
+    expect(registry.tableOwner.get("WorkMeetingSession")).toBe("collaboration");
+    expect(registry.tableOwner.get("WorkTimeEntry")).toBe("work");
   });
 
   it("keeps support off unless a project enables it (WP5.1)", () => {

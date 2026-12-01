@@ -1,3 +1,4 @@
+import { installedModuleDefinitions } from "../../../../../packages/module-contracts/src/catalog.ts";
 import { z } from "zod";
 import {
   authDb,
@@ -28,9 +29,12 @@ export function effectiveRole(
   scope: Scope,
   moduleId: string | undefined,
 ): Scope["role"] | "none" {
-  if (!moduleId || moduleId === "platform" || scope.role === "owner")
-    return scope.role;
-  return scope.moduleRoles?.[moduleId] ?? scope.role;
+  const projectRole = scope.projectRole ?? scope.role;
+  if (!moduleId || moduleId === "platform" || projectRole === "owner")
+    return projectRole;
+  // Legacy overrides are snapshotted by the additive migration. A removed target
+  // override inherits the project role, never another independently managed module.
+  return scope.moduleRoles?.[moduleId] ?? projectRole;
 }
 
 /**
@@ -40,7 +44,7 @@ export function effectiveRole(
 export function moduleScope(scope: Scope, moduleId: string | undefined): Scope {
   const role = effectiveRole(scope, moduleId);
   if (role === "none") throw new DomainError("MODULE_NOT_AVAILABLE", 404);
-  return role === scope.role ? scope : { ...scope, role };
+  return role === scope.role ? scope : { ...scope, projectRole: scope.projectRole ?? scope.role, role };
 }
 
 /**
@@ -48,7 +52,8 @@ export function moduleScope(scope: Scope, moduleId: string | undefined): Scope {
  * is known: a viewer raised to editor in one module counts as an editor.
  */
 export function highestRole(scope: Scope): Scope["role"] {
-  if (scope.role !== "viewer") return scope.role;
+  const projectRole = scope.projectRole ?? scope.role;
+  if (projectRole !== "viewer") return projectRole;
   return Object.values(scope.moduleRoles ?? {}).includes("editor")
     ? "editor"
     : "viewer";
@@ -56,10 +61,9 @@ export function highestRole(scope: Scope): Scope["role"] {
 
 /** The modules the member has no access to (never any for owners). */
 export function hiddenModules(scope: Scope): string[] {
-  if (scope.role === "owner") return [];
-  return Object.entries(scope.moduleRoles ?? {})
-    .filter(([, role]) => role === "none")
-    .map(([id]) => id);
+  if ((scope.projectRole ?? scope.role) === "owner") return [];
+  const ids = new Set([...Object.keys(scope.moduleRoles ?? {}), ...installedModuleDefinitions.map((module) => module.id)]);
+  return [...ids].filter((id) => effectiveRole(scope, id) === "none");
 }
 
 /**

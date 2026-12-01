@@ -1,3 +1,4 @@
+import {partnerReference} from "../crm/contract.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
@@ -212,10 +213,7 @@ export async function updateDraft(
   };
   let counterparty: { name: string; normalizedName: string } | null = null;
   if (patch.counterpartyId) {
-    counterparty = await tx.financeCounterparty.findFirst({
-      where: { projectId: scope.projectId, id: patch.counterpartyId },
-      select: { name: true, normalizedName: true },
-    });
+    counterparty = await partnerReference(tx,scope,{ids:[patch.counterpartyId]});
     if (!counterparty)
       throw new DomainError("FINANCE_COUNTERPARTY_INVALID", 422);
   }
@@ -253,10 +251,7 @@ export async function updateDraft(
         ? (draft.counterpartyId ?? null)
         : (before.dedupe?.counterpartyId ?? null);
     if (!counterparty && counterpartyId)
-      counterparty = await tx.financeCounterparty.findFirst({
-        where: { projectId: scope.projectId, id: counterpartyId },
-        select: { name: true, normalizedName: true },
-      });
+      counterparty = await partnerReference(tx,scope,{ids:[counterpartyId]});
     const normalizedName =
       counterparty?.normalizedName ??
       before.dedupe?.normalizedName ??

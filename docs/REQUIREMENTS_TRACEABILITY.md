@@ -1,5 +1,30 @@
 # Requirements traceability
 
+## Modular Architecture V2 (local, 2026-12-01)
+
+| Requirement | Implementation / verification |
+| --- | --- |
+| One authoritative catalog, implemented/planned distinction, acyclic required dependencies | `packages/module-contracts/src/catalog.ts`, `catalog.test.ts`, module-registry/contributions tests, source boundary check |
+| Exact data ownership; Platform imports no business internals | Server manifests + platform declaration; `module-registry.test.ts`, `rls-matrix.integration.test.ts`, `scripts/boundaries.json` |
+| Finance split; no duplicate partner/item master | CRM/Sales/Inventory/Logistics/Contracts/Customer Portal contracts; `sales-operations.integration.test.ts`, finance master-data and customer-shipping suites |
+| Services without Inventory/Finance, immutable exactly-once invoice/credit posting | `sales-operations.integration.test.ts` independent-service and replay/hash-conflict cases; `FinanceDocumentHandoff` constraints |
+| Work split and HR privacy; no duplicated attendance | `modular-work.integration.test.ts`, existing personnel/operations/time suites; optional attendance contribution |
+| Independent org/project activation, no implicit dependency purchase | `module-activation.integration.test.ts`, `license-management.integration.test.ts` |
+| Signed trial/term/perpetual evidence, grace/offline/revocation/renewal | `license-evidence.unit.test.ts`, `module-licensing.unit.test.ts`, `license-management.integration.test.ts` |
+| Finite user/resource quotas and concurrent admission | `member-limits.integration.test.ts`, `organization-limits.integration.test.ts`, existing SEO limits |
+| Direct HTTP/MCP/agents/webhooks/workers cannot bypass entitlement | `module-enforcement.integration.test.ts`, MCP gateway/registry, public API, principal, webhook, queue-dispatch and paid/index batch revocation suites |
+| Source role never elevates a foreign module | `module-scope.unit.test.ts`; fresh-actor contracts in Finance/Inventory/CRM/Work; Quality/Collaboration negative cross-role fixtures; cached-role downgrade and Contracts reviewer regressions |
+| Lifecycle retains records and permits bounded recovery only | finance recovery + customer shipping reconciliation integration, Work Assets deactivate/reactivate fixture |
+| Tenant separation and old roles survive migration | `modular-migration.integration.test.ts`, RLS/access matrix, restricted immutable-record grants, CP07 migration-profile |
+| Canonical routes, legacy bookmarks, activation-aware navigation, responsive administration | `modular-routes.test.tsx`, `modular-work.spec.ts`, `sales-operations.spec.ts`, `work-collaboration.spec.ts` |
+| Future Commerce remains separate; EOP #40–46 not implemented | Catalog future definitions, ADR0030, MODULE_CATALOG scope table |
+| Additive rollout and non-destructive rollback | Five 20261201 migrations; MODULE_MIGRATION preflight and old-image nullability restriction |
+
+See the [consolidated validation report](evidence/MODULAR_ARCHITECTURE_V2_VALIDATION.md)
+for exact executions, failures corrected, skipped provider fixtures and outstanding production
+gates. Test names are traceability, not substitutes for recorded results.
+
+
 ## EOP #37 customer/shipping acceptance (deployed technical pilot)
 
 | Requirement | Verification |

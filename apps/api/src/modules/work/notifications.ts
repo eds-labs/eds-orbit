@@ -12,19 +12,6 @@ const label = (en: string, de: string) => ({ en, de });
 export const workUserNotifications: Readonly<
   Record<string, UserNotificationKind>
 > = {
-  work_equipment_due: { label: { en: "Equipment maintenance", de: "Betriebsmittelwartung" }, emailDefault: false },
-  work_meeting_invited: {
-    label: label("Meeting invitation", "Termineinladung"),
-    emailDefault: false,
-  },
-  work_meeting_due: {
-    label: label("Meeting reminder", "Terminerinnerung"),
-    emailDefault: false,
-  },
-  work_chat_mentioned: {
-    label: label("Team chat mention", "Erwähnung im Team-Chat"),
-    emailDefault: false,
-  },
   work_task_assigned: {
     label: label("Task assigned to me", "Aufgabe mir zugewiesen"),
     emailDefault: true,

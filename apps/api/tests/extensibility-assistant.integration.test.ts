@@ -63,10 +63,8 @@ vi.mock("../../../packages/ai/src/index.ts", async (original) => ({
   }),
 }));
 import { data, list } from "../src/shared.ts";
-import {
-  registerModules,
-  registerTestModules,
-} from "../src/modules/registry.ts";
+import { registerModules } from "../src/modules/registry.ts";
+import { registerTestModules } from "./support/test-modules.ts";
 import {
   createConversation,
   getRun,

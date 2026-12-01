@@ -1,3 +1,4 @@
+import { notificationModuleAvailable } from "./availability.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
@@ -152,6 +153,8 @@ export async function notifyMembers(tx: DbTx, scope: Scope, raw: unknown) {
   const input = notice.parse(raw);
   const kind = registeredUserNotification(input.kind);
   if (!kind) throw new Error(`NOTIFICATION_KIND_UNKNOWN: ${input.kind}`);
+  if (!(await notificationModuleAvailable(tx, scope, kind.owner)))
+    return { inApp: 0, email: 0 };
   // With ORBIT_PROACTIVE off the options are ignored and nothing changes.
   const proactive = proactiveEnabled();
   const severity: SignalSeverity =

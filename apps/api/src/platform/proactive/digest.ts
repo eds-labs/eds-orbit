@@ -1,3 +1,6 @@
+import { notificationModuleAvailable } from "../notifications/availability.ts";
+import { registeredUserNotification } from "../modules/contributions.ts";
+import { effectiveRole } from "../tenancy/module-roles.ts";
 import { scoped } from "../../../../../packages/db/src/index.ts";
 import { loadConfig } from "../../../../../packages/config/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -63,13 +66,14 @@ export async function collectDigest(
       const routed = new Map<string, { email: boolean; telegram: boolean }>();
       for (const job of jobs) {
         const outcome = data(job).outcome as
-          | { email?: string; telegram?: string; routedAt?: string }
-          | undefined;
+          { email?: string; telegram?: string; routedAt?: string } | undefined;
         const at = Date.parse(outcome?.routedAt ?? "");
-        if (!outcome || !(at >= since.getTime() && at < until.getTime())) continue;
+        if (!outcome || !(at >= since.getTime() && at < until.getTime()))
+          continue;
         const email = outcome.email === "digest";
         const telegram = outcome.telegram === "digest";
-        if (email || telegram) routed.set(String(data(job).resourceId), { email, telegram });
+        if (email || telegram)
+          routed.set(String(data(job).resourceId), { email, telegram });
       }
       if (!routed.size) return [];
       const rows = await tx.notification.findMany({
@@ -81,7 +85,17 @@ export async function collectDigest(
         },
         orderBy: { createdAt: "asc" },
       });
-      return rows.map((row) => ({ row, route: routed.get(row.id)! }));
+      const allowed = [];
+      for (const row of rows) {
+        const kind = registeredUserNotification(row.kind);
+        if (
+          kind &&
+          effectiveRole(member, kind.owner) !== "none" &&
+          (await notificationModuleAvailable(tx, member, kind.owner))
+        )
+          allowed.push({ row, route: routed.get(row.id)! });
+      }
+      return allowed;
     },
     { userRows: true },
   );
@@ -105,12 +119,48 @@ export async function collectDigest(
   return items;
 }
 
+/** Revalidate the collected set immediately before each external channel. */
+async function currentDigestItems(
+  workspaceId: string,
+  userId: string,
+  items: DigestItem[],
+) {
+  if (!items.length) return [];
+  const reads = await readUserProjects(
+    {
+      workspaceId,
+      userId,
+      projectIds: [...new Set(items.map((item) => item.projectId))],
+    },
+    async (tx, member, project) => {
+      const allowed: DigestItem[] = [];
+      for (const item of items.filter(
+        (item) => item.projectId === project.id,
+      )) {
+        const kind = registeredUserNotification(item.kind);
+        if (
+          kind &&
+          effectiveRole(member, kind.owner) !== "none" &&
+          (await notificationModuleAvailable(tx, member, kind.owner))
+        )
+          allowed.push(item);
+      }
+      return allowed;
+    },
+  );
+  return reads.flatMap((read) => read.value);
+}
+
 /** The digest e-mail: titles, counts and links, grouped by project. */
 export function digestMail(locale: "en" | "de", items: readonly DigestItem[]) {
   const de = locale === "de";
   const origin = loadConfig().APP_ORIGIN.replace(/\/+$/, "");
   const groups = new Map<string, DigestItem[]>();
-  for (const item of items) groups.set(item.projectName, [...(groups.get(item.projectName) ?? []), item]);
+  for (const item of items)
+    groups.set(item.projectName, [
+      ...(groups.get(item.projectName) ?? []),
+      item,
+    ]);
   const lines: string[] = [];
   for (const [project, list] of groups) {
     lines.push(project);
@@ -125,7 +175,9 @@ export function digestMail(locale: "en" | "de", items: readonly DigestItem[]) {
       ? `Orbit: ${items.length} Benachrichtigung${items.length === 1 ? "" : "en"}`
       : `Orbit: ${items.length} notification${items.length === 1 ? "" : "s"}`,
     text: [
-      de ? "Deine Benachrichtigungen seit der letzten Zusammenfassung:" : "Your notifications since the last digest:",
+      de
+        ? "Deine Benachrichtigungen seit der letzten Zusammenfassung:"
+        : "Your notifications since the last digest:",
       "",
       ...lines,
       "--",
@@ -139,34 +191,46 @@ export function digestMail(locale: "en" | "de", items: readonly DigestItem[]) {
 /** Runs one digest job of a personal space; records its outcome, never sends twice. */
 export async function runDigest(base: Scope, jobId: string) {
   const now = new Date();
-  const prepared = await scoped(base.workspaceId, base.projectId, async (tx) => {
-    const job = await entity(tx, base, "jobs", jobId);
-    const d = data(job);
-    if (d.outcome) return null;
-    const finish = async (outcome: string) => {
-      await update(tx, base, job, { ...d, outcome: { status: outcome, at: now.toISOString() } });
-      return null;
-    };
-    if (!proactiveEnabled()) return finish("disabled");
-    const space = await tx.project.findFirst({
-      where: { id: base.projectId, kind: "personal" },
-      select: { personalUserId: true },
-    });
-    if (!space?.personalUserId) return finish("not_personal");
-    const personal: Scope = {
-      workspaceId: base.workspaceId,
-      projectId: base.projectId,
-      userId: space.personalUserId,
-      role: "owner",
-    };
-    const { state } = await readState(tx, personal);
-    const until = new Date(Date.parse(d.slot ?? "") || now.getTime());
-    const since = state.lastDigestAt ? new Date(state.lastDigestAt) : new Date(until.getTime() - DAY);
-    // The window moves first: each notice is in exactly one digest.
-    await writeState(tx, personal, { lastDigestAt: until.toISOString() });
-    await update(tx, base, job, { ...d, outcome: { status: "collecting", at: now.toISOString() } });
-    return { personal, since, until };
-  });
+  const prepared = await scoped(
+    base.workspaceId,
+    base.projectId,
+    async (tx) => {
+      const job = await entity(tx, base, "jobs", jobId);
+      const d = data(job);
+      if (d.outcome) return null;
+      const finish = async (outcome: string) => {
+        await update(tx, base, job, {
+          ...d,
+          outcome: { status: outcome, at: now.toISOString() },
+        });
+        return null;
+      };
+      if (!proactiveEnabled()) return finish("disabled");
+      const space = await tx.project.findFirst({
+        where: { id: base.projectId, kind: "personal" },
+        select: { personalUserId: true },
+      });
+      if (!space?.personalUserId) return finish("not_personal");
+      const personal: Scope = {
+        workspaceId: base.workspaceId,
+        projectId: base.projectId,
+        userId: space.personalUserId,
+        role: "owner",
+      };
+      const { state } = await readState(tx, personal);
+      const until = new Date(Date.parse(d.slot ?? "") || now.getTime());
+      const since = state.lastDigestAt
+        ? new Date(state.lastDigestAt)
+        : new Date(until.getTime() - DAY);
+      // The window moves first: each notice is in exactly one digest.
+      await writeState(tx, personal, { lastDigestAt: until.toISOString() });
+      await update(tx, base, job, {
+        ...d,
+        outcome: { status: "collecting", at: now.toISOString() },
+      });
+      return { personal, since, until };
+    },
+  );
   if (!prepared) return;
   const { personal, since, until } = prepared;
   const contact = await userContact(personal.userId);
@@ -174,14 +238,27 @@ export async function runDigest(base: Scope, jobId: string) {
     ? await collectDigest(personal.workspaceId, personal.userId, since, until)
     : { email: [], telegram: [] };
   let mail = "none";
+  items.email = await currentDigestItems(
+    personal.workspaceId,
+    personal.userId,
+    items.email,
+  );
   if (contact && items.email.length) {
-    const result = await sendSystemMail({ to: contact.email, ...digestMail(contact.locale, items.email) });
+    const result = await sendSystemMail({
+      to: contact.email,
+      ...digestMail(contact.locale, items.email),
+    });
     mail = result.status === "failed" ? `failed:${result.code}` : result.status;
   }
   let telegram = "none";
   if (contact && items.telegram.length) {
     const bot = await personalTelegram(personal);
     if (bot) {
+      items.telegram = await currentDigestItems(
+        personal.workspaceId,
+        personal.userId,
+        items.telegram,
+      );
       const text = items.telegram
         .slice(0, 20)
         .map((item) =>
@@ -196,8 +273,10 @@ export async function runDigest(base: Scope, jobId: string) {
         )
         .join("\n\n");
       try {
-        await bot.client.sendMessage(bot.chatId, text.slice(0, 4000));
-        telegram = "sent";
+        if (items.telegram.length) {
+          await bot.client.sendMessage(bot.chatId, text.slice(0, 4000));
+          telegram = "sent";
+        }
       } catch (error) {
         telegram = `failed:${error instanceof ConnectorError ? error.code : "UNEXPECTED"}`;
       }

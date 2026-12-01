@@ -1,3 +1,4 @@
+import {assertModuleEnabled} from "../../platform/modules/enforcement.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { loadConfig } from "../../../../../packages/config/src/index.ts";
@@ -13,21 +14,11 @@ export const financeSwitchedOn = () => loadConfig().ORBIT_FINANCE === "true";
 
 /** True when finance may run in the project. */
 export async function financeActive(tx: DbTx, scope: Scope) {
-  if (!financeSwitchedOn()) return false;
-  const row = await tx.projectModule.findUnique({
-    where: {
-      workspaceId_projectId_moduleId: {
-        workspaceId: scope.workspaceId,
-        projectId: scope.projectId,
-        moduleId: "finance",
-      },
-    },
-  });
-  return row?.enabled === true;
+ try{await assertModuleEnabled(tx,scope,"finance");return true;}
+ catch(e){if(e instanceof DomainError&&[403,404].includes(e.status))return false;throw e;}
 }
-
-/** Throws 404 FINANCE_DISABLED unless finance may run in the project. */
-export async function requireFinance(tx: DbTx, scope: Scope) {
-  if (!(await financeActive(tx, scope)))
-    throw new DomainError("FINANCE_DISABLED", 404);
+/** Authoritative installation, entitlement and activation guard. */
+export async function requireFinance(tx:DbTx,scope:Scope){
+ try{await assertModuleEnabled(tx,scope,"finance");}
+ catch(e){if(e instanceof DomainError&&e.code==="MODULE_DISABLED")throw new DomainError("FINANCE_DISABLED",404);throw e;}
 }

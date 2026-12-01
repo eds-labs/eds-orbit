@@ -103,6 +103,8 @@ model Workspace {
   aiModelPrices AiModelPrice[]
   aiBudget    OrganizationAiBudget?
   aiSpendCounters OrganizationSpendCounter[]
+  organizationModules OrganizationModule[]
+  organizationEntitlement OrganizationEntitlement?
 }
 
 model WorkspaceMember {
@@ -735,6 +737,7 @@ model FinanceCostCenter {
 }
 
 model FinanceCounterparty {
+  roles String[] @default([])
   id                String   @id @db.Uuid
   workspaceId       String   @db.Uuid
   projectId         String   @db.Uuid
@@ -3531,7 +3534,7 @@ workspaceId String @db.Uuid
 projectId String @db.Uuid
 createdAt DateTime @default(now()) @db.Timestamptz(3)
 orderId String @db.Uuid
-itemId String @db.Uuid
+itemId String? @db.Uuid
 position Int
 quantity Int
 reserved Int @default(0)
@@ -3539,7 +3542,7 @@ delivered Int @default(0)
 canceled Int @default(0)
 unitNet String
 taxBasisPoints Int
-categoryId String @db.Uuid
+categoryId String? @db.Uuid
 description String
 @@unique([projectId, id])
 @@unique([projectId, orderId, position])
@@ -3581,7 +3584,7 @@ workspaceId String @db.Uuid
 projectId String @db.Uuid
 createdAt DateTime @default(now()) @db.Timestamptz(3)
 deliveryId String @db.Uuid
-invoiceId String @db.Uuid
+invoiceId String? @db.Uuid
 issuerReleaseId String @db.Uuid
 number String
 snapshot Json
@@ -3615,8 +3618,8 @@ projectId String @db.Uuid
 createdAt DateTime @default(now()) @db.Timestamptz(3)
 contractId String @db.Uuid
 number Int
-documentId String @db.Uuid
-documentNumber Int
+documentId String? @db.Uuid
+documentNumber Int?
 wording String
 deadlineAt DateTime @db.Timestamptz(3)
 timeZone String
@@ -3639,7 +3642,7 @@ product String
 currency String
 unitNet String
 taxBasisPoints Int
-categoryId String @db.Uuid
+categoryId String? @db.Uuid
 seatLimit Int
 intervalMonths Int
 startsOn DateTime @db.Date
@@ -3826,8 +3829,11 @@ projectId String @db.Uuid
 createdAt DateTime @default(now()) @db.Timestamptz(3)
 checkId String @db.Uuid
 stepKey String
-taskId String @db.Uuid
+taskId String? @db.Uuid
 cause String
+title String @default("")
+assigneeUserId String?
+dueDate DateTime? @db.Date
 completedAt DateTime? @db.Timestamptz(3)
 completedBy String?
 effectivenessAt DateTime? @db.Timestamptz(3)
@@ -3955,4 +3961,37 @@ createdBy String
 @@unique([projectId, memberId, offerId])
 @@unique([projectId, memberId, shipmentId])
 @@unique([projectId, memberId, returnCaseId])
+}
+
+/// Installation-independent organization module activation, not a member permission.
+model OrganizationModule {
+  workspaceId String @db.Uuid
+  moduleId String
+  enabled Boolean
+  changedBy String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  @@id([workspaceId, moduleId])
+}
+/// Signed provider-neutral evidence; no customer contract or billing seat data.
+model OrganizationEntitlement {
+  workspaceId String @id @db.Uuid
+  revision Int
+  evidence Json
+  revokedAt DateTime? @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+model FinanceDocumentHandoff {
+  id String @id @db.Uuid
+  workspaceId String @db.Uuid
+  projectId String @db.Uuid
+  sourceModule String
+  sourceDocumentId String
+  sourceHash String
+  invoiceId String @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@unique([projectId, id])
+  @@unique([projectId, sourceModule, sourceDocumentId])
 }

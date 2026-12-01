@@ -54,7 +54,6 @@ import {
   executeCapability,
   resolveCapabilities,
 } from "../agents/capabilities.ts";
-import { moduleSwitchingEnabled } from "../modules/activation.ts";
 import { enabledModules } from "../modules/enforcement.ts";
 import {
   availableTools,
@@ -588,9 +587,7 @@ export async function runChat(scope: Scope, runId: string, refusal?: string) {
     // A module the member has no access to counts as disabled (WP4.5).
     const enabled = visibleModules(
       scope,
-      moduleSwitchingEnabled()
-        ? await chatScoped(scope, (tx) => enabledModules(tx, scope))
-        : undefined,
+      await chatScoped(scope, (tx) => enabledModules(tx, scope)),
     );
     const assistants = registeredAssistants(
       state.delegation ? new Set(state.delegation.modules) : enabled,

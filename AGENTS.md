@@ -154,7 +154,7 @@ Mindestens zu prüfen sind `.agentic/quality-gates/definition-of-done.md`, `.age
 
 - Address the user as Mario. Read this entrypoint when greeted with Hallo.
 - Documentation and code comments are English; user communication may be German.
-- Orbit is a self-hosted modular work platform. Its registered product modules are **Marketing, Knowledge and Support**; the shared **Orbit Assistant** coordinates module-contributed capabilities. Projects and Meetings are roadmap items, not implemented modules. "Orbit Core" retains its historical meaning and is not a synonym for the platform kernel.
+- Orbit is a modular enterprise platform for SaaS and self-hosted installations. The authoritative implemented/planned module definitions are in `packages/module-contracts/src/catalog.ts`; consult `docs/architecture/MODULE_CATALOG.md` and the current implementation status instead of historical module lists. Platform owns project containers, Work owns project execution, and Collaboration owns meetings/chat. The shared **Orbit Assistant** coordinates module-contributed capabilities. "Orbit Core" retains its historical meaning and is not a synonym for the platform kernel.
 
 ### Sources of truth and working state
 
@@ -168,7 +168,7 @@ Mindestens zu prüfen sind `.agentic/quality-gates/definition-of-done.md`, `.age
 
 - Stack: TypeScript/pnpm monorepo, Next.js web, Fastify API, BullMQ worker, PostgreSQL/pgvector with Prisma, Redis and Better Auth. Read actual versions and commands from `package.json`, `apps/web/package.json`, `.nvmrc` and the lockfile; do not assume older profile version strings remain current.
 - `apps/api/src/platform/` owns shared tenancy, governance, assistant, AI budgets, knowledge services, connections, files, email, notifications, realtime and MCP/auth infrastructure.
-- `apps/api/src/modules/{marketing,knowledge,support}/` own product functionality. `apps/api/src/modules/registry.ts` registers manifests and contributions; `packages/module-contracts/` defines shared contracts. Some older top-level module paths remain compatibility entrypoints: inspect ownership before adding logic there.
+- `apps/api/src/modules/` contains domain-owned product functionality. `apps/api/src/modules/registry.ts` binds implementations to the shared catalog and registers manifests/contributions; `packages/module-contracts/` defines shared contracts. Older Finance/Work and top-level module paths can be compatibility entrypoints: inspect actual ownership before adding logic there.
 - `apps/web/src/platform/` owns the shell; `apps/web/src/modules/` owns module UI contributions. The web app must not access the database or import server code.
 - Respect the import rules in `scripts/boundaries.json` and `scripts/boundaries.mjs`: no platform-to-module, worker-to-module, shell-to-web-module, package-to-app or undeclared cross-module imports. Use registries and declared contracts. Do not add baseline exceptions merely to silence a new violation.
 - Knowledge services are shared platform capabilities; the Knowledge module supplies management UI/routes. Source rights and invalidation must propagate to dependent content. Generated content is not verified evidence.

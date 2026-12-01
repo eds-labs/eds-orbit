@@ -195,7 +195,7 @@ test.beforeAll(async ({ browser, baseURL }) => {
       ["OPS", "Operations"],
     ] as const)
       await api(page.request, "POST", finance("/cost-centers"), { code, name });
-    await api(page.request, "POST", finance("/counterparties"), {
+    await api(page.request, "POST", finance("/partner-references"), {
       name: "E2E Supplier",
     });
   } finally {

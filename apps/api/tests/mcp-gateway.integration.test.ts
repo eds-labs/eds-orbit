@@ -26,10 +26,8 @@ import { loadConfig } from "../../../packages/config/src/index.ts";
 import { makeAuth } from "../src/auth.ts";
 import { buildServer } from "../src/server.ts";
 import { create } from "../src/shared.ts";
-import {
-  registerModules,
-  registerTestModules,
-} from "../src/modules/registry.ts";
+import { registerModules } from "../src/modules/registry.ts";
+import { registerTestModules } from "./support/test-modules.ts";
 import { registeredRegistry } from "../src/platform/modules/contributions.ts";
 import { ORBIT_WORKSPACE_CLAIM } from "../src/platform/mcp-auth/plugins.ts";
 import type { McpCallRecord } from "../src/platform/mcp/adapter.ts";
@@ -1686,9 +1684,9 @@ describe.skipIf(!enabled)("MCP gateway", () => {
   });
 
   describe("module activation reads (ruling 6)", () => {
-    it("skips the activation read while switching is off and no opt-in module exposes a tool", async () => {
+    it("always reads product authorization even with legacy activation switching off", async () => {
       expect(process.env.ORBIT_MODULES).toBeUndefined();
-      expect(mcpToolsNeedActivationRows()).toBe(false);
+      expect(mcpToolsNeedActivationRows()).toBe(true);
       process.env.ORBIT_MODULES = "true";
       try {
         expect(mcpToolsNeedActivationRows()).toBe(true);

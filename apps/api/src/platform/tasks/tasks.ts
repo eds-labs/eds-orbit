@@ -310,7 +310,7 @@ export const taskInput = z
     idempotencyKey: z.string().min(1).max(128),
     mode: z.enum(["read", "draft", "execute"]).default("draft"),
     modules: z
-      .array(z.string().regex(/^[a-z][a-z0-9_]{1,30}$/))
+      .array(z.string().regex(/^[a-z][a-z0-9_-]{1,30}$/))
       .min(1)
       .max(10),
   })

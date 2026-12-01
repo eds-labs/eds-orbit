@@ -8,10 +8,8 @@ import {
 import type { Scope } from "../../../packages/schemas/src/index.ts";
 import { buildServer } from "../src/server.ts";
 import { list } from "../src/shared.ts";
-import {
-  registerModules,
-  registerTestModules,
-} from "../src/modules/registry.ts";
+import { registerModules } from "../src/modules/registry.ts";
+import { registerTestModules } from "./support/test-modules.ts";
 import {
   createPublicKey,
   publicApiModules,

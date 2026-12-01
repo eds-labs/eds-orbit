@@ -1,6 +1,3 @@
-import { ShippingView, CustomerAccessView } from "./shipping";
-import { SalesView } from "./sales";
-import { ContractsView } from "./contracts";
 import {
   BookOpen,
   ContactRound,
@@ -13,7 +10,6 @@ import {
 import { labels } from "@/lib/i18n";
 import type { Label, WebModule } from "@/platform/shell/types";
 import { financeAttention } from "./attention";
-import { ClientRecords } from "./client-records";
 import { FinanceEntries } from "./entries";
 import { FinanceHome } from "./home";
 import { FinanceInvoices } from "./invoices";
@@ -60,12 +56,6 @@ export const financeWeb: WebModule = {
   aiCeilings: financeAiCeilings,
   attention: financeAttention,
   views: [
-    { key: "finance.shipping", path: "shipping", component: ShippingView, nav: { label: { de: "Versand und Retouren", en: "Shipping and returns" }, icon: Receipt, order: 18 } },
-    { key: "finance.customer-access", path: "customer-access", component: CustomerAccessView, nav: { label: { de: "Kundenfreigaben", en: "Customer access" }, icon: ContactRound, order: 19 } },
-    { key: "finance.sales", path: "sales", component: SalesView, nav: { label: { de: "Verkauf und Lager", en: "Sales and inventory" }, icon: Receipt, order: 16 } },
-    { key: "finance.contracts", path: "contracts", component: ContractsView, nav: { label: { de: "Verträge und Lizenzen", en: "Contracts and licenses" }, icon: Repeat, order: 17 } },
-    { key: "finance.clients", path: "clients", component: ClientRecords,
-      nav: { label: { de: "Kundenakten", en: "Customer records" }, icon: ContactRound, order: 15 } },
     {
       key: "finance",
       path: "",

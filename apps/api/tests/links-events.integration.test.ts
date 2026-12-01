@@ -11,10 +11,8 @@ import type {
   PermissionDef,
   ServerModule,
 } from "../../../packages/module-contracts/src/index.ts";
-import {
-  registerModules,
-  registerTestModules,
-} from "../src/modules/registry.ts";
+import { registerModules } from "../src/modules/registry.ts";
+import { registerTestModules } from "./support/test-modules.ts";
 import type { ModuleContributions } from "../src/platform/modules/contributions.ts";
 import { create, data } from "../src/shared.ts";
 import {

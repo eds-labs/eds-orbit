@@ -1,3 +1,4 @@
+import { assertOrganizationMemberLimit } from "../entitlements/member-limit.ts";
 import { z } from "zod";
 import { markPersonalSpaceLeft } from "../assistant/personal-space.ts";
 import {
@@ -219,6 +220,7 @@ export async function applyProjectMembership(
   const moduleRoles = input.moduleRoles ?? {};
   if (input.role === "owner" && Object.keys(moduleRoles).length)
     throw new DomainError("OWNER_HAS_NO_MODULE_ROLES", 409);
+  await assertOrganizationMemberLimit(tx, workspaceId, userId);
   await tx.workspaceMember.upsert({
     where: { workspaceId_userId: { workspaceId, userId } },
     create: { workspaceId, userId, role: "viewer" },

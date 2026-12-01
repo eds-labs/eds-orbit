@@ -67,7 +67,7 @@ async function checkedPost(
 ) {
   const response = await request.post(path, {
     data,
-    headers: { Origin: "http://localhost:4310" },
+    headers: { Origin: new URL(process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:4310").origin },
   });
   expect(
     response.ok(),
@@ -82,7 +82,7 @@ async function checkedPut(
 ) {
   const response = await request.put(path, {
     data,
-    headers: { Origin: "http://localhost:4310" },
+    headers: { Origin: new URL(process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:4310").origin },
   });
   expect(
     response.ok(),
@@ -238,7 +238,7 @@ test.describe("Authenticated Orbit workspace, real local API", () => {
       `/api/projects/${projectId}/actions/embed-document`,
       {
         data: { documentId },
-        headers: { Origin: "http://localhost:4310" },
+        headers: { Origin: new URL(process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:4310").origin },
       },
     );
     expect(unconfirmedEmbedding.status()).toBe(400);
@@ -919,7 +919,7 @@ test.describe("Authenticated Orbit workspace, real local API", () => {
       `/api/projects/${projectId}/sources`,
       {
         data: { name: "forbidden" },
-        headers: { Origin: "http://localhost:4310" },
+        headers: { Origin: new URL(process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:4310").origin },
       },
     );
     expect(denied.status()).toBe(403);
@@ -1632,12 +1632,18 @@ test("the home shows the module cards and each leads to its overview", async ({
   await expect(
     page.getByRole("heading", { level: 2, name: "Knowledge", exact: true }),
   ).toBeVisible();
-  await expect(cards).toHaveCount(modules.length);
-  expect(
-    await cards.evaluateAll((all) =>
-      all.map((card) => card.getAttribute("data-module")),
-    ),
-  ).toEqual(modules);
+  const actualModules = await cards.evaluateAll(all => all.map(card => card.getAttribute("data-module")!));
+  // Independently active Finance/Work cards coexist with the original cards.
+  // Preserve required relative order and reject a card for an unavailable module.
+  expect(actualModules.filter(id => modules.includes(id))).toEqual(modules);
+  expect(new Set(actualModules).size).toBe(actualModules.length);
+  const availability = await (await page.request.get(`/api/projects/${projectId}/modules`)).json();
+  for (const id of actualModules.filter(id => id !== "platform")) {
+    const state = availability.modules.find((entry: { id: string }) => entry.id === id);
+    expect(state, `home card ${id} has a registered module`).toBeTruthy();
+    expect(state.effectiveEnabled ?? state.enabled).toBe(true);
+    expect(state.access).not.toBe("none");
+  }
   // The full marketing overview is no longer part of the home.
   await expect(page.locator(".mode-band")).toHaveCount(0);
   const status = page.locator('.home-section[data-module="platform"]');
@@ -1670,7 +1676,7 @@ test("the home shows the module cards and each leads to its overview", async ({
   // On a phone the cards stack in one column without horizontal scroll,
   // and every card link is a 44 px target (same page, no reload).
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(cards).toHaveCount(modules.length);
+  await expect(cards).toHaveCount(actualModules.length);
   await expect
     .poll(() =>
       cards.evaluateAll(

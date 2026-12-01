@@ -1,3 +1,4 @@
+import { installedModuleDefinitions } from "../../../packages/module-contracts/src/catalog.ts";
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -11,12 +12,8 @@ import { makeAuth } from "../src/auth.ts";
 import { CLIENT_IP_HEADER } from "../src/client-ip.ts";
 import { buildServer } from "../src/server.ts";
 import { create } from "../src/shared.ts";
-import {
-  modules,
-  moduleRegistry,
-  registerModules,
-  registerTestModules,
-} from "../src/modules/registry.ts";
+import { modules, moduleRegistry, registerModules } from "../src/modules/registry.ts";
+import { registerTestModules } from "./support/test-modules.ts";
 import {
   registeredActionPermission,
   registeredActionType,
@@ -52,22 +49,14 @@ registerModules();
  */
 describe("a third module through the contracts alone", () => {
   it("registers next to the static modules, never in production", () => {
-    // Dependency order, ties alphabetical: ads, cms, finance, issues, social, support,
-    // tasks and work need nothing, marketing needs knowledge.
-    expect(registeredRegistry().order).toEqual([
-      "ads",
-      "cms",
-      "finance",
-      "issues",
-      "knowledge",
-      "seo",
-      "social",
-      "support",
-      "tasks",
-      "webmail",
-      "work",
-      "marketing",
-    ]);
+    // Catalog-derived built-ins and the test-only module all appear exactly once.
+    // Every required dependency precedes its consumer in the actual graph order.
+    const registry = registeredRegistry();
+    const expectedIds = [...installedModuleDefinitions.map((module) => module.id), "tasks"];
+    expect([...registry.order].sort()).toEqual(expectedIds.sort());
+    for (const module of registry.modules)
+      for (const dependency of module.dependsOn)
+        expect(registry.order.indexOf(dependency)).toBeLessThan(registry.order.indexOf(module.id));
     expect(registeredRegistry().kindOwner.get("fixture_tasks")).toBe("tasks");
     expect(registeredRegistry().collectionKinds).toEqual([
       "marketing_plans",
@@ -84,19 +73,16 @@ describe("a third module through the contracts alone", () => {
       "tasks",
     );
     // The API and the worker register the static list only.
-    expect(modules.map((m) => m.id)).toEqual([
-      "knowledge",
-      "marketing",
-      "support",
-      "finance",
-      "work",
-      "issues",
-      "social",
-      "webmail",
-      "ads",
-      "cms",
-      "seo",
-    ]);
+    expect(modules.map((module) => module.id)).toEqual(installedModuleDefinitions.map((module) => module.id));
+    expect(modules.map((module) => module.id)).not.toContain("tasks");
+    for (const definition of installedModuleDefinitions) {
+      const registered = modules.find((module) => module.id === definition.id)!;
+      expect(registered.definition).toBe(definition);
+      expect(registered).toMatchObject({
+        id: definition.id, version: definition.version,
+        displayName: definition.displayName, dependsOn: definition.dependsOn,
+      });
+    }
     expect(moduleRegistry().modules.map((m) => m.id)).toContain("tasks");
   });
 

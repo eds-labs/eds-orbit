@@ -141,7 +141,7 @@ import { PLATFORM_TAB_KEYS } from "@/platform/settings-center/sections/project";
 const LAST_PROJECT = "orbit.project";
 type ModuleStates = {
   features?: Record<string, boolean>;
-  modules: Array<{ id: string; enabled: boolean; access?: string }>;
+  modules: Array<{ id: string; enabled: boolean; effectiveEnabled?: boolean; access?: string }>;
 };
 
 const lastProject = () => {
@@ -526,8 +526,11 @@ export function Orbit({ registry }: { registry: WebRegistry }) {
     }
     // The address says why it does not lead on; a legacy one stays put.
     if (redirect.kind === "closed" || redirect.kind === "failed") return;
-    if (place.kind === "redirect")
-      router.replace(projectHref(place.projectId, place.route));
+    if (place.kind === "redirect") {
+      const suffix = keptSuffix(window.location.search, window.location.hash);
+      const rewritten = rewriteLegacyHref(table, place.projectId, pathname + suffix);
+      router.replace(rewritten !== pathname + suffix ? rewritten : projectHref(place.projectId, place.route) + suffix);
+    }
     if (place.kind !== "start" && place.kind !== "legacy") return;
     const id = defaultProject(me, lastProject());
     const home = table.routes.find((r) => !r.segments.length)!;

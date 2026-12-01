@@ -9,10 +9,8 @@ import {
   listedRequester,
   requestedBy,
 } from "../src/modules/action-requests.ts";
-import {
-  registerModules,
-  registerTestModules,
-} from "../src/modules/registry.ts";
+import { registerModules } from "../src/modules/registry.ts";
+import { registerTestModules } from "./support/test-modules.ts";
 import { assertMcpToolContracts } from "../src/platform/mcp/adapter.ts";
 import {
   MCP_PROPOSAL_DAY_CACHE_MAX,

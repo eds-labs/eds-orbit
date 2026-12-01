@@ -1,3 +1,4 @@
+import { assertOrganizationEntityLimit } from "../../entitlements/limits.ts";
 /**
  * Agent definitions (ADR 0021 §5, plan WP1.5): create, edit the draft,
  * duplicate, activate, pause, resume, disable, read versions. A definition
@@ -125,13 +126,12 @@ export async function validateConfig(
 /** Refuses AGENT_ENTITLEMENT when the workspace may not have another agent. */
 async function assertAgentCount(tx: DbTx, scope: Scope) {
   const entitlements = await requireEntitlement(scope.workspaceId);
-  if (entitlements.agentsMax === null) return;
-  // Counted in this project until the entitlements table brings an
-  // organization-wide count (plan §2.9).
-  const count = await tx.entity.count({
-    where: { workspaceId: scope.workspaceId, projectId: scope.projectId, kind: AGENT_DEFINITIONS },
-  });
-  if (count >= entitlements.agentsMax) throw new DomainError("AGENT_ENTITLEMENT", 403);
+  try {
+    await assertOrganizationEntityLimit(tx, scope, { key: "agentsMax", kind: AGENT_DEFINITIONS, maximum: entitlements.agentsMax });
+  } catch (error) {
+    if (error instanceof DomainError && error.code === "ENTITLEMENT_LIMIT_EXCEEDED") throw new DomainError("AGENT_ENTITLEMENT", 403);
+    throw error;
+  }
 }
 
 export const createAgentInput = z.strictObject({

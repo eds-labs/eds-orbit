@@ -1,0 +1,82 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { DbTx } from "../../../packages/db/src/index.ts";
+import type { Scope } from "../../../packages/schemas/src/index.ts";
+import { registeredJobOwner } from "../src/platform/modules/contributions.ts";
+import { moduleRegistry } from "../src/modules/registry.ts";
+import { assertModuleEnabled, enabledModules } from "../src/platform/modules/enforcement.ts";
+import { defaultEntitlements, setEntitlementsResolver } from "../src/platform/entitlements/entitlements.ts";
+import { listModuleStates } from "../src/platform/modules/activation.ts";
+import { jobModuleDecision } from "../src/platform/jobs/module-access.ts";
+
+const state = vi.hoisted(() => ({ organization: [] as Array<{ moduleId: string; enabled: boolean }> }));
+vi.mock("../../../packages/db/src/index.ts", async (original) => ({
+  ...await original<object>(),
+  authDb: { organizationModule: { findMany: async () => state.organization } },
+}));
+const scope: Scope = { workspaceId: "00000000-0000-4000-8000-000000000001", projectId: "00000000-0000-4000-8000-000000000002", userId: "test", role: "owner" };
+const tx = (rows: Array<{ moduleId: string; enabled: boolean }> = []) => ({ projectModule: { findMany: async () => rows.map((r) => ({ ...r, updatedAt: new Date(), changedBy: null })) } }) as unknown as DbTx;
+const allow = (...modules: string[]) => setEntitlementsResolver(() => ({ ...defaultEntitlements(), modulesAllowed: new Set(modules) }));
+afterEach(() => { setEntitlementsResolver(); state.organization = []; vi.unstubAllEnvs(); });
+
+describe("module licensing across execution paths", () => {
+  it("owns management-only index queues in Knowledge while keeping ingestion shared", () => {
+    moduleRegistry();
+    for (const queue of ["reindex", "index_evaluation", "index_evaluation_set"])
+      expect(registeredJobOwner(queue)).toBe("knowledge");
+    for (const queue of ["ingestion", "embedding"])
+      expect(registeredJobOwner(queue)).toBe("platform");
+  });
+  it.each(["false", "true"])("does not let owner rights or ORBIT_MODULES=%s bypass a missing license", async (flag) => {
+    vi.stubEnv("ORBIT_MODULES", flag); allow("knowledge");
+    await expect(assertModuleEnabled(tx(), scope, "marketing")).rejects.toMatchObject({ code: "MODULE_ENTITLEMENT_REQUIRED", status: 403 });
+    expect(await enabledModules(tx(), scope)).toEqual(new Set(["knowledge"]));
+  });
+  it("fails closed for unknown modules", async () => {
+    await expect(assertModuleEnabled(tx(), scope, "unregistered")).rejects.toMatchObject({ code: "MODULE_NOT_FOUND" });
+  });
+  it("does not grant a hard dependency as a side effect of a module license", async () => {
+    allow("marketing");
+    await expect(assertModuleEnabled(tx(), scope, "marketing")).rejects.toMatchObject({ code: "MODULE_DEPENDENCY_DISABLED" });
+    expect((await enabledModules(tx(), scope)).has("knowledge")).toBe(false);
+  });
+  it("organization deactivation blocks every project even with legacy switching off", async () => {
+    vi.stubEnv("ORBIT_MODULES", "false"); allow("knowledge", "marketing");
+    state.organization = [{ moduleId: "marketing", enabled: false }];
+    await expect(assertModuleEnabled(tx(), scope, "marketing")).rejects.toMatchObject({ code: "ORGANIZATION_MODULE_DISABLED" });
+  });
+  it("licensed mode requires explicit organization activation", async () => {
+    vi.stubEnv("ORBIT_ENTITLEMENT_MODE", "licensed"); allow("knowledge", "marketing");
+    expect(await enabledModules(tx(), scope)).toEqual(new Set());
+    state.organization = [{ moduleId: "knowledge", enabled: true }, { moduleId: "marketing", enabled: true }];
+    await expect(assertModuleEnabled(tx(), scope, "marketing")).resolves.toBeUndefined();
+  });
+  it("reactivation returns access without changing domain records", async () => {
+    vi.stubEnv("ORBIT_MODULES", "true"); allow("knowledge", "marketing");
+    const rows = [{ moduleId: "marketing", enabled: false }];
+    expect((await enabledModules(tx(rows), scope)).has("marketing")).toBe(false);
+    rows[0]!.enabled = true;
+    expect((await enabledModules(tx(rows), scope)).has("marketing")).toBe(true);
+    expect(rows).toEqual([{ moduleId: "marketing", enabled: true }]);
+  });
+  it("rechecks revocation for a queued job and never runs its normal handler", async () => {
+    allow("knowledge", "marketing");
+    const handler = vi.fn();
+    const definition = { queueClass: "synthetic", handler };
+    expect(await jobModuleDecision(tx(), scope, "marketing", definition, {})).toEqual({ mode: "operate" });
+    allow("knowledge");
+    expect(await jobModuleDecision(tx(), scope, "marketing", definition, {})).toEqual({ mode: "blocked", reason: "MODULE_ENTITLEMENT_REQUIRED" });
+    expect(handler).not.toHaveBeenCalled();
+  });
+  it("only a registered durable-effect predicate selects a separate reconciliation handler", async () => {
+    allow("knowledge");
+    const definition = { queueClass: "synthetic", handler: vi.fn(), reconciliation: { eligible: async (_tx: DbTx, _scope: Scope, job: Record<string, unknown>) => job.transmittedId === "persisted-effect", handler: vi.fn() } };
+    expect(await jobModuleDecision(tx(), scope, "marketing", definition, {})).toMatchObject({ mode: "blocked" });
+    expect(await jobModuleDecision(tx(), scope, "marketing", definition, { transmittedId: "persisted-effect" })).toEqual({ mode: "reconcile" });
+    expect(await jobModuleDecision(tx(), scope, "unknown", definition, { transmittedId: "persisted-effect" })).toMatchObject({ mode: "blocked" });
+  });
+  it("advertises requested activation separately from effective availability", async () => {
+    allow("knowledge");
+    const marketing = (await listModuleStates(tx(), scope, moduleRegistry())).find((m) => m.id === "marketing");
+    expect(marketing).toMatchObject({ enabled: true, entitled: false, effectiveEnabled: false, blockedReasons: ["MODULE_ENTITLEMENT_REQUIRED"] });
+  });
+});

@@ -1,12 +1,12 @@
 import { registerModules } from "../../api/src/modules/registry.ts";
 import {
-  ownerEnabled,
   registeredJobOwner,
   registeredJobs,
   registeredPeriodicTasks,
   workerStartHooks,
 } from "../../api/src/platform/modules/contributions.ts";
 import { enabledModules } from "../../api/src/platform/modules/enforcement.ts";
+import { jobModuleDecision } from "../../api/src/platform/jobs/module-access.ts";
 import {
   jobErrorCode,
   jobRetryBackoff,
@@ -118,6 +118,7 @@ const workers = classes.map(
           userId: "worker",
           role: "owner",
         };
+        let recoveryOnly = false;
         const claimed = await scoped(workspaceId, projectId, async (tx) => {
           const job = await entity(tx, scope, "jobs", jobId);
           const d = data(job);
@@ -146,22 +147,14 @@ const workers = classes.map(
             await def.onBlockedByPause?.(tx, d, scope);
             return null;
           }
-          // A disabled module's jobs stop like paused ones (WP2.4); the
-          // existing retry action restarts them once the module is on.
-          if (
-            !ownerEnabled(
-              registeredJobOwner(topic),
-              await enabledModules(tx, scope),
-            )
-          ) {
-            await update(tx, scope, job, {
-              ...d,
-              status: "blocked_dependency",
-              error: "MODULE_DISABLED",
-            });
+          const access = await jobModuleDecision(tx, scope, registeredJobOwner(topic), def, d);
+          if (access.mode === "blocked") {
+            await update(tx, scope, job, { ...d, status: "blocked_dependency", error: access.reason });
             await def.onBlockedByModule?.(tx, d, scope);
             return null;
           }
+          // This decision is process-local, never accepted from a queue payload.
+          recoveryOnly = access.mode === "reconcile";
           return update(tx, scope, job, {
             ...d,
             status: "running",
@@ -177,7 +170,7 @@ const workers = classes.map(
         try {
           // A handler may report its own terminal status (chat).
           const chatResult =
-            (await def.handler({
+            (await (recoveryOnly ? def.reconciliation!.handler : def.handler)({
               scope,
               jobId,
               job: data(claimed),

@@ -168,6 +168,8 @@ try {
     "WorkflowBinding",
     // Central AI budget (plans/ai-central-management.md, phase C).
     "OrganizationAiBudget",
+    "OrganizationModule",
+    "OrganizationEntitlement",
     "OrganizationSpendCounter",
   ];
   await migrator.query(
@@ -282,6 +284,9 @@ try {
   await migrator.query(
     `GRANT SELECT,INSERT,UPDATE,DELETE ON ${business.map(identifier).join(",")} TO orbit_app`,
   );
+  await migrator.query('REVOKE DELETE ON "OrganizationModule","OrganizationEntitlement" FROM orbit_auth');
+  await migrator.query('GRANT SELECT,INSERT ON "FinanceDocumentHandoff" TO orbit_app');
+  await migrator.query('GRANT UPDATE ("invoiceId") ON "FinanceIssuedInvoice" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "FinancePaymentNotice" TO orbit_app');
   // EOP #37: bindings/history cannot be deleted or rebound by the app role.
   await migrator.query('GRANT SELECT,INSERT ON "FinanceTrackingEvent","FinanceShipment","FinanceReturnCase","CustomerPortalMember","CustomerPortalGrant" TO orbit_app');

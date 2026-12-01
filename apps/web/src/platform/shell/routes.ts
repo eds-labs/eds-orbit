@@ -218,6 +218,13 @@ export type Place =
   | { kind: "notFound"; projectId?: string };
 
 /** Resolves a pathname to a place in the shell; never throws. */
+export const MODULE_ROUTE_ALIASES: Readonly<Record<string, string>> = {
+  "finance/clients": "crm", "finance/sales": "sales", "finance/contracts": "contracts",
+  "finance/shipping": "logistics", "finance/customer-access": "customer-portal",
+  "work/personnel": "hr", "work/equipment": "assets", "work/quality": "quality",
+  "work/collaboration": "collaboration",
+};
+
 export function locate(pathname: string, table: RouteTable): Place {
   const parts = pathname
     .split("/")
@@ -256,6 +263,11 @@ export function locate(pathname: string, table: RouteTable): Place {
   }
   if (first === "p" && second) {
     const path = rest.join("/");
+    const alias = MODULE_ROUTE_ALIASES[path];
+    if (alias) {
+      const target = table.routes.find((route) => route.segments.join("/") === alias);
+      if (target) return { kind: "redirect", projectId: second, route: target };
+    }
     const route = table.routes.find((r) => r.segments.join("/") === path);
     if (route) return { kind: "view", projectId: second, route };
     // A page that owns its subpaths reads the rest of the path itself.
@@ -282,8 +294,8 @@ export function locate(pathname: string, table: RouteTable): Place {
  * and the member's access is not "none". Unknown states count as usable, so
  * a failed load never hides a module.
  */
-export function moduleUsable(state?: { enabled: boolean; access?: string }) {
-  return state ? state.enabled && state.access !== "none" : true;
+export function moduleUsable(state?: { enabled: boolean; effectiveEnabled?: boolean; access?: string }) {
+  return state ? (state.effectiveEnabled ?? state.enabled) && state.access !== "none" : true;
 }
 
 const ACCESS_RANK: Readonly<Record<string, number>> = {
@@ -315,7 +327,7 @@ export function accessReaches(
  */
 export function moduleShown(
   states:
-    | ReadonlyArray<{ id: string; enabled: boolean; access?: string }>
+    | ReadonlyArray<{ id: string; enabled: boolean; effectiveEnabled?: boolean; access?: string }>
     | undefined,
   id: string,
   optIn = false,
@@ -351,7 +363,7 @@ export function homeSections(
 /** New widgets require a positive access signal from the project. */
 export function availableHomeWidgets(
   registry: WebRegistry,
-  states: ReadonlyArray<{ id: string; enabled: boolean; access?: string }>,
+  states: ReadonlyArray<{ id: string; enabled: boolean; effectiveEnabled?: boolean; access?: string }>,
   features: Record<string, boolean>,
 ): HomeWidget[] {
   const offered = (widget: HomeWidget) =>
@@ -532,6 +544,14 @@ export function rewriteLegacyHref(
   if (path === "/") {
     const home = table.routes.find((r) => r.segments.length === 0)!;
     return projectHref(projectId, home) + suffix;
+  }
+  const projectPath = /^\/p\/([^/]+)\/(.+)$/.exec(path!);
+  if (projectPath) {
+    const canonical = MODULE_ROUTE_ALIASES[projectPath[2]!];
+    if (canonical) {
+      const destination = projectPath[2] === "work/collaboration" && new URLSearchParams(suffix.split("#")[0]!.replace(/^\?/, "")).has("mailbox") ? "work/integrations" : canonical;
+      if (table.routes.some((route) => route.segments.join("/") === destination)) return `/p/${projectPath[1]}/${destination}${suffix}`;
+    }
   }
   const route = table.legacy.get(path!);
   return route ? projectHref(projectId, route) + suffix : href;

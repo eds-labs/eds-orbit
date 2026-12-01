@@ -1,5 +1,13 @@
 import {
   Activity,
+  ContactRound,
+  ShoppingCart,
+  Package,
+  Truck,
+  FileCheck,
+  Wrench,
+  ClipboardCheck,
+  MessagesSquare,
   BookOpen,
   BrainCircuit,
   Building2,
@@ -38,6 +46,16 @@ const moduleIcons: Readonly<Record<string, LucideIcon>> = {
   knowledge: BookOpen,
   issues: ListChecks,
   finance: Wallet,
+  crm: ContactRound,
+  sales: ShoppingCart,
+  inventory: Package,
+  logistics: Truck,
+  contracts: FileCheck,
+  hr: Users,
+  assets: Wrench,
+  quality: ClipboardCheck,
+  collaboration: MessagesSquare,
+  "customer-portal": UserRound,
 };
 
 const settingsIcons: Readonly<Record<string, LucideIcon>> = {

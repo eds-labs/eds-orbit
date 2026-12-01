@@ -1,3 +1,4 @@
+import { moduleActive } from "../../platform/modules/enforcement.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { loadConfig } from "../../../../../packages/config/src/index.ts";
@@ -13,17 +14,7 @@ export const supportSwitchedOn = () => loadConfig().ORBIT_SUPPORT === "true";
 
 /** True when support may run in the project. */
 export async function supportActive(tx: DbTx, scope: Scope) {
-  if (!supportSwitchedOn()) return false;
-  const row = await tx.projectModule.findUnique({
-    where: {
-      workspaceId_projectId_moduleId: {
-        workspaceId: scope.workspaceId,
-        projectId: scope.projectId,
-        moduleId: "support",
-      },
-    },
-  });
-  return row?.enabled === true;
+  return moduleActive(tx, scope, "support");
 }
 
 /** Throws 404 SUPPORT_DISABLED unless support may run in the project. */

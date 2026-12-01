@@ -1,3 +1,4 @@
+import { assertModuleEnabled } from "../../platform/modules/enforcement.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { loadConfig } from "../../../../../packages/config/src/index.ts";
@@ -12,17 +13,14 @@ export const workSwitchedOn = () => loadConfig().ORBIT_WORK === "true";
 
 /** True when the module may run in the project. */
 export async function workActive(tx: DbTx, scope: Scope) {
-  if (!workSwitchedOn()) return false;
-  const row = await tx.projectModule.findUnique({
-    where: {
-      workspaceId_projectId_moduleId: {
-        workspaceId: scope.workspaceId,
-        projectId: scope.projectId,
-        moduleId: "work",
-      },
-    },
-  });
-  return row?.enabled === true;
+  try {
+    await assertModuleEnabled(tx, scope, "work");
+    return true;
+  } catch (error) {
+    if (error instanceof DomainError && [403, 404].includes(error.status))
+      return false;
+    throw error;
+  }
 }
 
 /** True while the AI project manager is switched on (ORBIT_WORK_PM, ADR 0017). */
@@ -42,6 +40,5 @@ export async function requirePm(tx: DbTx, scope: Scope) {
 
 /** Throws 404 WORK_DISABLED unless the module may run in the project. */
 export async function requireWork(tx: DbTx, scope: Scope) {
-  if (!(await workActive(tx, scope)))
-    throw new DomainError("WORK_DISABLED", 404);
+  await assertModuleEnabled(tx, scope, "work");
 }

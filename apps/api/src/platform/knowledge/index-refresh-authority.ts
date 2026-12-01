@@ -19,12 +19,15 @@ export async function requireRefreshOwner(tx: DbTx, s: Scope, userId: string) {
   return actor;
 }
 
-/** The normal manual jobs do not require a refresh run. Managed batches do. */
+/** All management batches require Knowledge; only managed batches require a refresh run. */
 export async function assertManagedIndexRefresh(
   tx: DbTx,
   s: Scope,
   indexId: string,
 ) {
+  // This guard is also called immediately before a paid batch transmits. A
+  // manually initiated job has no refresh run but must not bypass revocation.
+  await assertModuleEnabled(tx, s, "knowledge");
   const run = await tx.entity.findFirst({
     where: {
       ...refreshRunWhere(s),

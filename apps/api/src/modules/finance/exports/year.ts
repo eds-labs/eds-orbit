@@ -1,3 +1,4 @@
+import {partnerReferences} from "../../crm/contract.ts";
 import type { DbTx } from "../../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../../packages/schemas/src/index.ts";
 import { DomainError } from "../../../shared.ts";
@@ -64,10 +65,7 @@ async function buildYearOverview(tx: DbTx, scope: Scope, period: ExportPeriod) {
   ];
   const names = new Map(
     (
-      await tx.financeCounterparty.findMany({
-        where: { projectId: scope.projectId, id: { in: counterpartyIds } },
-        select: { id: true, name: true },
-      })
+      await partnerReferences(tx,scope,{ids:counterpartyIds})
     ).map((c) => [c.id, c.name]),
   );
   section(

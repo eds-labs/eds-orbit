@@ -24,6 +24,15 @@ export type JobDef = {
   handler(
     ctx: JobContext,
   ): Promise<{ status: string; errorCode: string | null } | void>;
+  /**
+   * Explicit settlement path after module expiry/deactivation. The predicate
+   * must prove a previously transmitted effect from durable tenant-scoped state.
+   * The separate handler may only reconcile that effect, never begin a new one.
+   */
+  reconciliation?: {
+    eligible(tx: DbTx, scope: Scope, job: Record<string, any>): Promise<boolean>;
+    handler(ctx: JobContext): Promise<{ status: string; errorCode: string | null } | void>;
+  };
   /** Parallel jobs of this class per worker (default 1). */
   concurrency?: number;
   /** Runs even while the project is paused (default false). */

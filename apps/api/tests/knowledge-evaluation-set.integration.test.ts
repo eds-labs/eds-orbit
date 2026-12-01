@@ -1,3 +1,4 @@
+import { defaultEntitlements, setEntitlementsResolver } from "../src/platform/entitlements/entitlements.ts";
 import { randomUUID } from "node:crypto";
 import {
   afterAll,
@@ -85,6 +86,7 @@ vi.mock("../../../packages/ai/src/index.ts", async (original) => ({
 }));
 
 import {
+  authDb,
   closeDatabase,
   scoped,
   type DbTx,
@@ -220,6 +222,28 @@ describe.skipIf(!enabled)("generated index evaluation sets", () => {
     expect(mocked.respondCalls).toBe(1);
   });
 
+  it.each(["revoked", "disabled"])("stops a manually queued evaluation set between batches when Knowledge is %s", async (change) => {
+    const queued = await run((tx) => queueEvaluationSet(tx, scope(), indexId));
+    await generateEvaluationSet(scope(), queued.id, randomUUID());
+    expect(await record(queued.id)).toMatchObject({ status: "generating", batchesDone: 1 });
+    expect(mocked.respondCalls).toBe(1);
+    if (change === "revoked") {
+      const grants = defaultEntitlements();
+      setEntitlementsResolver(() => ({ ...grants, modulesAllowed: new Set([...grants.modulesAllowed!].filter((id) => id !== "knowledge")) }));
+    } else {
+      await authDb.organizationModule.create({ data: { workspaceId: scope().workspaceId, moduleId: "knowledge", enabled: false } });
+    }
+    try {
+      await generateEvaluationSet(scope(), queued.id, randomUUID());
+      expect(await record(queued.id)).toMatchObject({ status: "failed", errorCode: change === "revoked" ? "MODULE_ENTITLEMENT_REQUIRED" : "ORGANIZATION_MODULE_DISABLED" });
+      expect(mocked.respondCalls).toBe(1);
+      expect(mocked.embedCalls).toBe(0);
+    } finally {
+      setEntitlementsResolver();
+      if (change === "disabled") await authDb.organizationModule.update({ where: { workspaceId_moduleId: { workspaceId: scope().workspaceId, moduleId: "knowledge" } }, data: { enabled: true } });
+    }
+  });
+
   it("writes questions in batches, reviews them, evaluates without the dropped ones and passes", async () => {
     const queued = await run((tx) => queueEvaluationSet(tx, scope(), indexId));
     // A second set waits for this one.
@@ -307,4 +331,5 @@ describe.skipIf(!enabled)("generated index evaluation sets", () => {
       forbiddenHits: 0,
     });
   });
+
 });

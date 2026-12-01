@@ -9,10 +9,8 @@ import {
 import type { Scope } from "../../../packages/schemas/src/index.ts";
 import { buildServer } from "../src/server.ts";
 import { create, credentialKey, encrypt, list } from "../src/shared.ts";
-import {
-  registerModules,
-  registerTestModules,
-} from "../src/modules/registry.ts";
+import { registerModules } from "../src/modules/registry.ts";
+import { registerTestModules } from "./support/test-modules.ts";
 import { registeredJobs } from "../src/platform/modules/contributions.ts";
 import {
   fixtureSignature,

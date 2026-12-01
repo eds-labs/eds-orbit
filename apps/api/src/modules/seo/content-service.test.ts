@@ -12,6 +12,13 @@ import {
   seoHandoffOperations,
 } from "./content-proposals.ts";
 
+// Only organization/project persistence is stubbed: matching still executes
+// the real current entitlement, activation and CMS role checks.
+vi.mock("../../../../../packages/db/src/index.ts", async (original) => ({
+  ...await original<object>(),
+  authDb: { organizationModule: { findMany: async () => [] } },
+}));
+
 const siteBase = "https://orbit.example/";
 const url = siteBase + "blog/guide/";
 const released = {
@@ -137,7 +144,7 @@ describe("SEO content and work handoffs", () => {
     );
     const tx = {
       cmsSite: { findMany },
-      projectModule: { findUnique: async () => ({ enabled: true }) },
+      projectModule: { findMany: async () => [{ moduleId: "cms", enabled: true, updatedAt: new Date(), changedBy: null }] },
     } as unknown as DbTx;
     try {
       expect(await matchingSeoCmsSite(tx, actor, siteBase)).toBeNull();

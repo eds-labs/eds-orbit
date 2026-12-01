@@ -215,6 +215,19 @@ const baseConfigSchema = z.object({
   ORBIT_SUPPORT: z.enum(["false", "true"]).default("false"),
   // Finance module: off until its rollout is approved. Even when "true",
   // finance works only in projects whose owner enabled the module.
+  // Explicit noncommercial compatibility; licensed mode never falls back to this.
+  ORBIT_ENTITLEMENT_MODE: z.enum(["internal", "licensed"]).default("internal"),
+  ORBIT_INSTALLATION_ID: z.string().default("orbit-internal"),
+  ORBIT_LICENSE_PUBLIC_KEYS: z.string().optional(),
+  ORBIT_CRM: z.enum(["false", "true"]).optional(),
+  ORBIT_SALES: z.enum(["false", "true"]).optional(),
+  ORBIT_INVENTORY: z.enum(["false", "true"]).optional(),
+  ORBIT_LOGISTICS: z.enum(["false", "true"]).optional(),
+  ORBIT_CONTRACTS: z.enum(["false", "true"]).optional(),
+  ORBIT_HR: z.enum(["false", "true"]).optional(),
+  ORBIT_ASSETS: z.enum(["false", "true"]).optional(),
+  ORBIT_QUALITY: z.enum(["false", "true"]).optional(),
+  ORBIT_COLLABORATION: z.enum(["false", "true"]).optional(),
   ORBIT_FINANCE: z.enum(["false", "true"]).default("false"),
   // External customer grants require a separate opt-in.
   ORBIT_CUSTOMER_PORTAL: z.enum(["false", "true"]).default("false"),

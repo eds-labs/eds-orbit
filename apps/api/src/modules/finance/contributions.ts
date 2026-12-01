@@ -1,7 +1,4 @@
-import { customerShippingRoutes } from "./shipping/routes.ts";
-import { releasedDocumentReference } from "./document-revision.ts";
-import { contractReminders } from "./contract-reminders.ts";
-import { salesRoutes } from "./sales/routes.ts";
+import {financePartnerExtension} from "./partner-extension.ts";
 import { financeTeamSource } from "./reports.ts";
 import type { ModuleContributions } from "../../platform/modules/contributions.ts";
 import { financeAttention } from "./attention.ts";
@@ -18,12 +15,12 @@ import { financeTools } from "./tools.ts";
 
 /** What the finance module plugs into the platform; later tasks add to it. */
 export const financeContributions: ModuleContributions = {
-  releasedDocumentReference,
+ businessPartnerExtension: financePartnerExtension,
   teamSource: financeTeamSource,
   available: financeSwitchedOn,
   unavailableCode: "FINANCE_DISABLED",
-  routes: (context) => { financeRoutes(context); salesRoutes(context); customerShippingRoutes(context); },
-  periodic: [financeFxSync, contractReminders],
+  routes: financeRoutes,
+  periodic: [financeFxSync],
   // Assistant reads plus the MCP reads and the owner-approved retry
   // (mcp-tools.ts), which need the explicit orbit:finance.* scopes.
   tools: [...financeTools, ...financeMcpTools],

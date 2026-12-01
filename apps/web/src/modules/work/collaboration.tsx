@@ -6,10 +6,7 @@ import { useShell } from "@/platform/shell/shell-context";
 import { TeamSearch } from "@/platform/assistant/team-search";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
 import { post, put, useResource } from "@/lib/api";
-import { Meetings } from "./meeting-view";
-import { TeamChat } from "./team-chat-view";
-import { useWorkLists } from "./shared";
-import { Form, Field, useWords } from "./collaboration-forms";
+import { Form, Field, useWords } from "@/platform/ui/people-form";
 type Metric = {
   source: string;
   value: string | null;
@@ -217,19 +214,16 @@ function MailIntake({ initial }: { initial: string | null }) {
     </section>
   );
 }
-export function Collaboration() {
+export function WorkIntegrations() {
   const { project, locale } = useWorkspace(),
     w = useWords(),
-    params = useSearchParams(),
-    lists = useWorkLists();
+    params = useSearchParams();
   const mail = useShell().modules.some(
     (m) => m.id === "webmail" && m.enabled && m.access !== "none",
   );
   return (
     <div className="support-page">
-      <PageHead title={w("Zusammenarbeit", "Collaboration")} description="" />
-      <Meetings initial={params.get("session")} members={lists.members} />
-      <TeamChat initial={params.get("room")} members={lists.members} />
+      <PageHead title={w("Projektbericht und Mail-Aufgaben", "Project report and mail tasks")} description="" />
       {mail && <MailIntake initial={params.get("mailbox")} />}
       <div className="panel">
         <TeamSearch projectId={project.id} de={locale === "de"} />

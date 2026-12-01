@@ -33,7 +33,7 @@ const MAX_BODY = 65_536;
 export const CALLS_PER_ADDRESS = 300;
 /** A public API path: module, key, then the route. */
 export const PUBLIC_URL =
-  /^\/api\/public\/[a-z][a-z0-9_]{1,30}\/pk_[A-Za-z0-9_-]{32,64}(\/[a-z0-9-]+){1,4}(\?.*)?$/;
+  /^\/api\/public\/[a-z][a-z0-9_-]{1,30}\/pk_[A-Za-z0-9_-]{32,64}(\/[a-z0-9-]+){1,4}(\?.*)?$/;
 
 const sha256 = (value: string) =>
   createHash("sha256").update(value).digest("hex");
@@ -274,7 +274,7 @@ export const publicOrigin = z
   }, "An origin such as https://example.com, without a path");
 export const publicKeyInput = z
   .object({
-    moduleId: z.string().regex(/^[a-z][a-z0-9_]{1,30}$/),
+    moduleId: z.string().regex(/^[a-z][a-z0-9_-]{1,30}$/),
     allowedOrigins: z.array(publicOrigin).min(1).max(10),
   })
   .strict();

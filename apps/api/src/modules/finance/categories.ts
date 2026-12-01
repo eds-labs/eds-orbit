@@ -1,3 +1,4 @@
+import {partnerReferenceCount} from "../crm/contract.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
@@ -183,9 +184,7 @@ export async function deleteCategory(tx: DbTx, scope: Scope, id: string) {
     await tx.financeInvoiceLine.count({ where: { ...where, categoryId: id } }),
     await tx.financeRecurring.count({ where: { ...where, categoryId: id } }),
     await tx.financeCategory.count({ where: { ...where, parentId: id } }),
-    await tx.financeCounterparty.count({
-      where: { ...where, defaultCategoryId: id },
-    }),
+    await partnerReferenceCount(tx,scope,{defaultCategoryId:id}),
   ]);
   await tx.financeCategory.deleteMany({ where: { id, ...where } });
   await audit(tx, scope, "finance.category.deleted", id, { categoryId: id });

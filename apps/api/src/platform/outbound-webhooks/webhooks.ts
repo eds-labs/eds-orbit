@@ -8,6 +8,7 @@ import { audit, credentialKey, decrypt, DomainError, encrypt } from "../shared.t
 import { enqueue } from "../jobs/enqueue.ts";
 import type { JobDef, PeriodicTask } from "../jobs/types.ts";
 import { moduleAvailable, registeredWebhookEvents } from "../modules/contributions.ts";
+import { assertModuleEnabled } from "../modules/enforcement.ts";
 import { liveSending } from "../email/connection.ts";
 
 // Outbound webhooks (ADR 0029, CH1.3). A module emits an event inside its own
@@ -62,7 +63,7 @@ const httpsUrl = z
 
 const createInput = z
   .object({
-    ownerModule: z.string().regex(/^[a-z][a-z0-9_]{1,30}$/),
+    ownerModule: z.string().regex(/^[a-z][a-z0-9_-]{1,30}$/),
     name: z.string().trim().min(1).max(80),
     url: httpsUrl,
     eventTypes: z.array(z.string()).min(1).max(50),
@@ -151,6 +152,7 @@ export async function createWebhookEndpoint(tx: DbTx, scope: Scope, raw: unknown
   requireOwner(scope);
   const input = createInput.parse(raw);
   const eventTypes = checkEventTypes(input.ownerModule, input.eventTypes);
+  await assertModuleEnabled(tx, scope, input.ownerModule);
   const secret = newSecret();
   const row = await tx.webhookEndpoint.create({
     data: {
@@ -190,6 +192,8 @@ export async function updateWebhookEndpoint(tx: DbTx, scope: Scope, id: string, 
   requireOwner(scope);
   const input = updateInput.parse(raw);
   const row = await lockEndpoint(tx, scope, id);
+  const safetyDisable = input.status === "disabled" && input.url === undefined && input.eventTypes === undefined && input.name === undefined;
+  if (!safetyDisable) await assertModuleEnabled(tx, scope, row.ownerModule);
   if (row.version !== input.version) throw new DomainError("WEBHOOK_ENDPOINT_STALE", 409);
   const eventTypes = input.eventTypes ? checkEventTypes(row.ownerModule, input.eventTypes) : undefined;
   const now = new Date();
@@ -266,6 +270,7 @@ export async function emitWebhookEvent(
   if (!def) throw new Error(`unregistered webhook event ${type}`);
   if (!webhooksEnabled()) return null;
   if (options.endpointIds && !options.endpointIds.length) return null;
+  await assertModuleEnabled(tx, scope, def.owner);
   const endpoints = await tx.webhookEndpoint.findMany({
     where: {
       workspaceId: scope.workspaceId,
@@ -287,6 +292,7 @@ export async function pingWebhookEndpoint(tx: DbTx, scope: Scope, id: string) {
   requireOwner(scope);
   const endpoint = await lockEndpoint(tx, scope, id);
   if (endpoint.status !== "active") throw new DomainError("WEBHOOK_ENDPOINT_DISABLED", 409);
+  await assertModuleEnabled(tx, scope, endpoint.ownerModule);
   const deliveryId = await addDelivery(tx, scope, endpoint, newEventId(), PING_EVENT, { endpointId: endpoint.id });
   return { deliveryId };
 }
@@ -314,6 +320,7 @@ export async function replayWebhookDelivery(tx: DbTx, scope: Scope, deliveryId: 
   if (delivery.status === "pending") throw new DomainError("WEBHOOK_DELIVERY_PENDING", 409);
   const endpoint = await lockEndpoint(tx, scope, delivery.endpointId);
   if (endpoint.status !== "active") throw new DomainError("WEBHOOK_ENDPOINT_DISABLED", 409);
+  await assertModuleEnabled(tx, scope, endpoint.ownerModule);
   const updated = await tx.webhookDelivery.update({
     where: { id: deliveryId },
     data: { status: "pending", attempts: 0, nextAttemptAt: null, lastErrorCode: null },
@@ -340,6 +347,15 @@ export async function deliverWebhook(scope: Scope, deliveryId: string) {
     const endpoint = await tx.webhookEndpoint.findUniqueOrThrow({ where: { id: delivery.endpointId } });
     if (endpoint.status !== "active") {
       await tx.webhookDelivery.update({ where: { id: deliveryId }, data: { status: "failed", lastErrorCode: "ENDPOINT_DISABLED" } });
+      return null;
+    }
+    // This is a platform queue carrying module-owned effects. Recheck the
+    // actual endpoint owner immediately before any new transmission/retry.
+    try { await assertModuleEnabled(tx, scope, endpoint.ownerModule); }
+    catch (error) {
+      if (!(error instanceof DomainError) || ![403, 404, 409].includes(error.status)) throw error;
+      await tx.webhookDelivery.update({ where: { id: deliveryId }, data: { status: "failed", lastErrorCode: error.code, nextAttemptAt: null } });
+      await audit(tx, scope, "webhook_delivery.module_blocked", deliveryId, { ownerModule: endpoint.ownerModule, reason: error.code });
       return null;
     }
     if (!webhooksEnabled() || !liveSending()) {

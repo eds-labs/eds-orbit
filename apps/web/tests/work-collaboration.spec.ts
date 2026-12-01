@@ -72,6 +72,7 @@ test("confirms a meeting, finds the task and approves time from two browser tabs
     searchPanel.getByRole("link", { name: decision, exact: true }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
+  await page.goto("/p/" + projectId + "/work/integrations");
   await page.getByLabel("Project search", { exact: true }).fill(decision);
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await page.getByRole("link", { name: decision, exact: true }).click();
@@ -124,13 +125,13 @@ test("clears an open room after leaving and resumes three messages in order", as
     headers: { origin },
     data: { enabled: true },
   });
-  const created = await page.request.post(root + "/work/rooms", {
+  const created = await page.request.post(root + "/collaboration/rooms", {
     headers: { origin },
     data: { kind: "channel", title: "Browser room", memberIds: [] },
   });
   expect(created.ok()).toBe(true);
   const { id } = await created.json(),
-    api = root + "/work/rooms/" + id;
+    api = root + "/collaboration/rooms/" + id;
   const other = await context.newPage();
   const post = (body: string) =>
     other.request.post(api + "/messages", {

@@ -6,11 +6,8 @@ import {
   scoped,
 } from "../../../packages/db/src/index.ts";
 import type { Scope } from "../../../packages/schemas/src/index.ts";
-import {
-  moduleRegistry,
-  registerModules,
-  registerTestModules,
-} from "../src/modules/registry.ts";
+import { moduleRegistry, registerModules } from "../src/modules/registry.ts";
+import { registerTestModules } from "./support/test-modules.ts";
 import { setModuleEnabled } from "../src/platform/modules/activation.ts";
 import { registeredTools } from "../src/platform/modules/contributions.ts";
 import { ORBIT_WORKSPACE_CLAIM } from "../src/platform/mcp-auth/plugins.ts";

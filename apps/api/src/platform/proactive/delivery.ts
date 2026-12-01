@@ -1,4 +1,8 @@
 import {
+  notificationModuleAvailable,
+  notificationRecipientAvailable,
+} from "../notifications/availability.ts";
+import {
   authDb,
   scoped,
   type DbTx,
@@ -114,120 +118,185 @@ const SEVERITIES = new Set(["info", "attention", "urgent"]);
 /** Runs one delivery job; never throws for a delivery problem (it is recorded). */
 export async function deliverNotification(base: Scope, jobId: string) {
   const now = new Date();
-  const prepared = await scoped(base.workspaceId, base.projectId, async (tx) => {
-    const job = await entity(tx, base, "jobs", jobId);
-    const d = data(job);
-    if (d.outcome) return null;
-    const userId = String(d.userId ?? "");
-    const finish = async (reason: string) => {
-      await update(tx, base, job, {
-        ...d,
-        outcome: { email: "off", telegram: "none", reason, routedAt: now.toISOString() },
+  const prepared = await scoped(
+    base.workspaceId,
+    base.projectId,
+    async (tx) => {
+      const job = await entity(tx, base, "jobs", jobId);
+      const d = data(job);
+      if (d.outcome) return null;
+      const userId = String(d.userId ?? "");
+      const finish = async (reason: string) => {
+        await update(tx, base, job, {
+          ...d,
+          outcome: {
+            email: "off",
+            telegram: "none",
+            reason,
+            routedAt: now.toISOString(),
+          },
+        });
+        return null;
+      };
+      if (!proactiveEnabled()) return finish("DISABLED");
+      // Notices are private to their member (row-level security).
+      await tx.$executeRaw`SELECT set_config('app.user_id',${userId},true)`;
+      const row = await tx.notification.findFirst({
+        where: { id: String(d.resourceId), projectId: base.projectId, userId },
       });
-      return null;
-    };
-    if (!proactiveEnabled()) return finish("DISABLED");
-    // Notices are private to their member (row-level security).
-    await tx.$executeRaw`SELECT set_config('app.user_id',${userId},true)`;
-    const row = await tx.notification.findFirst({
-      where: { id: String(d.resourceId), projectId: base.projectId, userId },
-    });
-    if (!row) return finish("GONE");
-    const kind = registeredUserNotification(row.kind);
-    // The recipient is checked again now: membership and module access.
-    const membership = await projectMembership(base.projectId, userId);
-    if (!kind || !membership?.role) return finish("NO_ACCESS");
-    const member: Scope = {
-      workspaceId: base.workspaceId,
-      projectId: base.projectId,
-      userId,
-      role: membership.role,
-      ...(membership.moduleRoles ? { moduleRoles: membership.moduleRoles } : {}),
-    };
-    if (effectiveRole(member, kind.owner) === "none") return finish("NO_ACCESS");
-    const preference = await tx.notificationPreference.findUnique({
-      where: { projectId_userId_kind: { projectId: base.projectId, userId, kind: row.kind } },
-    });
-    // The per-project switch wins over every user-level setting.
-    if (preference && !preference.inApp) return finish("KIND_OFF");
-    const project = await tx.project.findFirst({
-      where: { id: base.projectId },
-      select: { name: true },
-    });
-    return {
-      userId,
-      row,
-      kindLabel: kind.label,
-      owner: kind.owner,
-      email: (preference?.email ?? kind.emailDefault) && d.email === "yes",
-      digestOnly: d.delivery === "digest",
-      projectName: project?.name ?? "",
-    };
-  });
+      if (!row) return finish("GONE");
+      const kind = registeredUserNotification(row.kind);
+      // The recipient is checked again now: membership and module access.
+      const membership = await projectMembership(base.projectId, userId);
+      if (!kind || !membership?.role) return finish("NO_ACCESS");
+      const member: Scope = {
+        workspaceId: base.workspaceId,
+        projectId: base.projectId,
+        userId,
+        role: membership.role,
+        ...(membership.moduleRoles
+          ? { moduleRoles: membership.moduleRoles }
+          : {}),
+      };
+      if (effectiveRole(member, kind.owner) === "none")
+        return finish("NO_ACCESS");
+      if (!(await notificationModuleAvailable(tx, member, kind.owner)))
+        return finish("MODULE_DISABLED");
+      const preference = await tx.notificationPreference.findUnique({
+        where: {
+          projectId_userId_kind: {
+            projectId: base.projectId,
+            userId,
+            kind: row.kind,
+          },
+        },
+      });
+      // The per-project switch wins over every user-level setting.
+      if (preference && !preference.inApp) return finish("KIND_OFF");
+      const project = await tx.project.findFirst({
+        where: { id: base.projectId },
+        select: { name: true },
+      });
+      return {
+        userId,
+        row,
+        kindLabel: kind.label,
+        owner: kind.owner,
+        email: (preference?.email ?? kind.emailDefault) && d.email === "yes",
+        digestOnly: d.delivery === "digest",
+        projectName: project?.name ?? "",
+      };
+    },
+  );
   if (!prepared) return;
   const { userId, row } = prepared;
-  const severity = (SEVERITIES.has(row.severity) ? row.severity : "info") as SignalSeverity;
-  const { personal, preferences } = await userPreferences(base.workspaceId, userId);
-  let email: DeliveryMode = prepared.email && emailEnabled()
-    ? channelRoute(preferences, "email", severity, row.createdAt, prepared.digestOnly)
-    : "off";
+  const severity = (
+    SEVERITIES.has(row.severity) ? row.severity : "info"
+  ) as SignalSeverity;
+  const { personal, preferences } = await userPreferences(
+    base.workspaceId,
+    userId,
+  );
+  let email: DeliveryMode =
+    prepared.email && emailEnabled()
+      ? channelRoute(
+          preferences,
+          "email",
+          severity,
+          row.createdAt,
+          prepared.digestOnly,
+        )
+      : "off";
   // A digest needs the personal space that schedules it.
   if (email === "digest" && !personal) email = "off";
   const bot = await personalTelegram(personal);
   const telegram: DeliveryMode | "none" = bot
-    ? channelRoute(preferences, "telegram", severity, row.createdAt, prepared.digestOnly)
+    ? channelRoute(
+        preferences,
+        "telegram",
+        severity,
+        row.createdAt,
+        prepared.digestOnly,
+      )
     : "none";
   const user = await authDb.user.findUnique({
     where: { id: userId },
     select: { email: true, locale: true },
   });
   const locale: Locale = user?.locale === "de" ? "de" : "en";
-  const recorded = await scoped(base.workspaceId, base.projectId, async (tx: DbTx) => {
-    const job = await entity(tx, base, "jobs", jobId);
-    const d = data(job);
-    if (d.outcome) return false;
-    if (email === "immediate" && user) {
-      const origin = loadConfig().APP_ORIGIN.replace(/\/+$/, "");
-      // The same message the writer sent before ADR 0023.
-      await queueEmail(tx, base, {
-        to: [user.email],
-        subject: row.title.replace(/\s+/g, " "),
-        text: [
-          row.body || row.title,
-          row.link ? `${origin}${row.link}` : "",
-          "--",
-          `Orbit notification (${prepared.kindLabel.en}). Change what you receive in Orbit under Notifications.`,
-        ]
-          .filter(Boolean)
-          .join("\n\n"),
-        moduleId: prepared.owner === "platform" ? "platform" : prepared.owner,
-        automatic: true,
+  const recorded = await scoped(
+    base.workspaceId,
+    base.projectId,
+    async (tx: DbTx) => {
+      const job = await entity(tx, base, "jobs", jobId);
+      const d = data(job);
+      if (d.outcome) return false;
+      if (
+        !(await notificationRecipientAvailable(
+          tx,
+          { ...base, userId },
+          prepared.owner,
+        ))
+      ) {
+        await update(tx, base, job, {
+          ...d,
+          outcome: {
+            email: "off",
+            telegram: "none",
+            reason: "NO_ACCESS",
+            routedAt: now.toISOString(),
+          },
+        });
+        return false;
+      }
+      if (email === "immediate" && user) {
+        const origin = loadConfig().APP_ORIGIN.replace(/\/+$/, "");
+        // The same message the writer sent before ADR 0023.
+        await queueEmail(tx, base, {
+          to: [user.email],
+          subject: row.title.replace(/\s+/g, " "),
+          text: [
+            row.body || row.title,
+            row.link ? `${origin}${row.link}` : "",
+            "--",
+            `Orbit notification (${prepared.kindLabel.en}). Change what you receive in Orbit under Notifications.`,
+          ]
+            .filter(Boolean)
+            .join("\n\n"),
+          moduleId: prepared.owner === "platform" ? "platform" : prepared.owner,
+          automatic: true,
+        });
+      }
+      await update(tx, base, job, {
+        ...d,
+        outcome: {
+          email: email === "immediate" ? (user ? "queued" : "off") : email,
+          telegram: telegram === "immediate" ? "sending" : telegram,
+          routedAt: now.toISOString(),
+        },
       });
-    }
-    await update(tx, base, job, {
-      ...d,
-      outcome: {
-        email: email === "immediate" ? (user ? "queued" : "off") : email,
-        telegram: telegram === "immediate" ? "sending" : telegram,
-        routedAt: now.toISOString(),
-      },
-    });
-    return true;
-  });
+      return true;
+    },
+  );
   if (!recorded || telegram !== "immediate" || !bot) return;
   let result = "sent";
+  const allowed = await scoped(base.workspaceId, base.projectId, (tx) =>
+    notificationRecipientAvailable(tx, { ...base, userId }, prepared.owner),
+  );
   try {
-    await bot.client.sendMessage(
-      bot.chatId,
-      telegramNoticeText({
-        kind: row.kind,
-        title: row.title,
-        link: row.link,
-        projectName: prepared.projectName,
-        occurrences: row.occurrences,
-        locale,
-      }),
-    );
+    if (!allowed) result = "skipped:NO_ACCESS";
+    else
+      await bot.client.sendMessage(
+        bot.chatId,
+        telegramNoticeText({
+          kind: row.kind,
+          title: row.title,
+          link: row.link,
+          projectName: prepared.projectName,
+          occurrences: row.occurrences,
+          locale,
+        }),
+      );
   } catch (error) {
     // Never retried: an unclear answer may mean the message is out already.
     result = `failed:${error instanceof ConnectorError ? error.code : "UNEXPECTED"}`;
@@ -235,7 +304,10 @@ export async function deliverNotification(base: Scope, jobId: string) {
   await scoped(base.workspaceId, base.projectId, async (tx) => {
     const job = await entity(tx, base, "jobs", jobId);
     const d = data(job);
-    await update(tx, base, job, { ...d, outcome: { ...d.outcome, telegram: result } });
+    await update(tx, base, job, {
+      ...d,
+      outcome: { ...d.outcome, telegram: result },
+    });
   });
 }
 

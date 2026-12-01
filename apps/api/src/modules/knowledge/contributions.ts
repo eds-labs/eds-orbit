@@ -1,3 +1,6 @@
+import { buildIndexBatch } from "../../platform/knowledge/reindex.ts";
+import { runIndexEvaluation } from "../../platform/knowledge/index-evaluation.ts";
+import { EVALUATION_SET_QUEUE, generateEvaluationSet } from "../../platform/knowledge/evaluation-set.ts";
 import { knowledgeTeamSource } from "./team-source.ts";
 import {
   knowledgeTelegramNotifications,
@@ -30,6 +33,25 @@ export const knowledgeContributions: ModuleContributions = {
   notifications: knowledgeTelegramNotifications,
   userNotifications: knowledgeUserNotifications,
   jobs: [
+    // Management-only paid work; shared ingestion/retrieval stays in Platform.
+    {
+      queueClass: "reindex",
+      handler: ({ scope, job, jobId }) =>
+        buildIndexBatch(scope, job.resourceId, jobId).then(() => undefined),
+    },
+    {
+      queueClass: "index_evaluation",
+      handler: ({ scope, job, jobId }) =>
+        runIndexEvaluation(scope, job.resourceId, jobId).then(() => undefined),
+    },
+    {
+      // One batch of generated test questions per job (one model call).
+      queueClass: EVALUATION_SET_QUEUE,
+      leaseMs: 180000,
+      handler: ({ scope, job, jobId }) =>
+        generateEvaluationSet(scope, job.resourceId, jobId),
+    },
+
     {
       queueClass: "knowledge_github_refresh",
       concurrency: 1,

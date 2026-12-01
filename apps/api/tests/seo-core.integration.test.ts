@@ -213,9 +213,12 @@ describe.skipIf(!enabled)("SEO Core routes and persistence", () => {
         ? { seoWebsitesMax: 1 }
         : { modulesAllowed: new Set(["knowledge"]) }),
     }));
-    expect((await request(primary, "GET", "/seo")).json().error.code).toBe(
-      "SEO_ENTITLEMENT_REQUIRED",
-    );
+    const unavailable = await request(primary, "GET", "/seo");
+    expect(unavailable.statusCode).toBe(403);
+    expect(unavailable.json().error.code).toBe("SEO_ENTITLEMENT_REQUIRED");
+    const deniedCreate = await createSite(primary, { name: "No license", url: "https://denied.example.invalid" });
+    expect(deniedCreate.statusCode).toBe(403);
+    expect(deniedCreate.json().error.code).toBe("SEO_ENTITLEMENT_REQUIRED");
     const results = await Promise.all([
       createSite(foreign),
       createSite(foreign, {

@@ -1,3 +1,4 @@
+import {partnerReference} from "../crm/contract.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
@@ -136,10 +137,7 @@ export async function createInvoice(
   const dueDate = input.dueDate ? calendarDate(input.dueDate) : null;
   if (dueDate && dueDate < issueDate)
     throw new DomainError("FINANCE_DATE_INVALID", 422);
-  const counterparty = await tx.financeCounterparty.findFirst({
-    where: { projectId: scope.projectId, id: input.counterpartyId },
-    select: { id: true },
-  });
+  const counterparty = await partnerReference(tx,scope,{ids:[input.counterpartyId]});
   if (!counterparty) throw new DomainError("FINANCE_COUNTERPARTY_INVALID", 422);
   const credited = await creditTarget(tx, scope, input);
   const paidDate = input.paid?.date ?? input.issueDate;

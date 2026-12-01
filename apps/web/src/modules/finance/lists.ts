@@ -39,7 +39,7 @@ export function useMasterData(projectId: string) {
     path(`/cost-centers${archived}`),
   );
   const counterparties = useResource<Items<Counterparty>>(
-    path("/counterparties"),
+    path("/partner-references"),
   );
   const settings = useResource<SettingsResponse>(path("/settings"));
   const last = {

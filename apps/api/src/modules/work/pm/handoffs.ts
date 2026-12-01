@@ -39,7 +39,7 @@ const BEFORE_REVIEW: readonly string[] = ["backlog", "todo", "in_progress", "blo
 
 export const handoffInput = z
   .object({
-    target: z.string().regex(/^[a-z][a-z0-9_]{1,30}\.[a-z][a-z0-9_]{1,40}$/),
+    target: z.string().regex(/^[a-z][a-z0-9_-]{1,30}\.[a-z][a-z0-9_]{1,40}$/),
     input: z.unknown(),
   })
   .strict();

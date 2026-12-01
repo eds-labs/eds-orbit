@@ -1,11 +1,23 @@
 import { DomainError } from "../shared.ts";
+import { authDb, type DbTx } from "../../../../../packages/db/src/index.ts";
+import { loadConfig } from "../../../../../packages/config/src/index.ts";
+import { grantState, verifyLicenseEvidence, type GrantState } from "./evidence.ts";
+
+/** Frozen compatibility grant: adding a future module never silently licenses it. */
+export const INTERNAL_MODULE_GRANTS = [
+  "knowledge", "marketing", "support", "finance", "work", "issues", "social",
+  "webmail", "ads", "cms", "seo", "crm", "sales", "inventory", "logistics",
+  "contracts", "customer-portal", "hr", "assets", "quality", "collaboration",
+] as const;
+export type EntitlementMode = "internal" | "licensed";
+export const entitlementMode = (): EntitlementMode => loadConfig().ORBIT_ENTITLEMENT_MODE;
+
 
 /**
- * What an organization may use (ADR 0021, agent platform plan §2.9). Phase 1
- * has no table and no plan catalogue (D-12): every workspace gets the code
- * default, which allows everything. The port exists so enforcement points
- * call one function now and a later billing or licence source replaces only
- * the resolver.
+ * The existing organization entitlement port (ADR 0021), extended by modular
+ * architecture V2. Internal compatibility and verified licensed evidence use
+ * the same resolver and enforcement points. A provider failure never selects
+ * internal mode.
  */
 export type AgentTriggerKind = "manual" | "schedule" | "event";
 
@@ -24,11 +36,21 @@ export type Entitlements = {
   integrationsAdvanced: boolean;
   /** Active SEO websites allowed per project; null is unlimited. */
   seoWebsitesMax: number | null;
+  features?: Readonly<Record<string, boolean>>;
+  limits?: Readonly<Record<string, number | null>>;
+  license?: {
+    mode: EntitlementMode;
+    state: "internal" | "verified" | "unavailable";
+    revision: number | null;
+    source: "saas" | "self_hosted" | "internal" | null;
+    offlineUntil: string | null;
+    modules: Readonly<Record<string, GrantState>>;
+  };
 };
 
 /** The entitlements that are a yes or no. */
 export type BooleanEntitlement = {
-  [K in keyof Entitlements]: Entitlements[K] extends boolean ? K : never;
+  [K in keyof Entitlements]-?: Entitlements[K] extends boolean ? K : never;
 }[keyof Entitlements];
 
 export const AGENT_TRIGGER_KINDS: readonly AgentTriggerKind[] = [
@@ -37,33 +59,75 @@ export const AGENT_TRIGGER_KINDS: readonly AgentTriggerKind[] = [
   "event",
 ];
 
-/** The code default: unlimited and everything allowed. */
+/** The explicit noncommercial compatibility mode, limited to the frozen module inventory. */
 export function defaultEntitlements(): Entitlements {
   return {
     agentsMax: null,
+    limits: { membersMax: null },
     agentsAutomation: true,
     agentTriggerKinds: new Set(AGENT_TRIGGER_KINDS),
-    modulesAllowed: null,
+    modulesAllowed: new Set(INTERNAL_MODULE_GRANTS),
     modelsAllowed: null,
     assistantPersonal: true,
     assistantVoice: true,
     integrationsAdvanced: true,
     seoWebsitesMax: null,
+    license: { mode: "internal", state: "internal", revision: null, source: "internal", offlineUntil: null, modules: Object.fromEntries(INTERNAL_MODULE_GRANTS.map((id) => [id, "active" as const])) },
   };
 }
 
 export type EntitlementsResolver = (
   workspaceId: string,
+  authorityTx?: DbTx,
 ) => Promise<Entitlements> | Entitlements;
 
-const codeDefault: EntitlementsResolver = () => defaultEntitlements();
+function deniedEntitlements(): Entitlements {
+  return {
+    agentsMax: 0, agentsAutomation: false, agentTriggerKinds: new Set(),
+    modulesAllowed: new Set(), modelsAllowed: new Set(), assistantPersonal: false,
+    assistantVoice: false, integrationsAdvanced: false, seoWebsitesMax: 0,
+    features: {}, limits: {},
+    license: { mode: "licensed", state: "unavailable", revision: null, source: null, offlineUntil: null, modules: {} },
+  };
+}
+
+const codeDefault: EntitlementsResolver = async (workspaceId, authorityTx) => {
+  const config = loadConfig();
+  if (config.ORBIT_ENTITLEMENT_MODE === "internal") return defaultEntitlements();
+  // Read through the existing organization authority connection. No remote call
+  // is made in a business transaction, and no unsigned fallback is possible.
+  const row = await (authorityTx ?? authDb).organizationEntitlement.findUnique({ where: { workspaceId } });
+  if (!row) return deniedEntitlements();
+  let keys: Record<string, string>;
+  try { keys = JSON.parse(config.ORBIT_LICENSE_PUBLIC_KEYS ?? "{}"); }
+  catch { return deniedEntitlements(); }
+  const now = new Date();
+  const claims = verifyLicenseEvidence(row.evidence, { workspaceId, installationId: config.ORBIT_INSTALLATION_ID, revision: row.revision, revokedAt: row.revokedAt }, keys, now);
+  if (!claims) return deniedEntitlements();
+  const modules = Object.fromEntries(claims.grants.map((g) => [g.module, grantState(g, now)]));
+  const limits = claims.limits;
+  return {
+    agentsMax: limits.agentsMax ?? (Object.hasOwn(limits, "agentsMax") ? null : 0),
+    agentsAutomation: claims.features.agentsAutomation === true,
+    agentTriggerKinds: new Set(claims.triggers),
+    modulesAllowed: new Set(Object.entries(modules).filter(([, state]) => state === "active" || state === "grace").map(([id]) => id)),
+    modelsAllowed: claims.models === null ? null : new Set(claims.models),
+    assistantPersonal: claims.features.assistantPersonal === true,
+    assistantVoice: claims.features.assistantVoice === true,
+    integrationsAdvanced: claims.features.integrationsAdvanced === true,
+    seoWebsitesMax: limits.seoWebsitesMax ?? (Object.hasOwn(limits, "seoWebsitesMax") ? null : 0),
+    features: claims.features, limits,
+    license: { mode: "licensed", state: "verified", revision: claims.revision, source: claims.source, offlineUntil: claims.offlineUntil, modules },
+  };
+};
 let resolver: EntitlementsResolver = codeDefault;
 
-/** The organization's entitlements (Phase 1: always the code default). */
+/** Resolve current organization evidence for every enforcement decision. */
 export async function entitlementsFor(
   workspaceId: string,
+  authorityTx?: DbTx,
 ): Promise<Entitlements> {
-  return await resolver(workspaceId);
+  return await resolver(workspaceId, authorityTx);
 }
 
 /**
@@ -82,7 +146,8 @@ export type EntitlementRequirement =
   | BooleanEntitlement
   | { triggerKind: AgentTriggerKind }
   | { module: string }
-  | { model: string };
+  | { model: string }
+  | { feature: string };
 
 /** Whether `entitlements` allow `requirement`. */
 export function entitled(
@@ -92,6 +157,7 @@ export function entitled(
   if (typeof requirement === "string") return entitlements[requirement];
   if ("triggerKind" in requirement)
     return entitlements.agentTriggerKinds.has(requirement.triggerKind);
+  if ("feature" in requirement) return entitlements.features?.[requirement.feature] === true;
   if ("module" in requirement)
     return (
       entitlements.modulesAllowed === null ||
@@ -117,4 +183,11 @@ export async function requireEntitlement(
     if (!entitled(entitlements, requirement))
       throw new DomainError("AGENT_ENTITLEMENT", 403);
   return entitlements;
+}
+
+/** Product entitlement is independent of member roles and project activation. */
+export async function requireModuleEntitlement(workspaceId: string, moduleId: string) {
+  const value = await entitlementsFor(workspaceId);
+  if (!entitled(value, { module: moduleId })) throw new DomainError("MODULE_ENTITLEMENT_REQUIRED", 403);
+  return value;
 }

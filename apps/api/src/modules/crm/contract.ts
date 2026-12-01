@@ -1,0 +1,193 @@
+import { actorScope } from "../../platform/tenancy/member-scope.ts";
+import { requireModule } from "./gate.ts";
+import { moduleScope } from "../../platform/tenancy/module-roles.ts";
+import { authorize } from "../../platform/tenancy/permissions.ts";
+import { READ, WRITE } from "./permissions.ts";
+import type { DbTx } from "../../../../../packages/db/src/index.ts";
+import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import { DomainError } from "../../shared.ts";
+export * from "./client-records.ts";
+export * from "./counterparties.ts";
+export { releasedDocumentReference } from "./document-revision.ts";
+/** Narrow shared master-data reference capability. Caller must authorize its owning business operation. */
+export async function companyReference(tx: DbTx, s: Scope, id: string) {
+  const row = await tx.crmCompany.findFirst({
+    where: { id, projectId: s.projectId },
+  });
+  if (!row) throw new DomainError("NOT_FOUND", 404);
+  return row;
+}
+export async function contactReference(tx: DbTx, s: Scope, id: string) {
+  const row = await tx.crmContact.findFirst({
+    where: { id, projectId: s.projectId },
+  });
+  if (!row) throw new DomainError("NOT_FOUND", 404);
+  return row;
+}
+export async function portalContacts(tx: DbTx, s: Scope) {
+  return tx.crmContact.findMany({
+    where: { projectId: s.projectId },
+    take: 500,
+  });
+}
+
+export async function bindContractDocument(
+  tx: DbTx,
+  s: Scope,
+  input: {
+    documentId: string;
+    documentNumber: number;
+    companyId: string;
+    readerIds: string[];
+  },
+) {
+  await requireModule(tx, s);
+  const actor = await actorScope(s.workspaceId, s.projectId, s.userId);
+  if (!actor) throw new DomainError("NOT_FOUND", 404);
+  authorize(moduleScope(actor, "crm"), WRITE);
+  const document = await tx.clientDocument.findFirst({
+    where: {
+      projectId: s.projectId,
+      id: input.documentId,
+      companyId: input.companyId,
+      createdBy: s.userId,
+    },
+  });
+  const version =
+    document &&
+    (await tx.clientDocumentVersion.findFirst({
+      where: {
+        projectId: s.projectId,
+        documentId: document.id,
+        number: input.documentNumber,
+        released: true,
+      },
+    }));
+  if (!document || !version)
+    throw new DomainError("RELEASED_DOCUMENT_REQUIRED", 409);
+  if (
+    document.readerIds.length &&
+    [...document.readerIds].sort().join("\0") !==
+      [...new Set(input.readerIds)].sort().join("\0")
+  )
+    throw new DomainError("DOCUMENT_AUDIENCE_CONFLICT", 409);
+  await tx.clientDocument.update({
+    where: { id: document.id },
+    data: { readerIds: input.readerIds },
+  });
+  return { document, version };
+}
+/** Minimal partner directory for already-authorized business-module forms. */
+export async function companyDirectory(tx: DbTx, s: Scope) {
+  return tx.crmCompany.findMany({
+    where: { projectId: s.projectId },
+    select: { id: true, name: true },
+    orderBy: { name: "asc" },
+  });
+}
+/** Attachment choices are editable CRM source operations, not read-only references. */
+export async function documentBindingReferences(tx: DbTx, s: Scope) {
+  await requireModule(tx, s);
+  const actor = await actorScope(s.workspaceId, s.projectId, s.userId);
+  if (!actor) throw new DomainError("NOT_FOUND", 404);
+  authorize(moduleScope(actor, "crm"), WRITE);
+  return documentReferences(tx, s);
+}
+/** Reference metadata only; bytes and unreleased drafts stay behind CRM access. */
+export async function documentReferences(tx: DbTx, s: Scope) {
+  const actor = await actorScope(s.workspaceId, s.projectId, s.userId);
+  if (!actor) throw new DomainError("NOT_FOUND", 404);
+  authorize(moduleScope(actor, "crm"), READ);
+  const docs = await tx.clientDocument.findMany({
+    where: {
+      projectId: s.projectId,
+      createdBy: s.userId,
+      OR: [{ readerIds: { isEmpty: true } }, { readerIds: { has: s.userId } }],
+    },
+    select: { id: true, title: true },
+  });
+  const versions = await tx.clientDocumentVersion.findMany({
+    where: {
+      projectId: s.projectId,
+      documentId: { in: docs.map((d) => d.id) },
+      released: true,
+    },
+    select: { documentId: true, number: true, released: true },
+  });
+  return docs.map((d) => ({
+    ...d,
+    versions: versions.filter((v) => v.documentId === d.id),
+  }));
+}
+
+export type PartnerReferenceFilter = {
+  ids?: readonly string[];
+  normalizedName?: string;
+  emailDomain?: string;
+  taxIdPresent?: boolean;
+  defaultCategoryId?: string;
+  allocationCostCenterId?: string;
+};
+function partnerFilter(s: Scope, f: PartnerReferenceFilter) {
+  return {
+    projectId: s.projectId,
+    ...(f.ids ? { id: { in: [...f.ids] } } : {}),
+    ...(f.normalizedName ? { normalizedName: f.normalizedName } : {}),
+    ...(f.emailDomain ? { emailDomains: { has: f.emailDomain } } : {}),
+    ...(f.taxIdPresent ? { taxId: { not: null } } : {}),
+    ...(f.defaultCategoryId ? { defaultCategoryId: f.defaultCategoryId } : {}),
+    ...(f.allocationCostCenterId
+      ? {
+          defaultAllocation: {
+            array_contains: [{ costCenterId: f.allocationCostCenterId }],
+          },
+        }
+      : {}),
+  };
+}
+/** Shared partner identity/accounting-reference projection. No mutable delegate crosses the boundary. */
+export async function partnerReferences(
+  tx: DbTx,
+  s: Scope,
+  filter: PartnerReferenceFilter = {},
+) {
+  return tx.financeCounterparty.findMany({
+    where: partnerFilter(s, filter),
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true,
+      name: true,
+      normalizedName: true,
+      taxId: true,
+      emailDomains: true,
+      defaultCategoryId: true,
+      defaultAllocation: true,
+    },
+  });
+}
+export async function partnerReference(
+  tx: DbTx,
+  s: Scope,
+  filter: PartnerReferenceFilter,
+) {
+  return tx.financeCounterparty.findFirst({
+    where: partnerFilter(s, filter),
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true,
+      name: true,
+      normalizedName: true,
+      taxId: true,
+      emailDomains: true,
+      defaultCategoryId: true,
+      defaultAllocation: true,
+    },
+  });
+}
+export async function partnerReferenceCount(
+  tx: DbTx,
+  s: Scope,
+  filter: PartnerReferenceFilter,
+) {
+  return tx.financeCounterparty.count({ where: partnerFilter(s, filter) });
+}

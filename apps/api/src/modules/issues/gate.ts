@@ -1,3 +1,4 @@
+import { moduleActive } from "../../platform/modules/enforcement.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { loadConfig } from "../../../../../packages/config/src/index.ts";
@@ -12,17 +13,7 @@ export const issuesSwitchedOn = () => loadConfig().ORBIT_ISSUES === "true";
 
 /** True when the module may run in the project. */
 export async function issuesActive(tx: DbTx, scope: Scope) {
-  if (!issuesSwitchedOn()) return false;
-  const row = await tx.projectModule.findUnique({
-    where: {
-      workspaceId_projectId_moduleId: {
-        workspaceId: scope.workspaceId,
-        projectId: scope.projectId,
-        moduleId: "issues",
-      },
-    },
-  });
-  return row?.enabled === true;
+  return moduleActive(tx, scope, "issues");
 }
 
 /** Throws 404 ISSUES_DISABLED unless the module may run in the project. */

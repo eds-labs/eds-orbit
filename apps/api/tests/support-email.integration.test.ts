@@ -1,3 +1,4 @@
+import { defaultEntitlements, setEntitlementsResolver } from "../src/platform/entitlements/entitlements.ts";
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -245,6 +246,7 @@ describe.skipIf(!enabled)("support e-mail channel", () => {
     await fetchInbound(scope);
   });
   afterEach(() => {
+    setEntitlementsResolver();
     Object.assign(process.env, ENV);
   });
   afterAll(async () => {
@@ -423,6 +425,20 @@ describe.skipIf(!enabled)("support e-mail channel", () => {
     expect(
       (await tickets()).find((t) => t.subject === "Invoice")?.inboxId,
     ).toBe(inboxId);
+  });
+
+  it("does not transmit a queued Support reply after its module license is withdrawn", async () => {
+    await receive(mime({ Subject: "Licensed Support reply" }));
+    const ticket = (await tickets()).find((t) => t.subject === "Licensed Support reply")!;
+    await flush();
+    await run((tx) => replyToTicket(tx, { ...scope, userId: "agent-1" }, ticket.id, { bodyText: "License-sensitive reply." }));
+    const queued = (await run((tx) => list(tx, scope, "email_messages"))).filter((m) => data(m).status === "queued" && data(m).text.includes("License-sensitive reply."));
+    expect(queued).toHaveLength(1);
+    const count = sent.length;
+    setEntitlementsResolver(() => ({ ...defaultEntitlements(), modulesAllowed: new Set(["knowledge"]) }));
+    await sendQueuedEmail(scope, queued[0]!.id);
+    expect(sent).toHaveLength(count);
+    expect(data(await run((tx) => entity(tx, scope, "email_messages", queued[0]!.id)))).toMatchObject({ status: "failed", attempts: 0, code: "MODULE_ENTITLEMENT_REQUIRED" });
   });
 
   it("sends an agent reply in the thread and maps sent, unknown and bounced", async () => {
