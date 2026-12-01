@@ -635,12 +635,9 @@ export function routesForFeatures(
         // Expert and former links keep a readable title even when their nav is hidden.
         title: variant.title ?? r.nav?.label,
         nav: undefined,
-        navKey:
-          variant.navKey ??
-          routes.find(
-            (parent) =>
-              parent.moduleId === variant.moduleId && parent.path === "",
-          )?.key,
+        navKey: variant.navKey ?? (variant.moduleId
+          ? routes.find((parent) => parent.moduleId === variant.moduleId && parent.path === "")?.key
+          : undefined),
       };
     }
     return variant;

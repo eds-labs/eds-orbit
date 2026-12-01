@@ -342,6 +342,12 @@ describe("business navigation projection", () => {
     ).toBe("Pläne");
   });
 
+  it("does not highlight Overview for an unavailable platform destination", () => {
+    const { nav, effective } = fixture([], { appDecisions: false });
+    const decisions = effective.routes.find((entry) => entry.key === "decisions")!;
+    expect(businessActiveKey(nav.groups, decisions)).toBeUndefined();
+  });
+
   it("preserves ranked mobile shortcuts and Knowledge's effective mobile variant", () => {
     expect(
       businessMobileEntries(fixture().nav).map((entry) => entry.key),
