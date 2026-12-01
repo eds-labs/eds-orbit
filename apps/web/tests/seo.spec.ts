@@ -441,7 +441,10 @@ test("SEO remains available with Marketing off and reports stay inside the mobil
   await expect(
     page.getByRole("heading", { level: 1, name: "Suchperformance" }),
   ).toBeVisible();
-  await expect(page.getByText("Marketing", { exact: true })).toHaveCount(0);
+  await expect(page.locator(".breadcrumb")).toContainText("Marketing");
+  const sidebar = page.locator("#workspace-navigation");
+  await expect(sidebar.locator(`a[href="${project}/seo"]`)).toHaveAttribute("aria-current", "page");
+  await expect(sidebar.locator(`a[href="${project}/marketing"]`)).toHaveCount(0);
   await expect(
     page.getByRole("link", { name: "Websites und Verbindungen verwalten" }),
   ).toHaveCount(0);

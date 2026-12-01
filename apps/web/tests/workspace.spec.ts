@@ -158,6 +158,21 @@ async function settingsSection(page: Page, name: string) {
 async function backToProject(page: Page) {
   await page.getByRole("link", { name: /Back to project/ }).click();
 }
+// Follow the same two-level navigation as a project member.
+async function openBusinessEntry(page: Page, area: string, entry: string) {
+  const sidebar = page.getByRole("navigation", { name: "Workspace", exact: true });
+  const button = sidebar.getByRole("button", { name: badged(area) });
+  await expect(button).toBeVisible();
+  if (await button.getAttribute("aria-expanded") !== "true") await button.click();
+  await sidebar.getByRole("link", { name: badged(entry) }).click();
+}
+
+async function openMarketingAssets(page: Page) {
+  await openBusinessEntry(page, "Marketing", "Marketing management");
+  const localNav = page.getByRole("navigation", { name: "Module navigation: Marketing", exact: true });
+  await localNav.getByRole("link", { name: badged("Assets") }).click();
+}
+
 // Health, Impact and Inspector have no sidebar entry: the overview links them,
 // and a knowledge sub-page leads back to the overview first.
 async function knowledgeDiagnostic(page: Page, name: string) {
@@ -397,10 +412,7 @@ test.describe("Authenticated Orbit workspace, real local API", () => {
         asset.data.type === "original_logo",
     ).id as string;
 
-    await page
-      .getByRole("navigation", { name: "Workspace" })
-      .getByRole("link", { name: "Assets" })
-      .click();
+    await openMarketingAssets(page);
     await page.getByRole("button", { name: "Upload asset" }).click();
     dialog = page.getByRole("dialog", { name: "Upload brand asset" });
     await dialog.getByLabel("Asset name").fill("Browser visual asset");
@@ -434,13 +446,7 @@ test.describe("Authenticated Orbit workspace, real local API", () => {
         asset.data.name === "Browser visual asset",
     ).id as string;
 
-    await page
-      .getByRole("navigation", { name: "Workspace" })
-      .getByRole("link", {
-        name: "Administration & settings",
-        exact: true,
-      })
-      .click();
+    await openBusinessEntry(page, "System", "Administration");
     await settingsSection(page, "Brand");
     await page
       .getByRole("button", { name: "Set up marketing profile" })
@@ -522,10 +528,7 @@ test.describe("Authenticated Orbit workspace, real local API", () => {
     );
     await page.reload();
     await backToProject(page);
-    await page
-      .getByRole("navigation", { name: "Workspace" })
-      .getByRole("link", { name: "Assets" })
-      .click();
+    await openMarketingAssets(page);
     await page.getByRole("button", { name: "Generate with OpenAI" }).click();
     dialog = page.getByRole("dialog", { name: "Generate reference artwork" });
     await expect(
