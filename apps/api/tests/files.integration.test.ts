@@ -12,8 +12,10 @@ import { buildServer } from "../src/server.ts";
 import {
   allowedFileTypes,
   fileCleanup,
+  purgeMarkedFiles,
   setObjectStoreForTests,
   storeFile,
+  storeFileWithReference,
 } from "../src/platform/files/files.ts";
 import { readFile, deleteFile } from "../src/platform/files/files.ts";
 import { s3Store, signS3Request } from "../src/platform/files/s3.ts";
@@ -411,6 +413,40 @@ describe.skipIf(!enabled)("platform files", () => {
     expect(audits).toBe(1);
     bucket.objects.delete(keyOf(two.id));
     expect((await call("owner", "GET", two.id)).statusCode).toBe(404);
+  });
+
+  it("hides rejected attachments and recovers failed S3 compensation", async () => {
+    let rejectedId = "";
+    bucket.failDeletes(true);
+    await expect(
+      storeFileWithReference(
+        owner(),
+        { moduleId: "knowledge", bytes: PNG, mime: "image/png" },
+        async (_tx, file) => {
+          rejectedId = file.id;
+          throw new Error("attachment rejected");
+        },
+      ),
+    ).rejects.toThrow("attachment rejected");
+    expect((await call("owner", "GET", rejectedId)).statusCode).toBe(404);
+    const key = `projects/${projectId}/knowledge/${rejectedId}`;
+    expect(bucket.objects.has(key)).toBe(true);
+    bucket.failDeletes(false);
+    await purgeMarkedFiles(owner(), [rejectedId]);
+    expect(bucket.objects.has(key)).toBe(true);
+    await scoped(workspaceId, projectId, (tx) =>
+      tx.file.update({
+        where: { id: rejectedId },
+        data: { retainUntil: new Date(0) },
+      }),
+    );
+    await purgeMarkedFiles(owner(), [rejectedId]);
+    expect(bucket.objects.has(key)).toBe(false);
+    expect(
+      await scoped(workspaceId, projectId, (tx) =>
+        tx.file.count({ where: { id: rejectedId } }),
+      ),
+    ).toBe(0);
   });
 
   it("retries a failed object removal in the hourly cleanup", async () => {
@@ -843,26 +879,15 @@ describe.skipIf(!enabled)("platform files in the database", () => {
       });
       // Nothing of the refused file is left behind.
       expect(await blobs(scope)).toHaveLength(2);
-      // Concurrent uploads cannot overshoot the quota either: all three
-      // pass the early check and meet at the object write, then race.
       await deleteFile(scope, one.id);
-      const { databaseStore } =
-        await import("../src/platform/files/db-store.ts");
-      const inner = databaseStore(scope);
-      let arrived = 0;
-      let release = () => {};
-      const all = new Promise<void>((done) => (release = done));
-      setObjectStoreForTests({
-        ...inner,
-        async put(key, body) {
-          await inner.put(key, body);
-          if (++arrived === 3) release();
-          await all;
-        },
-      });
+      // A project with room for one more object accepts exactly one
+      // concurrent upload and persists no blobs for the rest.
       const results = await Promise.allSettled([store(), store(), store()]);
-      setObjectStoreForTests(null);
-      expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+      expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+      const refused = results.filter((result) => result.status === "rejected");
+      expect(refused).toHaveLength(2);
+      for (const result of refused)
+        expect(result.reason).toMatchObject({ code: "FILES_QUOTA_EXCEEDED" });
       expect(await blobs(scope)).toHaveLength(2);
     } finally {
       delete process.env.FILES_PROJECT_QUOTA_BYTES;

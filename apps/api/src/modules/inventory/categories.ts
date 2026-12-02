@@ -2,6 +2,7 @@ import type { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import { ids } from "../../../../../packages/module-contracts/src/domain-values.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import { copyCategoryImages } from "./media.ts";
 import { audit, DomainError } from "../../shared.ts";
 import {
   copyCategoryContent,
@@ -183,7 +184,7 @@ export async function duplicateCategory(
   id: string,
   input: z.infer<typeof duplicateCategoryInput>,
 ) {
-  const { version, copyContent, ...fields } = input;
+  const { version, copyContent, copyMedia, ...fields } = input;
   const current = await categoryFor(tx, scope, id);
   if (version !== current.version)
     throw new DomainError("CATEGORY_VERSION_CONFLICT", 409);
@@ -198,9 +199,11 @@ export async function duplicateCategory(
   });
   if (copyContent)
     await copyCategoryContent(tx, scope, current.id, category.id);
+  if (copyMedia) await copyCategoryImages(tx, scope, current.id, category.id);
   await audit(tx, scope, "inventory.category.duplicated", category.id, {
     sourceCategoryId: current.id,
     copiedContent: copyContent === true,
+    copiedMedia: copyMedia === true,
   });
   return categoryContentDetails(tx, scope, category.id);
 }

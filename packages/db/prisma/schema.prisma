@@ -443,6 +443,7 @@ model File {
   retainUntil DateTime? @db.Timestamptz(3)
 
   @@unique([projectId, id])
+  @@unique([workspaceId, projectId, id, moduleId], map: "inventory_file_scope_module_key")
   @@index([workspaceId, projectId, moduleId])
 }
 
@@ -3893,6 +3894,92 @@ model InventoryManufacturerDocument {
 
   @@unique([projectId, manufacturerId, fileId])
   @@index([projectId, fileId])
+}
+
+/// Reusable logical Inventory media. Platform owns actual content and access to bytes.
+model InventoryMediaAsset {
+  id               String   @id @db.Uuid
+  workspaceId      String   @db.Uuid
+  projectId        String   @db.Uuid
+  kind             String
+  currentVersionId String?  @db.Uuid
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+}
+
+/// Append-only binary or external video reference.
+model InventoryMediaVersion {
+  id               String   @id @db.Uuid
+  workspaceId      String   @db.Uuid
+  projectId        String   @db.Uuid
+  assetId          String   @db.Uuid
+  number           Int
+  label            String
+  title            String?
+  language         String?
+  fileId           String?  @db.Uuid
+  fileModuleId     String   @default("inventory")
+  externalUrl      String?
+  issuedOn         DateTime? @db.Date
+  validFrom        DateTime? @db.Date
+  validUntil       DateTime? @db.Date
+  issuer           String?
+  changeNote       String?
+  predecessorId    String?  @db.Uuid
+  snapshot         Json?
+  generated        Boolean  @default(dbgenerated())
+  distributionSafe Boolean  @default(false)
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+  createdBy        String
+
+  @@unique([projectId, assetId, number])
+  @@index([projectId, fileId], map: "inventory_media_version_file_idx")
+}
+
+model InventoryMediaAssignment {
+  id                String    @id @db.Uuid
+  workspaceId       String    @db.Uuid
+  projectId         String    @db.Uuid
+  assetId           String    @db.Uuid
+  kind              String
+  role              String
+  ownerKind         String
+  ownerId           String?   @default(dbgenerated()) @db.Uuid
+  articleId         String?   @db.Uuid
+  categoryId        String?   @db.Uuid
+  manufacturerId    String?   @db.Uuid
+  brandId           String?   @db.Uuid
+  variantGroupId    String?   @db.Uuid
+  posterAssetId     String?   @db.Uuid
+  posterVersionId   String?   @db.Uuid
+  posterKind        String    @default("image")
+  sortOrder         Int       @default(0)
+  main              Boolean   @default(false)
+  visibility        String    @default("internal")
+  metadata          Json      @default("[]")
+  version           Int       @default(1)
+  legacyReferenceId String?   @db.Uuid
+  detachedAt        DateTime? @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@index([projectId, ownerKind, ownerId, sortOrder], map: "inventory_media_owner_idx")
+  @@index([projectId, assetId], map: "inventory_media_asset_use_idx")
+}
+
+model InventoryMediaRelease {
+  id           String    @id @db.Uuid
+  workspaceId  String    @db.Uuid
+  projectId    String    @db.Uuid
+  assignmentId String    @db.Uuid
+  assetId      String    @db.Uuid
+  versionId    String    @db.Uuid
+  scope        String
+  releasedBy   String
+  releasedAt   DateTime  @default(now()) @db.Timestamptz(3)
+  revokedBy    String?
+  revokedAt    DateTime? @db.Timestamptz(3)
+
+  @@index([projectId, versionId], map: "inventory_media_release_version_idx")
 }
 
 /// A materialized preset or project-defined unit. Its factor is relative to the dimension's reference unit.

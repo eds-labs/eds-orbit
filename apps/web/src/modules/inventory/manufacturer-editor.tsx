@@ -1,3 +1,4 @@
+import { MediaPanel } from "./media-panel";
 import { useId, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Alert, Badge, Button, Modal } from "@/components/ui/primitives";
@@ -31,7 +32,8 @@ export type DirectorySection =
   | "makers"
   | "articles"
   | "support"
-  | "documents";
+  | "documents"
+  | "media";
 const sectionLabels = {
   general: { de: "Allgemein", en: "General" },
   addresses: { de: "Adressen", en: "Addresses" },
@@ -40,6 +42,7 @@ const sectionLabels = {
   makers: { de: "Hersteller", en: "Manufacturers" },
   articles: { de: "Artikel", en: "Items" },
   support: { de: "Support und Garantie", en: "Support and warranty" },
+  media: { de: "Medien und Versionen", en: "Media and versions" },
   documents: { de: "Dokumente", en: "Documents" },
 } satisfies Record<DirectorySection, Record<Locale, string>>;
 
@@ -50,7 +53,7 @@ export function directorySections(
 ) {
   const keys: DirectorySection[] =
     kind === "brands"
-      ? ["general", "makers", "articles"]
+      ? ["general", "makers", "articles", "media"]
       : full
         ? [
             "general",
@@ -60,8 +63,9 @@ export function directorySections(
             "articles",
             "support",
             "documents",
+            "media",
           ]
-        : ["general", "contacts", "brands", "articles", "documents"];
+        : ["general", "contacts", "brands", "articles", "documents", "media"];
   return keys.map((id) => ({ id, label: sectionLabels[id][locale] }));
 }
 
@@ -442,6 +446,9 @@ export function DirectoryEditor({
               warranty
             />
           </>
+        )}
+        {section === "media" && (
+          <MediaPanel base={base} owner={kind} id={record.id} locale={locale} view="all" write={write} onChanged={reload} />
         )}
         {section === "documents" && isManufacturer && (
           <ManufacturerDocuments

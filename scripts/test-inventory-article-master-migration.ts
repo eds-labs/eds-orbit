@@ -471,6 +471,109 @@ try {
     "Historical Sales rows remain untagged",
   );
 
+  const legacyMaker = uuid(90);
+  const legacyBrand = uuid(91);
+  const legacyFile = uuid(92);
+  const legacyDocument = uuid(93);
+  await insert(migrator, "File", {
+    ...own,
+    id: legacyFile,
+    moduleId: "inventory",
+    key: "historical-owned-media",
+    name: "Original catalog.png",
+    mime: "image/png",
+    size: 12,
+    sha256: "f".repeat(64),
+    encryption: "fixture",
+    createdBy: "past-user",
+  });
+  await insert(migrator, "InventoryManufacturer", {
+    ...own,
+    id: legacyMaker,
+    partnerId: partner,
+    logoFileId: legacyFile,
+  });
+  await insert(migrator, "InventoryBrand", {
+    ...own,
+    id: legacyBrand,
+    name: "Original brand",
+    logoFileId: legacyFile,
+  });
+  await insert(migrator, "InventoryManufacturerDocument", {
+    ...own,
+    id: legacyDocument,
+    manufacturerId: legacyMaker,
+    fileId: legacyFile,
+    kind: "catalog",
+    label: "Historical catalog",
+    validFrom: "2020-01-01",
+  });
+  const retainedMediaTables = [
+    "File",
+    "InventoryManufacturer",
+    "InventoryManufacturerDocument",
+    "InventoryBrand",
+  ];
+  async function captureLegacyMedia() {
+    const rows = [];
+    for (const table of retainedMediaTables)
+      rows.push(
+        (
+          await migrator.query(
+            "SELECT * FROM " + quoteIdentifier(table) + " ORDER BY id",
+          )
+        ).rows,
+      );
+    return rows;
+  }
+  const originals = await captureLegacyMedia();
+  await migrator.query(migrationSql("202612020010_inventory_media"));
+  assert.deepEqual(await captureLegacyMedia(), originals);
+  assert.deepEqual(
+    (
+      await migrator.query(`
+      SELECT link.kind, link.role, link.visibility, version.title, version.number, version."fileId",
+        version."distributionSafe", version."predecessorId"
+      FROM "InventoryMediaAssignment" link
+      JOIN "InventoryMediaAsset" asset ON asset.id = link."assetId"
+      JOIN "InventoryMediaVersion" version ON version.id = asset."currentVersionId"
+      ORDER BY link.kind, link.role
+    `)
+    ).rows,
+    [
+      {
+        kind: "document",
+        role: "catalog",
+        visibility: "internal",
+        title: "Historical catalog",
+        number: 1,
+        fileId: legacyFile,
+        distributionSafe: false,
+        predecessorId: null,
+      },
+      {
+        kind: "image",
+        role: "logo",
+        visibility: "internal",
+        title: null,
+        number: 1,
+        fileId: legacyFile,
+        distributionSafe: false,
+        predecessorId: null,
+      },
+      {
+        kind: "image",
+        role: "logo",
+        visibility: "internal",
+        title: null,
+        number: 1,
+        fileId: legacyFile,
+        distributionSafe: false,
+        predecessorId: null,
+      },
+    ],
+  );
+
   const grants = spawnSync(
     process.execPath,
     ["--import", "tsx", "scripts/db-deploy.ts", "--grants-only"],
@@ -489,6 +592,27 @@ try {
   await connect(app);
   await connect(auth);
   await connect(rival);
+  await scope(app);
+  await assert.rejects(
+    app.query('UPDATE "File" SET "deletedAt"=CURRENT_TIMESTAMP WHERE id=$1', [
+      legacyFile,
+    ]),
+    { code: "23503", constraint: "inventory_media_version_file_active" },
+  );
+  await assert.rejects(
+    app.query(
+      `UPDATE "InventoryMediaVersion" SET label='changed' WHERE "fileId"=$1`,
+      [legacyFile],
+    ),
+    { code: "42501" },
+  );
+  await scope(app, neighbor);
+  assert.equal(
+    (await app.query('SELECT id FROM "InventoryMediaVersion"')).rowCount,
+    0,
+  );
+  await app.query("RESET app.workspace_id; RESET app.project_id");
+
   for (const table of ["InventoryArticleContent", "InventoryCategoryContent"]) {
     await assert.rejects(
       auth.query("SELECT locale FROM " + quoteIdentifier(table)),
@@ -819,6 +943,9 @@ try {
   assert.deepEqual(
     (await migrator.query('SELECT id FROM "ErpTaxClass"')).rows,
     [{ id: neighborTax }],
+  );
+  console.log(
+    "AP01.4d preserved manufacturer documents and logos; initial versions, scoped access, append-only grants and file retention passed.",
   );
   console.log(
     "AP01.4c preserved prior names and all populated AP01.4b data. Unscoped access, scoped foreign keys, immutable locale keys and normalized slug namespaces passed.",

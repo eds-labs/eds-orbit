@@ -20,6 +20,8 @@ import {
   requireContentLanguage,
 } from "./localized-content.ts";
 
+import { articleMediaSummaryJoin } from "./media-list.ts";
+
 const sortFields = {
   sku: Prisma.sql`"sku"`,
   name: Prisma.sql`"name"`,
@@ -51,8 +53,10 @@ const sortFields = {
   hasLongDescription: Prisma.sql`"hasLongDescription"`,
   missingTranslations: Prisma.sql`"missingTranslations"`,
   missingSeo: Prisma.sql`"missingSeo"`,
+  mainImage: Prisma.sql`"hasMainImage"`,
 } satisfies Record<ArticleQuery["sort"], Prisma.Sql>;
 
+type MediaSummary = ArticlePage["items"][number]["mediaSummary"];
 type ContentSummary = ArticlePage["items"][number]["contentSummary"];
 
 function localizedSummaryJoin(locale: string, translations: string[]) {
@@ -129,6 +133,44 @@ export async function listArticles(
   const contentSummarySelect = summarizeBeforePaging
     ? Prisma.sql`, copy_status.*`
     : Prisma.empty;
+  const mediaJoin = articleMediaSummaryJoin(
+    contentLocale,
+    config.defaultLanguage,
+    query.mediaDocumentType,
+  );
+  const summarizeMediaEarly =
+    sort === "mainImage" ||
+    [
+      query.hasImages,
+      query.hasMainImage,
+      query.mediaDocumentType,
+      query.hasExpiredDocuments,
+      query.missingAlt,
+      query.hasUnreleasedDocuments,
+    ].some((value) => value !== undefined);
+  const mediaPredicates = [
+    [query.hasImages, Prisma.sql`media_status."imageCount" > 0`],
+    [query.hasMainImage, Prisma.sql`media_status."hasMainImage"`],
+    [query.hasExpiredDocuments, Prisma.sql`media_status."hasExpiredDocuments"`],
+    [query.missingAlt, Prisma.sql`media_status."missingAlt"`],
+    [
+      query.hasUnreleasedDocuments,
+      Prisma.sql`media_status."hasUnreleasedDocuments"`,
+    ],
+    [
+      query.mediaDocumentType
+        ? query.mediaDocumentMissing === "true"
+          ? "false"
+          : "true"
+        : undefined,
+      Prisma.sql`media_status."matchesMediaDocumentType"`,
+    ],
+  ] as const;
+  const mediaFilters = mediaPredicates.flatMap(([wanted, predicate]) =>
+    wanted === undefined
+      ? []
+      : [Prisma.sql`AND (${predicate}) = ${wanted === "true"}`],
+  );
   const searchKeys = contentSearchKeys(q);
   const localizedSearch = searchKeys.length
     ? Prisma.sql`OR article.id IN (
@@ -282,11 +324,13 @@ export async function listArticles(
         ON (tax."workspaceId",tax."projectId",tax.id) =
            (article."workspaceId",article."projectId",article."taxClassId")
       ${summarizeBeforePaging ? summaryJoin : Prisma.empty}
+      ${summarizeMediaEarly ? mediaJoin : Prisma.empty}
   `;
   const matchingWhere = Prisma.sql`
       WHERE article."workspaceId" = ${workspaceId}::uuid AND article."projectId" = ${projectId}::uuid
         ${search} ${withLocation} ${Prisma.join(makers, " ")} ${groupFilter} ${tagFilter} ${attributePredicates}
         ${Prisma.join(masterPredicates, " ")} ${contentFilters.length ? Prisma.join(contentFilters, " ") : Prisma.empty}
+        ${mediaFilters.length ? Prisma.join(mediaFilters, " ") : Prisma.empty}
   `;
   const calculateBeforePaging =
     query.quality !== undefined || sort === "attributeQuality";
@@ -316,7 +360,7 @@ export async function listArticles(
   type Result = Omit<ArticlePage, "page" | "pageSize" | "items"> & {
     items: Omit<
       ArticlePage["items"][number],
-      "master" | "attributeQuality" | "contentSummary"
+      "master" | "attributeQuality" | "contentSummary" | "mediaSummary"
     >[];
   };
   const [result] = await tx.$queryRaw<Result[]>(Prisma.sql`
@@ -344,6 +388,7 @@ export async function listArticles(
              article."purchasingEnabled", article."stockMode", tax.code AS "taxSortCode",
              article."originCountry", article."customsCode", article."releaseDate", article."discontinueDate",
              ${qualityColumn} AS "quality"${contentSummarySelect}
+             ${summarizeMediaEarly ? Prisma.sql`, media_status."hasMainImage"` : Prisma.empty}
       ${matchingSource} ${qualityWhere}
     ), category_members ("categoryId", "articleId") AS (
       SELECT link."categoryId", article."id"
@@ -389,7 +434,7 @@ export async function listArticles(
         (to_jsonb(page_rows) - ARRAY[
           'itemGroupNumber','itemGroupName','tagSortKey','articleType','lifecycle','condition',
           'salesEnabled','purchasingEnabled','stockMode','taxSortCode','originCountry','customsCode',
-          'releaseDate','discontinueDate','quality','hasShortDescription','hasLongDescription','missingTranslations','missingSeo'
+          'releaseDate','discontinueDate','quality','hasShortDescription','hasLongDescription','missingTranslations','missingSeo','hasMainImage'
         ])
         || jsonb_build_object('tags', coalesce((
           SELECT jsonb_agg(jsonb_build_object(
@@ -419,21 +464,35 @@ export async function listArticles(
   `);
   const { items, ...summary } = result!;
   const ids = items.map(({ id }) => id);
-  const [master, pageQualities, contentSummaries] = await Promise.all([
-    ids.length ? masterListSummaries(tx, scope, ids) : new Map(),
-    query.includeQuality === "true" && !calculateBeforePaging
-      ? qualityForArticles(tx, scope, ids)
-      : qualities,
-    ids.length
-      ? tx.$queryRaw<(ContentSummary & { id: string })[]>`
+  const [master, pageQualities, contentSummaries, mediaSummaries] =
+    await Promise.all([
+      ids.length ? masterListSummaries(tx, scope, ids) : new Map(),
+      query.includeQuality === "true" && !calculateBeforePaging
+        ? qualityForArticles(tx, scope, ids)
+        : qualities,
+      ids.length
+        ? tx.$queryRaw<(ContentSummary & { id: string })[]>`
           SELECT article.id, copy_status.*
           FROM "InventoryArticle" AS article ${summaryJoin}
           WHERE article."workspaceId" = ${workspaceId}::uuid
             AND article."projectId" = ${projectId}::uuid
             AND article.id IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))})
         `
-      : [],
-  ]);
+        : [],
+      ids.length
+        ? tx.$queryRaw<(MediaSummary & { id: string })[]>`
+          SELECT article.id, "imageCount", "documentCount", "mainImage",
+            "hasExpiredDocuments", "missingAlt", "hasUnreleasedDocuments"
+          FROM "InventoryArticle" AS article ${mediaJoin}
+          WHERE article."workspaceId" = ${workspaceId}::uuid
+            AND article."projectId" = ${projectId}::uuid
+            AND article.id IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))})
+        `
+        : [],
+    ]);
+  const mediaByArticle = new Map(
+    mediaSummaries.map(({ id, ...media }) => [id, media]),
+  );
   const byArticle = new Map(
     contentSummaries.map(({ id, ...content }) => [id, content]),
   );
@@ -445,6 +504,7 @@ export async function listArticles(
       ...item,
       master: master.get(item.id)!,
       contentSummary: byArticle.get(item.id)!,
+      mediaSummary: mediaByArticle.get(item.id)!,
       attributeQuality: pageQualities.get(item.id) ?? null,
     })),
   };

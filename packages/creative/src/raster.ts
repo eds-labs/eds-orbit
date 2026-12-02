@@ -77,9 +77,13 @@ export const svgImage = (width: number, height: number, body: string) =>
   );
 
 /** Decodes approved bytes with bounded input size, strict decoding and no animation. */
-export const openRaster = (sharp: Sharp, bytes: Buffer) =>
+export const openRaster = (
+  sharp: Sharp,
+  bytes: Buffer,
+  maxPixels = MAX_INPUT_PIXELS,
+) =>
   sharp(bytes, {
-    limitInputPixels: MAX_INPUT_PIXELS,
+    limitInputPixels: maxPixels,
     failOn: "warning",
     animated: false,
   });
@@ -101,4 +105,44 @@ export async function solidRaster(
     .png()
     .toBuffer();
   return { bytes, sha256: sha256Hex(bytes) };
+}
+
+/** One metadata-free, non-animated rendition of bounded stored raster bytes. */
+export async function boundedRasterRendition(
+  bytes: Buffer,
+  expectedFormat: "png" | "jpeg" | "gif" | "webp",
+  options: {
+    maxPixels: number;
+    maxInputSide: number;
+    maxSide: number;
+    format: "jpeg" | "webp";
+  },
+) {
+  const { default: sharp } = await import("sharp");
+  const source = openRaster(sharp, bytes, options.maxPixels).timeout({
+    seconds: 6,
+  });
+  const image = await source.metadata();
+  if (
+    image.format !== expectedFormat ||
+    !image.width ||
+    !image.height ||
+    (image.pages ?? 1) !== 1 ||
+    Math.max(image.width, image.height) > options.maxInputSide ||
+    image.width * image.height > options.maxPixels
+  ) {
+    throw new Error("RASTER_INPUT_INVALID");
+  }
+  const resized = source.rotate().resize({
+    width: options.maxSide,
+    height: options.maxSide,
+    fit: "inside",
+    withoutEnlargement: true,
+  });
+  return options.format === "jpeg"
+    ? resized
+        .flatten({ background: "#ffffff" })
+        .jpeg({ quality: 85 })
+        .toBuffer()
+    : resized.webp({ quality: 85 }).toBuffer();
 }

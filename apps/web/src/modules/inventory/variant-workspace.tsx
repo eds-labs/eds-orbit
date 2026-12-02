@@ -21,6 +21,7 @@ import type { Locale } from "@/lib/i18n";
 import { useInventoryAccess } from "./access";
 import { inventoryPath, unitCatalogPath, type UnitCatalog } from "./api";
 import { articleHref } from "./article-navigation";
+import { MediaPanel } from "./media-panel";
 import { InventoryRequestError } from "./inventory-request-error";
 import { unitLabel } from "./unit-label";
 import { useInventoryQuery } from "./use-inventory-query";
@@ -219,6 +220,7 @@ function VariantGroupPage({
     loaded.data ? unitCatalogPath(base) : null,
   );
   const [editing, setEditing] = useState(false);
+  const [mediaOpen, setMediaOpen] = useState(false);
   const detail = loaded.data;
   if (!detail)
     return (
@@ -322,6 +324,11 @@ function VariantGroupPage({
           </ul>
         )}
       </section>
+      <details className={`panel ${styles.section}`} onToggle={(event) => setMediaOpen(event.currentTarget.open)}>
+        <summary>{L("Medien der Variantengruppe", "Variant group media")}</summary>
+        {mediaOpen && <MediaPanel base={base} owner="variant-groups" id={group.id} locale={locale}
+          view="media" write={write && group.active && !loaded.error} />}
+      </details>
       {write && group.active && !loaded.error && (
         <VariantGenerator
           base={base}

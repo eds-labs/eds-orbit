@@ -54,6 +54,7 @@ import {
   type ArticleRow,
   type UnitCatalog,
 } from "./api";
+import { InventoryMediaFilter, MainArticleImage } from "./media-list";
 import { ArticleDetails } from "./article-details";
 import { ArticleMakerPicker } from "./article-maker-fields";
 import { ArticleClassificationFilter } from "./classification-filter";
@@ -231,6 +232,7 @@ function ArticleWorkspace({
           attributeFilters: context.attributeFilters,
           masterFilters: context.masterFilters,
           contentFilters: { ...context.contentFilters, contentLocale: selectedContentLocale },
+          mediaFilters: context.mediaFilters,
           includeQuality: preference.view.columns.some(({ id, visible }) => visible && id === "attributeQuality"),
           page: context.page,
           pageSize,
@@ -366,6 +368,7 @@ function ArticleWorkspace({
         | "attributeFilters"
         | "masterFilters"
         | "contentFilters"
+        | "mediaFilters"
       >
     >,
   ) {
@@ -539,6 +542,7 @@ function ArticleWorkspace({
       attributeFilters: undefined,
       masterFilters: undefined,
       contentFilters: undefined,
+      mediaFilters: undefined,
       category: "all",
       selectedId: created.id,
     }));
@@ -548,6 +552,10 @@ function ArticleWorkspace({
 
   const format = new Intl.NumberFormat(locale);
   const columns: TableColumn<ArticleRow, ArticleColumn>[] = [
+    {
+      id: "mainImage", label: L("Hauptbild", "Main image"),
+      render: (row) => <MainArticleImage base={base} row={row} />,
+    },
     { id: "sku", label: L("Artikelnummer", "SKU"), render: (row) => row.sku },
     {
       id: "name",
@@ -898,6 +906,14 @@ function ArticleWorkspace({
                 })}
               </div>
             </details>
+          )}
+          {!unavailable && (
+            <InventoryMediaFilter locale={locale} value={context.mediaFilters ?? {}} languages={contentLanguages}
+              selectedLanguage={selectedContentLocale ?? project.language}
+              onLanguage={(code) => changeFilters({
+                contentFilters: { ...context.contentFilters, contentLocale: code === project.language ? undefined : code },
+              })}
+              onChange={(mediaFilters) => changeFilters({ mediaFilters })} />
           )}
           {list.data?.mpnAmbiguous && (
             <Alert kind="warning">

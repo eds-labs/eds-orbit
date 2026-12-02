@@ -78,6 +78,12 @@ function overview(data: ProjectCompanyData): ProjectCompanyData {
   };
 }
 
+/** Document generators use the issuer's display identity without any profile details. */
+export async function readCompanyDisplayName(tx: DbTx, scope: Scope) {
+  const data = await load(tx, scope);
+  return data.profile?.legalName || null;
+}
+
 export async function readCompanyData(
   tx: DbTx,
   scope: Scope,

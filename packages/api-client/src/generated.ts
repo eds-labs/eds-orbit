@@ -7316,6 +7316,247 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/inventory/{ownerKind}/{id}/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/:ownerKind/:id/media */
+        get: operations["GET__api_projects__projectId_inventory__ownerKind__id_media"];
+        put?: never;
+        /** /api/projects/:projectId/inventory/:ownerKind/:id/media */
+        post: operations["POST__api_projects__projectId_inventory__ownerKind__id_media"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/{ownerKind}/{id}/media/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/:ownerKind/:id/media/library */
+        get: operations["GET__api_projects__projectId_inventory__ownerKind__id_media_library"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/{ownerKind}/{id}/media/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** /api/projects/:projectId/inventory/:ownerKind/:id/media/order */
+        put: operations["PUT__api_projects__projectId_inventory__ownerKind__id_media_order"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/{ownerKind}/{id}/media/{assignmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** /api/projects/:projectId/inventory/:ownerKind/:id/media/:assignmentId */
+        delete: operations["DELETE__api_projects__projectId_inventory__ownerKind__id_media__assignmentId"];
+        options?: never;
+        head?: never;
+        /** /api/projects/:projectId/inventory/:ownerKind/:id/media/:assignmentId */
+        patch: operations["PATCH__api_projects__projectId_inventory__ownerKind__id_media__assignmentId"];
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/{ownerKind}/{id}/media/{assignmentId}/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/:ownerKind/:id/media/:assignmentId/impact */
+        get: operations["GET__api_projects__projectId_inventory__ownerKind__id_media__assignmentId_impact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/{ownerKind}/{id}/media/{assignmentId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/:ownerKind/:id/media/:assignmentId/versions */
+        get: operations["GET__api_projects__projectId_inventory__ownerKind__id_media__assignmentId_versions"];
+        put?: never;
+        /** /api/projects/:projectId/inventory/:ownerKind/:id/media/:assignmentId/versions */
+        post: operations["POST__api_projects__projectId_inventory__ownerKind__id_media__assignmentId_versions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/{ownerKind}/{id}/media/{assignmentId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/:ownerKind/:id/media/:assignmentId/restore */
+        post: operations["POST__api_projects__projectId_inventory__ownerKind__id_media__assignmentId_restore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/{ownerKind}/{id}/media/{assignmentId}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/:ownerKind/:id/media/:assignmentId/release */
+        post: operations["POST__api_projects__projectId_inventory__ownerKind__id_media__assignmentId_release"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/{ownerKind}/{id}/media/{assignmentId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/:ownerKind/:id/media/:assignmentId/revoke */
+        post: operations["POST__api_projects__projectId_inventory__ownerKind__id_media__assignmentId_revoke"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/{ownerKind}/{id}/media/{assignmentId}/versions/{versionId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/:ownerKind/:id/media/:assignmentId/versions/:versionId/content */
+        get: operations["GET__api_projects__projectId_inventory__ownerKind__id_media__assignmentId_versions__versionId_content"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/media/{releaseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/v1/inventory/media/:releaseId */
+        get: operations["GET__api_v1_inventory_media__releaseId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/articles/{id}/datasheets/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/articles/:id/datasheets/sources */
+        get: operations["GET__api_projects__projectId_inventory_articles__id_datasheets_sources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/articles/{id}/datasheets/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/articles/:id/datasheets/preview */
+        post: operations["POST__api_projects__projectId_inventory_articles__id_datasheets_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/articles/{id}/datasheets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/articles/:id/datasheets */
+        post: operations["POST__api_projects__projectId_inventory_articles__id_datasheets"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/inventory/content-languages": {
         parameters: {
             query?: never;
@@ -7742,6 +7983,23 @@ export interface paths {
         /** /api/projects/:projectId/inventory/article-list-preference */
         put: operations["PUT__api_projects__projectId_inventory_article_list_preference"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/{ownerKind}/{id}/media/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/:ownerKind/:id/media/upload */
+        post: operations["POST__api_projects__projectId_inventory__ownerKind__id_media_upload"];
         delete?: never;
         options?: never;
         head?: never;
@@ -80729,6 +80987,3772 @@ export interface operations {
             };
         };
     };
+    GET__api_projects__projectId_inventory__ownerKind__id_media: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                ownerKind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            assetId: string;
+                            /** @enum {string} */
+                            kind: "image" | "document" | "video";
+                            /** @enum {string} */
+                            role: "product" | "detail" | "packaging" | "application" | "technical_drawing" | "dimension_drawing" | "logo" | "other_image" | "datasheet" | "manual" | "installation" | "safety_datasheet" | "certificate" | "conformity" | "warranty" | "maintenance" | "catalog" | "spare_parts" | "other_document" | "product_video";
+                            sortOrder: number;
+                            main: boolean;
+                            /** @enum {string} */
+                            visibility: "internal" | "external";
+                            metadata: {
+                                locale: string;
+                                title?: string | null;
+                                alt?: string | null;
+                                description?: string | null;
+                                decorative?: boolean;
+                            }[];
+                            version: number;
+                            currentVersion: {
+                                /** Format: uuid */
+                                id: string;
+                                number: number;
+                                label: string;
+                                title: null | string;
+                                language: string | null;
+                                file: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string | null;
+                                    mime: string;
+                                    size: number;
+                                    sha256: string;
+                                } | null;
+                                externalUrl: null | string;
+                                issuedOn: string | null;
+                                validFrom: string | null;
+                                validUntil: string | null;
+                                issuer: null | string;
+                                changeNote: null | string;
+                                predecessorId: string | null;
+                                /** Format: date-time */
+                                createdAt: string;
+                                createdBy: string;
+                                generated: boolean;
+                                distributionSafe: boolean;
+                            };
+                            release: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                versionId: string;
+                                /** @enum {string} */
+                                scope: "public";
+                                /** Format: date-time */
+                                releasedAt: string;
+                            } | null;
+                            poster: {
+                                /** Format: uuid */
+                                assetId: string;
+                                /** Format: uuid */
+                                versionId: string;
+                            } | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                        filesAvailable: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            assetId: string;
+                            /** @enum {string} */
+                            kind: "image" | "document" | "video";
+                            /** @enum {string} */
+                            role: "product" | "detail" | "packaging" | "application" | "technical_drawing" | "dimension_drawing" | "logo" | "other_image" | "datasheet" | "manual" | "installation" | "safety_datasheet" | "certificate" | "conformity" | "warranty" | "maintenance" | "catalog" | "spare_parts" | "other_document" | "product_video";
+                            sortOrder: number;
+                            main: boolean;
+                            /** @enum {string} */
+                            visibility: "internal" | "external";
+                            metadata: {
+                                locale: string;
+                                title?: string | null;
+                                alt?: string | null;
+                                description?: string | null;
+                                decorative?: boolean;
+                            }[];
+                            version: number;
+                            currentVersion: {
+                                /** Format: uuid */
+                                id: string;
+                                number: number;
+                                label: string;
+                                title: null | string;
+                                language: string | null;
+                                file: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string | null;
+                                    mime: string;
+                                    size: number;
+                                    sha256: string;
+                                } | null;
+                                externalUrl: null | string;
+                                issuedOn: string | null;
+                                validFrom: string | null;
+                                validUntil: string | null;
+                                issuer: null | string;
+                                changeNote: null | string;
+                                predecessorId: string | null;
+                                /** Format: date-time */
+                                createdAt: string;
+                                createdBy: string;
+                                generated: boolean;
+                                distributionSafe: boolean;
+                            };
+                            release: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                versionId: string;
+                                /** @enum {string} */
+                                scope: "public";
+                                /** Format: date-time */
+                                releasedAt: string;
+                            } | null;
+                            poster: {
+                                /** Format: uuid */
+                                assetId: string;
+                                /** Format: uuid */
+                                versionId: string;
+                            } | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                        filesAvailable: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory__ownerKind__id_media: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                ownerKind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    role?: "product" | "detail" | "packaging" | "application" | "technical_drawing" | "dimension_drawing" | "logo" | "other_image" | "datasheet" | "manual" | "installation" | "safety_datasheet" | "certificate" | "conformity" | "warranty" | "maintenance" | "catalog" | "spare_parts" | "other_document" | "product_video";
+                    metadata?: {
+                        locale: string;
+                        title?: string | null;
+                        alt?: string | null;
+                        description?: string | null;
+                        decorative?: boolean;
+                    }[];
+                    /** Format: uuid */
+                    assetId: string;
+                } | {
+                    /** @enum {string} */
+                    role?: "product" | "detail" | "packaging" | "application" | "technical_drawing" | "dimension_drawing" | "logo" | "other_image" | "datasheet" | "manual" | "installation" | "safety_datasheet" | "certificate" | "conformity" | "warranty" | "maintenance" | "catalog" | "spare_parts" | "other_document" | "product_video";
+                    metadata?: {
+                        locale: string;
+                        title?: string | null;
+                        alt?: string | null;
+                        description?: string | null;
+                        decorative?: boolean;
+                    }[];
+                    externalUrl: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        assetId: string;
+                        /** @enum {string} */
+                        kind: "image" | "document" | "video";
+                        /** @enum {string} */
+                        role: "product" | "detail" | "packaging" | "application" | "technical_drawing" | "dimension_drawing" | "logo" | "other_image" | "datasheet" | "manual" | "installation" | "safety_datasheet" | "certificate" | "conformity" | "warranty" | "maintenance" | "catalog" | "spare_parts" | "other_document" | "product_video";
+                        sortOrder: number;
+                        main: boolean;
+                        /** @enum {string} */
+                        visibility: "internal" | "external";
+                        metadata: {
+                            locale: string;
+                            title?: string | null;
+                            alt?: string | null;
+                            description?: string | null;
+                            decorative?: boolean;
+                        }[];
+                        version: number;
+                        currentVersion: {
+                            /** Format: uuid */
+                            id: string;
+                            number: number;
+                            label: string;
+                            title: null | string;
+                            language: string | null;
+                            file: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string | null;
+                                mime: string;
+                                size: number;
+                                sha256: string;
+                            } | null;
+                            externalUrl: null | string;
+                            issuedOn: string | null;
+                            validFrom: string | null;
+                            validUntil: string | null;
+                            issuer: null | string;
+                            changeNote: null | string;
+                            predecessorId: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            generated: boolean;
+                            distributionSafe: boolean;
+                        };
+                        release: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            versionId: string;
+                            /** @enum {string} */
+                            scope: "public";
+                            /** Format: date-time */
+                            releasedAt: string;
+                        } | null;
+                        poster: {
+                            /** Format: uuid */
+                            assetId: string;
+                            /** Format: uuid */
+                            versionId: string;
+                        } | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        assetId: string;
+                        /** @enum {string} */
+                        kind: "image" | "document" | "video";
+                        /** @enum {string} */
+                        role: "product" | "detail" | "packaging" | "application" | "technical_drawing" | "dimension_drawing" | "logo" | "other_image" | "datasheet" | "manual" | "installation" | "safety_datasheet" | "certificate" | "conformity" | "warranty" | "maintenance" | "catalog" | "spare_parts" | "other_document" | "product_video";
+                        sortOrder: number;
+                        main: boolean;
+                        /** @enum {string} */
+                        visibility: "internal" | "external";
+                        metadata: {
+                            locale: string;
+                            title?: string | null;
+                            alt?: string | null;
+                            description?: string | null;
+                            decorative?: boolean;
+                        }[];
+                        version: number;
+                        currentVersion: {
+                            /** Format: uuid */
+                            id: string;
+                            number: number;
+                            label: string;
+                            title: null | string;
+                            language: string | null;
+                            file: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string | null;
+                                mime: string;
+                                size: number;
+                                sha256: string;
+                            } | null;
+                            externalUrl: null | string;
+                            issuedOn: string | null;
+                            validFrom: string | null;
+                            validUntil: string | null;
+                            issuer: null | string;
+                            changeNote: null | string;
+                            predecessorId: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            generated: boolean;
+                            distributionSafe: boolean;
+                        };
+                        release: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            versionId: string;
+                            /** @enum {string} */
+                            scope: "public";
+                            /** Format: date-time */
+                            releasedAt: string;
+                        } | null;
+                        poster: {
+                            /** Format: uuid */
+                            assetId: string;
+                            /** Format: uuid */
+                            versionId: string;
+                        } | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory__ownerKind__id_media_library: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                ownerKind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "image" | "document" | "video";
+                            /** @enum {string} */
+                            role: "product" | "detail" | "packaging" | "application" | "technical_drawing" | "dimension_drawing" | "logo" | "other_image" | "datasheet" | "manual" | "installation" | "safety_datasheet" | "certificate" | "conformity" | "warranty" | "maintenance" | "catalog" | "spare_parts" | "other_document" | "product_video";
+                            currentVersion: {
+                                /** Format: uuid */
+                                id: string;
+                                number: number;
+                                label: string;
+                                title: null | string;
+                                language: string | null;
+                                file: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string | null;
+                                    mime: string;
+                                    size: number;
+                                    sha256: string;
+                                } | null;
+                                externalUrl: null | string;
+                                issuedOn: string | null;
+                                validFrom: string | null;
+                                validUntil: string | null;
+                                issuer: null | string;
+                                changeNote: null | string;
+                                predecessorId: string | null;
+                                /** Format: date-time */
+                                createdAt: string;
+                                createdBy: string;
+                                generated: boolean;
+                                distributionSafe: boolean;
+                            };
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "image" | "document" | "video";
+                            /** @enum {string} */
+                            role: "product" | "detail" | "packaging" | "application" | "technical_drawing" | "dimension_drawing" | "logo" | "other_image" | "datasheet" | "manual" | "installation" | "safety_datasheet" | "certificate" | "conformity" | "warranty" | "maintenance" | "catalog" | "spare_parts" | "other_document" | "product_video";
+                            currentVersion: {
+                                /** Format: uuid */
+                                id: string;
+                                number: number;
+                                label: string;
+                                title: null | string;
+                                language: string | null;
+                                file: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string | null;
+                                    mime: string;
+                                    size: number;
+                                    sha256: string;
+                                } | null;
+                                externalUrl: null | string;
+                                issuedOn: string | null;
+                                validFrom: string | null;
+                                validUntil: string | null;
+                                issuer: null | string;
+                                changeNote: null | string;
+                                predecessorId: string | null;
+                                /** Format: date-time */
+                                createdAt: string;
+                                createdBy: string;
+                                generated: boolean;
+                                distributionSafe: boolean;
+                            };
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_inventory__ownerKind__id_media_order: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                ownerKind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    items: {
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            assetId: string;
+                            /** @enum {string} */
+                            kind: "image" | "document" | "video";
+                            /** @enum {string} */
+                            role: "product" | "detail" | "packaging" | "application" | "technical_drawing" | "dimension_drawing" | "logo" | "other_image" | "datasheet" | "manual" | "installation" | "safety_datasheet" | "certificate" | "conformity" | "warranty" | "maintenance" | "catalog" | "spare_parts" | "other_document" | "product_video";
+                            sortOrder: number;
+                            main: boolean;
+                            /** @enum {string} */
+                            visibility: "internal" | "external";
+                            metadata: {
+                                locale: string;
+                                title?: string | null;
+                                alt?: string | null;
+                                description?: string | null;
+                                decorative?: boolean;
+                            }[];
+                            version: number;
+                            currentVersion: {
+                                /** Format: uuid */
+                                id: string;
+                                number: number;
+                                label: string;
+                                title: null | string;
+                                language: string | null;
+                                file: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string | null;
+                                    mime: string;
+                                    size: number;
+                                    sha256: string;
+                                } | null;
+                                externalUrl: null | string;
+                                issuedOn: string | null;
+                                validFrom: string | null;
+                                validUntil: string | null;
+                                issuer: null | string;
+                                changeNote: null | string;
+                                predecessorId: string | null;
+                                /** Format: date-time */
+                                createdAt: string;
+                                createdBy: string;
+                                generated: boolean;
+                                distributionSafe: boolean;
+                            };
+                            release: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                versionId: string;
+                                /** @enum {string} */
+                                scope: "public";
+                                /** Format: date-time */
+                                releasedAt: string;
+                            } | null;
+                            poster: {
+                                /** Format: uuid */
+                                assetId: string;
+                                /** Format: uuid */
+                                versionId: string;
+                            } | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                        filesAvailable: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            assetId: string;
+                            /** @enum {string} */
+                            kind: "image" | "document" | "video";
+                            /** @enum {string} */
+                            role: "product" | "detail" | "packaging" | "application" | "technical_drawing" | "dimension_drawing" | "logo" | "other_image" | "datasheet" | "manual" | "installation" | "safety_datasheet" | "certificate" | "conformity" | "warranty" | "maintenance" | "catalog" | "spare_parts" | "other_document" | "product_video";
+                            sortOrder: number;
+                            main: boolean;
+                            /** @enum {string} */
+                            visibility: "internal" | "external";
+                            metadata: {
+                                locale: string;
+                                title?: string | null;
+                                alt?: string | null;
+                                description?: string | null;
+                                decorative?: boolean;
+                            }[];
+                            version: number;
+                            currentVersion: {
+                                /** Format: uuid */
+                                id: string;
+                                number: number;
+                                label: string;
+                                title: null | string;
+                                language: string | null;
+                                file: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string | null;
+                                    mime: string;
+                                    size: number;
+                                    sha256: string;
+                                } | null;
+                                externalUrl: null | string;
+                                issuedOn: string | null;
+                                validFrom: string | null;
+                                validUntil: string | null;
+                                issuer: null | string;
+                                changeNote: null | string;
+                                predecessorId: string | null;
+                                /** Format: date-time */
+                                createdAt: string;
+                                createdBy: string;
+                                generated: boolean;
+                                distributionSafe: boolean;
+                            };
+                            release: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                versionId: string;
+                                /** @enum {string} */
+                                scope: "public";
+                                /** Format: date-time */
+                                releasedAt: string;
+                            } | null;
+                            poster: {
+                                /** Format: uuid */
+                                assetId: string;
+                                /** Format: uuid */
+                                versionId: string;
+                            } | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                        filesAvailable: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    DELETE__api_projects__projectId_inventory__ownerKind__id_media__assignmentId: {
+        parameters: {
+            query: {
+                version: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                ownerKind: string;
+                id: string;
+                assignmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {boolean} */
+                        detached: true;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {boolean} */
+                        detached: true;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PATCH__api_projects__projectId_inventory__ownerKind__id_media__assignmentId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                ownerKind: string;
+                id: string;
+                assignmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    role?: "product" | "detail" | "packaging" | "application" | "technical_drawing" | "dimension_drawing" | "logo" | "other_image" | "datasheet" | "manual" | "installation" | "safety_datasheet" | "certificate" | "conformity" | "warranty" | "maintenance" | "catalog" | "spare_parts" | "other_document" | "product_video";
+                    metadata?: {
+                        locale: string;
+                        title?: string | null;
+                        alt?: string | null;
+                        description?: string | null;
+                        decorative?: boolean;
+                    }[];
+                    version: number;
+                    main?: boolean;
+                    /** @enum {string} */
+                    visibility?: "internal" | "external";
+                    posterAssetId?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        assetId: string;
+                        /** @enum {string} */
+                        kind: "image" | "document" | "video";
+                        /** @enum {string} */
+                        role: "product" | "detail" | "packaging" | "application" | "technical_drawing" | "dimension_drawing" | "logo" | "other_image" | "datasheet" | "manual" | "installation" | "safety_datasheet" | "certificate" | "conformity" | "warranty" | "maintenance" | "catalog" | "spare_parts" | "other_document" | "product_video";
+                        sortOrder: number;
+                        main: boolean;
+                        /** @enum {string} */
+                        visibility: "internal" | "external";
+                        metadata: {
+                            locale: string;
+                            title?: string | null;
+                            alt?: string | null;
+                            description?: string | null;
+                            decorative?: boolean;
+                        }[];
+                        version: number;
+                        currentVersion: {
+                            /** Format: uuid */
+                            id: string;
+                            number: number;
+                            label: string;
+                            title: null | string;
+                            language: string | null;
+                            file: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string | null;
+                                mime: string;
+                                size: number;
+                                sha256: string;
+                            } | null;
+                            externalUrl: null | string;
+                            issuedOn: string | null;
+                            validFrom: string | null;
+                            validUntil: string | null;
+                            issuer: null | string;
+                            changeNote: null | string;
+                            predecessorId: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            generated: boolean;
+                            distributionSafe: boolean;
+                        };
+                        release: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            versionId: string;
+                            /** @enum {string} */
+                            scope: "public";
+                            /** Format: date-time */
+                            releasedAt: string;
+                        } | null;
+                        poster: {
+                            /** Format: uuid */
+                            assetId: string;
+                            /** Format: uuid */
+                            versionId: string;
+                        } | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        assetId: string;
+                        /** @enum {string} */
+                        kind: "image" | "document" | "video";
+                        /** @enum {string} */
+                        role: "product" | "detail" | "packaging" | "application" | "technical_drawing" | "dimension_drawing" | "logo" | "other_image" | "datasheet" | "manual" | "installation" | "safety_datasheet" | "certificate" | "conformity" | "warranty" | "maintenance" | "catalog" | "spare_parts" | "other_document" | "product_video";
+                        sortOrder: number;
+                        main: boolean;
+                        /** @enum {string} */
+                        visibility: "internal" | "external";
+                        metadata: {
+                            locale: string;
+                            title?: string | null;
+                            alt?: string | null;
+                            description?: string | null;
+                            decorative?: boolean;
+                        }[];
+                        version: number;
+                        currentVersion: {
+                            /** Format: uuid */
+                            id: string;
+                            number: number;
+                            label: string;
+                            title: null | string;
+                            language: string | null;
+                            file: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string | null;
+                                mime: string;
+                                size: number;
+                                sha256: string;
+                            } | null;
+                            externalUrl: null | string;
+                            issuedOn: string | null;
+                            validFrom: string | null;
+                            validUntil: string | null;
+                            issuer: null | string;
+                            changeNote: null | string;
+                            predecessorId: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            generated: boolean;
+                            distributionSafe: boolean;
+                        };
+                        release: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            versionId: string;
+                            /** @enum {string} */
+                            scope: "public";
+                            /** Format: date-time */
+                            releasedAt: string;
+                        } | null;
+                        poster: {
+                            /** Format: uuid */
+                            assetId: string;
+                            /** Format: uuid */
+                            versionId: string;
+                        } | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory__ownerKind__id_media__assignmentId_impact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                ownerKind: string;
+                id: string;
+                assignmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        otherAssignments: number;
+                        retainedVersions: number;
+                        liveReleases: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        otherAssignments: number;
+                        retainedVersions: number;
+                        liveReleases: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory__ownerKind__id_media__assignmentId_versions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                ownerKind: string;
+                id: string;
+                assignmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            number: number;
+                            label: string;
+                            title: null | string;
+                            language: string | null;
+                            file: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string | null;
+                                mime: string;
+                                size: number;
+                                sha256: string;
+                            } | null;
+                            externalUrl: null | string;
+                            issuedOn: string | null;
+                            validFrom: string | null;
+                            validUntil: string | null;
+                            issuer: null | string;
+                            changeNote: null | string;
+                            predecessorId: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            generated: boolean;
+                            distributionSafe: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            number: number;
+                            label: string;
+                            title: null | string;
+                            language: string | null;
+                            file: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string | null;
+                                mime: string;
+                                size: number;
+                                sha256: string;
+                            } | null;
+                            externalUrl: null | string;
+                            issuedOn: string | null;
+                            validFrom: string | null;
+                            validUntil: string | null;
+                            issuer: null | string;
+                            changeNote: null | string;
+                            predecessorId: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            generated: boolean;
+                            distributionSafe: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory__ownerKind__id_media__assignmentId_versions: {
+        parameters: {
+            query: {
+                title?: string;
+                language?: string;
+                versionLabel?: string;
+                issuedOn?: string;
+                validFrom?: string;
+                validUntil?: string;
+                issuer?: string;
+                changeNote?: string;
+                version: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                ownerKind: string;
+                id: string;
+                assignmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        item: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            assetId: string;
+                            /** @enum {string} */
+                            kind: "image" | "document" | "video";
+                            /** @enum {string} */
+                            role: "product" | "detail" | "packaging" | "application" | "technical_drawing" | "dimension_drawing" | "logo" | "other_image" | "datasheet" | "manual" | "installation" | "safety_datasheet" | "certificate" | "conformity" | "warranty" | "maintenance" | "catalog" | "spare_parts" | "other_document" | "product_video";
+                            sortOrder: number;
+                            main: boolean;
+                            /** @enum {string} */
+                            visibility: "internal" | "external";
+                            metadata: {
+                                locale: string;
+                                title?: string | null;
+                                alt?: string | null;
+                                description?: string | null;
+                                decorative?: boolean;
+                            }[];
+                            version: number;
+                            currentVersion: {
+                                /** Format: uuid */
+                                id: string;
+                                number: number;
+                                label: string;
+                                title: null | string;
+                                language: string | null;
+                                file: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string | null;
+                                    mime: string;
+                                    size: number;
+                                    sha256: string;
+                                } | null;
+                                externalUrl: null | string;
+                                issuedOn: string | null;
+                                validFrom: string | null;
+                                validUntil: string | null;
+                                issuer: null | string;
+                                changeNote: null | string;
+                                predecessorId: string | null;
+                                /** Format: date-time */
+                                createdAt: string;
+                                createdBy: string;
+                                generated: boolean;
+                                distributionSafe: boolean;
+                            };
+                            release: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                versionId: string;
+                                /** @enum {string} */
+                                scope: "public";
+                                /** Format: date-time */
+                                releasedAt: string;
+                            } | null;
+                            poster: {
+                                /** Format: uuid */
+                                assetId: string;
+                                /** Format: uuid */
+                                versionId: string;
+                            } | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory__ownerKind__id_media__assignmentId_restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                ownerKind: string;
+                id: string;
+                assignmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    /** Format: uuid */
+                    versionId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        assetId: string;
+                        /** @enum {string} */
+                        kind: "image" | "document" | "video";
+                        /** @enum {string} */
+                        role: "product" | "detail" | "packaging" | "application" | "technical_drawing" | "dimension_drawing" | "logo" | "other_image" | "datasheet" | "manual" | "installation" | "safety_datasheet" | "certificate" | "conformity" | "warranty" | "maintenance" | "catalog" | "spare_parts" | "other_document" | "product_video";
+                        sortOrder: number;
+                        main: boolean;
+                        /** @enum {string} */
+                        visibility: "internal" | "external";
+                        metadata: {
+                            locale: string;
+                            title?: string | null;
+                            alt?: string | null;
+                            description?: string | null;
+                            decorative?: boolean;
+                        }[];
+                        version: number;
+                        currentVersion: {
+                            /** Format: uuid */
+                            id: string;
+                            number: number;
+                            label: string;
+                            title: null | string;
+                            language: string | null;
+                            file: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string | null;
+                                mime: string;
+                                size: number;
+                                sha256: string;
+                            } | null;
+                            externalUrl: null | string;
+                            issuedOn: string | null;
+                            validFrom: string | null;
+                            validUntil: string | null;
+                            issuer: null | string;
+                            changeNote: null | string;
+                            predecessorId: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            generated: boolean;
+                            distributionSafe: boolean;
+                        };
+                        release: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            versionId: string;
+                            /** @enum {string} */
+                            scope: "public";
+                            /** Format: date-time */
+                            releasedAt: string;
+                        } | null;
+                        poster: {
+                            /** Format: uuid */
+                            assetId: string;
+                            /** Format: uuid */
+                            versionId: string;
+                        } | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        assetId: string;
+                        /** @enum {string} */
+                        kind: "image" | "document" | "video";
+                        /** @enum {string} */
+                        role: "product" | "detail" | "packaging" | "application" | "technical_drawing" | "dimension_drawing" | "logo" | "other_image" | "datasheet" | "manual" | "installation" | "safety_datasheet" | "certificate" | "conformity" | "warranty" | "maintenance" | "catalog" | "spare_parts" | "other_document" | "product_video";
+                        sortOrder: number;
+                        main: boolean;
+                        /** @enum {string} */
+                        visibility: "internal" | "external";
+                        metadata: {
+                            locale: string;
+                            title?: string | null;
+                            alt?: string | null;
+                            description?: string | null;
+                            decorative?: boolean;
+                        }[];
+                        version: number;
+                        currentVersion: {
+                            /** Format: uuid */
+                            id: string;
+                            number: number;
+                            label: string;
+                            title: null | string;
+                            language: string | null;
+                            file: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string | null;
+                                mime: string;
+                                size: number;
+                                sha256: string;
+                            } | null;
+                            externalUrl: null | string;
+                            issuedOn: string | null;
+                            validFrom: string | null;
+                            validUntil: string | null;
+                            issuer: null | string;
+                            changeNote: null | string;
+                            predecessorId: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            generated: boolean;
+                            distributionSafe: boolean;
+                        };
+                        release: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            versionId: string;
+                            /** @enum {string} */
+                            scope: "public";
+                            /** Format: date-time */
+                            releasedAt: string;
+                        } | null;
+                        poster: {
+                            /** Format: uuid */
+                            assetId: string;
+                            /** Format: uuid */
+                            versionId: string;
+                        } | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory__ownerKind__id_media__assignmentId_release: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                ownerKind: string;
+                id: string;
+                assignmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    /** Format: uuid */
+                    versionId: string;
+                    /** @enum {string} */
+                    scope: "public";
+                    /** @enum {boolean} */
+                    confirmed: true;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        assetId: string;
+                        /** @enum {string} */
+                        kind: "image" | "document" | "video";
+                        /** @enum {string} */
+                        role: "product" | "detail" | "packaging" | "application" | "technical_drawing" | "dimension_drawing" | "logo" | "other_image" | "datasheet" | "manual" | "installation" | "safety_datasheet" | "certificate" | "conformity" | "warranty" | "maintenance" | "catalog" | "spare_parts" | "other_document" | "product_video";
+                        sortOrder: number;
+                        main: boolean;
+                        /** @enum {string} */
+                        visibility: "internal" | "external";
+                        metadata: {
+                            locale: string;
+                            title?: string | null;
+                            alt?: string | null;
+                            description?: string | null;
+                            decorative?: boolean;
+                        }[];
+                        version: number;
+                        currentVersion: {
+                            /** Format: uuid */
+                            id: string;
+                            number: number;
+                            label: string;
+                            title: null | string;
+                            language: string | null;
+                            file: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string | null;
+                                mime: string;
+                                size: number;
+                                sha256: string;
+                            } | null;
+                            externalUrl: null | string;
+                            issuedOn: string | null;
+                            validFrom: string | null;
+                            validUntil: string | null;
+                            issuer: null | string;
+                            changeNote: null | string;
+                            predecessorId: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            generated: boolean;
+                            distributionSafe: boolean;
+                        };
+                        release: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            versionId: string;
+                            /** @enum {string} */
+                            scope: "public";
+                            /** Format: date-time */
+                            releasedAt: string;
+                        } | null;
+                        poster: {
+                            /** Format: uuid */
+                            assetId: string;
+                            /** Format: uuid */
+                            versionId: string;
+                        } | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        assetId: string;
+                        /** @enum {string} */
+                        kind: "image" | "document" | "video";
+                        /** @enum {string} */
+                        role: "product" | "detail" | "packaging" | "application" | "technical_drawing" | "dimension_drawing" | "logo" | "other_image" | "datasheet" | "manual" | "installation" | "safety_datasheet" | "certificate" | "conformity" | "warranty" | "maintenance" | "catalog" | "spare_parts" | "other_document" | "product_video";
+                        sortOrder: number;
+                        main: boolean;
+                        /** @enum {string} */
+                        visibility: "internal" | "external";
+                        metadata: {
+                            locale: string;
+                            title?: string | null;
+                            alt?: string | null;
+                            description?: string | null;
+                            decorative?: boolean;
+                        }[];
+                        version: number;
+                        currentVersion: {
+                            /** Format: uuid */
+                            id: string;
+                            number: number;
+                            label: string;
+                            title: null | string;
+                            language: string | null;
+                            file: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string | null;
+                                mime: string;
+                                size: number;
+                                sha256: string;
+                            } | null;
+                            externalUrl: null | string;
+                            issuedOn: string | null;
+                            validFrom: string | null;
+                            validUntil: string | null;
+                            issuer: null | string;
+                            changeNote: null | string;
+                            predecessorId: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            generated: boolean;
+                            distributionSafe: boolean;
+                        };
+                        release: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            versionId: string;
+                            /** @enum {string} */
+                            scope: "public";
+                            /** Format: date-time */
+                            releasedAt: string;
+                        } | null;
+                        poster: {
+                            /** Format: uuid */
+                            assetId: string;
+                            /** Format: uuid */
+                            versionId: string;
+                        } | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory__ownerKind__id_media__assignmentId_revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                ownerKind: string;
+                id: string;
+                assignmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    /** Format: uuid */
+                    releaseId: string;
+                    /** @enum {boolean} */
+                    confirmed: true;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        assetId: string;
+                        /** @enum {string} */
+                        kind: "image" | "document" | "video";
+                        /** @enum {string} */
+                        role: "product" | "detail" | "packaging" | "application" | "technical_drawing" | "dimension_drawing" | "logo" | "other_image" | "datasheet" | "manual" | "installation" | "safety_datasheet" | "certificate" | "conformity" | "warranty" | "maintenance" | "catalog" | "spare_parts" | "other_document" | "product_video";
+                        sortOrder: number;
+                        main: boolean;
+                        /** @enum {string} */
+                        visibility: "internal" | "external";
+                        metadata: {
+                            locale: string;
+                            title?: string | null;
+                            alt?: string | null;
+                            description?: string | null;
+                            decorative?: boolean;
+                        }[];
+                        version: number;
+                        currentVersion: {
+                            /** Format: uuid */
+                            id: string;
+                            number: number;
+                            label: string;
+                            title: null | string;
+                            language: string | null;
+                            file: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string | null;
+                                mime: string;
+                                size: number;
+                                sha256: string;
+                            } | null;
+                            externalUrl: null | string;
+                            issuedOn: string | null;
+                            validFrom: string | null;
+                            validUntil: string | null;
+                            issuer: null | string;
+                            changeNote: null | string;
+                            predecessorId: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            generated: boolean;
+                            distributionSafe: boolean;
+                        };
+                        release: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            versionId: string;
+                            /** @enum {string} */
+                            scope: "public";
+                            /** Format: date-time */
+                            releasedAt: string;
+                        } | null;
+                        poster: {
+                            /** Format: uuid */
+                            assetId: string;
+                            /** Format: uuid */
+                            versionId: string;
+                        } | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        assetId: string;
+                        /** @enum {string} */
+                        kind: "image" | "document" | "video";
+                        /** @enum {string} */
+                        role: "product" | "detail" | "packaging" | "application" | "technical_drawing" | "dimension_drawing" | "logo" | "other_image" | "datasheet" | "manual" | "installation" | "safety_datasheet" | "certificate" | "conformity" | "warranty" | "maintenance" | "catalog" | "spare_parts" | "other_document" | "product_video";
+                        sortOrder: number;
+                        main: boolean;
+                        /** @enum {string} */
+                        visibility: "internal" | "external";
+                        metadata: {
+                            locale: string;
+                            title?: string | null;
+                            alt?: string | null;
+                            description?: string | null;
+                            decorative?: boolean;
+                        }[];
+                        version: number;
+                        currentVersion: {
+                            /** Format: uuid */
+                            id: string;
+                            number: number;
+                            label: string;
+                            title: null | string;
+                            language: string | null;
+                            file: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string | null;
+                                mime: string;
+                                size: number;
+                                sha256: string;
+                            } | null;
+                            externalUrl: null | string;
+                            issuedOn: string | null;
+                            validFrom: string | null;
+                            validUntil: string | null;
+                            issuer: null | string;
+                            changeNote: null | string;
+                            predecessorId: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            generated: boolean;
+                            distributionSafe: boolean;
+                        };
+                        release: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            versionId: string;
+                            /** @enum {string} */
+                            scope: "public";
+                            /** Format: date-time */
+                            releasedAt: string;
+                        } | null;
+                        poster: {
+                            /** Format: uuid */
+                            assetId: string;
+                            /** Format: uuid */
+                            versionId: string;
+                        } | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory__ownerKind__id_media__assignmentId_versions__versionId_content: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                ownerKind: string;
+                id: string;
+                assignmentId: string;
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_v1_inventory_media__releaseId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                releaseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory_articles__id_datasheets_sources: {
+        parameters: {
+            query: {
+                language: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        snapshot: {
+                            /** Format: uuid */
+                            articleId: string;
+                            articleVersion: number;
+                            language: string;
+                            /** @enum {string} */
+                            template: "standard-v1";
+                            templateLanguage: string;
+                            /** Format: date-time */
+                            generatedAt: string;
+                            createdBy: string;
+                            documentVersion: number;
+                            companyName: string;
+                            mainImage: {
+                                /** Format: uuid */
+                                assignmentId: string;
+                                /** Format: uuid */
+                                versionId: string;
+                                sha256: string;
+                                alt: string | null;
+                            } | null;
+                            companyLogo: {
+                                /** Format: uuid */
+                                assignmentId: string;
+                                /** Format: uuid */
+                                versionId: string;
+                                sha256: string;
+                                alt: string | null;
+                            } | null;
+                            product: {
+                                name: string;
+                                sku: string;
+                                unit: string;
+                                manufacturer: null | string;
+                                brand: null | string;
+                                manufacturerPartNumber: null | string;
+                                gtin: null | string;
+                                shortDescription: null | string;
+                                technicalDescription: null | string;
+                            };
+                            groups: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                rows: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    label: string;
+                                    value: string;
+                                    valueVersion: number;
+                                }[];
+                            }[];
+                            documents: {
+                                /** Format: uuid */
+                                assignmentId: string;
+                                /** Format: uuid */
+                                versionId: string;
+                                sha256: string;
+                                role: string;
+                                title: string;
+                                versionLabel: string;
+                                language: null | string;
+                            }[];
+                        };
+                        attributeOptions: {
+                            /** Format: uuid */
+                            id: string;
+                            label: string;
+                            value: string;
+                            valueVersion: number;
+                            group: string;
+                        }[];
+                        logoOptions: {
+                            /** Format: uuid */
+                            id: string;
+                            label: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        snapshot: {
+                            /** Format: uuid */
+                            articleId: string;
+                            articleVersion: number;
+                            language: string;
+                            /** @enum {string} */
+                            template: "standard-v1";
+                            templateLanguage: string;
+                            /** Format: date-time */
+                            generatedAt: string;
+                            createdBy: string;
+                            documentVersion: number;
+                            companyName: string;
+                            mainImage: {
+                                /** Format: uuid */
+                                assignmentId: string;
+                                /** Format: uuid */
+                                versionId: string;
+                                sha256: string;
+                                alt: string | null;
+                            } | null;
+                            companyLogo: {
+                                /** Format: uuid */
+                                assignmentId: string;
+                                /** Format: uuid */
+                                versionId: string;
+                                sha256: string;
+                                alt: string | null;
+                            } | null;
+                            product: {
+                                name: string;
+                                sku: string;
+                                unit: string;
+                                manufacturer: null | string;
+                                brand: null | string;
+                                manufacturerPartNumber: null | string;
+                                gtin: null | string;
+                                shortDescription: null | string;
+                                technicalDescription: null | string;
+                            };
+                            groups: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                rows: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    label: string;
+                                    value: string;
+                                    valueVersion: number;
+                                }[];
+                            }[];
+                            documents: {
+                                /** Format: uuid */
+                                assignmentId: string;
+                                /** Format: uuid */
+                                versionId: string;
+                                sha256: string;
+                                role: string;
+                                title: string;
+                                versionLabel: string;
+                                language: null | string;
+                            }[];
+                        };
+                        attributeOptions: {
+                            /** Format: uuid */
+                            id: string;
+                            label: string;
+                            value: string;
+                            valueVersion: number;
+                            group: string;
+                        }[];
+                        logoOptions: {
+                            /** Format: uuid */
+                            id: string;
+                            label: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_articles__id_datasheets_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    language: string;
+                    /** @enum {string} */
+                    template: "standard-v1";
+                    /** Format: uuid */
+                    assignmentId?: string;
+                    version?: number;
+                    /** @default [] */
+                    attributeIds?: string[];
+                    /** Format: uuid */
+                    companyLogoAssignmentId?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        snapshot: {
+                            /** Format: uuid */
+                            articleId: string;
+                            articleVersion: number;
+                            language: string;
+                            /** @enum {string} */
+                            template: "standard-v1";
+                            templateLanguage: string;
+                            /** Format: date-time */
+                            generatedAt: string;
+                            createdBy: string;
+                            documentVersion: number;
+                            companyName: string;
+                            mainImage: {
+                                /** Format: uuid */
+                                assignmentId: string;
+                                /** Format: uuid */
+                                versionId: string;
+                                sha256: string;
+                                alt: string | null;
+                            } | null;
+                            companyLogo: {
+                                /** Format: uuid */
+                                assignmentId: string;
+                                /** Format: uuid */
+                                versionId: string;
+                                sha256: string;
+                                alt: string | null;
+                            } | null;
+                            product: {
+                                name: string;
+                                sku: string;
+                                unit: string;
+                                manufacturer: null | string;
+                                brand: null | string;
+                                manufacturerPartNumber: null | string;
+                                gtin: null | string;
+                                shortDescription: null | string;
+                                technicalDescription: null | string;
+                            };
+                            groups: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                rows: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    label: string;
+                                    value: string;
+                                    valueVersion: number;
+                                }[];
+                            }[];
+                            documents: {
+                                /** Format: uuid */
+                                assignmentId: string;
+                                /** Format: uuid */
+                                versionId: string;
+                                sha256: string;
+                                role: string;
+                                title: string;
+                                versionLabel: string;
+                                language: null | string;
+                            }[];
+                        };
+                        pdfBase64: string;
+                        previewHash: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        snapshot: {
+                            /** Format: uuid */
+                            articleId: string;
+                            articleVersion: number;
+                            language: string;
+                            /** @enum {string} */
+                            template: "standard-v1";
+                            templateLanguage: string;
+                            /** Format: date-time */
+                            generatedAt: string;
+                            createdBy: string;
+                            documentVersion: number;
+                            companyName: string;
+                            mainImage: {
+                                /** Format: uuid */
+                                assignmentId: string;
+                                /** Format: uuid */
+                                versionId: string;
+                                sha256: string;
+                                alt: string | null;
+                            } | null;
+                            companyLogo: {
+                                /** Format: uuid */
+                                assignmentId: string;
+                                /** Format: uuid */
+                                versionId: string;
+                                sha256: string;
+                                alt: string | null;
+                            } | null;
+                            product: {
+                                name: string;
+                                sku: string;
+                                unit: string;
+                                manufacturer: null | string;
+                                brand: null | string;
+                                manufacturerPartNumber: null | string;
+                                gtin: null | string;
+                                shortDescription: null | string;
+                                technicalDescription: null | string;
+                            };
+                            groups: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                rows: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    label: string;
+                                    value: string;
+                                    valueVersion: number;
+                                }[];
+                            }[];
+                            documents: {
+                                /** Format: uuid */
+                                assignmentId: string;
+                                /** Format: uuid */
+                                versionId: string;
+                                sha256: string;
+                                role: string;
+                                title: string;
+                                versionLabel: string;
+                                language: null | string;
+                            }[];
+                        };
+                        pdfBase64: string;
+                        previewHash: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_articles__id_datasheets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    language: string;
+                    /** @enum {string} */
+                    template: "standard-v1";
+                    /** Format: uuid */
+                    assignmentId?: string;
+                    version?: number;
+                    /** @default [] */
+                    attributeIds?: string[];
+                    /** Format: uuid */
+                    companyLogoAssignmentId?: string;
+                    previewHash: string;
+                    /** Format: date-time */
+                    generatedAt: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        assetId: string;
+                        /** @enum {string} */
+                        kind: "image" | "document" | "video";
+                        /** @enum {string} */
+                        role: "product" | "detail" | "packaging" | "application" | "technical_drawing" | "dimension_drawing" | "logo" | "other_image" | "datasheet" | "manual" | "installation" | "safety_datasheet" | "certificate" | "conformity" | "warranty" | "maintenance" | "catalog" | "spare_parts" | "other_document" | "product_video";
+                        sortOrder: number;
+                        main: boolean;
+                        /** @enum {string} */
+                        visibility: "internal" | "external";
+                        metadata: {
+                            locale: string;
+                            title?: string | null;
+                            alt?: string | null;
+                            description?: string | null;
+                            decorative?: boolean;
+                        }[];
+                        version: number;
+                        currentVersion: {
+                            /** Format: uuid */
+                            id: string;
+                            number: number;
+                            label: string;
+                            title: null | string;
+                            language: string | null;
+                            file: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string | null;
+                                mime: string;
+                                size: number;
+                                sha256: string;
+                            } | null;
+                            externalUrl: null | string;
+                            issuedOn: string | null;
+                            validFrom: string | null;
+                            validUntil: string | null;
+                            issuer: null | string;
+                            changeNote: null | string;
+                            predecessorId: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            generated: boolean;
+                            distributionSafe: boolean;
+                        };
+                        release: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            versionId: string;
+                            /** @enum {string} */
+                            scope: "public";
+                            /** Format: date-time */
+                            releasedAt: string;
+                        } | null;
+                        poster: {
+                            /** Format: uuid */
+                            assetId: string;
+                            /** Format: uuid */
+                            versionId: string;
+                        } | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        assetId: string;
+                        /** @enum {string} */
+                        kind: "image" | "document" | "video";
+                        /** @enum {string} */
+                        role: "product" | "detail" | "packaging" | "application" | "technical_drawing" | "dimension_drawing" | "logo" | "other_image" | "datasheet" | "manual" | "installation" | "safety_datasheet" | "certificate" | "conformity" | "warranty" | "maintenance" | "catalog" | "spare_parts" | "other_document" | "product_video";
+                        sortOrder: number;
+                        main: boolean;
+                        /** @enum {string} */
+                        visibility: "internal" | "external";
+                        metadata: {
+                            locale: string;
+                            title?: string | null;
+                            alt?: string | null;
+                            description?: string | null;
+                            decorative?: boolean;
+                        }[];
+                        version: number;
+                        currentVersion: {
+                            /** Format: uuid */
+                            id: string;
+                            number: number;
+                            label: string;
+                            title: null | string;
+                            language: string | null;
+                            file: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string | null;
+                                mime: string;
+                                size: number;
+                                sha256: string;
+                            } | null;
+                            externalUrl: null | string;
+                            issuedOn: string | null;
+                            validFrom: string | null;
+                            validUntil: string | null;
+                            issuer: null | string;
+                            changeNote: null | string;
+                            predecessorId: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            generated: boolean;
+                            distributionSafe: boolean;
+                        };
+                        release: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            versionId: string;
+                            /** @enum {string} */
+                            scope: "public";
+                            /** Format: date-time */
+                            releasedAt: string;
+                        } | null;
+                        poster: {
+                            /** Format: uuid */
+                            assetId: string;
+                            /** Format: uuid */
+                            versionId: string;
+                        } | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     GET__api_projects__projectId_inventory_content_languages: {
         parameters: {
             query?: never;
@@ -82701,10 +86725,17 @@ export interface operations {
                 hasLongDescription?: "true" | "false";
                 missingTranslations?: "true" | "false";
                 missingSeo?: "true" | "false";
+                hasImages?: "true" | "false";
+                hasMainImage?: "true" | "false";
+                mediaDocumentType?: "datasheet" | "manual" | "installation" | "safety_datasheet" | "certificate" | "conformity" | "warranty" | "maintenance" | "catalog" | "spare_parts" | "other_document";
+                mediaDocumentMissing?: "true" | "false";
+                hasExpiredDocuments?: "true" | "false";
+                missingAlt?: "true" | "false";
+                hasUnreleasedDocuments?: "true" | "false";
                 attributeFilters?: string;
                 category?: ("all" | "uncategorized") | string;
                 descendants?: "true" | "false";
-                sort?: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags" | "articleType" | "lifecycle" | "condition" | "salesEnabled" | "purchasingEnabled" | "stockMode" | "taxClassId" | "originCountry" | "customsCode" | "releaseDate" | "discontinueDate" | "attributeQuality" | "hasShortDescription" | "hasLongDescription" | "missingTranslations" | "missingSeo";
+                sort?: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags" | "articleType" | "lifecycle" | "condition" | "salesEnabled" | "purchasingEnabled" | "stockMode" | "taxClassId" | "originCountry" | "customsCode" | "releaseDate" | "discontinueDate" | "attributeQuality" | "hasShortDescription" | "hasLongDescription" | "missingTranslations" | "missingSeo" | "mainImage";
                 direction?: "asc" | "desc";
                 page?: string;
                 pageSize?: string;
@@ -82725,6 +86756,21 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
+                            mediaSummary: {
+                                imageCount: number;
+                                documentCount: number;
+                                mainImage: {
+                                    /** Format: uuid */
+                                    assignmentId: string;
+                                    /** Format: uuid */
+                                    versionId: string;
+                                    alt: string | null;
+                                    decorative: boolean;
+                                } | null;
+                                hasExpiredDocuments: boolean;
+                                missingAlt: boolean;
+                                hasUnreleasedDocuments: boolean;
+                            };
                             attributeQuality: ("complete" | "incomplete" | "conflict") | null;
                             master: {
                                 /** @enum {string} */
@@ -82835,6 +86881,21 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
+                            mediaSummary: {
+                                imageCount: number;
+                                documentCount: number;
+                                mainImage: {
+                                    /** Format: uuid */
+                                    assignmentId: string;
+                                    /** Format: uuid */
+                                    versionId: string;
+                                    alt: string | null;
+                                    decorative: boolean;
+                                } | null;
+                                hasExpiredDocuments: boolean;
+                                missingAlt: boolean;
+                                hasUnreleasedDocuments: boolean;
+                            };
                             attributeQuality: ("complete" | "incomplete" | "conflict") | null;
                             master: {
                                 /** @enum {string} */
@@ -86708,6 +90769,7 @@ export interface operations {
                     version: number;
                     active: boolean;
                     copyContent?: boolean;
+                    copyMedia?: boolean;
                 };
             };
         };
@@ -87227,13 +91289,13 @@ export interface operations {
                         preference: {
                             columns: {
                                 /** @enum {string} */
-                                id: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags" | "articleType" | "lifecycle" | "condition" | "salesEnabled" | "purchasingEnabled" | "stockMode" | "taxClassId" | "originCountry" | "customsCode" | "releaseDate" | "discontinueDate" | "attributeQuality" | "hasShortDescription" | "hasLongDescription" | "missingTranslations" | "missingSeo";
+                                id: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags" | "articleType" | "lifecycle" | "condition" | "salesEnabled" | "purchasingEnabled" | "stockMode" | "taxClassId" | "originCountry" | "customsCode" | "releaseDate" | "discontinueDate" | "attributeQuality" | "hasShortDescription" | "hasLongDescription" | "missingTranslations" | "missingSeo" | "mainImage";
                                 visible: boolean;
                                 width: number;
                             }[];
                             sort: {
                                 /** @enum {string} */
-                                id: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags" | "articleType" | "lifecycle" | "condition" | "salesEnabled" | "purchasingEnabled" | "stockMode" | "taxClassId" | "originCountry" | "customsCode" | "releaseDate" | "discontinueDate" | "attributeQuality" | "hasShortDescription" | "hasLongDescription" | "missingTranslations" | "missingSeo";
+                                id: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags" | "articleType" | "lifecycle" | "condition" | "salesEnabled" | "purchasingEnabled" | "stockMode" | "taxClassId" | "originCountry" | "customsCode" | "releaseDate" | "discontinueDate" | "attributeQuality" | "hasShortDescription" | "hasLongDescription" | "missingTranslations" | "missingSeo" | "mainImage";
                                 /** @enum {string} */
                                 direction: "asc" | "desc";
                             };
@@ -87251,13 +91313,13 @@ export interface operations {
                         preference: {
                             columns: {
                                 /** @enum {string} */
-                                id: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags" | "articleType" | "lifecycle" | "condition" | "salesEnabled" | "purchasingEnabled" | "stockMode" | "taxClassId" | "originCountry" | "customsCode" | "releaseDate" | "discontinueDate" | "attributeQuality" | "hasShortDescription" | "hasLongDescription" | "missingTranslations" | "missingSeo";
+                                id: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags" | "articleType" | "lifecycle" | "condition" | "salesEnabled" | "purchasingEnabled" | "stockMode" | "taxClassId" | "originCountry" | "customsCode" | "releaseDate" | "discontinueDate" | "attributeQuality" | "hasShortDescription" | "hasLongDescription" | "missingTranslations" | "missingSeo" | "mainImage";
                                 visible: boolean;
                                 width: number;
                             }[];
                             sort: {
                                 /** @enum {string} */
-                                id: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags" | "articleType" | "lifecycle" | "condition" | "salesEnabled" | "purchasingEnabled" | "stockMode" | "taxClassId" | "originCountry" | "customsCode" | "releaseDate" | "discontinueDate" | "attributeQuality" | "hasShortDescription" | "hasLongDescription" | "missingTranslations" | "missingSeo";
+                                id: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags" | "articleType" | "lifecycle" | "condition" | "salesEnabled" | "purchasingEnabled" | "stockMode" | "taxClassId" | "originCountry" | "customsCode" | "releaseDate" | "discontinueDate" | "attributeQuality" | "hasShortDescription" | "hasLongDescription" | "missingTranslations" | "missingSeo" | "mainImage";
                                 /** @enum {string} */
                                 direction: "asc" | "desc";
                             };
@@ -87366,13 +91428,13 @@ export interface operations {
                     preference: {
                         columns: {
                             /** @enum {string} */
-                            id: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags" | "articleType" | "lifecycle" | "condition" | "salesEnabled" | "purchasingEnabled" | "stockMode" | "taxClassId" | "originCountry" | "customsCode" | "releaseDate" | "discontinueDate" | "attributeQuality" | "hasShortDescription" | "hasLongDescription" | "missingTranslations" | "missingSeo";
+                            id: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags" | "articleType" | "lifecycle" | "condition" | "salesEnabled" | "purchasingEnabled" | "stockMode" | "taxClassId" | "originCountry" | "customsCode" | "releaseDate" | "discontinueDate" | "attributeQuality" | "hasShortDescription" | "hasLongDescription" | "missingTranslations" | "missingSeo" | "mainImage";
                             visible: boolean;
                             width: number;
                         }[];
                         sort: {
                             /** @enum {string} */
-                            id: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags" | "articleType" | "lifecycle" | "condition" | "salesEnabled" | "purchasingEnabled" | "stockMode" | "taxClassId" | "originCountry" | "customsCode" | "releaseDate" | "discontinueDate" | "attributeQuality" | "hasShortDescription" | "hasLongDescription" | "missingTranslations" | "missingSeo";
+                            id: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags" | "articleType" | "lifecycle" | "condition" | "salesEnabled" | "purchasingEnabled" | "stockMode" | "taxClassId" | "originCountry" | "customsCode" | "releaseDate" | "discontinueDate" | "attributeQuality" | "hasShortDescription" | "hasLongDescription" | "missingTranslations" | "missingSeo" | "mainImage";
                             /** @enum {string} */
                             direction: "asc" | "desc";
                         };
@@ -87391,13 +91453,13 @@ export interface operations {
                         preference: {
                             columns: {
                                 /** @enum {string} */
-                                id: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags" | "articleType" | "lifecycle" | "condition" | "salesEnabled" | "purchasingEnabled" | "stockMode" | "taxClassId" | "originCountry" | "customsCode" | "releaseDate" | "discontinueDate" | "attributeQuality" | "hasShortDescription" | "hasLongDescription" | "missingTranslations" | "missingSeo";
+                                id: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags" | "articleType" | "lifecycle" | "condition" | "salesEnabled" | "purchasingEnabled" | "stockMode" | "taxClassId" | "originCountry" | "customsCode" | "releaseDate" | "discontinueDate" | "attributeQuality" | "hasShortDescription" | "hasLongDescription" | "missingTranslations" | "missingSeo" | "mainImage";
                                 visible: boolean;
                                 width: number;
                             }[];
                             sort: {
                                 /** @enum {string} */
-                                id: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags" | "articleType" | "lifecycle" | "condition" | "salesEnabled" | "purchasingEnabled" | "stockMode" | "taxClassId" | "originCountry" | "customsCode" | "releaseDate" | "discontinueDate" | "attributeQuality" | "hasShortDescription" | "hasLongDescription" | "missingTranslations" | "missingSeo";
+                                id: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags" | "articleType" | "lifecycle" | "condition" | "salesEnabled" | "purchasingEnabled" | "stockMode" | "taxClassId" | "originCountry" | "customsCode" | "releaseDate" | "discontinueDate" | "attributeQuality" | "hasShortDescription" | "hasLongDescription" | "missingTranslations" | "missingSeo" | "mainImage";
                                 /** @enum {string} */
                                 direction: "asc" | "desc";
                             };
@@ -87415,17 +91477,218 @@ export interface operations {
                         preference: {
                             columns: {
                                 /** @enum {string} */
-                                id: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags" | "articleType" | "lifecycle" | "condition" | "salesEnabled" | "purchasingEnabled" | "stockMode" | "taxClassId" | "originCountry" | "customsCode" | "releaseDate" | "discontinueDate" | "attributeQuality" | "hasShortDescription" | "hasLongDescription" | "missingTranslations" | "missingSeo";
+                                id: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags" | "articleType" | "lifecycle" | "condition" | "salesEnabled" | "purchasingEnabled" | "stockMode" | "taxClassId" | "originCountry" | "customsCode" | "releaseDate" | "discontinueDate" | "attributeQuality" | "hasShortDescription" | "hasLongDescription" | "missingTranslations" | "missingSeo" | "mainImage";
                                 visible: boolean;
                                 width: number;
                             }[];
                             sort: {
                                 /** @enum {string} */
-                                id: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags" | "articleType" | "lifecycle" | "condition" | "salesEnabled" | "purchasingEnabled" | "stockMode" | "taxClassId" | "originCountry" | "customsCode" | "releaseDate" | "discontinueDate" | "attributeQuality" | "hasShortDescription" | "hasLongDescription" | "missingTranslations" | "missingSeo";
+                                id: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags" | "articleType" | "lifecycle" | "condition" | "salesEnabled" | "purchasingEnabled" | "stockMode" | "taxClassId" | "originCountry" | "customsCode" | "releaseDate" | "discontinueDate" | "attributeQuality" | "hasShortDescription" | "hasLongDescription" | "missingTranslations" | "missingSeo" | "mainImage";
                                 /** @enum {string} */
                                 direction: "asc" | "desc";
                             };
                         } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory__ownerKind__id_media_upload: {
+        parameters: {
+            query: {
+                title?: string;
+                language?: string;
+                versionLabel?: string;
+                issuedOn?: string;
+                validFrom?: string;
+                validUntil?: string;
+                issuer?: string;
+                changeNote?: string;
+                kind: "image" | "document" | "video";
+                role?: "product" | "detail" | "packaging" | "application" | "technical_drawing" | "dimension_drawing" | "logo" | "other_image" | "datasheet" | "manual" | "installation" | "safety_datasheet" | "certificate" | "conformity" | "warranty" | "maintenance" | "catalog" | "spare_parts" | "other_document" | "product_video";
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                ownerKind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        item: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            assetId: string;
+                            /** @enum {string} */
+                            kind: "image" | "document" | "video";
+                            /** @enum {string} */
+                            role: "product" | "detail" | "packaging" | "application" | "technical_drawing" | "dimension_drawing" | "logo" | "other_image" | "datasheet" | "manual" | "installation" | "safety_datasheet" | "certificate" | "conformity" | "warranty" | "maintenance" | "catalog" | "spare_parts" | "other_document" | "product_video";
+                            sortOrder: number;
+                            main: boolean;
+                            /** @enum {string} */
+                            visibility: "internal" | "external";
+                            metadata: {
+                                locale: string;
+                                title?: string | null;
+                                alt?: string | null;
+                                description?: string | null;
+                                decorative?: boolean;
+                            }[];
+                            version: number;
+                            currentVersion: {
+                                /** Format: uuid */
+                                id: string;
+                                number: number;
+                                label: string;
+                                title: null | string;
+                                language: string | null;
+                                file: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string | null;
+                                    mime: string;
+                                    size: number;
+                                    sha256: string;
+                                } | null;
+                                externalUrl: null | string;
+                                issuedOn: string | null;
+                                validFrom: string | null;
+                                validUntil: string | null;
+                                issuer: null | string;
+                                changeNote: null | string;
+                                predecessorId: string | null;
+                                /** Format: date-time */
+                                createdAt: string;
+                                createdBy: string;
+                                generated: boolean;
+                                distributionSafe: boolean;
+                            };
+                            release: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                versionId: string;
+                                /** @enum {string} */
+                                scope: "public";
+                                /** Format: date-time */
+                                releasedAt: string;
+                            } | null;
+                            poster: {
+                                /** Format: uuid */
+                                assetId: string;
+                                /** Format: uuid */
+                                versionId: string;
+                            } | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        };
                     };
                 };
             };

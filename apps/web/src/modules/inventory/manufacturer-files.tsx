@@ -11,24 +11,13 @@ import {
 import { api, ApiError, patch } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import { directoryError, type DirectoryRecord } from "./manufacturer-api";
+import { uploadInventoryFile } from "./inventory-file-upload";
 import { InventoryRequestError } from "./inventory-request-error";
 import { useInventoryQuery } from "./use-inventory-query";
 import styles from "./manufacturer-workspace.module.css";
 
 const logos = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 const documents = ["application/pdf", "text/plain", ...logos];
-
-function writeFile<T>(path: string, file: File) {
-  return api<T>(path, {
-    method: "POST",
-    body: file,
-    headers: {
-      "Content-Type": "application/octet-stream",
-      "x-file-type": file.type,
-      "x-file-name": encodeURIComponent(file.name),
-    },
-  });
-}
 
 function uploadError(error: unknown, locale: Locale) {
   if (error instanceof ApiError) {
@@ -102,7 +91,7 @@ export function LogoEditor({
     setNotice(null);
     const url = `${path}/logo?version=${record.version}`;
     try {
-      if (method === "POST" && file) await writeFile(url, file);
+      if (method === "POST" && file) await uploadInventoryFile(url, file);
       if (method === "DELETE") await api(url, { method: "DELETE" });
       setFile(null);
       setRemoving(false);
@@ -307,7 +296,7 @@ function DocumentForm({
         });
         if (input.validFrom) query.set("validFrom", input.validFrom);
         if (input.validUntil) query.set("validUntil", input.validUntil);
-        await writeFile(`${path}?${query}`, file);
+        await uploadInventoryFile(`${path}?${query}`, file);
       }
       onChanged(!item);
     } catch (reason) {

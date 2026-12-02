@@ -4,6 +4,10 @@ import { authDb, scoped } from "../../../packages/db/src/index.ts";
 import { makeAuth } from "../src/auth.ts";
 import { storeFile } from "../src/platform/files/files.ts";
 import { buildServer } from "../src/server.ts";
+import type {
+  MediaAssignmentView,
+  MediaVersionView,
+} from "../src/modules/inventory/media-schemas.ts";
 
 const logo = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jqBEAAAAASUVORK5CYII=",
@@ -274,11 +278,32 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             })
           ).statusCode,
         ).toBe(404);
+        const mediaPath = logoPath.replace(/\/logo$/, "/media");
+        const media = await success<{ items: MediaAssignmentView[] }>(
+          request("GET", mediaPath),
+        );
+        expect(media.items).toMatchObject([
+          {
+            role: "logo",
+            visibility: "internal",
+            currentVersion: { number: 2, file: { id: replaced.logoFileId } },
+          },
+        ]);
+        const versions = await success<{ items: MediaVersionView[] }>(
+          request("GET", `${mediaPath}/${media.items[0]!.id}/versions`),
+        );
+        expect(versions.items.map(({ file }) => file?.id)).toEqual([
+          replaced.logoFileId,
+          created.logoFileId,
+        ]);
         const detached = await success<{ logoFileId: null; version: number }>(
           request("DELETE", `${logoPath}?version=3`),
         );
         expect(detached).toEqual({ logoFileId: null, version: 4 });
         await failure(request("GET", logoPath), 404);
+        expect(await success(request("GET", mediaPath))).toMatchObject({
+          items: [],
+        });
       }
     });
 
@@ -352,6 +377,31 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         validFrom: "2026-01-01",
         validUntil: null,
       });
+      const mediaPath = `/manufacturers/${maker.id}/media`;
+      const media = await success<{ items: MediaAssignmentView[] }>(
+        request("GET", mediaPath),
+      );
+      expect(media.items).toMatchObject([
+        {
+          role: "warranty",
+          visibility: "internal",
+          currentVersion: {
+            number: 2,
+            title: "Warranty terms",
+            validUntil: null,
+            file: { id: item.fileId },
+          },
+        },
+      ]);
+      const versions = await success<{ items: MediaVersionView[] }>(
+        request("GET", `${mediaPath}/${media.items[0]!.id}/versions`),
+      );
+      expect(
+        versions.items.map(({ title, validUntil }) => ({ title, validUntil })),
+      ).toEqual([
+        { title: "Warranty terms", validUntil: null },
+        { title: "Terms", validUntil: "2026-12-31" },
+      ]);
       await failure(
         request("PATCH", path, { payload: { version: 1, label: "stale" } }),
         409,
@@ -428,17 +478,42 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         }),
         201,
       );
-      await scoped(workspaceId, projectId, (tx) =>
-        tx.file.update({
-          where: { id: fresh.item.fileId },
+      await expect(
+        scoped(workspaceId, projectId, (tx) =>
+          tx.file.update({
+            where: { id: fresh.item.fileId },
+            data: { deletedAt: new Date() },
+          }),
+        ),
+      ).rejects.toMatchObject({ code: "P2003" });
+      const stale = await storeFile(ownScope(), {
+        moduleId: "inventory",
+        bytes: pdf,
+        mime: "application/pdf",
+      });
+      const staleId = randomUUID();
+      await scoped(workspaceId, projectId, async (tx) => {
+        await tx.file.update({
+          where: { id: stale.id },
           data: { deletedAt: new Date() },
-        }),
-      );
+        });
+        await tx.inventoryManufacturerDocument.create({
+          data: {
+            id: staleId,
+            workspaceId,
+            projectId,
+            manufacturerId: maker.id,
+            fileId: stale.id,
+            kind: "technical",
+            label: "Legacy unavailable file",
+          },
+        });
+      });
       expect(await success(request("GET", base))).toEqual({
-        items: [],
+        items: [fresh.item],
         filesAvailable: true,
       });
-      await failure(request("GET", `${base}/${fresh.item.id}/content`), 404);
+      await failure(request("GET", `${base}/${staleId}/content`), 404);
       const previous = process.env.ORBIT_FILES;
       process.env.ORBIT_FILES = "false";
       try {

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { mediaDocumentRole } from "./media-schemas.ts";
 import {
   articleContentEdits,
   articleContentRow,
@@ -108,6 +109,7 @@ export const articleSort = z.enum([
   "tags",
   ...articleMasterColumns,
   ...articleContentColumns,
+  "mainImage",
 ]);
 const attributeFilters = z
   .string()
@@ -161,6 +163,13 @@ export const articleQuery = z
     hasLongDescription: contentStatus,
     missingTranslations: contentStatus,
     missingSeo: contentStatus,
+    hasImages: contentStatus,
+    hasMainImage: contentStatus,
+    mediaDocumentType: mediaDocumentRole.optional(),
+    mediaDocumentMissing: contentStatus,
+    hasExpiredDocuments: contentStatus,
+    missingAlt: contentStatus,
+    hasUnreleasedDocuments: contentStatus,
     attributeFilters: attributeFilters.optional(),
     category: z
       .union([z.enum(["all", "uncategorized"]), inputUuid])
@@ -171,6 +180,11 @@ export const articleQuery = z
     page: positiveQueryInt(1_000_000, 1),
     pageSize: positiveQueryInt(100, 25),
   })
+  .refine(
+    ({ mediaDocumentType, mediaDocumentMissing }) =>
+      mediaDocumentMissing === undefined || mediaDocumentType !== undefined,
+    "Select a media document type",
+  )
   .refine(
     (input) => !(input.withoutItemGroup === "true" && input.itemGroupId),
     "Without item group cannot be combined with a selected item group",
@@ -269,6 +283,7 @@ export const duplicateCategoryInput = z.strictObject({
   version,
   active: z.boolean(),
   copyContent: z.boolean().optional(),
+  copyMedia: z.boolean().optional(),
 });
 
 const quantities = {
@@ -339,7 +354,23 @@ export const categoryImpactView = z.strictObject({
   assignmentCount: z.int().nonnegative(),
   primaryArticleCount: z.int().nonnegative(),
 });
+export const articleMediaSummary = z.strictObject({
+  imageCount: z.int().nonnegative(),
+  documentCount: z.int().nonnegative(),
+  mainImage: z
+    .strictObject({
+      assignmentId: uuid,
+      versionId: uuid,
+      alt: z.string().nullable(),
+      decorative: z.boolean(),
+    })
+    .nullable(),
+  hasExpiredDocuments: z.boolean(),
+  missingAlt: z.boolean(),
+  hasUnreleasedDocuments: z.boolean(),
+});
 const listRow = z.strictObject({
+  mediaSummary: articleMediaSummary,
   attributeQuality: attributeQuality.nullable(),
   master: articleMasterSummary,
   contentSummary: z.strictObject({

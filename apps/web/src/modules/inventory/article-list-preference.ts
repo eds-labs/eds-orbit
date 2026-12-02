@@ -9,6 +9,7 @@ export const defaultArticleView: TableView<ArticleColumn> = {
   columns: [
     { id: "sku", visible: true, width: 140 },
     { id: "name", visible: true, width: 285 },
+    { id: "mainImage", visible: false, width: 115 },
     { id: "onHand", visible: true, width: 110 },
     { id: "reserved", visible: true, width: 112 },
     { id: "available", visible: true, width: 115 },

@@ -1,5 +1,6 @@
 import type { AttributeFilter } from "../../../../../packages/module-contracts/src/item-attributes.ts";
 
+import type { ArticleMediaFilters } from "./media-api";
 import type { ArticleContentFilters } from "./content-draft";
 import type { ArticleMasterFilters } from "./article-master-api";
 
@@ -33,6 +34,7 @@ export type ListContext = {
   attributeFilters?: AttributeFilter[];
   masterFilters?: ArticleMasterFilters;
   contentFilters?: ArticleContentFilters;
+  mediaFilters?: ArticleMediaFilters;
   page: number;
   selectedId: string | null;
 };

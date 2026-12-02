@@ -304,6 +304,19 @@ try {
   await migrator.query('GRANT UPDATE ("completedAt","completedBy","effectivenessAt","effectivenessBy","effectivenessEvidence") ON "WorkQualityMeasure" TO orbit_app');
   // Inventory owns article masters and taxonomy, with no deletion workflow for either.
   await migrator.query('GRANT SELECT,INSERT,UPDATE ON "InventoryArticle","InventoryCategory" TO orbit_app');
+  // Media versions are append-only and their scoped references are permanent.
+  await migrator.query(
+    'GRANT SELECT,INSERT ON "InventoryMediaAsset","InventoryMediaVersion","InventoryMediaAssignment","InventoryMediaRelease" TO orbit_app',
+  );
+  await migrator.query(
+    'GRANT UPDATE ("currentVersionId") ON "InventoryMediaAsset" TO orbit_app',
+  );
+  await migrator.query(
+    'GRANT UPDATE ("role","sortOrder","main","visibility","metadata","version","detachedAt","updatedAt","posterAssetId","posterVersionId") ON "InventoryMediaAssignment" TO orbit_app',
+  );
+  await migrator.query(
+    'GRANT UPDATE ("revokedBy","revokedAt") ON "InventoryMediaRelease" TO orbit_app',
+  );
   // Localized fields share the master record's optimistic version. The
   // business role can clear fields but cannot reassign localized rows.
   await migrator.query(

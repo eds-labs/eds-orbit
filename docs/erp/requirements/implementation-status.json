@@ -2794,22 +2794,28 @@
     {
       "requirementId": "MER-016",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-4d-media-documents.md",
+        "packages/db/prisma/migrations/202612020010_inventory_media/migration.sql",
+        "apps/api/src/modules/inventory/media.ts",
+        "apps/web/src/modules/inventory/variant-workspace.tsx",
+        "apps/web/src/modules/inventory/article-details.tsx",
+        "apps/web/src/modules/inventory/media-panel.tsx",
+        "apps/api/tests/inventory-media.integration.test.ts",
+        "apps/web/tests/inventory-media.spec.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#mer-016"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — There is no Inventory product attachment registry or child-specific image role.",
-        "Gap or follow-up — Reuse article media relation for child overrides with defined fallback.",
-        "Audit dependencies — MER-011, MED-001"
+        "Each sellable child can maintain its own image set. Shared media belong to the separate group UUID. Option media, explicit exclusions and dynamic fallback remain AP01.5c dependencies."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T17:20:59Z"
     },
     {
       "requirementId": "MER-017",
@@ -3144,172 +3150,222 @@
     {
       "requirementId": "MED-001",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-4d-media-documents.md",
+        "packages/db/prisma/migrations/202612020010_inventory_media/migration.sql",
+        "apps/api/src/modules/inventory/media.ts",
+        "apps/api/src/modules/inventory/media-file-routes.ts",
+        "apps/web/src/modules/inventory/media-panel.tsx",
+        "apps/web/src/modules/inventory/media-editor.tsx",
+        "apps/api/tests/inventory-media.integration.test.ts",
+        "apps/web/tests/inventory-media.spec.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#med-001"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Platform files and CMS media exist; no ordered Inventory image attachment points to multiple files.",
-        "Gap or follow-up — Create scoped item-to-file association with image roles and consumption rights.",
-        "Audit dependencies — MED-011"
+        "Scoped image assignments support multiple uploads and reuse of the same encrypted originals. Both article views read the same assignments."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T17:20:59Z"
     },
     {
       "requirementId": "MED-002",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-4d-media-documents.md",
+        "packages/db/prisma/migrations/202612020010_inventory_media/migration.sql",
+        "apps/api/src/modules/inventory/media.ts",
+        "apps/api/src/modules/inventory/media-list.ts",
+        "apps/web/src/modules/inventory/media-panel.tsx",
+        "apps/web/src/modules/inventory/media-list.tsx",
+        "apps/api/tests/inventory-media.integration.test.ts",
+        "apps/web/tests/inventory-media.spec.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#med-002"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — CMS asset fields have own metadata, with no item-specific primary designation or order.",
-        "Gap or follow-up — Add stable ordering and at-most-one primary per appropriate locale/channel policy.",
-        "Audit dependencies — MED-001"
+        "Unique default-context main image, optimistic order and explicit empty main slot, with pointer, keyboard and drag controls."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T17:20:59Z"
     },
     {
       "requirementId": "MED-003",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-4d-media-documents.md",
+        "packages/db/prisma/migrations/202612020010_inventory_media/migration.sql",
+        "apps/api/src/modules/inventory/media.ts",
+        "apps/api/src/modules/inventory/media-schemas.ts",
+        "apps/web/src/modules/inventory/media-editor.tsx",
+        "apps/api/tests/inventory-media.integration.test.ts",
+        "apps/web/tests/inventory-media.spec.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#med-003"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — CmsAsset.alt is localized editorial media metadata. It has no item/modality authorization link.",
-        "Gap or follow-up — Provide alt metadata with item asset or release policy; decide reuse without CMS requirement.",
-        "Audit dependencies — MED-001, ART-032"
+        "Usage-specific localized title, alt, description and decorative intent. Missing alt and decorative alt are distinct."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T17:20:59Z"
     },
     {
       "requirementId": "MED-004",
       "status": {
-        "database": "missing",
-        "backend": "missing",
+        "database": "partial",
+        "backend": "partial",
         "frontend": "missing",
         "tests": "missing"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-4d-media-documents.md",
+        "packages/db/prisma/migrations/202612020010_inventory_media/migration.sql",
+        "apps/api/src/modules/inventory/media.ts",
+        "apps/api/src/modules/inventory/media-file-routes.ts",
+        "apps/api/tests/inventory-media-delivery.integration.test.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#med-004"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — CMS owns site media, while Inventory has no item/channel-specific image set.",
-        "Gap or follow-up — Project scoped approved file associations to Commerce to avoid hidden media copies.",
-        "Audit dependencies — MED-001, EC-009"
+        "Default-context assignments and a connector-readable exact release version provide the foundation. Channel-specific association, order, main image, editor and integration tests await AP06 (EC-009)."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T17:20:59Z"
     },
     {
       "requirementId": "MED-005",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-4d-media-documents.md",
+        "packages/db/prisma/migrations/202612020010_inventory_media/migration.sql",
+        "apps/api/src/modules/inventory/media-schemas.ts",
+        "apps/api/src/modules/inventory/datasheet.ts",
+        "apps/web/src/modules/inventory/media-panel.tsx",
+        "apps/web/src/modules/inventory/media-datasheet.tsx",
+        "apps/api/tests/inventory-datasheet.integration.test.ts",
+        "apps/web/tests/inventory-media.spec.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#med-005"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Generic files and CRM client attachments exist without a technical sheet on InventoryArticle.",
-        "Gap or follow-up — Attach a typed document and determine revision and read authorization.",
-        "Audit dependencies — MED-011, MED-013"
+        "A typed data-sheet assignment can hold an uploaded or generated file and its history."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T17:20:59Z"
     },
     {
       "requirementId": "MED-006",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-4d-media-documents.md",
+        "packages/db/prisma/migrations/202612020010_inventory_media/migration.sql",
+        "apps/api/src/modules/inventory/media-schemas.ts",
+        "apps/api/src/modules/inventory/media-file-routes.ts",
+        "apps/web/src/modules/inventory/media-editor.tsx",
+        "apps/web/src/modules/inventory/media-panel.tsx",
+        "apps/api/tests/inventory-media.integration.test.ts",
+        "apps/web/tests/inventory-media.spec.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#med-006"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Docs can be stored, but no product instruction role or locale exists in the item editor.",
-        "Gap or follow-up — Attach typed manuals by locale with update and visibility semantics.",
-        "Audit dependencies — MED-011, ART-032"
+        "Operating manuals have localized versions, optional validity metadata and historical retrieval."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T17:20:59Z"
     },
     {
       "requirementId": "MED-007",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-4d-media-documents.md",
+        "packages/db/prisma/migrations/202612020010_inventory_media/migration.sql",
+        "apps/api/src/modules/inventory/media-schemas.ts",
+        "apps/api/src/modules/inventory/media.ts",
+        "apps/web/src/modules/inventory/media-editor.tsx",
+        "apps/web/src/modules/inventory/media-panel.tsx",
+        "apps/api/tests/inventory-media.integration.test.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#med-007"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — No product safety document relation or effective-version applicability is persisted.",
-        "Gap or follow-up — Explicitly store validity/revision and release permissions without assuming regulatory classifications.",
-        "Audit dependencies — MED-013, MED-011"
+        "Safety data sheets can be attached and versioned. Distribution of eligible versions additionally needs issuer and issue date. Legal evaluations remain in AP01.7."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T17:20:59Z"
     },
     {
       "requirementId": "MED-008",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-4d-media-documents.md",
+        "packages/db/prisma/migrations/202612020010_inventory_media/migration.sql",
+        "apps/api/src/modules/inventory/media-schemas.ts",
+        "apps/api/src/modules/inventory/media.ts",
+        "apps/web/src/modules/inventory/media-editor.tsx",
+        "apps/web/src/modules/inventory/media-panel.tsx",
+        "apps/api/tests/inventory-media.integration.test.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#med-008"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — There is no registry of item certificates or which version applies to a release.",
-        "Gap or follow-up — Bind certificate type and validity to the article and trace versions externally where allowed.",
-        "Audit dependencies — MED-013, ART-023"
+        "The certificate type records version dates and issuer. Release requires them and the external distribution checks."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T17:20:59Z"
     },
     {
       "requirementId": "MED-009",
       "status": {
-        "database": "partial",
+        "database": "verified",
         "backend": "partial",
-        "frontend": "partial",
+        "frontend": "verified",
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-4d-media-documents.md",
+        "packages/db/prisma/migrations/202612020010_inventory_media/migration.sql",
+        "apps/api/src/modules/inventory/media.ts",
+        "apps/api/src/modules/inventory/manufacturer-files.ts",
+        "apps/web/src/modules/inventory/manufacturer-editor.tsx",
+        "apps/web/src/modules/inventory/media-panel.tsx",
+        "apps/api/tests/inventory-media.integration.test.ts",
+        "apps/api/tests/inventory-manufacturer-files.integration.test.ts",
         "docs/erp/requirements/ap01-3-manufacturers-brands.md#evidence-by-requirement",
         "packages/db/prisma/migrations/202612020003_inventory_manufacturers_brands/migration.sql — manufacturer warranty document kind, date constraints and scoped file relation.",
         "apps/api/src/modules/inventory/manufacturer-files.ts — private warranty attachment, authorized retrieval and versioned metadata with optional validity.",
@@ -3322,40 +3378,55 @@
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "AP01.3 stores current manufacturer warranty document links with optional validity dates. A released, historically frozen article/warranty reference and claims workflow remain open.",
-        "Audit dependencies — ARTX-002, HER-011"
+        "Article, variant and manufacturer warranty documents can retain locale, validity and exact version identity. Capturing the version at sale and resolving claims await AP07."
       ],
-      "lastReviewedAt": "2026-12-02T13:15:29Z"
+      "lastReviewedAt": "2026-12-02T17:20:59Z"
     },
     {
       "requirementId": "MED-010",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-4d-media-documents.md",
+        "packages/db/prisma/migrations/202612020010_inventory_media/migration.sql",
+        "apps/api/src/modules/inventory/media.ts",
+        "apps/api/src/modules/inventory/media-formats.ts",
+        "apps/web/src/modules/inventory/media-panel.tsx",
+        "apps/web/src/modules/inventory/media-editor.tsx",
+        "apps/api/tests/inventory-media.integration.test.ts",
+        "apps/api/tests/inventory-media-formats.test.ts",
+        "apps/web/tests/inventory-media.spec.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#med-010"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Other modules have media metadata, but Inventory has no video association or allowed source policy.",
-        "Gap or follow-up — Choose stored asset versus vetted external URL, rights and public access.",
-        "Audit dependencies — MED-011, EC-001"
+        "Internal MP4 downloads and explicitly opened allowlisted HTTPS videos support language metadata, ordering and a pinned poster image. External streaming and publishing remain outside the media contract."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T17:20:59Z"
     },
     {
       "requirementId": "MED-011",
       "status": {
-        "database": "partial",
+        "database": "verified",
         "backend": "partial",
-        "frontend": "missing",
-        "tests": "missing"
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-4d-media-documents.md",
+        "packages/db/prisma/migrations/202612020010_inventory_media/migration.sql",
+        "apps/api/src/modules/inventory/media.ts",
+        "apps/api/src/modules/inventory/media-file-routes.ts",
+        "apps/api/src/modules/inventory/media-formats.ts",
+        "apps/web/src/modules/inventory/media-panel.tsx",
+        "apps/api/tests/inventory-media-delivery.integration.test.ts",
+        "apps/api/tests/rls-matrix.integration.test.ts",
+        "apps/web/tests/inventory-media.spec.ts",
         "docs/erp/requirements/ap01-3-manufacturers-brands.md#evidence-by-requirement",
         "packages/db/prisma/migrations/202612020003_inventory_manufacturers_brands/migration.sql — scoped manufacturer document and file identity, kinds, timestamps, version and optional dates.",
         "apps/api/src/modules/inventory/manufacturer-files.ts — private upload, attachment retrieval, versioned metadata and detachment.",
@@ -3368,40 +3439,55 @@
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "AP01.3 proves private Inventory manufacturer attachment access. Item-media binding and explicit public product release and withdrawal remain open.",
-        "Audit dependencies — ARC-005, MED-001"
+        "Owner release and immediate revocation are version-specific. Delivery needs an authorised scoped API key. Raw PDF and MP4 uploads remain internal without malware inspection, and shop publication awaits AP06."
       ],
-      "lastReviewedAt": "2026-12-02T13:15:29Z"
+      "lastReviewedAt": "2026-12-02T17:20:59Z"
     },
     {
       "requirementId": "MED-012",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "partial",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-4d-media-documents.md",
+        "packages/db/prisma/migrations/202612020010_inventory_media/migration.sql",
+        "apps/api/src/modules/inventory/datasheet.ts",
+        "apps/api/src/modules/inventory/datasheet-template.ts",
+        "apps/web/src/modules/inventory/media-datasheet.tsx",
+        "apps/api/src/platform/documents/technical-pdf.ts",
+        "apps/api/tests/inventory-datasheet.integration.test.ts",
+        "apps/api/tests/inventory-datasheet-pdf.test.ts",
+        "apps/web/tests/inventory-media.spec.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#med-012"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — The Platform can store generated PDFs and Sales renders issued documents. No Inventory data sheet builder exists.",
-        "Gap or follow-up — Render from approved typed fields, locale and template, then label/release derived output.",
-        "Audit dependencies — MER-004, STD-020, MED-005"
+        "An immutable standard data sheet uses approved sources and checked Unicode glyphs. English, German and French template labels are available. Complex scripts and RTL remain unsupported, with explicit rejection."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T17:20:59Z"
     },
     {
       "requirementId": "MED-013",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-4d-media-documents.md",
+        "packages/db/prisma/migrations/202612020010_inventory_media/migration.sql",
+        "apps/api/src/modules/inventory/media.ts",
+        "apps/api/src/modules/inventory/media-file-routes.ts",
+        "apps/web/src/modules/inventory/media-panel.tsx",
+        "apps/api/tests/inventory-media.integration.test.ts",
+        "apps/api/tests/inventory-media-delivery.integration.test.ts",
+        "scripts/test-inventory-media-restore.ts",
+        "apps/web/tests/inventory-media.spec.ts",
         "docs/erp/requirements/ap01-3-manufacturers-brands.md#evidence-by-requirement",
         "packages/db/prisma/migrations/202612020003_inventory_manufacturers_brands/migration.sql — scoped manufacturer document and file identity, kinds, timestamps, version and optional dates.",
         "apps/api/src/modules/inventory/manufacturer-files.ts — private upload, attachment retrieval, versioned metadata and detachment.",
@@ -3414,10 +3500,9 @@
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "AP01.3 versions attachment metadata and retains detached bytes. An immutable, accessible binary revision chain and historical product-document release remain open.",
-        "Audit dependencies — MED-005, ARC-012"
+        "Each stored revision retains the exact sealed original. Concurrent updates are checked, a prior pointer can be restored with audit, and a release remains bound to its approved revision."
       ],
-      "lastReviewedAt": "2026-12-02T13:15:29Z"
+      "lastReviewedAt": "2026-12-02T17:20:59Z"
     },
     {
       "requirementId": "LOG-001",
@@ -4621,22 +4706,28 @@
     {
       "requirementId": "KAT-010",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-4d-media-documents.md",
+        "packages/db/prisma/migrations/202612020010_inventory_media/migration.sql",
+        "apps/api/src/modules/inventory/categories.ts",
+        "apps/api/src/modules/inventory/media.ts",
+        "apps/web/src/modules/inventory/setup-dialogs.tsx",
+        "apps/web/src/modules/inventory/media-panel.tsx",
+        "apps/api/tests/inventory-media.integration.test.ts",
+        "apps/web/tests/inventory-media.spec.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-010"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — No Inventory category-file link or image ordering is present.",
-        "Gap or follow-up — Add a scoped attachment role over Platform files, including public-release policy.",
-        "Audit dependencies — MED-011"
+        "The category UUID owns main and ordered images with localized metadata. Optional category duplication carries private copies of assignments, leaving grants on the original."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T17:20:59Z"
     },
     {
       "requirementId": "KAT-011",

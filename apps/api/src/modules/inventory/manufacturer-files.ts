@@ -8,13 +8,12 @@ import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { ids } from "../../../../../packages/module-contracts/src/domain-values.ts";
 import {
-  deleteFile,
   fileRow,
   filesConfig,
   maxFileBytes,
   readFile,
   requireFiles,
-  storeFile,
+  storeFileWithReference,
 } from "../../platform/files/files.ts";
 import { contentDisposition } from "../../platform/files/routes.ts";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
@@ -24,6 +23,11 @@ import { assertModuleEnabledFor } from "../../platform/modules/enforcement.ts";
 import { audit, DomainError } from "../../shared.ts";
 import { READ, WRITE } from "./permissions.ts";
 import { requireInventoryAccess } from "./service.ts";
+import {
+  detachLegacyManufacturerDocument,
+  mirrorLegacyLogo,
+  mirrorLegacyManufacturerDocument,
+} from "./media.ts";
 
 const INVENTORY = "inventory";
 const BASE = `/api/projects/:projectId/${INVENTORY}`;
@@ -368,57 +372,58 @@ export const manufacturerFileRoutes: RoutesContribution = ({ app, auth }) => {
             version: expected,
             document: input,
           } = upload;
-          // storeFile and deleteFile each acquire the project lock themselves.
-          const stored = await storeFile(s, {
-            ...headers,
-            moduleId: INVENTORY,
-            bytes: req.body,
-          });
-          const result = await withScope(s, true, async (tx) => {
-            const file = await ownFile(
-              tx,
-              s,
-              stored.id,
-              input ? DOCUMENT_TYPES : LOGO_TYPES,
-            );
-            const record = await changeOwner(
-              tx,
-              s,
-              owner,
-              expected,
-              input ? undefined : file.id,
-            );
-            if (!input) {
-              await audit(tx, s, "inventory.logo.attached", owner.id, {
-                kind: owner.kind,
-                fileId: file.id,
+          const result = await storeFileWithReference(
+            s,
+            {
+              ...headers,
+              moduleId: INVENTORY,
+              bytes: req.body,
+            },
+            async (tx, stored) => {
+              await requireInventoryAccess(tx, s, true);
+              const file = await ownFile(
+                tx,
+                s,
+                stored.id,
+                input ? DOCUMENT_TYPES : LOGO_TYPES,
+              );
+              const record = await changeOwner(
+                tx,
+                s,
+                owner,
+                expected,
+                input ? undefined : file.id,
+              );
+              if (!input) {
+                await mirrorLegacyLogo(tx, s, owner, file.id);
+                await audit(tx, s, "inventory.logo.attached", owner.id, {
+                  kind: owner.kind,
+                  fileId: file.id,
+                });
+                return record;
+              }
+              const row = await tx.inventoryManufacturerDocument.create({
+                data: {
+                  ...ids(s),
+                  manufacturerId: owner.id,
+                  fileId: file.id,
+                  kind: input.kind,
+                  label: input.label,
+                  validFrom: asDate(input.validFrom),
+                  validUntil: asDate(input.validUntil),
+                },
               });
-              return record;
-            }
-            const row = await tx.inventoryManufacturerDocument.create({
-              data: {
-                ...ids(s),
-                manufacturerId: owner.id,
-                fileId: file.id,
-                kind: input.kind,
-                label: input.label,
-                validFrom: asDate(input.validFrom),
-                validUntil: asDate(input.validUntil),
-              },
-            });
-            await audit(
-              tx,
-              s,
-              "inventory.manufacturer_document.attached",
-              row.id,
-              { kind: input.kind, manufacturerId: owner.id, fileId: file.id },
-            );
-            return { item: view(row, file), version: record.version };
-          }).catch(async (error: unknown) => {
-            // Only the just-created, unpublished object is eligible for cleanup.
-            await deleteFile(s, stored.id).catch(() => undefined);
-            throw error;
-          });
+              await mirrorLegacyManufacturerDocument(tx, s, owner, row);
+              await audit(
+                tx,
+                s,
+                "inventory.manufacturer_document.attached",
+                row.id,
+                { kind: input.kind, manufacturerId: owner.id, fileId: file.id },
+              );
+              return { item: view(row, file), version: record.version };
+            },
+          );
           return reply.code(201).send(result);
         },
       );
@@ -453,6 +458,7 @@ export const manufacturerFileRoutes: RoutesContribution = ({ app, auth }) => {
         const expected = versionQuery.parse(req.query).version;
         return withScope(s, true, async (tx) => {
           const result = await changeOwner(tx, s, owner, expected, null);
+          await mirrorLegacyLogo(tx, s, owner, null);
           await audit(tx, s, "inventory.logo.detached", owner.id, { kind });
           return result;
         });
@@ -553,7 +559,9 @@ export const manufacturerFileRoutes: RoutesContribution = ({ app, auth }) => {
         await audit(tx, s, "inventory.manufacturer_document.updated", row.id, {
           manufacturerId: owner.id,
         });
-        return { item: view(await documentRecord(tx, s, owner, row.id), file) };
+        const current = await documentRecord(tx, s, owner, row.id);
+        await mirrorLegacyManufacturerDocument(tx, s, owner, current);
+        return { item: view(current, file) };
       });
     },
   );
@@ -583,6 +591,7 @@ export const manufacturerFileRoutes: RoutesContribution = ({ app, auth }) => {
           },
         });
         if (detached.count !== 1) throw conflict();
+        await detachLegacyManufacturerDocument(tx, s, owner, row.id);
         await audit(tx, s, "inventory.manufacturer_document.detached", row.id, {
           manufacturerId: owner.id,
         });

@@ -1,3 +1,4 @@
+import type { ArticleMediaFilters, ArticleMediaSummary } from "./media-api";
 import type { ArticleContent, CategoryContent, ContentLanguageConfig } from "../../../../../packages/schemas/src/inventory-content.ts";
 import { contentSummaryFields, type ArticleContentFilters, type ArticleContentSummary } from "./content-draft";
 import type { AttributeChange, AttributeFilter } from "../../../../../packages/module-contracts/src/item-attributes.ts";
@@ -20,6 +21,7 @@ import {
 export const articleColumns = [
   "sku",
   "name",
+  "mainImage",
   "onHand",
   "reserved",
   "available",
@@ -67,6 +69,7 @@ export type ArticleRow = ArticleIdentity &
   ArticleClassification & {
     primaryCategoryName: string | null;
     contentSummary?: ArticleContentSummary;
+    mediaSummary?: ArticleMediaSummary;
     master: Omit<ArticleMaster, "internalNote">;
     attributeQuality: ArticleQuality | null;
     manufacturerName: string | null;
@@ -178,6 +181,7 @@ export type ArticleListQuery = {
   masterFilters?: ArticleMasterFilters;
   includeQuality?: boolean;
   contentFilters?: ArticleContentFilters;
+  mediaFilters?: ArticleMediaFilters;
   sort: ArticleColumn;
   direction: "asc" | "desc";
   page: number;
@@ -230,6 +234,7 @@ export function articleListPath(base: string, query: ArticleListQuery) {
     masterFilters,
     includeQuality,
     contentFilters,
+    mediaFilters,
     ...parameters
   } = query;
   const params = new URLSearchParams(
@@ -250,6 +255,9 @@ export function articleListPath(base: string, query: ArticleListQuery) {
   }
   for (const [key, value] of Object.entries(contentFilters ?? {})) {
     if (value !== undefined && value !== "") params.set(key, String(value));
+  }
+  for (const [key, value] of Object.entries(mediaFilters ?? {})) {
+    if (value !== undefined) params.set(key, String(value));
   }
   if (includeQuality) params.set("includeQuality", "true");
   return `${base}/articles?${params}`;
@@ -292,7 +300,7 @@ export const patchCategory = (
 export const duplicateCategory = (
   base: string,
   id: string,
-  input: CategoryFields & { version: number; active: boolean; copyContent?: boolean },
+  input: CategoryFields & { version: number; active: boolean; copyContent?: boolean; copyMedia?: boolean },
 ) => post<CategoryRecord>(`${categoryPath(base, id)}/duplicate`, input);
 
 export const unitCatalogPath = (base: string) => `${base}/units`;

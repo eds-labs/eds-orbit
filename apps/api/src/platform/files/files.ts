@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
+import { Prisma, scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import { loadConfig } from "../../../../../packages/config/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { audit, constantEqual, DomainError } from "../shared.ts";
@@ -214,82 +214,149 @@ async function projectBytes(tx: DbTx, scope: Scope) {
   return sum._sum.size ?? 0;
 }
 
+type StoreFileInput = {
+  moduleId: string;
+  bytes: Uint8Array;
+  mime: string;
+  name?: unknown;
+  /** The file cannot be deleted before this time (e.g. legal retention). */
+  retainUntil?: Date;
+};
+
+export function fileBytesMatchType(mime: string, bytes: Uint8Array) {
+  if (!Object.hasOwn(TYPE_CHECKS, mime)) return false;
+  const check = TYPE_CHECKS[mime];
+  return check !== undefined && (!check || check(bytes));
+}
+
+/** Checks type, size and project quota before storing one encrypted file. */
+export async function storeFile(scope: Scope, input: StoreFileInput) {
+  return storeFileWithReference(scope, input, async (_tx, file) => file);
+}
+
 /**
- * Stores one file of a module: checks size, type and the project's quota,
- * encrypts, writes the object, then the row. A failed row removes the
- * object again. The quota bounds the database (and its backup) with the
- * database backend, and the bucket with S3.
+ * Commits file metadata and a module's reference together. The database
+ * backend also commits the encrypted blob in the same transaction. An
+ * object in S3 is written before the reference and compensated on failure.
  */
-export async function storeFile(
+export async function storeFileWithReference<T>(
   scope: Scope,
-  input: {
-    moduleId: string;
-    bytes: Uint8Array;
-    mime: string;
-    name?: unknown;
-    /** The file cannot be deleted before this time (e.g. legal retention). */
-    retainUntil?: Date;
-  },
-) {
+  input: StoreFileInput,
+  attach: (tx: DbTx, file: ReturnType<typeof fileView>) => Promise<T>,
+): Promise<T> {
   const config = requireFiles();
-  // "platform" holds the platform's own files, such as raw inbound e-mail.
   if (
     input.moduleId !== "platform" &&
     !registeredRegistry().order.includes(input.moduleId)
   )
     throw new DomainError("MODULE_UNKNOWN", 409);
-  if (!input.bytes.byteLength) throw new DomainError("FILE_EMPTY", 400);
-  if (input.bytes.byteLength > config.maxBytes)
-    throw new DomainError("FILE_TOO_LARGE", 413);
-  const mime = input.mime.split(";")[0]!.trim().toLowerCase();
-  if (mime === "video/mp4" && input.moduleId !== "social")
-    throw new DomainError("FILE_TYPE_NOT_ALLOWED", 415);
-  const check = TYPE_CHECKS[mime];
-  if (check === undefined || (check && !check(input.bytes)))
-    throw new DomainError("FILE_TYPE_NOT_ALLOWED", 415);
-  const store = contentStore(config, scope, { moduleId: input.moduleId, mime });
   const size = input.bytes.byteLength;
-  const overQuota = async (tx: DbTx) =>
-    (await projectBytes(tx, scope)) + size > config.quotaBytes;
-  // Early, so a full project writes no object at all.
-  if (await scoped(scope.workspaceId, scope.projectId, overQuota))
-    throw new DomainError("FILES_QUOTA_EXCEEDED", 413);
+  if (!size) throw new DomainError("FILE_EMPTY", 400);
+  if (size > config.maxBytes) throw new DomainError("FILE_TOO_LARGE", 413);
+  const mime = input.mime.split(";")[0]!.trim().toLowerCase();
+  if (
+    (mime === "video/mp4" &&
+      !["social", "inventory"].includes(input.moduleId)) ||
+    !fileBytesMatchType(mime, input.bytes)
+  ) {
+    throw new DomainError("FILE_TYPE_NOT_ALLOWED", 415);
+  }
   const id = randomUUID();
   const key = `projects/${scope.projectId}/${input.moduleId}/${id}`;
-  const digest = sha256(input.bytes);
-  await store.put(key, encryptFile(input.bytes, id, config.keyHex));
-  try {
-    const row = await scoped(scope.workspaceId, scope.projectId, async (tx) => {
-      // Again in the row's transaction: scoped() holds the project's lock,
-      // so concurrent uploads cannot overshoot.
-      if (await overQuota(tx))
-        throw new DomainError("FILES_QUOTA_EXCEEDED", 413);
-      const created = await tx.file.create({
+  const data = {
+    id,
+    workspaceId: scope.workspaceId,
+    projectId: scope.projectId,
+    moduleId: input.moduleId,
+    key,
+    name: cleanFileName(input.name, mime),
+    mime,
+    size,
+    sha256: sha256(input.bytes),
+    encryption: FILE_ENCRYPTION,
+    createdBy: scope.userId,
+    retainUntil: input.retainUntil ?? null,
+  };
+  const transaction = <Result>(work: (tx: DbTx) => Promise<Result>) =>
+    scoped(scope.workspaceId, scope.projectId, work);
+  const checkQuota = async (tx: DbTx) => {
+    if ((await projectBytes(tx, scope)) + size > config.quotaBytes)
+      throw new DomainError("FILES_QUOTA_EXCEEDED", 413);
+  };
+  const writeRow = async (tx: DbTx) => {
+    const row = await tx.file.create({ data });
+    await audit(tx, scope, "file.stored", id, {
+      moduleId: input.moduleId,
+      mime,
+      size,
+    });
+    return attach(tx, fileView(row));
+  };
+  const sealed = () => encryptFile(input.bytes, id, config.keyHex);
+  if (
+    loadConfig().FILES_BACKEND === "database" &&
+    !(input.moduleId === "social" && mime === "video/mp4") &&
+    !override
+  ) {
+    return transaction(async (tx) => {
+      await checkQuota(tx);
+      await tx.fileBlob.create({
         data: {
-          id,
+          key,
           workspaceId: scope.workspaceId,
           projectId: scope.projectId,
-          moduleId: input.moduleId,
-          key,
-          name: cleanFileName(input.name, mime),
-          mime,
-          size: input.bytes.byteLength,
-          sha256: digest,
-          encryption: FILE_ENCRYPTION,
-          createdBy: scope.userId,
-          retainUntil: input.retainUntil ?? null,
+          data: Buffer.from(sealed()),
         },
+      });
+      return writeRow(tx);
+    });
+  }
+
+  // The pending row is unreadable, counts toward quota and survives a
+  // process crash during an object write. Cleanup waits for the grace
+  // period so a request with an ambiguous result can finish at the store.
+  const pendingAt = new Date();
+  const graceUntil = new Date(+pendingAt + 15 * 60 * 1000);
+  await transaction(async (tx) => {
+    await checkQuota(tx);
+    await tx.file.create({
+      data: { ...data, deletedAt: pendingAt, retainUntil: graceUntil },
+    });
+  });
+  const store = contentStore(config, scope, data);
+  let acknowledged = false;
+  try {
+    await store.put(key, sealed());
+    acknowledged = true;
+    return await transaction(async (tx) => {
+      const row = await tx.file.update({
+        where: { id, deletedAt: pendingAt, retainUntil: { gt: new Date() } },
+        data: { deletedAt: null, retainUntil: data.retainUntil },
       });
       await audit(tx, scope, "file.stored", id, {
         moduleId: input.moduleId,
         mime,
-        size: input.bytes.byteLength,
+        size,
       });
-      return created;
+      return attach(tx, fileView(row));
     });
-    return fileView(row);
   } catch (error) {
-    await store.delete(key).catch(() => undefined);
+    if (acknowledged) {
+      // If the attach rolled back, remove this new unreferenced object
+      // now. Leave the pending row for the existing sweeper on failure.
+      const pendingFile = { id, deletedAt: pendingAt };
+      try {
+        const pending = await transaction((tx) =>
+          tx.file.findFirst({ where: pendingFile, select: { id: true } }),
+        );
+        if (pending) {
+          await store.delete(key);
+          await transaction((tx) => tx.file.deleteMany({ where: pendingFile }));
+        }
+      } catch {
+        // Cleanup can retry independently of this request.
+      }
+    }
     throw error;
   }
 }
@@ -346,6 +413,19 @@ async function purge(scope: Scope, config: FilesConfig, row: FileRow) {
   return true;
 }
 
+async function markFileDeleted(tx: DbTx, id: string) {
+  try {
+    await tx.file.update({ where: { id }, data: { deletedAt: new Date() } });
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2003"
+    )
+      throw new DomainError("FILE_REFERENCED", 409);
+    throw error;
+  }
+}
+
 /**
  * Deletes a file: unreadable at once, object and row right after. A file
  * under retention (`retainUntil` in the future) is refused with 409.
@@ -356,10 +436,7 @@ export async function deleteFile(scope: Scope, id: string) {
     const found = await fileRow(tx, scope, id);
     if (found.retainUntil && found.retainUntil > new Date())
       throw new DomainError("FILE_RETAINED", 409);
-    await tx.file.update({
-      where: { id },
-      data: { deletedAt: new Date() },
-    });
+    await markFileDeleted(tx, id);
     await audit(tx, scope, "file.deleted", id, { moduleId: found.moduleId });
     return found;
   });
@@ -378,7 +455,7 @@ export async function markFilesDeleted(tx: DbTx, scope: Scope, ids: string[]) {
     const found = await fileRow(tx, scope, id);
     if (found.retainUntil && found.retainUntil > new Date())
       throw new DomainError("FILE_RETAINED", 409);
-    await tx.file.update({ where: { id }, data: { deletedAt: new Date() } });
+    await markFileDeleted(tx, id);
     await audit(tx, scope, "file.deleted", id, { moduleId: found.moduleId });
   }
 }
@@ -388,7 +465,12 @@ export async function purgeMarkedFiles(scope: Scope, ids: string[]) {
   const config = requireFiles();
   const rows = await scoped(scope.workspaceId, scope.projectId, (tx) =>
     tx.file.findMany({
-      where: { id: { in: ids }, projectId: scope.projectId, deletedAt: { not: null } },
+      where: {
+        id: { in: ids },
+        projectId: scope.projectId,
+        deletedAt: { not: null },
+        OR: [{ retainUntil: null }, { retainUntil: { lte: new Date() } }],
+      },
     }),
   );
   for (const row of rows) await purge(scope, config, row);
@@ -413,6 +495,7 @@ export const fileCleanup: PeriodicTask = {
           workspaceId: scope.workspaceId,
           projectId: scope.projectId,
           deletedAt: { not: null },
+          OR: [{ retainUntil: null }, { retainUntil: { lte: new Date(now) } }],
         },
         take: 50,
       }),

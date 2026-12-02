@@ -318,6 +318,8 @@ try {
 
   await migrator.query(sql("202612020008_inventory_localized_content"));
 
+  await migrator.query(sql("202612020010_inventory_media"));
+
   const grants = spawnSync(
     process.execPath,
     ["--import", "tsx", "scripts/db-deploy.ts", "--grants-only"],

@@ -39,6 +39,7 @@ import {
 import { categoryContentEdits } from "../../../../../packages/schemas/src/inventory-content.ts";
 import { applyContentEdits, editContent, minimizeContentEdits, type ContentEdits } from "./content-draft";
 import { contentErrorMessage, LocalizedContentFields } from "./localized-content";
+import { MediaPanel } from "./media-panel";
 import { InventoryRequestError } from "./inventory-request-error";
 import { unitLabel } from "./unit-label";
 import { useInventoryQuery } from "./use-inventory-query";
@@ -391,7 +392,9 @@ export function CategoryDialog({
   }));
   const [values, setValues] = useState(initial);
   const [contentOpen, setContentOpen] = useState(false);
+  const [mediaOpen, setMediaOpen] = useState(false);
   const [copyContent, setCopyContent] = useState(false);
+  const [copyMedia, setCopyMedia] = useState(false);
   const [contentEdits, setContentEdits] = useState<ContentEdits>([]);
   const content = useInventoryQuery<CategoryContentRecord>(
     mode === "edit" && category && (contentOpen || contentEdits.length > 0) ? categoryContentPath(base, category.id) : null,
@@ -503,6 +506,7 @@ export function CategoryDialog({
               sortOrder,
               active,
               ...(copyContent && { copyContent: true }),
+              ...(copyMedia && { copyMedia: true }),
             });
           if (lifecycle)
             return await patchCategory(base, acceptedCategory.id, {
@@ -708,6 +712,13 @@ export function CategoryDialog({
               </label>
             )}
             {duplicate && (
+              <label className={styles.check}>
+                <input type="checkbox" checked={copyMedia}
+                  onChange={(event) => setCopyMedia(event.currentTarget.checked)} />
+                {L("Kategoriebilder als interne Zuordnungen übernehmen", "Copy category images as internal assignments")}
+              </label>
+            )}
+            {duplicate && (
               <p className={styles.help}>
                 {L(
                   "Die Kopie erhält eine neue Nummer und beginnt ohne Unterkategorien und Artikelzuordnungen. Lege bei Bedarf eigene URL-Slugs für die Kopie fest.",
@@ -735,6 +746,13 @@ export function CategoryDialog({
                     }} />
                 ) : <Loading label={L("Kategorietexte werden geladen …", "Loading category text…")} />
             )}
+          </details>
+        )}
+        {mode === "edit" && category && (
+          <details onToggle={(event) => setMediaOpen(event.currentTarget.open)}>
+            <summary>{L("Kategoriebilder", "Category images")}</summary>
+            {mediaOpen && <MediaPanel base={base} id={category.id} locale={locale} owner="categories"
+              view="media" write={!mutation.pending && !conflict} />}
           </details>
         )}
         {mode !== "deactivate" &&

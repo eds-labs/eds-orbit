@@ -56,6 +56,8 @@ type ArticleTab = "overview" | FullArticleSection;
 import { ArticleMakerFields } from "./article-maker-fields";
 import { ArticleClassificationFields } from "./classification-fields";
 import { ArticleAttributes } from "./article-attributes";
+import { MediaPanel } from "./media-panel";
+import { DatasheetAction } from "./media-datasheet";
 import { ArticleVariantInfo } from "./article-variant";
 import { contentErrorMessage, localizedFieldLabel, LocalizedContentFields } from "./localized-content";
 import { plainText } from "../../../../../packages/content-doc/src/index.ts";
@@ -1276,6 +1278,8 @@ const fullSections = [
       { id: "booking", label: { de: "Bestandsbuchung", en: "Stock booking" } },
     ],
   },
+  { id: "media", label: { de: "Bilder und Medien", en: "Images and media" } },
+  { id: "documents", label: { de: "Dokumente", en: "Documents" } },
   { id: "content", label: { de: "Beschreibungen und Texte", en: "Descriptions and text" } },
   { id: "categories", label: { de: "Kategorien", en: "Categories" } },
   { id: "attributes", label: { de: "Attribute und Merkmale", en: "Attributes and characteristics" } },
@@ -1284,6 +1288,8 @@ const fullSections = [
 type FullArticleSection =
   | "master"
   | "content"
+  | "media"
+  | "documents"
   | "release"
   | "commercial"
   | "internal"
@@ -1465,6 +1471,7 @@ export function ArticleDetails({
     { id: "master", label: L("Stammdaten", "Master data") },
     { id: "positions", label: L("Bestände", "Stock") },
     { id: "booking", label: L("Bestandsbuchung", "Stock booking") },
+    { id: "media", label: L("Medien", "Media") },
     { id: "content", label: L("Texte", "Text") },
     { id: "categories", label: L("Kategorien", "Categories") },
     { id: "attributes", label: L("Merkmale", "Attributes") },
@@ -1534,6 +1541,15 @@ export function ArticleDetails({
       )}
       {active === "variants" && (
         <ArticleVariantInfo base={base} articleId={detail.id} locale={locale} />
+      )}
+      {(active === "media" || active === "documents") && (
+        <MediaPanel key={detail.id + active} base={base} owner="articles" id={detail.id} locale={locale}
+          view={full ? active : "overview"} write={write} onChanged={onChanged}>
+          {active === "documents" ? (documents, refresh, languages) => (
+            <DatasheetAction base={base} articleId={detail.id} locale={locale} languages={languages}
+              documents={documents} onSaved={refresh} />
+          ) : undefined}
+        </MediaPanel>
       )}
       {editing && (
         <form
@@ -1697,7 +1713,11 @@ export function ArticleDetails({
                   ? L("Kaufmännische Angaben", "Commercial information")
                   : section === "internal"
                     ? L("Interne Informationen", "Internal information")
-                    : section === "content"
+                    : section === "media"
+                      ? L("Bilder und Medien", "Images and media")
+                      : section === "documents"
+                        ? L("Dokumente", "Documents")
+                        : section === "content"
                       ? L("Beschreibungen und Texte", "Descriptions and text")
                       : tabs.find(({ id }) => id === section)?.label;
     return (

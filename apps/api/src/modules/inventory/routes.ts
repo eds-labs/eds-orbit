@@ -1,7 +1,10 @@
 import { z } from "zod";
 import { contentLanguageConfig } from "../../../../../packages/schemas/src/inventory-content.ts";
 import { checkContentSlug, contentLanguages } from "./localized-content.ts";
+import { registerInventoryMediaFileRoutes } from "./media-file-routes.ts";
+import { registerInventoryMediaRoutes } from "./media-routes.ts";
 import { registerInventoryContentAiRoutes } from "./content-ai-routes.ts";
+import { registerInventoryDatasheetRoutes } from "./datasheet-routes.ts";
 import type { RouteShorthandOptions } from "fastify";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
 import { inModule } from "./http.ts";
@@ -107,6 +110,9 @@ export const routes: RoutesContribution = (context) => {
   registerAttributeAdminRoutes(context, base, routeContract);
   registerVariantRoutes(context, base, routeContract);
   registerInventoryContentAiRoutes(context, base);
+  registerInventoryMediaRoutes(context, base);
+  registerInventoryMediaFileRoutes(context, base);
+  registerInventoryDatasheetRoutes(context, base, routeContract);
   const itemBase = `${base}/items`;
   const articleBase = `${base}/articles`;
   const categoryBase = `${base}/categories`;

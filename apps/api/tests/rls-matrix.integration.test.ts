@@ -64,6 +64,10 @@ const PROJECT_TABLES = [
   "InventoryManufacturer",
   "InventoryManufacturerBrand",
   "InventoryManufacturerDocument",
+  "InventoryMediaAsset",
+  "InventoryMediaAssignment",
+  "InventoryMediaRelease",
+  "InventoryMediaVersion",
   "InventoryUnit",
   "InventoryVariant",
   "InventoryVariantGroup",
@@ -292,6 +296,10 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     InventoryManufacturer: [true, true, false, false],
     InventoryManufacturerBrand: [true, true, false, true],
     InventoryManufacturerDocument: [true, true, false, true],
+    InventoryMediaAsset: [true, true, false, false],
+    InventoryMediaAssignment: [true, true, false, false],
+    InventoryMediaRelease: [true, true, false, false],
+    InventoryMediaVersion: [true, true, false, false],
     InventoryVariant: [true, true, false, false],
     InventoryVariantGroup: [true, true, false, false],
     // Disabling a module keeps its row (WP1.4).
@@ -1885,6 +1893,45 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         label: "Private handbook",
       },
     });
+    const mediaAsset = await tx.inventoryMediaAsset.create({
+      data: { ...row(), kind: "document" },
+    });
+    const mediaVersion = await tx.inventoryMediaVersion.create({
+      data: {
+        ...row(),
+        assetId: mediaAsset.id,
+        number: 1,
+        label: "RLS fixture",
+        fileId: inventoryFile.id,
+        distributionSafe: true,
+        createdBy: s.userId,
+      },
+    });
+    await tx.inventoryMediaAsset.update({
+      where: { id: mediaAsset.id },
+      data: { currentVersionId: mediaVersion.id },
+    });
+    const mediaAssignment = await tx.inventoryMediaAssignment.create({
+      data: {
+        ...row(),
+        assetId: mediaAsset.id,
+        kind: "document",
+        role: "manual",
+        ownerKind: "articles",
+        articleId: article.id,
+        visibility: "external",
+      },
+    });
+    await tx.inventoryMediaRelease.create({
+      data: {
+        ...row(),
+        assignmentId: mediaAssignment.id,
+        assetId: mediaAsset.id,
+        versionId: mediaVersion.id,
+        scope: "public",
+        releasedBy: s.userId,
+      },
+    });
     const company = await tx.crmCompany.create({ data: { ...row(), externalKey: "rls", name: "Test", counterpartyId: counterparty.id } });
     await tx.crmContact.create({data: { ...row(), name: "Test", email: "test@example.invalid", companyId: company.id }});
     const clientDoc = await tx.clientDocument.create({ data: { ...row(), companyId: company.id, title: "Test", createdBy: s.userId } });
@@ -2184,6 +2231,13 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       InventoryCategoryContent: [
         "longDescription", "name", "seoDescription", "seoTitle", "shortDescription", "slug",
       ],
+      InventoryMediaAsset: ["currentVersionId"],
+      InventoryMediaAssignment: [
+        "detachedAt", "main", "metadata", "posterAssetId", "posterVersionId",
+        "role", "sortOrder", "updatedAt", "version", "visibility",
+      ],
+      InventoryMediaRelease: ["revokedAt", "revokedBy"],
+      InventoryMediaVersion: [],
       InventoryAttributeDefinition: [
         "active",
         "defaultValue",
