@@ -5,6 +5,7 @@ import {
   normalizeInventorySku,
 } from "../../../../../packages/module-contracts/src/inventory-identities.ts";
 import { INVENTORY_ARTICLE_TAG_DOMAIN } from "../../../../../packages/module-contracts/src/erp-classification.ts";
+import { attributeFilterSql } from "./attribute-filters.ts";
 import { articleTagRows } from "./article-classification.ts";
 import { codeMatchesArticle } from "./identifiers.ts";
 import type { ArticlePage, ArticleQuery } from "./article-schemas.ts";
@@ -43,6 +44,7 @@ export async function listArticles(
     tagIds,
     withoutItemGroup,
     withoutTags,
+    attributeFilters,
     category,
     descendants,
     sort,
@@ -50,6 +52,11 @@ export async function listArticles(
     page,
     pageSize,
   } = query;
+  const attributePredicates = await attributeFilterSql(
+    tx,
+    scope,
+    attributeFilters,
+  );
   const order = Prisma.sql`${sortFields[sort]} ${direction === "desc" ? Prisma.sql`DESC` : Prisma.sql`ASC`} NULLS LAST, "id" ASC`;
   const stockLocation =
     location === undefined
@@ -170,7 +177,7 @@ export async function listArticles(
         ON (brand."workspaceId", brand."projectId", brand."id") =
            (article."workspaceId", article."projectId", article."brandId")
       WHERE article."workspaceId" = ${workspaceId}::uuid AND article."projectId" = ${projectId}::uuid
-        ${search} ${withLocation} ${Prisma.join(makers, " ")} ${groupFilter} ${tagFilter}
+        ${search} ${withLocation} ${Prisma.join(makers, " ")} ${groupFilter} ${tagFilter} ${attributePredicates}
     ), category_members ("categoryId", "articleId") AS (
       SELECT link."categoryId", article."id"
       FROM "InventoryArticleCategory" AS link

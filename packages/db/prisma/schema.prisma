@@ -3572,6 +3572,130 @@ model InventoryArticleTag {
   @@index([projectId, tagId, articleId])
 }
 
+/// Presentation group for technical article attributes.
+model InventoryAttributeGroup {
+  id           String   @id @db.Uuid
+  workspaceId  String   @db.Uuid
+  projectId    String   @db.Uuid
+  code         String
+  name         String
+  description  String?
+  translations Json     @default("{}")
+  sortOrder    Int      @default(0)
+  active       Boolean  @default(true)
+  version      Int      @default(1)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, id], map: "inv_attr_group_scope_key")
+  @@unique([projectId, code], map: "inv_attr_group_code_key")
+}
+
+/// Stable type and unit for one reusable attribute. Defaults are validated tagged values.
+model InventoryAttributeDefinition {
+  id           String   @id @db.Uuid
+  workspaceId  String   @db.Uuid
+  projectId    String   @db.Uuid
+  groupId      String   @db.Uuid
+  code         String
+  name         String
+  description  String?
+  translations Json     @default("{}")
+  sortOrder    Int      @default(0)
+  active       Boolean  @default(true)
+  version      Int      @default(1)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @default(now()) @db.Timestamptz(3)
+  kind         String
+  unitCode     String?
+  translatable Boolean  @default(false)
+  filterable   Boolean  @default(false)
+  variantAxis  Boolean  @default(false)
+  minNumeric   Decimal? @db.Decimal(38, 12)
+  maxNumeric   Decimal? @db.Decimal(38, 12)
+  precision    Int?
+  maxLength    Int?
+  minOptions   Int?
+  maxOptions   Int?
+  defaultValue Json?
+
+  @@unique([workspaceId, projectId, id], map: "inv_attr_def_scope_key")
+  @@unique([workspaceId, projectId, id, kind], map: "inv_attr_def_kind_key")
+  @@unique([workspaceId, projectId, id, unitCode], map: "inv_attr_def_unit_key")
+  @@unique([projectId, code], map: "inv_attr_def_code_key")
+  @@index([projectId, groupId, sortOrder, id], map: "inv_attr_def_group_idx")
+}
+
+model InventoryAttributeOption {
+  id           String   @id @db.Uuid
+  workspaceId  String   @db.Uuid
+  projectId    String   @db.Uuid
+  definitionId String   @db.Uuid
+  code         String
+  name         String
+  description  String?
+  translations Json     @default("{}")
+  sortOrder    Int      @default(0)
+  active       Boolean  @default(true)
+  version      Int      @default(1)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @default(now()) @db.Timestamptz(3)
+  color        String?
+
+  @@unique([workspaceId, projectId, definitionId, id], map: "inv_attr_opt_scope_key")
+  @@unique([projectId, definitionId, code], map: "inv_attr_opt_code_key")
+}
+
+model InventoryCategoryAttribute {
+  id           String  @id @db.Uuid
+  workspaceId  String  @db.Uuid
+  projectId    String  @db.Uuid
+  categoryId   String  @db.Uuid
+  definitionId String  @db.Uuid
+  required     Boolean @default(false)
+  inherit      Boolean @default(false)
+  sortOrder    Int     @default(0)
+  defaultValue Json?
+
+  @@unique([projectId, categoryId, definitionId], map: "inv_cat_attr_rule_key")
+  @@index([projectId, definitionId, categoryId], map: "inv_cat_attr_def_idx")
+}
+
+/// Row existence records a value, including empty text and an empty multiselection.
+model InventoryArticleAttribute {
+  id           String   @id @db.Uuid
+  workspaceId  String   @db.Uuid
+  projectId    String   @db.Uuid
+  articleId    String   @db.Uuid
+  definitionId String   @db.Uuid
+  kind         String
+  textValue    String?
+  numericValue Decimal? @db.Decimal(38, 12)
+  booleanValue Boolean?
+  unitCode     String?
+  translations Json     @default("{}")
+  version      Int      @default(1)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([projectId, articleId, definitionId], map: "inv_article_attr_value_key")
+  @@unique([workspaceId, projectId, id, definitionId, kind], map: "inv_article_attr_scope_key")
+  @@index([projectId, definitionId, numericValue], map: "inv_article_attr_numeric_idx")
+}
+
+/// The value and selected option must belong to the same scoped definition.
+model InventoryArticleAttributeOption {
+  workspaceId  String @db.Uuid
+  projectId    String @db.Uuid
+  valueId      String @db.Uuid
+  definitionId String @db.Uuid
+  optionId     String @db.Uuid
+  kind         String
+
+  @@id([projectId, valueId, optionId], map: "inv_article_attr_option_pkey")
+  @@index([projectId, definitionId, optionId, valueId], map: "inv_article_attr_option_idx")
+}
+
 /// Shared business addresses. CRM-only customer data remains in its originating model.
 model BusinessPartnerAddress {
   id          String  @id @db.Uuid

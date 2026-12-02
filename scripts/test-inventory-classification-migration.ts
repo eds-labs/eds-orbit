@@ -284,6 +284,9 @@ try {
     2,
   );
 
+  // Keep the AP01.4 snapshot above separate from the current grants.
+  await migrator.query(sql("202612020005_inventory_attributes"));
+
   const grants = spawnSync(
     process.execPath,
     ["--import", "tsx", "scripts/db-deploy.ts", "--grants-only"],

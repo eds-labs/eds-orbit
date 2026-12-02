@@ -1,3 +1,4 @@
+import type { AttributeChange, AttributeFilter } from "../../../../../packages/module-contracts/src/item-attributes.ts";
 import { api, patch, post, remove } from "@/lib/api";
 import type { ErpTagColor } from "./classification-api";
 import type {
@@ -150,6 +151,7 @@ export type ArticleListQuery = {
   tagIds?: string[];
   withoutItemGroup?: boolean;
   withoutTags?: boolean;
+  attributeFilters?: AttributeFilter[];
   sort: ArticleColumn;
   direction: "asc" | "desc";
   page: number;
@@ -169,6 +171,7 @@ export type ArticlePatch = {
   primaryCategoryId?: string | null;
   identifiers?: ArticleIdentifierInput[];
   units?: ArticleUnitInput[];
+  attributes?: AttributeChange[];
 };
 type ArticleCreate = Pick<ArticleIdentity, "sku" | "name"> & {
   baseUnitCode: string;
@@ -193,6 +196,7 @@ export function articleListPath(base: string, query: ArticleListQuery) {
     tagIds,
     withoutItemGroup,
     withoutTags,
+    attributeFilters,
     ...parameters
   } = query;
   const params = new URLSearchParams(
@@ -207,6 +211,7 @@ export function articleListPath(base: string, query: ArticleListQuery) {
   if (tagIds?.length) params.set("tagIds", tagIds.join(","));
   if (withoutItemGroup) params.set("withoutItemGroup", "true");
   if (withoutTags) params.set("withoutTags", "true");
+  if (attributeFilters?.length) params.set("attributeFilters", JSON.stringify(attributeFilters));
   return `${base}/articles?${params}`;
 }
 

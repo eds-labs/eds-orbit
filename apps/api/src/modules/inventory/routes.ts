@@ -8,6 +8,12 @@ import * as articles from "./articles.ts";
 import * as categories from "./categories.ts";
 import { manufacturerFileRoutes } from "./manufacturer-files.ts";
 import { registerManufacturerRoutes } from "./manufacturer-routes.ts";
+import { registerAttributeAdminRoutes } from "./attribute-admin-routes.ts";
+import {
+  articleAttributeQuery,
+  articleAttributesView,
+  readEffectiveArticleAttributes,
+} from "./article-attributes.ts";
 import { registerClassificationRoutes } from "./classification-routes.ts";
 import { listArticles } from "./article-list.ts";
 import {
@@ -76,6 +82,7 @@ export const routes: RoutesContribution = (context) => {
   const base = "/api/projects/:projectId/inventory";
   registerManufacturerRoutes(context, base, routeContract);
   registerClassificationRoutes(context, base, routeContract);
+  registerAttributeAdminRoutes(context, base, routeContract);
   const itemBase = `${base}/items`;
   const articleBase = `${base}/articles`;
   const categoryBase = `${base}/categories`;
@@ -133,6 +140,21 @@ export const routes: RoutesContribution = (context) => {
     (req) =>
       inModule(auth, req, READ, (tx, s, p) =>
         articles.convertUnits(tx, s, id(p), conversionQuery.parse(req.query)),
+      ),
+  );
+  app.get(
+    `${articleBase}/:id/attributes`,
+    routeContract(articleAttributesView, {
+      querystring: articleAttributeQuery,
+    }),
+    (req) =>
+      inModule(auth, req, READ, (tx, scope, params) =>
+        readEffectiveArticleAttributes(
+          tx,
+          scope,
+          id(params),
+          articleAttributeQuery.parse(req.query),
+        ),
       ),
   );
   app.get(`${articleBase}/:id`, routeContract(articleDetail), (req) =>

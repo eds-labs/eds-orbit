@@ -1,6 +1,7 @@
-import { Factory, Layers3, Package, Tag, Tags } from "lucide-react";
+import { Factory, Layers3, Package, SlidersHorizontal, Tag, Tags } from "lucide-react";
 import type { WebModule } from "@/platform/shell/types";
 import { InventoryView } from "./inventory";
+import { AttributeWorkspace } from "./attribute-workspace";
 import { InventoryArticleView } from "./article-view";
 import {
   ArticleTagWorkspace,
@@ -69,6 +70,16 @@ export const inventoryWeb: WebModule = {
         label: { en: "Article tags", de: "Artikel-Tags" },
         icon: Tag,
         order: 4,
+      },
+    },
+    {
+      key: "inventory-attributes",
+      path: "attributes",
+      component: AttributeWorkspace,
+      nav: {
+        label: { en: "Article attributes", de: "Artikelmerkmale" },
+        icon: SlidersHorizontal,
+        order: 5,
       },
     },
     {

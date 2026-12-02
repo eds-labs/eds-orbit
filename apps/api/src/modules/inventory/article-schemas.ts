@@ -21,6 +21,16 @@ import {
   articleClassificationView,
 } from "./classification-schemas.ts";
 
+import {
+  attributeFilterSchema,
+  maxArticleAttributeFilterQueryLength,
+  maxArticleAttributeFilters,
+} from "../../../../../packages/module-contracts/src/item-attributes.ts";
+import {
+  articleAttributeChanges,
+  attributeQuality,
+} from "./article-attributes.ts";
+
 const hasNoNul = (value: string) => !value.includes("\0");
 const key = domainKey.refine(hasNoNul);
 const text = domainText.refine(hasNoNul);
@@ -74,6 +84,31 @@ export const articleSort = z.enum([
   "itemGroupName",
   "tags",
 ]);
+const attributeFilters = z
+  .string()
+  .max(maxArticleAttributeFilterQueryLength)
+  .transform((raw, ctx) => {
+    try {
+      return JSON.parse(raw) as unknown;
+    } catch {
+      ctx.addIssue({
+        code: "custom",
+        message: "Invalid attribute filter JSON",
+      });
+      return z.NEVER;
+    }
+  })
+  .pipe(
+    z
+      .array(attributeFilterSchema)
+      .max(maxArticleAttributeFilters)
+      .refine(
+        (filters) =>
+          new Set(filters.map(({ definitionId }) => definitionId)).size ===
+          filters.length,
+        "Use one filter per attribute definition",
+      ),
+  );
 const direction = z.enum(["asc", "desc"]);
 const positiveQueryInt = (max: number, fallback: number) =>
   z
@@ -95,6 +130,7 @@ export const articleQuery = z
     brandId: inputUuid.optional(),
     mpn: manufacturerPartNumber.optional(),
     ...articleClassificationQuery,
+    attributeFilters: attributeFilters.optional(),
     category: z
       .union([z.enum(["all", "uncategorized"]), inputUuid])
       .default("all"),
@@ -117,6 +153,9 @@ export const createArticleInput = z
   .strictObject({
     ...articleMakerInput,
     ...articleClassificationInput,
+    attributes: articleAttributeChanges.optional(),
+    categoryIds: categoryIds.optional(),
+    primaryCategoryId: inputUuid.nullable().optional(),
     sku: inventoryCode,
     name: text,
     unit: key.optional(),
@@ -134,6 +173,7 @@ export const patchArticleInput = z
     version,
     ...articleMakerInput,
     ...articleClassificationInput,
+    attributes: articleAttributeChanges.optional(),
     name: text.optional(),
     ean: eanInput.optional(),
     categoryIds: categoryIds.optional(),
@@ -148,6 +188,7 @@ export const patchArticleInput = z
       input.manufacturerPartNumber !== undefined ||
       input.itemGroupId !== undefined ||
       input.tagIds !== undefined ||
+      input.attributes !== undefined ||
       input.name !== undefined ||
       input.ean !== undefined ||
       input.categoryIds !== undefined ||
@@ -200,6 +241,7 @@ const identity = {
   version,
 };
 export const articleDetail = z.strictObject({
+  attributeQuality,
   ...identity,
   ...articleClassificationView,
   manufacturerId: uuid.nullable(),

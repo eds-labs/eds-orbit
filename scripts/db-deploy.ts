@@ -346,6 +346,29 @@ try {
   await migrator.query(
     'GRANT SELECT,INSERT,DELETE ON "InventoryArticleTag" TO orbit_app',
   );
+  // Technical attribute masters keep stable codes. Actual values and category
+  // assignments can be cleared, including dependent option selections.
+  await migrator.query(
+    'GRANT SELECT,INSERT ON "InventoryAttributeGroup","InventoryAttributeDefinition","InventoryAttributeOption" TO orbit_app',
+  );
+  await migrator.query(
+    'GRANT UPDATE ("name","description","translations","sortOrder","active","version","updatedAt") ON "InventoryAttributeGroup" TO orbit_app',
+  );
+  await migrator.query(
+    'GRANT UPDATE ("name","description","translations","sortOrder","active","version","updatedAt","groupId","kind","unitCode","translatable","filterable","variantAxis","minNumeric","maxNumeric","precision","maxLength","minOptions","maxOptions","defaultValue") ON "InventoryAttributeDefinition" TO orbit_app',
+  );
+  await migrator.query(
+    'GRANT UPDATE ("name","description","translations","sortOrder","active","version","updatedAt","color") ON "InventoryAttributeOption" TO orbit_app',
+  );
+  await migrator.query(
+    'GRANT SELECT,INSERT,DELETE ON "InventoryCategoryAttribute","InventoryArticleAttribute","InventoryArticleAttributeOption" TO orbit_app',
+  );
+  await migrator.query(
+    'GRANT UPDATE ("required","inherit","sortOrder","defaultValue") ON "InventoryCategoryAttribute" TO orbit_app',
+  );
+  await migrator.query(
+    'GRANT UPDATE ("textValue","numericValue","booleanValue","unitCode","translations","version","updatedAt") ON "InventoryArticleAttribute" TO orbit_app',
+  );
   await migrator.query('GRANT SELECT,INSERT,UPDATE,DELETE ON "ProjectListPreference" TO orbit_app');
   // Finance records (spec §4): no DELETE for the business role, so posted
   // entries, their documents and payments cannot be removed; project

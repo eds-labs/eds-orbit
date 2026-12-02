@@ -1,7 +1,10 @@
 import type { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
-import type { UnitDimension } from "../../../../../packages/module-contracts/src/inventory-identities.ts";
+import {
+  inventoryPhysicalUnitPresets,
+  type UnitDimension,
+} from "../../../../../packages/module-contracts/src/inventory-identities.ts";
 import { audit, DomainError } from "../../shared.ts";
 import type {
   articleUnitInput,
@@ -44,13 +47,10 @@ const builtins = new Map(
     preset("piece", "Piece", "count"),
     preset("carton", "Carton", "package", null),
     preset("pallet", "Pallet", "package", null),
-    preset("m", "Metre", "length"),
-    preset("cm", "Centimetre", "length", "100"),
-    preset("kg", "Kilogram", "mass"),
-    preset("g", "Gram", "mass", "1000"),
-    preset("l", "Litre", "volume"),
-    preset("ml", "Millilitre", "volume", "1000"),
-    preset("h", "Hour", "time"),
+    ...inventoryPhysicalUnitPresets.map(
+      ({ code, label, dimension, denominator }) =>
+        preset(code, label, dimension, denominator),
+    ),
   ].map((row) => [row.code, row]),
 );
 const aliases = new Map([

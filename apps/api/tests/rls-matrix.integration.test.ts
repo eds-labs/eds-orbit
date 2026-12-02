@@ -44,6 +44,12 @@ const PROJECT_TABLES = [
   "BusinessPartnerAddress",
   "BusinessPartnerContact",
   "InventoryArticle",
+  "InventoryArticleAttribute",
+  "InventoryArticleAttributeOption",
+  "InventoryAttributeDefinition",
+  "InventoryAttributeGroup",
+  "InventoryAttributeOption",
+  "InventoryCategoryAttribute",
   "InventoryArticleCategory",
   "InventoryArticleTag",
   "InventoryArticleIdentifier",
@@ -263,6 +269,12 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     BusinessPartnerAddress: [true, true, false, true],
     BusinessPartnerContact: [true, true, false, true],
     InventoryArticle: [true, true, true, false],
+    InventoryArticleAttribute: [true, true, false, true],
+    InventoryArticleAttributeOption: [true, true, false, true],
+    InventoryAttributeDefinition: [true, true, false, false],
+    InventoryAttributeGroup: [true, true, false, false],
+    InventoryAttributeOption: [true, true, false, false],
+    InventoryCategoryAttribute: [true, true, false, true],
     InventoryArticleCategory: [true, true, false, true],
     InventoryArticleTag: [true, true, false, true],
     InventoryItemGroup: [true, true, false, false],
@@ -857,6 +869,52 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
           ...projectScope,
           articleId: article.id,
           categoryId: inventoryCategory.id,
+        },
+      });
+      const attributeRow = () => ({ ...projectScope, id: randomUUID() });
+      const attributeGroup = await tx.inventoryAttributeGroup.create({
+        data: { ...attributeRow(), code: "TECH", name: "Synthetic group" },
+      });
+      const attributeDefinition = await tx.inventoryAttributeDefinition.create({
+        data: {
+          ...attributeRow(),
+          groupId: attributeGroup.id,
+          code: "MATERIAL",
+          name: "Synthetic material",
+          kind: "multi",
+        },
+      });
+      const attributeOption = await tx.inventoryAttributeOption.create({
+        data: {
+          ...attributeRow(),
+          definitionId: attributeDefinition.id,
+          code: "STEEL",
+          name: "Steel",
+        },
+      });
+      await tx.inventoryCategoryAttribute.create({
+        data: {
+          ...attributeRow(),
+          categoryId: inventoryCategory.id,
+          definitionId: attributeDefinition.id,
+          required: true,
+        },
+      });
+      const attributeValue = await tx.inventoryArticleAttribute.create({
+        data: {
+          ...attributeRow(),
+          articleId: article.id,
+          definitionId: attributeDefinition.id,
+          kind: "multi",
+        },
+      });
+      await tx.inventoryArticleAttributeOption.create({
+        data: {
+          ...projectScope,
+          valueId: attributeValue.id,
+          definitionId: attributeDefinition.id,
+          optionId: attributeOption.id,
+          kind: "multi",
         },
       });
       const unit = await tx.inventoryUnit.create({
@@ -2023,6 +2081,63 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
   it("limits Inventory directory updates to editable columns and keeps auth outside business records", async () => {
     const expected = {
       ErpTag: ["active", "color", "description", "name"],
+      InventoryArticleAttribute: [
+        "booleanValue",
+        "numericValue",
+        "textValue",
+        "translations",
+        "unitCode",
+        "updatedAt",
+        "version",
+      ],
+      InventoryArticleAttributeOption: [],
+      InventoryAttributeDefinition: [
+        "active",
+        "defaultValue",
+        "description",
+        "filterable",
+        "groupId",
+        "kind",
+        "maxLength",
+        "maxNumeric",
+        "maxOptions",
+        "minNumeric",
+        "minOptions",
+        "name",
+        "precision",
+        "sortOrder",
+        "translatable",
+        "translations",
+        "unitCode",
+        "updatedAt",
+        "variantAxis",
+        "version",
+      ],
+      InventoryAttributeGroup: [
+        "active",
+        "description",
+        "name",
+        "sortOrder",
+        "translations",
+        "updatedAt",
+        "version",
+      ],
+      InventoryAttributeOption: [
+        "active",
+        "color",
+        "description",
+        "name",
+        "sortOrder",
+        "translations",
+        "updatedAt",
+        "version",
+      ],
+      InventoryCategoryAttribute: [
+        "defaultValue",
+        "inherit",
+        "required",
+        "sortOrder",
+      ],
       InventoryArticleTag: [],
       InventoryItemGroup: [
         "active",
@@ -2499,6 +2614,36 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
     expect(otherDomainAssignment.error ?? "inserted").toMatch(
       /check constraint/,
     );
+  });
+
+  it("keeps article attribute values and selected options inside their project", async () => {
+    const local = await asScope(a, (tx) =>
+      tx.inventoryArticleAttributeOption.findFirstOrThrow(),
+    );
+    for (const otherScope of [b, c]) {
+      const foreign = await asScope(otherScope, (tx) =>
+        tx.inventoryArticleAttributeOption.findFirstOrThrow(),
+      );
+      const link = (valueId: string, optionId: string) =>
+        attempt(
+          a,
+          `INSERT INTO "InventoryArticleAttributeOption" ("workspaceId","projectId","valueId","definitionId","optionId",kind)
+           VALUES ($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::uuid,'multi')`,
+          a.workspaceId,
+          a.projectId,
+          valueId,
+          local.definitionId,
+          optionId,
+        );
+      const foreignOption = await link(local.valueId, foreign.optionId);
+      expect(foreignOption.error ?? "inserted").toMatch(
+        /inv_article_attr_option_def_fkey/,
+      );
+      const foreignValue = await link(foreign.valueId, local.optionId);
+      expect(foreignValue.error ?? "inserted").toMatch(
+        /inv_article_attr_option_value_fkey/,
+      );
+    }
   });
 
   it("keeps finance references inside one project, even past RLS", async () => {

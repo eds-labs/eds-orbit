@@ -54,8 +54,12 @@ type ArticleTab = "overview" | FullArticleSection;
 
 import { ArticleMakerFields } from "./article-maker-fields";
 import { ArticleClassificationFields } from "./classification-fields";
+import { ArticleAttributes } from "./article-attributes";
+import { attributeIssueLabel, attributeValueLabel } from "./attribute-value-field";
+import { labelFor } from "./attribute-api";
 
 function tabForField(field: ArticleDraftField, full: boolean): ArticleTab {
+  if (field === "attributes") return "attributes";
   if (field === "categoryIds" || field === "primaryCategoryId")
     return "categories";
   if (full && (field === "identifiers" || field === "units")) return field;
@@ -224,7 +228,7 @@ function DraftFeedback({
               "The article changed while you were editing. Your draft is still here.",
             )}
           </p>
-          {latest ? (
+          {latest && issue.latestAttributes !== null ? (
             <>
               <dl className={styles.facts}>
                 {draft.changedFields.includes("name") && (
@@ -233,6 +237,18 @@ function DraftFeedback({
                     <dd>{latest.name}</dd>
                   </div>
                 )}
+                {Object.values(draft.attributeEdits).map(({ definition }) => {
+                  const fields = issue.latestAttributes;
+                  const row = fields?.items.find((item) => item.definition.id === definition.id);
+                  const latest = row?.definition ?? definition;
+                  const locale = L("de", "en") as Locale;
+                  return (
+                    <div key={definition.id}>
+                      <dt>{labelFor(latest, locale, fields?.defaultLocale)}</dt>
+                      <dd>{attributeValueLabel(row?.value ?? null, latest, locale, fields?.defaultLocale)}</dd>
+                    </div>
+                  );
+                })}
                 {draft.changedFields.includes("ean") && (
                   <div>
                     <dt>{L("Aktuelle EAN / GTIN", "Current EAN / GTIN")}</dt>
@@ -369,6 +385,17 @@ function DraftFeedback({
             </div>
           )}
         </div>
+      </Alert>
+    );
+  }
+  if (issue.kind === "invalid-attribute") {
+    return (
+      <Alert kind="error">
+        <p id={id + "-error"}>
+          {issue.reason ? attributeIssueLabel(issue.reason, L("de", "en") as Locale) :
+            L("Prüfe die Artikelmerkmale. Dein Entwurf ist erhalten.",
+              "Review the article attributes. Your draft is still here.")}
+        </p>
       </Alert>
     );
   }
@@ -1203,9 +1230,10 @@ const fullSections = [
     ],
   },
   { id: "categories", label: { de: "Kategorien", en: "Categories" } },
+  { id: "attributes", label: { de: "Attribute und Merkmale", en: "Attributes and characteristics" } },
 ] as const;
 type FullArticleSection =
-  "master" | "identifiers" | "units" | "positions" | "booking" | "categories";
+  "master" | "identifiers" | "units" | "positions" | "booking" | "categories" | "attributes";
 
 function ArticleSections({
   active,
@@ -1290,6 +1318,7 @@ function ArticleSections({
 
 export function ArticleDetails({
   detail,
+  attributeRevision = 0,
   draft,
   locations,
   location,
@@ -1304,6 +1333,7 @@ export function ArticleDetails({
   unitCatalog,
 }: {
   detail: ArticleDetail | null;
+  attributeRevision?: number;
   draft: ArticleDraft;
   locations: string[];
   location: string;
@@ -1351,6 +1381,10 @@ export function ArticleDetails({
     setTab({ articleId, tab: tabForField(field, full) });
     setHandledIssue(draft.issue);
     requestAnimationFrame(() => {
+      if (draft.issue?.kind === "invalid-attribute" && draft.issue.definitionId) {
+        const row = document.getElementById(id + "-attributes-" + draft.issue.definitionId);
+        if (row) { row.focus(); return; }
+      }
       document.getElementById(`${id}-${field}`)?.focus();
     });
   }, [articleId, draft.issue, field, full, id, shouldFocus]);
@@ -1363,6 +1397,7 @@ export function ArticleDetails({
     { id: "positions", label: L("Bestände", "Stock") },
     { id: "booking", label: L("Bestandsbuchung", "Stock booking") },
     { id: "categories", label: L("Kategorien", "Categories") },
+    { id: "attributes", label: L("Merkmale", "Attributes") },
   ];
   const showIdentifiers =
     active === "identifiers" || (!full && active === "master");
@@ -1370,6 +1405,7 @@ export function ArticleDetails({
   const editing =
     active === "master" ||
     active === "categories" ||
+    active === "attributes" ||
     showIdentifiers ||
     showUnits;
   const units = unitCatalog.data?.items ?? [];
@@ -1491,6 +1527,10 @@ export function ArticleDetails({
               />
             </>
           )}
+          {active === "attributes" && (
+            <ArticleAttributes key={detail.id} base={base} article={detail} revision={attributeRevision} draft={draft}
+              locale={locale} write={write} id={id} />
+          )}
           {active === "categories" && (
             <CategoryForm
               draft={draft}
@@ -1550,7 +1590,9 @@ export function ArticleDetails({
           ? L("Kennungen", "Identifiers")
           : section === "units"
             ? L("Mengeneinheiten", "Units of measure")
-            : tabs.find(({ id }) => id === section)?.label;
+            : section === "attributes"
+              ? L("Attribute und Merkmale", "Attributes and characteristics")
+              : tabs.find(({ id }) => id === section)?.label;
     return (
       <RecordWorkspace
         navigation={

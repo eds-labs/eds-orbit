@@ -243,6 +243,7 @@ try {
   // Preserve the AP01.3 verification boundary above and bring the scratch
   // database forward before exercising current grants and role checks.
   await migrator.query(sql("202612020004_inventory_classification"));
+  await migrator.query(sql("202612020005_inventory_attributes"));
   const grants = spawnSync(
     process.execPath,
     ["--import", "tsx", "scripts/db-deploy.ts", "--grants-only"],

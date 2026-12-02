@@ -331,7 +331,7 @@ export function CategoryDialog({
   categories: ArticleCategory[];
   category: ArticleCategory | null;
   initialParent: string;
-  action?: CategoryAction;
+  action?: Exclude<CategoryAction, "attributes">;
   onClose: () => void;
   onSaved: (category: CategoryRecord) => void;
 }) {

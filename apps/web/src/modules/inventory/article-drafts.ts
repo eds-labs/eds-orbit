@@ -1,3 +1,13 @@
+import {
+  validateAttributeValue,
+  type AttributeValue,
+  type AttributeValueIssue,
+} from "../../../../../packages/module-contracts/src/item-attributes.ts";
+import {
+  articleAttributesPath,
+  type AttributeDefinition,
+  type EffectiveAttributes,
+} from "./attribute-api";
 import { useSyncExternalStore } from "react";
 import { api, ApiError } from "@/lib/api";
 import {
@@ -34,6 +44,26 @@ export function isArticleEan(value: string) {
   return !trimmed || isValidGtin(trimmed);
 }
 
+type AttributeEdit = {
+  definition: AttributeDefinition;
+  value: AttributeValue | null;
+  persisted: AttributeValue | null;
+};
+
+function sameAttributeValue(left: AttributeValue | null, right: AttributeValue | null) {
+  if (left === null || right === null) return left === right;
+  if (left.kind !== right.kind) return false;
+  if ("optionIds" in left && "optionIds" in right) return sameKeys(left.optionIds, right.optionIds);
+  if ("text" in left && "text" in right) {
+    if (left.text !== right.text) return false;
+    const leftTranslations = left.translations ?? {};
+    const rightTranslations = right.translations ?? {};
+    return sameKeys(Object.keys(leftTranslations), Object.keys(rightTranslations)) &&
+      Object.entries(leftTranslations).every(([key, text]) => rightTranslations[key] === text);
+  }
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
 type Changes = Partial<{
   name: string;
   ean: string;
@@ -46,6 +76,7 @@ type Changes = Partial<{
   primaryCategoryId: string | null;
   identifiers: IdentifierDraft[];
   units: ArticleUnitDraft[];
+  attributes: Record<string, AttributeEdit>;
 }>;
 export type ArticleDraftField = keyof Changes;
 export type ArticleDraftIssue =
@@ -64,7 +95,12 @@ export type ArticleDraftIssue =
   | { kind: "invalid-units"; field: "units" }
   | { kind: "incompatible-units"; field: "units" }
   | { kind: "unit-in-use"; field: "identifiers" | "units" }
-  | { kind: "conflict"; latest: ArticleDetail | null }
+  | {
+      kind: "conflict";
+      latest: ArticleDetail | null;
+      latestAttributes?: EffectiveAttributes | null;
+    }
+  | { kind: "invalid-attribute"; field: "attributes"; definitionId?: string; reason?: AttributeValueIssue }
   | { kind: "save-failed" };
 
 type Draft = {
@@ -102,6 +138,7 @@ function minimize(
   normalize = false,
 ): Changes {
   const intended = { ...changes };
+  if (intended.attributes && !Object.keys(intended.attributes).length) delete intended.attributes;
   if (
     intended.name !== undefined &&
     (normalize ? intended.name.trim() : intended.name) === base.name
@@ -162,10 +199,46 @@ function minimize(
   return intended;
 }
 
+function rebaseAttributeValue(
+  intended: AttributeValue | null,
+  initial: AttributeValue | null,
+  latest: AttributeValue | null,
+): AttributeValue | null {
+  if (
+    intended?.kind === "multi" && initial?.kind === "multi" && latest?.kind === "multi"
+  ) {
+    const removed = initial.optionIds.filter((id) => !intended.optionIds.includes(id));
+    const retained = latest.optionIds.filter((id) => !removed.includes(id));
+    const added = intended.optionIds.filter((id) => !initial.optionIds.includes(id));
+    return { kind: "multi", optionIds: [...new Set([...retained, ...added])] };
+  }
+  if (
+    intended && initial && latest &&
+    "text" in intended && "text" in initial && "text" in latest &&
+    intended.kind === initial.kind && intended.kind === latest.kind
+  ) {
+    const baseTranslations = initial.translations ?? {};
+    const edits = intended.translations ?? {};
+    const translations = { ...latest.translations };
+    for (const locale of new Set([...Object.keys(baseTranslations), ...Object.keys(edits)])) {
+      if (baseTranslations[locale] === edits[locale]) continue;
+      if (edits[locale] === undefined) delete translations[locale];
+      else translations[locale] = edits[locale];
+    }
+    return {
+      kind: intended.kind,
+      text: intended.text === initial.text ? latest.text : intended.text,
+      translations,
+    };
+  }
+  return intended;
+}
+
 function rebaseChanges(
   changes: Changes,
   base: ArticleDetail,
   latest: ArticleDetail,
+  latestAttributes?: EffectiveAttributes | null,
 ) {
   const rebased = { ...changes };
   if (changes.categoryIds !== undefined) {
@@ -194,12 +267,30 @@ function rebaseChanges(
   if (changes.identifiers)
     rebased.identifiers = rebaseIdentifiers(changes.identifiers, base, latest);
   if (changes.units) rebased.units = rebaseUnits(changes.units, base, latest);
+  if (changes.attributes && latestAttributes) {
+    const current = new Map(
+      latestAttributes.items.map((row) => [row.definition.id, row]),
+    );
+    rebased.attributes = Object.fromEntries(
+      Object.entries(changes.attributes).flatMap(([id, edit]) => {
+        const row = current.get(id);
+        const persisted = row?.value ?? null;
+        const value = rebaseAttributeValue(edit.value, edit.persisted, persisted);
+        return sameAttributeValue(value, persisted)
+          ? []
+          : [[id, { definition: row?.definition ?? edit.definition, value, persisted }]];
+      }),
+    );
+  }
   return minimize(rebased, latest, true);
 }
 
 function asPatch(changes: Changes, version: number): ArticlePatch {
   return {
     version,
+    ...(changes.attributes !== undefined ? {
+      attributes: Object.entries(changes.attributes).map(([definitionId, { value }]) => ({ definitionId, value })),
+    } : {}),
     ...(changes.name !== undefined ? { name: changes.name.trim() } : {}),
     ...(changes.ean !== undefined ? { ean: changes.ean.trim() || null } : {}),
     ...(changes.manufacturer !== undefined
@@ -264,6 +355,7 @@ type DraftAdapter = {
   articleId?: string | null;
   save: (articleId: string, patch: ArticlePatch) => Promise<ArticleDetail>;
   load: (articleId: string) => Promise<ArticleDetail>;
+  loadAttributes?: (articleId: string) => Promise<EffectiveAttributes>;
   onSaved: (detail: ArticleDetail) => void;
 };
 
@@ -307,18 +399,24 @@ export function useArticleDraft(
     if (key && !drafts.get(key)?.saving) write(key, null);
   }
 
+  async function readConflict(id: string, changes: Changes): Promise<ArticleDraftIssue> {
+    const [latest, latestAttributes] = await Promise.all([
+      adapter.load(id).catch(() => null),
+      changes.attributes && adapter.loadAttributes
+        ? adapter.loadAttributes(id).catch(() => null)
+        : Promise.resolve(undefined),
+    ]);
+    return { kind: "conflict", latest, latestAttributes };
+  }
+
   async function loadLatest() {
     if (!key || !articleId) return;
     const existing = drafts.get(key);
     if (!existing || existing.saving || existing.issue?.kind !== "conflict")
       return;
     write(key, { ...existing, saving: true });
-    const latest = await adapter.load(articleId).catch(() => null);
-    write(key, {
-      ...existing,
-      saving: false,
-      issue: { kind: "conflict", latest },
-    });
+    const issue = await readConflict(articleId, existing.changes);
+    write(key, { ...existing, saving: false, issue });
   }
 
   function rebase() {
@@ -328,11 +426,11 @@ export function useArticleDraft(
       !existing ||
       existing.saving ||
       existing.issue?.kind !== "conflict" ||
-      !existing.issue.latest
+      !existing.issue.latest || existing.issue.latestAttributes === null
     )
       return;
     const latest = existing.issue.latest;
-    const changes = rebaseChanges(existing.changes, existing.base, latest);
+    const changes = rebaseChanges(existing.changes, existing.base, latest, existing.issue.latestAttributes);
     write(
       key,
       Object.keys(changes).length
@@ -398,15 +496,24 @@ export function useArticleDraft(
     )
       return fail({ kind: "invalid-units", field: "units" });
 
+    for (const [definitionId, edit] of Object.entries(changes.attributes ?? {})) {
+      if (edit.value === null) continue;
+      const retained = edit.persisted && "optionIds" in edit.persisted ? edit.persisted.optionIds : [];
+      const result = validateAttributeValue(edit.value, edit.definition, retained);
+      if (result.issue)
+        return fail({ kind: "invalid-attribute", field: "attributes", definitionId, reason: result.issue });
+    }
+
     write(key, { ...existing, saving: true, issue: null });
     let saved: ArticleDetail;
     try {
       saved = await adapter.save(articleId, patch);
     } catch (error) {
       if (error instanceof ApiError) {
+        if (error.code.startsWith("ATTRIBUTE_") && patch.attributes)
+          return fail({ kind: "invalid-attribute", field: "attributes" });
         if (error.code === "ARTICLE_VERSION_CONFLICT") {
-          const latest = await adapter.load(articleId).catch(() => null);
-          return fail({ kind: "conflict", latest });
+          return fail(await readConflict(articleId, changes));
         }
         if (
           error.code === "ARTICLE_EAN_INVALID" ||
@@ -529,6 +636,17 @@ export function useArticleDraft(
     saving: draft?.saving ?? false,
     issue: draft?.issue ?? null,
     changedFields: Object.keys(draft?.changes ?? {}) as ArticleDraftField[],
+    attributeEdits: draft?.changes.attributes ?? {},
+    setAttribute: (
+      definition: AttributeDefinition,
+      value: AttributeValue | null,
+      persisted: AttributeValue | null,
+    ) => {
+      const attributes = { ...(key ? drafts.get(key)?.changes.attributes : undefined) };
+      if (sameAttributeValue(value, persisted)) delete attributes[definition.id];
+      else attributes[definition.id] = { definition, value, persisted };
+      update({ attributes });
+    },
     setName: (name: string) => update({ name }),
     setEan: (ean: string) => update({ ean }),
     setManufacturer: (manufacturer: ArticleMakerReference | null) =>
@@ -571,5 +689,6 @@ export function useInventoryArticleDraft(
     ...adapter,
     save: (id, patch) => patchArticle(base, id, patch),
     load: (id) => api<ArticleDetail>(articlePath(base, id)),
+    loadAttributes: (id) => api<EffectiveAttributes>(articleAttributesPath(base, id)),
   });
 }

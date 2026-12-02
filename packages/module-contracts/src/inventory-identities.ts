@@ -21,6 +21,17 @@ export const unitDimensions = [
 ] as const;
 export type UnitDimension = (typeof unitDimensions)[number];
 
+/** Stable physical presets that are also known to the Inventory trade-unit catalog. */
+export const inventoryPhysicalUnitPresets = [
+  { code: "m", label: "Metre", dimension: "length", denominator: "1" },
+  { code: "cm", label: "Centimetre", dimension: "length", denominator: "100" },
+  { code: "kg", label: "Kilogram", dimension: "mass", denominator: "1" },
+  { code: "g", label: "Gram", dimension: "mass", denominator: "1000" },
+  { code: "l", label: "Litre", dimension: "volume", denominator: "1" },
+  { code: "ml", label: "Millilitre", dimension: "volume", denominator: "1000" },
+  { code: "h", label: "Hour", dimension: "time", denominator: "1" },
+] as const;
+
 export function trimInventoryCode(value: string) {
   return value.replace(/^[\x09-\x0d\x20]+|[\x09-\x0d\x20]+$/g, "");
 }

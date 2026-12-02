@@ -7002,6 +7002,148 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/inventory/attribute-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/attribute-groups */
+        get: operations["GET__api_projects__projectId_inventory_attribute_groups"];
+        put?: never;
+        /** /api/projects/:projectId/inventory/attribute-groups */
+        post: operations["POST__api_projects__projectId_inventory_attribute_groups"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/attribute-groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/attribute-groups/:id */
+        get: operations["GET__api_projects__projectId_inventory_attribute_groups__id"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** /api/projects/:projectId/inventory/attribute-groups/:id */
+        patch: operations["PATCH__api_projects__projectId_inventory_attribute_groups__id"];
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/attributes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/attributes */
+        get: operations["GET__api_projects__projectId_inventory_attributes"];
+        put?: never;
+        /** /api/projects/:projectId/inventory/attributes */
+        post: operations["POST__api_projects__projectId_inventory_attributes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/attributes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/attributes/:id */
+        get: operations["GET__api_projects__projectId_inventory_attributes__id"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** /api/projects/:projectId/inventory/attributes/:id */
+        patch: operations["PATCH__api_projects__projectId_inventory_attributes__id"];
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/attributes/{id}/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/attributes/:id/options */
+        post: operations["POST__api_projects__projectId_inventory_attributes__id_options"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/attributes/{id}/options/{optionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** /api/projects/:projectId/inventory/attributes/:id/options/:optionId */
+        patch: operations["PATCH__api_projects__projectId_inventory_attributes__id_options__optionId"];
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/categories/{id}/attribute-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/categories/:id/attribute-rules */
+        get: operations["GET__api_projects__projectId_inventory_categories__id_attribute_rules"];
+        /** /api/projects/:projectId/inventory/categories/:id/attribute-rules */
+        put: operations["PUT__api_projects__projectId_inventory_categories__id_attribute_rules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/attribute-list-preference": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/attribute-list-preference */
+        get: operations["GET__api_projects__projectId_inventory_attribute_list_preference"];
+        /** /api/projects/:projectId/inventory/attribute-list-preference */
+        put: operations["PUT__api_projects__projectId_inventory_attribute_list_preference"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/inventory/items": {
         parameters: {
             query?: never;
@@ -7132,6 +7274,23 @@ export interface paths {
         };
         /** /api/projects/:projectId/inventory/articles/:id/unit-conversion */
         get: operations["GET__api_projects__projectId_inventory_articles__id_unit_conversion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/articles/{id}/attributes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/articles/:id/attributes */
+        get: operations["GET__api_projects__projectId_inventory_articles__id_attributes"];
         put?: never;
         post?: never;
         delete?: never;
@@ -75096,6 +75255,3176 @@ export interface operations {
             };
         };
     };
+    GET__api_projects__projectId_inventory_attribute_groups: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            description: null | string;
+                            translations: {
+                                [key: string]: {
+                                    name?: string;
+                                    description?: string;
+                                };
+                            };
+                            active: boolean;
+                            sortOrder: number;
+                            version: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            description: null | string;
+                            translations: {
+                                [key: string]: {
+                                    name?: string;
+                                    description?: string;
+                                };
+                            };
+                            active: boolean;
+                            sortOrder: number;
+                            version: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_attribute_groups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                    name: string;
+                    description?: string | null;
+                    translations?: {
+                        [key: string]: {
+                            name?: string;
+                            description?: string;
+                        };
+                    };
+                    sortOrder?: number;
+                    active?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        name: string;
+                        description: null | string;
+                        translations: {
+                            [key: string]: {
+                                name?: string;
+                                description?: string;
+                            };
+                        };
+                        active: boolean;
+                        sortOrder: number;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        name: string;
+                        description: null | string;
+                        translations: {
+                            [key: string]: {
+                                name?: string;
+                                description?: string;
+                            };
+                        };
+                        active: boolean;
+                        sortOrder: number;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory_attribute_groups__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        name: string;
+                        description: null | string;
+                        translations: {
+                            [key: string]: {
+                                name?: string;
+                                description?: string;
+                            };
+                        };
+                        active: boolean;
+                        sortOrder: number;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        name: string;
+                        description: null | string;
+                        translations: {
+                            [key: string]: {
+                                name?: string;
+                                description?: string;
+                            };
+                        };
+                        active: boolean;
+                        sortOrder: number;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PATCH__api_projects__projectId_inventory_attribute_groups__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    description?: string | null;
+                    translations?: {
+                        [key: string]: {
+                            name?: string;
+                            description?: string;
+                        };
+                    };
+                    sortOrder?: number;
+                    active?: boolean;
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        name: string;
+                        description: null | string;
+                        translations: {
+                            [key: string]: {
+                                name?: string;
+                                description?: string;
+                            };
+                        };
+                        active: boolean;
+                        sortOrder: number;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        name: string;
+                        description: null | string;
+                        translations: {
+                            [key: string]: {
+                                name?: string;
+                                description?: string;
+                            };
+                        };
+                        active: boolean;
+                        sortOrder: number;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory_attributes: {
+        parameters: {
+            query?: {
+                q?: string;
+                status?: "all" | "active" | "inactive";
+                groupId?: string;
+                kind?: "text" | "multiline" | "integer" | "decimal" | "boolean" | "single" | "multi" | "measurement";
+                filterable?: "true" | "false";
+                sort?: "code" | "name" | "group" | "kind" | "unitCode" | "categoryCount" | "articleCount" | "filterable" | "active" | "sortOrder";
+                direction?: "asc" | "desc";
+                page?: string;
+                pageSize?: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            description: null | string;
+                            translations: {
+                                [key: string]: {
+                                    name?: string;
+                                    description?: string;
+                                };
+                            };
+                            active: boolean;
+                            sortOrder: number;
+                            version: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            /** Format: uuid */
+                            groupId: string;
+                            groupName: string;
+                            /** @enum {string} */
+                            kind: "text" | "multiline" | "integer" | "decimal" | "boolean" | "single" | "multi" | "measurement";
+                            unitCode: string | null;
+                            translatable: boolean;
+                            filterable: boolean;
+                            variantAxis: boolean;
+                            minNumeric: string | null;
+                            maxNumeric: string | null;
+                            precision: number | null;
+                            maxLength: number | null;
+                            minOptions: number | null;
+                            maxOptions: number | null;
+                            defaultValue: ({
+                                /** @enum {string} */
+                                kind: "text" | "multiline";
+                                text: string;
+                                translations?: {
+                                    [key: string]: string;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                kind: "integer" | "decimal";
+                                number: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "boolean";
+                                boolean: boolean;
+                            } | {
+                                /** @enum {string} */
+                                kind: "single" | "multi";
+                                optionIds: string[];
+                            } | {
+                                /** @enum {string} */
+                                kind: "measurement";
+                                number: string;
+                                unitCode: string;
+                            }) | null;
+                            options: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                name: string;
+                                description: null | string;
+                                translations: {
+                                    [key: string]: {
+                                        name?: string;
+                                        description?: string;
+                                    };
+                                };
+                                active: boolean;
+                                sortOrder: number;
+                                version: number;
+                                /** Format: date-time */
+                                createdAt: string;
+                                /** Format: date-time */
+                                updatedAt: string;
+                                /** Format: uuid */
+                                definitionId: string;
+                                color: ("gray" | "blue" | "green" | "yellow" | "orange" | "red" | "purple" | "pink") | null;
+                            }[];
+                            categoryCount: number;
+                            articleCount: number;
+                        }[];
+                        total: number;
+                        page: number;
+                        pageSize: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            description: null | string;
+                            translations: {
+                                [key: string]: {
+                                    name?: string;
+                                    description?: string;
+                                };
+                            };
+                            active: boolean;
+                            sortOrder: number;
+                            version: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            /** Format: uuid */
+                            groupId: string;
+                            groupName: string;
+                            /** @enum {string} */
+                            kind: "text" | "multiline" | "integer" | "decimal" | "boolean" | "single" | "multi" | "measurement";
+                            unitCode: string | null;
+                            translatable: boolean;
+                            filterable: boolean;
+                            variantAxis: boolean;
+                            minNumeric: string | null;
+                            maxNumeric: string | null;
+                            precision: number | null;
+                            maxLength: number | null;
+                            minOptions: number | null;
+                            maxOptions: number | null;
+                            defaultValue: ({
+                                /** @enum {string} */
+                                kind: "text" | "multiline";
+                                text: string;
+                                translations?: {
+                                    [key: string]: string;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                kind: "integer" | "decimal";
+                                number: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "boolean";
+                                boolean: boolean;
+                            } | {
+                                /** @enum {string} */
+                                kind: "single" | "multi";
+                                optionIds: string[];
+                            } | {
+                                /** @enum {string} */
+                                kind: "measurement";
+                                number: string;
+                                unitCode: string;
+                            }) | null;
+                            options: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                name: string;
+                                description: null | string;
+                                translations: {
+                                    [key: string]: {
+                                        name?: string;
+                                        description?: string;
+                                    };
+                                };
+                                active: boolean;
+                                sortOrder: number;
+                                version: number;
+                                /** Format: date-time */
+                                createdAt: string;
+                                /** Format: date-time */
+                                updatedAt: string;
+                                /** Format: uuid */
+                                definitionId: string;
+                                color: ("gray" | "blue" | "green" | "yellow" | "orange" | "red" | "purple" | "pink") | null;
+                            }[];
+                            categoryCount: number;
+                            articleCount: number;
+                        }[];
+                        total: number;
+                        page: number;
+                        pageSize: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_attributes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                    name: string;
+                    description?: string | null;
+                    translations?: {
+                        [key: string]: {
+                            name?: string;
+                            description?: string;
+                        };
+                    };
+                    sortOrder?: number;
+                    active?: boolean;
+                    /** Format: uuid */
+                    groupId: string;
+                    /** @enum {string} */
+                    kind: "text" | "multiline" | "integer" | "decimal" | "boolean" | "single" | "multi" | "measurement";
+                    unitCode?: string | null;
+                    translatable?: boolean;
+                    filterable?: boolean;
+                    variantAxis?: boolean;
+                    minNumeric?: string | null;
+                    maxNumeric?: string | null;
+                    precision?: number | null;
+                    maxLength?: number | null;
+                    minOptions?: number | null;
+                    maxOptions?: number | null;
+                    defaultValue?: ({
+                        /** @enum {string} */
+                        kind: "text" | "multiline";
+                        text: string;
+                        translations?: {
+                            [key: string]: string;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        kind: "integer" | "decimal";
+                        number: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "boolean";
+                        boolean: boolean;
+                    } | {
+                        /** @enum {string} */
+                        kind: "single" | "multi";
+                        optionIds: string[];
+                    } | {
+                        /** @enum {string} */
+                        kind: "measurement";
+                        number: string;
+                        unitCode: string;
+                    }) | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        name: string;
+                        description: null | string;
+                        translations: {
+                            [key: string]: {
+                                name?: string;
+                                description?: string;
+                            };
+                        };
+                        active: boolean;
+                        sortOrder: number;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: uuid */
+                        groupId: string;
+                        groupName: string;
+                        /** @enum {string} */
+                        kind: "text" | "multiline" | "integer" | "decimal" | "boolean" | "single" | "multi" | "measurement";
+                        unitCode: string | null;
+                        translatable: boolean;
+                        filterable: boolean;
+                        variantAxis: boolean;
+                        minNumeric: string | null;
+                        maxNumeric: string | null;
+                        precision: number | null;
+                        maxLength: number | null;
+                        minOptions: number | null;
+                        maxOptions: number | null;
+                        defaultValue: ({
+                            /** @enum {string} */
+                            kind: "text" | "multiline";
+                            text: string;
+                            translations?: {
+                                [key: string]: string;
+                            };
+                        } | {
+                            /** @enum {string} */
+                            kind: "integer" | "decimal";
+                            number: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "boolean";
+                            boolean: boolean;
+                        } | {
+                            /** @enum {string} */
+                            kind: "single" | "multi";
+                            optionIds: string[];
+                        } | {
+                            /** @enum {string} */
+                            kind: "measurement";
+                            number: string;
+                            unitCode: string;
+                        }) | null;
+                        options: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            description: null | string;
+                            translations: {
+                                [key: string]: {
+                                    name?: string;
+                                    description?: string;
+                                };
+                            };
+                            active: boolean;
+                            sortOrder: number;
+                            version: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            /** Format: uuid */
+                            definitionId: string;
+                            color: ("gray" | "blue" | "green" | "yellow" | "orange" | "red" | "purple" | "pink") | null;
+                        }[];
+                        categoryCount: number;
+                        articleCount: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        name: string;
+                        description: null | string;
+                        translations: {
+                            [key: string]: {
+                                name?: string;
+                                description?: string;
+                            };
+                        };
+                        active: boolean;
+                        sortOrder: number;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: uuid */
+                        groupId: string;
+                        groupName: string;
+                        /** @enum {string} */
+                        kind: "text" | "multiline" | "integer" | "decimal" | "boolean" | "single" | "multi" | "measurement";
+                        unitCode: string | null;
+                        translatable: boolean;
+                        filterable: boolean;
+                        variantAxis: boolean;
+                        minNumeric: string | null;
+                        maxNumeric: string | null;
+                        precision: number | null;
+                        maxLength: number | null;
+                        minOptions: number | null;
+                        maxOptions: number | null;
+                        defaultValue: ({
+                            /** @enum {string} */
+                            kind: "text" | "multiline";
+                            text: string;
+                            translations?: {
+                                [key: string]: string;
+                            };
+                        } | {
+                            /** @enum {string} */
+                            kind: "integer" | "decimal";
+                            number: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "boolean";
+                            boolean: boolean;
+                        } | {
+                            /** @enum {string} */
+                            kind: "single" | "multi";
+                            optionIds: string[];
+                        } | {
+                            /** @enum {string} */
+                            kind: "measurement";
+                            number: string;
+                            unitCode: string;
+                        }) | null;
+                        options: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            description: null | string;
+                            translations: {
+                                [key: string]: {
+                                    name?: string;
+                                    description?: string;
+                                };
+                            };
+                            active: boolean;
+                            sortOrder: number;
+                            version: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            /** Format: uuid */
+                            definitionId: string;
+                            color: ("gray" | "blue" | "green" | "yellow" | "orange" | "red" | "purple" | "pink") | null;
+                        }[];
+                        categoryCount: number;
+                        articleCount: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory_attributes__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        name: string;
+                        description: null | string;
+                        translations: {
+                            [key: string]: {
+                                name?: string;
+                                description?: string;
+                            };
+                        };
+                        active: boolean;
+                        sortOrder: number;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: uuid */
+                        groupId: string;
+                        groupName: string;
+                        /** @enum {string} */
+                        kind: "text" | "multiline" | "integer" | "decimal" | "boolean" | "single" | "multi" | "measurement";
+                        unitCode: string | null;
+                        translatable: boolean;
+                        filterable: boolean;
+                        variantAxis: boolean;
+                        minNumeric: string | null;
+                        maxNumeric: string | null;
+                        precision: number | null;
+                        maxLength: number | null;
+                        minOptions: number | null;
+                        maxOptions: number | null;
+                        defaultValue: ({
+                            /** @enum {string} */
+                            kind: "text" | "multiline";
+                            text: string;
+                            translations?: {
+                                [key: string]: string;
+                            };
+                        } | {
+                            /** @enum {string} */
+                            kind: "integer" | "decimal";
+                            number: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "boolean";
+                            boolean: boolean;
+                        } | {
+                            /** @enum {string} */
+                            kind: "single" | "multi";
+                            optionIds: string[];
+                        } | {
+                            /** @enum {string} */
+                            kind: "measurement";
+                            number: string;
+                            unitCode: string;
+                        }) | null;
+                        options: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            description: null | string;
+                            translations: {
+                                [key: string]: {
+                                    name?: string;
+                                    description?: string;
+                                };
+                            };
+                            active: boolean;
+                            sortOrder: number;
+                            version: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            /** Format: uuid */
+                            definitionId: string;
+                            color: ("gray" | "blue" | "green" | "yellow" | "orange" | "red" | "purple" | "pink") | null;
+                        }[];
+                        categoryCount: number;
+                        articleCount: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        name: string;
+                        description: null | string;
+                        translations: {
+                            [key: string]: {
+                                name?: string;
+                                description?: string;
+                            };
+                        };
+                        active: boolean;
+                        sortOrder: number;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: uuid */
+                        groupId: string;
+                        groupName: string;
+                        /** @enum {string} */
+                        kind: "text" | "multiline" | "integer" | "decimal" | "boolean" | "single" | "multi" | "measurement";
+                        unitCode: string | null;
+                        translatable: boolean;
+                        filterable: boolean;
+                        variantAxis: boolean;
+                        minNumeric: string | null;
+                        maxNumeric: string | null;
+                        precision: number | null;
+                        maxLength: number | null;
+                        minOptions: number | null;
+                        maxOptions: number | null;
+                        defaultValue: ({
+                            /** @enum {string} */
+                            kind: "text" | "multiline";
+                            text: string;
+                            translations?: {
+                                [key: string]: string;
+                            };
+                        } | {
+                            /** @enum {string} */
+                            kind: "integer" | "decimal";
+                            number: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "boolean";
+                            boolean: boolean;
+                        } | {
+                            /** @enum {string} */
+                            kind: "single" | "multi";
+                            optionIds: string[];
+                        } | {
+                            /** @enum {string} */
+                            kind: "measurement";
+                            number: string;
+                            unitCode: string;
+                        }) | null;
+                        options: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            description: null | string;
+                            translations: {
+                                [key: string]: {
+                                    name?: string;
+                                    description?: string;
+                                };
+                            };
+                            active: boolean;
+                            sortOrder: number;
+                            version: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            /** Format: uuid */
+                            definitionId: string;
+                            color: ("gray" | "blue" | "green" | "yellow" | "orange" | "red" | "purple" | "pink") | null;
+                        }[];
+                        categoryCount: number;
+                        articleCount: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PATCH__api_projects__projectId_inventory_attributes__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    description?: string | null;
+                    translations?: {
+                        [key: string]: {
+                            name?: string;
+                            description?: string;
+                        };
+                    };
+                    sortOrder?: number;
+                    active?: boolean;
+                    /** Format: uuid */
+                    groupId?: string;
+                    /** @enum {string} */
+                    kind?: "text" | "multiline" | "integer" | "decimal" | "boolean" | "single" | "multi" | "measurement";
+                    unitCode?: string | null;
+                    translatable?: boolean;
+                    filterable?: boolean;
+                    variantAxis?: boolean;
+                    minNumeric?: string | null;
+                    maxNumeric?: string | null;
+                    precision?: number | null;
+                    maxLength?: number | null;
+                    minOptions?: number | null;
+                    maxOptions?: number | null;
+                    defaultValue?: ({
+                        /** @enum {string} */
+                        kind: "text" | "multiline";
+                        text: string;
+                        translations?: {
+                            [key: string]: string;
+                        };
+                    } | {
+                        /** @enum {string} */
+                        kind: "integer" | "decimal";
+                        number: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "boolean";
+                        boolean: boolean;
+                    } | {
+                        /** @enum {string} */
+                        kind: "single" | "multi";
+                        optionIds: string[];
+                    } | {
+                        /** @enum {string} */
+                        kind: "measurement";
+                        number: string;
+                        unitCode: string;
+                    }) | null;
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        name: string;
+                        description: null | string;
+                        translations: {
+                            [key: string]: {
+                                name?: string;
+                                description?: string;
+                            };
+                        };
+                        active: boolean;
+                        sortOrder: number;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: uuid */
+                        groupId: string;
+                        groupName: string;
+                        /** @enum {string} */
+                        kind: "text" | "multiline" | "integer" | "decimal" | "boolean" | "single" | "multi" | "measurement";
+                        unitCode: string | null;
+                        translatable: boolean;
+                        filterable: boolean;
+                        variantAxis: boolean;
+                        minNumeric: string | null;
+                        maxNumeric: string | null;
+                        precision: number | null;
+                        maxLength: number | null;
+                        minOptions: number | null;
+                        maxOptions: number | null;
+                        defaultValue: ({
+                            /** @enum {string} */
+                            kind: "text" | "multiline";
+                            text: string;
+                            translations?: {
+                                [key: string]: string;
+                            };
+                        } | {
+                            /** @enum {string} */
+                            kind: "integer" | "decimal";
+                            number: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "boolean";
+                            boolean: boolean;
+                        } | {
+                            /** @enum {string} */
+                            kind: "single" | "multi";
+                            optionIds: string[];
+                        } | {
+                            /** @enum {string} */
+                            kind: "measurement";
+                            number: string;
+                            unitCode: string;
+                        }) | null;
+                        options: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            description: null | string;
+                            translations: {
+                                [key: string]: {
+                                    name?: string;
+                                    description?: string;
+                                };
+                            };
+                            active: boolean;
+                            sortOrder: number;
+                            version: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            /** Format: uuid */
+                            definitionId: string;
+                            color: ("gray" | "blue" | "green" | "yellow" | "orange" | "red" | "purple" | "pink") | null;
+                        }[];
+                        categoryCount: number;
+                        articleCount: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        name: string;
+                        description: null | string;
+                        translations: {
+                            [key: string]: {
+                                name?: string;
+                                description?: string;
+                            };
+                        };
+                        active: boolean;
+                        sortOrder: number;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: uuid */
+                        groupId: string;
+                        groupName: string;
+                        /** @enum {string} */
+                        kind: "text" | "multiline" | "integer" | "decimal" | "boolean" | "single" | "multi" | "measurement";
+                        unitCode: string | null;
+                        translatable: boolean;
+                        filterable: boolean;
+                        variantAxis: boolean;
+                        minNumeric: string | null;
+                        maxNumeric: string | null;
+                        precision: number | null;
+                        maxLength: number | null;
+                        minOptions: number | null;
+                        maxOptions: number | null;
+                        defaultValue: ({
+                            /** @enum {string} */
+                            kind: "text" | "multiline";
+                            text: string;
+                            translations?: {
+                                [key: string]: string;
+                            };
+                        } | {
+                            /** @enum {string} */
+                            kind: "integer" | "decimal";
+                            number: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "boolean";
+                            boolean: boolean;
+                        } | {
+                            /** @enum {string} */
+                            kind: "single" | "multi";
+                            optionIds: string[];
+                        } | {
+                            /** @enum {string} */
+                            kind: "measurement";
+                            number: string;
+                            unitCode: string;
+                        }) | null;
+                        options: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            description: null | string;
+                            translations: {
+                                [key: string]: {
+                                    name?: string;
+                                    description?: string;
+                                };
+                            };
+                            active: boolean;
+                            sortOrder: number;
+                            version: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            /** Format: uuid */
+                            definitionId: string;
+                            color: ("gray" | "blue" | "green" | "yellow" | "orange" | "red" | "purple" | "pink") | null;
+                        }[];
+                        categoryCount: number;
+                        articleCount: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_attributes__id_options: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                    name: string;
+                    description?: string | null;
+                    translations?: {
+                        [key: string]: {
+                            name?: string;
+                            description?: string;
+                        };
+                    };
+                    sortOrder?: number;
+                    active?: boolean;
+                    color?: ("gray" | "blue" | "green" | "yellow" | "orange" | "red" | "purple" | "pink") | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        name: string;
+                        description: null | string;
+                        translations: {
+                            [key: string]: {
+                                name?: string;
+                                description?: string;
+                            };
+                        };
+                        active: boolean;
+                        sortOrder: number;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: uuid */
+                        definitionId: string;
+                        color: ("gray" | "blue" | "green" | "yellow" | "orange" | "red" | "purple" | "pink") | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        name: string;
+                        description: null | string;
+                        translations: {
+                            [key: string]: {
+                                name?: string;
+                                description?: string;
+                            };
+                        };
+                        active: boolean;
+                        sortOrder: number;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: uuid */
+                        definitionId: string;
+                        color: ("gray" | "blue" | "green" | "yellow" | "orange" | "red" | "purple" | "pink") | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PATCH__api_projects__projectId_inventory_attributes__id_options__optionId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+                optionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    description?: string | null;
+                    translations?: {
+                        [key: string]: {
+                            name?: string;
+                            description?: string;
+                        };
+                    };
+                    sortOrder?: number;
+                    active?: boolean;
+                    color?: ("gray" | "blue" | "green" | "yellow" | "orange" | "red" | "purple" | "pink") | null;
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        name: string;
+                        description: null | string;
+                        translations: {
+                            [key: string]: {
+                                name?: string;
+                                description?: string;
+                            };
+                        };
+                        active: boolean;
+                        sortOrder: number;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: uuid */
+                        definitionId: string;
+                        color: ("gray" | "blue" | "green" | "yellow" | "orange" | "red" | "purple" | "pink") | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        name: string;
+                        description: null | string;
+                        translations: {
+                            [key: string]: {
+                                name?: string;
+                                description?: string;
+                            };
+                        };
+                        active: boolean;
+                        sortOrder: number;
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        /** Format: uuid */
+                        definitionId: string;
+                        color: ("gray" | "blue" | "green" | "yellow" | "orange" | "red" | "purple" | "pink") | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory_categories__id_attribute_rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        categoryId: string;
+                        version: number;
+                        rules: {
+                            /** Format: uuid */
+                            definitionId: string;
+                            required: boolean;
+                            inherit: boolean;
+                            sortOrder: number;
+                            defaultValue: ({
+                                /** @enum {string} */
+                                kind: "text" | "multiline";
+                                text: string;
+                                translations?: {
+                                    [key: string]: string;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                kind: "integer" | "decimal";
+                                number: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "boolean";
+                                boolean: boolean;
+                            } | {
+                                /** @enum {string} */
+                                kind: "single" | "multi";
+                                optionIds: string[];
+                            } | {
+                                /** @enum {string} */
+                                kind: "measurement";
+                                number: string;
+                                unitCode: string;
+                            }) | null;
+                        }[];
+                        inherited: {
+                            /** Format: uuid */
+                            definitionId: string;
+                            required: boolean;
+                            inherit: boolean;
+                            sortOrder: number;
+                            defaultValue: ({
+                                /** @enum {string} */
+                                kind: "text" | "multiline";
+                                text: string;
+                                translations?: {
+                                    [key: string]: string;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                kind: "integer" | "decimal";
+                                number: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "boolean";
+                                boolean: boolean;
+                            } | {
+                                /** @enum {string} */
+                                kind: "single" | "multi";
+                                optionIds: string[];
+                            } | {
+                                /** @enum {string} */
+                                kind: "measurement";
+                                number: string;
+                                unitCode: string;
+                            }) | null;
+                            /** Format: uuid */
+                            categoryId: string;
+                            categoryName: string;
+                            distance: number;
+                        }[];
+                        affectedArticleCount: number;
+                        affectedArticles: {
+                            /** Format: uuid */
+                            id: string;
+                            sku: string;
+                            name: string;
+                            conflictCount: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        categoryId: string;
+                        version: number;
+                        rules: {
+                            /** Format: uuid */
+                            definitionId: string;
+                            required: boolean;
+                            inherit: boolean;
+                            sortOrder: number;
+                            defaultValue: ({
+                                /** @enum {string} */
+                                kind: "text" | "multiline";
+                                text: string;
+                                translations?: {
+                                    [key: string]: string;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                kind: "integer" | "decimal";
+                                number: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "boolean";
+                                boolean: boolean;
+                            } | {
+                                /** @enum {string} */
+                                kind: "single" | "multi";
+                                optionIds: string[];
+                            } | {
+                                /** @enum {string} */
+                                kind: "measurement";
+                                number: string;
+                                unitCode: string;
+                            }) | null;
+                        }[];
+                        inherited: {
+                            /** Format: uuid */
+                            definitionId: string;
+                            required: boolean;
+                            inherit: boolean;
+                            sortOrder: number;
+                            defaultValue: ({
+                                /** @enum {string} */
+                                kind: "text" | "multiline";
+                                text: string;
+                                translations?: {
+                                    [key: string]: string;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                kind: "integer" | "decimal";
+                                number: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "boolean";
+                                boolean: boolean;
+                            } | {
+                                /** @enum {string} */
+                                kind: "single" | "multi";
+                                optionIds: string[];
+                            } | {
+                                /** @enum {string} */
+                                kind: "measurement";
+                                number: string;
+                                unitCode: string;
+                            }) | null;
+                            /** Format: uuid */
+                            categoryId: string;
+                            categoryName: string;
+                            distance: number;
+                        }[];
+                        affectedArticleCount: number;
+                        affectedArticles: {
+                            /** Format: uuid */
+                            id: string;
+                            sku: string;
+                            name: string;
+                            conflictCount: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_inventory_categories__id_attribute_rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    rules: {
+                        /** Format: uuid */
+                        definitionId: string;
+                        required: boolean;
+                        inherit: boolean;
+                        sortOrder: number;
+                        defaultValue?: ({
+                            /** @enum {string} */
+                            kind: "text" | "multiline";
+                            text: string;
+                            translations?: {
+                                [key: string]: string;
+                            };
+                        } | {
+                            /** @enum {string} */
+                            kind: "integer" | "decimal";
+                            number: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "boolean";
+                            boolean: boolean;
+                        } | {
+                            /** @enum {string} */
+                            kind: "single" | "multi";
+                            optionIds: string[];
+                        } | {
+                            /** @enum {string} */
+                            kind: "measurement";
+                            number: string;
+                            unitCode: string;
+                        }) | null;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        categoryId: string;
+                        version: number;
+                        rules: {
+                            /** Format: uuid */
+                            definitionId: string;
+                            required: boolean;
+                            inherit: boolean;
+                            sortOrder: number;
+                            defaultValue: ({
+                                /** @enum {string} */
+                                kind: "text" | "multiline";
+                                text: string;
+                                translations?: {
+                                    [key: string]: string;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                kind: "integer" | "decimal";
+                                number: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "boolean";
+                                boolean: boolean;
+                            } | {
+                                /** @enum {string} */
+                                kind: "single" | "multi";
+                                optionIds: string[];
+                            } | {
+                                /** @enum {string} */
+                                kind: "measurement";
+                                number: string;
+                                unitCode: string;
+                            }) | null;
+                        }[];
+                        inherited: {
+                            /** Format: uuid */
+                            definitionId: string;
+                            required: boolean;
+                            inherit: boolean;
+                            sortOrder: number;
+                            defaultValue: ({
+                                /** @enum {string} */
+                                kind: "text" | "multiline";
+                                text: string;
+                                translations?: {
+                                    [key: string]: string;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                kind: "integer" | "decimal";
+                                number: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "boolean";
+                                boolean: boolean;
+                            } | {
+                                /** @enum {string} */
+                                kind: "single" | "multi";
+                                optionIds: string[];
+                            } | {
+                                /** @enum {string} */
+                                kind: "measurement";
+                                number: string;
+                                unitCode: string;
+                            }) | null;
+                            /** Format: uuid */
+                            categoryId: string;
+                            categoryName: string;
+                            distance: number;
+                        }[];
+                        affectedArticleCount: number;
+                        affectedArticles: {
+                            /** Format: uuid */
+                            id: string;
+                            sku: string;
+                            name: string;
+                            conflictCount: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        categoryId: string;
+                        version: number;
+                        rules: {
+                            /** Format: uuid */
+                            definitionId: string;
+                            required: boolean;
+                            inherit: boolean;
+                            sortOrder: number;
+                            defaultValue: ({
+                                /** @enum {string} */
+                                kind: "text" | "multiline";
+                                text: string;
+                                translations?: {
+                                    [key: string]: string;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                kind: "integer" | "decimal";
+                                number: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "boolean";
+                                boolean: boolean;
+                            } | {
+                                /** @enum {string} */
+                                kind: "single" | "multi";
+                                optionIds: string[];
+                            } | {
+                                /** @enum {string} */
+                                kind: "measurement";
+                                number: string;
+                                unitCode: string;
+                            }) | null;
+                        }[];
+                        inherited: {
+                            /** Format: uuid */
+                            definitionId: string;
+                            required: boolean;
+                            inherit: boolean;
+                            sortOrder: number;
+                            defaultValue: ({
+                                /** @enum {string} */
+                                kind: "text" | "multiline";
+                                text: string;
+                                translations?: {
+                                    [key: string]: string;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                kind: "integer" | "decimal";
+                                number: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "boolean";
+                                boolean: boolean;
+                            } | {
+                                /** @enum {string} */
+                                kind: "single" | "multi";
+                                optionIds: string[];
+                            } | {
+                                /** @enum {string} */
+                                kind: "measurement";
+                                number: string;
+                                unitCode: string;
+                            }) | null;
+                            /** Format: uuid */
+                            categoryId: string;
+                            categoryName: string;
+                            distance: number;
+                        }[];
+                        affectedArticleCount: number;
+                        affectedArticles: {
+                            /** Format: uuid */
+                            id: string;
+                            sku: string;
+                            name: string;
+                            conflictCount: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory_attribute_list_preference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        preference: {
+                            columns: {
+                                /** @enum {string} */
+                                id: "code" | "name" | "group" | "kind" | "unitCode" | "categoryCount" | "articleCount" | "filterable" | "active" | "sortOrder";
+                                visible: boolean;
+                                width: number;
+                            }[];
+                            sort: {
+                                /** @enum {string} */
+                                id: "code" | "name" | "group" | "kind" | "unitCode" | "categoryCount" | "articleCount" | "filterable" | "active" | "sortOrder";
+                                /** @enum {string} */
+                                direction: "asc" | "desc";
+                            };
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        preference: {
+                            columns: {
+                                /** @enum {string} */
+                                id: "code" | "name" | "group" | "kind" | "unitCode" | "categoryCount" | "articleCount" | "filterable" | "active" | "sortOrder";
+                                visible: boolean;
+                                width: number;
+                            }[];
+                            sort: {
+                                /** @enum {string} */
+                                id: "code" | "name" | "group" | "kind" | "unitCode" | "categoryCount" | "articleCount" | "filterable" | "active" | "sortOrder";
+                                /** @enum {string} */
+                                direction: "asc" | "desc";
+                            };
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_inventory_attribute_list_preference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    preference: {
+                        columns: {
+                            /** @enum {string} */
+                            id: "code" | "name" | "group" | "kind" | "unitCode" | "categoryCount" | "articleCount" | "filterable" | "active" | "sortOrder";
+                            visible: boolean;
+                            width: number;
+                        }[];
+                        sort: {
+                            /** @enum {string} */
+                            id: "code" | "name" | "group" | "kind" | "unitCode" | "categoryCount" | "articleCount" | "filterable" | "active" | "sortOrder";
+                            /** @enum {string} */
+                            direction: "asc" | "desc";
+                        };
+                    } | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        preference: {
+                            columns: {
+                                /** @enum {string} */
+                                id: "code" | "name" | "group" | "kind" | "unitCode" | "categoryCount" | "articleCount" | "filterable" | "active" | "sortOrder";
+                                visible: boolean;
+                                width: number;
+                            }[];
+                            sort: {
+                                /** @enum {string} */
+                                id: "code" | "name" | "group" | "kind" | "unitCode" | "categoryCount" | "articleCount" | "filterable" | "active" | "sortOrder";
+                                /** @enum {string} */
+                                direction: "asc" | "desc";
+                            };
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        preference: {
+                            columns: {
+                                /** @enum {string} */
+                                id: "code" | "name" | "group" | "kind" | "unitCode" | "categoryCount" | "articleCount" | "filterable" | "active" | "sortOrder";
+                                visible: boolean;
+                                width: number;
+                            }[];
+                            sort: {
+                                /** @enum {string} */
+                                id: "code" | "name" | "group" | "kind" | "unitCode" | "categoryCount" | "articleCount" | "filterable" | "active" | "sortOrder";
+                                /** @enum {string} */
+                                direction: "asc" | "desc";
+                            };
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     GET__api_projects__projectId_inventory_items: {
         parameters: {
             query?: never;
@@ -75844,6 +79173,7 @@ export interface operations {
                 tagIds?: string;
                 withoutItemGroup?: "true" | "false";
                 withoutTags?: "true" | "false";
+                attributeFilters?: string;
                 category?: ("all" | "uncategorized") | string;
                 descendants?: "true" | "false";
                 sort?: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags";
@@ -76088,6 +79418,37 @@ export interface operations {
                     manufacturerPartNumber?: string | null;
                     itemGroupId?: string | null;
                     tagIds?: string[];
+                    attributes?: {
+                        /** Format: uuid */
+                        definitionId: string;
+                        value: ({
+                            /** @enum {string} */
+                            kind: "text" | "multiline";
+                            text: string;
+                            translations?: {
+                                [key: string]: string;
+                            };
+                        } | {
+                            /** @enum {string} */
+                            kind: "integer" | "decimal";
+                            number: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "boolean";
+                            boolean: boolean;
+                        } | {
+                            /** @enum {string} */
+                            kind: "single" | "multi";
+                            optionIds: string[];
+                        } | {
+                            /** @enum {string} */
+                            kind: "measurement";
+                            number: string;
+                            unitCode: string;
+                        }) | null;
+                    }[];
+                    categoryIds?: string[];
+                    primaryCategoryId?: string | null;
                     sku: string;
                     name: string;
                     unit?: string;
@@ -76105,6 +79466,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
+                        attributeQuality: "complete" | "incomplete" | "conflict";
                         /** Format: uuid */
                         id: string;
                         sku: string;
@@ -76179,6 +79542,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
+                        attributeQuality: "complete" | "incomplete" | "conflict";
                         /** Format: uuid */
                         id: string;
                         sku: string;
@@ -76352,6 +79717,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
+                        attributeQuality: "complete" | "incomplete" | "conflict";
                         /** Format: uuid */
                         id: string;
                         sku: string;
@@ -76426,6 +79793,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
+                        attributeQuality: "complete" | "incomplete" | "conflict";
                         /** Format: uuid */
                         id: string;
                         sku: string;
@@ -76705,6 +80074,467 @@ export interface operations {
             };
         };
     };
+    GET__api_projects__projectId_inventory_articles__id_attributes: {
+        parameters: {
+            query?: {
+                categoryIds?: string;
+                primaryCategoryId?: "null" | string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        defaultLocale: string;
+                        /** @enum {string} */
+                        quality: "complete" | "incomplete" | "conflict";
+                        items: {
+                            definition: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                name: string;
+                                description: null | string;
+                                translations: {
+                                    [key: string]: {
+                                        name?: string;
+                                        description?: string;
+                                    };
+                                };
+                                active: boolean;
+                                sortOrder: number;
+                                version: number;
+                                /** Format: date-time */
+                                createdAt: string;
+                                /** Format: date-time */
+                                updatedAt: string;
+                                /** Format: uuid */
+                                groupId: string;
+                                groupName: string;
+                                /** @enum {string} */
+                                kind: "text" | "multiline" | "integer" | "decimal" | "boolean" | "single" | "multi" | "measurement";
+                                unitCode: string | null;
+                                translatable: boolean;
+                                filterable: boolean;
+                                variantAxis: boolean;
+                                minNumeric: string | null;
+                                maxNumeric: string | null;
+                                precision: number | null;
+                                maxLength: number | null;
+                                minOptions: number | null;
+                                maxOptions: number | null;
+                                defaultValue: ({
+                                    /** @enum {string} */
+                                    kind: "text" | "multiline";
+                                    text: string;
+                                    translations?: {
+                                        [key: string]: string;
+                                    };
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "integer" | "decimal";
+                                    number: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "boolean";
+                                    boolean: boolean;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "single" | "multi";
+                                    optionIds: string[];
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "measurement";
+                                    number: string;
+                                    unitCode: string;
+                                }) | null;
+                                options: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    code: string;
+                                    name: string;
+                                    description: null | string;
+                                    translations: {
+                                        [key: string]: {
+                                            name?: string;
+                                            description?: string;
+                                        };
+                                    };
+                                    active: boolean;
+                                    sortOrder: number;
+                                    version: number;
+                                    /** Format: date-time */
+                                    createdAt: string;
+                                    /** Format: date-time */
+                                    updatedAt: string;
+                                    /** Format: uuid */
+                                    definitionId: string;
+                                    color: ("gray" | "blue" | "green" | "yellow" | "orange" | "red" | "purple" | "pink") | null;
+                                }[];
+                                categoryCount: number;
+                                articleCount: number;
+                            };
+                            group: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                name: string;
+                                description: null | string;
+                                translations: {
+                                    [key: string]: {
+                                        name?: string;
+                                        description?: string;
+                                    };
+                                };
+                                active: boolean;
+                                sortOrder: number;
+                                version: number;
+                                /** Format: date-time */
+                                createdAt: string;
+                                /** Format: date-time */
+                                updatedAt: string;
+                            };
+                            value: ({
+                                /** @enum {string} */
+                                kind: "text" | "multiline";
+                                text: string;
+                                translations?: {
+                                    [key: string]: string;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                kind: "integer" | "decimal";
+                                number: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "boolean";
+                                boolean: boolean;
+                            } | {
+                                /** @enum {string} */
+                                kind: "single" | "multi";
+                                optionIds: string[];
+                            } | {
+                                /** @enum {string} */
+                                kind: "measurement";
+                                number: string;
+                                unitCode: string;
+                            }) | null;
+                            valueVersion: number | null;
+                            suggested: ({
+                                /** @enum {string} */
+                                kind: "text" | "multiline";
+                                text: string;
+                                translations?: {
+                                    [key: string]: string;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                kind: "integer" | "decimal";
+                                number: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "boolean";
+                                boolean: boolean;
+                            } | {
+                                /** @enum {string} */
+                                kind: "single" | "multi";
+                                optionIds: string[];
+                            } | {
+                                /** @enum {string} */
+                                kind: "measurement";
+                                number: string;
+                                unitCode: string;
+                            }) | null;
+                            required: boolean;
+                            conflict: boolean;
+                            sources: {
+                                /** Format: uuid */
+                                categoryId: string;
+                                categoryName: string;
+                                distance: number;
+                            }[];
+                            issue: ("missing-required" | "archived-definition" | "archived-option" | "invalid-value") | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        defaultLocale: string;
+                        /** @enum {string} */
+                        quality: "complete" | "incomplete" | "conflict";
+                        items: {
+                            definition: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                name: string;
+                                description: null | string;
+                                translations: {
+                                    [key: string]: {
+                                        name?: string;
+                                        description?: string;
+                                    };
+                                };
+                                active: boolean;
+                                sortOrder: number;
+                                version: number;
+                                /** Format: date-time */
+                                createdAt: string;
+                                /** Format: date-time */
+                                updatedAt: string;
+                                /** Format: uuid */
+                                groupId: string;
+                                groupName: string;
+                                /** @enum {string} */
+                                kind: "text" | "multiline" | "integer" | "decimal" | "boolean" | "single" | "multi" | "measurement";
+                                unitCode: string | null;
+                                translatable: boolean;
+                                filterable: boolean;
+                                variantAxis: boolean;
+                                minNumeric: string | null;
+                                maxNumeric: string | null;
+                                precision: number | null;
+                                maxLength: number | null;
+                                minOptions: number | null;
+                                maxOptions: number | null;
+                                defaultValue: ({
+                                    /** @enum {string} */
+                                    kind: "text" | "multiline";
+                                    text: string;
+                                    translations?: {
+                                        [key: string]: string;
+                                    };
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "integer" | "decimal";
+                                    number: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "boolean";
+                                    boolean: boolean;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "single" | "multi";
+                                    optionIds: string[];
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "measurement";
+                                    number: string;
+                                    unitCode: string;
+                                }) | null;
+                                options: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    code: string;
+                                    name: string;
+                                    description: null | string;
+                                    translations: {
+                                        [key: string]: {
+                                            name?: string;
+                                            description?: string;
+                                        };
+                                    };
+                                    active: boolean;
+                                    sortOrder: number;
+                                    version: number;
+                                    /** Format: date-time */
+                                    createdAt: string;
+                                    /** Format: date-time */
+                                    updatedAt: string;
+                                    /** Format: uuid */
+                                    definitionId: string;
+                                    color: ("gray" | "blue" | "green" | "yellow" | "orange" | "red" | "purple" | "pink") | null;
+                                }[];
+                                categoryCount: number;
+                                articleCount: number;
+                            };
+                            group: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                name: string;
+                                description: null | string;
+                                translations: {
+                                    [key: string]: {
+                                        name?: string;
+                                        description?: string;
+                                    };
+                                };
+                                active: boolean;
+                                sortOrder: number;
+                                version: number;
+                                /** Format: date-time */
+                                createdAt: string;
+                                /** Format: date-time */
+                                updatedAt: string;
+                            };
+                            value: ({
+                                /** @enum {string} */
+                                kind: "text" | "multiline";
+                                text: string;
+                                translations?: {
+                                    [key: string]: string;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                kind: "integer" | "decimal";
+                                number: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "boolean";
+                                boolean: boolean;
+                            } | {
+                                /** @enum {string} */
+                                kind: "single" | "multi";
+                                optionIds: string[];
+                            } | {
+                                /** @enum {string} */
+                                kind: "measurement";
+                                number: string;
+                                unitCode: string;
+                            }) | null;
+                            valueVersion: number | null;
+                            suggested: ({
+                                /** @enum {string} */
+                                kind: "text" | "multiline";
+                                text: string;
+                                translations?: {
+                                    [key: string]: string;
+                                };
+                            } | {
+                                /** @enum {string} */
+                                kind: "integer" | "decimal";
+                                number: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "boolean";
+                                boolean: boolean;
+                            } | {
+                                /** @enum {string} */
+                                kind: "single" | "multi";
+                                optionIds: string[];
+                            } | {
+                                /** @enum {string} */
+                                kind: "measurement";
+                                number: string;
+                                unitCode: string;
+                            }) | null;
+                            required: boolean;
+                            conflict: boolean;
+                            sources: {
+                                /** Format: uuid */
+                                categoryId: string;
+                                categoryName: string;
+                                distance: number;
+                            }[];
+                            issue: ("missing-required" | "archived-definition" | "archived-option" | "invalid-value") | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     GET__api_projects__projectId_inventory_articles__id: {
         parameters: {
             query?: never;
@@ -76724,6 +80554,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
+                        attributeQuality: "complete" | "incomplete" | "conflict";
                         /** Format: uuid */
                         id: string;
                         sku: string;
@@ -76798,6 +80630,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
+                        attributeQuality: "complete" | "incomplete" | "conflict";
                         /** Format: uuid */
                         id: string;
                         sku: string;
@@ -76970,6 +80804,35 @@ export interface operations {
                     manufacturerPartNumber?: string | null;
                     itemGroupId?: string | null;
                     tagIds?: string[];
+                    attributes?: {
+                        /** Format: uuid */
+                        definitionId: string;
+                        value: ({
+                            /** @enum {string} */
+                            kind: "text" | "multiline";
+                            text: string;
+                            translations?: {
+                                [key: string]: string;
+                            };
+                        } | {
+                            /** @enum {string} */
+                            kind: "integer" | "decimal";
+                            number: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "boolean";
+                            boolean: boolean;
+                        } | {
+                            /** @enum {string} */
+                            kind: "single" | "multi";
+                            optionIds: string[];
+                        } | {
+                            /** @enum {string} */
+                            kind: "measurement";
+                            number: string;
+                            unitCode: string;
+                        }) | null;
+                    }[];
                     name?: string;
                     ean?: string | null;
                     categoryIds?: string[];
@@ -76999,6 +80862,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
+                        attributeQuality: "complete" | "incomplete" | "conflict";
                         /** Format: uuid */
                         id: string;
                         sku: string;
@@ -77073,6 +80938,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
+                        attributeQuality: "complete" | "incomplete" | "conflict";
                         /** Format: uuid */
                         id: string;
                         sku: string;
@@ -77251,6 +81118,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
+                        attributeQuality: "complete" | "incomplete" | "conflict";
                         /** Format: uuid */
                         id: string;
                         sku: string;
@@ -77325,6 +81194,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
+                        attributeQuality: "complete" | "incomplete" | "conflict";
                         /** Format: uuid */
                         id: string;
                         sku: string;

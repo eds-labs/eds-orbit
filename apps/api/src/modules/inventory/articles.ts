@@ -40,6 +40,11 @@ import {
   validateNewItemGroup,
 } from "./article-classification.ts";
 
+import {
+  applyArticleAttributeChanges,
+  effectiveArticleAttributes,
+} from "./article-attributes.ts";
+
 const scopeFilter = ({ workspaceId, projectId }: Scope) => ({
   workspaceId,
   projectId,
@@ -79,16 +84,26 @@ export async function articleDetails(tx: DbTx, scope: Scope, id: string) {
     select: { categoryId: true, isPrimary: true },
     orderBy: { categoryId: "asc" },
   });
+  const categoryIds = assignments.map(({ categoryId }) => categoryId);
+  const primaryCategoryId =
+    assignments.find(({ isPrimary }) => isPrimary)?.categoryId ?? null;
+  const attributes = await effectiveArticleAttributes(
+    tx,
+    scope,
+    id,
+    categoryIds,
+    primaryCategoryId,
+  );
   return {
     ...article,
+    attributeQuality: attributes.quality,
     ...(await readArticleMakerLinks(tx, scope, article)),
     ...(await readArticleClassification(tx, scope, article)),
     baseUnitCode: effectiveBaseUnit(article),
     identifiers: await listIdentifiers(tx, scope, id),
     units: await articleUnits(tx, scope, id),
-    categoryIds: assignments.map(({ categoryId }) => categoryId),
-    primaryCategoryId:
-      assignments.find(({ isPrimary }) => isPrimary)?.categoryId ?? null,
+    categoryIds,
+    primaryCategoryId,
     positions: positions.map((position) => ({
       ...position,
       available: position.onHand - position.reserved,
@@ -123,7 +138,16 @@ export async function createArticle(
   scope: Scope,
   input: z.infer<typeof createArticleInput>,
 ) {
-  const { location, baseUnitCode, unit: legacyUnit, tagIds, ...fields } = input;
+  const {
+    location,
+    baseUnitCode,
+    unit: legacyUnit,
+    tagIds,
+    categoryIds,
+    primaryCategoryId,
+    attributes,
+    ...fields
+  } = input;
   await requireFreeSku(tx, scope, fields.sku);
   await validatePrimaryGtin(tx, scope, fields.ean);
   await validateNewArticleMakerLinks(tx, scope, fields);
@@ -140,6 +164,14 @@ export async function createArticle(
     data: { ...ids(scope), ...fields, unit, baseUnitCode },
     select: identity,
   });
+  const assignments = await planCategoryAssignments(tx, scope, article.id, {
+    categoryIds,
+    primaryCategoryId,
+  });
+  if (assignments)
+    await applyCategoryAssignments(tx, scope, article.id, assignments);
+  if (attributes)
+    await applyArticleAttributeChanges(tx, scope, article.id, attributes);
   if (tagChanges) await applyArticleTags(tx, scope, article.id, tagChanges);
   if (location !== undefined) await addPosition(tx, scope, article, location);
   await audit(tx, scope, "inventory.article.created", article.id);
@@ -170,6 +202,7 @@ export async function patchArticle(
     identifiers,
     units,
     tagIds,
+    attributes,
     ...changes
   } = input;
   const article = await articleFor(tx, scope, id);
@@ -178,7 +211,12 @@ export async function patchArticle(
   if (changes.ean !== undefined && changes.ean !== article.ean)
     await validatePrimaryGtin(tx, scope, changes.ean, id);
   await validateNewArticleMakerLinks(tx, scope, changes, article);
-  await validateNewItemGroup(tx, scope, changes.itemGroupId, article.itemGroupId);
+  await validateNewItemGroup(
+    tx,
+    scope,
+    changes.itemGroupId,
+    article.itemGroupId,
+  );
   const tagChanges = await planArticleTags(tx, scope, id, tagIds);
   const scoped = scopeFilter(scope);
   const assignmentChanges = await planCategoryAssignments(tx, scope, id, {
@@ -199,6 +237,7 @@ export async function patchArticle(
   if (assignmentChanges) {
     await applyCategoryAssignments(tx, scope, id, assignmentChanges);
   }
+  if (attributes) await applyArticleAttributeChanges(tx, scope, id, attributes);
   if (tagChanges) await applyArticleTags(tx, scope, id, tagChanges);
   if (units !== undefined) await replaceArticleUnits(tx, scope, article, units);
   if (
@@ -241,6 +280,8 @@ export async function patchArticle(
         assignmentChanges.primaryCategoryId,
     identifiersChanged: identifiers !== undefined,
     unitsChanged: units !== undefined,
+    attributesChanged:
+      attributes?.map(({ definitionId }) => definitionId) ?? [],
     articleTagsChanged:
       tagChanges !== null &&
       (tagChanges.added.length > 0 || tagChanges.removed.length > 0),

@@ -1,3 +1,5 @@
+import type { AttributeFilter } from "../../../../../packages/module-contracts/src/item-attributes.ts";
+
 export const inventoryHref = (projectId: string) =>
   `/p/${encodeURIComponent(projectId)}/inventory`;
 
@@ -25,6 +27,7 @@ export type ListContext = {
   tagIds?: string[];
   withoutItemGroup?: boolean;
   withoutTags?: boolean;
+  attributeFilters?: AttributeFilter[];
   page: number;
   selectedId: string | null;
 };

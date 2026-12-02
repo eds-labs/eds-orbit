@@ -7,6 +7,7 @@ import {
   FolderPlus,
   Pencil,
   Power,
+  SlidersHorizontal,
 } from "lucide-react";
 import { Button, Input } from "@/components/ui/primitives";
 import type { Locale } from "@/lib/i18n";
@@ -16,7 +17,7 @@ import styles from "./inventory.module.css";
 
 type CategoryNode = ArticleCategory & { children: CategoryNode[] };
 export type CategoryAction =
-  "edit" | "move" | "duplicate" | "child" | "deactivate" | "reactivate";
+  "edit" | "move" | "duplicate" | "child" | "deactivate" | "reactivate" | "attributes";
 
 function categoryTree(categories: ArticleCategory[], locale: Locale) {
   const nodes = new Map(
@@ -115,6 +116,11 @@ function CategoryActionMenu({
       action: "edit",
       label: L("Kategorie bearbeiten", "Edit category"),
       Icon: Pencil,
+    },
+    {
+      action: "attributes",
+      label: L("Merkmale", "Attributes"),
+      Icon: SlidersHorizontal,
     },
     {
       action: "child",

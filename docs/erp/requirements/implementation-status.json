@@ -281,16 +281,18 @@
         "tests": "missing"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-012"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-012",
+        "docs/erp/requirements/ap01-5a-typed-item-attributes.md#category-resolution-defaults-and-completeness"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Only the optimistic version exists. Project/module deactivation changes access for the entire project.",
         "Gap or follow-up — Define lifecycle states, soft archival, search/sale policy and history retention with existing references.",
-        "Audit dependencies — ARC-010, UX-016"
+        "Audit dependencies — ARC-010, UX-016",
+        "AP01.5a computes technical completeness independently of lifecycle. A later release policy can consume this state."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T14:22:35Z"
     },
     {
       "requirementId": "ART-013",
@@ -692,16 +694,18 @@
         "tests": "missing"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-032"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-032",
+        "docs/erp/requirements/ap01-5a-typed-item-attributes.md#locales-and-workspace"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — CMS has locale-specific drafts; there are no Inventory locale rows or fallback reads.",
         "Gap or follow-up — Decide canonical locale and fallback per field, including creation, search and snapshot consumers.",
-        "Audit dependencies — ART-026, ART-027"
+        "Audit dependencies — ART-026, ART-027",
+        "AP01.5a establishes locale fallback for technical attributes only. Article title and description localization remain in their own contract."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T14:22:35Z"
     },
     {
       "requirementId": "ART-033",
@@ -2209,14 +2213,21 @@
     {
       "requirementId": "MER-001",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#mer-001",
-        "docs/erp/requirements/ap01-4-item-groups-tags.md#next-implementation-slice"
+        "docs/erp/requirements/ap01-4-item-groups-tags.md#next-implementation-slice",
+        "AP01.5a database — packages/db/prisma/migrations/202612020005_inventory_attributes/migration.sql (project-unique immutable definition identity, typed predicates and row scoping)",
+        "AP01.5a backend — apps/api/src/modules/inventory/attribute-admin.ts, apps/api/src/modules/inventory/article-attributes.ts (versioned groups and definitions, validated typed values and direct article attributes)",
+        "AP01.5a frontend — apps/web/src/modules/inventory/attribute-workspace.tsx, apps/web/src/modules/inventory/article-attributes.tsx",
+        "AP01.5a executed migration rehearsal — scripts/test-inventory-attribute-migration.ts",
+        "docs/erp/requirements/ap01-5a-typed-item-attributes.md#evidence-by-requirement",
+        "AP01.5a executed API evidence — apps/api/tests/inventory-attributes.integration.test.ts",
+        "AP01.5a executed Chromium evidence — apps/web/tests/inventory-attributes.spec.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -2224,169 +2235,228 @@
         "Observed — Inventory fields are statically defined. No article attribute definition or value entity exists.",
         "Gap or follow-up — Add typed reusable definition/value relationships scoped to article domain and align ownership with AP05.",
         "Audit dependencies — CF-001",
-        "AP01.4 explicitly separates tag and group storage from the future typed attribute definitions and values."
+        "AP01.4 explicitly separates tag and group storage from the future typed attribute definitions and values.",
+        "Inventory owners and editors manage reusable technical definitions. Values and rule links retain their identifiers on rename or archival."
       ],
-      "lastReviewedAt": "2026-12-02T13:50:43Z"
+      "lastReviewedAt": "2026-12-02T14:22:35Z"
     },
     {
       "requirementId": "MER-002",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#mer-002"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#mer-002",
+        "AP01.5a database — packages/db/prisma/migrations/202612020005_inventory_attributes/migration.sql (project-scoped group records, group-code uniqueness and order)",
+        "AP01.5a backend — apps/api/src/modules/inventory/attribute-admin.ts (group lifecycle, translations and deterministic grouping)",
+        "AP01.5a frontend — apps/web/src/modules/inventory/attribute-workspace.tsx, apps/web/src/modules/inventory/article-attributes.tsx",
+        "AP01.5a executed migration rehearsal — scripts/test-inventory-attribute-migration.ts",
+        "docs/erp/requirements/ap01-5a-typed-item-attributes.md#evidence-by-requirement",
+        "AP01.5a executed API evidence — apps/api/tests/inventory-attributes.integration.test.ts",
+        "AP01.5a executed Chromium evidence — apps/web/tests/inventory-attributes.spec.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — No independent attribute grouping model or edit registry exists.",
         "Gap or follow-up — Allow the owning Inventory schema to group definitions for ordering without coupling groups to category identity.",
-        "Audit dependencies — MER-001"
+        "Audit dependencies — MER-001",
+        "Groups organize technical attribute forms and store stable codes, labels, descriptions, order, active state and versions."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T14:22:35Z"
     },
     {
       "requirementId": "MER-003",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#mer-003"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#mer-003",
+        "AP01.5a database — packages/db/prisma/migrations/202612020005_inventory_attributes/migration.sql (typed text, numeric and Boolean columns and separate option references)",
+        "AP01.5a backend — apps/api/src/modules/inventory/article-attributes.ts, packages/module-contracts/src/item-attributes.ts (versioned writes and common type and constraint validation)",
+        "AP01.5a frontend — apps/web/src/modules/inventory/article-attributes.tsx, apps/web/src/modules/inventory/attribute-value-field.tsx",
+        "AP01.5a executed migration rehearsal — scripts/test-inventory-attribute-migration.ts",
+        "docs/erp/requirements/ap01-5a-typed-item-attributes.md#evidence-by-requirement",
+        "AP01.5a executed API evidence — apps/api/tests/inventory-attributes.integration.test.ts",
+        "AP01.5a executed Chromium evidence — apps/web/tests/inventory-attributes.spec.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Static item text and numeric stock are typed fields, but there are no configurable attribute values or choice lists.",
         "Gap or follow-up — Define discriminated data and validation for text, number and allowed option IDs.",
-        "Audit dependencies — MER-001, CF-002, CF-004, CF-010"
+        "Audit dependencies — MER-001, CF-002, CF-004, CF-010",
+        "Eight input types are supported. Missing, explicit empty text, zero, false and empty multiple selection retain their distinct meanings."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T14:22:35Z"
     },
     {
       "requirementId": "MER-004",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#mer-004"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#mer-004",
+        "AP01.5a database — packages/db/prisma/migrations/202612020005_inventory_attributes/migration.sql (exact decimal measurement and scoped unit reference to definition)",
+        "AP01.5a backend — apps/api/src/modules/inventory/article-attributes.ts, packages/module-contracts/src/item-attributes.ts (rational conversion and compatible-dimension, range and precision checks)",
+        "AP01.5a frontend — apps/web/src/modules/inventory/attribute-value-field.tsx",
+        "AP01.5a executed migration rehearsal — scripts/test-inventory-attribute-migration.ts",
+        "docs/erp/requirements/ap01-5a-typed-item-attributes.md#evidence-by-requirement",
+        "AP01.5a executed API evidence — apps/api/tests/inventory-attributes.integration.test.ts",
+        "AP01.5a executed Chromium evidence — apps/web/tests/inventory-attributes.spec.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Current unit applies to item stocking only. There are no typed dimensions/technical measures.",
         "Gap or follow-up — Model unit-aware quantities with precision and conversions rather than free-text values.",
-        "Audit dependencies — MER-003, STD-004, STD-005"
+        "Audit dependencies — MER-003, STD-004, STD-005",
+        "Measurement values use the definition's canonical unit. Offset conversion and transactional trade-unit conversion remain separate."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T14:22:35Z"
     },
     {
       "requirementId": "MER-005",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#mer-005"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#mer-005",
+        "AP01.5a database — packages/db/prisma/migrations/202612020005_inventory_attributes/migration.sql (typed option junction, stable option identity and duplicate-link exclusion)",
+        "AP01.5a backend — apps/api/src/modules/inventory/article-attributes.ts, apps/api/src/modules/inventory/attribute-admin.ts (selection cardinality, duplicate rejection and preserved historic options)",
+        "AP01.5a frontend — apps/web/src/modules/inventory/attribute-value-field.tsx, apps/web/src/modules/inventory/attribute-workspace.tsx",
+        "AP01.5a executed migration rehearsal — scripts/test-inventory-attribute-migration.ts",
+        "docs/erp/requirements/ap01-5a-typed-item-attributes.md#evidence-by-requirement",
+        "AP01.5a executed API evidence — apps/api/tests/inventory-attributes.integration.test.ts",
+        "AP01.5a executed Chromium evidence — apps/web/tests/inventory-attributes.spec.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Multiple category assignments do not provide multiple selected attribute options.",
         "Gap or follow-up — Store independent option associations and validate allowed scope/cardinality.",
-        "Audit dependencies — MER-003, CF-011"
+        "Audit dependencies — MER-003, CF-011",
+        "A selected option keeps the same UUID after a label change. Existing archived choices remain readable."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T14:22:35Z"
     },
     {
       "requirementId": "MER-006",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#mer-006"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#mer-006",
+        "AP01.5a database — packages/db/prisma/migrations/202612020005_inventory_attributes/migration.sql (locale-keyed groups, definitions, options and opt-in text values)",
+        "AP01.5a backend — packages/module-contracts/src/item-attributes.ts, apps/api/src/modules/inventory/article-attributes.ts (common locale lookup and project language fallback)",
+        "AP01.5a frontend — apps/web/src/modules/inventory/attribute-workspace.tsx, apps/web/src/modules/inventory/attribute-value-field.tsx",
+        "AP01.5a executed migration rehearsal — scripts/test-inventory-attribute-migration.ts",
+        "docs/erp/requirements/ap01-5a-typed-item-attributes.md#evidence-by-requirement",
+        "AP01.5a executed API evidence — apps/api/tests/inventory-attributes.integration.test.ts",
+        "AP01.5a executed Chromium evidence — apps/web/tests/inventory-attributes.spec.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Inputs and sections are localized but attributes have no label or value translation storage.",
         "Gap or follow-up — Define localized definition and option labels with fallback.",
-        "Audit dependencies — MER-003, ART-032"
+        "Audit dependencies — MER-003, ART-032",
+        "Technical attribute translations use stable codes and option UUIDs. General article copy remains ART-032."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T14:22:35Z"
     },
     {
       "requirementId": "MER-007",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#mer-007"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#mer-007",
+        "AP01.5a database — packages/db/prisma/migrations/202612020005_inventory_attributes/migration.sql (project-specific typed category and definition membership)",
+        "AP01.5a backend — apps/api/src/modules/inventory/category-attribute-rules.ts, apps/api/src/modules/inventory/attribute-resolution.ts (closest eligible category rule per path and deduplication in the effective article contract)",
+        "AP01.5a frontend — apps/web/src/modules/inventory/category-attributes-dialog.tsx, apps/web/src/modules/inventory/article-attributes.tsx",
+        "AP01.5a executed migration rehearsal — scripts/test-inventory-attribute-migration.ts",
+        "docs/erp/requirements/ap01-5a-typed-item-attributes.md#evidence-by-requirement",
+        "AP01.5a executed API evidence — apps/api/tests/inventory-attributes.integration.test.ts",
+        "AP01.5a executed Chromium evidence — apps/web/tests/inventory-attributes.spec.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — The category junction does not link to attributes or apply them.",
         "Gap or follow-up — Specify which categories contribute definitions and how multiple matches combine.",
-        "Audit dependencies — MER-001, KAT-013"
+        "Audit dependencies — MER-001, KAT-013",
+        "Moving, adding or removing categories recomputes effective attributes while preserving historical values. Category rule edits use the parent category version."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T14:22:35Z"
     },
     {
       "requirementId": "MER-008",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#mer-008"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#mer-008",
+        "AP01.5a database — packages/db/prisma/migrations/202612020005_inventory_attributes/migration.sql (required config persists on scoped category/definition links)",
+        "AP01.5a backend — apps/api/src/modules/inventory/attribute-resolution.ts, apps/api/src/modules/inventory/article-attributes.ts (cumulative requirements with computed quality and retained editability on old records)",
+        "AP01.5a frontend — apps/web/src/modules/inventory/category-attributes-dialog.tsx, apps/web/src/modules/inventory/article-attributes.tsx",
+        "AP01.5a executed migration rehearsal — scripts/test-inventory-attribute-migration.ts",
+        "docs/erp/requirements/ap01-5a-typed-item-attributes.md#evidence-by-requirement",
+        "AP01.5a executed API evidence — apps/api/tests/inventory-attributes.integration.test.ts",
+        "AP01.5a executed Chromium evidence — apps/web/tests/inventory-attributes.spec.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Current strict DTO validation is independent of category assignments.",
         "Gap or follow-up — Resolve required attributes server-side on category and value transactions with clear conflict behavior.",
-        "Audit dependencies — MER-007, KAT-014, CF-017"
+        "Audit dependencies — MER-007, KAT-014, CF-017",
+        "Missing and invalid values remain visible. ART-012 is needed to bind technical completeness to a later lifecycle or release decision."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T14:22:35Z"
     },
     {
       "requirementId": "MER-009",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#mer-009"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#mer-009",
+        "AP01.5a slice evidence — apps/api/src/modules/inventory/attribute-filters.ts, apps/api/src/modules/inventory/article-list.ts, apps/web/src/modules/inventory/article-attribute-filter.tsx, docs/erp/requirements/ap01-5a-typed-item-attributes.md#evidence-by-requirement, apps/api/tests/inventory-attributes.integration.test.ts, apps/web/tests/inventory-attributes.spec.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Inventory listing filters EAN/SKU/name/categories, with no public product attribute projection.",
         "Gap or follow-up — Assign filterability metadata to eligible attributes and expose authorized channel-specific projections.",
-        "Audit dependencies — MER-007, EC-012"
+        "Audit dependencies — MER-007, EC-012",
+        "AP01.5a applies internal filters to enabled active definitions before pagination. Authorized shop projection, channel visibility and external mapping remain AP06 work."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T14:22:35Z"
     },
     {
       "requirementId": "MER-010",
@@ -2397,16 +2467,18 @@
         "tests": "missing"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#mer-010"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#mer-010",
+        "docs/erp/requirements/ap01-5a-typed-item-attributes.md#next-implementation-slice"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — No parent group or variation axis is distinct from article and warehouse position.",
         "Gap or follow-up — Model grouping and axes before accepting or generating sellable children.",
-        "Audit dependencies — MER-001, MER-011"
+        "Audit dependencies — MER-001, MER-011",
+        "AP01.5a establishes stable definition and option IDs and an axis flag. Variant identity and combination relations remain AP01.5b."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T14:22:35Z"
     },
     {
       "requirementId": "MER-011",
@@ -2557,16 +2629,18 @@
         "tests": "missing"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#mer-018"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#mer-018",
+        "docs/erp/requirements/ap01-5a-typed-item-attributes.md#locales-and-workspace"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Current Inventory paths have no channel connection or attribute mapping.",
         "Gap or follow-up — Bind typed options to external per-channel attributes with conflict reconciliation.",
-        "Audit dependencies — MER-003, EC-012"
+        "Audit dependencies — MER-003, EC-012",
+        "AP01.5a exposes scoped attribute values to authorized Inventory users. Channel-specific attribute mapping remains with the owning connector."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T14:22:35Z"
     },
     {
       "requirementId": "REL-001",
@@ -4378,42 +4452,52 @@
     {
       "requirementId": "KAT-013",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-013"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-013",
+        "AP01.5a database — packages/db/prisma/migrations/202612020005_inventory_attributes/migration.sql (configured category defaults and separate persisted article values)",
+        "AP01.5a backend — apps/api/src/modules/inventory/category-attribute-rules.ts, apps/api/src/modules/inventory/attribute-resolution.ts (validated defaults, primary-path precedence, normalized agreement or conflict)",
+        "AP01.5a frontend — apps/web/src/modules/inventory/category-attributes-dialog.tsx, apps/web/src/modules/inventory/article-attributes.tsx",
+        "AP01.5a executed migration rehearsal — scripts/test-inventory-attribute-migration.ts",
+        "docs/erp/requirements/ap01-5a-typed-item-attributes.md#evidence-by-requirement",
+        "AP01.5a executed API evidence — apps/api/tests/inventory-attributes.integration.test.ts",
+        "AP01.5a executed Chromium evidence — apps/web/tests/inventory-attributes.spec.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Category assignment persists only a relation; there is no typed attribute definition or default link.",
         "Gap or follow-up — Bind attribute definitions to eligible categories and define precedence.",
-        "Audit dependencies — MER-001, MER-007"
+        "Audit dependencies — MER-001, MER-007",
+        "A suggestion can be adopted explicitly. Saved values take precedence and survive a change in category."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T14:22:35Z"
     },
     {
       "requirementId": "KAT-014",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-014"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-014",
+        "AP01.5a slice evidence — apps/api/src/modules/inventory/category-attribute-rules.ts, apps/api/src/modules/inventory/article-attributes.ts, apps/web/src/modules/inventory/category-attributes-dialog.tsx, apps/web/src/modules/inventory/article-attributes.tsx, docs/erp/requirements/ap01-5a-typed-item-attributes.md#evidence-by-requirement, apps/api/tests/inventory-attributes.integration.test.ts, apps/web/tests/inventory-attributes.spec.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Global schema constraints exist for standard saved fields only. Categories do not contribute required checks.",
         "Gap or follow-up — Use category applicability policy and server-side validation with defined multi-category precedence.",
-        "Audit dependencies — MER-008, CF-016"
+        "Audit dependencies — MER-008, CF-016",
+        "AP01.5a computes required technical attributes and shows missing values. General configurable required fields and lifecycle-based blocking remain open."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T14:22:35Z"
     },
     {
       "requirementId": "KAT-015",
@@ -4598,22 +4682,24 @@
     {
       "requirementId": "KAT-024",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-024"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-024",
+        "AP01.5a slice evidence — apps/api/src/modules/inventory/attribute-resolution.ts, apps/api/src/modules/inventory/category-attribute-rules.ts, apps/web/src/modules/inventory/category-attributes-dialog.tsx, apps/web/src/modules/inventory/article-attributes.tsx, docs/erp/requirements/ap01-5a-typed-item-attributes.md#evidence-by-requirement, apps/api/tests/inventory-attributes.integration.test.ts, apps/web/tests/inventory-attributes.spec.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Tree traversal controls filter descendants, not inherited settings.",
         "Gap or follow-up — Define inheritance precedence, overrides and cycle-safe checks for each setting family.",
-        "Audit dependencies — KAT-004, KAT-013"
+        "Audit dependencies — KAT-004, KAT-013",
+        "AP01.5a resolves inheritance for technical attribute rules and suggestions. General category setting families remain with their domain owners."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T14:22:35Z"
     },
     {
       "requirementId": "KAT-025",
@@ -4744,16 +4830,23 @@
     {
       "requirementId": "KAT-031",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-031",
         "AP01.4 database/backend — packages/db/prisma/migrations/202612020004_inventory_classification/migration.sql and apps/api/src/modules/inventory/article-list.ts (separate group/tag data and category memberships)",
         "AP01.4 frontend/tests — apps/web/src/modules/inventory/classification-fields.tsx, apps/api/tests/inventory-classification.integration.test.ts and apps/web/tests/inventory-classification.spec.ts (separate classification edits and filtering with categories)",
-        "docs/erp/requirements/ap01-4-item-groups-tags.md#baseline-and-classification-model"
+        "docs/erp/requirements/ap01-4-item-groups-tags.md#baseline-and-classification-model",
+        "AP01.5a database — packages/db/prisma/migrations/202612020005_inventory_attributes/migration.sql (attribute identity and value records separate from category membership, commercial item group and ERP article tag)",
+        "AP01.5a backend — apps/api/src/modules/inventory/attribute-admin-routes.ts and article-list.ts (independent filters and versioned writes within Inventory)",
+        "AP01.5a frontend — apps/web/src/modules/inventory/attribute-workspace.tsx, apps/web/src/modules/inventory/article-attributes.tsx",
+        "AP01.5a executed migration rehearsal — scripts/test-inventory-attribute-migration.ts",
+        "docs/erp/requirements/ap01-5a-typed-item-attributes.md#evidence-by-requirement",
+        "AP01.5a executed API evidence — apps/api/tests/inventory-attributes.integration.test.ts",
+        "AP01.5a executed Chromium evidence — apps/web/tests/inventory-attributes.spec.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -4761,9 +4854,10 @@
         "Observed — Category and assignment have stable entities and a dedicated surface. Merchandise groups, typed attributes and item tags have no equivalent Inventory entities.",
         "Gap or follow-up — Agree four distinct meanings and IDs. Ensure UI and filters can remain distinct without duplicating taxonomies.",
         "Audit dependencies — ART-008, ART-019, MER-001",
-        "AP01.4 keeps categories, commercial groups and free tags distinct. The technical attribute definition/value contract in MER-001 remains open."
+        "AP01.4 keeps categories, commercial groups and free tags distinct. The technical attribute definition/value contract in MER-001 remains open.",
+        "Category, commercial item group, technical attribute and article tag each have scoped models and terminology. AP01.4 supplied the group and tag parts of this requirement."
       ],
-      "lastReviewedAt": "2026-12-02T13:50:43Z"
+      "lastReviewedAt": "2026-12-02T14:22:35Z"
     },
     {
       "requirementId": "KUN-001",
@@ -9860,14 +9954,16 @@
         "apps/api/tests/inventory-articles.integration.test.ts",
         "apps/web/tests/inventory-article-detail.spec.ts",
         "apps/web/src/modules/inventory/unit-catalog-dialog.tsx",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#std-004"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#std-004",
+        "docs/erp/requirements/ap01-5a-typed-item-attributes.md#technical-units"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Inventory owns a scoped catalog with immutable presets and managed custom units. RLS and API guards restrict the scope. Chromium verifies create, relabel and delete."
+        "Inventory owns a scoped catalog with immutable presets and managed custom units. RLS and API guards restrict the scope. Chromium verifies create, relabel and delete.",
+        "Technical-unit presets are attribute metadata. AP01.1 trade, stock and packaging unit eligibility remains authoritative."
       ],
-      "lastReviewedAt": "2026-12-02T12:01:32Z"
+      "lastReviewedAt": "2026-12-02T14:22:35Z"
     },
     {
       "requirementId": "STD-005",
@@ -9884,15 +9980,17 @@
         "apps/api/tests/inventory-articles.integration.test.ts",
         "apps/web/tests/inventory-article-detail.spec.ts",
         "scripts/test-inventory-migration.ts",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#std-005"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#std-005",
+        "docs/erp/requirements/ap01-5a-typed-item-attributes.md#technical-units"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Exact rational factors and conversions are implemented for compatible article units and explicit packaging ratios. The API tests exact physical and package calculations, incompatibility and immutable historical base units. Chromium covers a packaging ratio stored through quick/full edit.",
-        "Existing movement, reservation, Sales, Logistics and future Procurement paths still use their original units and integer amounts. Number precision extensions and end-to-end booking/release are future work."
+        "Existing movement, reservation, Sales, Logistics and future Procurement paths still use their original units and integer amounts. Number precision extensions and end-to-end booking/release are future work.",
+        "AP01.5a uses exact rational technical conversion. Stock movement and commercial document conversion remain follow-up work."
       ],
-      "lastReviewedAt": "2026-12-02T12:01:32Z"
+      "lastReviewedAt": "2026-12-02T14:22:35Z"
     },
     {
       "requirementId": "STD-006",
@@ -10484,16 +10582,18 @@
         "tests": "missing"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-012"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-012",
+        "docs/erp/requirements/ap01-5a-typed-item-attributes.md#locales-and-workspace"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — No article attribute has a commerce attribute-key or value mapping in the native API.",
         "Gap or follow-up — Map Inventory attributes and option codes per provider with validation and version references.",
-        "Audit dependencies — EC-001, EC-002, inventory"
+        "Audit dependencies — EC-001, EC-002, inventory",
+        "AP01.5a supplies scoped stable attribute and option IDs for future external mapping. The Commerce connector owns that contract."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T14:22:35Z"
     },
     {
       "requirementId": "EC-013",
@@ -10984,16 +11084,18 @@
         "tests": "missing"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#cf-001"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#cf-001",
+        "docs/erp/requirements/ap01-5a-typed-item-attributes.md#evidence-by-requirement"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Inventory and CRM own fixed schemas; the CMS types/registry only validates editorial content.",
         "Gap or follow-up — Adopt one versioned ERP field-definition contract with owner-registered entity kinds, limits and stable keys.",
-        "Audit dependencies — ARC-002, ARC-008"
+        "Audit dependencies — ARC-002, ARC-008",
+        "AP05 can reuse shared type and validation primitives. The entity-wide field-definition contract remains open."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T14:22:35Z"
     },
     {
       "requirementId": "CF-002",
@@ -11304,16 +11406,18 @@
         "tests": "missing"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#cf-017"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#cf-017",
+        "docs/erp/requirements/ap01-5a-typed-item-attributes.md#category-resolution-defaults-and-completeness"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Inventory article-schemas.ts validates hard-coded values. No runtime ERP definition can attach requiredness or validation rules.",
         "Gap or follow-up — Apply one domain-side validator to native UI, API and import, and handle incompatibility when rules tighten.",
-        "Audit dependencies — CF-001, CF-016, ARC-013"
+        "Audit dependencies — CF-001, CF-016, ARC-013",
+        "AP01.5a validates typed values and category requirements inside Inventory. The general required-field scope remains AP05."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T14:22:35Z"
     },
     {
       "requirementId": "CF-018",
@@ -11364,16 +11468,18 @@
         "tests": "missing"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#cf-020"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#cf-020",
+        "docs/erp/requirements/ap01-5a-typed-item-attributes.md#locales-and-workspace"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — ConfigurableTable supports registered base columns; Inventory's list allowlist has no ERP custom field projection or dynamic columns.",
         "Gap or follow-up — Add authorized query projections and typed sorting before exposing a column definition.",
-        "Audit dependencies — CF-001, CF-019, UX-001"
+        "Audit dependencies — CF-001, CF-019, UX-001",
+        "The AP01.5a directory has personal views. Configurable article attribute columns and general custom-field columns remain AP05."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T14:22:35Z"
     },
     {
       "requirementId": "CF-021",
@@ -11384,16 +11490,18 @@
         "tests": "missing"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#cf-021"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#cf-021",
+        "docs/erp/requirements/ap01-5a-typed-item-attributes.md#locales-and-workspace"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Inventory filters SKU/name/EAN and static category/location without a typed custom-field query predicate.",
         "Gap or follow-up — Define authorized operators, search limits/indexes and missing/null semantics by field type.",
-        "Audit dependencies — CF-001, CF-019, CF-020, UX-003"
+        "Audit dependencies — CF-001, CF-019, CF-020, UX-003",
+        "AP01.5a filters internal articles by technical attributes. Generic custom-field filtering remains AP05."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T14:22:35Z"
     },
     {
       "requirementId": "CF-022",
@@ -11912,7 +12020,8 @@
       },
       "evidence": [
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#arc-001",
-        "AP01.4 Inventory evidence — scripts/test-inventory-classification-migration.ts, apps/api/tests/rls-matrix.integration.test.ts, apps/api/tests/inventory-classification.integration.test.ts"
+        "AP01.4 Inventory evidence — scripts/test-inventory-classification-migration.ts, apps/api/tests/rls-matrix.integration.test.ts, apps/api/tests/inventory-classification.integration.test.ts",
+        "AP01.5a Inventory evidence — scripts/test-inventory-attribute-migration.ts, apps/api/tests/rls-matrix.integration.test.ts, packages/db/prisma/migrations/202612020005_inventory_attributes/migration.sql"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -11920,9 +12029,10 @@
         "Observed — Scoped DB transactions, composite ownership and server role/module checks are present. Worker dispatch takes project scope and checks registered owner. Sales verifies tenant and workspace isolation for its new tables.",
         "Gap or follow-up — Retain FORCE RLS and nullable/new-table coverage when extending ERP. The browser does not enforce DB/API/job isolation. RLS and route isolation passed, and the worker batch checks dispatch with a missing resource. It does not exercise every ERP worker scenario across tenants.",
         "Audit dependencies — ARC-003, ARC-005, ARC-009",
-        "AP01.4 exercised project and domain isolation for item groups, ERP tags and article-tag assignments."
+        "AP01.4 exercised project and domain isolation for item groups, ERP tags and article-tag assignments.",
+        "AP01.5a tested forced RLS and project isolation for all six new tables."
       ],
-      "lastReviewedAt": "2026-12-02T13:50:43Z"
+      "lastReviewedAt": "2026-12-02T14:22:35Z"
     },
     {
       "requirementId": "ARC-002",
@@ -11955,7 +12065,8 @@
       "evidence": [
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#arc-003",
         "AP00 executed verification — docs/erp/requirements/gap-analysis.md#execution",
-        "AP01.4 Inventory evidence — apps/api/tests/access-matrix.integration.test.ts, apps/api/tests/inventory-classification.integration.test.ts"
+        "AP01.4 Inventory evidence — apps/api/tests/access-matrix.integration.test.ts, apps/api/tests/inventory-classification.integration.test.ts",
+        "AP01.5a Inventory evidence — apps/api/src/modules/inventory/attribute-admin-routes.ts, apps/api/tests/inventory-attributes.integration.test.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -11963,9 +12074,10 @@
         "Observed — Module enforcement checks entitlement and current scope independently of presentation. AP00 passed explicit dependency, unknown module and disabled legacy Sales path tests.",
         "Gap or follow-up — Any new ERP endpoint, worker or connector must use its registered owner and entitlement. AP00 checked existing contracts and a synthetic local environment.",
         "Audit dependencies — ARC-001, ARC-014",
-        "AP01.4 classification uses Inventory membership, activation, entitlement and editor checks. Tests cover Inventory-only access and entitlement denial."
+        "AP01.4 classification uses Inventory membership, activation, entitlement and editor checks. Tests cover Inventory-only access and entitlement denial.",
+        "The attributes, article values and category rule routes use existing Inventory scope and permission gates."
       ],
-      "lastReviewedAt": "2026-12-02T13:50:43Z"
+      "lastReviewedAt": "2026-12-02T14:22:35Z"
     },
     {
       "requirementId": "ARC-004",
@@ -12077,7 +12189,8 @@
       },
       "evidence": [
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#arc-009",
-        "AP01.4 Inventory evidence — packages/db/prisma/migrations/202612020004_inventory_classification/migration.sql, scripts/test-inventory-classification-migration.ts, apps/api/tests/rls-matrix.integration.test.ts"
+        "AP01.4 Inventory evidence — packages/db/prisma/migrations/202612020004_inventory_classification/migration.sql, scripts/test-inventory-classification-migration.ts, apps/api/tests/rls-matrix.integration.test.ts",
+        "AP01.5a Inventory evidence — packages/db/prisma/migrations/202612020005_inventory_attributes/migration.sql, scripts/test-inventory-attribute-migration.ts, apps/api/tests/rls-matrix.integration.test.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -12085,9 +12198,10 @@
         "Observed — Project, workspace and record keys exist across scoped migrations and Inventory. Stock SKU uniqueness is per project and location; InventoryArticle UUID is unique but master SKU has a nonunique lookup index.",
         "Gap or follow-up — Approve SKU normalization and uniqueness scope, then handle existing duplicates without merging merely by text. Preserve primary IDs and historical references.",
         "Audit dependencies — ART-001, CMP-005, ARC-007",
-        "AP01.4 adds composite scoped group/tag references, unique project-local group numbers, domain-scoped names and indexed assignment lookups."
+        "AP01.4 adds composite scoped group/tag references, unique project-local group numbers, domain-scoped names and indexed assignment lookups.",
+        "AP01.5a uses composite scoped foreign keys and typed same-definition option and value references."
       ],
-      "lastReviewedAt": "2026-12-02T13:50:43Z"
+      "lastReviewedAt": "2026-12-02T14:22:35Z"
     },
     {
       "requirementId": "ARC-010",

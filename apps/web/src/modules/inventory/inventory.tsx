@@ -53,6 +53,8 @@ import {
 import { ArticleDetails } from "./article-details";
 import { ArticleMakerPicker } from "./article-maker-fields";
 import { ArticleClassificationFilter } from "./classification-filter";
+import { ArticleAttributeFilter } from "./article-attribute-filter";
+import { CategoryAttributesDialog } from "./category-attributes-dialog";
 import { TagChips } from "./classification-chips";
 import { useInventoryArticleDraft } from "./article-drafts";
 import {
@@ -87,7 +89,7 @@ const noLocations: string[] = [];
 
 export function InventoryView() {
   const { project, identity, locale } = useWorkspace();
-  const { write } = useInventoryAccess();
+  const { write, settings } = useInventoryAccess();
   const scopeKey = `${project.workspaceId}:${project.id}:${identity.user.id}`;
   return (
     <ArticleWorkspace
@@ -97,6 +99,7 @@ export function InventoryView() {
       base={inventoryPath(project.id)}
       locale={locale}
       write={write}
+      settings={settings}
     />
   );
 }
@@ -107,12 +110,14 @@ function ArticleWorkspace({
   scopeKey,
   locale,
   write,
+  settings,
 }: {
   base: string;
   projectId: string;
   scopeKey: string;
   locale: Locale;
   write: boolean;
+  settings: boolean;
 }) {
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const params = useSearchParams();
@@ -168,6 +173,7 @@ function ArticleWorkspace({
   >(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [unitCatalogOpen, setUnitCatalogOpen] = useState(false);
+  const [attributeRevision, setAttributeRevision] = useState(0);
   const unitCatalog = useInventoryQuery<UnitCatalog>(unitCatalogPath(base));
   const [lookupTarget, setLookupTarget] = useState("");
   const [matched, setMatched] = useState<ArticleDetail | null>(null);
@@ -213,6 +219,7 @@ function ArticleWorkspace({
           tagIds: context.tagIds,
           withoutItemGroup: context.withoutItemGroup,
           withoutTags: context.withoutTags,
+          attributeFilters: context.attributeFilters,
           page: context.page,
           pageSize,
           sort: preference.view.sort.id,
@@ -344,6 +351,7 @@ function ArticleWorkspace({
         | "tagIds"
         | "withoutItemGroup"
         | "withoutTags"
+        | "attributeFilters"
       >
     >,
   ) {
@@ -514,6 +522,7 @@ function ArticleWorkspace({
       tagIds: undefined,
       withoutItemGroup: false,
       withoutTags: false,
+      attributeFilters: undefined,
       category: "all",
       selectedId: created.id,
     }));
@@ -821,6 +830,12 @@ function ArticleWorkspace({
               onChange={changeFilters}
             />
           )}
+          {!unavailable && (
+            <ArticleAttributeFilter base={base} locale={locale}
+              value={context.attributeFilters ?? []}
+              onChange={(attributeFilters) => changeFilters({ attributeFilters })}
+            />
+          )}
           {list.data?.mpnAmbiguous && (
             <Alert kind="warning">
               {L(
@@ -1052,6 +1067,7 @@ function ArticleWorkspace({
           role={article ? "region" : undefined}
         >
           <ArticleDetails
+            attributeRevision={attributeRevision}
             detail={article}
             draft={draft}
             categories={categories}
@@ -1131,7 +1147,20 @@ function ArticleWorkspace({
           onAssign={(categoryId) => void assignCategory(article, categoryId)}
         />
       )}
-      {write && !unavailable && categoryDialog && (
+      {write && !unavailable && categoryDialog?.action === "attributes" && categoryDialog.category && (
+        <CategoryAttributesDialog base={base} projectId={projectId} locale={locale}
+          category={categoryDialog.category} write={settings}
+          onClose={() => setCategoryDialog(null)}
+          onSaved={() => {
+            setCategoryDialog(null);
+            setNotice("category");
+            setAttributeRevision((revision) => revision + 1);
+            list.refresh();
+            detail.refresh();
+          }}
+        />
+      )}
+      {write && !unavailable && categoryDialog && categoryDialog.action !== "attributes" && (
         <CategoryDialog
           base={base}
           locale={locale}
@@ -1147,6 +1176,7 @@ function ArticleWorkspace({
           onSaved={() => {
             setCategoryDialog(null);
             setNotice("category");
+            setAttributeRevision((revision) => revision + 1);
             list.refresh();
           }}
         />
