@@ -9,6 +9,7 @@ import {
   type FormEvent,
 } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { ArrowUpRight, Plus } from "lucide-react";
 import { useWorkspace } from "@/components/workspace-context";
 import {
@@ -23,6 +24,7 @@ import type { Locale } from "@/lib/i18n";
 import {
   trimInventoryCode,
   isInventoryCode,
+  isInventoryManufacturerPartNumber,
 } from "../../../../../packages/module-contracts/src/inventory-identities.ts";
 import { PageHead } from "@/platform/ui/collection";
 import {
@@ -49,6 +51,7 @@ import {
   type UnitCatalog,
 } from "./api";
 import { ArticleDetails } from "./article-details";
+import { ArticleMakerPicker } from "./article-maker-fields";
 import { useInventoryArticleDraft } from "./article-drafts";
 import {
   articleHref,
@@ -110,8 +113,35 @@ function ArticleWorkspace({
   write: boolean;
 }) {
   const L = (de: string, en: string) => (locale === "de" ? de : en);
-  const [context, setContext] = useState(() => readArticleList(scopeKey));
+  const params = useSearchParams();
+  const [context, setContext] = useState(() => {
+    const remembered = readArticleList(scopeKey);
+    const manufacturerId = params.get("manufacturerId");
+    const brandId = params.get("brandId");
+    const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+    const requested = {
+      manufacturerId:
+        manufacturerId && uuid.test(manufacturerId)
+          ? manufacturerId
+          : undefined,
+      brandId: brandId && uuid.test(brandId) ? brandId : undefined,
+    };
+    return requested.manufacturerId || requested.brandId
+      ? {
+          ...remembered,
+          ...requested,
+          q: "",
+          mpn: undefined,
+          category: "all",
+          location: "",
+          page: 1,
+          selectedId: null,
+        }
+      : remembered;
+  });
+  const [mpnInput, setMpnInput] = useState(context.mpn ?? "");
   const [search, setSearch] = useState(context.q);
+  const explicitSearch = useRef<string | null>(null);
   const [notice, setNotice] = useState<
     "missing" | "created" | "category" | null
   >(null);
@@ -136,6 +166,7 @@ function ArticleWorkspace({
   const createdDetail = useRef<ArticleDetail | null>(null);
   const searchId = useId();
   const locationId = useId();
+  const taxonomyFilterId = useId();
   const listHeadingId = useId();
   const listHeading = useRef<HTMLHeadingElement>(null);
   const listSection = useRef<HTMLElement>(null);
@@ -154,6 +185,9 @@ function ArticleWorkspace({
           category: context.category,
           descendants: context.descendants,
           location: context.location,
+          manufacturerId: context.manufacturerId,
+          brandId: context.brandId,
+          mpn: context.mpn,
           page: context.page,
           pageSize,
           sort: preference.view.sort.id,
@@ -253,7 +287,14 @@ function ArticleWorkspace({
     // Search as the user types while the detail pane is clean. A dirty draft
     // uses the explicit search action so the dialog never interrupts typing.
     const q = trimInventoryCode(search);
-    if (q === context.q || draft.dirty || draft.saving || createOpen) return;
+    if (
+      q === context.q ||
+      q === explicitSearch.current ||
+      draft.dirty ||
+      draft.saving ||
+      createOpen
+    )
+      return;
     const timer = window.setTimeout(() => {
       selectedAtCreation.current = null;
       setNotice(null);
@@ -264,7 +305,17 @@ function ArticleWorkspace({
 
   function changeFilters(
     change: Partial<
-      Pick<ListContext, "q" | "category" | "descendants" | "location" | "page">
+      Pick<
+        ListContext,
+        | "q"
+        | "category"
+        | "descendants"
+        | "location"
+        | "page"
+        | "manufacturerId"
+        | "brandId"
+        | "mpn"
+      >
     >,
   ) {
     transition.run(() => {
@@ -419,12 +470,17 @@ function ArticleWorkspace({
     setCreateOpen(false);
     selectedAtCreation.current = created.id;
     createdDetail.current = created;
+    explicitSearch.current = null;
     setSearch(created.sku);
+    setMpnInput("");
     setContext((current) => ({
       ...current,
       q: created.sku,
       page: 1,
       location: "",
+      manufacturerId: undefined,
+      brandId: undefined,
+      mpn: undefined,
       category: "all",
       selectedId: created.id,
     }));
@@ -465,6 +521,21 @@ function ArticleWorkspace({
       id: "primaryCategoryName",
       label: L("Hauptkategorie", "Primary category"),
       render: (row) => row.primaryCategoryName ?? "—",
+    },
+    {
+      id: "manufacturerName",
+      label: L("Hersteller", "Manufacturer"),
+      render: (row) => row.manufacturerName ?? "—",
+    },
+    {
+      id: "brandName",
+      label: L("Marke", "Brand"),
+      render: (row) => row.brandName ?? "—",
+    },
+    {
+      id: "manufacturerPartNumber",
+      label: L("Herstellerartikelnummer", "Manufacturer part number"),
+      render: (row) => row.manufacturerPartNumber ?? "—",
     },
   ];
   const total = list.data?.total ?? 0;
@@ -560,13 +631,20 @@ function ArticleWorkspace({
                   type="search"
                   aria-describedby={`${searchId}-hint`}
                   value={search}
-                  onChange={(event) => setSearch(event.currentTarget.value)}
+                  onChange={(event) => {
+                    const value = event.currentTarget.value;
+                    explicitSearch.current =
+                      draft.dirty || draft.saving
+                        ? trimInventoryCode(value)
+                        : null;
+                    setSearch(value);
+                  }}
                   maxLength={500}
                 />
                 <span id={`${searchId}-hint`} className="sr-only">
                   {L(
-                    "Nach Artikelnummer, Bezeichnung, EAN/GTIN oder alternativen Kennungen suchen.",
-                    "Search by SKU, name, EAN/GTIN or alternative identifiers.",
+                    "Nach Artikelnummer, Bezeichnung, EAN/GTIN, Kennungen, Hersteller, Marke oder HAN suchen.",
+                    "Search by SKU, name, EAN/GTIN, identifiers, manufacturer, brand or MPN.",
                   )}
                 </span>
               </div>
@@ -613,6 +691,84 @@ function ArticleWorkspace({
               </select>
             </div>
           </div>
+          {!unavailable && (
+            <details>
+              <summary>
+                {L(
+                  "Hersteller, Marke und HAN filtern",
+                  "Filter by manufacturer, brand and MPN",
+                )}
+              </summary>
+              <div className={styles.filters}>
+                <ArticleMakerPicker
+                  base={base}
+                  locale={locale}
+                  catalog="manufacturers"
+                  id={`${taxonomyFilterId}-manufacturer`}
+                  inactive
+                  label={L("Nach Hersteller filtern", "Filter by manufacturer")}
+                  value={context.manufacturerId ?? null}
+                  onChange={(choice) =>
+                    changeFilters({ manufacturerId: choice?.id })
+                  }
+                />
+                <ArticleMakerPicker
+                  base={base}
+                  locale={locale}
+                  catalog="brands"
+                  id={`${taxonomyFilterId}-brand`}
+                  inactive
+                  label={L("Nach Marke filtern", "Filter by brand")}
+                  value={context.brandId ?? null}
+                  onChange={(choice) => changeFilters({ brandId: choice?.id })}
+                />
+                <form
+                  className={styles.searchForm}
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const value = mpnInput.trim();
+                    if (!value || isInventoryManufacturerPartNumber(value))
+                      changeFilters({ mpn: value || undefined });
+                  }}
+                >
+                  <div className={styles.searchField}>
+                    <label
+                      className="field-label"
+                      htmlFor={`${taxonomyFilterId}-mpn`}
+                    >
+                      {L("Exakte HAN/MPN", "Exact manufacturer part number")}
+                    </label>
+                    <Input
+                      id={`${taxonomyFilterId}-mpn`}
+                      value={mpnInput}
+                      maxLength={160}
+                      onChange={(event) =>
+                        setMpnInput(event.currentTarget.value)
+                      }
+                    />
+                  </div>
+                  <Button
+                    type="submit"
+                    variant="outline"
+                    disabled={
+                      Boolean(mpnInput.trim()) &&
+                      !isInventoryManufacturerPartNumber(mpnInput)
+                    }
+                  >
+                    {L("HAN filtern", "Filter by MPN")}
+                  </Button>
+                </form>
+              </div>
+            </details>
+          )}
+          {list.data?.mpnAmbiguous && (
+            <Alert kind="warning">
+              {L(
+                "Diese Herstellerartikelnummer passt zu mehreren Artikeln. Schränke nach Hersteller oder Marke ein oder wähle den Artikel in der Liste.",
+                "This manufacturer part number matches multiple items. Narrow by manufacturer or brand, or choose the item in the list.",
+              )}
+            </Alert>
+          )}
           {lookupTarget &&
             lookupTarget === trimInventoryCode(search) &&
             (lookup.error || matched) &&

@@ -52,6 +52,8 @@ import styles from "./article-details.module.css";
 type Localize = (de: string, en: string) => string;
 type ArticleTab = "overview" | FullArticleSection;
 
+import { ArticleMakerFields } from "./article-maker-fields";
+
 function tabForField(field: ArticleDraftField, full: boolean): ArticleTab {
   if (field === "categoryIds" || field === "primaryCategoryId")
     return "categories";
@@ -236,6 +238,29 @@ function DraftFeedback({
                     <dd>{latest.ean ?? "—"}</dd>
                   </div>
                 )}
+                {draft.changedFields.includes("manufacturer") && (
+                  <div>
+                    <dt>{L("Aktueller Hersteller", "Current manufacturer")}</dt>
+                    <dd>{latest.manufacturer?.name ?? "—"}</dd>
+                  </div>
+                )}
+                {draft.changedFields.includes("brand") && (
+                  <div>
+                    <dt>{L("Aktuelle Marke", "Current brand")}</dt>
+                    <dd>{latest.brand?.name ?? "—"}</dd>
+                  </div>
+                )}
+                {draft.changedFields.includes("manufacturerPartNumber") && (
+                  <div>
+                    <dt>
+                      {L(
+                        "Aktuelle Herstellerartikelnummer",
+                        "Current manufacturer part number",
+                      )}
+                    </dt>
+                    <dd>{latest.manufacturerPartNumber ?? "—"}</dd>
+                  </div>
+                )}
                 {draft.changedFields.includes("identifiers") && (
                   <div>
                     <dt>
@@ -324,6 +349,18 @@ function DraftFeedback({
     );
   }
   const message = {
+    "invalid-maker": L(
+      "Der Eintrag gehört nicht zu diesem Projekt oder ist nicht mehr verfügbar.",
+      "This entry is unavailable in this project.",
+    ),
+    "inactive-maker": L(
+      "Dieser Eintrag ist inzwischen inaktiv. Wähle einen aktiven Eintrag.",
+      "This entry is now inactive. Choose an active entry.",
+    ),
+    "invalid-mpn": L(
+      "Die Herstellerartikelnummer darf höchstens 160 Zeichen und keine Steuerzeichen enthalten.",
+      "The manufacturer part number must be at most 160 characters and contain no control characters.",
+    ),
     "invalid-name": L(
       "Gib eine Bezeichnung mit bis zu 500 Zeichen ein.",
       "Enter a name of up to 500 characters.",
@@ -1358,14 +1395,26 @@ export function ArticleDetails({
             </p>
           )}
           {active === "master" && (
-            <ArticleMasterFields
-              article={detail}
-              draft={draft}
-              id={id}
-              write={write}
-              L={L}
-              baseUnitLabel={baseUnit ? unitLabel(baseUnit, locale) : undefined}
-            />
+            <>
+              <ArticleMasterFields
+                article={detail}
+                draft={draft}
+                id={id}
+                write={write}
+                L={L}
+                baseUnitLabel={
+                  baseUnit ? unitLabel(baseUnit, locale) : undefined
+                }
+              />
+              <ArticleMakerFields
+                base={base}
+                article={detail}
+                draft={draft}
+                id={id}
+                locale={locale}
+                write={write}
+              />
+            </>
           )}
           {showIdentifiers && (
             <ArticleIdentifiers

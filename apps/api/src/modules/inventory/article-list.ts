@@ -16,6 +16,9 @@ const sortFields = {
   ean: Prisma.sql`"ean"`,
   unit: Prisma.sql`"unit"`,
   primaryCategoryName: Prisma.sql`"primaryCategoryName"`,
+  manufacturerName: Prisma.sql`"manufacturerName"`,
+  brandName: Prisma.sql`"brandName"`,
+  manufacturerPartNumber: Prisma.sql`"manufacturerPartNumber"`,
 } satisfies Record<ArticleQuery["sort"], Prisma.Sql>;
 
 /** Apply search and location to both the rows and all category counts before paging. */
@@ -28,6 +31,9 @@ export async function listArticles(
   const {
     q,
     location,
+    manufacturerId,
+    brandId,
+    mpn,
     category,
     descendants,
     sort,
@@ -47,6 +53,10 @@ export async function listArticles(
     strpos(inventory_normalize_sku(article."sku"), ${normalizeInventorySku(q)}) > 0
     OR strpos(lower(article."name"), lower(${q})) > 0
     OR strpos(article."ean", ${q}) > 0
+    OR strpos(lower(maker."displayName"), lower(${q})) > 0
+    OR strpos(lower(company.name), lower(${q})) > 0
+    OR strpos(lower(brand."name"), lower(${q})) > 0
+    OR strpos(lower(article."manufacturerPartNumber"), lower(${q})) > 0
     OR ${codeMatchesArticle(Prisma.sql`${inventoryLookupKey(q)}`)}
     OR EXISTS (
       SELECT 1 FROM "InventoryArticleIdentifier" AS alias
@@ -62,6 +72,17 @@ export async function listArticles(
     SELECT 1 FROM "FinanceStockItem" AS stock
     WHERE stock."projectId" = article."projectId" AND stock."articleId" = article."id" ${stockLocation}
   )`;
+  const makers = [
+    manufacturerId
+      ? Prisma.sql`AND article."manufacturerId" = ${manufacturerId}::uuid`
+      : Prisma.empty,
+    brandId
+      ? Prisma.sql`AND article."brandId" = ${brandId}::uuid`
+      : Prisma.empty,
+    mpn
+      ? Prisma.sql`AND lower(article."manufacturerPartNumber") = lower(${mpn})`
+      : Prisma.empty,
+  ];
   const selectedCategory =
     category === "all" || category === "uncategorized" ? null : category;
   const categoryFilter =
@@ -97,9 +118,21 @@ export async function listArticles(
       FROM category_tree AS tree JOIN categories AS child ON child."parentId" = tree."categoryId"
       WHERE ${descendants === "true"}
     ), matching_articles AS (
-      SELECT article."id", article."sku", article."name", article."unit", article."ean", article."version"
+      SELECT article."id", article."sku", article."name", article."unit", article."ean", article."version",
+             article."manufacturerPartNumber", COALESCE(maker."displayName",company.name) AS "manufacturerName",
+             brand.name AS "brandName"
       FROM "InventoryArticle" AS article
-      WHERE article."projectId" = ${projectId}::uuid ${search} ${withLocation}
+      LEFT JOIN "InventoryManufacturer" AS maker
+        ON (maker."workspaceId", maker."projectId", maker."id") =
+           (article."workspaceId", article."projectId", article."manufacturerId")
+      LEFT JOIN "FinanceCounterparty" AS company
+        ON (company."workspaceId", company."projectId", company."id") =
+           (maker."workspaceId", maker."projectId", maker."partnerId")
+      LEFT JOIN "InventoryBrand" AS brand
+        ON (brand."workspaceId", brand."projectId", brand."id") =
+           (article."workspaceId", article."projectId", article."brandId")
+      WHERE article."workspaceId" = ${workspaceId}::uuid AND article."projectId" = ${projectId}::uuid
+        ${search} ${withLocation} ${Prisma.join(makers, " ")}
     ), category_members ("categoryId", "articleId") AS (
       SELECT link."categoryId", article."id"
       FROM "InventoryArticleCategory" AS link
@@ -134,6 +167,8 @@ export async function listArticles(
     SELECT
       coalesce((SELECT jsonb_agg(to_jsonb(page_rows) ORDER BY ${order}) FROM page_rows), '[]'::jsonb) AS "items",
       (SELECT count(*)::int FROM filtered) AS "total",
+      (${Boolean(mpn || q)} AND (SELECT count(*) > 1 FROM filtered
+        WHERE lower("manufacturerPartNumber") = lower(${mpn ?? q}))) AS "mpnAmbiguous",
       coalesce((SELECT jsonb_agg(location ORDER BY location) FROM (
         SELECT DISTINCT location FROM "FinanceStockItem" WHERE "projectId" = ${projectId}::uuid
       ) AS locations), '[]'::jsonb) AS "locations",

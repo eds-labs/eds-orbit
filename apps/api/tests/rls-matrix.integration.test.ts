@@ -41,11 +41,17 @@ const PROJECT_TABLES = [
   "FileBlob",
   // Image provenance (ADR 0028).
   "ImageProvenance",
+  "BusinessPartnerAddress",
+  "BusinessPartnerContact",
   "InventoryArticle",
   "InventoryArticleCategory",
   "InventoryArticleIdentifier",
   "InventoryArticleUnit",
+  "InventoryBrand",
   "InventoryCategory",
+  "InventoryManufacturer",
+  "InventoryManufacturerBrand",
+  "InventoryManufacturerDocument",
   "InventoryUnit",
   "KnowledgeChunk",
   "KnowledgeDocument",
@@ -251,9 +257,15 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     // Append-only audit log.
     AuditEvent: [true, true, false, false],
     ProjectCompanyData: [true, true, true, false],
+    BusinessPartnerAddress: [true, true, false, true],
+    BusinessPartnerContact: [true, true, false, true],
     InventoryArticle: [true, true, true, false],
     InventoryArticleCategory: [true, true, false, true],
+    InventoryBrand: [true, true, false, false],
     InventoryCategory: [true, true, true, false],
+    InventoryManufacturer: [true, true, false, false],
+    InventoryManufacturerBrand: [true, true, false, true],
+    InventoryManufacturerDocument: [true, true, false, true],
     // Disabling a module keeps its row (WP1.4).
     ProjectModule: [true, true, true, false],
     // ADR 0016: links are removed softly; events are append-only and
@@ -1646,6 +1658,69 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         defaultCategoryId: category.id,
       },
     });
+    await tx.businessPartnerAddress.create({
+      data: {
+        ...row(),
+        partnerId: counterparty.id,
+        street: "Fixture lane",
+        postalCode: "11111",
+        city: "Fixture town",
+        countryCode: "DE",
+      },
+    });
+    await tx.businessPartnerContact.create({
+      data: {
+        ...row(),
+        partnerId: counterparty.id,
+        kind: "support",
+        email: "manufacturer-rls@example.invalid",
+      },
+    });
+    const manufacturer = await tx.inventoryManufacturer.create({
+      data: { ...row(), partnerId: counterparty.id },
+    });
+    const brand = await tx.inventoryBrand.create({
+      data: { ...row(), name: "RLS brand", ownerPartnerId: counterparty.id },
+    });
+    await tx.inventoryManufacturerBrand.create({
+      data: {
+        workspaceId: s.workspaceId,
+        projectId: s.projectId,
+        manufacturerId: manufacturer.id,
+        brandId: brand.id,
+      },
+    });
+    const article = await tx.inventoryArticle.findFirstOrThrow({
+      where: { sku: "RLS" },
+    });
+    await tx.inventoryArticle.update({
+      where: { id: article.id },
+      data: { manufacturerId: manufacturer.id, brandId: brand.id },
+    });
+    const inventoryFileId = randomUUID();
+    const inventoryFile = await tx.file.create({
+      data: {
+        ...row(),
+        id: inventoryFileId,
+        moduleId: "inventory",
+        key: `projects/${s.projectId}/inventory/${inventoryFileId}`,
+        name: "private-factory-handbook.pdf",
+        mime: "application/pdf",
+        size: 1,
+        sha256: "0".repeat(64),
+        encryption: "aes-256-gcm/v1",
+        createdBy: s.userId,
+      },
+    });
+    await tx.inventoryManufacturerDocument.create({
+      data: {
+        ...row(),
+        manufacturerId: manufacturer.id,
+        fileId: inventoryFile.id,
+        kind: "technical",
+        label: "Private handbook",
+      },
+    });
     const company = await tx.crmCompany.create({ data: { ...row(), externalKey: "rls", name: "Test", counterpartyId: counterparty.id } });
     await tx.crmContact.create({data: { ...row(), name: "Test", email: "test@example.invalid", companyId: company.id }});
     const clientDoc = await tx.clientDocument.create({ data: { ...row(), companyId: company.id, title: "Test", createdBy: s.userId } });
@@ -1921,6 +1996,75 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       ORDER BY attname
     `;
     expect(updates).toEqual([{ columnName: "isPrimary" }]);
+  });
+
+  it("limits Inventory directory updates to editable columns and keeps auth outside business records", async () => {
+    const expected = {
+      BusinessPartnerAddress: [
+        "city",
+        "countryCode",
+        "extra",
+        "houseNumber",
+        "kind",
+        "postalCode",
+        "region",
+        "street",
+      ],
+      BusinessPartnerContact: [
+        "department",
+        "email",
+        "jobTitle",
+        "kind",
+        "name",
+        "phone",
+        "preferred",
+      ],
+      InventoryBrand: [
+        "active",
+        "description",
+        "logoFileId",
+        "name",
+        "ownerPartnerId",
+        "updatedAt",
+        "version",
+        "website",
+      ],
+      InventoryManufacturer: [
+        "active",
+        "description",
+        "displayName",
+        "logoFileId",
+        "responsibleUserId",
+        "updatedAt",
+        "version",
+        "website",
+      ],
+      InventoryManufacturerBrand: [],
+      InventoryManufacturerDocument: [
+        "kind",
+        "label",
+        "updatedAt",
+        "validFrom",
+        "validUntil",
+        "version",
+      ],
+    };
+    for (const [table, columns] of Object.entries(expected)) {
+      const updates = await db.$queryRaw<{ columnName: string }[]>`
+        SELECT attname AS "columnName"
+        FROM pg_attribute
+        WHERE attrelid = ${'"' + table + '"'}::regclass
+          AND attnum > 0 AND NOT attisdropped
+          AND has_column_privilege(current_user, attrelid, attnum, 'UPDATE')
+      `;
+      expect(updates.map(({ columnName }) => columnName).sort(), table).toEqual(
+        columns,
+      );
+      const [auth] = await authDb.$queryRaw<{ access: boolean }[]>`
+        SELECT has_table_privilege(current_user, ${'"' + table + '"'}::regclass, 'SELECT,INSERT,UPDATE,DELETE') AS access
+      `;
+      expect(auth?.access, table).toBe(false);
+    }
   });
 
   it("keeps the system audit log append-only for the auth role", async () => {
@@ -2216,6 +2360,57 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
     );
   });
 
+  it("rejects foreign manufacturer, brand and file links even within an authorized project", async () => {
+    const local = await asScope(a, (tx) =>
+      tx.inventoryArticle.findFirstOrThrow({ where: { sku: "RLS" } }),
+    );
+    for (const target of [b, c]) {
+      const foreign = await asScope(target, (tx) =>
+        tx.inventoryArticle.findFirstOrThrow({ where: { sku: "RLS" } }),
+      );
+      for (const [column, foreignId] of [
+        ["manufacturerId", foreign.manufacturerId],
+        ["brandId", foreign.brandId],
+      ] as const) {
+        expect(foreignId).toBeTruthy();
+        const result = await attempt(
+          a,
+          `UPDATE "InventoryArticle" SET "${column}" = $1::uuid WHERE id = $2::uuid`,
+          foreignId,
+          local.id,
+        );
+        expect(result.error ?? "updated").toMatch(/foreign key/);
+      }
+      const foreignBrand = await asScope(target, (tx) =>
+        tx.inventoryBrand.findFirstOrThrow(),
+      );
+      const assigned = await attempt(
+        a,
+        `INSERT INTO "InventoryManufacturerBrand" ("workspaceId","projectId","manufacturerId","brandId")
+         VALUES ($1::uuid,$2::uuid,$3::uuid,$4::uuid)`,
+        a.workspaceId,
+        a.projectId,
+        local.manufacturerId,
+        foreignBrand.id,
+      );
+      expect(assigned.error ?? "inserted").toMatch(/foreign key/);
+      const foreignFile = await asScope(target, (tx) =>
+        tx.file.findFirstOrThrow({ where: { moduleId: "inventory" } }),
+      );
+      const attached = await attempt(
+        a,
+        `INSERT INTO "InventoryManufacturerDocument" (id,"workspaceId","projectId","manufacturerId","fileId",kind,label)
+         VALUES ($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::uuid,'technical','inaccessible')`,
+        randomUUID(),
+        a.workspaceId,
+        a.projectId,
+        local.manufacturerId,
+        foreignFile.id,
+      );
+      expect(attached.error ?? "inserted").toMatch(/foreign key/);
+    }
+  });
+
   it("keeps finance references inside one project, even past RLS", async () => {
     // A payment of A cannot be booked against B's bank account.
     const result = await attempt(
@@ -2297,6 +2492,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         t.startsWith("Work") ||
         t.startsWith("Issue") ||
         t.startsWith("Inventory") ||
+        t.startsWith("BusinessPartner") ||
         t.startsWith("Social") ||
         t.startsWith("Cms") ||
         /^Ad[A-Z]/.test(t) ||

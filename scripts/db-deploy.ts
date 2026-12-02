@@ -309,6 +309,29 @@ try {
   await migrator.query(
     'GRANT SELECT,INSERT,UPDATE,DELETE ON "InventoryUnit","InventoryArticleUnit","InventoryArticleIdentifier" TO orbit_app',
   );
+  // AP01.3 keeps stable manufacturer/brand records and limits address and
+  // document mutations to their owning API. Product binary contents stay in Files.
+  await migrator.query(
+    'GRANT SELECT,INSERT ON "InventoryManufacturer","InventoryBrand" TO orbit_app',
+  );
+  await migrator.query(
+    'GRANT UPDATE ("displayName","website","description","active","responsibleUserId","logoFileId","version","updatedAt") ON "InventoryManufacturer" TO orbit_app',
+  );
+  await migrator.query(
+    'GRANT UPDATE ("name","ownerPartnerId","logoFileId","website","description","active","version","updatedAt") ON "InventoryBrand" TO orbit_app',
+  );
+  await migrator.query(
+    'GRANT SELECT,INSERT,DELETE ON "BusinessPartnerAddress","BusinessPartnerContact","InventoryManufacturerBrand","InventoryManufacturerDocument" TO orbit_app',
+  );
+  await migrator.query(
+    'GRANT UPDATE ("kind","street","houseNumber","extra","postalCode","city","region","countryCode") ON "BusinessPartnerAddress" TO orbit_app',
+  );
+  await migrator.query(
+    'GRANT UPDATE ("kind","name","department","jobTitle","email","phone","preferred") ON "BusinessPartnerContact" TO orbit_app',
+  );
+  await migrator.query(
+    'GRANT UPDATE ("kind","label","validFrom","validUntil","version","updatedAt") ON "InventoryManufacturerDocument" TO orbit_app',
+  );
   await migrator.query('GRANT SELECT,INSERT,UPDATE,DELETE ON "ProjectListPreference" TO orbit_app');
   // Finance records (spec §4): no DELETE for the business role, so posted
   // entries, their documents and payments cannot be removed; project

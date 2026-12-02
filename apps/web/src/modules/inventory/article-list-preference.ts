@@ -13,6 +13,9 @@ export const defaultArticleView: TableView<ArticleColumn> = {
     { id: "ean", visible: false, width: 160 },
     { id: "unit", visible: false, width: 100 },
     { id: "primaryCategoryName", visible: false, width: 175 },
+    { id: "manufacturerName", visible: false, width: 175 },
+    { id: "brandName", visible: false, width: 150 },
+    { id: "manufacturerPartNumber", visible: false, width: 168 },
   ],
   sort: { id: "sku", direction: "asc" },
 };

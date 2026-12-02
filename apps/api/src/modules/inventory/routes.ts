@@ -6,6 +6,8 @@ import { READ, WRITE } from "./permissions.ts";
 import * as stock from "./service.ts";
 import * as articles from "./articles.ts";
 import * as categories from "./categories.ts";
+import { manufacturerFileRoutes } from "./manufacturer-files.ts";
+import { registerManufacturerRoutes } from "./manufacturer-routes.ts";
 import { listArticles } from "./article-list.ts";
 import {
   getArticlePreference,
@@ -67,8 +69,11 @@ function routeContract(
   };
 }
 
-export const routes: RoutesContribution = ({ app, auth }) => {
+export const routes: RoutesContribution = (context) => {
+  const { app, auth } = context;
+  manufacturerFileRoutes(context);
   const base = "/api/projects/:projectId/inventory";
+  registerManufacturerRoutes(context, base, routeContract);
   const itemBase = `${base}/items`;
   const articleBase = `${base}/articles`;
   const categoryBase = `${base}/categories`;

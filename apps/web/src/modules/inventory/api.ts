@@ -14,6 +14,9 @@ export const articleColumns = [
   "ean",
   "unit",
   "primaryCategoryName",
+  "manufacturerName",
+  "brandName",
+  "manufacturerPartNumber",
 ] as const;
 export type ArticleColumn = (typeof articleColumns)[number];
 
@@ -26,13 +29,28 @@ export type ArticleIdentity = {
   version: number;
 };
 
+export type ArticleMakerReference = {
+  id: string;
+  name: string;
+  active: boolean;
+};
+
 type Quantity = { onHand: number; reserved: number; available: number };
 export type ArticleRow = ArticleIdentity &
   Quantity & {
     primaryCategoryName: string | null;
+    manufacturerName: string | null;
+    brandName: string | null;
+    manufacturerPartNumber: string | null;
   };
 export type StockPosition = Quantity & { id: string; location: string };
 export type ArticleDetail = ArticleIdentity & {
+  manufacturerId: string | null;
+  brandId: string | null;
+  manufacturerPartNumber: string | null;
+  manufacturer: ArticleMakerReference | null;
+  brand: ArticleMakerReference | null;
+  brandManufacturerMismatch: boolean;
   categoryIds: string[];
   primaryCategoryId: string | null;
   positions: StockPosition[];
@@ -97,6 +115,7 @@ export type CategoryImpact = {
 export type ArticleList = {
   items: ArticleRow[];
   total: number;
+  mpnAmbiguous: boolean;
   page: number;
   pageSize: number;
   locations: string[];
@@ -109,6 +128,9 @@ export type ArticleListQuery = {
   category: string;
   descendants: boolean;
   location: string;
+  manufacturerId?: string;
+  brandId?: string;
+  mpn?: string;
   sort: ArticleColumn;
   direction: "asc" | "desc";
   page: number;
@@ -117,6 +139,9 @@ export type ArticleListQuery = {
 
 export type ArticlePatch = {
   version: number;
+  manufacturerId?: string | null;
+  brandId?: string | null;
+  manufacturerPartNumber?: string | null;
   name?: string;
   ean?: string | null;
   categoryIds?: string[];
@@ -137,12 +162,15 @@ export const articlePath = (base: string, id: string) =>
   `${base}/articles/${encodeURIComponent(id)}`;
 
 export function articleListPath(base: string, query: ArticleListQuery) {
-  const { location, q, ...parameters } = query;
+  const { location, q, manufacturerId, brandId, mpn, ...parameters } = query;
   const params = new URLSearchParams(
     Object.entries(parameters).map(([key, value]) => [key, String(value)]),
   );
   if (location) params.set("location", location);
   if (q) params.set("q", q);
+  if (manufacturerId) params.set("manufacturerId", manufacturerId);
+  if (brandId) params.set("brandId", brandId);
+  if (mpn) params.set("mpn", mpn);
   return `${base}/articles?${params}`;
 }
 

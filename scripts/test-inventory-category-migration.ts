@@ -245,6 +245,12 @@ try {
   );
   assert.equal(preflightAfter.primaryAssignments, 0);
 
+  // The snapshots above isolate AP01.2. Advance only the scratch schema
+  // before applying the current grants, which include the AP01.3 catalogs.
+  await migrator.query(
+    migrationSql("202612020003_inventory_manufacturers_brands"),
+  );
+
   const grants = spawnSync(
     process.execPath,
     ["--import", "tsx", "scripts/db-deploy.ts", "--grants-only"],

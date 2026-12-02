@@ -11,7 +11,10 @@ import {
   inventoryCode,
   unitCode,
 } from "./identity-schemas.ts";
-import { trimInventoryCode } from "../../../../../packages/module-contracts/src/inventory-identities.ts";
+import {
+  isInventoryManufacturerPartNumber,
+  trimInventoryCode,
+} from "../../../../../packages/module-contracts/src/inventory-identities.ts";
 
 const hasNoNul = (value: string) => !value.includes("\0");
 const key = domainKey.refine(hasNoNul);
@@ -23,6 +26,25 @@ const eanDigits = z.string().regex(/^(?:[0-9]{8}|[0-9]{12,14})$/);
 const eanInput = z
   .union([z.string().trim().max(160), z.null()])
   .transform((value) => value || null);
+const manufacturerPartNumber = z
+  .string()
+  .trim()
+  .min(1)
+  .max(160)
+  .refine(
+    isInventoryManufacturerPartNumber,
+    "Invalid manufacturer part number",
+  );
+const articleMakerInput = {
+  manufacturerId: inputUuid.nullable().optional(),
+  brandId: inputUuid.nullable().optional(),
+  manufacturerPartNumber: manufacturerPartNumber.nullable().optional(),
+};
+const articleMakerReference = z.strictObject({
+  id: uuid,
+  name: z.string(),
+  active: z.boolean(),
+});
 const categoryIds = z
   .array(inputUuid)
   .max(500)
@@ -40,6 +62,9 @@ export const articleSort = z.enum([
   "ean",
   "unit",
   "primaryCategoryName",
+  "manufacturerName",
+  "brandName",
+  "manufacturerPartNumber",
 ]);
 const direction = z.enum(["asc", "desc"]);
 const positiveQueryInt = (max: number, fallback: number) =>
@@ -57,6 +82,9 @@ export const articleQuery = z.strictObject({
     .refine(hasNoNul)
     .default(""),
   location: key.optional(),
+  manufacturerId: inputUuid.optional(),
+  brandId: inputUuid.optional(),
+  mpn: manufacturerPartNumber.optional(),
   category: z
     .union([z.enum(["all", "uncategorized"]), inputUuid])
     .default("all"),
@@ -69,6 +97,7 @@ export const articleQuery = z.strictObject({
 
 export const createArticleInput = z
   .strictObject({
+    ...articleMakerInput,
     sku: inventoryCode,
     name: text,
     unit: key.optional(),
@@ -84,6 +113,7 @@ export const createPositionInput = z.strictObject({ location: key });
 export const patchArticleInput = z
   .strictObject({
     version,
+    ...articleMakerInput,
     name: text.optional(),
     ean: eanInput.optional(),
     categoryIds: categoryIds.optional(),
@@ -93,6 +123,9 @@ export const patchArticleInput = z
   })
   .refine(
     (input) =>
+      input.manufacturerId !== undefined ||
+      input.brandId !== undefined ||
+      input.manufacturerPartNumber !== undefined ||
       input.name !== undefined ||
       input.ean !== undefined ||
       input.categoryIds !== undefined ||
@@ -146,6 +179,12 @@ const identity = {
 };
 export const articleDetail = z.strictObject({
   ...identity,
+  manufacturerId: uuid.nullable(),
+  brandId: uuid.nullable(),
+  manufacturerPartNumber: z.string().nullable(),
+  manufacturer: articleMakerReference.nullable(),
+  brand: articleMakerReference.nullable(),
+  brandManufacturerMismatch: z.boolean(),
   categoryIds: z.array(uuid),
   primaryCategoryId: uuid.nullable(),
   baseUnitCode: unitCode.nullable(),
@@ -178,6 +217,9 @@ const listRow = z.strictObject({
   ...identity,
   ...quantities,
   primaryCategoryName: z.string().nullable(),
+  manufacturerName: z.string().nullable(),
+  brandName: z.string().nullable(),
+  manufacturerPartNumber: z.string().nullable(),
 });
 const countedCategory = categoryView.extend({ count: z.int().nonnegative() });
 const counts = z.strictObject({
@@ -187,6 +229,7 @@ const counts = z.strictObject({
 export const articlePage = z.strictObject({
   items: z.array(listRow),
   total: z.int().nonnegative(),
+  mpnAmbiguous: z.boolean(),
   page: z.int().positive(),
   pageSize: z.int().positive(),
   locations: z.array(z.string()),

@@ -308,8 +308,9 @@ try {
   });
 
   // The snapshots above isolate AP01.1. Bring the scratch database forward
-  // before applying the current grants, which include AP01.2's primary marker.
+  // before applying the current grants, which cover subsequent Inventory models.
   await migrator.query(sql("202612020002_inventory_category_management"));
+  await migrator.query(sql("202612020003_inventory_manufacturers_brands"));
 
   const grants = spawnSync(
     process.execPath,

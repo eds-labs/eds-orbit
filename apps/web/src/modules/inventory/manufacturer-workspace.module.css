@@ -1,0 +1,235 @@
+.stack {
+  display: grid;
+  gap: 16px;
+  min-inline-size: 0;
+}
+
+.stack p {
+  margin: 0;
+}
+
+.navigation {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  min-inline-size: 0;
+}
+
+.navigation a,
+.navigation button {
+  display: block;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: inherit;
+  text-align: start;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.navigation a:hover,
+.navigation button:hover,
+.navigation [aria-current="page"] {
+  background: var(--muted);
+  border-color: var(--border);
+}
+
+.navigation button {
+  background: none;
+  cursor: pointer;
+  font: inherit;
+}
+
+.sectionSelect {
+  display: none;
+}
+
+.filters,
+.searchForm,
+.actions,
+.detailHeading,
+.identity,
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-inline-size: 0;
+}
+
+.filters,
+.searchForm {
+  align-items: end;
+}
+
+.searchForm {
+  flex: 1 1 250px;
+}
+
+.searchForm .field,
+.filters > .field {
+  flex: 1 1 140px;
+}
+
+.filters > .field {
+  flex-grow: 0;
+}
+
+.field {
+  display: grid;
+  gap: 5px;
+  min-inline-size: 0;
+}
+
+.field > input,
+.field > select,
+.field > textarea {
+  inline-size: 100%;
+}
+
+.editorFields,
+.subsection {
+  min-inline-size: 0;
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+
+.subsection {
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.subsection legend {
+  padding-inline: 5px;
+}
+
+.formGrid,
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  align-items: start;
+  gap: 12px;
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.facts dd {
+  margin: 4px 0 0;
+}
+
+.address {
+  font-style: normal;
+}
+
+.address,
+.facts dd,
+.relationList,
+.fullHeading,
+.description {
+  overflow-wrap: anywhere;
+}
+
+.description {
+  white-space: pre-wrap;
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.logo {
+  max-width: 36px;
+  aspect-ratio: 1;
+  flex: 0 0 auto;
+  object-fit: contain;
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.table {
+  min-inline-size: 0;
+}
+
+.pagination,
+.detailHeading {
+  justify-content: space-between;
+}
+
+.identity {
+  overflow-wrap: anywhere;
+}
+
+.relationList {
+  list-style: none;
+  display: grid;
+  gap: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.relationList > li {
+  border-block-end: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 9px 0;
+  min-inline-size: 0;
+}
+
+.fileLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fileLabel p,
+.muted {
+  color: var(--muted-foreground);
+}
+
+.fullHeading h1 {
+  margin: 0;
+}
+
+.fullPanel {
+  min-inline-size: 0;
+  padding: 16px;
+}
+
+.fullPanel h2 {
+  margin: 0 0 14px;
+}
+
+@media (max-width: 760px) {
+  .sectionNavigation {
+    display: none;
+  }
+  .sectionSelect {
+    display: grid;
+    gap: 5px;
+    min-inline-size: 0;
+  }
+  .navigation {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .navigation a,
+  .navigation button {
+    min-block-size: 44px;
+  }
+  .relationList > li {
+    align-items: start;
+  }
+  .relationList :global(.button),
+  .actions :global(.button),
+  .detailHeading :global(.button) {
+    min-block-size: 44px;
+  }
+}

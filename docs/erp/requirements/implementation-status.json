@@ -104,62 +104,77 @@
     {
       "requirementId": "ART-005",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-3-manufacturers-brands.md#evidence-by-requirement",
+        "packages/db/prisma/migrations/202612020003_inventory_manufacturers_brands/migration.sql — nullable scoped manufacturer foreign key on InventoryArticle.",
+        "apps/api/src/modules/inventory/article-manufacturer.ts and apps/api/src/modules/inventory/article-list.ts — versioned links, inactive-state validation and scoped manufacturer filtering.",
+        "apps/web/src/modules/inventory/article-maker-fields.tsx and apps/web/src/modules/inventory/inventory.tsx — manufacturer selection in the common draft with a personal column and filter.",
+        "scripts/test-inventory-manufacturer-migration.ts — passed locally for scoped article references and archive preservation.",
+        "apps/api/tests/inventory-manufacturers.integration.test.ts — passed locally for manufacturer filtering, optional assignment and archival with original links.",
+        "apps/web/tests/inventory-manufacturers.spec.ts — passed locally for inline creation, draft continuation and the archived manufacturer label.",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-005"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Role-qualified CRM parties have names, but Inventory has no manufacturer reference.",
-        "Gap or follow-up — Define a scoped maker role/entity. Allow optional shared party linkage without requiring CRM management to read an item.",
-        "Audit dependencies — HER-002, module:crm"
+        "A manufacturer can be assigned independently of the brand. An archived reference remains readable and new assignments require an active manufacturer."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:15:29Z"
     },
     {
       "requirementId": "ART-006",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-3-manufacturers-brands.md#evidence-by-requirement",
+        "packages/db/prisma/migrations/202612020003_inventory_manufacturers_brands/migration.sql — a single optional text MPN and manufacturer-scoped lookup index. Repeated text values are valid.",
+        "apps/api/src/modules/inventory/article-schemas.ts and apps/api/src/modules/inventory/article-list.ts — bounded text, ordinary substring search and exact case-insensitive MPN with optional scopes and ambiguity.",
+        "apps/web/src/modules/inventory/article-maker-fields.tsx and apps/web/src/modules/inventory/inventory.tsx — shared MPN editor, optional column and ambiguity notice on exact search.",
+        "scripts/test-inventory-manufacturer-migration.ts — passed locally for repeated punctuated printable MPNs.",
+        "apps/api/tests/inventory-manufacturers.integration.test.ts — passed locally for repeated and scoped exact MPN, ordinary search and existing scanner namespace.",
+        "apps/web/tests/inventory-manufacturers.spec.ts — passed locally for shared-draft MPN persistence and visible exact-match ambiguity.",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-006"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — SKU and EAN do not encode a manufacturer-specific part number.",
-        "Gap or follow-up — Add MPN scoped to the maker or brand after duplicate and normalization policy is agreed.",
-        "Audit dependencies — ART-005, HER-002"
+        "Surrounding whitespace is trimmed. Leading zeros, case and punctuation are retained. The value stays outside scanner identity and never triggers article merging."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:15:29Z"
     },
     {
       "requirementId": "ART-007",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-3-manufacturers-brands.md#evidence-by-requirement",
+        "packages/db/prisma/migrations/202612020003_inventory_manufacturers_brands/migration.sql — independent nullable brand foreign key and scoped index.",
+        "apps/api/src/modules/inventory/article-manufacturer.ts and apps/api/src/modules/inventory/article-list.ts — independent assignment, known-manufacturer warning and scoped brand filtering.",
+        "apps/web/src/modules/inventory/article-maker-fields.tsx and apps/web/src/modules/inventory/inventory.tsx — independent searchable brand picker, known-brand filter, optional column and inactive-reference display.",
+        "scripts/test-inventory-manufacturer-migration.ts — passed locally for independent scoped brand reference.",
+        "apps/api/tests/inventory-manufacturers.integration.test.ts — passed locally for optional brand independently of maker, advisory mismatch and existing links.",
+        "apps/web/tests/inventory-manufacturers.spec.ts — passed locally for brand creation and saving the article assignment from the shared draft.",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-007"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Inventory has no brand field or brand FK. Editorial Marketing branding is not an Inventory brand record.",
-        "Gap or follow-up — Create a stable brand identity with explicit maker relationship and assignment rules.",
-        "Audit dependencies — HER-017"
+        "Brand selection neither requires nor infers a manufacturer. Known conflicting relationships produce an advisory warning."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:15:29Z"
     },
     {
       "requirementId": "ART-008",
@@ -2980,22 +2995,28 @@
     {
       "requirementId": "MED-009",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-3-manufacturers-brands.md#evidence-by-requirement",
+        "packages/db/prisma/migrations/202612020003_inventory_manufacturers_brands/migration.sql — manufacturer warranty document kind, date constraints and scoped file relation.",
+        "apps/api/src/modules/inventory/manufacturer-files.ts — private warranty attachment, authorized retrieval and versioned metadata with optional validity.",
+        "apps/web/src/modules/inventory/manufacturer-files.tsx — warranty document upload and validity fields.",
+        "scripts/test-inventory-manufacturer-migration.ts — passed locally for scoped warranty attachment with dates validated.",
+        "apps/api/tests/inventory-manufacturer-files.integration.test.ts — passed locally for authenticated warranty attachment, bound dates and versioned metadata.",
+        "apps/web/tests/inventory-manufacturers.spec.ts — passed locally for add a warranty attachment with validity dates and verify its listing.",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#med-009"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — File storage exists without an Inventory warranty attachment or policy reference.",
-        "Gap or follow-up — Bind a released policy document to maker/item and choose how claims freeze the applicable version.",
+        "AP01.3 stores current manufacturer warranty document links with optional validity dates. A released, historically frozen article/warranty reference and claims workflow remain open.",
         "Audit dependencies — ARTX-002, HER-011"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:15:29Z"
     },
     {
       "requirementId": "MED-010",
@@ -3026,16 +3047,22 @@
         "tests": "missing"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-3-manufacturers-brands.md#evidence-by-requirement",
+        "packages/db/prisma/migrations/202612020003_inventory_manufacturers_brands/migration.sql — scoped manufacturer document and file identity, kinds, timestamps, version and optional dates.",
+        "apps/api/src/modules/inventory/manufacturer-files.ts — private upload, attachment retrieval, versioned metadata and detachment.",
+        "apps/web/src/modules/inventory/manufacturer-files.tsx — manufacturer document upload, list and authorized attachment management.",
+        "scripts/test-inventory-manufacturer-migration.ts — passed locally for scoped document storage and file lifecycle.",
+        "apps/api/tests/inventory-manufacturer-files.integration.test.ts — passed locally for private typed document storage, metadata writes, download and detachment.",
+        "apps/web/tests/inventory-manufacturers.spec.ts — passed locally for upload and show the manufacturer document in its listing.",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#med-011"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Platform has scoped/private file access and CMS has a different release surface. No qualifying private/public release policy binds InventoryArticle to those files.",
-        "Gap or follow-up — Design item attachment and explicit release separate from raw Platform file IDs. Test revocation and no disclosure of private drafts.",
+        "AP01.3 proves private Inventory manufacturer attachment access. Item-media binding and explicit public product release and withdrawal remain open.",
         "Audit dependencies — ARC-005, MED-001"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:15:29Z"
     },
     {
       "requirementId": "MED-012",
@@ -3066,16 +3093,22 @@
         "tests": "missing"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-3-manufacturers-brands.md#evidence-by-requirement",
+        "packages/db/prisma/migrations/202612020003_inventory_manufacturers_brands/migration.sql — scoped manufacturer document and file identity, kinds, timestamps, version and optional dates.",
+        "apps/api/src/modules/inventory/manufacturer-files.ts — private upload, attachment retrieval, versioned metadata and detachment.",
+        "apps/web/src/modules/inventory/manufacturer-files.tsx — manufacturer document upload, list and authorized attachment management.",
+        "scripts/test-inventory-manufacturer-migration.ts — passed locally for scoped document storage and file lifecycle.",
+        "apps/api/tests/inventory-manufacturer-files.integration.test.ts — passed locally for private typed document storage, metadata writes, download and detachment.",
+        "apps/web/tests/inventory-manufacturers.spec.ts — passed locally for upload and show the manufacturer document in its listing.",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#med-013"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — CRM ClientDocumentVersion records versions; File records one encrypted object, with no item attachment revision chain.",
-        "Gap or follow-up — Version the logical item document binding over immutable blobs while retaining access and prior references.",
+        "AP01.3 versions attachment metadata and retains detached bytes. An immutable, accessible binary revision chain and historical product-document release remain open.",
         "Audit dependencies — MED-005, ARC-012"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:15:29Z"
     },
     {
       "requirementId": "LOG-001",
@@ -3400,22 +3433,40 @@
     {
       "requirementId": "CMP-001",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-3-manufacturers-brands.md#evidence-by-requirement",
+        "packages/db/prisma/migrations/202612020003_inventory_manufacturers_brands/migration.sql — nullable scoped manufacturer foreign key on InventoryArticle.",
+        "apps/api/src/modules/inventory/article-manufacturer.ts and apps/api/src/modules/inventory/article-list.ts — versioned links, inactive-state validation and scoped manufacturer filtering.",
+        "apps/web/src/modules/inventory/article-maker-fields.tsx and apps/web/src/modules/inventory/inventory.tsx — manufacturer selection in the common draft with a personal column and filter.",
+        "packages/db/prisma/migrations/202612020003_inventory_manufacturers_brands/migration.sql — structured BusinessPartnerAddress entries attached to the scoped shared partner.",
+        "apps/api/src/modules/inventory/manufacturers.ts and apps/api/src/modules/inventory/manufacturer-schemas.ts — typed address CRUD, limits and optimistic manufacturer version.",
+        "apps/web/src/modules/inventory/manufacturer-fields.tsx — structured business, registered, postal and shipping addresses.",
+        "packages/db/prisma/migrations/202612020003_inventory_manufacturers_brands/migration.sql — typed BusinessPartnerContact and one preferred contact per shared partner.",
+        "apps/api/src/modules/inventory/manufacturers.ts and apps/api/src/modules/inventory/manufacturer-schemas.ts — scoped contact edits, validated email and purpose, and preferred-contact projection.",
+        "apps/web/src/modules/inventory/manufacturer-fields.tsx — individual and general contact editing, with preferred contact selection.",
+        "scripts/test-inventory-manufacturer-migration.ts — passed locally for scoped article references and archive preservation.",
+        "apps/api/tests/inventory-manufacturers.integration.test.ts — passed locally for manufacturer filtering, optional assignment and archival with original links.",
+        "apps/web/tests/inventory-manufacturers.spec.ts — passed locally for inline creation, draft continuation and the archived manufacturer label.",
+        "scripts/test-inventory-manufacturer-migration.ts — passed locally for shared partner address scope and referential constraints.",
+        "apps/api/tests/inventory-manufacturers.integration.test.ts — passed locally for typed address creation, update, reload and unknown ID rejection.",
+        "apps/web/tests/inventory-manufacturers.spec.ts — passed locally for structured address entry and saved API readback.",
+        "scripts/test-inventory-manufacturer-migration.ts — passed locally for one preferred contact per scoped partner.",
+        "apps/api/tests/inventory-manufacturers.integration.test.ts — passed locally for structured general and support contacts, private CRM separation and preferred-contact transfer.",
+        "apps/web/tests/inventory-manufacturers.spec.ts — passed locally for typed contact fields and preferred-contact persistence.",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#cmp-001"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — InventoryArticle has no manufacturer partner/contact relationship. CRM ClientRecords contacts are company-scoped.",
-        "Gap or follow-up — Model a product-manufacturer role separately from brand and supplier and select required contact fields.",
+        "AP01.3 adds the canonical product-to-manufacturer link and reusable contact sources. The product compliance workflow still needs applicability, mandatory contact completeness, evidence and publication checks.",
         "Audit dependencies — HER-001, ARC-004"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:15:29Z"
     },
     {
       "requirementId": "CMP-002",
@@ -3486,16 +3537,22 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-3-manufacturers-brands.md#evidence-by-requirement",
+        "packages/db/prisma/migrations/202612020003_inventory_manufacturers_brands/migration.sql — a single optional text MPN and manufacturer-scoped lookup index. Repeated text values are valid.",
+        "apps/api/src/modules/inventory/article-schemas.ts and apps/api/src/modules/inventory/article-list.ts — bounded text, ordinary substring search and exact case-insensitive MPN with optional scopes and ambiguity.",
+        "apps/web/src/modules/inventory/article-maker-fields.tsx and apps/web/src/modules/inventory/inventory.tsx — shared MPN editor, optional column and ambiguity notice on exact search.",
+        "scripts/test-inventory-manufacturer-migration.ts — passed locally for repeated punctuated printable MPNs.",
+        "apps/api/tests/inventory-manufacturers.integration.test.ts — passed locally for repeated and scoped exact MPN, ordinary search and existing scanner namespace.",
+        "apps/web/tests/inventory-manufacturers.spec.ts — passed locally for shared-draft MPN persistence and visible exact-match ambiguity.",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#cmp-005"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Article UUID, SKU and optional text EAN identify the native record. AP00 passed leading-zero and versioned write coverage. SKU is nonunique at master scope.",
-        "Gap or follow-up — Approve the business product/variant and alternate identifier rules, including how compliance records identify the actual marketed product.",
+        "AP01.3 adds an optional textual manufacturer part number and scoped exact search. Product compliance still needs a complete identification rule for the marketed product, including variants and published evidence.",
         "Audit dependencies — ART-001, ART-003, CMP-001"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:15:29Z"
     },
     {
       "requirementId": "CMP-006",
@@ -7352,262 +7409,322 @@
     {
       "requirementId": "HER-001",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-3-manufacturers-brands.md#evidence-by-requirement",
+        "packages/db/prisma/schema.prisma — InventoryManufacturer.displayName and one stable role profile for a shared partner.",
+        "apps/api/src/modules/inventory/manufacturers.ts and apps/api/src/modules/crm/contract.ts — versioned display name, shared-name fallback, explicit name-conflict decisions and bounded lookup.",
+        "apps/web/src/modules/inventory/manufacturer-fields.tsx and apps/web/src/modules/inventory/manufacturer-workspace.tsx — manufacturer name, display-name edit and existing or explicit new partner selection.",
+        "apps/api/tests/inventory-manufacturers.integration.test.ts — passed locally for shared-name fallback, display-name change and explicit duplicate-name decision.",
+        "apps/web/tests/inventory-manufacturers.spec.ts — passed locally for create a manufacturer and save its independent display name.",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#her-001"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — CRM names are for parties; Inventory has no manufacturer master to own its display name.",
-        "Gap or follow-up — Choose maker identity and name uniqueness policy within the tenancy scope.",
-        "Audit dependencies — HER-002"
+        "Manufacturer display names are independent of the shared company name. Similar partner names require an explicit reuse or distinct-identity decision."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:15:29Z"
     },
     {
       "requirementId": "HER-002",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-3-manufacturers-brands.md#evidence-by-requirement",
+        "packages/db/prisma/migrations/202612020003_inventory_manufacturers_brands/migration.sql — manufacturer UUID and unique project/partner key with scoped references.",
+        "apps/api/src/modules/inventory/manufacturers.ts and apps/api/src/modules/inventory/manufacturer-routes.ts — explicit manufacturer creation, scoped UUID access and optimistic updates.",
+        "apps/web/src/modules/inventory/manufacturer-workspace.tsx — stable UUID-based manufacturer detail navigation.",
+        "scripts/test-inventory-manufacturer-migration.ts — passed locally for stable project-scoped UUID with a unique manufacturer per partner.",
+        "apps/api/tests/inventory-manufacturers.integration.test.ts — passed locally for UUID retained between create, patch and read with CRM disabled.",
+        "apps/web/tests/inventory-manufacturers.spec.ts — passed locally for open the manufacturer UUID detail from the directory.",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#her-002"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Counterparty and company IDs exist with CRM semantics; no maker-specific stable identifier is registered.",
-        "Gap or follow-up — Use dedicated scoped identity or an explicit role binding to a shared party. Preserve a clear migration identity.",
-        "Audit dependencies — ART-005"
+        "The manufacturer profile has its own UUID. The shared company remains the partner identity and keeps existing CRM roles."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:15:29Z"
     },
     {
       "requirementId": "HER-003",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-3-manufacturers-brands.md#evidence-by-requirement",
+        "packages/db/prisma/migrations/202612020003_inventory_manufacturers_brands/migration.sql — structured BusinessPartnerAddress entries attached to the scoped shared partner.",
+        "apps/api/src/modules/inventory/manufacturers.ts and apps/api/src/modules/inventory/manufacturer-schemas.ts — typed address CRUD, limits and optimistic manufacturer version.",
+        "apps/web/src/modules/inventory/manufacturer-fields.tsx — structured business, registered, postal and shipping addresses.",
+        "scripts/test-inventory-manufacturer-migration.ts — passed locally for shared partner address scope and referential constraints.",
+        "apps/api/tests/inventory-manufacturers.integration.test.ts — passed locally for typed address creation, update, reload and unknown ID rejection.",
+        "apps/web/tests/inventory-manufacturers.spec.ts — passed locally for structured address entry and saved API readback.",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#her-003"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — CRM company stores a name and a counterparty link, not a manufacturer address relation. Document addresses are historical snapshots.",
-        "Gap or follow-up — Agree reusable address data with typed roles and project boundary before attach/update.",
-        "Audit dependencies — ARC-004, ARC-002"
+        "Manufacturer addresses can supply later shared master data use. Existing transactional address snapshots are unchanged."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:15:29Z"
     },
     {
       "requirementId": "HER-004",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-3-manufacturers-brands.md#evidence-by-requirement",
+        "packages/db/prisma/migrations/202612020003_inventory_manufacturers_brands/migration.sql — typed BusinessPartnerContact and one preferred contact per shared partner.",
+        "apps/api/src/modules/inventory/manufacturers.ts and apps/api/src/modules/inventory/manufacturer-schemas.ts — scoped contact edits, validated email and purpose, and preferred-contact projection.",
+        "apps/web/src/modules/inventory/manufacturer-fields.tsx — individual and general contact editing, with preferred contact selection.",
+        "scripts/test-inventory-manufacturer-migration.ts — passed locally for one preferred contact per scoped partner.",
+        "apps/api/tests/inventory-manufacturers.integration.test.ts — passed locally for structured general and support contacts, private CRM separation and preferred-contact transfer.",
+        "apps/web/tests/inventory-manufacturers.spec.ts — passed locally for typed contact fields and preferred-contact persistence.",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#her-004"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — CrmContact contains name and email under a CRM company. No manufacturer links or phone/contact roles are available in Inventory.",
-        "Gap or follow-up — Extend contact semantics by an optional shared reference and scope its use.",
-        "Audit dependencies — HER-002, module:crm"
+        "These contacts are explicitly managed through the manufacturer profile. Private CRM contacts and Financial metadata remain separately authorized."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:15:29Z"
     },
     {
       "requirementId": "HER-005",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-3-manufacturers-brands.md#evidence-by-requirement",
+        "packages/db/prisma/schema.prisma — nullable InventoryManufacturer.website.",
+        "apps/api/src/modules/inventory/manufacturer-schemas.ts and apps/api/src/modules/inventory/manufacturers.ts — validated HTTP/HTTPS website and versioned updates.",
+        "apps/web/src/modules/inventory/manufacturer-fields.tsx — optional manufacturer website editor.",
+        "apps/api/tests/inventory-manufacturers.integration.test.ts — passed locally for website persistence and FTP URL rejection.",
+        "apps/web/tests/inventory-manufacturers.spec.ts — passed locally for website field edit and saved API readback.",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#her-005"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — No manufacturer record or URL field in the linked Inventory DTOs.",
-        "Gap or follow-up — Add a scoped contact URL with protocol validation distinct from product channels.",
-        "Audit dependencies — HER-002"
+        "The contract rejects embedded credentials and non-HTTP schemes."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:15:29Z"
     },
     {
       "requirementId": "HER-006",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-3-manufacturers-brands.md#evidence-by-requirement",
+        "packages/db/prisma/migrations/202612020003_inventory_manufacturers_brands/migration.sql — scoped manufacturer logo reference cleared on file delete.",
+        "apps/api/src/modules/inventory/manufacturer-files.ts — private typed Platform uploads, inline raster delivery and optimistic detachment.",
+        "apps/web/src/modules/inventory/manufacturer-files.tsx and apps/web/src/modules/inventory/manufacturer-workspace.tsx — private manufacturer logo editing and preview.",
+        "scripts/test-inventory-manufacturer-migration.ts — passed locally for scoped logo reference and file-deletion lifecycle.",
+        "apps/api/tests/inventory-manufacturer-files.integration.test.ts — passed locally for encrypted-logo upload, optimistic modification and authorized preview.",
+        "apps/web/tests/inventory-manufacturers.spec.ts — passed locally for private logo upload with an authenticated successful read.",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#her-006"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — CMS assets and Platform files exist independently; no maker logo attachment is present.",
-        "Gap or follow-up — Attach a file via a scoped manufacturer relation with visibility and release rules.",
-        "Audit dependencies — HER-002, MED-011"
+        "The Inventory logo is private. Replacing or detaching it removes its authorized access path and retains earlier blobs."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:15:29Z"
     },
     {
       "requirementId": "HER-007",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-3-manufacturers-brands.md#evidence-by-requirement",
+        "packages/db/prisma/migrations/202612020003_inventory_manufacturers_brands/migration.sql — scoped manufacturer/brand junction with one row per association.",
+        "apps/api/src/modules/inventory/manufacturers.ts and apps/api/src/modules/inventory/manufacturer-routes.ts — bidirectional paged relations and linked-record version updates.",
+        "apps/web/src/modules/inventory/manufacturer-relations.tsx — add and remove manufacturer/brand links and navigate to the linked record.",
+        "scripts/test-inventory-manufacturer-migration.ts — passed locally for scoped relation uniqueness and foreign-brand rejection.",
+        "apps/api/tests/inventory-manufacturers.integration.test.ts — passed locally for bidirectional linked records and stale edit protection.",
+        "apps/web/tests/inventory-manufacturers.spec.ts — passed locally for link a brand from the manufacturer editor and read the association from the brand.",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#her-007"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — No maker-to-brand association or separate brand identity exists.",
-        "Gap or follow-up — Agree own-brand and licensed-brand cardinality before implementing relation.",
-        "Audit dependencies — HER-017"
+        "Manufacturer/brand relationships are many-to-many and independent of brand ownership."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:15:29Z"
     },
     {
       "requirementId": "HER-008",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-3-manufacturers-brands.md#evidence-by-requirement",
+        "packages/db/prisma/schema.prisma — nullable InventoryManufacturer.description.",
+        "apps/api/src/modules/inventory/manufacturer-schemas.ts and apps/api/src/modules/inventory/manufacturers.ts — bounded description in scoped versioned profile reads and writes.",
+        "apps/web/src/modules/inventory/manufacturer-fields.tsx — optional manufacturer description editor.",
+        "apps/api/tests/inventory-manufacturers.integration.test.ts — passed locally for description persistence and version check.",
+        "apps/web/tests/inventory-manufacturers.spec.ts — passed locally for description field edit and saved API readback.",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#her-008"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Maker description has no distinct entity or editor surface.",
-        "Gap or follow-up — Add manufacturer copy and define internal/public use as part of master data.",
-        "Audit dependencies — HER-002"
+        "Description is part of the confidential Inventory master record."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:15:29Z"
     },
     {
       "requirementId": "HER-009",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-3-manufacturers-brands.md#evidence-by-requirement",
+        "packages/db/prisma/migrations/202612020003_inventory_manufacturers_brands/migration.sql — optional responsibleUserId with user-deletion handling.",
+        "apps/api/src/modules/inventory/manufacturers.ts and apps/api/src/modules/inventory/manufacturer-routes.ts — eligible scoped member selection and validation of writes.",
+        "apps/web/src/modules/inventory/manufacturer-fields.tsx — responsible member selection on the manufacturer profile.",
+        "apps/api/tests/inventory-manufacturers.integration.test.ts — passed locally for eligible member projection, authorized assignment and viewer denial.",
+        "apps/web/tests/inventory-manufacturers.spec.ts — passed locally for internal-owner selection and saved API readback.",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#her-009"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Signed-in project members are available, but no member owns a manufacturer record in Inventory.",
-        "Gap or follow-up — Link an eligible in-scope member with reassignment rules distinct from contacts.",
-        "Audit dependencies — HER-002"
+        "This is the internal Inventory responsible member. Product-level EU responsibility stays under CMP-002."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:15:29Z"
     },
     {
       "requirementId": "HER-010",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-3-manufacturers-brands.md#evidence-by-requirement",
+        "packages/db/prisma/migrations/202612020003_inventory_manufacturers_brands/migration.sql — support contact kind on the shared partner contact relation.",
+        "apps/api/src/modules/inventory/manufacturer-schemas.ts and apps/api/src/modules/inventory/manufacturers.ts — scoped support contacts alongside general and individual contacts.",
+        "apps/web/src/modules/inventory/manufacturer-fields.tsx — support contact purpose and structured fields.",
+        "scripts/test-inventory-manufacturer-migration.ts — passed locally for scoped support contact persistence.",
+        "apps/api/tests/inventory-manufacturers.integration.test.ts — passed locally for support contact details and preferred-contact changes.",
+        "apps/web/tests/inventory-manufacturers.spec.ts — passed locally for typed support editor and saved API readback.",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#her-010"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Neither manufacturer support role nor link to a named contact exists. Support inbox membership has a separate purpose.",
-        "Gap or follow-up — Bind a typed support contact to its maker and respect the owning record's access.",
-        "Audit dependencies — HER-004, module:support"
+        "A manufacturer support contact is distinct from internal ownership and from later support ticket or warranty claim workflows."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:15:29Z"
     },
     {
       "requirementId": "HER-011",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-3-manufacturers-brands.md#evidence-by-requirement",
+        "packages/db/prisma/migrations/202612020003_inventory_manufacturers_brands/migration.sql — manufacturer warranty document kind, date constraints and scoped file relation.",
+        "apps/api/src/modules/inventory/manufacturer-files.ts — private warranty attachment, authorized retrieval and versioned metadata with optional validity.",
+        "apps/web/src/modules/inventory/manufacturer-files.tsx — warranty document upload and validity fields.",
+        "scripts/test-inventory-manufacturer-migration.ts — passed locally for scoped warranty attachment with dates validated.",
+        "apps/api/tests/inventory-manufacturer-files.integration.test.ts — passed locally for authenticated warranty attachment, bound dates and versioned metadata.",
+        "apps/web/tests/inventory-manufacturers.spec.ts — passed locally for add a warranty attachment with validity dates and verify its listing.",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#her-011"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — CRM documents and Logistics returns exist. There is no maker-to-warranty policy or effective-date rule.",
-        "Gap or follow-up — Separate policy metadata from claims, attach current policy and preserve applicable historical terms.",
-        "Audit dependencies — ARTX-002, MED-009"
+        "This is manufacturer policy metadata and a private document. MED-009 and later service work own article-bound historical terms, claim binding and warranty execution."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:15:29Z"
     },
     {
       "requirementId": "HER-012",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-3-manufacturers-brands.md#evidence-by-requirement",
+        "packages/db/prisma/migrations/202612020003_inventory_manufacturers_brands/migration.sql — scoped manufacturer document and file identity, kinds, timestamps, version and optional dates.",
+        "apps/api/src/modules/inventory/manufacturer-files.ts — private upload, attachment retrieval, versioned metadata and detachment.",
+        "apps/web/src/modules/inventory/manufacturer-files.tsx — manufacturer document upload, list and authorized attachment management.",
+        "scripts/test-inventory-manufacturer-migration.ts — passed locally for scoped document storage and file lifecycle.",
+        "apps/api/tests/inventory-manufacturer-files.integration.test.ts — passed locally for private typed document storage, metadata writes, download and detachment.",
+        "apps/web/tests/inventory-manufacturers.spec.ts — passed locally for upload and show the manufacturer document in its listing.",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#her-012"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Versioned CRM client documents have no maker attachment scope.",
-        "Gap or follow-up — Reuse Platform files with an explicit document kind and manufacturer relation.",
-        "Audit dependencies — HER-002, MED-013"
+        "A metadata version prevents lost updates. MED-013 remains open for immutable binary revisions and historical release."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:15:29Z"
     },
     {
       "requirementId": "HER-013",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-3-manufacturers-brands.md#evidence-by-requirement",
+        "packages/db/prisma/migrations/202612020003_inventory_manufacturers_brands/migration.sql — indexed inverse lookup from a manufacturer through the scoped article foreign key.",
+        "apps/api/src/modules/inventory/manufacturers.ts and apps/api/src/modules/inventory/article-list.ts — real derived counts and paged, filtered article reads.",
+        "apps/web/src/modules/inventory/manufacturer-relations.tsx and apps/web/src/modules/inventory/inventory.tsx — searchable linked articles and a deep link to the filtered, configurable article table.",
+        "apps/api/tests/inventory-manufacturers.integration.test.ts — passed locally for derived directory count and scoped related-article query.",
+        "apps/web/tests/inventory-manufacturers.spec.ts — passed locally for linked item displays and carries the correct detail URL.",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#her-013"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Inventory list has no maker filter, and the article master carries no maker relation.",
-        "Gap or follow-up — Add indexed, scoped inverse lookup from maker to same-project article IDs.",
-        "Audit dependencies — ART-005"
+        "Linked articles and counts derive from actual article references. The feature adds no second relation list."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:15:29Z"
     },
     {
       "requirementId": "HER-014",
@@ -7618,16 +7735,15 @@
         "tests": "missing"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-3-manufacturers-brands.md#evidence-by-requirement",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#her-014"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Party supplier role can exist. It does not record approved supplier-to-manufacturer associations.",
-        "Gap or follow-up — Agree sourcing ownership and link maker to permitted sourcing party where needed.",
-        "Audit dependencies — BEZ-001, HER-002"
+        "AP02 sourcing boundary recorded in docs/erp/requirements/ap01-3-manufacturers-brands.md — a shared company can hold supplier and manufacturer roles. Distributor, reseller and article-sourcing relationships remain AP02 scope (BEZ-001 and LIE-033)."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:15:29Z"
     },
     {
       "requirementId": "HER-015",
@@ -7638,56 +7754,64 @@
         "tests": "missing"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-3-manufacturers-brands.md#evidence-by-requirement",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#her-015"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Stock record and Logistics return include no manufacturer spare-part availability or source cross-reference.",
-        "Gap or follow-up — Combine typed spare-part relationships with an optional maker source reference.",
-        "Audit dependencies — REL-007, HER-002"
+        "Future spare-part scope recorded in docs/erp/requirements/ap01-3-manufacturers-brands.md — article-to-manufacturer identity is groundwork for typed spare-part links. Spare-part information and service workflow remain open under REL-007."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:15:29Z"
     },
     {
       "requirementId": "HER-016",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-3-manufacturers-brands.md#evidence-by-requirement",
+        "packages/db/prisma/migrations/202612020003_inventory_manufacturers_brands/migration.sql — scoped article-to-manufacturer references form the article-count source.",
+        "apps/api/src/modules/inventory/manufacturers.ts — derived article and brand counts in the manufacturer directory.",
+        "apps/web/src/modules/inventory/manufacturer-workspace.tsx and apps/web/src/modules/inventory/manufacturer-relations.tsx — total articles in manufacturer and linked article views.",
+        "apps/api/tests/inventory-manufacturers.integration.test.ts — passed locally for actual manufacturer article count with related records.",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#her-016"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — BI has Finance reports but no item-maker source dimension or manufacturer aggregation endpoint.",
-        "Gap or follow-up — Derive statistics using scoped maker-to-item relationships and approved sales/stock facts.",
-        "Audit dependencies — HER-013, module:business-intelligence"
+        "The directory shows derived article and brand totals. Sales, volume, valuation, margin and returns need later authorized ERP and BI projections."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:15:29Z"
     },
     {
       "requirementId": "HER-017",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-3-manufacturers-brands.md#evidence-by-requirement",
+        "packages/db/prisma/migrations/202612020003_inventory_manufacturers_brands/migration.sql — independent scoped brand UUID, project-local normalized name and optional owner, file and manufacturer references.",
+        "apps/api/src/modules/inventory/manufacturers.ts, apps/api/src/modules/inventory/manufacturer-routes.ts and apps/api/src/modules/inventory/manufacturer-files.ts — independent versioned brand, private logo and bounded owner identity.",
+        "apps/web/src/modules/inventory/manufacturer-workspace.tsx, apps/web/src/modules/inventory/manufacturer-fields.tsx, apps/web/src/modules/inventory/manufacturer-relations.tsx and apps/web/src/modules/inventory/manufacturer-files.tsx — brand list, editor, manufacturer and article navigation and logo.",
+        "scripts/test-inventory-manufacturer-migration.ts — passed locally for independent owner, project-local case-folded brand name uniqueness and foreign links.",
+        "apps/api/tests/inventory-manufacturers.integration.test.ts — passed locally for independent brand and owner plus versioned linked manufacturers.",
+        "apps/api/tests/inventory-manufacturer-files.integration.test.ts — passed locally for private brand logo lifecycle.",
+        "apps/web/tests/inventory-manufacturers.spec.ts — passed locally for brand creation, independent owner edit and linked manufacturer retrieval.",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#her-017"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — The codebase has marketing branding but no ERP brand master linked to maker and articles.",
-        "Gap or follow-up — Create identity and retain manufacturer relationship separately from a vendor's name.",
-        "Audit dependencies — ART-007, HER-002"
+        "A brand can be owned by a different company from its manufacturers. Archived entries retain existing article associations."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:15:29Z"
     },
     {
       "requirementId": "VSD-001",

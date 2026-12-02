@@ -29,6 +29,11 @@ import {
   replaceArticleUnits,
 } from "./units.ts";
 
+import {
+  readArticleMakerLinks,
+  validateNewArticleMakerLinks,
+} from "./article-manufacturer.ts";
+
 const scopeFilter = ({ workspaceId, projectId }: Scope) => ({
   workspaceId,
   projectId,
@@ -41,6 +46,9 @@ const identity = {
   ean: true,
   version: true,
   baseUnitCode: true,
+  manufacturerId: true,
+  brandId: true,
+  manufacturerPartNumber: true,
 } as const;
 async function articleFor(tx: DbTx, scope: Scope, id: string) {
   const article = await tx.inventoryArticle.findFirst({
@@ -66,6 +74,7 @@ export async function articleDetails(tx: DbTx, scope: Scope, id: string) {
   });
   return {
     ...article,
+    ...(await readArticleMakerLinks(tx, scope, article)),
     baseUnitCode: effectiveBaseUnit(article),
     identifiers: await listIdentifiers(tx, scope, id),
     units: await articleUnits(tx, scope, id),
@@ -109,6 +118,7 @@ export async function createArticle(
   const { location, baseUnitCode, unit: legacyUnit, ...fields } = input;
   await requireFreeSku(tx, scope, fields.sku);
   await validatePrimaryGtin(tx, scope, fields.ean);
+  await validateNewArticleMakerLinks(tx, scope, fields);
   if (baseUnitCode !== undefined) {
     if (legacyUnit !== undefined && legacyUnit !== baseUnitCode)
       throw new DomainError("INVENTORY_UNIT_INVALID", 400);
@@ -155,6 +165,7 @@ export async function patchArticle(
     throw new DomainError("ARTICLE_VERSION_CONFLICT", 409);
   if (changes.ean !== undefined && changes.ean !== article.ean)
     await validatePrimaryGtin(tx, scope, changes.ean, id);
+  await validateNewArticleMakerLinks(tx, scope, changes, article);
   const scoped = scopeFilter(scope);
   const assignmentChanges = await planCategoryAssignments(tx, scope, id, {
     categoryIds,

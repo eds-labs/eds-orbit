@@ -18,6 +18,9 @@ export type ListContext = {
   category: string;
   descendants: boolean;
   location: string;
+  manufacturerId?: string;
+  brandId?: string;
+  mpn?: string;
   page: number;
   selectedId: string | null;
 };

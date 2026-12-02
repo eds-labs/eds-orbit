@@ -3,9 +3,13 @@ import { requireModule } from "./gate.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { authorize } from "../../platform/tenancy/permissions.ts";
 import { READ, WRITE } from "./permissions.ts";
-import type { DbTx } from "../../../../../packages/db/src/index.ts";
+import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { DomainError } from "../../shared.ts";
+import {
+  createCounterparty,
+  normalizeCounterpartyName,
+} from "./counterparties.ts";
 export * from "./client-records.ts";
 export * from "./counterparties.ts";
 export { releasedDocumentReference } from "./document-revision.ts";
@@ -190,4 +194,74 @@ export async function partnerReferenceCount(
   filter: PartnerReferenceFilter,
 ) {
   return tx.financeCounterparty.count({ where: partnerFilter(s, filter) });
+}
+
+const partnerDirectoryFields = { id: true, name: true } as const;
+
+/** Only shared legal identity. A business module authorizes its own feature before using this capability. */
+export async function searchPartnerIdentities(
+  tx: DbTx,
+  s: Scope,
+  query: string,
+) {
+  const normalized = normalizeCounterpartyName(query);
+  return tx.financeCounterparty.findMany({
+    where: {
+      workspaceId: s.workspaceId,
+      projectId: s.projectId,
+      ...(query
+        ? {
+            OR: [
+              { name: { contains: query, mode: "insensitive" } },
+              ...(normalized
+                ? [{ normalizedName: { contains: normalized } }]
+                : []),
+            ],
+          }
+        : {}),
+    },
+    select: partnerDirectoryFields,
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+    take: 100,
+  });
+}
+
+export async function requirePartnerIdentity(tx: DbTx, s: Scope, id: string) {
+  const identity = await tx.financeCounterparty.findFirst({
+    where: { workspaceId: s.workspaceId, projectId: s.projectId, id },
+    select: partnerDirectoryFields,
+  });
+  if (!identity) throw new DomainError("PARTNER_NOT_FOUND", 404);
+  return identity;
+}
+
+/** Project transactions serialize checks and creation with existing CRM/Finance writers. */
+export async function createPartnerIdentity(
+  tx: DbTx,
+  s: Scope,
+  name: string,
+  confirmDistinct: boolean,
+) {
+  const normalized = normalizeCounterpartyName(name);
+  if (!normalized) throw new DomainError("PARTNER_NAME_INVALID", 422);
+  if (
+    !confirmDistinct &&
+    (await tx.financeCounterparty.findFirst({
+      where: {
+        workspaceId: s.workspaceId,
+        projectId: s.projectId,
+        normalizedName: normalized,
+      },
+      select: { id: true },
+    }))
+  )
+    throw new DomainError("PARTNER_NAME_CONFLICT", 409);
+  const identity = await createCounterparty(tx, s, { name });
+  return { id: identity.id, name: identity.name };
+}
+
+/** A bounded identity-only projection to join in paged module directories. */
+export function partnerIdentityProjection(s: Scope) {
+  return Prisma.sql`SELECT id, name FROM "FinanceCounterparty"
+    WHERE "workspaceId" = ${s.workspaceId}::uuid AND "projectId" = ${s.projectId}::uuid`;
 }

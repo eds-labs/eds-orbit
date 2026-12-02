@@ -25,6 +25,16 @@ export function trimInventoryCode(value: string) {
   return value.replace(/^[\x09-\x0d\x20]+|[\x09-\x0d\x20]+$/g, "");
 }
 
+/** Manufacturer part numbers are business text outside the scanner namespace. */
+export function isInventoryManufacturerPartNumber(value: string) {
+  const part = value.trim();
+  return (
+    part.length >= 1 &&
+    part.length <= 160 &&
+    !/[\u0000-\u001f\u007f-\u009f]/.test(part)
+  );
+}
+
 export function normalizeInventorySku(value: string) {
   return trimInventoryCode(value).replace(/[A-Z]/g, (letter) =>
     letter.toLowerCase(),

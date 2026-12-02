@@ -3500,20 +3500,133 @@ acceptedBy String?
 
 /// Stable article identity. The project-scoped write guard preserves historical SKU conflicts for review.
 model InventoryArticle {
-  id           String  @id @db.Uuid
-  workspaceId  String  @db.Uuid
-  projectId    String  @db.Uuid
-  sku          String
-  name         String
-  unit         String
-  ean          String?
-  baseUnitCode String?
-  version      Int     @default(1)
+  id                     String  @id @db.Uuid
+  workspaceId            String  @db.Uuid
+  projectId              String  @db.Uuid
+  sku                    String
+  name                   String
+  unit                   String
+  ean                    String?
+  baseUnitCode           String?
+  manufacturerId         String? @db.Uuid
+  brandId                String? @db.Uuid
+  /// A non-unique manufacturer identifier, separate from the SKU/GTIN scanner namespace.
+  manufacturerPartNumber String?
+  version                Int     @default(1)
 
   @@unique([workspaceId, projectId, id])
   @@unique([workspaceId, projectId, id, sku, unit])
   @@index([projectId, sku])
   @@index([projectId, baseUnitCode])
+  @@index([projectId, manufacturerId, manufacturerPartNumber], map: "InventoryArticle_project_manufacturer_mpn_idx")
+  @@index([projectId, brandId])
+}
+
+/// Shared business addresses. CRM-only customer data remains in its originating model.
+model BusinessPartnerAddress {
+  id          String  @id @db.Uuid
+  workspaceId String  @db.Uuid
+  projectId   String  @db.Uuid
+  partnerId   String  @db.Uuid
+  kind        String  @default("business")
+  street      String
+  houseNumber String?
+  extra       String?
+  postalCode  String
+  city        String
+  region      String?
+  countryCode String
+
+  @@index([projectId, partnerId])
+}
+
+/// Shared company-level or designated external contact, bounded by the calling role.
+model BusinessPartnerContact {
+  id          String  @id @db.Uuid
+  workspaceId String  @db.Uuid
+  projectId   String  @db.Uuid
+  partnerId   String  @db.Uuid
+  kind        String  @default("contact")
+  name        String?
+  department  String?
+  jobTitle    String?
+  email       String?
+  phone       String?
+  // SQL enforces at most one preference within the shared partner.
+  preferred   Boolean @default(false)
+
+  @@index([projectId, partnerId])
+}
+
+/// Inventory profile. The canonical legal party is the existing FinanceCounterparty.
+model InventoryManufacturer {
+  id                String   @id @db.Uuid
+  workspaceId       String   @db.Uuid
+  projectId         String   @db.Uuid
+  partnerId         String   @db.Uuid
+  displayName       String?
+  website           String?
+  description       String?
+  active            Boolean  @default(true)
+  responsibleUserId String?
+  logoFileId        String?  @db.Uuid
+  version           Int      @default(1)
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, id])
+  @@unique([projectId, partnerId])
+  @@index([projectId, logoFileId])
+  @@index([responsibleUserId])
+}
+
+/// Independent trademark record. Its owner is optional and is never inferred from production links.
+model InventoryBrand {
+  id             String   @id @db.Uuid
+  workspaceId    String   @db.Uuid
+  projectId      String   @db.Uuid
+  name           String
+  ownerPartnerId String?  @db.Uuid
+  logoFileId     String?  @db.Uuid
+  website        String?
+  description    String?
+  active         Boolean  @default(true)
+  version        Int      @default(1)
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, id])
+  @@index([projectId, ownerPartnerId])
+  @@index([projectId, logoFileId])
+}
+
+model InventoryManufacturerBrand {
+  workspaceId    String @db.Uuid
+  projectId      String @db.Uuid
+  manufacturerId String @db.Uuid
+  brandId        String @db.Uuid
+
+  @@id([projectId, manufacturerId, brandId])
+  @@index([projectId, brandId])
+}
+
+/// Internal document metadata. The encrypted content is owned by Platform Files.
+model InventoryManufacturerDocument {
+  id             String    @id @db.Uuid
+  workspaceId    String    @db.Uuid
+  projectId      String    @db.Uuid
+  manufacturerId String    @db.Uuid
+  fileId         String    @db.Uuid
+  kind           String
+  label          String
+  validFrom      DateTime? @db.Date
+  validUntil     DateTime? @db.Date
+  version        Int       @default(1)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@unique([projectId, manufacturerId, fileId])
+  @@index([projectId, fileId])
 }
 
 /// A materialized preset or project-defined unit. Its factor is relative to the dimension's reference unit.

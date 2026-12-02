@@ -4,6 +4,7 @@ import {
   isValidGtin,
   isGtinForKind,
   isInventoryCode,
+  isInventoryManufacturerPartNumber,
   trimInventoryCode,
 } from "../../../../../packages/module-contracts/src/inventory-identities.ts";
 import {
@@ -23,6 +24,7 @@ import {
   patchArticle,
   type ArticleDetail,
   type ArticlePatch,
+  type ArticleMakerReference,
 } from "./api";
 
 export function isArticleEan(value: string) {
@@ -33,6 +35,9 @@ export function isArticleEan(value: string) {
 type Changes = Partial<{
   name: string;
   ean: string;
+  manufacturer: ArticleMakerReference | null;
+  brand: ArticleMakerReference | null;
+  manufacturerPartNumber: string;
   categoryIds: string[];
   primaryCategoryId: string | null;
   identifiers: IdentifierDraft[];
@@ -41,6 +46,9 @@ type Changes = Partial<{
 export type ArticleDraftField = keyof Changes;
 export type ArticleDraftIssue =
   | { kind: "invalid-name"; field: "name" }
+  | { kind: "invalid-maker"; field: "manufacturer" | "brand" }
+  | { kind: "inactive-maker"; field: "manufacturer" | "brand" }
+  | { kind: "invalid-mpn"; field: "manufacturerPartNumber" }
   | { kind: "invalid-ean"; field: "ean" }
   | { kind: "invalid-categories"; field: "categoryIds" }
   | { kind: "inactive-category"; field: "categoryIds" | "primaryCategoryId" }
@@ -98,6 +106,23 @@ function minimize(
     (normalize ? intended.ean.trim() : intended.ean) === (base.ean ?? "")
   )
     delete intended.ean;
+  if (
+    intended.manufacturer !== undefined &&
+    (intended.manufacturer?.id ?? null) === (base.manufacturerId ?? null)
+  )
+    delete intended.manufacturer;
+  if (
+    intended.brand !== undefined &&
+    (intended.brand?.id ?? null) === (base.brandId ?? null)
+  )
+    delete intended.brand;
+  if (
+    intended.manufacturerPartNumber !== undefined &&
+    (normalize
+      ? intended.manufacturerPartNumber.trim()
+      : intended.manufacturerPartNumber) === (base.manufacturerPartNumber ?? "")
+  )
+    delete intended.manufacturerPartNumber;
   if (intended.categoryIds && sameKeys(intended.categoryIds, base.categoryIds))
     delete intended.categoryIds;
   if (intended.primaryCategoryId === (base.primaryCategoryId ?? null))
@@ -144,6 +169,17 @@ function asPatch(changes: Changes, version: number): ArticlePatch {
     version,
     ...(changes.name !== undefined ? { name: changes.name.trim() } : {}),
     ...(changes.ean !== undefined ? { ean: changes.ean.trim() || null } : {}),
+    ...(changes.manufacturer !== undefined
+      ? { manufacturerId: changes.manufacturer?.id ?? null }
+      : {}),
+    ...(changes.brand !== undefined
+      ? { brandId: changes.brand?.id ?? null }
+      : {}),
+    ...(changes.manufacturerPartNumber !== undefined
+      ? {
+          manufacturerPartNumber: changes.manufacturerPartNumber.trim() || null,
+        }
+      : {}),
     ...(changes.categoryIds !== undefined
       ? { categoryIds: changes.categoryIds }
       : {}),
@@ -285,6 +321,11 @@ export function useArticleDraft(
     const patch = asPatch(changes, existing.base.version);
     if (patch.name !== undefined && (!patch.name || patch.name.length > 500))
       return fail({ kind: "invalid-name", field: "name" });
+    if (
+      patch.manufacturerPartNumber &&
+      !isInventoryManufacturerPartNumber(patch.manufacturerPartNumber)
+    )
+      return fail({ kind: "invalid-mpn", field: "manufacturerPartNumber" });
     if (patch.ean && !isArticleEan(patch.ean))
       return fail({ kind: "invalid-ean", field: "ean" });
     if (patch.categoryIds && patch.categoryIds.length > 500)
@@ -356,6 +397,28 @@ export function useArticleDraft(
           error.code === "INVENTORY_UNIT_CONFLICT"
         )
           return fail({ kind: "invalid-units", field: "units" });
+        if (
+          error.code === "ARTICLE_MANUFACTURER_INVALID" ||
+          error.code === "ARTICLE_BRAND_INVALID"
+        )
+          return fail({
+            kind: "invalid-maker",
+            field:
+              error.code === "ARTICLE_MANUFACTURER_INVALID"
+                ? "manufacturer"
+                : "brand",
+          });
+        if (
+          error.code === "ARTICLE_MANUFACTURER_INACTIVE" ||
+          error.code === "ARTICLE_BRAND_INACTIVE"
+        )
+          return fail({
+            kind: "inactive-maker",
+            field:
+              error.code === "ARTICLE_MANUFACTURER_INACTIVE"
+                ? "manufacturer"
+                : "brand",
+          });
         if (error.code === "ARTICLE_PRIMARY_CATEGORY_INVALID")
           return fail({
             kind: "invalid-primary-category",
@@ -391,6 +454,18 @@ export function useArticleDraft(
   return {
     name: draft?.changes.name ?? current?.name ?? "",
     ean: draft?.changes.ean ?? current?.ean ?? "",
+    manufacturer:
+      draft?.changes.manufacturer === undefined
+        ? (current?.manufacturer ?? null)
+        : draft.changes.manufacturer,
+    brand:
+      draft?.changes.brand === undefined
+        ? (current?.brand ?? null)
+        : draft.changes.brand,
+    manufacturerPartNumber:
+      draft?.changes.manufacturerPartNumber ??
+      current?.manufacturerPartNumber ??
+      "",
     categoryIds,
     primaryCategoryId,
     identifiers: draft?.changes.identifiers ?? identifierDrafts(current),
@@ -401,6 +476,11 @@ export function useArticleDraft(
     changedFields: Object.keys(draft?.changes ?? {}) as ArticleDraftField[],
     setName: (name: string) => update({ name }),
     setEan: (ean: string) => update({ ean }),
+    setManufacturer: (manufacturer: ArticleMakerReference | null) =>
+      update({ manufacturer }),
+    setBrand: (brand: ArticleMakerReference | null) => update({ brand }),
+    setManufacturerPartNumber: (manufacturerPartNumber: string) =>
+      update({ manufacturerPartNumber }),
     setCategories: (categoryIds: string[]) =>
       update({
         categoryIds,
