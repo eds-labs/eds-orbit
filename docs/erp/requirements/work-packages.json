@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "workPackages": [
+    {
+      "id": "AP00",
+      "label": "Soll-Ist-Abgleich und Zielarchitektur",
+      "sourceLabel": "Soll-Ist-Abgleich & Architektur",
+      "focus": "Vor allen Änderungen",
+      "codexTasks": "Excel-Matrix komplett gegen Repo, ORM-Schema, Migrationen, APIs, UI, Tests und Modullizenzen prüfen. Pro ID die vier Layer und den Ist-Status pflegen; genaue Dateipfade, Modell-/Endpointnamen, vorhandene Tests als Beleg. Duplikate, Lücken und bestehende Bezeichnungen erkennen. Zielmodell, Eigentümer je Entität, Abhängigkeiten und Migrationsreihenfolge dokumentieren.",
+      "acceptanceCriteria": "Keine Schemaänderung in diesem Schritt. Jede ID klassifiziert; offene Entscheidungen explizit, vorhandene Funktionen nicht neu entwickeln. Plan und Matrix reviewbar.",
+      "sourceStatus": "Nicht begonnen"
+    },
+    {
+      "id": "AP01",
+      "label": "Artikel, Kategorien und Hersteller",
+      "sourceLabel": "Artikel, Kategorien und Hersteller",
+      "focus": "AP00; Core-Grunddaten vorbereiten",
+      "codexTasks": "Artikelstamm, Kategorien, Warengruppen, Marken, Merkmale, Varianten, Medien, Relationen, Einheiten, Steuer- und Compliance-Stammdaten vervollständigen. Nur fehlende Datenmodelle ergänzen. Gemeinsame UI-Bausteine aus AP05 bei Bedarf vorziehen.",
+      "acceptanceCriteria": "Migration rückwärtsverträglich; eindeutige SKU pro Mandant; Kategorien ohne Zyklen; Varianten/Einheiten konsistent; API und Detailmasken mit vollständiger Bearbeitbarkeit; Lizenzgrenzen getestet.",
+      "sourceStatus": "Nicht begonnen"
+    },
+    {
+      "id": "AP02",
+      "label": "Kunden, Lieferanten und Beschaffung",
+      "sourceLabel": "Kunden, Lieferanten und Beschaffung",
+      "focus": "AP00; gemeinsame Partnerdaten",
+      "codexTasks": "Geschäftspartner, Adressen, Ansprechpartner, Konditionen, Bezugsquellen, Gruppen, Zahlungsbedingungen und Lieferbedingungen. Stammdaten nicht zwischen CRM/Einkauf duplizieren; eine Person/Firma kann mehrere Rollen besitzen.",
+      "acceptanceCriteria": "Minimaler Partnerstamm ohne volle CRM-Lizenz nutzbar; Mehrfachadressen, Kundengruppen, Lieferantenartikel und Rollen korrekt; sensible Daten geschützt.",
+      "sourceStatus": "Nicht begonnen"
+    },
+    {
+      "id": "AP03",
+      "label": "Preis- und Konditionssystem",
+      "sourceLabel": "Preis- und Konditionssystem",
+      "focus": "AP01, AP02",
+      "codexTasks": "Preislisten, Artikelpreise, Staffeln, kundenspezifische Regeln, Währungen und Sonderpreise. Zentralen Preisservice aufbauen; Regelpriorität, Nettopreis/Brutto, Rundung und Beleg-Snapshots definieren.",
+      "acceptanceCriteria": "Deterministische Preisermittlung mit Tests für Gültigkeit, Staffelgrenzen, Rundung, Steuer, Rabattkonflikte und historische Belege.",
+      "sourceStatus": "Nicht begonnen"
+    },
+    {
+      "id": "AP04",
+      "label": "Lager, Bestände und Versand",
+      "sourceLabel": "Lager, Bestände und Versand",
+      "focus": "AP01, AP02; Bestandsmodell vor Commerce",
+      "codexTasks": "Lagerorte, Bewegungen, Reservierungen, Bestandsbewertung, Versanddienstleister, Versandarten, Regeln und Verpackungen. WMS-Erweiterung nur im freigegebenen Umfang.",
+      "acceptanceCriteria": "Nebenläufige Reservierungen und Stornos korrekt; Bestände nicht doppelt abziehen; Buchungen nachvollziehbar; Versandregeln deterministisch; getrennte Dienstleister-Credentials.",
+      "sourceStatus": "Nicht begonnen"
+    },
+    {
+      "id": "AP05",
+      "label": "Modulübergreifende ERP-Funktionen",
+      "sourceLabel": "Gemeinsame ERP-Funktionen",
+      "focus": "Core-Basis früh in AP00/AP01; Ausbau parallel",
+      "codexTasks": "Eigene Felder, Benutzeransichten, Import/Export, Nummernkreise, Berechtigungen, Audit, UI-Standards. Zentrale Implementierung statt Duplikate je Modul.",
+      "acceptanceCriteria": "Wiederverwendbare Komponenten; tenant- und modulbezogene Rechte in API und UI; Audit und Importfehler nachvollziehbar; Feldtypen validiert; vorhandene UI-Konventionen erhalten.",
+      "sourceStatus": "Nicht begonnen"
+    },
+    {
+      "id": "AP06",
+      "label": "E-Commerce und externer Connector",
+      "sourceLabel": "E-Commerce und externer Connector",
+      "focus": "AP01–AP04; Core-API-Verträge",
+      "codexTasks": "Kanalmodelle, Produkt-/Kategorien-/Versandmapping, synchronisierte Preise/Bestände. Unabhängiger Connector mit Cache, Reservierungen, Outbox/Inbox, Idempotenz und Reconciliation. Plattformadapter separat entwickeln.",
+      "acceptanceCriteria": "Tests mit ERP-Ausfall, Wiederanlauf, doppelten Ereignissen, Stornos, parallelen Verkäufen und veraltetem Cache; keine Doppelbuchung; sichere Begrenzung bei unbekanntem Bestand.",
+      "sourceStatus": "Nicht begonnen"
+    },
+    {
+      "id": "AP07",
+      "label": "Zusatzmodule und Auswertungen",
+      "sourceLabel": "Zusatzmodule und Auswertungen",
+      "focus": "Fachliche Kernmodule vorhanden",
+      "codexTasks": "Vertreter und Provisionen, Service/Retouren/Garantie, erweiterte WMS-, Finanz- und BI-Funktionen, Produktion optional. Fachlich getrennte Entitäten, Lizenzgrenzen, keine Zwangsabhängigkeiten.",
+      "acceptanceCriteria": "Historische Provisionsansprüche und Stornos korrekt; rollenbasierte Auswertungen; getrennte Module deaktivierbar, ohne Stammdaten zu verlieren.",
+      "sourceStatus": "Nicht begonnen"
+    }
+  ]
+}

@@ -1,3 +1,4 @@
-# Optional dependencies for full YAML and JSON Schema validation.
+# Dependencies for repository validation and ERP catalog tooling.
 PyYAML>=6.0.2,<7
 jsonschema>=4.23,<5
+openpyxl==3.1.5

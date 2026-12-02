@@ -46,3 +46,6 @@ jobs:
           python scripts/agentic_check.py
           python scripts/agentic_ops_check.py
           python scripts/check_framework.py --require-full-validation
+
+      - name: Validate ERP requirements catalog
+        run: python scripts/erp-requirements/cli.py validate

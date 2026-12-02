@@ -200,3 +200,11 @@ Mindestens zu prüfen sind `.agentic/quality-gates/definition-of-done.md`, `.age
 - Isolated worktrees may still be used to protect concurrent work. Before delivery, integrate the current `origin/main` and push the resulting fast-forward history to `main`; never force-push or overwrite another task's changes.
 - Keep the relevant local checks and report their results. GitHub Actions remains enabled as background feedback after pushes and can be run manually; its completion does not gate the push.
 - This owner-approved project workflow overrides the generic protected-branch/PR and required-CI merge recommendations in `.agentic/ci/`. Production deployments, migrations and other consequential actions retain their separate explicit authorization requirements.
+
+### ERP requirements catalog
+
+- Consult the [ERP requirements catalog](docs/erp/requirements/README.md) for every ERP task. Reference the existing requirement IDs in implementation notes, issues, and pull requests.
+- Review existing data models, migrations, functions, and tests before changing ERP behavior. A requirement may be derived, configured, or handled in the workflow without a persisted field.
+- Follow the existing module boundaries, tenant isolation, activation, and licensing rules.
+- Update the separate implementation status after completing ERP work. Mark a layer verified only with a review date and reproducible evidence for that layer.
+- Keep requirement IDs stable. Requirement removal or a substantive catalog change needs documented review. Use the validated import preview and changelog for reviewed changes.

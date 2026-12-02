@@ -1,0 +1,179 @@
+{
+  "schemaVersion": 1,
+  "modules": [
+    {
+      "id": "erp-core",
+      "label": "ERP Core",
+      "aliases": [],
+      "businessResponsibility": "Gemeinsame Stammdaten, Nummernkreise, Berechtigungen, eigene Felder, Audit und UI",
+      "proposedEntities": "BusinessPartner, Contact, Address, NumberSequence, CustomFieldDefinition, CustomFieldValue, AuditLog",
+      "sourceLicenseBoundary": "Basisfunktionen für aktive Module; mandantenbezogene gemeinsame Daten.",
+      "orbitModuleKeys": [
+        "crm"
+      ],
+      "alignment": "overlap",
+      "alignmentNote": "Orbit Platform owns shared tenancy, permissions and infrastructure. CRM provides the existing minimal partner identity capability. Ownership of further shared ERP master data and functions remains open."
+    },
+    {
+      "id": "inventory",
+      "label": "Warenwirtschaft",
+      "aliases": [],
+      "businessResponsibility": "Artikel, Kategorien, Varianten, Preise, Bestände, Stücklisten",
+      "proposedEntities": "Product, ProductVariant, ProductCategory, ProductPrice, StockBalance, StockMovement",
+      "sourceLicenseBoundary": "Produkt- und Basislagerdaten, gemeinsame Partnerreferenzen; kein volles CRM erforderlich.",
+      "orbitModuleKeys": [
+        "inventory"
+      ],
+      "alignment": "corresponds",
+      "alignmentNote": "Inventory owns the article catalog, stock movements and reservations. The corresponding module key identifies the domain, with coverage to be assessed in AP00."
+    },
+    {
+      "id": "crm",
+      "label": "CRM",
+      "aliases": [],
+      "businessResponsibility": "Kundenbeziehungen, Kontakte, Kommunikation, Interessenten",
+      "proposedEntities": "CustomerProfile, CRMActivity, Lead",
+      "sourceLicenseBoundary": "Basispartner bleiben im Core. CRM-Funktionen separat lizenziert.",
+      "orbitModuleKeys": [
+        "crm"
+      ],
+      "alignment": "corresponds",
+      "alignmentNote": "CRM owns partner/contact records and released customer documents. Shared partner identity and full CRM workflows retain their documented access boundaries."
+    },
+    {
+      "id": "purchasing",
+      "label": "Einkauf",
+      "aliases": [],
+      "businessResponsibility": "Lieferanten, Bezugsquellen, Bestellungen, Beschaffung",
+      "proposedEntities": "SupplierProfile, ProductSupplier, PurchaseOrder",
+      "sourceLicenseBoundary": "Basiskontakte und Produktreferenzen aus Core/Warenwirtschaft.",
+      "orbitModuleKeys": [
+        "inventory",
+        "crm"
+      ],
+      "alignment": "overlap",
+      "alignmentNote": "The Inventory roadmap (EOP #42) includes purchasing and partial receipts. CRM provides existing partner identity. Procurement ownership and the choice of a dedicated module remain open."
+    },
+    {
+      "id": "sales",
+      "label": "Verkauf & Fakturierung",
+      "aliases": [
+        "Verkauf"
+      ],
+      "businessResponsibility": "Angebote, Aufträge, Lieferscheine, Rechnungen, Gutschriften",
+      "proposedEntities": "SalesOrder, Invoice, DeliveryNote, CreditNote",
+      "sourceLicenseBoundary": "Historische Belegpositionen fixieren. Abhängigkeit von Basispartnern und Preisservice.",
+      "orbitModuleKeys": [
+        "sales"
+      ],
+      "alignment": "corresponds",
+      "alignmentNote": "Sales owns offers, orders, fulfilment documents and issued invoices. Finance owns the accounting receivable."
+    },
+    {
+      "id": "shipping",
+      "label": "Versand",
+      "aliases": [],
+      "businessResponsibility": "Versanddienstleister, Versandarten, Regeln, Labels, Tracking",
+      "proposedEntities": "Carrier, ShippingMethod, ShippingRule, Shipment, Packaging",
+      "sourceLicenseBoundary": "Versandoptionen optional; Versandvorgänge referenzieren Belege.",
+      "orbitModuleKeys": [
+        "logistics"
+      ],
+      "alignment": "corresponds",
+      "alignmentNote": "Logistics owns carrier shipments, labels and tracking. Sales retains ownership of its fulfilment documents."
+    },
+    {
+      "id": "wms",
+      "label": "WMS",
+      "aliases": [],
+      "businessResponsibility": "Erweiterte Lagerorte, Kommissionierung, Packstation, Scanner, Inventur",
+      "proposedEntities": "Warehouse, Location, PickList, PackJob, InventoryCount",
+      "sourceLicenseBoundary": "Basisbestände in Warenwirtschaft; erweiterte WMS-Funktionen unabhängig freischalten.",
+      "orbitModuleKeys": [
+        "inventory"
+      ],
+      "alignment": "overlap",
+      "alignmentNote": "Inventory owns basic stock and reservations, with advanced warehouse workflows on its roadmap (EOP #41 and #44). The independent WMS capability and licensing boundary remain open."
+    },
+    {
+      "id": "ecommerce",
+      "label": "E-Commerce",
+      "aliases": [],
+      "businessResponsibility": "Verkaufskanäle, Zuordnungen, Synchronisation, Connector",
+      "proposedEntities": "Channel, ChannelMapping, SyncJob, ConnectorReservation",
+      "sourceLicenseBoundary": "Eigenständiger Connector mit eigener Persistenz und Orbit-API-Vertrag.",
+      "orbitModuleKeys": [
+        "commerce"
+      ],
+      "alignment": "planned",
+      "alignmentNote": "The Commerce definition is planned for a native Orbit integration of the independent Commerce Hub. The workbook connector architecture is a proposal."
+    },
+    {
+      "id": "representatives",
+      "label": "Vertreter & Provisionen",
+      "aliases": [],
+      "businessResponsibility": "Vertreter, Provisionsregeln, Abrechnung, Vertriebsziele",
+      "proposedEntities": "SalesRepresentative, CommissionRule, CommissionLedger",
+      "sourceLicenseBoundary": "Kunden-/Belegreferenzen; Abrechnung optional, historische Ansprüche schützen.",
+      "orbitModuleKeys": [
+        "representatives"
+      ],
+      "alignment": "planned",
+      "alignmentNote": "Orbit has a planned Representatives module for independent representative and commission administration (EOP #46)."
+    },
+    {
+      "id": "service",
+      "label": "Service & Reparatur",
+      "aliases": [
+        "Service"
+      ],
+      "businessResponsibility": "Ersatzteile, Seriennummern, Reparaturen, Garantie, Reklamationen",
+      "proposedEntities": "ServiceCase, RepairOrder, Warranty, Return",
+      "sourceLicenseBoundary": "Referenzen zu Artikel, Kunden und Seriennummern.",
+      "orbitModuleKeys": [
+        "service"
+      ],
+      "alignment": "planned",
+      "alignmentNote": "The planned Service module covers repair, warranties and service orders. Logistics owns logistical returns."
+    },
+    {
+      "id": "finance",
+      "label": "Finanzen",
+      "aliases": [],
+      "businessResponsibility": "Offene Posten, Buchhaltung, Kostenstellen, Finanzexporte",
+      "proposedEntities": "Receivable, Payable, CostCenter, FiscalYear",
+      "sourceLicenseBoundary": "Fakturierung nicht mit kompletter Buchhaltung verwechseln.",
+      "orbitModuleKeys": [
+        "finance"
+      ],
+      "alignment": "corresponds",
+      "alignmentNote": "Finance owns accounting, payments, receivables and financial reporting. The corresponding module key identifies the domain, with coverage to be assessed in AP00."
+    },
+    {
+      "id": "production",
+      "label": "Produktion",
+      "aliases": [],
+      "businessResponsibility": "Produktionsstücklisten, Arbeitspläne, Fertigungsaufträge",
+      "proposedEntities": "ManufacturingBOM, Routing, WorkOrder",
+      "sourceLicenseBoundary": "Optionale Erweiterung; einfache Handelssets bleiben in Warenwirtschaft.",
+      "orbitModuleKeys": [],
+      "alignment": "open",
+      "alignmentNote": "The Orbit module catalog has no dedicated production key. Inventory roadmap work on trade bundles and bills of materials leaves production ownership open."
+    },
+    {
+      "id": "business-intelligence",
+      "label": "Business Intelligence",
+      "aliases": [
+        "BI"
+      ],
+      "businessResponsibility": "Statistik, Prognose, KI-Analysen",
+      "proposedEntities": "ReportingViews, ForecastJob",
+      "sourceLicenseBoundary": "Primär abgeleitete Werte; keine unkontrollierten Stammdatenkopien.",
+      "orbitModuleKeys": [
+        "finance"
+      ],
+      "alignment": "overlap",
+      "alignmentNote": "Finance owns its domain-specific reporting. The ownership and licensing of cross-module ERP analytics and forecasts remain open."
+    }
+  ]
+}

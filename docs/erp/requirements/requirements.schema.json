@@ -1,0 +1,191 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Orbit ERP requirement catalog",
+  "$ref": "#/$defs/catalog",
+  "$defs": {
+    "text": { "type": "string", "pattern": "\\S" },
+    "nullableText": { "anyOf": [{ "$ref": "#/$defs/text" }, { "type": "null" }] },
+    "key": { "type": "string", "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$" },
+    "requirementId": { "type": "string", "pattern": "^[A-Z][A-Z0-9-]*-[0-9]+$" },
+    "workPackageId": { "type": "string", "pattern": "^AP[0-9]{2}$" },
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "texts": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/text" }
+    },
+    "keys": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/key" }
+    },
+    "sourceUrl": {
+      "type": ["string", "null"],
+      "format": "uri",
+      "pattern": "^https?://"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "url"],
+      "properties": {
+        "label": { "$ref": "#/$defs/text" },
+        "url": { "$ref": "#/$defs/sourceUrl" }
+      }
+    },
+    "sourceRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["row", "cells", "sourceUrl"],
+      "properties": {
+        "row": { "type": "integer", "minimum": 5 },
+        "cells": {
+          "type": "array",
+          "minItems": 16,
+          "maxItems": 16,
+          "items": { "type": ["string", "null"] }
+        },
+        "sourceUrl": { "$ref": "#/$defs/sourceUrl" }
+      }
+    },
+    "requirement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id", "domain", "section", "title", "description", "priority", "modules",
+        "workPackage", "type", "dependencies", "implementationHint", "sources", "sourceRecord"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/requirementId" },
+        "domain": { "$ref": "#/$defs/text" },
+        "section": { "$ref": "#/$defs/text" },
+        "title": { "$ref": "#/$defs/text" },
+        "description": { "$ref": "#/$defs/nullableText" },
+        "priority": { "enum": ["P1", "P2", "P3"] },
+        "modules": { "$ref": "#/$defs/keys", "minItems": 1 },
+        "workPackage": { "$ref": "#/$defs/workPackageId" },
+        "type": {
+          "enum": [
+            "master_data", "relation", "business_logic", "calculated_field", "configuration",
+            "workflow", "integration", "reporting", "user_interface", "security",
+            "infrastructure", "architecture", "audit_history"
+          ]
+        },
+        "dependencies": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/requirementId" }
+        },
+        "implementationHint": { "$ref": "#/$defs/nullableText" },
+        "sources": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/source" } },
+        "sourceRecord": { "anyOf": [{ "$ref": "#/$defs/sourceRecord" }, { "type": "null" }] }
+      }
+    },
+    "catalog": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "requirements"],
+      "properties": {
+        "schemaVersion": { "$ref": "#/$defs/schemaVersion" },
+        "requirements": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/requirement" }
+        }
+      }
+    },
+    "layerStatus": {
+      "enum": [
+        "not_reviewed", "missing", "partial", "implemented", "verified", "blocked",
+        "not_applicable", "deferred"
+      ]
+    },
+    "statusEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requirementId", "status", "evidence", "relatedIssues", "relatedPullRequests", "notes",
+        "lastReviewedAt"
+      ],
+      "properties": {
+        "requirementId": { "$ref": "#/$defs/requirementId" },
+        "status": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["database", "backend", "frontend", "tests"],
+          "properties": {
+            "database": { "$ref": "#/$defs/layerStatus" },
+            "backend": { "$ref": "#/$defs/layerStatus" },
+            "frontend": { "$ref": "#/$defs/layerStatus" },
+            "tests": { "$ref": "#/$defs/layerStatus" }
+          }
+        },
+        "evidence": { "$ref": "#/$defs/texts" },
+        "relatedIssues": { "$ref": "#/$defs/texts" },
+        "relatedPullRequests": { "$ref": "#/$defs/texts" },
+        "notes": { "$ref": "#/$defs/texts" },
+        "lastReviewedAt": { "type": ["string", "null"], "format": "date-time" }
+      }
+    },
+    "statuses": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "entries"],
+      "properties": {
+        "schemaVersion": { "$ref": "#/$defs/schemaVersion" },
+        "entries": { "type": "array", "items": { "$ref": "#/$defs/statusEntry" } }
+      }
+    },
+    "module": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id", "label", "aliases", "businessResponsibility", "proposedEntities",
+        "sourceLicenseBoundary", "orbitModuleKeys", "alignment", "alignmentNote"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/key" },
+        "label": { "$ref": "#/$defs/text" },
+        "aliases": { "$ref": "#/$defs/texts" },
+        "businessResponsibility": { "$ref": "#/$defs/text" },
+        "proposedEntities": { "$ref": "#/$defs/text" },
+        "sourceLicenseBoundary": { "$ref": "#/$defs/text" },
+        "orbitModuleKeys": { "$ref": "#/$defs/keys" },
+        "alignment": { "enum": ["corresponds", "planned", "overlap", "open"] },
+        "alignmentNote": { "$ref": "#/$defs/text" }
+      }
+    },
+    "modules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "modules"],
+      "properties": {
+        "schemaVersion": { "$ref": "#/$defs/schemaVersion" },
+        "modules": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/module" } }
+      }
+    },
+    "workPackage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "sourceLabel", "focus", "codexTasks", "acceptanceCriteria", "sourceStatus"],
+      "properties": {
+        "id": { "$ref": "#/$defs/workPackageId" },
+        "label": { "$ref": "#/$defs/text" },
+        "sourceLabel": { "$ref": "#/$defs/nullableText" },
+        "focus": { "$ref": "#/$defs/text" },
+        "codexTasks": { "$ref": "#/$defs/text" },
+        "acceptanceCriteria": { "$ref": "#/$defs/text" },
+        "sourceStatus": { "$ref": "#/$defs/nullableText" }
+      }
+    },
+    "workPackages": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "workPackages"],
+      "properties": {
+        "schemaVersion": { "$ref": "#/$defs/schemaVersion" },
+        "workPackages": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/workPackage" } }
+      }
+    }
+  }
+}
