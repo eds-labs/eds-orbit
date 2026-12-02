@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { Client } from "pg";
+import { inspectInventoryIdentities } from "./inventory-identity-preflight.ts";
 import { loadWorktreeTestEnv } from "./test-database.ts";
 
 const worktreeDatabase = loadWorktreeTestEnv();
@@ -29,6 +30,7 @@ const admin = new Client({ connectionString: adminUrl.toString() });
 const migrator = new Client({ connectionString: migrationUrl.toString() });
 const app = new Client({ connectionString: appUrl.toString() });
 const migration = "202612010006_inventory_article_workspace";
+const ap01Migration = "202612020001_inventory_identity_units";
 const migrationDir = "packages/db/prisma/migrations";
 const sql = (name: string) =>
   readFileSync(join(migrationDir, name, "migration.sql"), "utf8");
@@ -44,6 +46,8 @@ const id = {
   line: randomUUID(),
   movement: randomUUID(),
   delivery: randomUUID(),
+  issuerRelease: randomUUID(),
+  issuedInvoice: randomUUID(),
   shipment: randomUUID(),
   returned: randomUUID(),
   rolledBackInsert: randomUUID(),
@@ -54,20 +58,23 @@ const setScope = async (client: Client) => {
     [id.workspace, id.project],
   );
 };
-async function snapshot() {
+async function snapshot({ includeArticleLink = false } = {}) {
   const relevantTables = [
     "FinanceStockItem",
     "FinanceStockMovement",
+    "FinanceSaleOffer",
+    "FinanceSaleOrder",
     "FinanceSaleLine",
     "FinanceDelivery",
+    "FinanceIssuedInvoice",
     "FinanceShipment",
     "FinanceReturnCase",
   ];
   const snapshots = [];
   for (const table of relevantTables) {
     const { rows } = await migrator.query(
-      `SELECT to_jsonb(row) - 'articleId' AS record FROM "${table}" AS row WHERE "projectId"=$1 ORDER BY id`,
-      [id.project],
+      `SELECT CASE WHEN $2 THEN to_jsonb(row) ELSE to_jsonb(row) - 'articleId' END AS record FROM "${table}" AS row WHERE "projectId"=$1 ORDER BY id`,
+      [id.project, includeArticleLink],
     );
     snapshots.push(rows);
   }
@@ -100,7 +107,7 @@ try {
   await migrator.query(
     `INSERT INTO "FinanceStockItem" (id,"workspaceId","projectId",sku,variant,unit,location,"onHand",reserved,version)
     VALUES ($1,$3,$4,'SAME-SKU','First synthetic item','piece','north',23,4,9),
-           ($2,$3,$4,'SAME-SKU','Second independent item','piece','south',12,0,3)`,
+           ($2,$3,$4,' same-sku ','Second independent item','Stück','south',12,0,3)`,
     [id.north, id.south, id.workspace, id.project],
   );
   await migrator.query(
@@ -120,8 +127,17 @@ try {
   );
   await migrator.query(
     `INSERT INTO "FinanceSaleOffer" (id,"workspaceId","projectId","companyId",revision,"externalKey",snapshot)
-    VALUES ($1,$2,$3,$4,1,'legacy-offer','{}')`,
-    [id.offer, id.workspace, id.project, id.company],
+    VALUES ($1,$2,$3,$4,1,'legacy-offer',$5)`,
+    [
+      id.offer,
+      id.workspace,
+      id.project,
+      id.company,
+      JSON.stringify({
+        currency: "EUR",
+        lines: [{ itemId: id.north, quantity: 7, unitNet: "1.00" }],
+      }),
+    ],
   );
   await migrator.query(
     `INSERT INTO "FinanceSaleOrder" (id,"workspaceId","projectId","offerId","externalKey")
@@ -142,6 +158,27 @@ try {
       id.project,
       id.order,
       JSON.stringify([{ lineId: id.line, itemId: id.north, quantity: 3 }]),
+    ],
+  );
+  await migrator.query(
+    `INSERT INTO "FinanceIssuerRelease" (id,"workspaceId","projectId","profileVersion",snapshot,"approvedBy")
+    VALUES ($1,$2,$3,1,'{}','synthetic')`,
+    [id.issuerRelease, id.workspace, id.project],
+  );
+  await migrator.query(
+    `INSERT INTO "FinanceIssuedInvoice" (id,"workspaceId","projectId","deliveryId","issuerReleaseId",number,snapshot,pdf,sha256)
+    VALUES ($1,$2,$3,$4,$5,'SYN-001',$6,$7,'test-file-hash')`,
+    [
+      id.issuedInvoice,
+      id.workspace,
+      id.project,
+      id.delivery,
+      id.issuerRelease,
+      JSON.stringify({
+        currency: "EUR",
+        lines: [{ quantity: 3, unitNet: "1.00" }],
+      }),
+      Buffer.from("synthetic invoice"),
     ],
   );
   await migrator.query(
@@ -174,7 +211,7 @@ try {
   const before = await snapshot();
   assert.deepEqual(
     before.map((rows) => rows.length),
-    [2, 1, 1, 1, 2, 1],
+    [2, 1, 1, 1, 1, 1, 1, 2, 1],
   );
   await migrator.query(sql(migration));
   assert.deepEqual(await snapshot(), before);
@@ -193,6 +230,82 @@ try {
       (link) => link.name === link.variant && link.id !== link.articleId,
     ),
   );
+
+  const northArticle = links.find((link) => link.id === id.north)!
+    .articleId as string;
+  const southArticle = links.find((link) => link.id === id.south)!
+    .articleId as string;
+  await migrator.query(
+    `UPDATE "InventoryArticle" SET ean=CASE id WHEN $1 THEN '00123456' ELSE '00000000123456' END
+      WHERE id IN ($1,$2)`,
+    [northArticle, southArticle],
+  );
+  const articleScope = { workspaceId: id.workspace, projectId: id.project };
+  const reportBefore = await inspectInventoryIdentities(migrator, {
+    scope: articleScope,
+  });
+  assert.equal(reportBefore.articleCount, 2);
+  assert.equal(reportBefore.alternateIdentifierTableAvailable, false);
+  assert.equal(reportBefore.skuCollisions.withinProject.groups, 1);
+  assert.equal(
+    reportBefore.skuCollisions.differentUnitsWithinProject.groups,
+    1,
+  );
+  assert.equal(reportBefore.identifierCollisions.gtinWithinProject.groups, 1);
+  assert.equal(
+    reportBefore.identifierCollisions.ambiguousScannerLookupWithinProject
+      .groups,
+    2,
+  );
+  assert.equal(reportBefore.observations.gtinInvalidCheckDigit.records, 2);
+  assert.equal(reportBefore.observations.gtinWithLeadingZero.records, 2);
+  assert.equal(
+    reportBefore.observations.skuWithSurroundingWhitespace.records,
+    1,
+  );
+  assert.equal(reportBefore.observations.unitSpellings.recorded, 2);
+  const expectedReferences = {
+    stock_positions: 2,
+    stock_positions_with_reservations: 1,
+    stock_movements: 1,
+    sale_offers: 1,
+    sale_lines: 1,
+    sale_lines_with_reservations: 1,
+    deliveries: 1,
+    issued_invoices: 1,
+    shipments: 2,
+    returns: 1,
+  };
+  for (const [kind, count] of Object.entries(expectedReferences)) {
+    assert.equal(reportBefore.references[kind]!.references, count, kind);
+    assert.equal(reportBefore.references[kind]!.unresolved, 0, kind);
+    assert.equal(
+      reportBefore.referencesOnConflictingArticles[kind]!.references,
+      count,
+      kind,
+    );
+  }
+  const masterSnapshot = async () =>
+    (
+      await migrator.query(
+        `
+    SELECT to_jsonb(article) - 'baseUnitCode' AS record
+    FROM "InventoryArticle" article WHERE "projectId"=$1 ORDER BY id`,
+        [id.project],
+      )
+    ).rows;
+  const beforeAp01 = await snapshot({ includeArticleLink: true });
+  const mastersBeforeAp01 = await masterSnapshot();
+  await migrator.query(sql(ap01Migration));
+  assert.deepEqual(await snapshot({ includeArticleLink: true }), beforeAp01);
+  assert.deepEqual(await masterSnapshot(), mastersBeforeAp01);
+  const reportAfter = await inspectInventoryIdentities(migrator, {
+    scope: articleScope,
+  });
+  assert.deepEqual(reportAfter, {
+    ...reportBefore,
+    alternateIdentifierTableAvailable: true,
+  });
 
   const grants = spawnSync(
     process.execPath,
@@ -219,7 +332,110 @@ try {
     (await app.query('SELECT id FROM "InventoryArticle"')).rowCount,
     0,
   );
+  await assert.rejects(inspectInventoryIdentities(app, { scope: null }), {
+    code: "42501",
+  });
+  assert.deepEqual(
+    await inspectInventoryIdentities(app, { scope: articleScope }),
+    reportAfter,
+  );
+  const runPreflight = (...args: string[]) =>
+    spawnSync(
+      process.execPath,
+      ["--import", "tsx", "scripts/inventory-identity-preflight.ts", ...args],
+      {
+        cwd: process.cwd(),
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          INVENTORY_PREFLIGHT_DATABASE_URL: appUrl.toString(),
+        },
+      },
+    );
+  const scopedReport = runPreflight(
+    "--workspace",
+    id.workspace,
+    "--project",
+    id.project,
+    "--details",
+  );
+  assert.equal(scopedReport.status, 0, "Scoped preflight CLI must succeed");
+  const detailed = JSON.parse(scopedReport.stdout);
+  assert.deepEqual(detailed.scope, {
+    coverage: "selected_project_rows_visible_to_role",
+    ...articleScope,
+  });
+  assert.equal(detailed.skuCollisions.acrossProjects, null);
+  const detectedArticles = detailed.skuCollisions.withinProject
+    .affectedGroups[0].articleIds as string[];
+  assert.deepEqual(
+    detectedArticles.sort(),
+    [northArticle, southArticle].sort(),
+  );
+  assert.equal(
+    detailed.identifierCollisions.ambiguousScannerLookupWithinProject
+      .affectedGroups.length,
+    2,
+  );
+  const deniedReport = runPreflight("--all");
+  assert.equal(deniedReport.status, 1);
+  assert.equal(deniedReport.stdout, "");
+  assert.match(deniedReport.stderr, /PostgreSQL 42501/);
+  assert.doesNotMatch(deniedReport.stderr, /postgresql:|orbit_app/);
+
   await setScope(app);
+  const insertMaster = (sku: string, ean: string | null = null, client = app) =>
+    client.query(
+      `INSERT INTO "InventoryArticle" (id,"workspaceId","projectId",sku,name,unit,ean)
+       VALUES ($1,$2,$3,$4,'Synthetic new article','piece',$5) RETURNING id`,
+      [randomUUID(), id.workspace, id.project, sku, ean],
+    );
+  await assert.rejects(insertMaster(" Same-SKU "), {
+    code: "23505",
+    message: "INVENTORY_SKU_CONFLICT",
+  });
+  await assert.rejects(insertMaster("NEW-INVALID-EAN", "00123456"), {
+    code: "23514",
+    message: "INVENTORY_GTIN_INVALID",
+  });
+  await insertMaster("NEW-VALID-EAN", "00123457");
+  await assert.rejects(insertMaster("ANOTHER-EAN", "00000000123457"), {
+    code: "23505",
+    message: "INVENTORY_IDENTIFIER_CONFLICT",
+  });
+  const contender = new Client({ connectionString: appUrl.toString() });
+  await contender.connect();
+  try {
+    await setScope(contender);
+    const writes = await Promise.allSettled([
+      insertMaster("RACE-SKU"),
+      insertMaster(" race-sku ", null, contender),
+    ]);
+    assert.equal(
+      writes.filter((write) => write.status === "fulfilled").length,
+      1,
+    );
+    const rejected = writes.find((write) => write.status === "rejected");
+    assert.equal(rejected?.reason.code, "23505");
+    assert.equal(rejected?.reason.message, "INVENTORY_SKU_CONFLICT");
+  } finally {
+    await contender.end();
+  }
+  assert.equal(
+    (
+      await app.query(
+        `UPDATE "InventoryArticle" SET name='Renamed historical item' WHERE id=$1 RETURNING ean`,
+        [northArticle],
+      )
+    ).rows[0].ean,
+    "00123456",
+  );
+  await assert.rejects(
+    app.query(`UPDATE "InventoryArticle" SET unit='kg' WHERE id=$1`, [
+      northArticle,
+    ]),
+    { code: "23514", message: "INVENTORY_IDENTITY_IMMUTABLE" },
+  );
   await app.query(
     `INSERT INTO "FinanceStockItem" (id,"workspaceId","projectId",sku,variant,unit,location)
     VALUES ($1,$2,$3,'OLD-BINARY','Legacy app after rollback','piece','east')`,
@@ -236,7 +452,7 @@ try {
     "Legacy app after rollback",
   );
   console.log(
-    "Backfill preserved stock balances and IDs, movements, Sales lines, deliveries, shipments and returns. Duplicate SKUs stayed separate. Legacy INSERT and forced scoped reads passed.",
+    "Historical article UUIDs and all stock, reservation, offer, order, delivery, invoice and shipping snapshots remained intact. The scoped read-only preflight found one normalized SKU group with different units, one normalized GTIN group, two invalid GTIN check digits and two leading-zero GTINs. The identity guards rejected new collisions, including competing inserts, and invalid writes. The old-binary insert and tenant-scoped reads passed.",
   );
 } finally {
   if (appConnected) await app.end();

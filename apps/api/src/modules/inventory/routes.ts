@@ -23,6 +23,18 @@ import {
   patchArticleInput,
   patchCategoryInput,
 } from "./article-schemas.ts";
+import {
+  conversionQuery,
+  conversionView,
+  createUnitInput,
+  lookupQuery,
+  patchUnitInput,
+  unitCode,
+  unitDeleteView,
+  unitListView,
+  unitView,
+} from "./identity-schemas.ts";
+import * as units from "./units.ts";
 
 const uuid = z.uuid();
 const jsonSchema = (schema: z.ZodType, io: "input" | "output") => {
@@ -97,6 +109,22 @@ export const routes: RoutesContribution = ({ app, auth }) => {
         listArticles(tx, s, articleQuery.parse(req.query)),
       ),
   );
+  app.get(
+    `${articleBase}/lookup`,
+    routeContract(articleDetail, { querystring: lookupQuery }),
+    (req) =>
+      inModule(auth, req, READ, (tx, s) =>
+        articles.findArticleByCode(tx, s, lookupQuery.parse(req.query).code),
+      ),
+  );
+  app.get(
+    `${articleBase}/:id/unit-conversion`,
+    routeContract(conversionView, { querystring: conversionQuery }),
+    (req) =>
+      inModule(auth, req, READ, (tx, s, p) =>
+        articles.convertUnits(tx, s, id(p), conversionQuery.parse(req.query)),
+      ),
+  );
   app.get(`${articleBase}/:id`, routeContract(articleDetail), (req) =>
     inModule(auth, req, READ, (tx, s, p) =>
       articles.articleDetails(tx, s, id(p)),
@@ -142,6 +170,40 @@ export const routes: RoutesContribution = ({ app, auth }) => {
           createPositionInput.parse(req.body),
         );
       }),
+  );
+
+  const unitBase = `${base}/units`;
+  app.get(unitBase, routeContract(unitListView), (req) =>
+    inModule(auth, req, READ, units.listUnits),
+  );
+  app.post(
+    unitBase,
+    routeContract(unitView, { body: createUnitInput }),
+    (req) =>
+      inModule(auth, req, WRITE, async (tx, s) => {
+        await stock.requireInventoryAccess(tx, s, true);
+        return units.createUnit(tx, s, createUnitInput.parse(req.body));
+      }),
+  );
+  app.patch(
+    `${unitBase}/:code`,
+    routeContract(unitView, { body: patchUnitInput }),
+    (req) =>
+      inModule(auth, req, WRITE, async (tx, s, p) => {
+        await stock.requireInventoryAccess(tx, s, true);
+        return units.updateUnit(
+          tx,
+          s,
+          unitCode.parse(p.code),
+          patchUnitInput.parse(req.body),
+        );
+      }),
+  );
+  app.delete(`${unitBase}/:code`, routeContract(unitDeleteView), (req) =>
+    inModule(auth, req, WRITE, async (tx, s, p) => {
+      await stock.requireInventoryAccess(tx, s, true);
+      return units.deleteUnit(tx, s, unitCode.parse(p.code));
+    }),
   );
 
   app.post(

@@ -1,4 +1,9 @@
-import { patch, post } from "@/lib/api";
+import { api, patch, post, remove } from "@/lib/api";
+import type {
+  ArticleUnitRole,
+  IdentifierKind,
+  UnitDimension,
+} from "../../../../../packages/module-contracts/src/inventory-identities.ts";
 
 export const articleColumns = [
   "sku",
@@ -26,7 +31,38 @@ export type StockPosition = Quantity & { id: string; location: string };
 export type ArticleDetail = ArticleIdentity & {
   categoryIds: string[];
   positions: StockPosition[];
+  baseUnitCode: string | null;
+  identifiers: ArticleIdentifier[];
+  units: ArticleUnit[];
 };
+
+export type ArticleIdentifier = {
+  id: string;
+  kind: IdentifierKind;
+  value: string;
+  unitCode: string | null;
+};
+export type ArticleIdentifierInput = Omit<ArticleIdentifier, "id"> & {
+  id?: string;
+};
+export type ArticleUnit = {
+  unitCode: string;
+  roles: ArticleUnitRole[];
+  numerator: string;
+  denominator: string;
+};
+export type ArticleUnitInput = Pick<ArticleUnit, "unitCode" | "roles"> &
+  Partial<Pick<ArticleUnit, "numerator" | "denominator">>;
+export type InventoryUnit = {
+  code: string;
+  label: string;
+  dimension: UnitDimension;
+  factorNumerator: string | null;
+  factorDenominator: string | null;
+  builtin: boolean;
+};
+export type UnitCatalog = { items: InventoryUnit[] };
+type UnitFields = Omit<InventoryUnit, "builtin">;
 
 export type CategoryFields = {
   name: string;
@@ -61,8 +97,11 @@ export type ArticlePatch = {
   name?: string;
   ean?: string | null;
   categoryIds?: string[];
+  identifiers?: ArticleIdentifierInput[];
+  units?: ArticleUnitInput[];
 };
-type ArticleCreate = Pick<ArticleIdentity, "sku" | "name" | "unit"> & {
+type ArticleCreate = Pick<ArticleIdentity, "sku" | "name"> & {
+  baseUnitCode: string;
   ean?: string | null;
   location?: string;
 };
@@ -109,4 +148,27 @@ export const patchCategory = (
   patch<CategoryFields & { id: string }>(
     `${base}/categories/${encodeURIComponent(id)}`,
     input,
+  );
+
+export const unitCatalogPath = (base: string) => `${base}/units`;
+
+export const createUnit = (base: string, input: UnitFields) =>
+  post<InventoryUnit>(unitCatalogPath(base), input);
+
+export const patchUnit = (
+  base: string,
+  code: string,
+  fields: Omit<UnitFields, "code">,
+) =>
+  patch<InventoryUnit>(
+    `${unitCatalogPath(base)}/${encodeURIComponent(code)}`,
+    fields,
+  );
+
+export const deleteUnit = (base: string, code: string) =>
+  remove(`${unitCatalogPath(base)}/${encodeURIComponent(code)}`);
+
+export const lookupArticle = (base: string, code: string) =>
+  api<ArticleDetail>(
+    `${base}/articles/lookup?${new URLSearchParams({ code })}`,
   );

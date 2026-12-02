@@ -285,7 +285,7 @@ test("renders the populated German Orbit shell at the mobile boundary and in bot
     sku: `VISUAL-${Date.now()}`,
     name,
     unit: "Stück",
-    ean: "00123456",
+    ean: "00123891",
     location: "Hauptlager Verbindungstechnik West",
   });
   expect(article.status()).toBe(200);
@@ -481,7 +481,7 @@ test("renders the populated German Orbit shell at the mobile boundary and in bot
   await page.getByText("Spalten und Sortierung", { exact: true }).click();
   await page.getByLabel("EAN/GTIN", { exact: true }).check();
   await expect(
-    page.getByRole("cell", { name: "00123456", exact: true }),
+    page.getByRole("cell", { name: "00123891", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("columnheader", { name: "EAN/GTIN" }),

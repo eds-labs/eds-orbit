@@ -1,25 +1,52 @@
 import { useSyncExternalStore } from "react";
 import { api, ApiError } from "@/lib/api";
 import {
+  isValidGtin,
+  isGtinForKind,
+  isInventoryCode,
+  trimInventoryCode,
+} from "../../../../../packages/module-contracts/src/inventory-identities.ts";
+import {
+  identifierDrafts,
+  rebaseIdentifiers,
+  rebaseUnits,
+  sameIdentifier,
+  sameKeys,
+  sameRows,
+  sameUnit,
+  unitDrafts,
+  type ArticleUnitDraft,
+  type IdentifierDraft,
+} from "./article-draft-collections";
+import {
   articlePath,
   patchArticle,
   type ArticleDetail,
   type ArticlePatch,
 } from "./api";
 
-export const articleEanInputPattern = "[0-9]{8}|[0-9]{12,14}";
-const articleEan = new RegExp(`^(?:${articleEanInputPattern})$`);
 export function isArticleEan(value: string) {
   const trimmed = value.trim();
-  return !trimmed || articleEan.test(trimmed);
+  return !trimmed || isValidGtin(trimmed);
 }
 
-export type ArticleDraftField = "name" | "ean" | "categoryIds";
-type Changes = Partial<{ name: string; ean: string; categoryIds: string[] }>;
+type Changes = Partial<{
+  name: string;
+  ean: string;
+  categoryIds: string[];
+  identifiers: IdentifierDraft[];
+  units: ArticleUnitDraft[];
+}>;
+export type ArticleDraftField = keyof Changes;
 export type ArticleDraftIssue =
   | { kind: "invalid-name"; field: "name" }
   | { kind: "invalid-ean"; field: "ean" }
   | { kind: "invalid-categories"; field: "categoryIds" }
+  | { kind: "invalid-identifiers"; field: "identifiers" }
+  | { kind: "identifier-conflict"; field: "ean" | "identifiers" }
+  | { kind: "invalid-units"; field: "units" }
+  | { kind: "incompatible-units"; field: "units" }
+  | { kind: "unit-in-use"; field: "identifiers" | "units" }
   | { kind: "conflict"; latest: ArticleDetail | null }
   | { kind: "save-failed" };
 
@@ -52,10 +79,6 @@ function write(key: string, value: Draft | null) {
   for (const listener of listeners) listener();
 }
 
-function sameCategories(a: string[], b: string[]) {
-  return a.length === b.length && a.every((id) => b.includes(id));
-}
-
 function minimize(
   changes: Changes,
   base: ArticleDetail,
@@ -72,11 +95,21 @@ function minimize(
     (normalize ? intended.ean.trim() : intended.ean) === (base.ean ?? "")
   )
     delete intended.ean;
-  if (
-    intended.categoryIds &&
-    sameCategories(intended.categoryIds, base.categoryIds)
-  )
+  if (intended.categoryIds && sameKeys(intended.categoryIds, base.categoryIds))
     delete intended.categoryIds;
+  if (normalize && intended.identifiers) {
+    intended.identifiers = intended.identifiers.map((row) => ({
+      ...row,
+      value: trimInventoryCode(row.value),
+    }));
+  }
+  if (
+    intended.identifiers &&
+    sameRows(intended.identifiers, identifierDrafts(base), sameIdentifier)
+  )
+    delete intended.identifiers;
+  if (intended.units && sameRows(intended.units, unitDrafts(base), sameUnit))
+    delete intended.units;
   return intended;
 }
 
@@ -85,15 +118,20 @@ function rebaseChanges(
   base: ArticleDetail,
   latest: ArticleDetail,
 ) {
-  if (changes.categoryIds === undefined) return minimize(changes, latest, true);
-  const initial = new Set(base.categoryIds);
-  const intended = new Set(changes.categoryIds);
-  const retained = latest.categoryIds.filter(
-    (id) => !initial.has(id) || intended.has(id),
-  );
-  const added = changes.categoryIds.filter((id) => !initial.has(id));
-  const categoryIds = [...new Set([...retained, ...added])];
-  return minimize({ ...changes, categoryIds }, latest, true);
+  const rebased = { ...changes };
+  if (changes.categoryIds !== undefined) {
+    const initial = new Set(base.categoryIds);
+    const intended = new Set(changes.categoryIds);
+    const retained = latest.categoryIds.filter(
+      (id) => !initial.has(id) || intended.has(id),
+    );
+    const added = changes.categoryIds.filter((id) => !initial.has(id));
+    rebased.categoryIds = [...new Set([...retained, ...added])];
+  }
+  if (changes.identifiers)
+    rebased.identifiers = rebaseIdentifiers(changes.identifiers, base, latest);
+  if (changes.units) rebased.units = rebaseUnits(changes.units, base, latest);
+  return minimize(rebased, latest, true);
 }
 
 function asPatch(changes: Changes, version: number): ArticlePatch {
@@ -104,7 +142,38 @@ function asPatch(changes: Changes, version: number): ArticlePatch {
     ...(changes.categoryIds !== undefined
       ? { categoryIds: changes.categoryIds }
       : {}),
+    ...(changes.identifiers !== undefined
+      ? {
+          identifiers: changes.identifiers.map(
+            ({ id, kind, value, unitCode }) => ({
+              ...(id ? { id } : {}),
+              kind,
+              value,
+              unitCode,
+            }),
+          ),
+        }
+      : {}),
+    ...(changes.units !== undefined
+      ? {
+          units: changes.units.map(
+            ({ unitCode, roles, numerator, denominator }) => ({
+              unitCode,
+              roles,
+              ...(numerator || denominator ? { numerator, denominator } : {}),
+            }),
+          ),
+        }
+      : {}),
   };
+}
+
+function validRatio(numerator?: string, denominator?: string) {
+  const integer = /^[1-9][0-9]{0,17}$/;
+  return (
+    (numerator === undefined && denominator === undefined) ||
+    (integer.test(numerator ?? "") && integer.test(denominator ?? ""))
+  );
 }
 
 type DraftAdapter = {
@@ -212,6 +281,22 @@ export function useArticleDraft(
       return fail({ kind: "invalid-ean", field: "ean" });
     if (patch.categoryIds && patch.categoryIds.length > 500)
       return fail({ kind: "invalid-categories", field: "categoryIds" });
+    if (
+      patch.identifiers?.some(
+        ({ kind, value }) =>
+          !isInventoryCode(value) || !isGtinForKind(kind, value),
+      )
+    )
+      return fail({ kind: "invalid-identifiers", field: "identifiers" });
+    if (
+      patch.units?.some(
+        ({ unitCode, roles, numerator, denominator }) =>
+          !unitCode ||
+          roles.length === 0 ||
+          !validRatio(numerator, denominator),
+      )
+    )
+      return fail({ kind: "invalid-units", field: "units" });
 
     write(key, { ...existing, saving: true, issue: null });
     let saved: ArticleDetail;
@@ -223,8 +308,36 @@ export function useArticleDraft(
           const latest = await adapter.load(articleId).catch(() => null);
           return fail({ kind: "conflict", latest });
         }
-        if (error.code === "ARTICLE_EAN_INVALID")
-          return fail({ kind: "invalid-ean", field: "ean" });
+        if (
+          error.code === "ARTICLE_EAN_INVALID" ||
+          error.code === "INVENTORY_GTIN_INVALID"
+        )
+          return fail(
+            patch.identifiers && patch.ean === undefined
+              ? { kind: "invalid-identifiers", field: "identifiers" }
+              : { kind: "invalid-ean", field: "ean" },
+          );
+        if (error.code === "INVENTORY_IDENTIFIER_CONFLICT")
+          return fail({
+            kind: "identifier-conflict",
+            field: patch.identifiers ? "identifiers" : "ean",
+          });
+        if (error.code === "INVENTORY_UNIT_INCOMPATIBLE")
+          return fail(
+            patch.identifiers && !patch.units
+              ? { kind: "unit-in-use", field: "identifiers" }
+              : { kind: "incompatible-units", field: "units" },
+          );
+        if (error.code === "INVENTORY_UNIT_IN_USE")
+          return fail({
+            kind: "unit-in-use",
+            field: patch.units ? "units" : "identifiers",
+          });
+        if (
+          error.code === "INVENTORY_UNIT_INVALID" ||
+          error.code === "INVENTORY_UNIT_CONFLICT"
+        )
+          return fail({ kind: "invalid-units", field: "units" });
         if (
           error.code === "ARTICLE_CATEGORY_INVALID" ||
           error.code === "CATEGORY_NOT_FOUND"
@@ -242,6 +355,8 @@ export function useArticleDraft(
     name: draft?.changes.name ?? current?.name ?? "",
     ean: draft?.changes.ean ?? current?.ean ?? "",
     categoryIds: draft?.changes.categoryIds ?? current?.categoryIds ?? [],
+    identifiers: draft?.changes.identifiers ?? identifierDrafts(current),
+    units: draft?.changes.units ?? unitDrafts(current),
     dirty: draft !== null,
     saving: draft?.saving ?? false,
     issue: draft?.issue ?? null,
@@ -249,6 +364,8 @@ export function useArticleDraft(
     setName: (name: string) => update({ name }),
     setEan: (ean: string) => update({ ean }),
     setCategories: (categoryIds: string[]) => update({ categoryIds }),
+    setIdentifiers: (identifiers: IdentifierDraft[]) => update({ identifiers }),
+    setUnits: (units: ArticleUnitDraft[]) => update({ units }),
     discard,
     rebase,
     loadLatest,

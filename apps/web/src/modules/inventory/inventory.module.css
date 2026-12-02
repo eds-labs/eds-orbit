@@ -27,6 +27,7 @@
   display: flex;
   flex: 1 1 300px;
   align-items: flex-end;
+  flex-wrap: wrap;
   gap: 8px;
   min-inline-size: 0;
 }
@@ -39,7 +40,7 @@
 }
 
 .searchField {
-  flex: 1;
+  flex: 1 1 155px;
 }
 
 .locationField {
@@ -51,7 +52,20 @@
   inline-size: 100%;
 }
 
-.searchForm > :global(.button) {
+.pageActions,
+.searchActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.pageActions > span {
+  overflow-wrap: anywhere;
+}
+
+.searchActions > :global(.button) {
   min-block-size: 42px;
 }
 

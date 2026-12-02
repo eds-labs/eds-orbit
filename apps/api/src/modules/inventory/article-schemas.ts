@@ -3,6 +3,15 @@ import {
   key as domainKey,
   text as domainText,
 } from "../../../../../packages/module-contracts/src/domain-values.ts";
+import {
+  articleUnitInput,
+  articleUnitView,
+  identifierInput,
+  identifierView,
+  inventoryCode,
+  unitCode,
+} from "./identity-schemas.ts";
+import { trimInventoryCode } from "../../../../../packages/module-contracts/src/inventory-identities.ts";
 
 const hasNoNul = (value: string) => !value.includes("\0");
 const key = domainKey.refine(hasNoNul);
@@ -12,11 +21,7 @@ const inputUuid = uuid.transform((value) => value.toLowerCase());
 const version = z.int().positive().max(2_147_483_647);
 const eanDigits = z.string().regex(/^(?:[0-9]{8}|[0-9]{12,14})$/);
 const eanInput = z
-  .union([z.string().trim(), z.null()])
-  .refine(
-    (value) => !value || eanDigits.safeParse(value).success,
-    "ARTICLE_EAN_INVALID",
-  )
+  .union([z.string().trim().max(160), z.null()])
   .transform((value) => value || null);
 const categoryIds = z
   .array(inputUuid)
@@ -44,7 +49,12 @@ const positiveQueryInt = (max: number, fallback: number) =>
     .pipe(z.int().max(max))
     .default(fallback);
 export const articleQuery = z.strictObject({
-  q: z.string().trim().max(500).refine(hasNoNul).default(""),
+  q: z
+    .string()
+    .max(500)
+    .transform(trimInventoryCode)
+    .refine(hasNoNul)
+    .default(""),
   location: key.optional(),
   category: z
     .union([z.enum(["all", "uncategorized"]), inputUuid])
@@ -56,13 +66,19 @@ export const articleQuery = z.strictObject({
   pageSize: positiveQueryInt(100, 25),
 });
 
-export const createArticleInput = z.strictObject({
-  sku: key,
-  name: text,
-  unit: key,
-  ean: eanInput.optional(),
-  location: key.optional(),
-});
+export const createArticleInput = z
+  .strictObject({
+    sku: inventoryCode,
+    name: text,
+    unit: key.optional(),
+    baseUnitCode: unitCode.optional(),
+    ean: eanInput.optional(),
+    location: key.optional(),
+  })
+  .refine(
+    (value) => value.unit !== undefined || value.baseUnitCode !== undefined,
+    "An article base unit is required",
+  );
 export const createPositionInput = z.strictObject({ location: key });
 export const patchArticleInput = z
   .strictObject({
@@ -70,12 +86,16 @@ export const patchArticleInput = z
     name: text.optional(),
     ean: eanInput.optional(),
     categoryIds: categoryIds.optional(),
+    identifiers: z.array(identifierInput).max(100).optional(),
+    units: z.array(articleUnitInput).max(100).optional(),
   })
   .refine(
     (input) =>
       input.name !== undefined ||
       input.ean !== undefined ||
-      input.categoryIds !== undefined,
+      input.categoryIds !== undefined ||
+      input.identifiers !== undefined ||
+      input.units !== undefined,
     "At least one editable field is required",
   );
 
@@ -107,6 +127,9 @@ const identity = {
 export const articleDetail = z.strictObject({
   ...identity,
   categoryIds: z.array(uuid),
+  baseUnitCode: unitCode.nullable(),
+  identifiers: z.array(identifierView),
+  units: z.array(articleUnitView),
   positions: z.array(
     z.strictObject({ id: uuid, location: z.string(), ...quantities }),
   ),

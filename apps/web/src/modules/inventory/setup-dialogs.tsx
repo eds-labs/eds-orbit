@@ -6,9 +6,14 @@ import {
   FieldGroup,
   FieldLabel,
   Input,
+  Loading,
   Modal,
 } from "@/components/ui/primitives";
 import { ApiError, useMutation } from "@/lib/api";
+import {
+  trimInventoryCode,
+  isInventoryCode,
+} from "../../../../../packages/module-contracts/src/inventory-identities.ts";
 import type { Locale } from "@/lib/i18n";
 import {
   createArticle,
@@ -16,9 +21,13 @@ import {
   patchCategory,
   type ArticleCategory,
   type ArticleDetail,
+  type UnitCatalog,
 } from "./api";
 import { isArticleEan } from "./article-drafts";
 import { categoryParentOptions } from "./category-navigation";
+import { InventoryRequestError } from "./inventory-request-error";
+import { unitLabel } from "./unit-label";
+import type { useInventoryQuery } from "./use-inventory-query";
 import styles from "./inventory.module.css";
 
 function field(form: FormData, name: string) {
@@ -29,46 +38,53 @@ export function CreateArticleDialog({
   base,
   locale,
   locations,
+  unitCatalog,
   onClose,
   onCreated,
 }: {
   base: string;
   locale: Locale;
   locations: string[];
+  unitCatalog: ReturnType<typeof useInventoryQuery<UnitCatalog>>;
   onClose: () => void;
   onCreated: (detail: ArticleDetail) => void;
 }) {
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const mutation = useMutation();
   const id = useId();
+  const baseUnitChoices = unitCatalog.data?.items ?? [];
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const sku = field(form, "sku");
+    const sku = trimInventoryCode(String(form.get("sku") ?? ""));
     const name = field(form, "name");
-    const unit = field(form, "unit");
+    const baseUnitCode = field(form, "baseUnitCode");
     const ean = field(form, "ean");
     const location = field(form, "location");
     const created = await mutation.run(async () => {
-      if (!sku || !name || !unit)
+      if (
+        !isInventoryCode(sku) ||
+        !name ||
+        !baseUnitChoices.some(({ code }) => code === baseUnitCode)
+      )
         throw new Error(
           L(
-            "Artikelnummer, Bezeichnung und Einheit sind erforderlich.",
-            "Enter a SKU, name and unit.",
+            "Gib Artikelnummer und Bezeichnung ein und wähle eine Basiseinheit.",
+            "Enter a SKU and name, and choose a base unit.",
           ),
         );
       if (!isArticleEan(ean))
         throw new Error(
           L(
-            "EAN/GTIN muss 8, 12, 13 oder 14 Ziffern enthalten.",
-            "EAN/GTIN must contain 8, 12, 13 or 14 digits.",
+            "Gib eine EAN/GTIN mit 8, 12, 13 oder 14 Ziffern und gültiger Prüfziffer ein.",
+            "Enter an EAN/GTIN with 8, 12, 13 or 14 digits and a valid check digit.",
           ),
         );
       try {
         return await createArticle(base, {
           sku,
           name,
-          unit,
+          baseUnitCode,
           ean: ean || null,
           ...(location && { location }),
         });
@@ -83,6 +99,27 @@ export function CreateArticleDialog({
               "A stock position already exists for this SKU at this location.",
             ),
           );
+        if (error instanceof ApiError) {
+          const messages: Record<string, string> = {
+            INVENTORY_SKU_CONFLICT: L(
+              "Diese Artikelnummer ist im Projekt bereits vergeben.",
+              "This SKU is already assigned in this project.",
+            ),
+            INVENTORY_IDENTIFIER_CONFLICT: L(
+              "Diese EAN/GTIN oder Artikelnummer ist im Projekt bereits als Kennung vergeben.",
+              "This EAN/GTIN or SKU is already assigned as a code in this project.",
+            ),
+            INVENTORY_GTIN_INVALID: L(
+              "Die EAN/GTIN hat keine gültige Prüfziffer.",
+              "The EAN/GTIN has an invalid check digit.",
+            ),
+            INVENTORY_UNIT_INVALID: L(
+              "Wähle eine vorhandene Basiseinheit aus dem Einheitenstamm.",
+              "Choose an existing base unit from the unit catalog.",
+            ),
+          };
+          if (messages[error.code]) throw new Error(messages[error.code]);
+        }
         throw error;
       }
     });
@@ -101,7 +138,7 @@ export function CreateArticleDialog({
             </FieldLabel>
             <Input
               required
-              maxLength={160}
+              maxLength={320}
               id={`${id}-sku`}
               name="sku"
               autoComplete="off"
@@ -115,15 +152,36 @@ export function CreateArticleDialog({
           </Field>
           <Field>
             <FieldLabel htmlFor={`${id}-unit`}>
-              {L("Einheit", "Unit")}
+              {L("Basiseinheit", "Base unit")}
             </FieldLabel>
-            <Input
-              required
-              maxLength={160}
-              id={`${id}-unit`}
-              name="unit"
-              defaultValue={L("Stück", "piece")}
-            />
+            {unitCatalog.loading && !baseUnitChoices.length ? (
+              <Loading
+                label={L("Einheiten werden geladen …", "Loading units…")}
+              />
+            ) : unitCatalog.error ? (
+              <InventoryRequestError
+                error={unitCatalog.error}
+                locale={locale}
+                retry={unitCatalog.refresh}
+              />
+            ) : (
+              <select
+                id={`${id}-unit`}
+                className="input"
+                name="baseUnitCode"
+                required
+                defaultValue="piece"
+              >
+                <option value="">
+                  {L("Basiseinheit auswählen", "Select a base unit")}
+                </option>
+                {baseUnitChoices.map((unit) => (
+                  <option key={unit.code} value={unit.code}>
+                    {unitLabel(unit, locale)}
+                  </option>
+                ))}
+              </select>
+            )}
           </Field>
           <Field>
             <FieldLabel htmlFor={`${id}-ean`}>EAN/GTIN</FieldLabel>
@@ -164,7 +222,12 @@ export function CreateArticleDialog({
           <Button type="button" variant="outline" onClick={onClose}>
             {L("Abbrechen", "Cancel")}
           </Button>
-          <Button type="submit" disabled={mutation.pending}>
+          <Button
+            type="submit"
+            disabled={
+              mutation.pending || !baseUnitChoices.length || !!unitCatalog.error
+            }
+          >
             {mutation.pending
               ? L("Wird gespeichert …", "Saving…")
               : L("Artikel speichern", "Save item")}

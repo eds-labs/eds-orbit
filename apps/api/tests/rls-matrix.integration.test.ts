@@ -43,7 +43,10 @@ const PROJECT_TABLES = [
   "ImageProvenance",
   "InventoryArticle",
   "InventoryArticleCategory",
+  "InventoryArticleIdentifier",
+  "InventoryArticleUnit",
   "InventoryCategory",
+  "InventoryUnit",
   "KnowledgeChunk",
   "KnowledgeDocument",
   "KnowledgeIndex",
@@ -793,17 +796,62 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         userId: s.userId,
       };
       await tx.projectListPreference.create({
-        data: { ...owner, listId: "inventory.articles", preferences: { columns: [] } },
+        data: {
+          ...owner,
+          listId: "inventory.articles",
+          preferences: { columns: [] },
+        },
       });
-      const projectScope = { workspaceId: s.workspaceId, projectId: s.projectId };
+      const projectScope = {
+        workspaceId: s.workspaceId,
+        projectId: s.projectId,
+      };
       const article = await tx.inventoryArticle.create({
-        data: { ...projectScope, id: randomUUID(), sku: "RLS", name: "Synthetic valve", unit: "piece" },
+        data: {
+          ...projectScope,
+          id: randomUUID(),
+          sku: "RLS",
+          name: "Synthetic valve",
+          unit: "piece",
+        },
       });
       const inventoryCategory = await tx.inventoryCategory.create({
         data: { ...projectScope, id: randomUUID(), name: "Synthetic parts" },
       });
       await tx.inventoryArticleCategory.create({
-        data: { ...projectScope, articleId: article.id, categoryId: inventoryCategory.id },
+        data: {
+          ...projectScope,
+          articleId: article.id,
+          categoryId: inventoryCategory.id,
+        },
+      });
+      const unit = await tx.inventoryUnit.create({
+        data: {
+          ...projectScope,
+          code: "carton",
+          label: "Carton",
+          dimension: "package",
+        },
+      });
+      await tx.inventoryArticleUnit.create({
+        data: {
+          ...projectScope,
+          articleId: article.id,
+          unitCode: unit.code,
+          roles: ["packaging"],
+          numerator: "12",
+          denominator: "1",
+        },
+      });
+      await tx.inventoryArticleIdentifier.create({
+        data: {
+          ...projectScope,
+          id: randomUUID(),
+          articleId: article.id,
+          kind: "internal_barcode",
+          value: "RLS-ALTERNATE",
+          unitCode: unit.code,
+        },
       });
       await tx.notification.create({
         data: { ...owner, moduleId: "knowledge", kind: "rls_seed", title: "x" },
@@ -2097,6 +2145,63 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       inboxes.get(a.projectId),
     );
     expect(bound.error ?? "updated").toMatch(/foreign key/);
+  });
+
+  it("keeps inventory identifiers and unit references inside one project, even past RLS", async () => {
+    const localArticle = await asScope(a, (tx) =>
+      tx.inventoryArticle.findFirstOrThrow({ where: { sku: "RLS" } }),
+    );
+    for (const target of [b, c]) {
+      const foreignArticle = await asScope(target, (tx) =>
+        tx.inventoryArticle.findFirstOrThrow({ where: { sku: "RLS" } }),
+      );
+      const identifier = await attempt(
+        a,
+        `INSERT INTO "InventoryArticleIdentifier" (id, "workspaceId", "projectId", "articleId", kind, value)
+         VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 'internal_barcode', 'RLS-FOREIGN-IDENTIFIER')`,
+        randomUUID(),
+        a.workspaceId,
+        a.projectId,
+        foreignArticle.id,
+      );
+      expect(identifier.error ?? "inserted").toMatch(/foreign key/);
+    }
+
+    await asScope(b, (tx) =>
+      tx.inventoryUnit.create({
+        data: {
+          workspaceId: b.workspaceId,
+          projectId: b.projectId,
+          code: "foreign-package",
+          label: "Foreign package",
+          dimension: "package",
+        },
+      }),
+    );
+    const conversion = await attempt(
+      a,
+      `INSERT INTO "InventoryArticleUnit" ("workspaceId", "projectId", "articleId", "unitCode", roles, numerator, denominator)
+       VALUES ($1::uuid, $2::uuid, $3::uuid, 'foreign-package', ARRAY['packaging'], '12', '1')`,
+      a.workspaceId,
+      a.projectId,
+      localArticle.id,
+    );
+    expect(conversion.error ?? "inserted").toMatch(/foreign key/);
+    const localUnit = await asScope(a, (tx) =>
+      tx.inventoryUnit.findFirstOrThrow(),
+    );
+    const mismatchedBase = await attempt(
+      a,
+      `INSERT INTO "InventoryArticle" (id, "workspaceId", "projectId", sku, name, unit, "baseUnitCode")
+       VALUES ($1::uuid, $2::uuid, $3::uuid, 'RLS-BASE-MISMATCH', 'RLS article', 'different-unit', $4)`,
+      randomUUID(),
+      a.workspaceId,
+      a.projectId,
+      localUnit.code,
+    );
+    expect(mismatchedBase.error ?? "inserted").toMatch(
+      /baseUnitCode_agrees_with_unit/,
+    );
   });
 
   it("keeps finance references inside one project, even past RLS", async () => {

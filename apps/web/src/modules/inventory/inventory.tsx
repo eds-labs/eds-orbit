@@ -11,7 +11,12 @@ import {
   Input,
   Loading,
 } from "@/components/ui/primitives";
+import { ApiError, useMutation } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
+import {
+  trimInventoryCode,
+  isInventoryCode,
+} from "../../../../../packages/module-contracts/src/inventory-identities.ts";
 import { PageHead } from "@/platform/ui/collection";
 import {
   ConfigurableTable,
@@ -26,11 +31,14 @@ import {
   articlePath,
   articlePreferencePath,
   inventoryPath,
+  lookupArticle,
+  unitCatalogPath,
   type ArticleCategory,
   type ArticleColumn,
   type ArticleDetail,
   type ArticleList,
   type ArticleRow,
+  type UnitCatalog,
 } from "./api";
 import { ArticleDetails } from "./article-details";
 import { useInventoryArticleDraft } from "./article-drafts";
@@ -53,6 +61,7 @@ import {
 } from "./article-list-preference";
 import { CategoryNavigation } from "./category-navigation";
 import { CategoryDialog, CreateArticleDialog } from "./setup-dialogs";
+import { UnitCatalogDialog } from "./unit-catalog-dialog";
 import { useInventoryQuery } from "./use-inventory-query";
 import styles from "./inventory.module.css";
 
@@ -96,6 +105,11 @@ function ArticleWorkspace({
     "missing" | "created" | "category" | null
   >(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [unitCatalogOpen, setUnitCatalogOpen] = useState(false);
+  const unitCatalog = useInventoryQuery<UnitCatalog>(unitCatalogPath(base));
+  const [lookupTarget, setLookupTarget] = useState("");
+  const [matched, setMatched] = useState<ArticleDetail | null>(null);
+  const lookup = useMutation();
   const [categoryDialog, setCategoryDialog] = useState<{
     category: ArticleCategory | null;
   } | null>(null);
@@ -219,7 +233,7 @@ function ArticleWorkspace({
   useEffect(() => {
     // Search as the user types while the detail pane is clean. A dirty draft
     // uses the explicit search action so the dialog never interrupts typing.
-    const q = search.trim();
+    const q = trimInventoryCode(search);
     if (q === context.q || draft.dirty || draft.saving || createOpen) return;
     const timer = window.setTimeout(() => {
       selectedAtCreation.current = null;
@@ -243,8 +257,39 @@ function ArticleWorkspace({
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const q = search.trim();
+    const q = trimInventoryCode(search);
     if (q !== context.q) changeFilters({ q });
+  }
+
+  async function findExactCode() {
+    const code = trimInventoryCode(search);
+    if (!isInventoryCode(code) || lookup.pending) return;
+    setLookupTarget(code);
+    setMatched(null);
+    const detail = await lookup.run(async () => {
+      try {
+        return await lookupArticle(base, code);
+      } catch (error) {
+        if (error instanceof ApiError) {
+          if (error.code === "INVENTORY_LOOKUP_AMBIGUOUS")
+            throw new Error(
+              L(
+                "Die Kennung passt zu mehreren Artikeln. Wähle den Artikel in der Liste oder prüfe die Altdaten.",
+                "The code matches multiple items. Select the item in the list or review its legacy identifiers.",
+              ),
+            );
+          if (error.status === 404)
+            throw new Error(
+              L(
+                "Für diese Kennung wurde kein Artikel gefunden.",
+                "No item was found for this code.",
+              ),
+            );
+        }
+        throw error;
+      }
+    });
+    if (detail) setMatched(detail);
   }
 
   function changeView(next: TableView<ArticleColumn>) {
@@ -362,12 +407,22 @@ function ArticleWorkspace({
           )}
         >
           {write && !unavailable && (
-            <Button
-              type="button"
-              onClick={() => transition.run(() => setCreateOpen(true))}
-            >
-              <Plus aria-hidden="true" /> {L("Artikel anlegen", "Create item")}
-            </Button>
+            <div className={styles.pageActions}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setUnitCatalogOpen(true)}
+              >
+                {L("Einheiten verwalten", "Manage units")}
+              </Button>
+              <Button
+                type="button"
+                onClick={() => transition.run(() => setCreateOpen(true))}
+              >
+                <Plus aria-hidden="true" />{" "}
+                {L("Artikel anlegen", "Create item")}
+              </Button>
+            </div>
           )}
         </PageHead>
         <section
@@ -403,14 +458,29 @@ function ArticleWorkspace({
                 />
                 <span id={`${searchId}-hint`} className="sr-only">
                   {L(
-                    "Nach Artikelnummer, Bezeichnung oder EAN/GTIN suchen.",
-                    "Search by SKU, name or EAN/GTIN.",
+                    "Nach Artikelnummer, Bezeichnung, EAN/GTIN oder alternativen Kennungen suchen.",
+                    "Search by SKU, name, EAN/GTIN or alternative identifiers.",
                   )}
                 </span>
               </div>
-              <Button type="submit" variant="outline">
-                {L("Suchen", "Search")}
-              </Button>
+              <div className={styles.searchActions}>
+                <Button type="submit" variant="outline">
+                  {L("Suchen", "Search")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={
+                    !isInventoryCode(trimInventoryCode(search)) ||
+                    lookup.pending
+                  }
+                  onClick={() => void findExactCode()}
+                >
+                  {lookup.pending
+                    ? L("Kennung wird gesucht …", "Looking up code…")
+                    : L("Kennung exakt suchen", "Find exact code")}
+                </Button>
+              </div>
             </form>
             <div className={styles.locationField}>
               <label className="field-label" htmlFor={locationId}>
@@ -436,6 +506,32 @@ function ArticleWorkspace({
               </select>
             </div>
           </div>
+          {lookupTarget &&
+            lookupTarget === trimInventoryCode(search) &&
+            (lookup.error || matched) &&
+            (lookup.error ? (
+              <Alert kind="error">{lookup.error}</Alert>
+            ) : (
+              matched && (
+                <Alert kind="info">
+                  <div className={styles.pageActions}>
+                    <span>
+                      {matched.sku} · {matched.name}
+                    </span>
+                    <Button asChild size="sm" variant="outline">
+                      <Link
+                        href={articleHref(projectId, matched.id)}
+                        onNavigate={() =>
+                          rememberArticleVisit(scopeKey, matched.id)
+                        }
+                      >
+                        {L("Gefundenen Artikel öffnen", "Open matched item")}
+                      </Link>
+                    </Button>
+                  </div>
+                </Alert>
+              )
+            ))}
           {notice && (
             <Alert kind={notice === "missing" ? "info" : "success"}>
               {notice === "missing"
@@ -591,6 +687,7 @@ function ArticleWorkspace({
             draft={draft}
             categories={categories}
             locations={locations}
+            unitCatalog={unitCatalog}
             location={context.location}
             base={base}
             write={
@@ -636,8 +733,17 @@ function ArticleWorkspace({
           base={base}
           locale={locale}
           locations={locations}
+          unitCatalog={unitCatalog}
           onClose={() => setCreateOpen(false)}
           onCreated={onCreated}
+        />
+      )}
+      {write && !unavailable && unitCatalogOpen && (
+        <UnitCatalogDialog
+          base={base}
+          locale={locale}
+          resource={unitCatalog}
+          onClose={() => setUnitCatalogOpen(false)}
         />
       )}
       {write && !unavailable && categoryDialog && (

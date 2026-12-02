@@ -9,6 +9,8 @@ import {
 } from "../../../../../packages/module-contracts/src/domain-values.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
 import { requireModule } from "./gate.ts";
+import { requireFreeSku } from "./identifiers.ts";
+import { inventoryCode } from "./identity-schemas.ts";
 import { authorize } from "../../platform/tenancy/permissions.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { READ, WRITE } from "./permissions.ts";
@@ -33,7 +35,7 @@ export async function requireInventoryAccess(
 export async function createStockItem(tx: DbTx, s: Scope, raw: unknown) {
   await requireInventoryAccess(tx, s, true);
   const i = z
-    .object({ sku: key, variant: text, unit: key, location: key })
+    .object({ sku: inventoryCode, variant: text, unit: key, location: key })
     .strict()
     .parse(raw);
   const old = await tx.financeStockItem.findFirst({
@@ -45,8 +47,9 @@ export async function createStockItem(tx: DbTx, s: Scope, raw: unknown) {
       fail("RETRY_CONFLICT");
     return old;
   }
-  // This route deliberately creates a separate article. SKU reuse alone does
-  // not identify a master across locations. Explicit links use the article route.
+  // An exact legacy position replay is still supported. New stock positions
+  // for an existing article require the explicit, UUID-based position route.
+  await requireFreeSku(tx, s, i.sku);
   const article = await tx.inventoryArticle.create({
     data: { ...ids(s), sku: i.sku, name: i.variant, unit: i.unit },
     select: { id: true },

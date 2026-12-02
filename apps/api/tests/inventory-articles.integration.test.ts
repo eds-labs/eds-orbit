@@ -1,3 +1,5 @@
+import { Client } from "pg";
+import { isLocalTestDatabase } from "../../../scripts/test-database.ts";
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { authDb, scoped } from "../../../packages/db/src/index.ts";
@@ -9,6 +11,21 @@ type Article = {
   id: string;
   version: number;
   name: string;
+  sku: string;
+  unit: string;
+  baseUnitCode: string | null;
+  identifiers: {
+    id: string;
+    kind: string;
+    value: string;
+    unitCode: string | null;
+  }[];
+  units: {
+    unitCode: string;
+    roles: string[];
+    numerator: string;
+    denominator: string;
+  }[];
   ean: string | null;
   positions: { id: string; location: string; onHand: number }[];
 };
@@ -24,7 +41,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       foreign: string;
     const users = new Map<Person, { id: string; cookie: string }>();
     const call = (
-      method: "GET" | "POST" | "PATCH" | "PUT",
+      method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE",
       path: string,
       payload?: object,
       who: Person = "owner",
@@ -277,10 +294,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     });
 
     it("sorts the authorized complete result with an ascending ID tie-break and null EANs last", async () => {
-      const [a, b, low, empty] = await Promise.all([
-        create("PAGING-A", { ean: "00123456" }),
-        create("PAGING-B", { ean: "00123456" }),
-        create("PAGING-C", { ean: "00001234" }),
+      const [high, low, a, b] = await Promise.all([
+        create("PAGING-A", { ean: "00123457" }),
+        create("PAGING-B", { ean: "00000017" }),
+        create("PAGING-C"),
         create("PAGING-D"),
       ]);
       const tied = [a.id, b.id].sort();
@@ -298,8 +315,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         }
         expect(ids).toEqual(
           direction === "asc"
-            ? [low.id, ...tied, empty.id]
-            : [...tied, low.id, empty.id],
+            ? [low.id, high.id, ...tied]
+            : [high.id, low.id, ...tied],
         );
       }
       expect((await call("GET", "/articles?sort=workspaceId")).statusCode).toBe(
@@ -487,6 +504,446 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       }
     });
 
+    it("serializes normalized SKU creation, preserves display and isolates independent project and organization namespaces", async () => {
+      const body = { name: "Synthetic identifier test", baseUnitCode: "piece" };
+      const replies = await Promise.all([
+        call("POST", "/articles", { ...body, sku: " SKU-AP01-1 \t" }),
+        call("POST", "/articles", { ...body, sku: "sku-ap01-1" }),
+      ]);
+      expect(replies.map((reply) => reply.statusCode).sort()).toEqual([
+        200, 409,
+      ]);
+      const success = replies
+        .find((reply) => reply.statusCode === 200)!
+        .json<Article>();
+      const collision = replies.find((reply) => reply.statusCode === 409)!;
+      expect(collision.json()).toMatchObject({
+        error: { code: "INVENTORY_SKU_CONFLICT" },
+      });
+      expect(["SKU-AP01-1", "sku-ap01-1"]).toContain(success.sku);
+      expect(success.unit).toBe("piece");
+      expect(success.baseUnitCode).toBe("piece");
+      expect(
+        await result(call("GET", "/articles/lookup?code=SKU-ap01-1")),
+      ).toMatchObject({ id: success.id });
+      const sister = await result<Article>(
+        call(
+          "POST",
+          "/articles",
+          { ...body, sku: "SKU-AP01-1" },
+          "owner",
+          sibling,
+        ),
+      );
+      expect(sister.id).not.toBe(success.id);
+      const externalWorkspace = await authDb.workspace.create({
+        data: {
+          name: "Independent inventory organization",
+          members: {
+            create: { userId: users.get("owner")!.id, role: "owner" },
+          },
+        },
+      });
+      const independent = await authDb.project.create({
+        data: {
+          workspaceId: externalWorkspace.id,
+          name: "Independent inventory project",
+        },
+      });
+      await scoped(externalWorkspace.id, independent.id, (tx) =>
+        tx.projectModule.create({
+          data: {
+            workspaceId: externalWorkspace.id,
+            projectId: independent.id,
+            moduleId: "inventory",
+            moduleVersion: "1.0.0",
+            enabled: true,
+          },
+        }),
+      );
+      const external = await result<Article>(
+        call(
+          "POST",
+          "/articles",
+          { ...body, sku: "sku-ap01-1" },
+          "owner",
+          independent.id,
+        ),
+      );
+      expect(external.id).not.toBe(success.id);
+      expect(
+        (
+          await call(
+            "GET",
+            "/articles/lookup?code=SKU-ap01-1",
+            undefined,
+            "owner",
+            foreign,
+          )
+        ).statusCode,
+      ).toBe(404);
+    });
+
+    it("validates all four GTIN lengths, preserves zeros, and reconciles equivalent scan representations", async () => {
+      const g = ["07123450", "036000291452", "4006381333931", "10012345000017"];
+      for (const [index, ean] of g.entries()) {
+        const created = await create("AP01-GTIN-" + index, { ean });
+        expect(created.ean).toBe(ean);
+        const invalid = ean.slice(0, -1) + ((Number(ean.at(-1)) + 1) % 10);
+        const rejected = await call("PATCH", "/articles/" + created.id, {
+          version: created.version,
+          ean: invalid,
+        });
+        expect(rejected.statusCode).toBe(400);
+        expect(rejected.json()).toMatchObject({
+          error: { code: "INVENTORY_GTIN_INVALID" },
+        });
+      }
+      const upc = await result<Article>(
+        call("GET", "/articles/lookup?code=00036000291452"),
+      );
+      expect(upc.ean).toBe("036000291452");
+      const ambiguousNew = await call("POST", "/articles", {
+        name: "Duplicate code",
+        sku: "AP01-GTIN-DUP",
+        unit: "piece",
+        ean: "0036000291452",
+      });
+      expect(ambiguousNew.statusCode).toBe(409);
+      expect(ambiguousNew.json()).toMatchObject({
+        error: { code: "INVENTORY_IDENTIFIER_CONFLICT" },
+      });
+    });
+
+    it("creates, updates and removes typed alternatives atomically with the article draft", async () => {
+      const first = await create("AP01-BARCODE-ARTICLE");
+      const other = await create("AP01-BARCODE-OTHER");
+      const path = "/articles/" + first.id;
+      const saved = await result<Article>(
+        call("PATCH", path, {
+          version: first.version,
+          identifiers: [
+            { kind: "internal_barcode", value: "  Ap01-internal  " },
+            { kind: "alternate_sku", value: "Ap01-alt" },
+          ],
+        }),
+      );
+      const internal = saved.identifiers.find(
+        (entry) => entry.kind === "internal_barcode",
+      )!;
+      const alternate = saved.identifiers.find(
+        (entry) => entry.kind === "alternate_sku",
+      )!;
+      expect(internal.value).toBe("Ap01-internal");
+      expect(alternate.unitCode).toBeNull();
+      expect(
+        await result(call("GET", "/articles/lookup?code=ap01-INTERNAL")),
+      ).toMatchObject({ id: first.id });
+      expect(
+        await result(call("GET", "/articles?q=ap01-intern")),
+      ).toMatchObject({ total: 1, items: [{ id: first.id }] });
+      const duplicate = await call("PATCH", "/articles/" + other.id, {
+        version: other.version,
+        name: "Must not save",
+        identifiers: [{ kind: "external_code", value: "AP01-alt" }],
+      });
+      expect(duplicate.statusCode).toBe(409);
+      expect(duplicate.json()).toMatchObject({
+        error: { code: "INVENTORY_IDENTIFIER_CONFLICT" },
+      });
+      expect(await result(call("GET", "/articles/" + other.id))).toMatchObject({
+        version: other.version,
+        name: other.name,
+      });
+      const edited = await result<Article>(
+        call("PATCH", path, {
+          version: saved.version,
+          identifiers: [{ ...alternate, value: "AP01-edited" }],
+        }),
+      );
+      expect(edited.identifiers).toMatchObject([
+        { id: alternate.id, value: "AP01-edited" },
+      ]);
+      expect(
+        (await call("GET", "/articles/lookup?code=AP01-alt")).statusCode,
+      ).toBe(404);
+      expect(
+        (
+          await call(
+            "GET",
+            "/articles/lookup?code=AP01-edited",
+            undefined,
+            "owner",
+            sibling,
+          )
+        ).statusCode,
+      ).toBe(404);
+      expect(
+        (await call("PATCH", path, { version: saved.version, identifiers: [] }))
+          .statusCode,
+      ).toBe(409);
+      expect(
+        (
+          await call(
+            "PATCH",
+            path,
+            { version: edited.version, identifiers: [] },
+            "viewer",
+          )
+        ).statusCode,
+      ).toBe(403);
+      const removed = await result<Article>(
+        call("PATCH", path, { version: edited.version, identifiers: [] }),
+      );
+      expect(removed.identifiers).toEqual([]);
+    });
+
+    it("reports legacy lookup ambiguity and permits unrelated edits despite a bad historical check digit", async () => {
+      const url = new URL(process.env.TEST_MIGRATION_DATABASE_URL!);
+      expect(isLocalTestDatabase(url)).toBe(true);
+      const migrator = new Client({ connectionString: url.toString() });
+      const a = randomUUID(),
+        b = randomUUID();
+      await migrator.connect();
+      try {
+        await migrator.query("BEGIN");
+        await migrator.query(
+          "SELECT set_config('app.workspace_id',$1,true),set_config('app.project_id',$2,true)",
+          [workspaceId, projectId],
+        );
+        // Recreate pre-migration records only in the isolated test fixture.
+        await migrator.query(
+          'ALTER TABLE "InventoryArticle" DISABLE TRIGGER inventory_guard_article_identity',
+        );
+        for (const [id, sku] of [
+          [a, "LEGACY-AP01"],
+          [b, " legacy-ap01 "],
+        ]) {
+          await migrator.query(
+            'INSERT INTO "InventoryArticle" ("id","workspaceId","projectId","sku","name","unit","ean") VALUES ($1,$2,$3,$4,$5,$6,$7)',
+            [
+              id,
+              workspaceId,
+              projectId,
+              sku,
+              "Historical item",
+              "Stück",
+              "07654321",
+            ],
+          );
+        }
+        await migrator.query(
+          'ALTER TABLE "InventoryArticle" ENABLE TRIGGER inventory_guard_article_identity',
+        );
+        await migrator.query("COMMIT");
+      } finally {
+        await migrator.end();
+      }
+      for (const code of ["legacy-ap01", "07654321"]) {
+        const response = await call("GET", "/articles/lookup?code=" + code);
+        expect(response.statusCode).toBe(409);
+        expect(response.json()).toMatchObject({
+          error: { code: "INVENTORY_LOOKUP_AMBIGUOUS" },
+        });
+      }
+      const saved = await result<Article>(
+        call("PATCH", "/articles/" + a, {
+          version: 1,
+          name: "Legacy correction",
+          ean: "07654321",
+        }),
+      );
+      expect(saved).toMatchObject({ id: a, ean: "07654321", unit: "Stück" });
+    });
+
+    it("governs project base units and converts standard and product packaging units exactly", async () => {
+      const createdUnit = await result<{ code: string }>(
+        call("POST", "/units", {
+          code: "quarter-kg",
+          label: "Quarter kilogram",
+          dimension: "mass",
+          factorNumerator: "1",
+          factorDenominator: "4",
+        }),
+      );
+      expect(createdUnit.code).toBe("quarter-kg");
+      expect(await result(call("GET", "/units"))).toMatchObject({
+        items: expect.arrayContaining([
+          expect.objectContaining({ code: "kg", builtin: true }),
+          expect.objectContaining({ code: "quarter-kg", builtin: false }),
+        ]),
+      });
+      expect(
+        (
+          await call("POST", "/units", {
+            code: "bad-unit",
+            label: "Bad unit",
+            dimension: "mass",
+            factorNumerator: "1",
+            factorDenominator: "0",
+          })
+        ).statusCode,
+      ).toBe(400);
+      expect(
+        (
+          await call(
+            "POST",
+            "/articles",
+            {
+              sku: "UNIT-FOREIGN",
+              name: "Foreign custom code",
+              baseUnitCode: "quarter-kg",
+            },
+            "owner",
+            sibling,
+          )
+        ).statusCode,
+      ).toBe(400);
+      expect(
+        (
+          await call(
+            "POST",
+            "/units",
+            {
+              code: "viewer-unit",
+              label: "Viewer",
+              dimension: "count",
+              factorNumerator: "1",
+              factorDenominator: "1",
+            },
+            "viewer",
+          )
+        ).statusCode,
+      ).toBe(403);
+      const packageBase = await result<Article>(
+        call("POST", "/articles", {
+          sku: "AP01-PACKAGE-BASE",
+          name: "Package base",
+          baseUnitCode: "carton",
+        }),
+      );
+      const packagePath = "/articles/" + packageBase.id;
+      const mixed = await call("PATCH", packagePath, {
+        version: packageBase.version,
+        units: [
+          { unitCode: "m", roles: ["sale"], numerator: "1", denominator: "2" },
+          {
+            unitCode: "kg",
+            roles: ["purchase"],
+            numerator: "1",
+            denominator: "3",
+          },
+        ],
+      });
+      expect(mixed.statusCode).toBe(400);
+      expect(mixed.json()).toMatchObject({
+        error: { code: "INVENTORY_UNIT_INCOMPATIBLE" },
+      });
+      expect(await result(call("GET", packagePath))).toMatchObject({
+        units: [],
+        version: packageBase.version,
+      });
+      const article = await result<Article>(
+        call("POST", "/articles", {
+          sku: "AP01-UNIT",
+          name: "Measured product",
+          baseUnitCode: "kg",
+          location: "AP01 floor",
+        }),
+      );
+      const path = "/articles/" + article.id;
+      const invalid = await call("PATCH", path, {
+        version: article.version,
+        units: [{ unitCode: "m", roles: ["sale"] }],
+      });
+      expect(invalid.statusCode).toBe(400);
+      expect(invalid.json()).toMatchObject({
+        error: { code: "INVENTORY_UNIT_INCOMPATIBLE" },
+      });
+      const saved = await result<Article>(
+        call("PATCH", path, {
+          version: article.version,
+          units: [
+            { unitCode: "g", roles: ["sale"] },
+            { unitCode: "quarter-kg", roles: ["purchase"] },
+            {
+              unitCode: "carton",
+              roles: ["sale", "packaging"],
+              numerator: "12",
+              denominator: "1",
+            },
+          ],
+          identifiers: [
+            {
+              kind: "internal_barcode",
+              value: "AP01-CARTON-BARCODE",
+              unitCode: "carton",
+            },
+          ],
+        }),
+      );
+      const packagingConflict = await call("PATCH", path, {
+        version: saved.version,
+        identifiers: [
+          { kind: "internal_barcode", value: "ap01-unit", unitCode: "carton" },
+        ],
+      });
+      expect(packagingConflict.statusCode).toBe(409);
+      expect(packagingConflict.json()).toMatchObject({
+        error: { code: "INVENTORY_IDENTIFIER_CONFLICT" },
+      });
+      expect(
+        await result(
+          call("GET", path + "/unit-conversion?from=g&to=kg&quantity=12.5"),
+        ),
+      ).toEqual({ numerator: "1", denominator: "80" });
+      expect(
+        await result(
+          call(
+            "GET",
+            path + "/unit-conversion?from=carton&to=quarter-kg&quantity=0.1",
+          ),
+        ),
+      ).toEqual({ numerator: "24", denominator: "5" });
+      expect(
+        (await call("PATCH", "/units/quarter-kg", { factorNumerator: "2" }))
+          .statusCode,
+      ).toBe(409);
+      expect((await call("DELETE", "/units/quarter-kg")).statusCode).toBe(409);
+      expect(
+        (await call("PATCH", path, { version: saved.version, units: [] }))
+          .statusCode,
+      ).toBe(409);
+      expect(
+        (
+          await call("PATCH", path, {
+            version: saved.version,
+            baseUnitCode: "g",
+          })
+        ).statusCode,
+      ).toBe(400);
+      expect(await result(call("GET", path))).toMatchObject({
+        id: article.id,
+        unit: "kg",
+        baseUnitCode: "kg",
+        positions: article.positions,
+      });
+      await result(
+        call("PATCH", path, {
+          version: saved.version,
+          identifiers: [],
+          units: [],
+        }),
+      );
+      expect(
+        await result(
+          call("PATCH", "/units/quarter-kg", { label: "Quarter kilo" }),
+        ),
+      ).toMatchObject({ label: "Quarter kilo" });
+      expect(await result(call("DELETE", "/units/quarter-kg"))).toEqual({
+        deleted: true,
+      });
+    });
     it("keeps project isolation, role checks and module activation authoritative", async () => {
       const article = await create("AUTH-100");
       expect(

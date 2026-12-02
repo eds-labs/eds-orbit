@@ -5,22 +5,28 @@
       "requirementId": "ART-001",
       "status": {
         "database": "partial",
-        "backend": "partial",
+        "backend": "verified",
         "frontend": "verified",
-        "tests": "partial"
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-1-identity-units.md#verification-and-ap01-progress",
+        "packages/db/prisma/migrations/202612020001_inventory_identity_units/migration.sql",
+        "apps/api/src/modules/inventory/articles.ts",
+        "apps/api/src/modules/inventory/identifiers.ts",
+        "apps/api/tests/inventory-articles.integration.test.ts",
+        "apps/web/tests/inventory-article-detail.spec.ts",
+        "scripts/test-inventory-migration.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-001",
         "AP00 executed verification — docs/erp/requirements/gap-analysis.md#execution"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — SKU persists at creation and reads into the table, editor and position key. The migration deliberately retains equal SKUs on distinct masters.",
-        "Gap or follow-up — Decide workspace versus project uniqueness and case normalization before any constraint. Reconcile scoped conflicts by UUID and keep position and document links.",
-        "Audit dependencies — MER-013, BST-001, ARC-002"
+        "New normalized SKUs are serialized and checked per project. Existing UUIDs and the immutable stored SKU/unit remain authoritative.",
+        "Existing conflicts remain visible. A master unique constraint awaits representative read-only preflight and conflict disposition."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T12:01:32Z"
     },
     {
       "requirementId": "ART-002",
@@ -47,42 +53,53 @@
       "requirementId": "ART-003",
       "status": {
         "database": "partial",
-        "backend": "partial",
+        "backend": "verified",
         "frontend": "verified",
-        "tests": "partial"
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-1-identity-units.md#verification-and-ap01-progress",
+        "packages/db/prisma/migrations/202612020001_inventory_identity_units/migration.sql",
+        "apps/api/src/modules/inventory/identifiers.ts",
+        "apps/api/tests/inventory-articles.integration.test.ts",
+        "apps/web/tests/inventory-article-detail.spec.ts",
+        "scripts/test-inventory-migration.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-003",
         "AP00 executed verification — docs/erp/requirements/gap-analysis.md#execution"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Nullable text, digit lengths 8/12/13/14, leading zero, clear and list sort are covered. Browser exposes an editable shared EAN/GTIN field.",
-        "Gap or follow-up — Define uniqueness, GTIN checksum policy, explicit UPC representation and identifier scope. Existing tests use valid-length examples and prove formatting, not full standards validation.",
-        "Audit dependencies — ART-004, MER-013"
+        "Primary ean stays text. Validated GTIN-8/12/13/14 preserve zeros and resolve to canonical scan keys. Chromium exercises a visible error and valid save.",
+        "Grandfathered invalid and duplicated code values are retained. The isolated preflight described them without changing them."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T12:01:32Z"
     },
     {
       "requirementId": "ART-004",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "implemented",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-1-identity-units.md#verification-and-ap01-progress",
+        "packages/db/prisma/migrations/202612020001_inventory_identity_units/migration.sql",
+        "apps/api/src/modules/inventory/identifiers.ts",
+        "apps/api/tests/inventory-articles.integration.test.ts",
+        "apps/web/tests/inventory-article-detail.spec.ts",
+        "apps/web/src/modules/inventory/article-identifiers-units.tsx",
+        "apps/api/tests/rls-matrix.integration.test.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-004"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Only one free-standing ean is stored; SKU is a separate master field.",
-        "Gap or follow-up — Add explicitly typed alternate identifiers with collision policy and lookup across aliases.",
-        "Audit dependencies — ART-003, MER-013"
+        "Scoped relational alternate codes support typed add, update and removal, exact and list search, packaging association and versioned save. API create/update/delete, denied foreign scope, legacy ambiguity and browser draft/rebase/lookup passed.",
+        "Browser acceptance exercised adding, rebase, lookup and persistence. Manufacturer-bound MPN and quantity-aware scanning remain separately scoped."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T12:01:32Z"
     },
     {
       "requirementId": "ART-005",
@@ -328,22 +345,28 @@
     {
       "requirementId": "ART-017",
       "status": {
-        "database": "implemented",
-        "backend": "implemented",
-        "frontend": "implemented",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-1-identity-units.md#verification-and-ap01-progress",
+        "packages/db/prisma/migrations/202612020001_inventory_identity_units/migration.sql",
+        "apps/api/src/modules/inventory/articles.ts",
+        "apps/api/src/modules/inventory/units.ts",
+        "apps/api/tests/inventory-articles.integration.test.ts",
+        "apps/web/tests/inventory-article-detail.spec.ts",
+        "scripts/test-inventory-migration.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-017"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — The unit is required on create and copied into the composite position FK. Both editors render the stored unit read-only.",
-        "Gap or follow-up — Preserve historical unit and stock. Decide separate unit catalog, accepted codes, conversions and any controlled unit correction.",
-        "Audit dependencies — STD-004, STD-005"
+        "Canonical base unit is selected at creation and fixed thereafter. Known legacy aliases are effective only and the stored unit survives. Old inventory position, reservation and commercial references passed the historical rehearsal.",
+        "Free legacy units outside the safe aliases need explicit business disposition. Unit changes with historical stock remain disallowed."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T12:01:32Z"
     },
     {
       "requirementId": "ART-018",
@@ -9637,42 +9660,51 @@
     {
       "requirementId": "STD-004",
       "status": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "evidence": [
+        "docs/erp/requirements/ap01-1-identity-units.md#verification-and-ap01-progress",
+        "packages/db/prisma/migrations/202612020001_inventory_identity_units/migration.sql",
+        "apps/api/src/modules/inventory/units.ts",
+        "apps/api/tests/inventory-articles.integration.test.ts",
+        "apps/web/tests/inventory-article-detail.spec.ts",
+        "apps/web/src/modules/inventory/unit-catalog-dialog.tsx",
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#std-004"
+      ],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [
+        "Inventory owns a scoped catalog with immutable presets and managed custom units. RLS and API guards restrict the scope. Chromium verifies create, relabel and delete."
+      ],
+      "lastReviewedAt": "2026-12-02T12:01:32Z"
+    },
+    {
+      "requirementId": "STD-005",
+      "status": {
         "database": "partial",
         "backend": "partial",
         "frontend": "partial",
         "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#std-004"
-      ],
-      "relatedIssues": [],
-      "relatedPullRequests": [],
-      "notes": [
-        "Observed — Article and stock positions persist unit text under a scoped FK. Create validates the text and details show it. There is no shared coded unit master.",
-        "Gap or follow-up — Define canonical units and snapshotted base units and backfill existing free text before using unit references.",
-        "Audit dependencies — STD-005, ART-001"
-      ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
-    },
-    {
-      "requirementId": "STD-005",
-      "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
-      },
-      "evidence": [
+        "docs/erp/requirements/ap01-1-identity-units.md#verification-and-ap01-progress",
+        "packages/db/prisma/migrations/202612020001_inventory_identity_units/migration.sql",
+        "apps/api/src/modules/inventory/units.ts",
+        "apps/api/tests/inventory-articles.integration.test.ts",
+        "apps/web/tests/inventory-article-detail.spec.ts",
+        "scripts/test-inventory-migration.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#std-005"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Inventory quantities are integers under the article's single unit, and no ratio/target unit exists in the source or position contracts.",
-        "Gap or follow-up — Define rational conversions, direction, precision and usage rules for purchasing, stock, price and document snapshots.",
-        "Audit dependencies — STD-004, ARC-011"
+        "Exact rational factors and conversions are implemented for compatible article units and explicit packaging ratios. The API tests exact physical and package calculations, incompatibility and immutable historical base units. Chromium covers a packaging ratio stored through quick/full edit.",
+        "Existing movement, reservation, Sales, Logistics and future Procurement paths still use their original units and integer amounts. Number precision extensions and end-to-end booking/release are future work."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T12:01:32Z"
     },
     {
       "requirementId": "STD-006",

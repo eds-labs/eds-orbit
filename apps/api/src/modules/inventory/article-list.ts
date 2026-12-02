@@ -1,5 +1,10 @@
 import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import {
+  inventoryLookupKey,
+  normalizeInventorySku,
+} from "../../../../../packages/module-contracts/src/inventory-identities.ts";
+import { codeMatchesArticle } from "./identifiers.ts";
 import type { ArticlePage, ArticleQuery } from "./article-schemas.ts";
 
 const sortFields = {
@@ -38,9 +43,16 @@ export async function listArticles(
     q === ""
       ? Prisma.empty
       : Prisma.sql`AND (
-    strpos(lower(article."sku"), lower(${q})) > 0
+    strpos(inventory_normalize_sku(article."sku"), ${normalizeInventorySku(q)}) > 0
     OR strpos(lower(article."name"), lower(${q})) > 0
     OR strpos(article."ean", ${q}) > 0
+    OR ${codeMatchesArticle(Prisma.sql`${inventoryLookupKey(q)}`)}
+    OR EXISTS (
+      SELECT 1 FROM "InventoryArticleIdentifier" AS alias
+      WHERE alias."workspaceId" = article."workspaceId"
+        AND alias."projectId" = article."projectId" AND alias."articleId" = article."id"
+        AND strpos(inventory_normalize_sku(alias."value"), ${normalizeInventorySku(q)}) > 0
+    )
   )`;
   const withLocation =
     location === undefined

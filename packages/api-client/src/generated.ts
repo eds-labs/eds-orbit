@@ -6765,6 +6765,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/inventory/articles/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/articles/lookup */
+        get: operations["GET__api_projects__projectId_inventory_articles_lookup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/articles/{id}/unit-conversion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/articles/:id/unit-conversion */
+        get: operations["GET__api_projects__projectId_inventory_articles__id_unit_conversion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/inventory/articles/{id}": {
         parameters: {
             query?: never;
@@ -6798,6 +6832,42 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/units": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/units */
+        get: operations["GET__api_projects__projectId_inventory_units"];
+        put?: never;
+        /** /api/projects/:projectId/inventory/units */
+        post: operations["POST__api_projects__projectId_inventory_units"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/units/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** /api/projects/:projectId/inventory/units/:code */
+        delete: operations["DELETE__api_projects__projectId_inventory_units__code"];
+        options?: never;
+        head?: never;
+        /** /api/projects/:projectId/inventory/units/:code */
+        patch: operations["PATCH__api_projects__projectId_inventory_units__code"];
         trace?: never;
     };
     "/api/projects/{projectId}/inventory/categories": {
@@ -69844,7 +69914,8 @@ export interface operations {
                 "application/json": {
                     sku: string;
                     name: string;
-                    unit: string;
+                    unit?: string;
+                    baseUnitCode?: string;
                     ean?: string | null;
                     location?: string;
                 };
@@ -69866,6 +69937,21 @@ export interface operations {
                         ean: string | null;
                         version: number;
                         categoryIds: string[];
+                        baseUnitCode: string | null;
+                        identifiers: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "gtin" | "ean" | "upc" | "internal_barcode" | "alternate_sku" | "external_code";
+                            value: string;
+                            unitCode: string | null;
+                        }[];
+                        units: {
+                            unitCode: string;
+                            roles: ("sale" | "purchase" | "packaging")[];
+                            numerator: string;
+                            denominator: string;
+                        }[];
                         positions: {
                             /** Format: uuid */
                             id: string;
@@ -69892,6 +69978,21 @@ export interface operations {
                         ean: string | null;
                         version: number;
                         categoryIds: string[];
+                        baseUnitCode: string | null;
+                        identifiers: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "gtin" | "ean" | "upc" | "internal_barcode" | "alternate_sku" | "external_code";
+                            value: string;
+                            unitCode: string | null;
+                        }[];
+                        units: {
+                            unitCode: string;
+                            roles: ("sale" | "purchase" | "packaging")[];
+                            numerator: string;
+                            denominator: string;
+                        }[];
                         positions: {
                             /** Format: uuid */
                             id: string;
@@ -69900,6 +70001,313 @@ export interface operations {
                             reserved: number;
                             available: number;
                         }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory_articles_lookup: {
+        parameters: {
+            query: {
+                code: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        sku: string;
+                        name: string;
+                        unit: string;
+                        ean: string | null;
+                        version: number;
+                        categoryIds: string[];
+                        baseUnitCode: string | null;
+                        identifiers: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "gtin" | "ean" | "upc" | "internal_barcode" | "alternate_sku" | "external_code";
+                            value: string;
+                            unitCode: string | null;
+                        }[];
+                        units: {
+                            unitCode: string;
+                            roles: ("sale" | "purchase" | "packaging")[];
+                            numerator: string;
+                            denominator: string;
+                        }[];
+                        positions: {
+                            /** Format: uuid */
+                            id: string;
+                            location: string;
+                            onHand: number;
+                            reserved: number;
+                            available: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        sku: string;
+                        name: string;
+                        unit: string;
+                        ean: string | null;
+                        version: number;
+                        categoryIds: string[];
+                        baseUnitCode: string | null;
+                        identifiers: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "gtin" | "ean" | "upc" | "internal_barcode" | "alternate_sku" | "external_code";
+                            value: string;
+                            unitCode: string | null;
+                        }[];
+                        units: {
+                            unitCode: string;
+                            roles: ("sale" | "purchase" | "packaging")[];
+                            numerator: string;
+                            denominator: string;
+                        }[];
+                        positions: {
+                            /** Format: uuid */
+                            id: string;
+                            location: string;
+                            onHand: number;
+                            reserved: number;
+                            available: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory_articles__id_unit_conversion: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                quantity: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        numerator: string;
+                        denominator: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        numerator: string;
+                        denominator: string;
                     };
                 };
             };
@@ -70016,6 +70424,21 @@ export interface operations {
                         ean: string | null;
                         version: number;
                         categoryIds: string[];
+                        baseUnitCode: string | null;
+                        identifiers: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "gtin" | "ean" | "upc" | "internal_barcode" | "alternate_sku" | "external_code";
+                            value: string;
+                            unitCode: string | null;
+                        }[];
+                        units: {
+                            unitCode: string;
+                            roles: ("sale" | "purchase" | "packaging")[];
+                            numerator: string;
+                            denominator: string;
+                        }[];
                         positions: {
                             /** Format: uuid */
                             id: string;
@@ -70042,6 +70465,21 @@ export interface operations {
                         ean: string | null;
                         version: number;
                         categoryIds: string[];
+                        baseUnitCode: string | null;
+                        identifiers: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "gtin" | "ean" | "upc" | "internal_barcode" | "alternate_sku" | "external_code";
+                            value: string;
+                            unitCode: string | null;
+                        }[];
+                        units: {
+                            unitCode: string;
+                            roles: ("sale" | "purchase" | "packaging")[];
+                            numerator: string;
+                            denominator: string;
+                        }[];
                         positions: {
                             /** Format: uuid */
                             id: string;
@@ -70156,6 +70594,20 @@ export interface operations {
                     name?: string;
                     ean?: string | null;
                     categoryIds?: string[];
+                    identifiers?: {
+                        /** Format: uuid */
+                        id?: string;
+                        /** @enum {string} */
+                        kind: "gtin" | "ean" | "upc" | "internal_barcode" | "alternate_sku" | "external_code";
+                        value: string;
+                        unitCode?: string | null;
+                    }[];
+                    units?: {
+                        unitCode: string;
+                        roles: ("sale" | "purchase" | "packaging")[];
+                        numerator?: string;
+                        denominator?: string;
+                    }[];
                 };
             };
         };
@@ -70175,6 +70627,21 @@ export interface operations {
                         ean: string | null;
                         version: number;
                         categoryIds: string[];
+                        baseUnitCode: string | null;
+                        identifiers: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "gtin" | "ean" | "upc" | "internal_barcode" | "alternate_sku" | "external_code";
+                            value: string;
+                            unitCode: string | null;
+                        }[];
+                        units: {
+                            unitCode: string;
+                            roles: ("sale" | "purchase" | "packaging")[];
+                            numerator: string;
+                            denominator: string;
+                        }[];
                         positions: {
                             /** Format: uuid */
                             id: string;
@@ -70201,6 +70668,21 @@ export interface operations {
                         ean: string | null;
                         version: number;
                         categoryIds: string[];
+                        baseUnitCode: string | null;
+                        identifiers: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "gtin" | "ean" | "upc" | "internal_barcode" | "alternate_sku" | "external_code";
+                            value: string;
+                            unitCode: string | null;
+                        }[];
+                        units: {
+                            unitCode: string;
+                            roles: ("sale" | "purchase" | "packaging")[];
+                            numerator: string;
+                            denominator: string;
+                        }[];
                         positions: {
                             /** Format: uuid */
                             id: string;
@@ -70331,6 +70813,21 @@ export interface operations {
                         ean: string | null;
                         version: number;
                         categoryIds: string[];
+                        baseUnitCode: string | null;
+                        identifiers: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "gtin" | "ean" | "upc" | "internal_barcode" | "alternate_sku" | "external_code";
+                            value: string;
+                            unitCode: string | null;
+                        }[];
+                        units: {
+                            unitCode: string;
+                            roles: ("sale" | "purchase" | "packaging")[];
+                            numerator: string;
+                            denominator: string;
+                        }[];
                         positions: {
                             /** Format: uuid */
                             id: string;
@@ -70357,6 +70854,21 @@ export interface operations {
                         ean: string | null;
                         version: number;
                         categoryIds: string[];
+                        baseUnitCode: string | null;
+                        identifiers: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "gtin" | "ean" | "upc" | "internal_barcode" | "alternate_sku" | "external_code";
+                            value: string;
+                            unitCode: string | null;
+                        }[];
+                        units: {
+                            unitCode: string;
+                            roles: ("sale" | "purchase" | "packaging")[];
+                            numerator: string;
+                            denominator: string;
+                        }[];
                         positions: {
                             /** Format: uuid */
                             id: string;
@@ -70365,6 +70877,547 @@ export interface operations {
                             reserved: number;
                             available: number;
                         }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory_units: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            code: string;
+                            label: string;
+                            /** @enum {string} */
+                            dimension: "count" | "length" | "mass" | "volume" | "time" | "package";
+                            factorNumerator: string | null;
+                            factorDenominator: string | null;
+                            builtin: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            code: string;
+                            label: string;
+                            /** @enum {string} */
+                            dimension: "count" | "length" | "mass" | "volume" | "time" | "package";
+                            factorNumerator: string | null;
+                            factorDenominator: string | null;
+                            builtin: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_units: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    label: string;
+                    /** @enum {string} */
+                    dimension: "count" | "length" | "mass" | "volume" | "time" | "package";
+                    factorNumerator?: string | null;
+                    factorDenominator?: string | null;
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        label: string;
+                        /** @enum {string} */
+                        dimension: "count" | "length" | "mass" | "volume" | "time" | "package";
+                        factorNumerator: string | null;
+                        factorDenominator: string | null;
+                        builtin: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        label: string;
+                        /** @enum {string} */
+                        dimension: "count" | "length" | "mass" | "volume" | "time" | "package";
+                        factorNumerator: string | null;
+                        factorDenominator: string | null;
+                        builtin: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    DELETE__api_projects__projectId_inventory_units__code: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        deleted: true;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        deleted: true;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PATCH__api_projects__projectId_inventory_units__code: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    label?: string;
+                    /** @enum {string} */
+                    dimension?: "count" | "length" | "mass" | "volume" | "time" | "package";
+                    factorNumerator?: string | null;
+                    factorDenominator?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        label: string;
+                        /** @enum {string} */
+                        dimension: "count" | "length" | "mass" | "volume" | "time" | "package";
+                        factorNumerator: string | null;
+                        factorDenominator: string | null;
+                        builtin: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        label: string;
+                        /** @enum {string} */
+                        dimension: "count" | "length" | "mass" | "volume" | "time" | "package";
+                        factorNumerator: string | null;
+                        factorDenominator: string | null;
+                        builtin: boolean;
                     };
                 };
             };

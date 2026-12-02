@@ -28,7 +28,11 @@ import {
   type ArticleCategory,
   type ArticleDetail,
   type StockPosition,
+  type UnitCatalog,
 } from "./api";
+import { ArticleIdentifiers, ArticleUnits } from "./article-identifiers-units";
+import { InventoryRequestError } from "./inventory-request-error";
+import type { useInventoryQuery } from "./use-inventory-query";
 import {
   bookingKinds,
   bookingQuantity,
@@ -36,17 +40,22 @@ import {
   type ArticleBooking,
   type BookingKind,
 } from "./article-booking";
-import type { ArticleDraft, ArticleDraftField } from "./article-drafts";
+import {
+  isArticleEan,
+  type ArticleDraft,
+  type ArticleDraftField,
+} from "./article-drafts";
+import { unitLabel } from "./unit-label";
 import styles from "./article-details.module.css";
 
 type Localize = (de: string, en: string) => string;
-type ArticleTab =
-  "overview" | "master" | "positions" | "booking" | "categories";
-const fieldForTab: Record<ArticleDraftField, ArticleTab> = {
-  name: "master",
-  ean: "master",
-  categoryIds: "categories",
-};
+type ArticleTab = "overview" | FullArticleSection;
+
+function tabForField(field: ArticleDraftField, full: boolean): ArticleTab {
+  if (field === "categoryIds") return "categories";
+  if (full && (field === "identifiers" || field === "units")) return field;
+  return "master";
+}
 
 function quantity(value: number, unit: string, locale: Locale) {
   return `${new Intl.NumberFormat(locale).format(value)} ${unit}`;
@@ -88,13 +97,17 @@ export function ArticleMasterFields({
   id,
   write,
   L,
+  baseUnitLabel,
 }: {
   article: ArticleDetail;
   draft: ArticleDraft;
   id: string;
   write: boolean;
   L: Localize;
+  baseUnitLabel?: string;
 }) {
+  const legacyGtin =
+    !isArticleEan(article.ean ?? "") && draft.ean === article.ean;
   const field =
     draft.issue && "field" in draft.issue ? draft.issue.field : null;
   const immutable = `${id}-immutable`;
@@ -113,10 +126,12 @@ export function ArticleMasterFields({
           />
         </Field>
         <Field>
-          <FieldLabel htmlFor={`${id}-unit`}>{L("Einheit", "Unit")}</FieldLabel>
+          <FieldLabel htmlFor={`${id}-unit`}>
+            {L("Basiseinheit", "Base unit")}
+          </FieldLabel>
           <Input
             id={`${id}-unit`}
-            value={article.unit}
+            value={baseUnitLabel ?? article.unit}
             readOnly
             aria-describedby={immutable}
           />
@@ -152,6 +167,7 @@ export function ArticleMasterFields({
             value={draft.ean}
             onChange={(event) => draft.setEan(event.target.value)}
             inputMode="numeric"
+            maxLength={14}
             disabled={draft.saving}
             readOnly={!write}
             aria-invalid={field === "ean" || undefined}
@@ -161,10 +177,18 @@ export function ArticleMasterFields({
           />
           <p className="field-hint" id={`${id}-ean-hint`}>
             {L(
-              "Optional, 8, 12, 13 oder 14 Ziffern.",
-              "Optional, 8, 12, 13 or 14 digits.",
+              "Optional, 8, 12, 13 oder 14 Ziffern mit gültiger Prüfziffer.",
+              "Optional, 8, 12, 13 or 14 digits with a valid check digit.",
             )}
           </p>
+          {legacyGtin && (
+            <p className="field-hint">
+              {L(
+                "Diese vorhandene Kennung hat eine ungültige Prüfziffer. Beim Ändern wird der neue Wert geprüft.",
+                "This existing code has an invalid check digit. A replacement must pass validation.",
+              )}
+            </p>
+          )}
         </Field>
       </div>
     </>
@@ -208,6 +232,34 @@ function DraftFeedback({
                   <div>
                     <dt>{L("Aktuelle EAN / GTIN", "Current EAN / GTIN")}</dt>
                     <dd>{latest.ean ?? "—"}</dd>
+                  </div>
+                )}
+                {draft.changedFields.includes("identifiers") && (
+                  <div>
+                    <dt>
+                      {L(
+                        "Aktuelle alternative Kennungen",
+                        "Current alternative identifiers",
+                      )}
+                    </dt>
+                    <dd>
+                      {(latest.identifiers ?? [])
+                        .map(({ kind, value }) => `${value} (${kind})`)
+                        .join(", ") || "—"}
+                    </dd>
+                  </div>
+                )}
+                {draft.changedFields.includes("units") && (
+                  <div>
+                    <dt>{L("Aktuelle Umrechnungen", "Current conversions")}</dt>
+                    <dd>
+                      {(latest.units ?? [])
+                        .map(
+                          ({ unitCode, numerator, denominator }) =>
+                            `${unitCode} ${numerator}/${denominator}`,
+                        )
+                        .join(", ") || "—"}
+                    </dd>
                   </div>
                 )}
                 {draft.changedFields.includes("categoryIds") && (
@@ -262,12 +314,32 @@ function DraftFeedback({
       "Enter a name of up to 500 characters.",
     ),
     "invalid-ean": L(
-      "Gib eine EAN / GTIN mit 8, 12, 13 oder 14 Ziffern ein oder lasse das Feld leer.",
-      "Enter an EAN / GTIN with 8, 12, 13 or 14 digits, or leave it blank.",
+      "Gib eine EAN / GTIN mit gültiger Prüfziffer ein oder lasse das Feld leer.",
+      "Enter an EAN / GTIN with a valid check digit, or leave it blank.",
     ),
     "invalid-categories": L(
       "Prüfe die Kategoriezuordnungen. Es können bis zu 500 vorhandene Kategorien zugeordnet werden.",
       "Review the category assignments. You can assign up to 500 existing categories.",
+    ),
+    "invalid-identifiers": L(
+      "Prüfe Typ, Wert und Prüfziffer der alternativen Kennungen.",
+      "Check the type, value and check digit of the alternative identifiers.",
+    ),
+    "identifier-conflict": L(
+      "Diese Kennung ist in diesem Projekt bereits vergeben. Prüfe die primäre und die alternativen Kennungen.",
+      "This code is already assigned in this project. Check the primary and alternative identifiers.",
+    ),
+    "invalid-units": L(
+      "Prüfe die Einheit, die Verwendung und die beiden positiven ganzen Zahlen für einen eigenen Faktor.",
+      "Check the unit, its usage and both positive whole numbers for a custom ratio.",
+    ),
+    "incompatible-units": L(
+      "Die Umrechnung passt nicht zur Basiseinheit oder zum Faktor im Einheitenstamm.",
+      "The conversion does not match the base unit or the ratio in the unit catalog.",
+    ),
+    "unit-in-use": L(
+      "Eine Kennung verwendet diese Einheit. Ändere zuerst die Zuordnung der Kennung.",
+      "An identifier uses this unit. Update the identifier's assignment first.",
     ),
     "save-failed": L(
       "Die Änderungen konnten nicht gespeichert werden. Dein Entwurf ist erhalten.",
@@ -909,6 +981,8 @@ function CategoryForm({
 
 const fullSections = [
   { id: "master", label: { de: "Allgemein", en: "General" } },
+  { id: "identifiers", label: { de: "Kennungen", en: "Identifiers" } },
+  { id: "units", label: { de: "Mengeneinheiten", en: "Units of measure" } },
   {
     label: { de: "Bestand & Logistik", en: "Stock & logistics" },
     children: [
@@ -921,7 +995,8 @@ const fullSections = [
   },
   { id: "categories", label: { de: "Kategorien", en: "Categories" } },
 ] as const;
-type FullArticleSection = "master" | "positions" | "booking" | "categories";
+type FullArticleSection =
+  "master" | "identifiers" | "units" | "positions" | "booking" | "categories";
 
 function ArticleSections({
   active,
@@ -1016,6 +1091,7 @@ export function ArticleDetails({
   locale,
   onChanged,
   navigation,
+  unitCatalog,
 }: {
   detail: ArticleDetail | null;
   draft: ArticleDraft;
@@ -1028,6 +1104,7 @@ export function ArticleDetails({
   locale: Locale;
   onChanged: (detail?: ArticleDetail) => void;
   navigation?: { kind: "quick" | "full"; action: ReactNode };
+  unitCatalog: ReturnType<typeof useInventoryQuery<UnitCatalog>>;
 }) {
   const L: Localize = (de, en) => (locale === "de" ? de : en);
   const id = useId();
@@ -1057,15 +1134,15 @@ export function ArticleDetails({
   const field =
     draft.issue && "field" in draft.issue ? draft.issue.field : null;
   const shouldFocus = field && draft.issue !== handledIssue;
-  const active = shouldFocus ? fieldForTab[field] : selectedTab;
+  const active = shouldFocus ? tabForField(field, full) : selectedTab;
   useEffect(() => {
     if (!articleId || !field || !shouldFocus) return;
-    setTab({ articleId, tab: fieldForTab[field] });
+    setTab({ articleId, tab: tabForField(field, full) });
     setHandledIssue(draft.issue);
     requestAnimationFrame(() => {
       document.getElementById(`${id}-${field}`)?.focus();
     });
-  }, [articleId, draft.issue, field, id, shouldFocus]);
+  }, [articleId, draft.issue, field, full, id, shouldFocus]);
   const categoryMap = new Map(
     categories.map((category) => [category.id, category]),
   );
@@ -1076,7 +1153,17 @@ export function ArticleDetails({
     { id: "booking", label: L("Bestandsbuchung", "Stock booking") },
     { id: "categories", label: L("Kategorien", "Categories") },
   ];
-  const editing = active === "master" || active === "categories";
+  const showIdentifiers =
+    active === "identifiers" || (!full && active === "master");
+  const showUnits = active === "units" || (!full && active === "master");
+  const editing =
+    active === "master" ||
+    active === "categories" ||
+    showIdentifiers ||
+    showUnits;
+  const units = unitCatalog.data?.items ?? [];
+  const baseUnit = units.find(({ code }) => code === detail?.baseUnitCode);
+
   async function save(event: FormEvent<HTMLFormElement>, targetId: string) {
     event.preventDefault();
     if (write && (await draft.save())) setSavedId(targetId);
@@ -1135,7 +1222,44 @@ export function ArticleDetails({
               id={id}
               write={write}
               L={L}
+              baseUnitLabel={baseUnit ? unitLabel(baseUnit, locale) : undefined}
             />
+          )}
+          {showIdentifiers && (
+            <ArticleIdentifiers
+              rows={draft.identifiers}
+              units={draft.units}
+              onChange={draft.setIdentifiers}
+              write={write}
+              saving={draft.saving}
+              L={L}
+              fieldId={`${id}-identifiers`}
+              errorId={field === "identifiers" ? `${id}-error` : undefined}
+            />
+          )}
+          {showUnits && (
+            <>
+              {unitCatalog.error && (
+                <InventoryRequestError
+                  error={unitCatalog.error}
+                  locale={locale}
+                  retry={unitCatalog.refresh}
+                />
+              )}
+              <ArticleUnits
+                rows={draft.units}
+                baseUnitCode={detail.baseUnitCode}
+                legacyUnit={detail.unit}
+                catalog={units}
+                onChange={draft.setUnits}
+                write={write && !unitCatalog.error}
+                saving={draft.saving}
+                locale={locale}
+                L={L}
+                fieldId={`${id}-units`}
+                errorId={field === "units" ? `${id}-error` : undefined}
+              />
+            </>
           )}
           {active === "categories" && (
             <CategoryForm
@@ -1190,7 +1314,11 @@ export function ArticleDetails({
     const label =
       section === "master"
         ? L("Grunddaten und Kennungen", "Basic information and identifiers")
-        : tabs.find(({ id }) => id === section)?.label;
+        : section === "identifiers"
+          ? L("Kennungen", "Identifiers")
+          : section === "units"
+            ? L("Mengeneinheiten", "Units of measure")
+            : tabs.find(({ id }) => id === section)?.label;
     return (
       <RecordWorkspace
         navigation={

@@ -52,7 +52,7 @@ test("the full article and quick details share one draft and return to the origi
     sku,
     name: "Synthetic valve mounting kit",
     unit: "piece",
-    ean: "00123456",
+    ean: "00123457",
     location,
   });
   await write(page, "PATCH", `${api}/articles/${article.id}`, {
@@ -86,7 +86,7 @@ test("the full article and quick details share one draft and return to the origi
   ).toBeFocused();
   await expect(name).toHaveValue("Quick draft retained in the full editor");
   await expect(page.getByRole("textbox", { name: "EAN / GTIN" })).toHaveValue(
-    "00123456",
+    "00123457",
   );
   await expect(
     page.getByRole("dialog", { name: "Unsaved changes" }),
@@ -149,7 +149,7 @@ test("the full article and quick details share one draft and return to the origi
   const saved = await page.request.get(`${api}/articles/${article.id}`);
   expect(await saved.json()).toMatchObject({
     name: "Full editor draft retained in quick details",
-    ean: "00123456",
+    ean: "00123457",
     categoryIds: [category.id],
     positions: [{ onHand: 0, reserved: 0 }],
   });
@@ -202,7 +202,7 @@ test("supports a direct link, rejects foreign records and fits the German record
     sku: `FULL-VIEW-${Date.now()}`,
     name,
     unit: "Stück",
-    ean: "00123456",
+    ean: "00123464",
     location: "Hauptlager Verbindungstechnik West",
   });
   const full = `${list}/articles/${article.id}`;
@@ -303,4 +303,229 @@ test("supports a direct link, rejects foreign records and fits the German record
       });
     }
   }
+});
+
+test("validates identity, shares code and unit drafts, and finds the saved barcode", async ({
+  page,
+}) => {
+  const { api, list } = fixture();
+  await signIn(page);
+  await page.goto(list);
+  const suffix = Date.now();
+  const sku = `IDENTITY-${suffix}`;
+  const name = `Packaging fixture ${suffix}`;
+  const barcode = `CARTON-${suffix}`;
+  const concurrentCode = `LEGACY-${suffix}`;
+  const body = `000${String(suffix).slice(-9)}`;
+  const weighted = [...body]
+    .reverse()
+    .reduce(
+      (total, digit, index) =>
+        total + Number(digit) * (index % 2 === 0 ? 3 : 1),
+      0,
+    );
+  const digit = (10 - (weighted % 10)) % 10;
+  const ean = body + digit;
+
+  await page.getByRole("button", { name: "Create item", exact: true }).click();
+  const create = page.getByRole("dialog", { name: "Create item", exact: true });
+  await create.getByLabel("SKU", { exact: true }).fill(sku);
+  await create.getByLabel("Name", { exact: true }).fill(name);
+  await create.getByLabel("Base unit", { exact: true }).selectOption("piece");
+  await create
+    .getByLabel("EAN/GTIN", { exact: true })
+    .fill(body + ((digit + 1) % 10));
+  await create.getByRole("button", { name: "Save item", exact: true }).click();
+  await expect(create.getByRole("alert")).toContainText("valid check digit");
+  await create.getByLabel("EAN/GTIN", { exact: true }).fill(ean);
+  const [created] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.url().endsWith(`${api}/articles`) &&
+        response.request().method() === "POST",
+    ),
+    create.getByRole("button", { name: "Save item", exact: true }).click(),
+  ]);
+  expect(created.status()).toBe(200);
+  const article = await created.json();
+  expect(article).toMatchObject({ sku, baseUnitCode: "piece", ean });
+  await expect(create).not.toBeVisible();
+
+  await page.getByRole("button", { name: "Create item", exact: true }).click();
+  await create
+    .getByLabel("SKU", { exact: true })
+    .fill(` ${sku.toLowerCase()} `);
+  await create.getByLabel("Name", { exact: true }).fill("Conflicting fixture");
+  await create.getByRole("button", { name: "Save item", exact: true }).click();
+  await expect(create.getByRole("alert")).toContainText(
+    "SKU is already assigned",
+  );
+  await create.getByRole("button", { name: "Cancel", exact: true }).click();
+
+  await page.getByRole("tab", { name: "Master data", exact: true }).click();
+  const quick = page.getByRole("tabpanel");
+  await expect(
+    quick.getByLabel("Base unit", { exact: true }),
+  ).not.toBeEditable();
+  await expect(
+    quick.getByLabel("Item number / SKU", { exact: true }),
+  ).not.toBeEditable();
+  await quick.getByRole("button", { name: "Add unit", exact: true }).click();
+  const row = quick.getByRole("group", { name: "Conversion 1", exact: true });
+  await row.getByLabel("Unit", { exact: true }).selectOption("carton");
+  await row.getByLabel("Packaging", { exact: true }).check();
+  await row.getByLabel("Numerator", { exact: true }).fill("12");
+  await row.getByLabel("Denominator", { exact: true }).fill("1");
+  await quick
+    .getByRole("button", { name: "Add identifier", exact: true })
+    .click();
+  const identifier = quick.getByRole("group", {
+    name: "Identifier 1",
+    exact: true,
+  });
+  await identifier
+    .getByLabel("Identifier type", { exact: true })
+    .selectOption("internal_barcode");
+  await identifier.getByLabel("Code", { exact: true }).fill(barcode);
+  await identifier
+    .getByLabel("Packaging unit", { exact: true })
+    .selectOption("carton");
+
+  await page.getByRole("link", { name: "Open article details" }).click();
+  const navigation = page.getByRole("navigation", {
+    name: "Article sections",
+    exact: true,
+  });
+  await navigation
+    .getByRole("button", { name: "Identifiers", exact: true })
+    .click();
+  await expect(
+    page.getByRole("textbox", { name: "Code", exact: true }),
+  ).toHaveValue(barcode);
+  await navigation
+    .getByRole("button", { name: "Units of measure", exact: true })
+    .click();
+  await expect(
+    page.getByRole("textbox", { name: "Numerator", exact: true }),
+  ).toHaveValue("12");
+  await write(page, "PATCH", `${api}/articles/${article.id}`, {
+    version: article.version,
+    identifiers: [{ kind: "alternate_sku", value: concurrentCode }],
+  });
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect(
+    page.getByText(
+      "The article changed while you were editing. Your draft is still here.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Use the new version and keep my draft" })
+    .click();
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect(page.getByText("Changes saved.", { exact: true })).toBeVisible();
+
+  const saved = await page.request.get(`${api}/articles/${article.id}`);
+  expect(await saved.json()).toMatchObject({
+    id: article.id,
+    ean,
+    baseUnitCode: "piece",
+    identifiers: [
+      { kind: "alternate_sku", value: concurrentCode, unitCode: null },
+      { kind: "internal_barcode", value: barcode, unitCode: "carton" },
+    ],
+    units: [
+      {
+        unitCode: "carton",
+        roles: ["packaging"],
+        numerator: "12",
+        denominator: "1",
+      },
+    ],
+  });
+  const conversion = await page.request.get(
+    `${api}/articles/${article.id}/unit-conversion?from=carton&to=piece&quantity=0.25`,
+  );
+  expect(conversion.status()).toBe(200);
+  expect(await conversion.json()).toEqual({ numerator: "3", denominator: "1" });
+
+  await page.getByRole("link", { name: "Back to article list" }).click();
+  await page
+    .getByLabel("Search articles", { exact: true })
+    .fill(barcode.toLowerCase());
+  await expect(
+    page.getByRole("button", { name: `${sku} · ${name}`, exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Find exact code", exact: true })
+    .click();
+  await page
+    .getByRole("link", { name: "Open matched item", exact: true })
+    .click();
+  await expect(page).toHaveURL(`${list}/articles/${article.id}`);
+  await expect(page.getByRole("textbox", { name: "EAN / GTIN" })).toHaveValue(
+    ean,
+  );
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page
+      .getByRole("combobox", { name: "Article sections", exact: true })
+      .selectOption({ label: "Units of measure" });
+    await expect(
+      page.getByRole("textbox", { name: "Numerator", exact: true }),
+    ).toHaveValue("12");
+    const pageWidth = await page.evaluate(() => ({
+      document: document.documentElement.scrollWidth,
+      viewport: document.documentElement.clientWidth,
+    }));
+    expect(pageWidth.document).toBeLessThanOrEqual(pageWidth.viewport + 1);
+  }
+});
+
+test("manages project units from the Inventory workspace", async ({ page }) => {
+  const { list } = fixture();
+  await signIn(page);
+  await page.goto(list);
+  const code = `dozen-${Date.now()}`;
+  await page.getByRole("button", { name: "Manage units", exact: true }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "Manage units",
+    exact: true,
+  });
+  await dialog.getByLabel("Code", { exact: true }).fill(code);
+  await dialog.getByLabel("Label", { exact: true }).fill("Synthetic dozen");
+  await dialog.getByLabel("Numerator", { exact: true }).fill("12");
+  await dialog.getByRole("button", { name: "Save unit", exact: true }).click();
+  await expect(dialog.getByLabel("Project unit", { exact: true })).toHaveValue(
+    code,
+  );
+  await expect(dialog.getByLabel("Label", { exact: true })).toHaveValue(
+    "Synthetic dozen",
+  );
+  await dialog.getByLabel("Label", { exact: true }).fill("Updated dozen");
+  await dialog.getByRole("button", { name: "Save unit", exact: true }).click();
+  await expect(
+    dialog.getByRole("option", {
+      name: `Updated dozen (${code})`,
+      exact: true,
+    }),
+  ).toBeAttached();
+  await dialog
+    .getByRole("button", { name: "Remove unit", exact: true })
+    .click();
+  const removal = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/units/" + code) &&
+      response.request().method() === "DELETE",
+  );
+  await dialog
+    .getByRole("button", { name: "Confirm removal", exact: true })
+    .click();
+  expect((await removal).status()).toBe(200);
+  await expect(
+    dialog.getByRole("option", {
+      name: `Updated dozen (${code})`,
+      exact: true,
+    }),
+  ).toHaveCount(0);
 });

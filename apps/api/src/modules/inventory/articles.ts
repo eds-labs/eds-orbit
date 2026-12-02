@@ -10,6 +10,22 @@ import {
   patchArticleInput,
   patchCategoryInput,
 } from "./article-schemas.ts";
+import type { conversionQuery } from "./identity-schemas.ts";
+import {
+  listIdentifiers,
+  lookupArticleId,
+  replaceIdentifiers,
+  requireDistinctPackagingKeys,
+  requireFreeSku,
+  validatePrimaryGtin,
+} from "./identifiers.ts";
+import {
+  articleUnits,
+  convertArticleQuantity,
+  effectiveBaseUnit,
+  materializeBaseUnit,
+  replaceArticleUnits,
+} from "./units.ts";
 
 const scopeFilter = ({ workspaceId, projectId }: Scope) => ({
   workspaceId,
@@ -22,6 +38,7 @@ const identity = {
   unit: true,
   ean: true,
   version: true,
+  baseUnitCode: true,
 } as const;
 const categoryView = {
   id: true,
@@ -54,6 +71,9 @@ export async function articleDetails(tx: DbTx, scope: Scope, id: string) {
   });
   return {
     ...article,
+    baseUnitCode: effectiveBaseUnit(article),
+    identifiers: await listIdentifiers(tx, scope, id),
+    units: await articleUnits(tx, scope, id),
     categoryIds: assignments.map(({ categoryId }) => categoryId),
     positions: positions.map((position) => ({
       ...position,
@@ -89,9 +109,18 @@ export async function createArticle(
   scope: Scope,
   input: z.infer<typeof createArticleInput>,
 ) {
-  const { location, ...fields } = input;
+  const { location, baseUnitCode, unit: legacyUnit, ...fields } = input;
+  await requireFreeSku(tx, scope, fields.sku);
+  await validatePrimaryGtin(tx, scope, fields.ean);
+  if (baseUnitCode !== undefined) {
+    if (legacyUnit !== undefined && legacyUnit !== baseUnitCode)
+      throw new DomainError("INVENTORY_UNIT_INVALID", 400);
+    await materializeBaseUnit(tx, scope, baseUnitCode);
+  }
+  const unit = baseUnitCode ?? legacyUnit;
+  if (!unit) throw new DomainError("INVENTORY_UNIT_INVALID", 400);
   const article = await tx.inventoryArticle.create({
-    data: { ...ids(scope), ...fields },
+    data: { ...ids(scope), ...fields, unit, baseUnitCode },
     select: identity,
   });
   if (location !== undefined) await addPosition(tx, scope, article, location);
@@ -116,10 +145,12 @@ export async function patchArticle(
   id: string,
   input: z.infer<typeof patchArticleInput>,
 ) {
-  const { version, categoryIds, ...changes } = input;
+  const { version, categoryIds, identifiers, units, ...changes } = input;
   const article = await articleFor(tx, scope, id);
   if (article.version !== version)
     throw new DomainError("ARTICLE_VERSION_CONFLICT", 409);
+  if (changes.ean !== undefined && changes.ean !== article.ean)
+    await validatePrimaryGtin(tx, scope, changes.ean, id);
   const scoped = scopeFilter(scope);
   if (categoryIds?.length) {
     const count = await tx.inventoryCategory.count({
@@ -158,11 +189,63 @@ export async function patchArticle(
       });
     }
   }
+  if (units !== undefined) await replaceArticleUnits(tx, scope, article, units);
+  if (
+    identifiers !== undefined ||
+    units !== undefined ||
+    changes.ean !== undefined
+  ) {
+    const baseCode = effectiveBaseUnit(article);
+    const unitCodes = new Set(
+      (await articleUnits(tx, scope, id)).map((entry) => entry.unitCode),
+    );
+    if (baseCode) unitCodes.add(baseCode);
+    const finalIdentifiers =
+      identifiers ?? (await listIdentifiers(tx, scope, id));
+    const finalEan = changes.ean === undefined ? article.ean : changes.ean;
+    requireDistinctPackagingKeys(
+      { ...article, ean: finalEan },
+      baseCode,
+      finalIdentifiers,
+    );
+    if (identifiers !== undefined) {
+      // Effective legacy base codes are virtual until a referencing record requires them.
+      if (baseCode && identifiers.some((entry) => entry.unitCode === baseCode))
+        await materializeBaseUnit(tx, scope, baseCode);
+      await replaceIdentifiers(tx, scope, article, identifiers, unitCodes);
+    } else if (
+      finalIdentifiers.some(
+        ({ unitCode }) => unitCode && !unitCodes.has(unitCode),
+      )
+    ) {
+      throw new DomainError("INVENTORY_UNIT_IN_USE", 409);
+    }
+  }
   await audit(tx, scope, "inventory.article.updated", id, {
     fields: Object.keys(changes),
     categoryAssignmentsChanged: categoryIds !== undefined,
+    identifiersChanged: identifiers !== undefined,
+    unitsChanged: units !== undefined,
   });
   return articleDetails(tx, scope, id);
+}
+
+export async function findArticleByCode(tx: DbTx, scope: Scope, code: string) {
+  return articleDetails(tx, scope, await lookupArticleId(tx, scope, code));
+}
+
+export async function convertUnits(
+  tx: DbTx,
+  scope: Scope,
+  id: string,
+  input: z.infer<typeof conversionQuery>,
+) {
+  return convertArticleQuantity(
+    tx,
+    scope,
+    await articleFor(tx, scope, id),
+    input,
+  );
 }
 
 async function validateParent(

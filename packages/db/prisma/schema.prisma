@@ -3498,20 +3498,64 @@ acceptedBy String?
 @@unique([projectId, externalKey, revision])
 }
 
-/// Master record for independently tracked stock positions. SKU is not a unique identifier.
+/// Stable article identity. The project-scoped write guard preserves historical SKU conflicts for review.
 model InventoryArticle {
-  id          String @id @db.Uuid
-  workspaceId String @db.Uuid
-  projectId   String @db.Uuid
-  sku         String
-  name        String
-  unit        String
-  ean         String?
-  version     Int    @default(1)
+  id           String  @id @db.Uuid
+  workspaceId  String  @db.Uuid
+  projectId    String  @db.Uuid
+  sku          String
+  name         String
+  unit         String
+  ean          String?
+  baseUnitCode String?
+  version      Int     @default(1)
 
   @@unique([workspaceId, projectId, id])
   @@unique([workspaceId, projectId, id, sku, unit])
   @@index([projectId, sku])
+  @@index([projectId, baseUnitCode])
+}
+
+/// A materialized preset or project-defined unit. Its factor is relative to the dimension's reference unit.
+model InventoryUnit {
+  workspaceId       String  @db.Uuid
+  projectId         String  @db.Uuid
+  code              String
+  label             String
+  dimension         String
+  factorNumerator   String?
+  factorDenominator String?
+
+  @@id([projectId, code])
+  @@unique([workspaceId, projectId, code])
+}
+
+/// A positive exact ratio expressing how many article base units fit in one selected unit.
+model InventoryArticleUnit {
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  articleId   String   @db.Uuid
+  unitCode    String
+  roles       String[]
+  numerator   String
+  denominator String
+
+  @@id([projectId, articleId, unitCode])
+  @@index([projectId, unitCode])
+}
+
+/// An alternate scanner/search code. The optional primary GTIN stays on InventoryArticle.ean.
+model InventoryArticleIdentifier {
+  id          String  @id @db.Uuid
+  workspaceId String  @db.Uuid
+  projectId   String  @db.Uuid
+  articleId   String  @db.Uuid
+  kind        String
+  value       String
+  unitCode    String?
+
+  @@index([projectId, articleId])
+  @@index([projectId, unitCode])
 }
 
 model InventoryCategory {

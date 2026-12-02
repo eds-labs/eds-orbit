@@ -8,7 +8,12 @@ import type { PermissionDef } from "../../../../../packages/module-contracts/src
 import { scopeFor, type Auth } from "../../platform/tenancy/auth.ts";
 import { requireModule } from "./gate.ts";
 import { userScoped } from "../../platform/tenancy/scope.ts";
-type Params = { projectId: string; id?: string; externalKey?: string };
+type Params = {
+  projectId: string;
+  id?: string;
+  code?: string;
+  externalKey?: string;
+};
 export async function inModule<T>(
   auth: Auth,
   req: Parameters<typeof scopeFor>[1],

@@ -11,8 +11,10 @@ import { useInventoryAccess } from "./access";
 import {
   articlePath,
   inventoryPath,
+  unitCatalogPath,
   type ArticleDetail,
   type ArticleList,
+  type UnitCatalog,
 } from "./api";
 import { ArticleDetails } from "./article-details";
 import { useInventoryArticleDraft } from "./article-drafts";
@@ -71,6 +73,9 @@ function ArticlePage({
   const metadata = useInventoryQuery<
     Pick<ArticleList, "locations" | "categories">
   >(detail.data ? `${base}/articles?pageSize=1` : null);
+  const unitCatalog = useInventoryQuery<UnitCatalog>(
+    detail.data ? unitCatalogPath(base) : null,
+  );
   const draft = useInventoryArticleDraft(detail.data, {
     scopeKey,
     articleId,
@@ -125,6 +130,7 @@ function ArticlePage({
             draft={draft}
             categories={metadata.data.categories}
             locations={metadata.data.locations}
+            unitCatalog={unitCatalog}
             location=""
             base={base}
             scopeKey={scopeKey}
