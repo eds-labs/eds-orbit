@@ -5,7 +5,7 @@ SET LOCAL lock_timeout = '2s';
 SET LOCAL row_security = off;
 
 SELECT migration_name, checksum FROM "_prisma_migrations"
-WHERE migration_name ~ '^202612020[01][0-9]_' AND finished_at IS NOT NULL AND rolled_back_at IS NULL
+WHERE migration_name ~ '^2026120200[01][0-9]_' AND finished_at IS NOT NULL AND rolled_back_at IS NULL
 ORDER BY started_at;
 SELECT 'unresolved', count(*) FROM "_prisma_migrations" WHERE finished_at IS NULL AND rolled_back_at IS NULL;
 
