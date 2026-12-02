@@ -454,6 +454,443 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       await fails(call("GET", assets("articles", group.id)), 404);
     });
 
+    async function mediaVariants(label: string) {
+      const taxonomy = await ok<OwnerRow>(
+        call("POST", "/attribute-groups", {
+          payload: { code: label, name: label },
+        }),
+      );
+      const axis = (name: string) =>
+        ok<OwnerRow>(
+          call("POST", "/attributes", {
+            payload: {
+              code: label + "_" + name,
+              name,
+              kind: "single",
+              groupId: taxonomy.id,
+              variantAxis: true,
+            },
+          }),
+        );
+      const color = await axis("COLOR");
+      const material = await axis("MATERIAL");
+      const option = (definitionId: string, name: string) =>
+        ok<OwnerRow>(
+          call("POST", `/attributes/${definitionId}/options`, {
+            payload: { code: name, name },
+          }),
+        );
+      const red = await option(color.id, "RED");
+      const blue = await option(color.id, "BLUE");
+      const leather = await option(material.id, "LEATHER");
+      const addGroup = (code: string) =>
+        ok<{ group: OwnerRow }>(
+          call("POST", "/variant-groups", {
+            payload: {
+              code,
+              name: code,
+              baseUnitCode: "piece",
+              axisIds: [color.id, material.id],
+            },
+          }),
+        );
+      const { group } = await addGroup(label);
+      const orderedChoices = (colorOption: string) =>
+        [color.id, material.id]
+          .sort()
+          .map((axisId) => (axisId === color.id ? colorOption : leather.id));
+      const { variants } = await ok<{
+        variants: { articleId: string; sku: string }[];
+      }>(
+        call("POST", `/variant-groups/${group.id}/apply`, {
+          payload: {
+            version: group.version,
+            variants: [
+              { sku: label + "-RED", optionIds: orderedChoices(red.id) },
+              { sku: label + "-BLUE", optionIds: orderedChoices(blue.id) },
+            ],
+          },
+        }),
+      );
+      return {
+        group,
+        color,
+        material,
+        red,
+        blue,
+        leather,
+        addGroup,
+        redArticleId: variants.find(({ sku }) => sku === label + "-RED")!
+          .articleId,
+        blueArticleId: variants.find(({ sku }) => sku === label + "-BLUE")!
+          .articleId,
+      };
+    }
+
+    type Effective = Awaited<
+      ReturnType<
+        typeof import("../src/modules/inventory/variant-media.ts").resolveVariantMedia
+      >
+    >;
+    type OptionPlan = Awaited<
+      ReturnType<
+        typeof import("../src/modules/inventory/variant-media.ts").listVariantOptionImages
+      >
+    >;
+    const effectivePath = (articleId: string) =>
+      `/articles/${articleId}/effective-media`;
+    const resolveMedia = (articleId: string) =>
+      ok<Effective>(call("GET", effectivePath(articleId)));
+    const mainId = (view: Effective) =>
+      view.items.find((item) => item.effectiveMain)?.media.id;
+    const changeMedia = (view: Effective, changes: object) =>
+      ok<Effective>(
+        call("PUT", effectivePath(view.articleId) + "/exclusions", {
+          payload: {
+            version: view.version,
+            excludedAssignmentIds: view.excludedAssignmentIds,
+            ...changes,
+          },
+        }),
+      );
+
+    it("resolves ordered option matches, explicit no-main and gallery replacement across two axes", async () => {
+      const {
+        group,
+        color,
+        material,
+        red,
+        leather,
+        redArticleId,
+        blueArticleId,
+        addGroup,
+      } = await mediaVariants("MEDIA_PREF");
+      const groupPath = assets("variant-groups", group.id);
+      const optionsPath = `/variant-groups/${group.id}/image-options`;
+      const generic = await patch(groupPath, await image(groupPath), {
+        main: true,
+      });
+      const redFirst = await image(groupPath);
+      const redSecond = await image(groupPath);
+      const texture = await image(groupPath);
+      const plan = await ok<OptionPlan>(call("GET", optionsPath));
+      expect(plan.axisPriority).toEqual([color.id, material.id]);
+      const redMapping = { definitionId: color.id, optionId: red.id };
+      const prepared = {
+        axisPriority: [material.id, color.id],
+        items: [
+          {
+            ...redMapping,
+            assignmentId: redFirst.id,
+            sortOrder: 20,
+            preferredMain: true,
+          },
+          {
+            ...redMapping,
+            assignmentId: redSecond.id,
+            sortOrder: 10,
+            preferredMain: false,
+          },
+          {
+            definitionId: material.id,
+            optionId: leather.id,
+            assignmentId: texture.id,
+            sortOrder: 0,
+            preferredMain: true,
+          },
+        ],
+      };
+      const saved = await ok<OptionPlan>(
+        call("PUT", optionsPath, {
+          payload: { version: plan.version, ...prepared },
+        }),
+      );
+      expect(saved.axisPriority).toEqual([material.id, color.id]);
+      expect(saved.items).toHaveLength(3);
+      await fails(
+        call("PUT", optionsPath, {
+          payload: { version: plan.version, ...prepared },
+        }),
+        409,
+        "INVENTORY_VARIANT_MEDIA_VERSION_CONFLICT",
+      );
+      await fails(
+        call("PUT", optionsPath, {
+          payload: {
+            version: saved.version,
+            items: prepared.items.map((row) =>
+              row.assignmentId === redSecond.id
+                ? { ...row, preferredMain: true }
+                : row,
+            ),
+          },
+        }),
+        400,
+        "INVENTORY_VARIANT_MEDIA_MULTIPLE_MAIN",
+      );
+
+      const redView = await resolveMedia(redArticleId);
+      const blueView = await resolveMedia(blueArticleId);
+      expect(redView.items.map(({ media }) => media.id)).toEqual([
+        texture.id,
+        redSecond.id,
+        redFirst.id,
+        generic.id,
+      ]);
+      expect(blueView.items.map(({ media }) => media.id)).toEqual([
+        texture.id,
+        generic.id,
+      ]);
+      expect(mainId(redView)).toBe(texture.id);
+      expect(redView.items[0]).toMatchObject({
+        source: "option",
+        definitionId: material.id,
+        optionId: leather.id,
+      });
+
+      await ok<OptionPlan>(
+        call("PUT", optionsPath, {
+          payload: {
+            version: saved.version,
+            axisPriority: [color.id, material.id],
+            items: saved.items,
+          },
+        }),
+      );
+      expect(mainId(await resolveMedia(redArticleId))).toBe(redFirst.id);
+      expect(mainId(await resolveMedia(blueArticleId))).toBe(texture.id);
+      await fails(
+        call("PUT", effectivePath(redArticleId) + "/exclusions", {
+          payload: {
+            version: redView.version,
+            excludedAssignmentIds: [],
+            noMain: true,
+          },
+        }),
+        409,
+        "INVENTORY_VARIANT_MEDIA_VERSION_CONFLICT",
+      );
+
+      const directPath = assets("articles", redArticleId);
+      const own = await patch(
+        directPath,
+        await ok<MediaAssignmentView>(
+          call("POST", directPath, {
+            payload: { assetId: generic.assetId },
+          }),
+        ),
+        { main: true },
+      );
+      const mixed = await resolveMedia(redArticleId);
+      expect(
+        mixed.items.filter(({ media }) => media.assetId === generic.assetId),
+      ).toHaveLength(1);
+      expect(mainId(mixed)).toBe(own.id);
+      const noMain = await changeMedia(mixed, { noMain: true });
+      expect(mainId(noMain)).toBeUndefined();
+      const replace = await changeMedia(noMain, {
+        noMain: false,
+        replaceGallery: true,
+      });
+      expect(replace.items.map(({ media }) => media.id)).toEqual([own.id]);
+      expect(replace.excludedItems.map(({ exclusion }) => exclusion)).toEqual([
+        "replaced",
+        "replaced",
+        "replaced",
+        "replaced",
+      ]);
+      const page = await ok<{
+        items: {
+          id: string;
+          mediaSummary: {
+            imageCount: number;
+            mainImage: { assignmentId: string } | null;
+          };
+        }[];
+      }>(call("GET", "/articles?hasMainImage=true&sort=mainImage"));
+      expect(
+        page.items.find(({ id }) => id === redArticleId)?.mediaSummary,
+      ).toMatchObject({ imageCount: 1, mainImage: { assignmentId: own.id } });
+      const reset = await changeMedia(replace, {
+        replaceGallery: false,
+        noMain: false,
+      });
+      expect(reset.items).toHaveLength(4);
+
+      const renamed = await ok<OwnerRow>(
+        call("PATCH", `/attributes/${color.id}/options/${red.id}`, {
+          payload: { version: red.version, name: "Cherry" },
+        }),
+      );
+      expect(
+        (await resolveMedia(redArticleId)).items.some(
+          ({ media }) => media.id === redFirst.id,
+        ),
+      ).toBe(true);
+      await ok(
+        call("PATCH", `/attributes/${color.id}/options/${red.id}`, {
+          payload: { version: renamed.version, active: false },
+        }),
+      );
+      const withInactive = await ok<OptionPlan>(call("GET", optionsPath));
+      await ok(
+        call("PUT", optionsPath, {
+          payload: { version: withInactive.version, items: withInactive.items },
+        }),
+      );
+      await fails(
+        call("PUT", optionsPath, {
+          payload: {
+            version: withInactive.version,
+            items: [
+              ...withInactive.items,
+              { ...redMapping, assignmentId: generic.id },
+            ],
+          },
+        }),
+        400,
+        "INVENTORY_VARIANT_MEDIA_SOURCE_INVALID",
+      );
+      const other = (await addGroup("MEDIA_PREF_OTHER")).group.id;
+      const otherPath = `/variant-groups/${other}/image-options`;
+      const otherPlan = await ok<OptionPlan>(call("GET", otherPath));
+      await fails(
+        call("PUT", otherPath, {
+          payload: {
+            version: otherPlan.version,
+            items: [
+              {
+                definitionId: material.id,
+                optionId: leather.id,
+                assignmentId: texture.id,
+              },
+            ],
+          },
+        }),
+        400,
+        "INVENTORY_VARIANT_MEDIA_SOURCE_INVALID",
+      );
+    });
+
+    it("inherits private docs and video, preserves exact version and blocks excluded child reads", async () => {
+      const { group, redArticleId, blueArticleId } =
+        await mediaVariants("MEDIA_SCOPE");
+      const groupPath = assets("variant-groups", group.id);
+      const doc = await upload(
+        groupPath + "/upload",
+        "kind=document&role=safety_datasheet&issuedOn=2025-01-03&issuer=Fixture",
+        Buffer.from("First synthetic safety sheet"),
+        "text/plain",
+      );
+      const external = await patch(groupPath, doc, { visibility: "external" });
+      const release = await ok<MediaAssignmentView>(
+        call("POST", groupPath + "/" + doc.id + "/release", {
+          payload: {
+            version: external.version,
+            versionId: external.currentVersion.id,
+            confirmed: true,
+            scope: "public",
+          },
+        }),
+      );
+      const video = await ok<MediaAssignmentView>(
+        call("POST", groupPath, {
+          payload: { externalUrl: "https://youtu.be/abcdefghijk" },
+        }),
+      );
+      const red = await resolveMedia(redArticleId);
+      expect(red.items.map(({ media }) => media.id)).toEqual([
+        doc.id,
+        video.id,
+      ]);
+      expect(red.items[0]).toMatchObject({
+        source: "group",
+        media: {
+          visibility: "internal",
+          release: null,
+          currentVersion: { id: doc.currentVersion.id },
+        },
+      });
+      expect((await list(groupPath)).items[0]?.release?.id).toBe(
+        release.release?.id,
+      );
+
+      await fails(
+        call(
+          "POST",
+          assets("articles", redArticleId) + "/" + doc.id + "/release",
+          {
+            payload: {
+              version: release.version,
+              versionId: doc.currentVersion.id,
+              confirmed: true,
+              scope: "public",
+            },
+          },
+        ),
+        404,
+        "NOT_FOUND",
+      );
+      const versionsPath =
+        effectivePath(redArticleId) + "/" + doc.id + "/versions";
+      const filePath = versionsPath + "/" + doc.currentVersion.id + "/content";
+      expect((await call("GET", filePath)).body).toBe(
+        "First synthetic safety sheet",
+      );
+      const excluded = await changeMedia(red, {
+        excludedAssignmentIds: [doc.id],
+        replaceGallery: true,
+      });
+      expect(excluded.items.map(({ media }) => media.id)).toEqual([video.id]);
+      expect(excluded.excludedItems[0]).toMatchObject({
+        exclusion: "explicit",
+        reviewRequired: true,
+      });
+      await fails(call("GET", versionsPath), 404, "NOT_FOUND");
+      await fails(call("GET", filePath), 404, "NOT_FOUND");
+      await fails(call("GET", versionsPath, { actor: "viewer" }), 403);
+
+      const uploaded = await upload(
+        groupPath + "/" + doc.id + "/versions",
+        "version=" + release.version,
+        Buffer.from("Second synthetic safety sheet"),
+        "text/plain",
+      );
+      expect(uploaded.release?.versionId).toBe(doc.currentVersion.id);
+      const redNew = await resolveMedia(redArticleId);
+      const blue = await resolveMedia(blueArticleId);
+      expect(redNew.excludedItems[0]?.media.currentVersion.id).toBe(
+        uploaded.currentVersion.id,
+      );
+      expect(blue.items[0]?.media.currentVersion.id).toBe(
+        uploaded.currentVersion.id,
+      );
+      const restored = await changeMedia(redNew, {
+        excludedAssignmentIds: [],
+        replaceGallery: false,
+        noMain: false,
+      });
+      expect(restored.items[0]?.media.release).toBeNull();
+      expect((await call("GET", filePath)).body).toBe(
+        "First synthetic safety sheet",
+      );
+      expect(
+        await ok<{ items: MediaVersionView[] }>(call("GET", versionsPath)),
+      ).toMatchObject({
+        items: [
+          { id: uploaded.currentVersion.id },
+          { id: doc.currentVersion.id },
+        ],
+      });
+      const foreign = await insertArticle("MEDIA_SCOPE_FOREIGN", neighbor);
+      await fails(
+        call("GET", effectivePath(foreign.id) + "/" + doc.id + "/versions", {
+          project: neighbor,
+        }),
+        404,
+      );
+    });
+
     it("preserves historical version bytes and never transfers an approval to a revision", async () => {
       const article = await insertArticle("MEDIA-VERSION");
       const path = assets("articles", article.id);

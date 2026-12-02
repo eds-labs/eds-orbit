@@ -3786,7 +3786,143 @@ model InventoryVariant {
   groupId     String   @db.Uuid
   optionIds   String[] @db.Uuid
 
+  @@unique([workspaceId, projectId, groupId, articleId], map: "inv_variant_group_article_key")
   @@unique([groupId, optionIds], map: "INVENTORY_VARIANT_COMBINATION_CONFLICT")
+}
+
+/// Live localized description defaults for a non-orderable parent.
+model InventoryVariantGroupContent {
+  workspaceId          String @db.Uuid
+  projectId            String @db.Uuid
+  groupId              String @db.Uuid
+  locale               String
+  version              Int    @default(1)
+  shortDescription     String?
+  longDescription      Json?
+  technicalDescription String?
+  salesDescription     String?
+  purchaseDescription  String?
+
+  name                 String?
+  internalDescription  String?
+  keywords             Json?
+  seoTitle             String?
+  seoDescription       String?
+
+  nameTerms            String[] @default([])
+  keywordTerms         String[] @default([])
+
+  @@id([projectId, groupId, locale], map: "inv_variant_group_content_pkey")
+}
+
+/// Typed non-axis defaults of a real variant group. Children read them dynamically.
+model InventoryVariantGroupAttribute {
+  id           String   @id @db.Uuid
+  workspaceId  String   @db.Uuid
+  projectId    String   @db.Uuid
+  groupId      String   @db.Uuid
+  definitionId String   @db.Uuid
+  kind         String
+  textValue    String?
+  numericValue Decimal? @db.Decimal(38, 12)
+  booleanValue Boolean?
+  unitCode     String?
+  translations Json     @default("{}")
+  version      Int      @default(1)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([projectId, groupId, definitionId], map: "inv_variant_attr_value_key")
+  @@unique([workspaceId, projectId, id, definitionId, kind], map: "inv_variant_attr_scope_key")
+  @@index([projectId, definitionId, numericValue], map: "inv_variant_attr_numeric_idx")
+}
+
+/// The value and selected option must belong to the same scoped definition.
+model InventoryVariantGroupAttributeOption {
+  workspaceId  String @db.Uuid
+  projectId    String @db.Uuid
+  valueId      String @db.Uuid
+  definitionId String @db.Uuid
+  optionId     String @db.Uuid
+  kind         String
+
+  @@id([projectId, valueId, optionId], map: "inv_variant_attr_option_pkey")
+  @@index([projectId, definitionId, optionId, valueId], map: "inv_variant_attr_option_idx")
+}
+
+/// A child explicitly suppresses inheritance for one non-axis definition.
+model InventoryVariantAttributeEmpty {
+  workspaceId  String @db.Uuid
+  projectId    String @db.Uuid
+  articleId    String @db.Uuid
+  definitionId String @db.Uuid
+
+  @@id([projectId, articleId, definitionId], map: "inv_variant_empty_pkey")
+}
+
+model InventoryVariantMaster {
+  workspaceId    String @db.Uuid
+  projectId      String @db.Uuid
+  groupId        String @db.Uuid
+  manufacturerId String? @db.Uuid
+  brandId        String? @db.Uuid
+  itemGroupId    String? @db.Uuid
+  originCountry  String?
+  customsCode    String?
+  customsSystem  String?
+
+  @@id([projectId, groupId])
+}
+
+model InventoryVariantMasterPolicy {
+  workspaceId           String @db.Uuid
+  projectId             String @db.Uuid
+  articleId             String @db.Uuid
+  emptyFields           String[] @default([])
+  withoutGroupCategories Boolean @default(false)
+  withoutGroupTags       Boolean @default(false)
+
+  @@id([projectId, articleId])
+}
+
+model InventoryVariantGroupCategory {
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  groupId String @db.Uuid
+  categoryId String @db.Uuid
+  isPrimary   Boolean @default(false)
+
+  @@id([projectId, groupId, categoryId])
+  @@index([projectId, categoryId], map: "inv_variant_group_category_reverse")
+}
+
+model InventoryVariantGroupTag {
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  groupId String @db.Uuid
+  tagId String @db.Uuid
+  domain      String @default("inventory.article")
+
+  @@id([projectId, groupId, tagId])
+}
+
+model InventoryVariantCategoryExclusion {
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  articleId String @db.Uuid
+  categoryId String @db.Uuid
+
+  @@id([projectId, articleId, categoryId])
+}
+
+model InventoryVariantTagExclusion {
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  articleId String @db.Uuid
+  tagId String @db.Uuid
+  domain      String @default("inventory.article")
+
+  @@id([projectId, articleId, tagId])
 }
 
 /// Shared business addresses. CRM-only customer data remains in its originating model.
@@ -3962,6 +4098,7 @@ model InventoryMediaAssignment {
   createdAt         DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt         DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
 
+  @@unique([workspaceId, projectId, variantGroupId, id, kind], map: "inv_media_group_image_source_key")
   @@index([projectId, ownerKind, ownerId, sortOrder], map: "inventory_media_owner_idx")
   @@index([projectId, assetId], map: "inventory_media_asset_use_idx")
 }
@@ -3980,6 +4117,57 @@ model InventoryMediaRelease {
   revokedAt    DateTime? @db.Timestamptz(3)
 
   @@index([projectId, versionId], map: "inventory_media_release_version_idx")
+}
+
+/// Reuse an existing group image for one option of a canonical variant axis.
+model InventoryVariantOptionImage {
+  workspaceId   String  @db.Uuid
+  projectId     String  @db.Uuid
+  groupId       String  @db.Uuid
+  assignmentId  String  @db.Uuid
+  definitionId  String  @db.Uuid
+  optionId      String  @db.Uuid
+  sortOrder     Int     @default(0)
+  preferredMain Boolean @default(false)
+  sourceKind    String  @default("image")
+
+  @@id([projectId, groupId, assignmentId, definitionId, optionId], map: "inv_variant_option_image_pkey")
+  @@index([projectId, definitionId, optionId], map: "inv_variant_option_image_choice_idx")
+}
+
+/// Suppress a specific inherited media source for a real child article.
+model InventoryVariantMediaExclusion {
+  workspaceId  String @db.Uuid
+  projectId    String @db.Uuid
+  groupId      String @db.Uuid
+  articleId    String @db.Uuid
+  assignmentId String @db.Uuid
+  sourceKind   String
+
+  @@id([projectId, articleId, assignmentId], map: "inv_variant_media_exclusion_pkey")
+  @@index([projectId, groupId, assignmentId], map: "inv_variant_media_exclusion_source_idx")
+}
+
+/// A child's independent presentation decisions. Missing means inherited.
+model InventoryVariantMediaPreference {
+  workspaceId    String  @db.Uuid
+  projectId      String  @db.Uuid
+  groupId        String  @db.Uuid
+  articleId      String  @db.Uuid
+  replaceGallery Boolean @default(false)
+  noMain         Boolean @default(false)
+
+  @@id([projectId, articleId], map: "inv_variant_media_preference_pkey")
+}
+
+/// Display priority is independent of the canonical option combination order.
+model InventoryVariantMediaGroupPreference {
+  workspaceId  String   @db.Uuid
+  projectId    String   @db.Uuid
+  groupId      String   @db.Uuid
+  axisPriority String[] @db.Uuid
+
+  @@id([projectId, groupId], map: "inv_variant_media_group_preference_pkey")
 }
 
 /// A materialized preset or project-defined unit. Its factor is relative to the dimension's reference unit.

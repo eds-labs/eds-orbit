@@ -14,9 +14,10 @@ const groupProjection = {
 export function articleTagRows(
   { workspaceId, projectId }: Scope,
   articleId: Prisma.Sql,
+  effective = false,
 ) {
   return Prisma.sql`
-    FROM "InventoryArticleTag" AS link
+    FROM ${effective ? Prisma.sql`"InventoryEffectiveArticleTag"` : Prisma.sql`"InventoryArticleTag"`} AS link
     JOIN "ErpTag" AS tag
       ON (tag."workspaceId", tag."projectId", tag."domain", tag.id) =
          (link."workspaceId", link."projectId", link."domain", link."tagId")

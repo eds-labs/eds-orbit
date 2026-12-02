@@ -57,6 +57,9 @@ type AttributeEdit = {
   definition: AttributeDefinition;
   value: AttributeValue | null;
   persisted: AttributeValue | null;
+  empty: boolean;
+  persistedEmpty: boolean;
+  groupVersion?: number;
 };
 
 function sameAttributeValue(left: AttributeValue | null, right: AttributeValue | null) {
@@ -317,11 +320,13 @@ function rebaseChanges(
     rebased.attributes = Object.fromEntries(
       Object.entries(changes.attributes).flatMap(([id, edit]) => {
         const row = current.get(id);
-        const persisted = row?.value ?? null;
+        const persisted = row?.ownValue === undefined ? row?.value ?? null : row.ownValue;
+        const persistedEmpty = row?.origin === "empty";
+        const groupVersion = latestAttributes.variantGroupVersion ?? row?.sourceGroupVersion ?? undefined;
         const value = rebaseAttributeValue(edit.value, edit.persisted, persisted);
-        return sameAttributeValue(value, persisted)
+        return sameAttributeValue(value, persisted) && edit.empty === persistedEmpty
           ? []
-          : [[id, { definition: row?.definition ?? edit.definition, value, persisted }]];
+          : [[id, { definition: row?.definition ?? edit.definition, value, persisted, empty: edit.empty, persistedEmpty, groupVersion }]];
       }),
     );
   }
@@ -329,12 +334,14 @@ function rebaseChanges(
 }
 
 function asPatch(changes: Changes, version: number): ArticlePatch {
+  const versions = Object.values(changes.attributes ?? {}).flatMap(({ groupVersion }) => groupVersion === undefined ? [] : [groupVersion]);
   return {
     version,
     ...(changes.content ? { content: changes.content } : {}),
     ...(changes.master ? { master: changes.master } : {}),
     ...(changes.attributes !== undefined ? {
-      attributes: Object.entries(changes.attributes).map(([definitionId, { value }]) => ({ definitionId, value })),
+      attributes: Object.entries(changes.attributes).map(([definitionId, { value, empty }]) => ({ definitionId, value, ...(empty && { mode: "empty" as const }) })),
+      ...(versions.length && { variantGroupVersion: Math.min(...versions) }),
     } : {}),
     ...(changes.name !== undefined ? { name: changes.name.trim() } : {}),
     ...(changes.ean !== undefined ? { ean: changes.ean.trim() || null } : {}),
@@ -507,6 +514,7 @@ export function useArticleDraft(
     }
     const patch = asPatch(changes, existing.base.version);
     if (patch.content) {
+      patch.groupContentRevision = existing.base.variantGroupContent?.revision;
       const config = existing.base.contentLanguages;
       const language = config?.canonicalNameLanguage ?? config?.defaultLanguage;
       const establishedTranslation = !config?.canonicalNameLanguage &&
@@ -610,7 +618,7 @@ export function useArticleDraft(
         }
         if (error.code.startsWith("ATTRIBUTE_") && patch.attributes)
           return fail({ kind: "invalid-attribute", field: "attributes" });
-        if (error.code === "ARTICLE_VERSION_CONFLICT") {
+        if (error.code === "ARTICLE_VERSION_CONFLICT" || error.code === "INVENTORY_VARIANT_VERSION_CONFLICT" && patch.attributes) {
           return fail(await readConflict(articleId, changes));
         }
         if (patch.master) {
@@ -775,10 +783,12 @@ export function useArticleDraft(
       definition: AttributeDefinition,
       value: AttributeValue | null,
       persisted: AttributeValue | null,
+      settings: { empty?: boolean; persistedEmpty?: boolean; groupVersion?: number } = {},
     ) => {
       const attributes = { ...(key ? drafts.get(key)?.changes.attributes : undefined) };
-      if (sameAttributeValue(value, persisted)) delete attributes[definition.id];
-      else attributes[definition.id] = { definition, value, persisted };
+      const { empty = false, persistedEmpty = false, groupVersion } = settings;
+      if (sameAttributeValue(value, persisted) && empty === persistedEmpty) delete attributes[definition.id];
+      else attributes[definition.id] = { definition, value, persisted, empty, persistedEmpty, groupVersion };
       update({ attributes });
     },
     setName: (name: string) => update({ name }),

@@ -16,6 +16,7 @@ import {
   Loading,
   Modal,
 } from "@/components/ui/primitives";
+import { RecordWorkspace } from "@/platform/ui/record-workspace";
 import { PageHead } from "@/platform/ui/collection";
 import type { Locale } from "@/lib/i18n";
 import { useInventoryAccess } from "./access";
@@ -33,11 +34,17 @@ import {
   variantGroupDetailPath,
   variantGroupHref,
   variantGroupPath,
+  type SellableVariant,
   type VariantAxis,
   type VariantGroup,
   type VariantGroupDetail,
 } from "./variant-api";
 import { variantErrorText } from "./variant-feedback";
+import { VariantGroupContentPanel } from "./variant-group-content";
+import { VariantGroupMasterPanel } from "./variant-master-form";
+import { VariantAttributes } from "./variant-attributes";
+import { VariantOptionImages } from "./variant-media";
+import sectionStyles from "./article-details.module.css";
 import { VariantGenerator } from "./variant-generator";
 import styles from "./variants.module.css";
 
@@ -205,6 +212,69 @@ function VariantDirectory({ projectId, locale, write }: VariantWorkspaceProps) {
   );
 }
 
+const groupSectionLabels = {
+  variants: ["Variantenübersicht", "Variants overview"],
+  general: [
+    "Stammdaten, Kategorien und Tags",
+    "Master data, categories and tags",
+  ],
+  attributes: ["Technische Merkmale", "Technical attributes"],
+  content: ["Beschreibungen und SEO", "Descriptions and SEO"],
+  media: ["Medien der Variantengruppe", "Variant group media"],
+  documents: ["Dokumente", "Documents"],
+} as const;
+
+type GroupSection = keyof typeof groupSectionLabels;
+
+function VariantInheritanceBadges({
+  inheritance,
+  locale,
+}: {
+  inheritance: NonNullable<SellableVariant["inheritance"]>;
+  locale: Locale;
+}) {
+  const L = (de: string, en: string) => (locale === "de" ? de : en);
+  const individual = L("individuell", "individual");
+  const inherited = L("Gruppenvorgabe", "group default");
+  const quality = {
+    complete: L("Merkmale vollständig", "Attributes complete"),
+    incomplete: L("Pflichtmerkmale fehlen", "Required attributes missing"),
+    conflict: L("Merkmalskonflikt", "Attribute conflict"),
+  } as const;
+  return (
+    <div className={styles.actions}>
+      <Badge
+        tone={
+          inheritance.attributeQuality === "complete" ? "success" : "warning"
+        }
+      >
+        {quality[inheritance.attributeQuality]}
+      </Badge>
+      <Badge tone="neutral">
+        {L("Stammdaten", "Master data")} ·{" "}
+        {inheritance.individualMaster ? individual : inherited}
+      </Badge>
+      <Badge tone="neutral">
+        {L("Texte", "Texts")} ·{" "}
+        {inheritance.individualText ? individual : inherited}
+      </Badge>
+      {(inheritance.individualMedia > 0 || inheritance.excludedMedia > 0) && (
+        <Badge tone="neutral">
+          {L("Medien", "Media")} · {inheritance.individualMedia}{" "}
+          {L("eigene", "own")} / {inheritance.excludedMedia}{" "}
+          {L("ausgeschlossen", "excluded")}
+        </Badge>
+      )}
+      {inheritance.individualAttributes > 0 && (
+        <Badge tone="neutral">
+          {L("Eigene Merkmale", "Individual attributes")} ·{" "}
+          {inheritance.individualAttributes}
+        </Badge>
+      )}
+    </div>
+  );
+}
+
 function VariantGroupPage({
   id,
   projectId,
@@ -220,7 +290,27 @@ function VariantGroupPage({
     loaded.data ? unitCatalogPath(base) : null,
   );
   const [editing, setEditing] = useState(false);
-  const [mediaOpen, setMediaOpen] = useState(false);
+  const [section, setSection] = useState<GroupSection>("variants");
+  const [visited, setVisited] = useState<ReadonlySet<GroupSection>>(
+    new Set(["variants"]),
+  );
+  const [mediaRevision, setMediaRevision] = useState(0);
+  const [variantFilter, setVariantFilter] = useState<
+    "all" | "individual" | "quality"
+  >("all");
+  const { project } = useWorkspace();
+  const navId = useId();
+  function selectSection(next: GroupSection, focus = false) {
+    setSection(next);
+    if (next === "variants" && section !== "variants") loaded.refresh();
+    if (focus)
+      requestAnimationFrame(() =>
+        document.getElementById(navId + "-" + next)?.focus(),
+      );
+    setVisited((previous) =>
+      previous.has(next) ? previous : new Set([...previous, next]),
+    );
+  }
   const detail = loaded.data;
   if (!detail)
     return (
@@ -243,115 +333,336 @@ function VariantGroupPage({
       </div>
     );
   const { group, axes, variants } = detail;
+  const showVariantFilter = variants.some(({ inheritance }) => inheritance);
+  const filteredVariants = variants.filter(({ inheritance }) => {
+    if (variantFilter === "all") return true;
+    if (!inheritance) return false;
+    if (variantFilter === "quality")
+      return inheritance.attributeQuality !== "complete";
+    return Boolean(
+      inheritance.individualMaster ||
+      inheritance.individualText ||
+      inheritance.individualAttributes ||
+      inheritance.individualMedia ||
+      inheritance.excludedMedia,
+    );
+  });
   const unit = units.data?.items.find(
     ({ code }) => code === group.baseUnitCode,
   );
-  return (
-    <div className="work-stack">
-      <GroupBack projectId={projectId} locale={locale} />
-      <PageHead title={group.name} description={group.code}>
-        <GroupStatus active={group.active} locale={locale} />
-        {write && !loaded.error && (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => setEditing(true)}
-          >
-            {L("Gruppe bearbeiten", "Edit group")}
-          </Button>
-        )}
-      </PageHead>
-      {loaded.error && (
-        <InventoryRequestError
-          error={loaded.error}
-          retry={loaded.refresh}
-          locale={locale}
-        />
-      )}
-      <section className={`panel ${styles.section} ${styles.stack}`}>
-        <h2>{L("Merkmale der Gruppe", "Group attributes")}</h2>
-        <p>
-          {L("Basismengeneinheit", "Base unit")} ·{" "}
-          {unit ? unitLabel(unit, locale) : group.baseUnitCode}
-        </p>
-        <ul className={styles.list}>
-          {axes.map((axis) => (
-            <li key={axis.id} className={styles.row}>
-              <div className={styles.identity}>
-                <strong>{axis.name}</strong>
-                <GroupStatus active={axis.active} locale={locale} />
-              </div>
-              <p className={styles.meta}>
-                {L(
-                  `${axis.options.filter(({ active }) => active).length} aktive Optionen`,
-                  `${axis.options.filter(({ active }) => active).length} active options`,
-                )}
-              </p>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section className={`panel ${styles.section} ${styles.stack}`}>
-        <h2>{L("Verkaufsfähige Varianten", "Sellable variants")}</h2>
-        {variants.length === 0 ? (
-          <p>
-            {L(
-              "Für diese Gruppe gibt es noch keine Artikel.",
-              "This group has no articles yet.",
-            )}
-          </p>
-        ) : (
-          <ul
-            className={styles.list}
-            aria-label={L("Variantenartikel", "Variant articles")}
-          >
-            {variants.map((variant) => (
-              <li key={variant.articleId} className={styles.row}>
-                <Link
-                  className={styles.link}
-                  href={articleHref(projectId, variant.articleId)}
+  const editable = write && group.active && !loaded.error;
+  const navLabel = L("Bereiche der Variantengruppe", "Variant group sections");
+  const label = (key: GroupSection) =>
+    groupSectionLabels[key][locale === "de" ? 0 : 1];
+  const keys = Object.keys(groupSectionLabels) as GroupSection[];
+  const navigation = (
+    <>
+      <nav className={sectionStyles.desktopSections} aria-label={navLabel}>
+        <div className={sectionStyles.sectionRail}>
+          <h2>{navLabel}</h2>
+          <ul>
+            {keys.map((key) => (
+              <li key={key}>
+                <button
+                  type="button"
+                  className={sectionStyles.sectionLink}
+                  aria-current={section === key ? "location" : undefined}
+                  onClick={() => selectSection(key, true)}
                 >
-                  {variant.name}
-                </Link>
-                <p>{variant.label}</p>
-                <p className={styles.meta}>
-                  {variant.sku}
-                  {variant.ean ? ` · EAN / GTIN ${variant.ean}` : ""}
-                </p>
+                  {label(key)}
+                </button>
               </li>
             ))}
           </ul>
+        </div>
+      </nav>
+      <div className={sectionStyles.mobileSections}>
+        <label className="field-label" htmlFor={navId}>
+          {navLabel}
+        </label>
+        <select
+          className="input"
+          value={section}
+          id={navId}
+          onChange={(event) =>
+            selectSection(event.currentTarget.value as GroupSection)
+          }
+        >
+          {keys.map((key) => (
+            <option value={key} key={key}>
+              {label(key)}
+            </option>
+          ))}
+        </select>
+      </div>
+    </>
+  );
+  return (
+    <RecordWorkspace navigation={navigation}>
+      <div className="work-stack">
+        <GroupBack projectId={projectId} locale={locale} />
+        <PageHead title={group.name} description={group.code}>
+          <GroupStatus active={group.active} locale={locale} />
+          {write && !loaded.error && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setEditing(true)}
+            >
+              {L("Gruppe bearbeiten", "Edit group")}
+            </Button>
+          )}
+        </PageHead>
+        {loaded.error && (
+          <InventoryRequestError
+            error={loaded.error}
+            retry={loaded.refresh}
+            locale={locale}
+          />
         )}
-      </section>
-      <details className={`panel ${styles.section}`} onToggle={(event) => setMediaOpen(event.currentTarget.open)}>
-        <summary>{L("Medien der Variantengruppe", "Variant group media")}</summary>
-        {mediaOpen && <MediaPanel base={base} owner="variant-groups" id={group.id} locale={locale}
-          view="media" write={write && group.active && !loaded.error} />}
-      </details>
-      {write && group.active && !loaded.error && (
-        <VariantGenerator
-          base={base}
-          projectId={projectId}
-          locale={locale}
-          detail={detail}
-          onApplied={loaded.refresh}
-          onReload={loaded.refresh}
-        />
-      )}
-      {editing && (
-        <GroupDialog
-          base={base}
-          locale={locale}
-          group={group}
-          onClose={() => setEditing(false)}
-          onSaved={(updated) => {
-            loaded.refresh(updated);
-            setEditing(false);
-          }}
-        />
-      )}
-    </div>
+        <div
+          hidden={section !== "variants"}
+          className={`work-stack ${styles.groupSection}`}
+        >
+          <section className={`panel ${styles.section} ${styles.stack}`}>
+            <h2 id={navId + "-variants"} tabIndex={-1}>
+              {L("Merkmale der Gruppe", "Group attributes")}
+            </h2>
+            <p>
+              {L("Basismengeneinheit", "Base unit")} ·{" "}
+              {unit ? unitLabel(unit, locale) : group.baseUnitCode}
+            </p>
+            <ul className={styles.list}>
+              {axes.map((axis) => (
+                <li key={axis.id} className={styles.row}>
+                  <div className={styles.identity}>
+                    <strong>{axis.name}</strong>
+                    <GroupStatus active={axis.active} locale={locale} />
+                  </div>
+                  <p className={styles.meta}>
+                    {L(
+                      `${axis.options.filter(({ active }) => active).length} aktive Optionen`,
+                      `${axis.options.filter(({ active }) => active).length} active options`,
+                    )}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section className={`panel ${styles.section} ${styles.stack}`}>
+            <h2>{L("Verkaufsfähige Varianten", "Sellable variants")}</h2>
+            {variants.length === 0 ? (
+              <p>
+                {L(
+                  "Für diese Gruppe gibt es noch keine Artikel.",
+                  "This group has no articles yet.",
+                )}
+              </p>
+            ) : (
+              <>
+                {showVariantFilter && (
+                  <Field>
+                    <FieldLabel htmlFor={navId + "-variant-filter"}>
+                      {L("Varianten filtern", "Filter variants")}
+                    </FieldLabel>
+                    <select
+                      className="input"
+                      id={navId + "-variant-filter"}
+                      value={variantFilter}
+                      onChange={(event) =>
+                        setVariantFilter(
+                          event.currentTarget.value as typeof variantFilter,
+                        )
+                      }
+                    >
+                      <option value="all">
+                        {L("Alle Varianten", "All variants")}
+                      </option>
+                      <option value="individual">
+                        {L(
+                          "Mit individuellen Abweichungen",
+                          "With individual overrides",
+                        )}
+                      </option>
+                      <option value="quality">
+                        {L(
+                          "Mit fehlenden oder ungültigen Merkmalen",
+                          "With missing or invalid attributes",
+                        )}
+                      </option>
+                    </select>
+                  </Field>
+                )}
+                {filteredVariants.length === 0 && (
+                  <p role="status">
+                    {L(
+                      "Keine Varianten für diesen Filter.",
+                      "No variants match this filter.",
+                    )}
+                  </p>
+                )}
+                <ul
+                  className={styles.list}
+                  aria-label={L("Variantenartikel", "Variant articles")}
+                >
+                  {filteredVariants.map((variant) => (
+                    <li key={variant.articleId} className={styles.row}>
+                      <Link
+                        className={styles.link}
+                        href={articleHref(projectId, variant.articleId)}
+                      >
+                        {variant.name}
+                      </Link>
+                      <p>{variant.label}</p>
+                      <p className={styles.meta}>
+                        {variant.sku}
+                        {variant.ean ? ` · EAN / GTIN ${variant.ean}` : ""}
+                      </p>
+                      {variant.inheritance && (
+                        <VariantInheritanceBadges
+                          inheritance={variant.inheritance}
+                          locale={locale}
+                        />
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
+          {write && group.active && !loaded.error && (
+            <VariantGenerator
+              base={base}
+              projectId={projectId}
+              locale={locale}
+              detail={detail}
+              onApplied={loaded.refresh}
+              onReload={loaded.refresh}
+            />
+          )}
+        </div>
+        {visited.has("general") && (
+          <section
+            hidden={section !== "general"}
+            className={`panel ${styles.section} ${styles.groupSection}`}
+          >
+            <h2 id={navId + "-general"} tabIndex={-1}>
+              {label("general")}
+            </h2>
+            <p>
+              {group.name} · {group.code}
+            </p>
+            <p>
+              {L("Basismengeneinheit", "Base unit")} ·{" "}
+              {unit ? unitLabel(unit, locale) : group.baseUnitCode}
+            </p>
+            <VariantGroupMasterPanel
+              base={base}
+              groupId={group.id}
+              locale={locale}
+              editable={editable}
+              onSaved={loaded.refresh}
+            />
+          </section>
+        )}
+        {visited.has("attributes") && (
+          <section
+            hidden={section !== "attributes"}
+            className={`panel ${styles.section} ${styles.stack} ${styles.groupSection}`}
+          >
+            <h2 id={navId + "-attributes"} tabIndex={-1}>
+              {label("attributes")}
+            </h2>
+            <VariantAttributes
+              base={base}
+              groupId={group.id}
+              groupVersion={group.version}
+              projectId={projectId}
+              excludedAxes={axes.map(({ id }) => id)}
+              locale={locale}
+              write={editable}
+              onChanged={loaded.refresh}
+            />
+          </section>
+        )}
+        {visited.has("content") && (
+          <section
+            hidden={section !== "content"}
+            className={`panel ${styles.section} ${styles.groupSection}`}
+          >
+            <h2 id={navId + "-content"} tabIndex={-1}>
+              {label("content")}
+            </h2>
+            <VariantGroupContentPanel
+              base={base}
+              groupId={group.id}
+              locale={locale}
+              editable={editable}
+            />
+          </section>
+        )}
+        {visited.has("media") && (
+          <section
+            hidden={section !== "media"}
+            className={`panel ${styles.section} ${styles.stack} ${styles.groupSection}`}
+          >
+            <h2 id={navId + "-media"} tabIndex={-1}>
+              {L("Bilder und Medien", "Images and media")}
+            </h2>
+            <MediaPanel
+              base={base}
+              owner="variant-groups"
+              id={group.id}
+              locale={locale}
+              view="media"
+              write={editable}
+              onChanged={() => setMediaRevision((revision) => revision + 1)}
+            />
+            <VariantOptionImages
+              base={base}
+              groupId={group.id}
+              locale={locale}
+              write={editable}
+              axes={axes}
+              revision={mediaRevision}
+              language={project.language}
+              variants={variants}
+            />
+          </section>
+        )}
+        {visited.has("documents") && (
+          <section
+            hidden={section !== "documents"}
+            className={`panel ${styles.section} ${styles.stack} ${styles.groupSection}`}
+          >
+            <h2 id={navId + "-documents"} tabIndex={-1}>
+              {label("documents")}
+            </h2>
+            <MediaPanel
+              base={base}
+              owner="variant-groups"
+              id={group.id}
+              locale={locale}
+              view="documents"
+              write={editable}
+            />
+          </section>
+        )}
+        {editing && (
+          <GroupDialog
+            base={base}
+            locale={locale}
+            group={group}
+            onClose={() => setEditing(false)}
+            onSaved={(updated) => {
+              loaded.refresh(updated);
+              setEditing(false);
+            }}
+          />
+        )}
+      </div>
+    </RecordWorkspace>
   );
 }
 

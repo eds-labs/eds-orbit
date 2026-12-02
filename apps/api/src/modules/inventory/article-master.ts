@@ -1,5 +1,7 @@
 import type { z } from "zod";
-import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
+import { articleEffectiveCategories, effectiveCategoriesForArticles } from "./variant-effective.ts";
+import { groupAttributeQuality } from "./variant-attributes.ts";
+import { type DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
 import { ids } from "../../../../../packages/module-contracts/src/domain-values.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { audit, DomainError } from "../../shared.ts";
@@ -169,7 +171,7 @@ export async function masterListSummaries(
   const distinct = (keys: (string | null)[]) => [
     ...new Set(keys.filter((value) => value !== null)),
   ];
-  const [taxClasses, successors, today] = await Promise.all([
+  const [taxClasses, successors, today, variantMaster] = await Promise.all([
     tx.erpTaxClass.findMany({
       where: {
         ...where,
@@ -185,15 +187,21 @@ export async function masterListSummaries(
       select: successorReference,
     }),
     projectDay(tx, scope),
+    tx.$queryRaw<{ articleId: string; originCountry: string | null; customsCode: string | null; customsSystem: string | null }[]>`
+      SELECT "articleId","originCountry","customsCode","customsSystem" FROM "InventoryEffectiveArticleMaster"
+      WHERE "workspaceId" = ${scope.workspaceId}::uuid AND "projectId" = ${scope.projectId}::uuid
+        AND "groupId" IS NOT NULL AND "articleId" IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))})
+    `,
   ]);
   const taxById = new Map(taxClasses.map((row) => [row.id, row]));
   const successorById = new Map(successors.map((row) => [row.id, row]));
+  const effective = new Map(variantMaster.map(({ articleId, ...row }) => [articleId, row]));
   return new Map(
     rows.map(({ id, ...row }) => [
       id,
       articleMasterSummary.parse(
         masterSummary(
-          row,
+          { ...row, ...effective.get(id) },
           taxById.get(row.taxClassId ?? "") ?? null,
           successorById.get(row.successorArticleId ?? "") ?? null,
           today,
@@ -394,41 +402,33 @@ export async function qualityForArticles(
 ) {
   if (!ids.length)
     return new Map<string, "complete" | "incomplete" | "conflict">();
-  const links = await tx.inventoryArticleCategory.findMany({
-    where: { ...scopeOf(scope), articleId: { in: ids } },
-    select: { articleId: true, categoryId: true, isPrimary: true },
-  });
-  const grouped = new Map<string, typeof links>();
-  for (const link of links) {
-    const group = grouped.get(link.articleId);
-    if (group) group.push(link);
-    else grouped.set(link.articleId, [link]);
-  }
-  const [withValues, rules] = await Promise.all([
-    tx.inventoryArticleAttribute.findMany({
-      where: { ...scopeOf(scope), articleId: { in: ids } },
-      select: { articleId: true },
-      distinct: ["articleId"],
-    }),
-    links.length
-      ? tx.inventoryCategoryAttribute.count({ where: scopeOf(scope) })
-      : 0,
+  const where = { ...scopeOf(scope), articleId: { in: ids } };
+  const [classifications, memberships, withValues, rules] = await Promise.all([
+    effectiveCategoriesForArticles(tx, scope, ids),
+    tx.inventoryVariant.findMany({ where, select: { articleId: true, groupId: true } }),
+    tx.inventoryArticleAttribute.findMany({ where, select: { articleId: true }, distinct: ["articleId"] }),
+    tx.inventoryCategoryAttribute.count({ where: scopeOf(scope) }),
   ]);
+  const groupFor = new Map(memberships.map(({ articleId, groupId }) => [articleId, groupId]));
+  const groupedQuality = new Map<string, Awaited<ReturnType<typeof groupAttributeQuality>>>();
+  for (const groupId of new Set(groupFor.values()))
+    groupedQuality.set(groupId, await groupAttributeQuality(tx, scope, groupId));
   const valued = new Set(withValues.map(({ articleId }) => articleId));
   const result = new Map<string, "complete" | "incomplete" | "conflict">();
   for (const id of ids) {
-    const membership = grouped.get(id) ?? [];
-    if (!valued.has(id) && (!rules || !membership.length)) {
+    const groupId = groupFor.get(id);
+    if (groupId) {
+      const states = [...(groupedQuality.get(groupId)?.get(id)?.states.values() ?? [])];
+      result.set(id, states.some((row) => row.conflict || (row.issue && row.issue !== "missing-required")) ? "conflict" :
+        states.some((row) => row.issue === "missing-required") ? "incomplete" : "complete");
+      continue;
+    }
+    const membership = classifications.get(id)!;
+    if (!valued.has(id) && (!rules || !membership.categoryIds.length)) {
       result.set(id, "complete");
       continue;
     }
-    const effective = await effectiveArticleAttributes(
-      tx,
-      scope,
-      id,
-      membership.map(({ categoryId }) => categoryId),
-      membership.find((link) => link.isPrimary)?.categoryId ?? null,
-    );
+    const effective = await effectiveArticleAttributes(tx, scope, id, membership.categoryIds, membership.primaryCategoryId);
     result.set(id, effective.quality);
   }
   return result;
@@ -442,17 +442,8 @@ async function activationBlockers(tx: DbTx, scope: Scope, article: Article) {
     !effectiveBaseUnit(article)
   )
     blockers.push("ARTICLE_ACTIVATION_MASTER");
-  const membership = await tx.inventoryArticleCategory.findMany({
-    where: { ...scopeOf(scope), articleId: article.id },
-    select: { categoryId: true, isPrimary: true },
-  });
-  const { items } = await effectiveArticleAttributes(
-    tx,
-    scope,
-    article.id,
-    membership.map(({ categoryId }) => categoryId),
-    membership.find((link) => link.isPrimary)?.categoryId ?? null,
-  );
+  const membership = await articleEffectiveCategories(tx, scope, article.id);
+  const { items } = await effectiveArticleAttributes(tx, scope, article.id, membership.categoryIds, membership.primaryCategoryId);
   if (
     items.some(
       (item) => item.required && (item.issue !== null || item.conflict),

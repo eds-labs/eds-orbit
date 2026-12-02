@@ -59,7 +59,12 @@ const sortFields = {
 type MediaSummary = ArticlePage["items"][number]["mediaSummary"];
 type ContentSummary = ArticlePage["items"][number]["contentSummary"];
 
-function localizedSummaryJoin(locale: string, translations: string[]) {
+function localizedSummaryJoin(locale: string, translations: string[], projectDefault: string) {
+  function effective(field: Prisma.Sql) {
+    return Prisma.sql`COALESCE(chosen_content.${field}, group_content.${field},
+      CASE WHEN text_group."groupId" IS NOT NULL THEN local_default.${field} END,
+      group_default.${field})`;
+  }
   const hasMissingTranslation = translations.length
     ? Prisma.sql`EXISTS (
         SELECT 1 FROM unnest(ARRAY[${Prisma.join(translations)}]::text[]) AS needed(locale)
@@ -70,19 +75,36 @@ function localizedSummaryJoin(locale: string, translations: string[]) {
                 = (article."workspaceId", article."projectId", article.id, needed.locale)
               AND copy.name IS NOT NULL
           )
+          AND NOT EXISTS (
+            SELECT 1 FROM "InventoryVariantGroupContent" shared
+            WHERE (shared."workspaceId",shared."projectId",shared."groupId",shared.locale) =
+              (text_group."workspaceId",text_group."projectId",text_group."groupId",needed.locale)
+              AND shared.name IS NOT NULL
+          )
       )`
     : Prisma.sql`false`;
   return Prisma.sql`
     LEFT JOIN "InventoryArticleContent" AS chosen_content
       ON (chosen_content."workspaceId", chosen_content."projectId", chosen_content."articleId", chosen_content.locale)
        = (article."workspaceId", article."projectId", article.id, ${locale})
+    LEFT JOIN "InventoryVariant" AS text_group
+      ON (text_group."workspaceId",text_group."projectId",text_group."articleId") = (article."workspaceId",article."projectId",article.id)
+    LEFT JOIN "InventoryVariantGroupContent" AS group_content
+      ON (group_content."workspaceId",group_content."projectId",group_content."groupId",group_content.locale) =
+         (text_group."workspaceId",text_group."projectId",text_group."groupId",${locale})
+    LEFT JOIN "InventoryArticleContent" AS local_default
+      ON (local_default."workspaceId",local_default."projectId",local_default."articleId",local_default.locale) =
+         (article."workspaceId",article."projectId",article.id,${projectDefault})
+    LEFT JOIN "InventoryVariantGroupContent" AS group_default
+      ON (group_default."workspaceId",group_default."projectId",group_default."groupId",group_default.locale) =
+         (text_group."workspaceId",text_group."projectId",text_group."groupId",${projectDefault})
     CROSS JOIN LATERAL (
-      SELECT COALESCE(btrim(chosen_content."shortDescription"), '') <> '' AS "hasShortDescription",
-        COALESCE(jsonb_path_exists(chosen_content."longDescription", '$.blocks.**.text ? (@ != "")'), false)
+      SELECT COALESCE(btrim(${effective(Prisma.sql`"shortDescription"`)}), '') <> '' AS "hasShortDescription",
+        COALESCE(jsonb_path_exists(${effective(Prisma.sql`"longDescription"`)}, '$.blocks.**.text ? (@ != "")'), false)
           AS "hasLongDescription",
         (${hasMissingTranslation}) AS "missingTranslations",
-        (COALESCE(btrim(chosen_content."seoTitle"), '') = ''
-          OR COALESCE(btrim(chosen_content."seoDescription"), '') = ''
+        (COALESCE(btrim(${effective(Prisma.sql`"seoTitle"`)}), '') = ''
+          OR COALESCE(btrim(${effective(Prisma.sql`"seoDescription"`)}), '') = ''
           OR COALESCE(chosen_content.slug, '') = '') AS "missingSeo"
     ) AS copy_status
   `;
@@ -94,6 +116,9 @@ export async function listArticles(
   scope: Scope,
   query: ArticleQuery,
 ): Promise<ArticlePage> {
+  // Planner estimates for the effective views can trigger more LLVM compilation
+  // than execution work on a page. Keep latency predictable in this transaction.
+  await tx.$executeRaw`SET LOCAL jit = off`;
   const { workspaceId, projectId } = scope;
   const {
     q,
@@ -119,7 +144,7 @@ export async function listArticles(
   const translations = config.languages.filter(
     (language) => language !== config.defaultLanguage,
   );
-  const summaryJoin = localizedSummaryJoin(contentLocale, translations);
+  const summaryJoin = localizedSummaryJoin(contentLocale, translations, config.defaultLanguage);
   const summarizeBeforePaging = articleContentColumns.some(
     (field) => query[field] !== undefined || sort === field,
   );
@@ -181,6 +206,20 @@ export async function listArticles(
           AND copy."searchTerms" @> ARRAY[${Prisma.join(searchKeys)}]::text[]
       )`
     : Prisma.empty;
+  const groupSearch = searchKeys.length ? Prisma.sql`OR EXISTS (
+    SELECT 1
+    FROM "InventoryVariantGroupContent" copy
+    LEFT JOIN "InventoryArticleContent" own
+      ON (own."workspaceId",own."projectId",own."articleId",own.locale) =
+         (article."workspaceId",article."projectId",article.id,copy.locale)
+    WHERE (copy."workspaceId",copy."projectId",copy."groupId") =
+      (article."workspaceId",article."projectId",effective_master."groupId")
+      AND copy.locale IN (${Prisma.join(config.languages)})
+      AND ((CASE WHEN own.name IS NULL AND copy.locale IS DISTINCT FROM article."canonicalNameLanguage"
+                 THEN copy."nameTerms" ELSE '{}'::text[] END)
+        || (CASE WHEN own.keywords IS NULL THEN copy."keywordTerms" ELSE '{}'::text[] END))
+        @> ARRAY[${Prisma.join(searchKeys)}]::text[]
+  )` : Prisma.empty;
   const attributePredicates = await attributeFilterSql(
     tx,
     scope,
@@ -204,6 +243,7 @@ export async function listArticles(
     OR strpos(lower(article."manufacturerPartNumber"), lower(${q})) > 0
     OR ${codeMatchesArticle(Prisma.sql`${inventoryLookupKey(q)}`)}
     ${localizedSearch}
+    ${groupSearch}
     OR EXISTS (
       SELECT 1 FROM "InventoryArticleIdentifier" AS alias
       WHERE alias."workspaceId" = article."workspaceId"
@@ -220,22 +260,22 @@ export async function listArticles(
   )`;
   const makers = [
     manufacturerId
-      ? Prisma.sql`AND article."manufacturerId" = ${manufacturerId}::uuid`
+      ? Prisma.sql`AND effective_master."manufacturerId" = ${manufacturerId}::uuid`
       : Prisma.empty,
     brandId
-      ? Prisma.sql`AND article."brandId" = ${brandId}::uuid`
+      ? Prisma.sql`AND effective_master."brandId" = ${brandId}::uuid`
       : Prisma.empty,
     mpn
       ? Prisma.sql`AND lower(article."manufacturerPartNumber") = lower(${mpn})`
       : Prisma.empty,
   ];
   const groupFilter = itemGroupId
-    ? Prisma.sql`AND article."itemGroupId" = ${itemGroupId}::uuid`
+    ? Prisma.sql`AND effective_master."itemGroupId" = ${itemGroupId}::uuid`
     : withoutItemGroup === "true"
-      ? Prisma.sql`AND article."itemGroupId" IS NULL`
+      ? Prisma.sql`AND effective_master."itemGroupId" IS NULL`
       : Prisma.empty;
   const tagLinks = Prisma.sql`
-    FROM "InventoryArticleTag" AS link
+    FROM "InventoryEffectiveArticleTag" AS link
     WHERE link."workspaceId" = ${workspaceId}::uuid
       AND link."projectId" = ${projectId}::uuid
       AND link.domain = ${INVENTORY_ARTICLE_TAG_DOMAIN}
@@ -254,7 +294,7 @@ export async function listArticles(
     sort === "tags"
       ? Prisma.sql`(
         SELECT min(lower(tag.name))
-        ${articleTagRows(scope, Prisma.sql`filtered.id`)}
+        ${articleTagRows(scope, Prisma.sql`filtered.id`, true)}
       )`
       : Prisma.sql`NULL::text`;
   const selectedCategory =
@@ -264,11 +304,11 @@ export async function listArticles(
       ? Prisma.sql`TRUE`
       : category === "uncategorized"
         ? Prisma.sql`NOT EXISTS (
-      SELECT 1 FROM "InventoryArticleCategory" AS link
+      SELECT 1 FROM "InventoryEffectiveArticleCategory" AS link
       WHERE link."projectId" = ${projectId}::uuid AND link."articleId" = article."id"
     )`
         : Prisma.sql`EXISTS (
-      SELECT 1 FROM "InventoryArticleCategory" AS link
+      SELECT 1 FROM "InventoryEffectiveArticleCategory" AS link
       JOIN category_tree AS tree ON tree."categoryId" = link."categoryId"
       WHERE link."projectId" = ${projectId}::uuid AND link."articleId" = article."id"
     )`;
@@ -296,10 +336,10 @@ export async function listArticles(
       ? Prisma.sql`AND article."taxClassId" = ${query.taxClassId}::uuid`
       : Prisma.empty,
     query.originCountry
-      ? Prisma.sql`AND article."originCountry" = ${query.originCountry}`
+      ? Prisma.sql`AND effective_master."originCountry" = ${query.originCountry}`
       : Prisma.empty,
     query.customsCode
-      ? Prisma.sql`AND article."customsCode" = ${query.customsCode}`
+      ? Prisma.sql`AND effective_master."customsCode" = ${query.customsCode}`
       : Prisma.empty,
     query.releaseDate
       ? Prisma.sql`AND article."releaseDate" = ${query.releaseDate}::date`
@@ -310,15 +350,18 @@ export async function listArticles(
   ];
   const matchingFrom = Prisma.sql`
       FROM "InventoryArticle" AS article
+      JOIN "InventoryEffectiveArticleMaster" AS effective_master
+        ON (effective_master."workspaceId",effective_master."projectId",effective_master."articleId") =
+           (article."workspaceId",article."projectId",article.id)
       LEFT JOIN "InventoryManufacturer" AS maker
         ON (maker."workspaceId", maker."projectId", maker."id") =
-           (article."workspaceId", article."projectId", article."manufacturerId")
+           (article."workspaceId", article."projectId", effective_master."manufacturerId")
       LEFT JOIN "FinanceCounterparty" AS company
         ON (company."workspaceId", company."projectId", company."id") =
            (maker."workspaceId", maker."projectId", maker."partnerId")
       LEFT JOIN "InventoryBrand" AS brand
         ON (brand."workspaceId", brand."projectId", brand."id") =
-           (article."workspaceId", article."projectId", article."brandId")
+           (article."workspaceId", article."projectId", effective_master."brandId")
 
       LEFT JOIN "ErpTaxClass" AS tax
         ON (tax."workspaceId",tax."projectId",tax.id) =
@@ -381,18 +424,18 @@ export async function listArticles(
       WHERE ${descendants === "true"}
     ), matching_articles AS (
       SELECT article."id", article."sku", article."name", article."unit", article."ean", article."version",
-             article."itemGroupId",
+             effective_master."itemGroupId",
              article."manufacturerPartNumber", COALESCE(maker."displayName",company.name) AS "manufacturerName",
              brand.name AS "brandName",
              article."articleType", article."lifecycle", article."condition", article."salesEnabled",
              article."purchasingEnabled", article."stockMode", tax.code AS "taxSortCode",
-             article."originCountry", article."customsCode", article."releaseDate", article."discontinueDate",
+             effective_master."originCountry", effective_master."customsCode", article."releaseDate", article."discontinueDate",
              ${qualityColumn} AS "quality"${contentSummarySelect}
              ${summarizeMediaEarly ? Prisma.sql`, media_status."hasMainImage"` : Prisma.empty}
       ${matchingSource} ${qualityWhere}
     ), category_members ("categoryId", "articleId") AS (
       SELECT link."categoryId", article."id"
-      FROM "InventoryArticleCategory" AS link
+      FROM "InventoryEffectiveArticleCategory" AS link
       JOIN matching_articles AS article ON article."id" = link."articleId"
       WHERE link."workspaceId" = ${workspaceId}::uuid AND link."projectId" = ${projectId}::uuid
       UNION
@@ -417,7 +460,7 @@ export async function listArticles(
       LEFT JOIN "InventoryItemGroup" AS item_group
         ON (item_group."workspaceId", item_group."projectId", item_group.id) =
            (${workspaceId}::uuid, ${projectId}::uuid, filtered."itemGroupId")
-      LEFT JOIN "InventoryArticleCategory" AS primary_link
+      LEFT JOIN "InventoryEffectiveArticleCategory" AS primary_link
         ON primary_link."workspaceId" = ${workspaceId}::uuid AND primary_link."projectId" = ${projectId}::uuid
         AND primary_link."articleId" = filtered."id" AND primary_link."isPrimary"
       LEFT JOIN categories AS primary_category ON primary_category."id" = primary_link."categoryId"
@@ -440,7 +483,7 @@ export async function listArticles(
           SELECT jsonb_agg(jsonb_build_object(
             'id', tag.id, 'name', tag.name, 'color', tag.color, 'active', tag.active
           ) ORDER BY lower(tag.name), tag.id)
-          ${articleTagRows(scope, Prisma.sql`page_rows.id`)}
+          ${articleTagRows(scope, Prisma.sql`page_rows.id`, true)}
         ), '[]'::jsonb)) ORDER BY ${order}
       ) FROM page_rows), '[]'::jsonb) AS "items",
       (SELECT count(*)::int FROM filtered) AS "total",
@@ -458,7 +501,7 @@ export async function listArticles(
       LEFT JOIN category_totals ON category_totals."categoryId" = categories."id"
       LEFT JOIN inactive_categories ON inactive_categories."id" = categories."id"), '[]'::jsonb) AS "categories",
       (SELECT jsonb_build_object('all', count(*), 'uncategorized', count(*) FILTER (WHERE NOT EXISTS (
-        SELECT 1 FROM "InventoryArticleCategory" AS link
+        SELECT 1 FROM "InventoryEffectiveArticleCategory" AS link
         WHERE link."projectId" = ${projectId}::uuid AND link."articleId" = article."id"
       ))) FROM matching_articles AS article) AS "counts"
   `);

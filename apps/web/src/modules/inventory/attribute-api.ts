@@ -91,6 +91,11 @@ export type CategoryAttributeResponse = {
 export type EffectiveAttribute = {
   definition: AttributeDefinition;
   group: AttributeGroup;
+  origin?: "fixed" | "own" | "empty" | "group" | "category" | "missing";
+  ownValue?: AttributeValue | null;
+  inheritedValue?: AttributeValue | null;
+  sourceGroupId?: string | null;
+  sourceGroupVersion?: number | null;
   value: AttributeValue | null;
   suggested: AttributeValue | null;
   required: boolean;
@@ -106,6 +111,8 @@ export type EffectiveAttribute = {
 };
 
 export type EffectiveAttributes = {
+  variantGroupId?: string | null;
+  variantGroupVersion?: number | null;
   items: EffectiveAttribute[];
   quality: "complete" | "incomplete" | "conflict";
   defaultLocale?: string;

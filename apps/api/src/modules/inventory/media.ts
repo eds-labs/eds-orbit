@@ -227,7 +227,11 @@ function asVersion(
   };
 }
 
-async function assignmentViews(tx: DbTx, s: TextScope, rows: Assignment[]) {
+export async function assignmentViews(
+  tx: DbTx,
+  s: TextScope,
+  rows: Assignment[],
+) {
   if (!rows.length) return [];
   const config = await contentLanguages(tx, s);
   const [assets, releases] = await Promise.all([

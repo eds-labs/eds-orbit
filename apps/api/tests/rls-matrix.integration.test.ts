@@ -68,9 +68,23 @@ const PROJECT_TABLES = [
   "InventoryMediaAssignment",
   "InventoryMediaRelease",
   "InventoryMediaVersion",
+  "InventoryVariantMediaExclusion",
+  "InventoryVariantMediaGroupPreference",
+  "InventoryVariantMediaPreference",
+  "InventoryVariantOptionImage",
   "InventoryUnit",
   "InventoryVariant",
+  "InventoryVariantAttributeEmpty",
   "InventoryVariantGroup",
+  "InventoryVariantMaster",
+  "InventoryVariantGroupCategory",
+  "InventoryVariantGroupTag",
+  "InventoryVariantMasterPolicy",
+  "InventoryVariantCategoryExclusion",
+  "InventoryVariantTagExclusion",
+  "InventoryVariantGroupContent",
+  "InventoryVariantGroupAttribute",
+  "InventoryVariantGroupAttributeOption",
   "KnowledgeChunk",
   "KnowledgeDocument",
   "KnowledgeIndex",
@@ -300,8 +314,22 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     InventoryMediaAssignment: [true, true, false, false],
     InventoryMediaRelease: [true, true, false, false],
     InventoryMediaVersion: [true, true, false, false],
+    InventoryVariantMediaExclusion: [true, true, false, true],
+    InventoryVariantMediaGroupPreference: [true, true, false, true],
+    InventoryVariantMediaPreference: [true, true, false, true],
+    InventoryVariantOptionImage: [true, true, false, true],
     InventoryVariant: [true, true, false, false],
+    InventoryVariantAttributeEmpty: [true, true, false, true],
     InventoryVariantGroup: [true, true, false, false],
+    InventoryVariantMaster: [true, true, false, false],
+    InventoryVariantGroupCategory: [true, true, false, true],
+    InventoryVariantGroupTag: [true, true, false, true],
+    InventoryVariantMasterPolicy: [true, true, false, false],
+    InventoryVariantCategoryExclusion: [true, true, false, true],
+    InventoryVariantTagExclusion: [true, true, false, true],
+    InventoryVariantGroupContent: [true, true, false, false],
+    InventoryVariantGroupAttribute: [true, true, false, true],
+    InventoryVariantGroupAttributeOption: [true, true, false, true],
     // Disabling a module keeps its row (WP1.4).
     ProjectModule: [true, true, true, false],
     // ADR 0016: links are removed softly; events are append-only and
@@ -1008,6 +1036,95 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
           groupId: variantGroup.id,
           optionIds: [variantOption.id],
         },
+      });
+      const imageFileId = randomUUID();
+      await tx.file.create({
+        data: {
+          ...projectScope,
+          id: imageFileId,
+          moduleId: "inventory",
+          key: `projects/${s.projectId}/inventory/${imageFileId}`,
+          name: "Synthetic valve photo.png",
+          mime: "image/png",
+          size: 1,
+          sha256: "0".repeat(64),
+          encryption: "aes-256-gcm/v1",
+          createdBy: s.userId,
+        },
+      });
+      const imageAsset = await tx.inventoryMediaAsset.create({
+        data: { ...attributeRow(), kind: "image" },
+      });
+      const imageVersion = await tx.inventoryMediaVersion.create({
+        data: {
+          ...attributeRow(),
+          assetId: imageAsset.id,
+          fileId: imageFileId,
+          number: 1,
+          label: "1",
+          createdBy: s.userId,
+        },
+      });
+      await tx.inventoryMediaAsset.update({
+        where: { id: imageAsset.id },
+        data: { currentVersionId: imageVersion.id },
+      });
+      const groupImage = await tx.inventoryMediaAssignment.create({
+        data: {
+          ...attributeRow(),
+          kind: "image",
+          role: "product",
+          ownerKind: "variant-groups",
+          variantGroupId: variantGroup.id,
+          assetId: imageAsset.id,
+        },
+      });
+      const parentDefaults = { ...projectScope, groupId: variantGroup.id };
+      const childPolicy = { ...projectScope, articleId: article.id };
+      const groupAttribute = await tx.inventoryVariantGroupAttribute.create({
+        data: {
+          ...attributeRow(), groupId: variantGroup.id,
+          definitionId: attributeDefinition.id, kind: "multi",
+        },
+      });
+      await tx.inventoryVariantGroupAttributeOption.create({
+        data: {
+          ...projectScope, valueId: groupAttribute.id, definitionId: attributeDefinition.id,
+          optionId: attributeOption.id, kind: "multi",
+        },
+      });
+      const suppressedDefinition = await tx.inventoryAttributeDefinition.create({
+        data: {
+          ...attributeRow(), groupId: attributeGroup.id,
+          code: "FINISH_NOTE", name: "Synthetic finish note", kind: "text",
+        },
+      });
+      await tx.inventoryVariantAttributeEmpty.create({
+        data: { ...childPolicy, definitionId: suppressedDefinition.id },
+      });
+      await tx.inventoryVariantMaster.create({ data: { ...parentDefaults, itemGroupId: itemGroup.id } });
+      await tx.inventoryVariantGroupContent.create({ data: { ...parentDefaults, locale: "en", shortDescription: "Shared copy" } });
+      await tx.inventoryVariantGroupCategory.create({ data: { ...parentDefaults, categoryId: inventoryCategory.id, isPrimary: true } });
+      await tx.inventoryVariantGroupTag.create({ data: { ...parentDefaults, tagId: articleTag.id } });
+      await tx.inventoryVariantMasterPolicy.create({ data: { ...childPolicy, emptyFields: ["manufacturerId"] } });
+      await tx.inventoryVariantCategoryExclusion.create({ data: { ...childPolicy, categoryId: inventoryCategory.id } });
+      await tx.inventoryVariantTagExclusion.create({ data: { ...childPolicy, tagId: articleTag.id } });
+      const scopedGroup = { ...projectScope, groupId: variantGroup.id };
+      const childScope = { ...scopedGroup, articleId: article.id };
+      await tx.inventoryVariantMediaGroupPreference.create({
+        data: { ...scopedGroup, axisPriority: [variantAxis.id] },
+      });
+      await tx.inventoryVariantOptionImage.create({
+        data: {
+          ...scopedGroup, definitionId: variantAxis.id,
+          optionId: variantOption.id, assignmentId: groupImage.id, preferredMain: true,
+        },
+      });
+      await tx.inventoryVariantMediaPreference.create({
+        data: { ...childScope, noMain: true },
+      });
+      await tx.inventoryVariantMediaExclusion.create({
+        data: { ...childScope, assignmentId: groupImage.id, sourceKind: "image" },
       });
       const unit = await tx.inventoryUnit.create({
         data: {
@@ -2238,6 +2355,10 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       ],
       InventoryMediaRelease: ["revokedAt", "revokedBy"],
       InventoryMediaVersion: [],
+      InventoryVariantMediaExclusion: [],
+      InventoryVariantMediaGroupPreference: [],
+      InventoryVariantMediaPreference: [],
+      InventoryVariantOptionImage: [],
       InventoryAttributeDefinition: [
         "active",
         "defaultValue",
@@ -2287,7 +2408,19 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       ],
       InventoryArticleTag: [],
       InventoryVariant: [],
+      InventoryVariantAttributeEmpty: [],
       InventoryVariantGroup: ["active", "name", "updatedAt", "version"],
+      InventoryVariantMaster: ["brandId", "customsCode", "customsSystem", "itemGroupId", "manufacturerId", "originCountry"],
+      InventoryVariantGroupCategory: [],
+      InventoryVariantGroupTag: [],
+      InventoryVariantMasterPolicy: ["emptyFields", "withoutGroupCategories", "withoutGroupTags"],
+      InventoryVariantCategoryExclusion: [],
+      InventoryVariantTagExclusion: [],
+      InventoryVariantGroupContent: ["internalDescription", "keywordTerms", "keywords", "longDescription", "name", "nameTerms", "purchaseDescription", "salesDescription", "seoDescription", "seoTitle", "shortDescription", "technicalDescription", "version"],
+      InventoryVariantGroupAttribute: [
+        "booleanValue", "numericValue", "textValue", "translations", "unitCode", "updatedAt", "version",
+      ],
+      InventoryVariantGroupAttributeOption: [],
       InventoryItemGroup: [
         "active",
         "description",

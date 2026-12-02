@@ -304,6 +304,17 @@ try {
   await migrator.query('GRANT UPDATE ("completedAt","completedBy","effectivenessAt","effectivenessBy","effectivenessEvidence") ON "WorkQualityMeasure" TO orbit_app');
   // Inventory owns article masters and taxonomy, with no deletion workflow for either.
   await migrator.query('GRANT SELECT,INSERT,UPDATE ON "InventoryArticle","InventoryCategory" TO orbit_app');
+  // Variant image mappings and exclusions are immutable references; replacing
+  // a mapping removes its old links and inserts its new links.
+  await migrator.query(
+    'GRANT SELECT,INSERT,DELETE ON "InventoryVariantOptionImage","InventoryVariantMediaExclusion","InventoryVariantMediaPreference","InventoryVariantMediaGroupPreference" TO orbit_app',
+  );
+  // Variant inheritance views run as the scoped application role.
+  await migrator.query('GRANT SELECT ON "InventoryEffectiveArticleMaster","InventoryEffectiveArticleCategory","InventoryEffectiveArticleTag" TO orbit_app');
+  await migrator.query('GRANT SELECT,INSERT,DELETE ON "InventoryVariantGroupCategory","InventoryVariantGroupTag","InventoryVariantCategoryExclusion","InventoryVariantTagExclusion" TO orbit_app');
+  await migrator.query('GRANT SELECT,INSERT ON "InventoryVariantMaster","InventoryVariantMasterPolicy" TO orbit_app');
+  await migrator.query('GRANT UPDATE ("manufacturerId","brandId","itemGroupId","originCountry","customsCode","customsSystem") ON "InventoryVariantMaster" TO orbit_app');
+  await migrator.query('GRANT UPDATE ("emptyFields","withoutGroupCategories","withoutGroupTags") ON "InventoryVariantMasterPolicy" TO orbit_app');
   // Media versions are append-only and their scoped references are permanent.
   await migrator.query(
     'GRANT SELECT,INSERT ON "InventoryMediaAsset","InventoryMediaVersion","InventoryMediaAssignment","InventoryMediaRelease" TO orbit_app',
@@ -321,6 +332,12 @@ try {
   // business role can clear fields but cannot reassign localized rows.
   await migrator.query(
     'GRANT SELECT,INSERT ON "InventoryArticleContent","InventoryCategoryContent" TO orbit_app',
+  );
+  await migrator.query(
+    'GRANT SELECT,INSERT ON "InventoryVariantGroupContent" TO orbit_app',
+  );
+  await migrator.query(
+    'GRANT UPDATE ("shortDescription","longDescription","technicalDescription","salesDescription","purchaseDescription","name","internalDescription","keywords","seoTitle","seoDescription","nameTerms","keywordTerms","version") ON "InventoryVariantGroupContent" TO orbit_app',
   );
   await migrator.query(
     'GRANT UPDATE ("name","shortDescription","longDescription","technicalDescription","salesDescription","purchaseDescription","internalDescription","keywords","seoTitle","seoDescription","slug","searchTerms") ON "InventoryArticleContent" TO orbit_app',
@@ -398,6 +415,12 @@ try {
   );
   await migrator.query(
     'GRANT UPDATE ("textValue","numericValue","booleanValue","unitCode","translations","version","updatedAt") ON "InventoryArticleAttribute" TO orbit_app',
+  );
+  await migrator.query(
+    'GRANT SELECT,INSERT,DELETE ON "InventoryVariantGroupAttribute","InventoryVariantGroupAttributeOption","InventoryVariantAttributeEmpty" TO orbit_app',
+  );
+  await migrator.query(
+    'GRANT UPDATE ("textValue","numericValue","booleanValue","unitCode","translations","version","updatedAt") ON "InventoryVariantGroupAttribute" TO orbit_app',
   );
   // Variant groups are archived without changing axis or member identities.
   await migrator.query(

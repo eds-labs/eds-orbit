@@ -255,9 +255,19 @@ try {
   await migrator.query(migrationSql("202612020006_inventory_variants"));
   await migrator.query(migrationSql("202612020007_inventory_article_master"));
 
-  await migrator.query(migrationSql("202612020008_inventory_localized_content"));
+  await migrator.query(
+    migrationSql("202612020008_inventory_localized_content"),
+  );
 
   await migrator.query(migrationSql("202612020010_inventory_media"));
+
+  for (const variantMigration of [
+    "202612020011_inventory_variant_attributes",
+    "202612020012_inventory_variant_media",
+    "202612020013_inventory_variant_content",
+    "202612020014_inventory_variant_master",
+  ])
+    await migrator.query(migrationSql(variantMigration));
 
   const grants = spawnSync(
     process.execPath,

@@ -2073,6 +2073,138 @@ describe.skipIf(!enabled)(
         expect(extracted.text).toContain(storedName);
         expect(extracted.text).toContain(storedDescription);
         expect(extracted.text).not.toContain("Nouveau texte");
+
+        const groupId = await run(async (tx) => {
+          const base = { workspaceId, projectId };
+          const axisGroup = await tx.inventoryAttributeGroup.create({
+            data: {
+              ...base,
+              id: randomUUID(),
+              code: "SAL_INHERIT",
+              name: "Sales synthetic axes",
+            },
+          });
+          const axis = await tx.inventoryAttributeDefinition.create({
+            data: {
+              ...base,
+              id: randomUUID(),
+              groupId: axisGroup.id,
+              code: "SAL_AXIS",
+              name: "Sales synthetic axis",
+              kind: "single",
+              variantAxis: true,
+            },
+          });
+          const option = await tx.inventoryAttributeOption.create({
+            data: {
+              ...base,
+              id: randomUUID(),
+              definitionId: axis.id,
+              code: "STANDARD",
+              name: "Standard",
+            },
+          });
+          await tx.inventoryUnit.upsert({
+            where: { projectId_code: { projectId, code: "piece" } },
+            create: {
+              ...base,
+              code: "piece",
+              label: "Piece",
+              dimension: "count",
+              factorNumerator: "1",
+              factorDenominator: "1",
+            },
+            update: {},
+          });
+          const parent = await tx.inventoryVariantGroup.create({
+            data: {
+              ...base,
+              id: randomUUID(),
+              code: "SAL_VARIANT",
+              name: "Sales synthetic group",
+              baseUnitCode: "piece",
+              axisIds: [axis.id],
+            },
+          });
+          await tx.inventoryVariant.create({
+            data: {
+              ...base,
+              articleId,
+              groupId: parent.id,
+              optionIds: [option.id],
+            },
+          });
+          await tx.inventoryArticleContent.update({
+            where: {
+              projectId_articleId_locale: {
+                projectId,
+                articleId,
+                locale: "fr",
+              },
+            },
+            data: { name: null, salesDescription: null },
+          });
+          await tx.inventoryVariantGroupContent.create({
+            data: {
+              ...base,
+              groupId: parent.id,
+              locale: "fr",
+              name: "Connecteur partagé",
+              salesDescription: "Première description familiale",
+            },
+          });
+          return parent.id;
+        });
+        const inheritedRequest = { ...request, externalKey: randomUUID() };
+        const beforeGroupEdit = await call(
+          "owner",
+          "POST",
+          "/finance/sales/offers",
+          inheritedRequest,
+        );
+        expect(beforeGroupEdit.statusCode, beforeGroupEdit.body).toBe(200);
+        expect(beforeGroupEdit.json().snapshot).toMatchObject({
+          lines: [
+            {
+              articleName: "Connecteur partagé",
+              salesDescription: "Première description familiale",
+            },
+          ],
+        });
+        await run((tx) =>
+          tx.inventoryVariantGroupContent.update({
+            where: {
+              projectId_groupId_locale: { projectId, groupId, locale: "fr" },
+            },
+            data: {
+              salesDescription: "Description familiale révisée",
+              version: { increment: 1 },
+            },
+          }),
+        );
+        const afterGroupEdit = await call(
+          "owner",
+          "POST",
+          "/finance/sales/offers",
+          {
+            ...inheritedRequest,
+            externalKey: randomUUID(),
+          },
+        );
+        expect(afterGroupEdit.statusCode, afterGroupEdit.body).toBe(200);
+        expect(afterGroupEdit.json().snapshot.lines[0]).toMatchObject({
+          salesDescription: "Description familiale révisée",
+        });
+        const inheritedReplay = await call(
+          "owner",
+          "POST",
+          "/finance/sales/offers",
+          inheritedRequest,
+        );
+        expect(inheritedReplay.statusCode, inheritedReplay.body).toBe(200);
+        expect(inheritedReplay.json().snapshot).toEqual(
+          beforeGroupEdit.json().snapshot,
+        );
       } finally {
         await authDb.project.update({
           where: { id: projectId },

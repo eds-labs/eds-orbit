@@ -31,6 +31,14 @@ export type SellableVariant = {
   name: string;
   optionIds: string[];
   label: string;
+  inheritance?: {
+    attributeQuality: "complete" | "incomplete" | "conflict";
+    individualAttributes: number;
+    individualText: boolean;
+    individualMaster: boolean;
+    individualMedia: number;
+    excludedMedia: number;
+  };
 };
 
 export type VariantGroupDetail = {
@@ -50,11 +58,28 @@ export type VariantSelection = {
 
 export type VariantPreview = {
   version: number;
+  defaults?: {
+    hasMaster: boolean;
+    categoryCount: number;
+    tagCount: number;
+    attributeCount: number;
+    textLocaleCount: number;
+    documentCount: number;
+    missingRequiredDefinitionIds: string[];
+  };
   candidates: {
     key: string;
     optionIds: string[];
     label: string;
     existingArticleId: string | null;
+    inheritedImageCount?: number;
+    inheritedImages?: {
+      assignmentId: string;
+      versionId: string;
+      title: string;
+      source: "option" | "group";
+      effectiveMain: boolean;
+    }[];
   }[];
 };
 

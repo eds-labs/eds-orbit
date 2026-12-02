@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
@@ -7,6 +8,7 @@ import {
   type CategoryContentFields,
   type ContentEdit,
   type ContentLanguageConfig,
+  type VariantGroupContentFields,
   canonicalizeContentDocument,
   deduplicateContentSearchTerms,
   normalizeContentSearch,
@@ -84,13 +86,75 @@ const articleContentSelect = {
   keywords: true,
 } as const;
 
+const groupContentSelect = {
+  locale: true,
+  version: true,
+  shortDescription: true,
+  longDescription: true,
+  technicalDescription: true,
+  salesDescription: true,
+  purchaseDescription: true,
+  name: true,
+  internalDescription: true,
+  keywords: true,
+  seoTitle: true,
+  seoDescription: true,
+} as const;
+
+export async function variantGroupsForArticles(
+  tx: DbTx,
+  scope: TextScope,
+  articleIds: readonly string[],
+) {
+  const links = await tx.inventoryVariant.findMany({
+    where: { ...scoped(scope), articleId: { in: [...articleIds] } },
+    select: { articleId: true, groupId: true },
+  });
+  return new Map(links.map(({ articleId, groupId }) => [articleId, groupId]));
+}
+
+export async function variantGroupContentRows(
+  tx: DbTx,
+  scope: TextScope,
+  groupId: string,
+  locales: string[],
+) {
+  const rows = await tx.inventoryVariantGroupContent.findMany({
+    where: { ...scoped(scope), groupId, locale: { in: locales } },
+    orderBy: { locale: "asc" },
+    select: groupContentSelect,
+  });
+  return rows.map(({ locale, version, ...fields }) => ({
+    locale,
+    version,
+    fields: fields as VariantGroupContentFields,
+  }));
+}
+
+export async function readArticleGroupContent(
+  tx: DbTx,
+  scope: TextScope,
+  articleId: string,
+  locales: string[],
+) {
+  const groupId = (await variantGroupsForArticles(tx, scope, [articleId])).get(articleId);
+  if (!groupId) return undefined;
+  const rows = await variantGroupContentRows(tx, scope, groupId, locales);
+  const items = rows.map(({ locale, fields }) => ({ locale, fields }));
+  const revision = createHash("sha256").update(JSON.stringify([
+    groupId, locales, rows.map(({ locale, version }) => [locale, version]),
+  ])).digest("hex");
+  return { groupId, revision, items };
+}
+
 export async function readArticleContent(
   tx: DbTx,
   scope: TextScope,
   article: ContentRecord,
 ) {
   const config = await contentLanguages(tx, scope);
-  const rows = await tx.inventoryArticleContent.findMany({
+  const [rows, variantGroupContent] = await Promise.all([
+    tx.inventoryArticleContent.findMany({
     where: {
       ...scoped(scope),
       articleId: article.id,
@@ -98,8 +162,11 @@ export async function readArticleContent(
     },
     orderBy: { locale: "asc" },
     select: articleContentSelect,
-  });
+    }),
+    readArticleGroupContent(tx, scope, article.id, config.languages),
+  ]);
   return {
+    ...(variantGroupContent ? { variantGroupContent } : {}),
     content: rows.map(({ locale, ...fields }) => ({
       locale,
       fields: fields as ArticleContentFields,

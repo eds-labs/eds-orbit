@@ -4,6 +4,7 @@ import { filesConfig } from "../../platform/files/files.ts";
 import type { RouteContext } from "../../platform/http/routes.ts";
 import { inModule } from "./http.ts";
 import { READ, SETTINGS, WRITE } from "./permissions.ts";
+import { registerVariantMediaRoutes } from "./variant-media-routes.ts";
 import {
   attachMedia,
   detachMedia,
@@ -80,6 +81,7 @@ export function registerInventoryMediaRoutes(
   { app, auth }: RouteContext,
   base: string,
 ) {
+  registerVariantMediaRoutes({ app, auth }, base, contract);
   const collection = base + "/:ownerKind/:id/media";
   const item = collection + "/:assignmentId";
   app.get(collection, contract(mediaListView), (req) =>

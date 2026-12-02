@@ -91,6 +91,14 @@ const childView = z.strictObject({
   name: z.string(),
   optionIds: z.array(z.uuid()),
   label: z.string(),
+  inheritance: z.strictObject({
+    attributeQuality: z.enum(["complete","incomplete","conflict"]),
+    individualAttributes: z.int().nonnegative(),
+    individualText: z.boolean(),
+    individualMaster: z.boolean(),
+    individualMedia: z.int().nonnegative(),
+    excludedMedia: z.int().nonnegative(),
+  }).optional(),
 });
 export const variantGroupList = z.strictObject({
   groups: z.array(groupSummary),
@@ -103,12 +111,26 @@ export const variantGroupView = z.strictObject({
 });
 export const variantPreviewView = z.strictObject({
   version,
+  defaults: z.strictObject({
+    hasMaster: z.boolean(),
+    categoryCount: z.int().nonnegative(),
+    tagCount: z.int().nonnegative(),
+    attributeCount: z.int().nonnegative(),
+    textLocaleCount: z.int().nonnegative(),
+    documentCount: z.int().nonnegative(),
+    missingRequiredDefinitionIds: z.array(z.uuid()),
+  }),
   candidates: z.array(
     z.strictObject({
       key: z.string(),
       optionIds: z.array(z.uuid()),
       label: z.string(),
       existingArticleId: z.uuid().nullable(),
+      inheritedImageCount: z.int().nonnegative(),
+      inheritedImages: z.array(z.strictObject({
+        assignmentId: z.uuid(), versionId: z.uuid(), title: z.string(),
+        source: z.enum(["option","group"]), effectiveMain: z.boolean(),
+      })),
     }),
   ),
 });

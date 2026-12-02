@@ -114,3 +114,37 @@
     min-height: 44px;
   }
 }
+
+.groupSection[hidden] {
+  display: none;
+}
+
+.previewDetails {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+
+.previewGallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.previewGallery li {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+}
+
+.previewGallery img {
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--muted);
+}

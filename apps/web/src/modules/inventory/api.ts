@@ -1,5 +1,5 @@
 import type { ArticleMediaFilters, ArticleMediaSummary } from "./media-api";
-import type { ArticleContent, CategoryContent, ContentLanguageConfig } from "../../../../../packages/schemas/src/inventory-content.ts";
+import type { ArticleContent, CategoryContent, ContentLanguageConfig, VariantGroupContentFields } from "../../../../../packages/schemas/src/inventory-content.ts";
 import { contentSummaryFields, type ArticleContentFilters, type ArticleContentSummary } from "./content-draft";
 import type { AttributeChange, AttributeFilter } from "../../../../../packages/module-contracts/src/item-attributes.ts";
 import { api, patch, post, remove } from "@/lib/api";
@@ -82,6 +82,7 @@ export type ArticleDetail = ArticleIdentity &
     master: ArticleMaster;
     content?: ArticleContent[];
     contentLanguages?: ContentLanguageConfig;
+    variantGroupContent?: { groupId: string; revision: string; items: { locale: string; fields: VariantGroupContentFields }[] };
     attributeQuality: ArticleQuality;
     manufacturerId: string | null;
     brandId: string | null;
@@ -202,6 +203,8 @@ export type ArticlePatch = {
   identifiers?: ArticleIdentifierInput[];
   units?: ArticleUnitInput[];
   attributes?: AttributeChange[];
+  variantGroupVersion?: number;
+  groupContentRevision?: string;
   master?: ArticleMasterPatch;
   content?: ArticleContent[];
 };

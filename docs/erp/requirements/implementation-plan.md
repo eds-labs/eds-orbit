@@ -45,7 +45,7 @@ AP01 includes 98 P1, 50 P2 and 0 P3 requirements. The table names each ID once a
 
 ## D. Typed attributes and variants
 
-[AP01.5a implementation and evidence](ap01-5a-typed-item-attributes.md) records typed attributes, category rules and their local acceptance. [AP01.5b variant identity and generation](ap01-5b-variants.md) establishes the non-orderable parent group, sellable child articles and scoped combination invariant.
+[AP01.5a implementation and evidence](ap01-5a-typed-item-attributes.md) records typed attributes, category rules and their local acceptance. [AP01.5b variant identity and generation](ap01-5b-variants.md) establishes the non-orderable parent group, sellable child articles and scoped combination invariant. [AP01.5c implementation and evidence](ap01-5c-variant-inheritance.md) covers dynamic group defaults and effective child projections.
 
 - **Data model and migration.** Define typed article attribute and option records, allowed categories, cardinality, definition versions and explicit sellable child UUIDs. Variant unit/GTIN identity and combination invariants follow approved slice A rules. Use additive parent/reference fields and preserve every legacy item until explicit assignment. No automatic association from the legacy position label.
 - **Backend and API.** Establish typed validation, definition/option applicability, controlled combination generation preview and idempotent application. Specify inherited/default/overridden/explicit-empty values. Report conflicts on existing items when required category attributes change. Read prices, stock and images through their domains (AP03, base Inventory, C). Shop-projection mapping waits for AP06.

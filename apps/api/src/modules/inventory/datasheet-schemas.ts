@@ -38,6 +38,11 @@ const versionReference = z.strictObject({
   assignmentId: uuid,
   versionId: uuid,
   sha256: hash,
+  releaseId: uuid.optional(),
+  source: z.enum(["child", "option", "group"]).optional(),
+  ownerId: uuid.optional(),
+  definitionId: uuid.nullable().optional(),
+  optionId: uuid.nullable().optional(),
 });
 const image = versionReference.extend({ alt: caption });
 const attributeRow = z.strictObject({
@@ -45,10 +50,28 @@ const attributeRow = z.strictObject({
   label: z.string(),
   value: z.string(),
   valueVersion: version,
+  definitionVersion: version.optional(),
+  origin: z.enum(["fixed", "own", "group"]).optional(),
+  sourceGroupVersion: version.nullable().optional(),
 });
 export const datasheetSnapshot = z.strictObject({
   articleId: uuid,
   articleVersion: version,
+  variant: z
+    .strictObject({
+      groupId: uuid,
+      groupVersion: version,
+      mediaRevision: hash,
+      groupContentRevisions: z.array(
+        z.strictObject({ locale: languageCode, version }),
+      ),
+      textSources: z.strictObject({
+        name: z.string(),
+        shortDescription: z.string(),
+        technicalDescription: z.string(),
+      }),
+    })
+    .optional(),
   language: languageCode,
   template: datasheetTemplate,
   templateLanguage: languageCode,

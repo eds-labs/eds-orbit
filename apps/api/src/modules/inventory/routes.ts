@@ -4,6 +4,8 @@ import { checkContentSlug, contentLanguages } from "./localized-content.ts";
 import { registerInventoryMediaFileRoutes } from "./media-file-routes.ts";
 import { registerInventoryMediaRoutes } from "./media-routes.ts";
 import { registerInventoryContentAiRoutes } from "./content-ai-routes.ts";
+import { registerVariantMasterRoutes } from "./variant-master.ts";
+import { registerVariantContentRoutes } from "./variant-content.ts";
 import { registerInventoryDatasheetRoutes } from "./datasheet-routes.ts";
 import type { RouteShorthandOptions } from "fastify";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
@@ -109,6 +111,8 @@ export const routes: RoutesContribution = (context) => {
   registerClassificationRoutes(context, base, routeContract);
   registerAttributeAdminRoutes(context, base, routeContract);
   registerVariantRoutes(context, base, routeContract);
+  registerVariantContentRoutes(context, base, routeContract);
+  registerVariantMasterRoutes(context, base, routeContract);
   registerInventoryContentAiRoutes(context, base);
   registerInventoryMediaRoutes(context, base);
   registerInventoryMediaFileRoutes(context, base);

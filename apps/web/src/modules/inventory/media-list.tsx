@@ -6,7 +6,6 @@ import {
   articleMediaBooleanFilters,
   mediaBytes,
   mediaFilterLabel,
-  mediaPath,
   mediaRoleLabel,
   mediaRoles,
   type ArticleMediaFilters,
@@ -30,7 +29,7 @@ export function MainArticleImage({
     <img
       className={mediaStyles.listThumbnail}
       src={mediaBytes(
-        mediaPath(base, "articles", row.id),
+        `${base}/articles/${row.id}/effective-media`,
         image.assignmentId,
         image.versionId,
         "thumbnail",

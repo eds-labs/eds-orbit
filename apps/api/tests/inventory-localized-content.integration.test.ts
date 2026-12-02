@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { writeFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { authDb, scoped } from "../../../packages/db/src/index.ts";
 import type { Scope } from "../../../packages/schemas/src/index.ts";
@@ -729,5 +730,126 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         400,
       );
     });
+    type Row = { id: string; version: number };
+    async function family(code: string, optionCount: number) {
+      const taxonomy = await ok<Row>(call("POST", "/attribute-groups", { code, name: code }));
+      const axis = await ok<Row>(call("POST", "/attributes", {
+        code: code + "_AXIS", name: code, groupId: taxonomy.id, kind: "single", variantAxis: true,
+      }));
+      const options = [];
+      for (let index = 0; index < optionCount; index++) {
+        options.push(await ok<Row>(call("POST", `/attributes/${axis.id}/options`, {
+          code: "OPTION_" + index, name: "Option " + index,
+        })));
+      }
+      const { group } = await ok<{ group: Row }>(call("POST", "/variant-groups", {
+        code, name: code, baseUnitCode: "piece", axisIds: [axis.id],
+      }));
+      const { variants } = await ok<{ variants: { articleId: string; created: boolean }[] }>(call("POST", `/variant-groups/${group.id}/apply`, {
+        version: group.version, variants: options.map(({ id }, index) => ({ sku: code + "-" + index, optionIds: [id] })),
+      }));
+      return { group, variants, axis, options };
+    }
+
+    it("resolves group master links and localized purposes without rewriting children", async () => {
+      const { group, variants, axis, options } = await family("HERITANCE", 2);
+      const [first, second] = variants.map(({ articleId }) => articleId);
+      const { id: manufacturerId } = await ok<Row>(call("POST", "/manufacturers", { partnerName: "Needleworks" }));
+      const { id: itemGroupId } = await ok<Row>(call("POST", "/item-groups", { name: "Group merchandise" }));
+      const { id: categoryId } = await ok<Row>(call("POST", "/categories", { name: "Shared catalog category", parentId: null, sortOrder: 0 }));
+      const { id: tagId } = await ok<Row>(call("POST", "/article-tags", { name: "Shared textiles", color: "blue" }));
+      const masterPath = `/variant-groups/${group.id}/master-defaults`;
+      const textPath = `/variant-groups/${group.id}/content`;
+      const masterInput = {
+        version: group.version, manufacturerId, brandId: null, itemGroupId, originCountry: "PT",
+        customsCode: "2400", customsSystem: null, categoryIds: [categoryId], primaryCategoryId: categoryId, tagIds: [tagId],
+      };
+      expect(await ok(call("POST", masterPath + "/impact", masterInput))).toMatchObject({ blocked: false, affectedVariants: 2 });
+      const master = await ok<{ version: number }>(call("PATCH", masterPath, masterInput));
+      await fails(call("PATCH", masterPath, masterInput), 409);
+      const changeText = (locale: string, version: number, fields: object) => call("PATCH", textPath, { locale, version, fields });
+      await ok(changeText("en", 0, {
+        name: "Shared product", salesDescription: "Shared English offer", internalDescription: "Internal group confidential",
+        purchaseDescription: "Purchase source", seoTitle: "Group SEO", keywords: ["Héritage Textile"], longDescription: richText,
+      }));
+      await ok(changeText("de", 0, { salesDescription: "Verkauf der Gruppe", shortDescription: "Gemeinsame Beschreibung" }));
+      await fails(changeText("de", 0, { salesDescription: "Stale" }), 409);
+      await fails(changeText("de", 1, { slug: "invalid-shared-slug" }), 400);
+      await fails(changeText("de", 1, { longDescription: { schema: "orbit-doc", version: 1, blocks: [{ type: "html" }] } }), 400);
+      await fails(call("GET", textPath, undefined, neighbor), 404);
+      const detail = await ok<Article>(call("GET", `/articles/${first}`));
+      expect(detail).toMatchObject({ name: expect.stringContaining("Option 0"), manufacturerId: null, manufacturer: { id: manufacturerId } });
+      expect(detail).toMatchObject({ variantGroupContent: { groupId: group.id } });
+      const saved = await editArticle(detail, { content: [{ locale: "en", fields: { salesDescription: "Own default", slug: "child-zero" } }] });
+      const sales = (locale: string) => scoped(workspaceId, project, (tx) => offerArticleTextDefaults(tx, scope(), [{ articleId: first! }], locale));
+      const prior = await sales("de");
+      expect(prior).toEqual({ language: "de", lines: [{ articleName: "Shared product", description: "Verkauf der Gruppe" }] });
+      const excluded = await editArticle(saved, { content: [{ locale: "de", fields: { salesDescription: "" } }] });
+      expect(await sales("de")).toMatchObject({ lines: [{ description: "" }] });
+      await editArticle(excluded, { content: [{ locale: "de", fields: { salesDescription: null } }] });
+      const beforeGroupEdit = await ok<Article & { variantGroupContent: { revision: string } }>(call("GET", `/articles/${first}`));
+      await ok(changeText("de", 1, { salesDescription: "Gruppentext bearbeitet" }));
+      await fails(call("PATCH", `/articles/${first}`, {
+        version: beforeGroupEdit.version,
+        groupContentRevision: beforeGroupEdit.variantGroupContent.revision,
+        content: [{ locale: "de", fields: { salesDescription: "Stale child draft" } }],
+      }), 409, "ARTICLE_VERSION_CONFLICT");
+      expect(await sales("de")).toMatchObject({ lines: [{ description: "Gruppentext bearbeitet" }] });
+      expect(prior.lines[0]?.description).toBe("Verkauf der Gruppe");
+      expect(await scoped(workspaceId, project, (tx) => purchaseArticleTextDefaults(tx, scope(), [first!], "fr")))
+        .toMatchObject({ lines: [{ description: "Purchase source" }] });
+
+      const listWith = (params: string) => ok<ArticlePage>(call("GET", "/articles?" + params));
+      expect((await listWith(`manufacturerId=${manufacturerId}&pageSize=1`)).total).toBe(2);
+      expect((await listWith("q=Heritage%20Textile")).total).toBe(2);
+      expect((await listWith(`category=${categoryId}&tagIds=${tagId}`)).total).toBe(2);
+      const childPath = `/articles/${first}/variant-master`;
+      const child = await ok<{ version: number; groupVersion: number; policy: object }>(call("GET", childPath));
+      const suppress = { ...child.policy, version: child.version, groupVersion: child.groupVersion,
+        emptyFields: ["manufacturerId"], excludedCategoryIds: [categoryId], excludedTagIds: [tagId] };
+      const childSaved = await ok<typeof child>(call("PATCH", childPath, suppress));
+      expect(childSaved).toMatchObject({ primaryConflict: true, effective: { manufacturerId: null, tagIds: [], categoryIds: [] } });
+      expect((await listWith(`manufacturerId=${manufacturerId}&pageSize=1`)).items.map(({ id }) => id)).toEqual([second]);
+      expect((await listWith(`category=${categoryId}&tagIds=${tagId}`)).total).toBe(1);
+      await ok(call("PATCH", childPath, {
+        ...childSaved.policy, version: childSaved.version, groupVersion: childSaved.groupVersion,
+        emptyFields: [], excludedCategoryIds: [], excludedTagIds: [],
+      }));
+      expect((await listWith(`category=${categoryId}&tagIds=${tagId}`)).total).toBe(2);
+      const preview = await ok(call("POST", `/variant-groups/${group.id}/preview`, { selections: [{ definitionId: axis.id, optionIds: [options[0]!.id] }] }));
+      expect(preview).toMatchObject({ version: master.version, defaults: { hasMaster: true, categoryCount: 1, textLocaleCount: 2 },
+        candidates: [{ existingArticleId: first, inheritedImageCount: 0 }] });
+      const replay = await ok(call("POST", `/variant-groups/${group.id}/apply`, { version: master.version, variants: [{ sku: "HERITANCE-0", optionIds: [options[0]!.id] }] }));
+      expect(replay).toMatchObject({ variants: [{ articleId: first, created: false }] });
+      expect(await scoped(workspaceId,project,(tx) => tx.financeStockItem.count({ where:{ projectId: project, articleId: { in: [first!,second!] } } }))).toBe(0);
+    });
+
+    it("measures effective list filters across 240 synthetic variants before paging", async () => {
+      const { id: manufacturerId } = await ok<Row>(call("POST", "/manufacturers", { partnerName: "Benchmark factory" }));
+      for (let index = 0; index < 6; index++) {
+        const { group } = await family("BENCH_" + index, 40);
+        await ok(call("PATCH", `/variant-groups/${group.id}/master-defaults`, {
+          version: group.version, manufacturerId, brandId:null,itemGroupId:null,originCountry:null,
+          customsCode:null,customsSystem:null,categoryIds:[],primaryCategoryId:null,tagIds:[],
+        }));
+      }
+      const observed = [];
+      const pageIds = new Set<string>();
+      for (let page = 1; page <= 6; page++) {
+        const start = performance.now();
+        const result = await ok<ArticlePage>(call("GET", `/articles?manufacturerId=${manufacturerId}&pageSize=40&page=${page}`));
+        observed.push(performance.now()-start);
+        expect(result.total).toBe(240);
+        expect(result.items).toHaveLength(40);
+        result.items.forEach(({id})=>pageIds.add(id));
+      }
+      expect(pageIds.size).toBe(240);
+      const ordered=observed.sort((a,b)=>a-b);
+      const evidence = process.env.ORBIT_AP015C_BENCHMARK_OUTPUT;
+      if (evidence) writeFileSync(evidence, JSON.stringify({
+        variants: 240, pages: 6, medianMs: (ordered[2]! + ordered[3]!) / 2, maxMs: ordered[5],
+      }) + "\n");
+    }, 60_000);
+
   },
 );

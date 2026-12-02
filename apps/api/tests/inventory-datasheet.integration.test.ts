@@ -505,6 +505,279 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       );
     }, 50_000);
 
+    it("freezes effective variant sources and retains the original group media approval scope", async () => {
+      const row = <T>(path: string, payload: object) =>
+        json<T>(call("POST", path, payload));
+      const technical = await row<{ id: string }>("/attribute-groups", {
+        code: "SHEET_VARIANT",
+        name: "Technical characteristics",
+      });
+      const axis = await row<{ id: string }>("/attributes", {
+        groupId: technical.id,
+        code: "SHEET_FINISH",
+        name: "Finish",
+        kind: "single",
+        variantAxis: true,
+      });
+      const option = await row<{ id: string }>(
+        `/attributes/${axis.id}/options`,
+        {
+          code: "NICKEL",
+          name: "Nickel",
+        },
+      );
+      const length = await row<{ id: string }>("/attributes", {
+        groupId: technical.id,
+        code: "SHEET_DIMENSION",
+        name: "Length",
+        kind: "measurement",
+        unitCode: "mm",
+      });
+      const { group } = await row<{ group: { id: string; version: number } }>(
+        "/variant-groups",
+        {
+          code: "SHEET_FAMILY",
+          name: "Connector",
+          axisIds: [axis.id],
+          baseUnitCode: "piece",
+        },
+      );
+      const root = `/variant-groups/${group.id}`;
+      const { variants } = await row<{ variants: { articleId: string }[] }>(
+        root + "/apply",
+        {
+          version: group.version,
+          variants: [{ sku: "DATA-CHILD-01", optionIds: [option.id] }],
+        },
+      );
+      const articleId = variants[0]!.articleId;
+      const path = `/articles/${articleId}`;
+      const content = (version: number, shortDescription: string) =>
+        json(
+          call("PATCH", root + "/content", {
+            locale: "pl",
+            version,
+            fields: {
+              name: "Łącznik wariantowy",
+              shortDescription,
+              technicalDescription: "Wspólny opis techniczny.",
+              internalDescription: "PRIVATE-GROUP-COPY",
+            },
+          }),
+        );
+      await content(0, "Wspólny opis.");
+      const initialGroup = await json<{ version: number }>(
+        call("GET", root + "/attributes"),
+      );
+      const brand = await row<{ id: string }>("/brands", {
+        name: "Orbit Connect",
+      });
+      const masterGroup = await json<{ version: number }>(
+        call("PATCH", root + "/master-defaults", {
+          version: initialGroup.version,
+          brandId: brand.id,
+          manufacturerId: null,
+          itemGroupId: null,
+          originCountry: null,
+          customsCode: null,
+          customsSystem: null,
+          categoryIds: [],
+          primaryCategoryId: null,
+          tagIds: [],
+        }),
+      );
+      const updatedGroup = await json<{ version: number }>(
+        call("PATCH", root + "/attributes", {
+          version: masterGroup.version,
+          attributes: [
+            {
+              definitionId: length.id,
+              value: { kind: "measurement", number: "12.5", unitCode: "mm" },
+            },
+          ],
+        }),
+      );
+      const { bytes } = await solidRaster("#144D9A", 40, 20);
+      const { item: image } = await json<{ item: MediaAssignmentView }>(
+        call("POST", root + "/media/upload?kind=image&role=product", bytes, {
+          headers: {
+            "content-type": "application/octet-stream",
+            "x-file-type": "image/png",
+            "x-file-name": "shared.png",
+          },
+        }),
+        201,
+      );
+      const groupImagePath = `${root}/media/${image.id}`;
+      const visibleImage = await json<MediaAssignmentView>(
+        call("PATCH", groupImagePath, {
+          version: image.version,
+          visibility: "external",
+          main: true,
+          metadata: [{ locale: "pl", alt: "Wspólny widok produktu" }],
+        }),
+      );
+      const approved = await json<MediaAssignmentView>(
+        call("POST", groupImagePath + "/release", {
+          version: visibleImage.version,
+          versionId: visibleImage.currentVersion.id,
+          scope: "public",
+          confirmed: true,
+        }),
+      );
+      const { item: manual } = await json<{ item: MediaAssignmentView }>(
+        call(
+          "POST",
+          root +
+            "/media/upload?kind=document&role=manual&language=pl&title=Instrukcja",
+          Buffer.from("Synthetic shared manual."),
+          {
+            headers: {
+              "content-type": "application/octet-stream",
+              "x-file-type": "text/plain",
+              "x-file-name": "shared-manual.txt",
+            },
+          },
+        ),
+        201,
+      );
+      const manualPath = `${root}/media/${manual.id}`;
+      const visibleManual = await json<MediaAssignmentView>(
+        call("PATCH", manualPath, {
+          version: manual.version,
+          visibility: "external",
+        }),
+      );
+      const approvedManual = await json<MediaAssignmentView>(
+        call("POST", manualPath + "/release", {
+          version: visibleManual.version,
+          versionId: manual.currentVersion.id,
+          scope: "public",
+          confirmed: true,
+        }),
+      );
+      const choice = { ...localized, attributeIds: [axis.id, length.id] };
+      const preview = (payload: object) =>
+        row<Preview>(path + "/datasheets/preview", payload);
+      const save = (payload: object, sheet: Preview) =>
+        call("POST", path + "/datasheets", {
+          ...payload,
+          generatedAt: sheet.snapshot.generatedAt,
+          previewHash: sheet.previewHash,
+        });
+      const firstPreview = await preview(choice);
+      expect(firstPreview.snapshot).toMatchObject({
+        variant: {
+          groupId: group.id,
+          groupVersion: updatedGroup.version,
+          groupContentRevisions: [{ locale: "pl", version: 1 }],
+          textSources: {
+            name: "group_requested",
+            shortDescription: "group_requested",
+            technicalDescription: "group_requested",
+          },
+        },
+        product: {
+          name: "Łącznik wariantowy",
+          brand: "Orbit Connect",
+          shortDescription: "Wspólny opis.",
+        },
+        mainImage: {
+          assignmentId: image.id,
+          ownerId: group.id,
+          versionId: approved.currentVersion.id,
+          releaseId: approved.release!.id,
+          source: "group",
+        },
+        documents: [
+          {
+            assignmentId: manual.id,
+            ownerId: group.id,
+            versionId: manual.currentVersion.id,
+            releaseId: approvedManual.release!.id,
+            source: "group",
+            title: "Instrukcja",
+          },
+        ],
+        groups: [
+          {
+            rows: expect.arrayContaining([
+              expect.objectContaining({
+                id: axis.id,
+                value: "Nickel",
+                origin: "fixed",
+              }),
+              expect.objectContaining({
+                id: length.id,
+                value: "12,5 mm",
+                origin: "group",
+                sourceGroupVersion: updatedGroup.version,
+              }),
+            ]),
+          },
+        ],
+      });
+      expect(JSON.stringify(firstPreview.snapshot)).not.toContain(
+        "PRIVATE-GROUP-COPY",
+      );
+      const first = await json<MediaAssignmentView>(save(choice, firstPreview));
+      expect(first.currentVersion).toMatchObject({
+        number: 1,
+        distributionSafe: false,
+      });
+      const assignmentPath = `${path}/media/${first.id}`;
+      const external = await json<MediaAssignmentView>(
+        call("PATCH", assignmentPath, {
+          version: first.version,
+          visibility: "external",
+        }),
+      );
+      await failed(
+        call("POST", assignmentPath + "/release", {
+          version: external.version,
+          versionId: first.currentVersion.id,
+          scope: "public",
+          confirmed: true,
+        }),
+        409,
+        "INVENTORY_MEDIA_DISTRIBUTION_BLOCKED",
+      );
+      const next = {
+        ...choice,
+        assignmentId: first.id,
+        version: external.version,
+      };
+      const stale = await preview(next);
+      await json(
+        call("POST", groupImagePath + "/revoke", {
+          version: approved.version,
+          releaseId: approved.release!.id,
+          confirmed: true,
+        }),
+      );
+      await failed(save(next, stale), 409, "DATASHEET_PREVIEW_STALE");
+      await content(1, "Opis po zmianie.");
+      const nextPreview = await preview(next);
+      expect(nextPreview.snapshot).toMatchObject({
+        mainImage: null,
+        product: { shortDescription: "Opis po zmianie." },
+        variant: { groupContentRevisions: [{ locale: "pl", version: 2 }] },
+      });
+      const revised = await json<MediaAssignmentView>(save(next, nextPreview));
+      expect(revised.currentVersion).toMatchObject({
+        number: 2,
+        predecessorId: first.currentVersion.id,
+      });
+      const stored = await call(
+        "GET",
+        `${assignmentPath}/versions/${first.currentVersion.id}/content`,
+      );
+      expect(stored.statusCode).toBe(200);
+      expect(stored.rawPayload).toEqual(
+        Buffer.from(firstPreview.pdfBase64, "base64"),
+      );
+    });
+
     it("keeps image-less output possible and rejects unauthorized scope, unsupported Unicode and wrong selections", async () => {
       const article = await json<Article>(
         call("POST", "/articles", {

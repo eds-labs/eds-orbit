@@ -76,7 +76,10 @@ const issueLabels: Record<
   },
 };
 
-export function effectiveAttributeIssueLabel(issue: NonNullable<EffectiveAttribute["issue"]>, locale: Locale) {
+export function effectiveAttributeIssueLabel(
+  issue: NonNullable<EffectiveAttribute["issue"]>,
+  locale: Locale,
+) {
   return issueLabels[issue][locale];
 }
 
@@ -205,7 +208,24 @@ export function ArticleAttributes({
               const edit = item.identityLocked
                 ? undefined
                 : draft.attributeEdits[definition.id];
-              const value = edit ? edit.value : item.value;
+              const inherited = item.inheritedValue ?? null;
+              const own =
+                item.ownValue === undefined ? item.value : item.ownValue;
+              const value = edit
+                ? (edit.value ?? (edit.empty ? null : inherited))
+                : item.value;
+              const origin = edit
+                ? edit.empty
+                  ? "empty"
+                  : edit.value !== null
+                    ? "own"
+                    : inherited !== null
+                      ? "group"
+                      : "missing"
+                : item.origin;
+              const variant = Boolean(
+                loaded.data?.variantGroupId || item.sourceGroupId,
+              );
               const title = labelFor(definition, locale, fallbackLocale);
               const description = descriptionFor(
                 definition,
@@ -214,15 +234,38 @@ export function ArticleAttributes({
               );
               const pending =
                 draft.saving || loaded.loading || Boolean(loaded.error);
-              const editable = write && definition.active && !item.identityLocked;
-              const setValue = (next: typeof value) =>
-                draft.setAttribute(definition, next, item.value);
+              const editable =
+                write && definition.active && !item.identityLocked;
+              const groupVersion =
+                loaded.data?.variantGroupVersion ??
+                item.sourceGroupVersion ??
+                undefined;
+              const setValue = (next: typeof value, empty = false) =>
+                draft.setAttribute(definition, next, own, {
+                  empty,
+                  persistedEmpty: item.origin === "empty",
+                  groupVersion,
+                });
               const issue = edit
                 ? item.required && !hasAttributeValue(value)
                   ? "missing-required"
                   : null
                 : item.issue;
-              const defaultValue = item.suggested;
+              const defaultValue = origin === "empty" ? null : item.suggested;
+              const sourceLabel = {
+                fixed: de
+                  ? "Aus Variantenoption übernommen"
+                  : "Fixed by variant option",
+                own: de ? "Individueller Wert" : "Own value",
+                empty: de ? "Bewusst leer" : "Explicitly empty",
+                group: de
+                  ? "Von Variantengruppe geerbt"
+                  : "Inherited from variant group",
+                category: de
+                  ? "Aus Kategorie vorgeschlagen"
+                  : "Suggested by category",
+                missing: de ? "Nicht angegeben" : "Unspecified",
+              };
               return (
                 <div
                   className={styles.stack}
@@ -230,6 +273,11 @@ export function ArticleAttributes({
                   id={id + "-attributes-" + definition.id}
                   tabIndex={-1}
                 >
+                  {variant && origin && (
+                    <div>
+                      <Badge tone="neutral">{sourceLabel[origin]}</Badge>
+                    </div>
+                  )}
                   {description && <p className={styles.meta}>{description}</p>}
                   {item.sources.length > 0 && (
                     <p className={styles.meta}>
@@ -252,7 +300,7 @@ export function ArticleAttributes({
                       label={title}
                       definition={definition}
                       value={value}
-                      persisted={item.value}
+                      persisted={own}
                       onChange={setValue}
                       locale={locale}
                       required={item.required}
@@ -294,6 +342,77 @@ export function ArticleAttributes({
                           </Button>
                         </div>
                       )}
+                    </div>
+                  )}
+                  {variant && editable && (
+                    <div className={styles.actions}>
+                      {origin === "group" && value !== null && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={pending}
+                          aria-label={
+                            de
+                              ? `Individuell überschreiben · ${title}`
+                              : `Override inherited value · ${title}`
+                          }
+                          onClick={() => setValue(value)}
+                        >
+                          {de
+                            ? "Individuell überschreiben"
+                            : "Override inherited value"}
+                        </Button>
+                      )}
+                      {(origin === "own" || origin === "empty") && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={pending || groupVersion === undefined}
+                          aria-label={
+                            de
+                              ? `Vererbung wiederherstellen · ${title}`
+                              : `Restore inheritance · ${title}`
+                          }
+                          onClick={() => setValue(null)}
+                        >
+                          {de
+                            ? "Vererbung wiederherstellen"
+                            : "Restore inheritance"}
+                        </Button>
+                      )}
+                      {origin !== "empty" && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          disabled={pending || groupVersion === undefined}
+                          aria-label={
+                            de
+                              ? `Bewusst leeren · ${title}`
+                              : `Set explicitly empty · ${title}`
+                          }
+                          onClick={() => setValue(null, true)}
+                        >
+                          {de ? "Bewusst leeren" : "Set explicitly empty"}
+                        </Button>
+                      )}
+                      {(origin === "own" || origin === "empty") &&
+                        inherited !== null && (
+                          <span className={styles.meta}>
+                            {de
+                              ? "Wert bei Vererbung"
+                              : "Inherited value on reset"}{" "}
+                            ·{" "}
+                            {attributeValueLabel(
+                              inherited,
+                              definition,
+                              locale,
+                              fallbackLocale,
+                            )}
+                          </span>
+                        )}
                     </div>
                   )}
                   {issue && (

@@ -172,6 +172,9 @@ export const articleContentFields = z.strictObject({
   keywords: contentSearchTerms.nullish(),
 });
 
+export const variantGroupContentFields = articleContentFields.omit({ slug: true });
+export type VariantGroupContentFields = z.infer<typeof variantGroupContentFields>;
+
 export type CategoryContentFields = z.infer<typeof categoryContentFields>;
 export type ArticleContentFields = z.infer<typeof articleContentFields>;
 export type ContentEdit<Fields> = { locale: string; fields: Fields };
@@ -189,6 +192,24 @@ export const articleContentRow = z.strictObject({
   locale: languageCode,
   fields: articleContentFields,
 });
+export const variantGroupContentRow = z.strictObject({
+  locale: languageCode,
+  fields: variantGroupContentFields,
+});
+export const variantContentRevision = z.string().regex(/^[0-9a-f]{64}$/);
+export const articleVariantGroupContent = z.strictObject({
+  groupId: z.uuid(),
+  revision: variantContentRevision,
+  items: z.array(variantGroupContentRow),
+});
+export const variantGroupContentView = z.strictObject({
+  contentLanguages: contentLanguageConfig,
+  items: z.array(variantGroupContentRow.extend({ version: z.int().positive() })),
+});
+export const patchVariantGroupContentInput = variantGroupContentRow.extend({
+  version: z.int().min(0).max(2147483646),
+}).refine(({ fields }) => Object.keys(fields).length > 0, "Supply at least one field");
+
 export const categoryContentRow = z.strictObject({
   locale: languageCode,
   fields: categoryContentFields,
@@ -231,6 +252,40 @@ export function resolveLocalizedField<Fields, Field extends keyof Fields>(
     return { value: defaultValue, source: "project_default" };
   if (canonical != null) return { value: canonical, source: "canonical" };
   return { value: undefined, source: "missing" };
+}
+
+/** Prefer the requested language, then the project default. Within each, the child wins. */
+export function resolveVariantContentField<Fields, Field extends keyof Fields>(
+  rows: readonly ContentEdit<Fields>[],
+  groupRows: readonly ContentEdit<Fields>[],
+  field: Field,
+  requested: string,
+  projectDefault: string,
+) {
+  const sources = [
+    [rows, requested, "requested"],
+    [groupRows, requested, "group_requested"],
+    [rows, projectDefault, "project_default"],
+    [groupRows, projectDefault, "group_default"],
+  ] as const;
+  for (const [sourceRows, locale, source] of sources) {
+    const value = sourceRows.find((row) => row.locale === locale)?.fields[field];
+    if (value != null) return { value, source };
+  }
+  return { value: undefined, source: "missing" } as const;
+}
+
+export function resolveVariantContentName(
+  rows: readonly ContentEdit<Pick<ArticleContentFields, "name">>[],
+  groupRows: readonly ContentEdit<Pick<ArticleContentFields, "name">>[],
+  requested: string,
+  config: ContentLanguageConfig,
+  canonical: string,
+) {
+  const bound = config.canonicalNameLanguage;
+  const localRows = bound ? [{ locale: bound, fields: { name: canonical } }, ...rows] : rows;
+  const result = resolveVariantContentField(localRows, groupRows, "name", requested, config.defaultLanguage);
+  return result.value ?? canonical;
 }
 
 /** Treat the bound name as an explicit localized value before applying language fallback. */

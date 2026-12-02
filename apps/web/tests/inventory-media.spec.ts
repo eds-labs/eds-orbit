@@ -603,7 +603,10 @@ test("keeps child variant images separate from sibling and group media", async (
   );
   expect(siblingMedia.items).toHaveLength(0);
   await page.goto(view + "/variant-groups/" + group.id);
-  await page.getByText("Variant group media", { exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Variant group sections", exact: true })
+    .getByRole("button", { name: "Variant group media", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "Attach existing image", exact: true })
     .click();

@@ -35,6 +35,11 @@ import {
 } from "./media-api";
 import { MediaEditor, MediaModal, type EditMedia } from "./media-editor";
 import { useInventoryQuery } from "./use-inventory-query";
+import {
+  effectiveVariantMediaPath,
+  InheritedVariantMedia,
+  type EffectiveVariantMedia,
+} from "./variant-media";
 import styles from "./media-panel.module.css";
 
 type Localize = (de: string, en: string) => string;
@@ -456,6 +461,9 @@ export function MediaPanel({
   const idPrefix = useId();
   const path = mediaPath(base, owner, id);
   const loaded = useInventoryQuery<MediaCollection>(path);
+  const effective = useInventoryQuery<EffectiveVariantMedia>(
+    owner === "articles" ? effectiveVariantMediaPath(base, id) : null,
+  );
   const languages = loaded.data?.contentLanguages ?? {
     defaultLanguage: project.language,
     languages: languagesOf(project),
@@ -481,9 +489,22 @@ export function MediaPanel({
   const canWrite =
     write && !previewOnly && Boolean(loaded.fresh) && !mutation.pending;
   const filesAvailable = loaded.data?.filesAvailable === true;
-  const mainMissing =
-    media.some(({ kind }) => kind === "image") &&
-    !media.some(({ main }) => main);
+  const variant = effective.data?.groupId ? effective.data : null;
+  const hasEffectiveMain = (item: MediaAssignment) =>
+    variant
+      ? variant.items.some(
+          (row) =>
+            row.source === "child" &&
+            row.media.id === item.id &&
+            row.effectiveMain,
+        )
+      : item.main;
+  const mainMissing = variant
+    ? !variant.noMain &&
+      variant.items.some(({ media }) => media.kind === "image") &&
+      !variant.items.some(({ effectiveMain }) => effectiveMain)
+    : media.some(({ kind }) => kind === "image") &&
+      !media.some(({ main }) => main);
 
   function title(item: MediaAssignment) {
     return mediaLabel(item, language, languages.defaultLanguage, locale);
@@ -491,6 +512,7 @@ export function MediaPanel({
 
   function refresh() {
     loaded.refresh();
+    effective.refresh();
     onChanged?.();
   }
 
@@ -827,7 +849,12 @@ export function MediaPanel({
                       <Visibility {...{ item, L }} />
                     </p>
                     <div className={styles.actions}>
-                      {item.main && (
+                      {variant && (
+                        <Badge tone="neutral">
+                          {L("Eigene Zuordnung", "Own assignment")}
+                        </Badge>
+                      )}
+                      {hasEffectiveMain(item) && (
                         <Badge tone="success">
                           {L("Hauptbild", "Main image")}
                         </Badge>
@@ -913,10 +940,15 @@ export function MediaPanel({
             </ol>
           ) : (
             <p>
-              {L(
-                "Keine Bilder oder Videos zugeordnet.",
-                "No images or videos attached.",
-              )}
+              {variant
+                ? L(
+                    "Keine eigenen Bilder oder Videos zugeordnet.",
+                    "No own images or videos attached.",
+                  )
+                : L(
+                    "Keine Bilder oder Videos zugeordnet.",
+                    "No images or videos attached.",
+                  )}
             </p>
           )}
         </section>
@@ -938,7 +970,14 @@ export function MediaPanel({
             </p>
           )}
           {!docs.length ? (
-            <p>{L("Keine Dokumente zugeordnet.", "No documents attached.")}</p>
+            <p>
+              {variant
+                ? L(
+                    "Keine eigenen Dokumente zugeordnet.",
+                    "No own documents attached.",
+                  )
+                : L("Keine Dokumente zugeordnet.", "No documents attached.")}
+            </p>
           ) : previewOnly ? (
             <ul>
               {docs.slice(0, 3).map((item) => (
@@ -1011,6 +1050,18 @@ export function MediaPanel({
             </div>
           )}
         </section>
+      )}
+      {owner === "articles" && (
+        <InheritedVariantMedia
+          base={base}
+          locale={locale}
+          language={language}
+          defaultLanguage={languages.defaultLanguage}
+          view={view}
+          write={write && !previewOnly}
+          loaded={effective}
+          onChanged={() => onChanged?.()}
+        />
       )}
       {editor && (
         <MediaEditor

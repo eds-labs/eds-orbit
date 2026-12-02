@@ -26,6 +26,7 @@ import {
   normalizeContentSlug,
   resolveLocalizedField,
   resolveLocalizedName,
+  resolveVariantContentField,
   type ArticleContent,
   type ContentLanguageConfig,
 } from "../../../../../packages/schemas/src/inventory-content.ts";
@@ -272,6 +273,7 @@ export function LocalizedContentFields({
   canonicalNameEditable = true,
   rows,
   persistedRows,
+  inheritedRows,
   editable,
   quick,
   onChange,
@@ -289,6 +291,7 @@ export function LocalizedContentFields({
   canonicalNameEditable?: boolean;
   rows: readonly ArticleContent[];
   persistedRows: readonly ArticleContent[];
+  inheritedRows?: readonly ArticleContent[];
   editable: boolean;
   quick?: boolean;
   onChange: (edit: ContentEdits[number]) => void;
@@ -321,21 +324,17 @@ export function LocalizedContentFields({
     contentLocale === canonicalLanguage && !establishedDefaultTranslation;
   const fields =
     rows.find(({ locale }) => locale === contentLocale)?.fields ?? {};
-  const effective = <Field extends Exclude<ContentField, "name">>(
-    field: Field,
-  ) =>
-    resolveLocalizedField(
-      rows,
-      field,
-      contentLocale,
-      languages.defaultLanguage,
-    );
-  const effectiveName = resolveLocalizedName(
-    rows,
-    contentLocale,
-    languages,
-    name,
-  );
+  const effective = <Field extends Exclude<ContentField, "name">>(field: Field) =>
+    inheritedRows && field !== "slug"
+      ? resolveVariantContentField(rows, inheritedRows, field, contentLocale, languages.defaultLanguage)
+      : resolveLocalizedField(rows, field, contentLocale, languages.defaultLanguage);
+  const localName = resolveLocalizedName(rows, contentLocale, languages, name);
+  const effectiveName = inheritedRows
+    ? resolveVariantContentField(
+        languages.canonicalNameLanguage ? [{ locale: languages.canonicalNameLanguage, fields: { name } }, ...rows] : rows,
+        inheritedRows, "name", contentLocale, languages.defaultLanguage,
+      )
+    : localName;
   const saveField = <Field extends ContentField>(
     field: Field,
     value: ContentFields[Field],
@@ -391,7 +390,9 @@ export function LocalizedContentFields({
       <div className={styles.actions}>
         <span className="field-hint">
           {value == null
-            ? resolved.source === "project_default"
+            ? resolved.source === "group_requested" || resolved.source === "group_default"
+              ? L("Von Variantengruppe geerbt", "Inherited from variant group")
+              : resolved.source === "project_default"
               ? L(
                   "Verwendet den Wert der Projektstandardsprache.",
                   "Uses the project default language value.",
@@ -404,8 +405,12 @@ export function LocalizedContentFields({
                 : L("Fehlt in dieser Sprache.", "Missing in this language.")
             : !present(value)
               ? L("Bewusst leer", "Intentionally blank")
-              : null}
+              : inheritedRows ? L("Individueller Wert", "Individual value") : null}
         </span>
+        {value == null && (resolved.source === "group_requested" || resolved.source === "group_default") &&
+          field === "longDescription" && (
+            <p className="field-hint">{effective("longDescription").value && plainText(effective("longDescription").value!)}</p>
+          )}
         {editable && value != null && (
           <Button
             type="button"

@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
+import { type DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
 import { ids } from "../../../../../packages/module-contracts/src/domain-values.ts";
 import {
   localizedAttributeText,
@@ -7,9 +7,12 @@ import {
 } from "../../../../../packages/module-contracts/src/item-attributes.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { audit, DomainError } from "../../shared.ts";
+import { activateNewArticle, qualityForArticles } from "./article-master.ts";
+import { findCategoryAttributeRules } from "./attribute-resolution.ts";
 import { insertArticle } from "./articles.ts";
 import { readAttributeDefinitions } from "./attribute-admin.ts";
 import { materializeBaseUnit } from "./units.ts";
+import { effectiveVariantMediaSelection } from "./variant-media-selection.ts";
 import { variantScope } from "./variant-identity.ts";
 import {
   maxVariantBatch,
@@ -229,12 +232,41 @@ export async function variantGroupDetails(
     select: articleSelect,
     orderBy: [{ sku: "asc" }, { id: "asc" }],
   });
+  const [qualities, changes] = await Promise.all([
+    qualityForArticles(tx, scope, articles.map(({ id }) => id)),
+    tx.$queryRaw<{
+      articleId: string; individualText: boolean; individualMaster: boolean;
+      individualAttributes: number; individualMedia: number; excludedMedia: number;
+    }[]>`
+      SELECT a.id AS "articleId",
+        EXISTS (SELECT FROM "InventoryArticleContent" c
+          WHERE (c."workspaceId", c."projectId", c."articleId") = (a."workspaceId", a."projectId", a.id)) AS "individualText",
+        (num_nonnulls(a."manufacturerId",a."brandId",a."itemGroupId",a."originCountry",a."customsCode") > 0
+          OR EXISTS (SELECT FROM "InventoryVariantMasterPolicy" p WHERE
+            (p."workspaceId",p."projectId",p."articleId") = (a."workspaceId",a."projectId",a.id))) AS "individualMaster",
+        (SELECT count(*)::int FROM "InventoryArticleAttribute" c
+          WHERE (c."workspaceId",c."projectId",c."articleId") = (a."workspaceId",a."projectId",a.id)
+            AND NOT(c."definitionId" = ANY(g."axisIds")))
+        + (SELECT count(*)::int FROM "InventoryVariantAttributeEmpty" c
+          WHERE (c."workspaceId",c."projectId",c."articleId") = (a."workspaceId",a."projectId",a.id)) AS "individualAttributes",
+        (SELECT count(*)::int FROM "InventoryMediaAssignment" c
+          WHERE (c."workspaceId",c."projectId",c."articleId") = (a."workspaceId",a."projectId",a.id) AND c."detachedAt" IS NULL) AS "individualMedia",
+        (SELECT count(*)::int FROM "InventoryVariantMediaExclusion" c
+          WHERE (c."workspaceId",c."projectId",c."articleId") = (a."workspaceId",a."projectId",a.id)) AS "excludedMedia"
+      FROM "InventoryVariant" v
+      JOIN "InventoryArticle" a ON (a."workspaceId",a."projectId",a.id)=(v."workspaceId",v."projectId",v."articleId")
+      JOIN "InventoryVariantGroup" g ON (g."workspaceId",g."projectId",g.id)=(v."workspaceId",v."projectId",v."groupId")
+      WHERE v."workspaceId" = ${scope.workspaceId}::uuid AND v."projectId" = ${scope.projectId}::uuid AND v."groupId" = ${id}::uuid
+    `,
+  ]);
+  const changesById = new Map(changes.map(({ articleId, ...status }) => [articleId, status]));
   return {
     group: groupSummary(group, memberships.length),
     axes,
-    variants: articles.map((article) =>
-      childView(article, optionsById.get(article.id)!, axes),
-    ),
+    variants: articles.map((article) => ({
+      ...childView(article, optionsById.get(article.id)!, axes),
+      inheritance: { ...changesById.get(article.id)!, attributeQuality: qualities.get(article.id) ?? "complete" },
+    })),
   };
 }
 
@@ -394,15 +426,71 @@ export async function previewVariants(
       articleId,
     ]),
   );
+  const where = { ...variantScope(scope), groupId: id };
+  const groupMedia = { ...variantScope(scope), variantGroupId: id, detachedAt: null };
+  const [master, categories, tagCount, attributes, textLocaleCount, documentCount] = await Promise.all([
+    tx.inventoryVariantMaster.findFirst({ where, select: {
+      manufacturerId: true, brandId: true, itemGroupId: true, originCountry: true, customsCode: true,
+    } }),
+    tx.inventoryVariantGroupCategory.findMany({ where, select: { categoryId: true } }),
+    tx.inventoryVariantGroupTag.count({ where }),
+    tx.inventoryVariantGroupAttribute.findMany({ where, select: { definitionId: true } }),
+    tx.inventoryVariantGroupContent.count({ where }),
+    tx.inventoryMediaAssignment.count({ where: { ...groupMedia, kind: "document" } }),
+  ]);
+  const categoryRules = await findCategoryAttributeRules(tx, scope, categories.map(({ categoryId }) => categoryId));
+  const supplied = new Set([...group.axisIds, ...attributes.map(({ definitionId }) => definitionId)]);
+  const missingRequiredDefinitionIds = [...new Set(categoryRules
+    .filter(({ required, definitionId }) => required && !supplied.has(definitionId))
+    .map(({ definitionId }) => definitionId))];
+  const candidateSelections = result.map((optionIds) => ({ key: combinationKey(optionIds), optionIds }));
+  const selection = effectiveVariantMediaSelection({
+    workspace: Prisma.sql`${scope.workspaceId}::uuid`,
+    project: Prisma.sql`${scope.projectId}::uuid`,
+    id: Prisma.sql`NULL::uuid`,
+  }, { groupId: Prisma.sql`${id}::uuid`, optionIds: Prisma.sql`candidate."optionIds"` });
+  const imageRows = await tx.$queryRaw<{
+    key: string; assignmentId: string; versionId: string; title: string;
+    source: "option" | "group"; effectiveMain: boolean;
+  }[]>`
+    SELECT candidate.key, resolved.id AS "assignmentId", ver.id AS "versionId",
+      COALESCE(ver.title,file.name,link.role) AS title, resolved.source, resolved."effectiveMain"
+    FROM jsonb_to_recordset(${JSON.stringify(candidateSelections)}::jsonb) AS candidate(key text, "optionIds" uuid[])
+    CROSS JOIN LATERAL (${selection}) resolved
+    JOIN "InventoryMediaAssignment" link ON (link."workspaceId",link."projectId",link.id) =
+      (${scope.workspaceId}::uuid,${scope.projectId}::uuid,resolved.id) AND link.kind='image'
+    JOIN "InventoryMediaAsset" asset ON (asset."workspaceId",asset."projectId",asset.id) =
+      (link."workspaceId",link."projectId",link."assetId")
+    JOIN "InventoryMediaVersion" ver ON (ver."workspaceId",ver."projectId",ver.id) =
+      (asset."workspaceId",asset."projectId",asset."currentVersionId")
+    LEFT JOIN "File" file ON (file."workspaceId",file."projectId",file.id) =
+      (ver."workspaceId",ver."projectId",ver."fileId") AND file."deletedAt" IS NULL
+    ORDER BY candidate.key, resolved."displayOrder"
+  `;
+  const imagesByCombination = new Map<string, Omit<(typeof imageRows)[number],"key">[]>();
+  for (const { key, ...image } of imageRows) {
+    const images = imagesByCombination.get(key) ?? [];
+    images.push(image);
+    imagesByCombination.set(key, images);
+  }
+  const defaults = {
+    hasMaster: master !== null && Object.values(master).some((value) => value !== null),
+    categoryCount: categories.length, tagCount, attributeCount: attributes.length,
+    textLocaleCount, documentCount, missingRequiredDefinitionIds,
+  };
   return {
     version: group.version,
+    defaults,
     candidates: result.map((optionIds) => {
       const key = combinationKey(optionIds);
+      const inheritedImages = imagesByCombination.get(key) ?? [];
       return {
         key,
         optionIds,
         label: combinationLabel(axes, optionIds),
         existingArticleId: byKey.get(key) ?? null,
+        inheritedImageCount: inheritedImages.length,
+        inheritedImages,
       };
     }),
   };
@@ -490,12 +578,12 @@ export async function applyVariants(
       name,
       ean,
       baseUnitCode: group.baseUnitCode,
-      activate: input.activate,
       attributes: attributes!,
     });
     await tx.inventoryVariant.create({
       data: { ...where, groupId: group.id, articleId: saved.id, optionIds },
     });
+    if (input.activate) await activateNewArticle(tx, scope, saved.id);
     await audit(tx, scope, "inventory.variant.created", saved.id, {
       groupId: group.id,
     });

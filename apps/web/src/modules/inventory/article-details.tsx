@@ -1540,7 +1540,7 @@ export function ArticleDetails({
         />
       )}
       {active === "variants" && (
-        <ArticleVariantInfo base={base} articleId={detail.id} locale={locale} />
+        <ArticleVariantInfo base={base} articleId={detail.id} locale={locale} editable={write} onSaved={onChanged} />
       )}
       {(active === "media" || active === "documents") && (
         <MediaPanel key={detail.id + active} base={base} owner="articles" id={detail.id} locale={locale}
@@ -1638,6 +1638,7 @@ export function ArticleDetails({
             <LocalizedContentFields key={detail.id} base={base} entity="article" entityId={detail.id}
               id={`${id}-content`} locale={locale} languages={draft.contentLanguages}
               name={draft.name} setName={draft.setName} rows={draft.content} persistedRows={draft.persistedContent}
+              inheritedRows={detail.variantGroupContent?.items}
               editable={write && !draft.saving} quick={!full} onChange={draft.setContent}
               errorField={draft.issue?.kind === "invalid-content" ? draft.issue.contentField : undefined}
               errorLocale={draft.issue?.kind === "invalid-content" ? draft.issue.locale : undefined} />

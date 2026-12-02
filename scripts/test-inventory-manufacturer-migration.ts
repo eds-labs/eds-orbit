@@ -250,6 +250,14 @@ try {
 
   await migrator.query(sql("202612020010_inventory_media"));
 
+  for (const variantMigration of [
+    "202612020011_inventory_variant_attributes",
+    "202612020012_inventory_variant_media",
+    "202612020013_inventory_variant_content",
+    "202612020014_inventory_variant_master",
+  ])
+    await migrator.query(sql(variantMigration));
+
   const grants = spawnSync(
     process.execPath,
     ["--import", "tsx", "scripts/db-deploy.ts", "--grants-only"],

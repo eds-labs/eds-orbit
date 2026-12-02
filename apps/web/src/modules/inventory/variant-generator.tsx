@@ -15,6 +15,7 @@ import {
   trimInventoryCode,
 } from "../../../../../packages/module-contracts/src/inventory-identities.ts";
 import { articleHref } from "./article-navigation";
+import { mediaBytes, mediaPath } from "./media-api";
 import {
   applyVariants,
   maxVariantCombinations,
@@ -264,9 +265,77 @@ export function VariantGenerator({
               )}
             </Alert>
           )}
+          {preview.defaults && (
+            <section
+              className={styles.stack}
+              aria-label={L(
+                "Geerbte Gruppenvorgaben",
+                "Inherited group defaults",
+              )}
+            >
+              <h4>
+                {L("Geerbte Gruppenvorgaben", "Inherited group defaults")}
+              </h4>
+              <ul className={styles.previewDetails}>
+                {preview.defaults.hasMaster && (
+                  <li>{L("Gemeinsame Stammdaten", "Shared master data")}</li>
+                )}
+                <li>
+                  {L(
+                    `${preview.defaults.categoryCount} ${preview.defaults.categoryCount === 1 ? "Kategorie" : "Kategorien"}`,
+                    `${preview.defaults.categoryCount} ${preview.defaults.categoryCount === 1 ? "category" : "categories"}`,
+                  )}
+                </li>
+                <li>
+                  {L(
+                    `${preview.defaults.tagCount} ${preview.defaults.tagCount === 1 ? "Tag" : "Tags"}`,
+                    `${preview.defaults.tagCount} ${preview.defaults.tagCount === 1 ? "tag" : "tags"}`,
+                  )}
+                </li>
+                <li>
+                  {L(
+                    `${preview.defaults.attributeCount} ${preview.defaults.attributeCount === 1 ? "technisches Merkmal" : "technische Merkmale"}`,
+                    `${preview.defaults.attributeCount} ${preview.defaults.attributeCount === 1 ? "technical attribute" : "technical attributes"}`,
+                  )}
+                </li>
+                <li>
+                  {L(
+                    `Texte in ${preview.defaults.textLocaleCount} Sprachen`,
+                    `Texts in ${preview.defaults.textLocaleCount} locales`,
+                  )}
+                </li>
+                <li>
+                  {L(
+                    `${preview.defaults.documentCount} ${preview.defaults.documentCount === 1 ? "Dokument" : "Dokumente"}`,
+                    `${preview.defaults.documentCount} ${preview.defaults.documentCount === 1 ? "document" : "documents"}`,
+                  )}
+                </li>
+              </ul>
+              <p>
+                {L(
+                  "SKU ist für jede Variante erforderlich. GTIN und weitere Identifikatoren sind individuell.",
+                  "A SKU is required for every variant. GTIN and other identifiers belong to the individual variant.",
+                )}
+              </p>
+              {preview.defaults.missingRequiredDefinitionIds.length > 0 && (
+                <Alert kind="warning">
+                  {L(
+                    `Fehlende Pflichtmerkmale: ${preview.defaults.missingRequiredDefinitionIds.length}`,
+                    `Missing required attributes: ${preview.defaults.missingRequiredDefinitionIds.length}`,
+                  )}
+                </Alert>
+              )}
+            </section>
+          )}
           <ul className={styles.list}>
             {preview.candidates.map((candidate) => {
               const draft = drafts[candidate.key] ?? emptyDraft;
+              const images = candidate.inheritedImages ?? [];
+              const imageCount = candidate.inheritedImageCount ?? images.length;
+              const galleryLabel = L(
+                `${imageCount} ${imageCount === 1 ? "geerbtes Bild" : "geerbte Bilder"}`,
+                `${imageCount} ${imageCount === 1 ? "inherited image" : "inherited images"}`,
+              );
               return (
                 <li className={styles.row} key={candidate.key}>
                   {candidate.existingArticleId ? (
@@ -302,6 +371,45 @@ export function VariantGenerator({
                           `Create ${candidate.label}`,
                         )}
                       </label>
+                      {images.length > 0 ? (
+                        <details>
+                          <summary>{galleryLabel}</summary>
+                          <ol className={styles.previewGallery}>
+                            {images.map((image) => (
+                              <li key={image.assignmentId}>
+                                {/* Group-scoped derivative of the exact preview version. */}
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={mediaBytes(
+                                    mediaPath(base, "variant-groups", group.id),
+                                    image.assignmentId,
+                                    image.versionId,
+                                    "thumbnail",
+                                  )}
+                                  alt=""
+                                  width={72}
+                                  height={48}
+                                  loading="lazy"
+                                />
+                                <div>
+                                  <strong>{image.title}</strong>
+                                  <p className={styles.meta}>
+                                    {image.source === "option"
+                                      ? L("Variantenoption", "Variant option")
+                                      : L("Variantengruppe", "Variant group")}
+                                    {image.effectiveMain &&
+                                      ` · ${L("Hauptbild", "Main image")}`}
+                                  </p>
+                                </div>
+                              </li>
+                            ))}
+                          </ol>
+                        </details>
+                      ) : (
+                        candidate.inheritedImageCount !== undefined && (
+                          <p className={styles.meta}>{galleryLabel}</p>
+                        )
+                      )}
                       {draft.selected && (
                         <div className={styles.fields}>
                           <Field>
@@ -392,11 +500,25 @@ export function VariantGenerator({
             </Alert>
           )}
           <label className={styles.check}>
-            <input type="checkbox" checked={activate} disabled={pending !== null || !previewCurrent}
-              onChange={(event) => setActivate(event.currentTarget.checked)} />
-            {L("Neue Varianten nach Prüfung sofort aktivieren", "Activate new variants immediately after validation")}
+            <input
+              type="checkbox"
+              checked={activate}
+              disabled={pending !== null || !previewCurrent}
+              onChange={(event) => setActivate(event.currentTarget.checked)}
+            />
+            {L(
+              "Neue Varianten nach Prüfung sofort aktivieren",
+              "Activate new variants immediately after validation",
+            )}
           </label>
-          {!activate && <p className="field-hint">{L("Neue Varianten werden als Entwurf angelegt.", "New variants start as drafts.")}</p>}
+          {!activate && (
+            <p className="field-hint">
+              {L(
+                "Neue Varianten werden als Entwurf angelegt.",
+                "New variants start as drafts.",
+              )}
+            </p>
+          )}
           <div className={styles.actions}>
             <Button
               type="submit"

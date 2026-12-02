@@ -18,12 +18,14 @@ import {
   variantQuery,
 } from "./variant-schemas.ts";
 import * as variants from "./variants.ts";
+import { registerVariantAttributeRoutes } from "./variant-attributes.ts";
 
 export function registerVariantRoutes(
   { app, auth }: Pick<RouteContext, "app" | "auth">,
   base: string,
   contract: InventoryRouteContract,
 ) {
+  registerVariantAttributeRoutes({ app, auth }, base, contract);
   const groups = base + "/variant-groups";
   const group = groups + "/:id";
   app.get(groups, contract(variantGroupList), (req) =>

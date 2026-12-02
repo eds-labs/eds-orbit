@@ -1,6 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { scoped } from "../../../../../packages/db/src/index.ts";
+import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
   maxFileBytes,
@@ -36,6 +36,7 @@ import {
   type MediaOwner,
 } from "./media-schemas.ts";
 import { READ, WRITE } from "./permissions.ts";
+import { resolveEffectiveMediaVersion } from "./variant-media.ts";
 import { requireInventoryAccess } from "./service.ts";
 
 export const INVENTORY_MEDIA_DELIVERY_SCOPE = "inventory:media.read";
@@ -254,34 +255,63 @@ export function registerInventoryMediaFileRoutes(
     upload(`${itemPath}/versions`, "replace");
   });
 
-  app.get(`${itemPath}/versions/:versionId/content`, async (req, reply) => {
+  async function serveAuthenticatedMedia(
+    req: FastifyRequest,
+    reply: FastifyReply,
+    resolve: (
+      tx: DbTx,
+      scope: Scope,
+      assignmentId: string,
+      versionId: string,
+    ) => ReturnType<typeof resolveMediaVersion>,
+  ) {
     const scope = await scopeFor(auth, req, uuid(req, "projectId"), READ);
-    const owner = ownerFrom(req);
     const assignmentId = uuid(req, "assignmentId");
     const versionId = uuid(req, "versionId");
     const { view } = viewQuery.parse(req.query);
-    const version = await scoped(
-      scope.workspaceId,
-      scope.projectId,
-      async (tx) => {
-        await requireInventoryAccess(tx, scope);
-        return resolveMediaVersion(tx, scope, owner, assignmentId, versionId);
-      },
-    );
+    const authorize = (tx: DbTx) =>
+      requireInventoryAccess(tx, scope).then(() =>
+        resolve(tx, scope, assignmentId, versionId),
+      );
+    const version = await scoped(scope.workspaceId, scope.projectId, authorize);
     if (!version.file) throw new DomainError("NOT_FOUND", 404);
     const original = await readFile(scope, version.file.id);
     const data =
       view === "download"
         ? { bytes: original.bytes, ...original.file }
         : await rendition(original, view === "thumbnail" ? 320 : 1280);
-    // Detached assignments stop authorizing new responses, including when a
-    // request was already reading or decoding the original.
-    await scoped(scope.workspaceId, scope.projectId, async (tx) => {
-      await requireInventoryAccess(tx, scope);
-      await resolveMediaVersion(tx, scope, owner, assignmentId, versionId);
-    });
+    // Detached and effectively excluded assignments stop authorizing new bytes.
+    const rechecked = await scoped(
+      scope.workspaceId,
+      scope.projectId,
+      authorize,
+    );
+    if (rechecked.file?.id !== version.file.id)
+      throw new DomainError("NOT_FOUND", 404);
     return sendBytes(reply, data, view !== "download");
-  });
+  }
+
+  app.get(`${itemPath}/versions/:versionId/content`, async (req, reply) =>
+    serveAuthenticatedMedia(req, reply, (tx, scope, assignmentId, versionId) =>
+      resolveMediaVersion(tx, scope, ownerFrom(req), assignmentId, versionId),
+    ),
+  );
+  app.get(
+    `${base}/articles/:id/effective-media/:assignmentId/versions/:versionId/content`,
+    async (req, reply) =>
+      serveAuthenticatedMedia(
+        req,
+        reply,
+        (tx, scope, assignmentId, versionId) =>
+          resolveEffectiveMediaVersion(
+            tx,
+            scope,
+            uuid(req, "id"),
+            assignmentId,
+            versionId,
+          ),
+      ),
+  );
 
   app.get(
     `${V1_PREFIX}/inventory/media/:releaseId`,

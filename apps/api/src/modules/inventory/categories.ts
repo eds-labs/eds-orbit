@@ -227,7 +227,7 @@ export async function categoryImpact(
     ), affected_links AS (
       SELECT link."articleId", link."isPrimary"
       FROM affected
-      JOIN "InventoryArticleCategory" AS link ON link."categoryId" = affected."id"
+      JOIN "InventoryEffectiveArticleCategory" AS link ON link."categoryId" = affected."id"
         AND link."workspaceId" = ${workspaceId}::uuid AND link."projectId" = ${projectId}::uuid
     ), article_preview AS (
       SELECT article."id", article."sku", article."name"

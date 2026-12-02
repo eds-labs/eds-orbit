@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { articleEffectiveCategories, effectiveVariantMaster } from "./variant-effective.ts";
 import { type DbTx } from "../../../../../packages/db/src/index.ts";
 import { ids } from "../../../../../packages/module-contracts/src/domain-values.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -13,6 +14,8 @@ import { articleOperations } from "./article-policy.ts";
 import {
   planLocalizedContent,
   readArticleContent,
+  readArticleGroupContent,
+  contentLanguages,
   writeArticleContent,
 } from "./localized-content.ts";
 import {
@@ -102,12 +105,16 @@ export async function articleDetails(tx: DbTx, scope: Scope, id: string) {
   const categoryIds = assignments.map(({ categoryId }) => categoryId);
   const primaryCategoryId =
     assignments.find(({ isPrimary }) => isPrimary)?.categoryId ?? null;
+  const [effectiveCategories, effectiveMaster] = await Promise.all([
+    articleEffectiveCategories(tx, scope, id),
+    effectiveVariantMaster(tx, scope, article),
+  ]);
   const attributes = await effectiveArticleAttributes(
     tx,
     scope,
     id,
-    categoryIds,
-    primaryCategoryId,
+    effectiveCategories.categoryIds,
+    effectiveCategories.primaryCategoryId,
   );
   const {
     id: articleId,
@@ -141,7 +148,7 @@ export async function articleDetails(tx: DbTx, scope: Scope, id: string) {
       canonicalNameLanguage,
     })),
     attributeQuality: attributes.quality,
-    ...(await readArticleMakerLinks(tx, scope, article)),
+    ...(await readArticleMakerLinks(tx, scope, effectiveMaster)),
     ...(await readArticleClassification(tx, scope, article)),
     baseUnitCode: effectiveBaseUnit(article),
     identifiers: await listIdentifiers(tx, scope, id),
@@ -281,6 +288,8 @@ export async function patchArticle(
 ) {
   const {
     version,
+    variantGroupVersion,
+    groupContentRevision,
     categoryIds,
     primaryCategoryId,
     identifiers,
@@ -294,6 +303,13 @@ export async function patchArticle(
   const article = await articleFor(tx, scope, id);
   if (article.version !== version)
     throw new DomainError("ARTICLE_VERSION_CONFLICT", 409);
+  if (content && groupContentRevision) {
+    const { languages } = await contentLanguages(tx, scope);
+    const group = await readArticleGroupContent(tx, scope, id, languages);
+    if (group?.revision !== groupContentRevision)
+      throw new DomainError("ARTICLE_VERSION_CONFLICT", 409);
+  }
+
   if (changes.ean !== undefined && changes.ean !== article.ean)
     await validatePrimaryGtin(tx, scope, changes.ean, id);
   await validateNewArticleMakerLinks(tx, scope, changes, article);
@@ -305,7 +321,7 @@ export async function patchArticle(
   );
   const tagChanges = await planArticleTags(tx, scope, id, tagIds);
   if (attributes)
-    await requireEditableArticleAttributes(tx, scope, id, attributes);
+    await requireEditableArticleAttributes(tx, scope, id, attributes, variantGroupVersion);
   const scoped = scopeFilter(scope);
   const assignmentChanges = await planCategoryAssignments(tx, scope, id, {
     categoryIds,

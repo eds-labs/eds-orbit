@@ -1271,6 +1271,229 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         });
       });
 
+      it("inherits typed defaults live, preserves overrides and protects active child requirements", async () => {
+        const finish = await axis("LIVE_FINISH");
+        const matte = await createOption(finish.id, "MATTE");
+        const gloss = await createOption(finish.id, "GLOSS");
+        const integer = await addDefinition("LIVE_OFFSET", "integer", {
+          filterable: true,
+        });
+        const enabled = await addDefinition("LIVE_ENABLED", "boolean");
+        const text = await addDefinition("LIVE_NOTE", "text", {
+          translatable: true,
+          filterable: true,
+        });
+        const choices = await addDefinition("LIVE_CHOICES", "multi", {
+          filterable: true,
+        });
+        const cat = await category("Variant technical requirements");
+        await setRules(cat.id, [
+          {
+            definitionId: integer.id,
+            required: true,
+            inherit: true,
+            sortOrder: 0,
+            defaultValue: { kind: "integer", number: "9" },
+          },
+        ]);
+        const { group } = await createGroup("LIVE_FINISH_GROUP", [finish.id]);
+        const { variants } = await success<{ variants: Variant[] }>(
+          apply(group, [
+            { optionIds: [matte.id], sku: "LIVE-FINISH-01" },
+            { optionIds: [gloss.id], sku: "LIVE-FINISH-02" },
+          ]),
+        );
+        const groupPath = path(group.id) + "/attributes";
+        const groupVersion = () =>
+          success<{ version: number }>(inventory("GET", groupPath));
+        const getArticle = (id: string) =>
+          success<Article>(inventory("GET", "/articles/" + id));
+        let active = await getArticle(variants[0]!.articleId);
+        let draft = await getArticle(variants[1]!.articleId);
+        const firstVersion = (await groupVersion()).version;
+        await failure(
+          inventory("PATCH", groupPath, {
+            version: firstVersion,
+            attributes: [{ definitionId: finish.id, value: null }],
+          }),
+          409,
+          "INVENTORY_VARIANT_AXIS_LOCKED",
+        );
+        const defaults = [
+          { definitionId: integer.id, value: { kind: "integer", number: "0" } },
+          {
+            definitionId: enabled.id,
+            value: { kind: "boolean", boolean: false },
+          },
+          {
+            definitionId: text.id,
+            value: {
+              kind: "text",
+              text: "",
+              translations: { de: "Gemeinsam" },
+            },
+          },
+          { definitionId: choices.id, value: { kind: "multi", optionIds: [] } },
+        ];
+        expect(
+          await success(
+            inventory("POST", groupPath + "/impact", {
+              version: firstVersion,
+              attributes: defaults,
+            }),
+          ),
+        ).toMatchObject({ affectedVariants: 2, blocked: false });
+        const saved = await success<{ version: number }>(
+          inventory("PATCH", groupPath, {
+            version: firstVersion,
+            attributes: defaults,
+          }),
+        );
+        active = await edit(active, { categoryIds: [cat.id] });
+        expect(active.attributeQuality).toBe("complete");
+        active = await success<Article>(
+          inventory("POST", "/articles/" + active.id + "/lifecycle", {
+            version: active.version,
+            target: "active",
+          }),
+        );
+        const inherited = await attributes(active);
+        expect(inherited).toMatchObject({
+          variantGroupId: group.id,
+          variantGroupVersion: saved.version,
+        });
+        for (const { definitionId, value } of defaults) {
+          expect(rowFor(inherited, definitionId)).toMatchObject({
+            origin: "group",
+            sourceGroupId: group.id,
+            value,
+            inheritedValue: value,
+          });
+        }
+        expect(rowFor(inherited, finish.id)).toMatchObject({
+          origin: "fixed",
+          value: { kind: "single", optionIds: [matte.id] },
+        });
+        await failure(
+          inventory("PATCH", "/articles/" + draft.id, {
+            version: draft.version,
+            variantGroupVersion: firstVersion,
+            attributes: [{ definitionId: text.id, mode: "empty", value: null }],
+          }),
+          409,
+          "INVENTORY_VARIANT_VERSION_CONFLICT",
+        );
+        draft = await edit(draft, {
+          variantGroupVersion: saved.version,
+          attributes: [
+            { definitionId: text.id, mode: "empty", value: null },
+            {
+              definitionId: enabled.id,
+              value: { kind: "boolean", boolean: true },
+            },
+          ],
+        });
+        expect(rowFor(await attributes(draft), text.id)).toMatchObject({
+          origin: "empty",
+          value: null,
+          inheritedValue: { kind: "text", text: "" },
+        });
+        const search = (filters: object[]) =>
+          "/articles?" +
+          new URLSearchParams({
+            sort: "sku",
+            pageSize: "1",
+            attributeFilters: JSON.stringify(filters),
+          });
+        expect(
+          await success(
+            inventory(
+              "GET",
+              search([
+                { definitionId: integer.id, op: "range", min: "0", max: "0" },
+                { definitionId: text.id, op: "missing" },
+                {
+                  definitionId: finish.id,
+                  op: "options",
+                  optionIds: [gloss.id],
+                },
+              ]),
+            ),
+          ),
+        ).toMatchObject({ total: 1, items: [{ id: draft.id }] });
+        expect(
+          await success(
+            inventory(
+              "GET",
+              search([
+                {
+                  definitionId: integer.id,
+                  op: "equals",
+                  value: { kind: "integer", number: "0" },
+                },
+                { definitionId: text.id, op: "present" },
+              ]),
+            ),
+          ),
+        ).toMatchObject({ total: 1, items: [{ id: active.id }] });
+        const removal = {
+          version: saved.version,
+          attributes: [{ definitionId: integer.id, value: null }],
+        };
+        expect(
+          await success(inventory("POST", groupPath + "/impact", removal)),
+        ).toMatchObject({
+          affectedVariants: 2,
+          newlyMissingRequired: 1,
+          blocked: true,
+          issues: [
+            {
+              articleId: active.id,
+              definitionId: integer.id,
+              issue: "missing-required",
+              active: true,
+            },
+          ],
+        });
+        await failure(
+          inventory("PATCH", groupPath, removal),
+          409,
+          "INVENTORY_VARIANT_ACTIVE_ATTRIBUTE_IMPACT",
+        );
+        expect((await groupVersion()).version).toBe(saved.version);
+        const next = await success<{ version: number }>(
+          inventory("PATCH", groupPath, {
+            ...removal,
+            attributes: [
+              {
+                definitionId: enabled.id,
+                value: { kind: "boolean", boolean: false },
+              },
+              {
+                definitionId: text.id,
+                value: { kind: "text", text: "Revised group" },
+              },
+            ],
+          }),
+        );
+        expect(rowFor(await attributes(draft), enabled.id)).toMatchObject({
+          origin: "own",
+          value: { boolean: true },
+        });
+        expect(rowFor(await attributes(draft), text.id)).toMatchObject({
+          origin: "empty",
+          value: null,
+        });
+        draft = await edit(draft, {
+          variantGroupVersion: next.version,
+          attributes: [{ definitionId: text.id, value: null }],
+        });
+        expect(rowFor(await attributes(draft), text.id)).toMatchObject({
+          origin: "group",
+          value: { kind: "text", text: "Revised group" },
+        });
+      });
+
       it("preserves historical combinations through axis and group archival and protects the generation version", async () => {
         const format = await axis("VAR_FORMAT");
         const small = await createOption(format.id, "SMALL");

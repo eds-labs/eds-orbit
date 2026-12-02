@@ -3,12 +3,15 @@ import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
   resolveLocalizedField,
   resolveLocalizedName,
+  resolveVariantContentField,
+  resolveVariantContentName,
   type ContentLanguageConfig,
 } from "../../../../../packages/schemas/src/inventory-content.ts";
 import { DomainError } from "../../shared.ts";
 import {
   contentLanguages,
   requireContentLanguage,
+  variantGroupsForArticles,
 } from "./localized-content.ts";
 import { requireInventoryAccess } from "./service.ts";
 
@@ -28,7 +31,7 @@ async function articleTextDefaults<
 ) {
   const where = { workspaceId: scope.workspaceId, projectId: scope.projectId };
   const { defaultLanguage } = config;
-  const [articles, content] = await Promise.all([
+  const [articles, content, parentByArticle] = await Promise.all([
     tx.inventoryArticle.findMany({
       where: { ...where, id: { in: articleIds } },
       select: { id: true, name: true, canonicalNameLanguage: true },
@@ -41,7 +44,19 @@ async function articleTextDefaults<
       },
       select: { articleId: true, locale: true, name: true, [purpose]: true },
     }),
+    variantGroupsForArticles(tx, scope, articleIds),
   ]);
+  const parentIds = [...new Set(parentByArticle.values())];
+  const parentRows = parentIds.length ? await tx.inventoryVariantGroupContent.findMany({
+    where: { ...where, groupId: { in: parentIds }, locale: { in: [language, defaultLanguage] } },
+    select: { groupId: true, locale: true, name: true, [purpose]: true },
+  }) : [];
+  const parentContent = new Map<string, { locale: string; fields: { name: string | null; description: string | null } }[]>();
+  for (const row of parentRows) {
+    const entry = parentContent.get(row.groupId) ?? [];
+    entry.push({ locale: row.locale, fields: { name: row.name, description: row[purpose] } });
+    parentContent.set(row.groupId, entry);
+  }
   const rowsByArticle = new Map<
     string,
     {
@@ -64,6 +79,15 @@ async function articleTextDefaults<
     if (!article) throw new DomainError("NOT_FOUND", 404);
 
     const rows = rowsByArticle.get(id) ?? [];
+    const groupId = parentByArticle.get(id);
+    if (groupId) {
+      const group = parentContent.get(groupId) ?? [];
+      return {
+        articleName: resolveVariantContentName(rows, group, language,
+          { ...config, canonicalNameLanguage: article.canonicalNameLanguage }, article.name),
+        description: resolveVariantContentField(rows, group, "description", language, defaultLanguage).value ?? null,
+      };
+    }
     const name = resolveLocalizedName(
       rows,
       language,

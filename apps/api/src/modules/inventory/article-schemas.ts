@@ -3,6 +3,8 @@ import { mediaDocumentRole } from "./media-schemas.ts";
 import {
   articleContentEdits,
   articleContentRow,
+  articleVariantGroupContent,
+  variantContentRevision,
   categoryContentEdits,
   categoryContentRow,
   contentLanguageConfig,
@@ -219,6 +221,8 @@ export const createPositionInput = z.strictObject({ location: key });
 export const patchArticleInput = z
   .strictObject({
     version,
+    variantGroupVersion: version.optional(),
+    groupContentRevision: variantContentRevision.optional(),
     ...articleMakerInput,
     ...articleClassificationInput,
     attributes: articleAttributeChanges.optional(),
@@ -302,6 +306,7 @@ const identity = {
 export const articleDetail = z.strictObject({
   attributeQuality,
   content: z.array(articleContentRow),
+  variantGroupContent: articleVariantGroupContent.optional(),
   contentLanguages: contentLanguageConfig,
   master: articleMasterView,
   ...identity,

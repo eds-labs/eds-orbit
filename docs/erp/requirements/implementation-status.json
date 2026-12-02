@@ -2638,6 +2638,9 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-5c-variant-inheritance.md",
+        "apps/api/src/modules/inventory/variants.ts",
+        "apps/web/tests/inventory-variants.spec.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#mer-010",
         "docs/erp/requirements/ap01-5a-typed-item-attributes.md#next-implementation-slice",
         "AP01.5b database — packages/db/prisma/migrations/202612020006_inventory_variants/migration.sql (scoped variant group code, immutable ordered single-choice axes and scoped base unit)",
@@ -2655,9 +2658,10 @@
         "Gap or follow-up — Model grouping and axes before accepting or generating sellable children.",
         "Audit dependencies — MER-001, MER-011",
         "AP01.5a establishes stable definition and option IDs and an axis flag. Variant identity and combination relations remain AP01.5b.",
-        "AP01.5b — Inventory owns group codes, immutable typed axes, versioned group lifecycle, and a parent that is separate from article and stock position identity."
+        "AP01.5b — Inventory owns group codes, immutable typed axes, versioned group lifecycle, and a parent that is separate from article and stock position identity.",
+        "AP01.5c regression reviewed with live group resolution and the existing separate child identity, generation and media behavior."
       ],
-      "lastReviewedAt": "2026-12-02T15:45:58Z"
+      "lastReviewedAt": "2026-12-02T18:20:17Z"
     },
     {
       "requirementId": "MER-011",
@@ -2668,6 +2672,9 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-5c-variant-inheritance.md",
+        "apps/api/src/modules/inventory/variant-effective.ts",
+        "apps/api/tests/inventory-localized-content.integration.test.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#mer-011",
         "AP01.5b database — packages/db/prisma/migrations/202612020006_inventory_variants/migration.sql (scoped group-to-article membership and one immutable combination per child)",
         "AP01.5b backend — apps/api/src/modules/inventory/variants.ts and apps/api/src/modules/inventory/articles.ts (creates an ordinary article per child and reads its group association)",
@@ -2683,9 +2690,10 @@
         "Observed — There is no parent/child article FK. Same SKU does not merge old position-backed masters.",
         "Gap or follow-up — Add explicit scoped parent links with cycle/combination uniqueness and archival rules.",
         "Audit dependencies — ART-011, MER-010",
-        "AP01.5b — The parent group has an independent UUID and cannot be booked. Each child has its own existing InventoryArticle identity. Archiving the group preserves historic children. Legacy article and stock references are preserved."
+        "AP01.5b — The parent group has an independent UUID and cannot be booked. Each child has its own existing InventoryArticle identity. Archiving the group preserves historic children. Legacy article and stock references are preserved.",
+        "AP01.5c regression reviewed with live group resolution and the existing separate child identity, generation and media behavior."
       ],
-      "lastReviewedAt": "2026-12-02T15:45:58Z"
+      "lastReviewedAt": "2026-12-02T18:20:17Z"
     },
     {
       "requirementId": "MER-012",
@@ -2696,6 +2704,9 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-5c-variant-inheritance.md",
+        "apps/api/src/modules/inventory/variants.ts",
+        "apps/web/tests/inventory-variant-inheritance.spec.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#mer-012",
         "AP01.5b database — packages/db/prisma/migrations/202612020006_inventory_variants/migration.sql (unique group and ordered option tuple, database checks for scoped same-axis options)",
         "AP01.5b backend — apps/api/src/modules/inventory/variants.ts and apps/api/src/modules/inventory/variant-schemas.ts (bounded preview and transactional selected apply with version and identity checks)",
@@ -2711,9 +2722,10 @@
         "Observed — CreateArticle makes one flat master; no combination preview, deduplication or generator is registered.",
         "Gap or follow-up — Generate selected combinations idempotently after SKU and option rules are settled.",
         "Audit dependencies — MER-010, MER-011, MER-013",
-        "AP01.5b — An exact replay uses the same combination and SKU plus matching GTIN when it is supplied. Group archival prevents generation. The API exercises concurrent replay, duplicate combinations and all-or-nothing validation."
+        "AP01.5b — An exact replay uses the same combination and SKU plus matching GTIN when it is supplied. Group archival prevents generation. The API exercises concurrent replay, duplicate combinations and all-or-nothing validation.",
+        "AP01.5c regression reviewed with live group resolution and the existing separate child identity, generation and media behavior."
       ],
-      "lastReviewedAt": "2026-12-02T15:45:58Z"
+      "lastReviewedAt": "2026-12-02T18:20:17Z"
     },
     {
       "requirementId": "MER-013",
@@ -2724,6 +2736,9 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-5c-variant-inheritance.md",
+        "apps/api/src/modules/inventory/variants.ts",
+        "apps/web/tests/inventory-variants.spec.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#mer-013",
         "AP01.5b database — packages/db/prisma/migrations/202612020006_inventory_variants/migration.sql and packages/db/prisma/migrations/202612020001_inventory_identity_units/migration.sql (distinct child article identity and existing SKU and scanner-key guards)",
         "AP01.5b backend — apps/api/src/modules/inventory/variants.ts and apps/api/src/modules/inventory/articles.ts (ordinary article creation owns project-level SKU and optional GS1 GTIN validation)",
@@ -2739,9 +2754,10 @@
         "Observed — SKU and text EAN exist on each article with baseline identity tests, but no variant grouping or per-variant uniqueness validation.",
         "Gap or follow-up — Make child identity explicit and agree separate SKU/GTIN policy during legacy reconciliation.",
         "Audit dependencies — ART-001, ART-003, MER-011",
-        "AP01.5b — A generated child has its own SKU and optional validated GS1 GTIN. Project-wide SKU and scan-key collision checks follow AP01.1. Leading zeroes survive generation and readback. The wider grandfathered-identifier scope remains under ART-001 and ART-003."
+        "AP01.5b — A generated child has its own SKU and optional validated GS1 GTIN. Project-wide SKU and scan-key collision checks follow AP01.1. Leading zeroes survive generation and readback. The wider grandfathered-identifier scope remains under ART-001 and ART-003.",
+        "AP01.5c regression reviewed with live group resolution and the existing separate child identity, generation and media behavior."
       ],
-      "lastReviewedAt": "2026-12-02T15:45:58Z"
+      "lastReviewedAt": "2026-12-02T18:20:17Z"
     },
     {
       "requirementId": "MER-014",
@@ -2752,6 +2768,9 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-5c-variant-inheritance.md",
+        "apps/api/tests/sales-operations.integration.test.ts",
+        "apps/web/tests/inventory-variants.spec.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#mer-014",
         "AP01.5b database — packages/db/prisma/migrations/202612020006_inventory_variants/migration.sql and packages/db/prisma/schema.prisma (immutable link from the variant to its own InventoryArticle and ordinary FinanceStockItem positions)",
         "AP01.5b backend — apps/api/src/modules/inventory/variants.ts and apps/api/src/modules/inventory/service.ts (sellable child UUID uses ordinary article-scoped position and movement service)",
@@ -2767,9 +2786,10 @@
         "Observed — Article-scoped positions and ledgers work for independent articles. The variant dimension is unmodeled, and tests cover ordinary stock only.",
         "Gap or follow-up — Use the child UUID as the stockable identity, with no parent/child duplicate availability.",
         "Audit dependencies — MER-011, BST-001",
-        "AP01.5b — The API books 3 and 8 units to two children in one location. Chromium renders separate balances of 3 and 7 units on a second fixture. The groups have no stock position identity. Existing item references retain their own balances."
+        "AP01.5b — The API books 3 and 8 units to two children in one location. Chromium renders separate balances of 3 and 7 units on a second fixture. The groups have no stock position identity. Existing item references retain their own balances.",
+        "AP01.5c regression reviewed with live group resolution and the existing separate child identity, generation and media behavior."
       ],
-      "lastReviewedAt": "2026-12-02T15:45:58Z"
+      "lastReviewedAt": "2026-12-02T18:20:17Z"
     },
     {
       "requirementId": "MER-015",
@@ -2800,42 +2820,64 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-5c-variant-inheritance.md",
+        "packages/db/prisma/migrations/202612020012_inventory_variant_media/migration.sql",
+        "apps/api/src/modules/inventory/variant-media-selection.ts",
+        "apps/api/tests/inventory-media.integration.test.ts",
+        "apps/web/tests/inventory-variant-inheritance.spec.ts",
         "docs/erp/requirements/ap01-4d-media-documents.md",
         "packages/db/prisma/migrations/202612020010_inventory_media/migration.sql",
         "apps/api/src/modules/inventory/media.ts",
         "apps/web/src/modules/inventory/variant-workspace.tsx",
         "apps/web/src/modules/inventory/article-details.tsx",
         "apps/web/src/modules/inventory/media-panel.tsx",
-        "apps/api/tests/inventory-media.integration.test.ts",
         "apps/web/tests/inventory-media.spec.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#mer-016"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Each sellable child can maintain its own image set. Shared media belong to the separate group UUID. Option media, explicit exclusions and dynamic fallback remain AP01.5c dependencies."
+        "Each sellable child can maintain its own image set. Shared media belong to the separate group UUID. Option media, explicit exclusions and dynamic fallback remain AP01.5c dependencies.",
+        "AP01.5c regression reviewed with live group resolution and the existing separate child identity, generation and media behavior."
       ],
-      "lastReviewedAt": "2026-12-02T17:20:59Z"
+      "lastReviewedAt": "2026-12-02T18:20:17Z"
     },
     {
       "requirementId": "MER-017",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-5c-variant-inheritance.md",
+        "packages/db/prisma/migrations/202612020011_inventory_variant_attributes/migration.sql",
+        "packages/db/prisma/migrations/202612020012_inventory_variant_media/migration.sql",
+        "packages/db/prisma/migrations/202612020013_inventory_variant_content/migration.sql",
+        "packages/db/prisma/migrations/202612020014_inventory_variant_master/migration.sql",
+        "apps/api/src/modules/inventory/variant-effective.ts",
+        "apps/api/src/modules/inventory/variant-master.ts",
+        "apps/api/src/modules/inventory/variant-attributes.ts",
+        "apps/api/src/modules/inventory/variant-content.ts",
+        "apps/api/src/modules/inventory/variant-media-selection.ts",
+        "apps/api/src/modules/inventory/datasheet.ts",
+        "apps/api/tests/inventory-attributes.integration.test.ts",
+        "apps/api/tests/inventory-localized-content.integration.test.ts",
+        "apps/api/tests/inventory-datasheet.integration.test.ts",
+        "apps/api/tests/sales-operations.integration.test.ts",
+        "apps/api/tests/rls-matrix.integration.test.ts",
+        "apps/web/tests/inventory-variant-inheritance.spec.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#mer-017"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — No parent link, override markers or effective-value reads are present.",
-        "Gap or follow-up — Specify inherited, explicit-empty, overridden and frozen snapshot semantics per field.",
-        "Audit dependencies — MER-011, ART-032"
+        "Effective master, category, tag, typed attribute, language and media values are scoped and recomputed from saved group defaults and individual child settings.",
+        "Variants preserve individual identity, lifecycle, stock, operational eligibility and historical Sales and data-sheet snapshots. Explicit exclusions and empty values preserve ownership of all original references.",
+        "Variant pricing and accounting tax inheritance belong to AP03. Commerce mappings and public publication belong to AP06. Regulatory document checks remain AP01.7."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T18:20:17Z"
     },
     {
       "requirementId": "MER-018",

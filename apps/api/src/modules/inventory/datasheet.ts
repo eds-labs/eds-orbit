@@ -6,7 +6,10 @@ import {
   type AttributeValue,
   type AttributeTranslations,
 } from "../../../../../packages/module-contracts/src/item-attributes.ts";
-import { resolveLocalizedField } from "../../../../../packages/schemas/src/inventory-content.ts";
+import {
+  resolveLocalizedField,
+  resolveVariantContentField,
+} from "../../../../../packages/schemas/src/inventory-content.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { assertTechnicalPdfLanguage } from "../../platform/documents/technical-pdf.ts";
 import {
@@ -31,6 +34,11 @@ import {
 } from "./localized-content.ts";
 import { mediaImageRendition } from "./media-formats.ts";
 import {
+  articleEffectiveCategories,
+  effectiveVariantMaster,
+} from "./variant-effective.ts";
+import { resolveVariantMedia } from "./variant-media.ts";
+import {
   addStoredMediaVersion,
   attachStoredMedia,
   listMedia,
@@ -51,6 +59,7 @@ type Artifact = {
   snapshot: DatasheetSnapshot;
   imageFileId?: string;
   logoFileId?: string;
+  publicEligible: boolean;
 };
 const stale = () => new DomainError("DATASHEET_PREVIEW_STALE", 409);
 
@@ -132,6 +141,8 @@ function activeTechnicalFields(
     group,
     value,
     valueVersion,
+    origin,
+    sourceGroupVersion,
     conflict,
     issue,
   } of items) {
@@ -141,7 +152,8 @@ function activeTechnicalFields(
       conflict ||
       issue ||
       !value ||
-      !valueVersion
+      !valueVersion ||
+      !["fixed", "own", "group"].includes(origin)
     )
       continue;
     const rendered = attributeValue(value, definition, language, fallback);
@@ -153,6 +165,9 @@ function activeTechnicalFields(
       label: nameOf(definition, language, fallback),
       value: rendered,
       valueVersion,
+      definitionVersion: definition.version,
+      origin: origin as "fixed" | "own" | "group",
+      sourceGroupVersion: origin === "group" ? sourceGroupVersion : null,
     });
   }
   return fields;
@@ -204,22 +219,38 @@ async function documentNumber(
   return (numbers._max.number ?? 0) + 1;
 }
 
+type MediaForSheet = {
+  original: MediaAssignmentView;
+  source: "child" | "option" | "group";
+  ownerId: string;
+  main: boolean;
+  definitionId?: string | null;
+  optionId?: string | null;
+};
+
 async function approvedSources(
   tx: DbTx,
   scope: Scope,
-  items: MediaAssignmentView[],
+  items: MediaForSheet[],
   input: DatasheetInput,
   fallback: string,
 ) {
   const documents: DatasheetSnapshot["documents"] = [];
   const logos = [];
   let main;
-  for (const item of items) {
+  for (const {
+    original: item,
+    source,
+    ownerId,
+    main: effectiveMain,
+    definitionId,
+    optionId,
+  } of items) {
     if (
       !item.release ||
       item.visibility !== "external" ||
       (item.kind !== "document" &&
-        !(item.kind === "image" && (item.main || item.role === "logo")))
+        !(item.kind === "image" && (effectiveMain || item.role === "logo")))
     )
       continue;
     const version = await resolveReleasedMedia(
@@ -230,11 +261,16 @@ async function approvedSources(
       if (error instanceof DomainError && error.status === 404) return null;
       throw error;
     });
-    if (!version?.file) continue;
+    if (!version?.file || version.id !== item.release.versionId) continue;
     const reference = {
       assignmentId: item.id,
       versionId: version.id,
       sha256: version.file.sha256,
+      ownerId,
+      source,
+      releaseId: item.release.id,
+      ...(definitionId ? { definitionId } : {}),
+      ...(optionId ? { optionId } : {}),
     };
     if (item.kind === "image") {
       const candidate = {
@@ -244,7 +280,7 @@ async function approvedSources(
         },
         fileId: version.file.id,
       };
-      if (item.main) main = candidate;
+      if (effectiveMain) main = candidate;
       if (item.role === "logo")
         logos.push({
           ...candidate,
@@ -274,7 +310,11 @@ async function approvedSources(
   const logo = logos.find(({ id }) => id === input.companyLogoAssignmentId);
   if (input.companyLogoAssignmentId && !logo)
     throw new DomainError("DATASHEET_LOGO_UNAVAILABLE", 404);
-  return { documents, logos, main, logo };
+  const publicEligible =
+    (!main || main.display.source === "child") &&
+    (!logo || logo.display.source === "child") &&
+    documents.every(({ source }) => source === "child");
+  return { documents, logos, main, logo, publicEligible };
 }
 
 async function collect(
@@ -308,10 +348,11 @@ async function collect(
   requireContentLanguage(config, language);
   assertTechnicalPdfLanguage(language);
   const fallback = config.defaultLanguage;
-  const [values, categories, links, gtin, project, companyName, media] =
+  const locales = [...new Set([language, fallback])];
+  const [values, categories, master, gtin, project, companyName, media] =
     await Promise.all([
       tx.inventoryArticleContent.findMany({
-        where: { ...where, locale: { in: [language, fallback] } },
+        where: { ...where, locale: { in: locales } },
         select: {
           locale: true,
           name: true,
@@ -319,11 +360,8 @@ async function collect(
           technicalDescription: true,
         },
       }),
-      tx.inventoryArticleCategory.findMany({
-        where,
-        select: { categoryId: true, isPrimary: true },
-      }),
-      readArticleMakerLinks(tx, scope, article),
+      articleEffectiveCategories(tx, scope, articleId),
+      effectiveVariantMaster(tx, scope, article),
       tx.inventoryArticleIdentifier.findFirst({
         where: {
           ...where,
@@ -340,6 +378,65 @@ async function collect(
       readCompanyDisplayName(tx, scope),
       listMedia(tx, scope, ownerFor(articleId)),
     ]);
+  const groupId = master.groupId;
+  const variant = groupId
+    ? {
+        groupId,
+        ...(await (async () => {
+          const [texts, effectiveMedia, originals] = await Promise.all([
+            tx.inventoryVariantGroupContent.findMany({
+              where: { ...base, groupId, locale: { in: locales } },
+              select: {
+                locale: true,
+                version: true,
+                name: true,
+                shortDescription: true,
+                technicalDescription: true,
+              },
+              orderBy: { locale: "asc" },
+            }),
+            resolveVariantMedia(tx, scope, articleId),
+            listMedia(tx, scope, { kind: "variant-groups", id: groupId }),
+          ]);
+          const originalsById = new Map(
+            [...media, ...originals].map((item) => [item.id, item]),
+          );
+          const effective: MediaForSheet[] = effectiveMedia.items.flatMap(
+            (resolved) => {
+              const original = originalsById.get(resolved.media.id);
+              if (
+                resolved.source !== "child" &&
+                original?.release?.versionId !==
+                  resolved.media.currentVersion.id
+              )
+                return [];
+              return original
+                ? [
+                    {
+                      original,
+                      source: resolved.source,
+                      main: resolved.effectiveMain,
+                      ownerId:
+                        resolved.source === "child" ? articleId : groupId,
+                      definitionId: resolved.definitionId,
+                      optionId: resolved.optionId,
+                    },
+                  ]
+                : [];
+            },
+          );
+          return { texts, effective, mediaRevision: effectiveMedia.version };
+        })()),
+      }
+    : null;
+  const eligible =
+    variant?.effective ??
+    media.map((item): MediaForSheet => ({
+      original: item,
+      source: "child",
+      main: item.main,
+      ownerId: articleId,
+    }));
   const rows = values.map(({ locale, ...fields }) => ({ locale, fields }));
   if (article.canonicalNameLanguage) {
     const canonical = rows.find(
@@ -356,16 +453,43 @@ async function collect(
         },
       });
   }
-  const [attributes, approved, documentVersion] = await Promise.all([
+  const groupText =
+    variant?.texts.map(({ locale, version: _version, ...fields }) => ({
+      locale,
+      fields,
+    })) ?? [];
+  const name = resolveVariantContentField(
+    rows,
+    groupText,
+    "name",
+    language,
+    fallback,
+  );
+  const short = resolveVariantContentField(
+    rows,
+    groupText,
+    "shortDescription",
+    language,
+    fallback,
+  );
+  const technical = resolveVariantContentField(
+    rows,
+    groupText,
+    "technicalDescription",
+    language,
+    fallback,
+  );
+  const [attributes, approved, documentVersion, links] = await Promise.all([
     effectiveArticleAttributes(
       tx,
       scope,
       articleId,
-      categories.map(({ categoryId }) => categoryId),
-      categories.find(({ isPrimary }) => isPrimary)?.categoryId ?? null,
+      categories.categoryIds,
+      categories.primaryCategoryId,
     ),
-    approvedSources(tx, scope, media, input, fallback),
+    approvedSources(tx, scope, eligible, input, fallback),
     documentNumber(tx, scope, articleId, media, input),
+    readArticleMakerLinks(tx, scope, master),
   ]);
   const options = activeTechnicalFields(attributes.items, language, fallback);
   const selectedIds = new Set(input.attributeIds);
@@ -381,6 +505,24 @@ async function collect(
   const snapshot: DatasheetSnapshot = {
     articleId,
     articleVersion: article.version,
+    ...(variant
+      ? {
+          variant: {
+            groupId: variant.groupId,
+            groupVersion: attributes.variantGroupVersion!,
+            mediaRevision: variant.mediaRevision,
+            groupContentRevisions: variant.texts.map(({ locale, version }) => ({
+              locale,
+              version,
+            })),
+            textSources: {
+              name: name.source === "missing" ? "canonical" : name.source,
+              shortDescription: short.source,
+              technicalDescription: technical.source,
+            },
+          },
+        }
+      : {}),
     language,
     template: input.template,
     templateLanguage: templateLanguage(language),
@@ -391,21 +533,15 @@ async function collect(
     mainImage: approved.main?.display ?? null,
     companyLogo: approved.logo?.display ?? null,
     product: {
-      name:
-        resolveLocalizedField(rows, "name", language, fallback, article.name)
-          .value ?? article.name,
+      name: name.value ?? article.name,
       sku: article.sku,
       unit: article.unit,
       manufacturer: links.manufacturer?.name ?? null,
       brand: links.brand?.name ?? null,
       manufacturerPartNumber: article.manufacturerPartNumber,
       gtin: gtin?.value ?? article.ean,
-      shortDescription:
-        resolveLocalizedField(rows, "shortDescription", language, fallback)
-          .value ?? null,
-      technicalDescription:
-        resolveLocalizedField(rows, "technicalDescription", language, fallback)
-          .value ?? null,
+      shortDescription: short.value ?? null,
+      technicalDescription: technical.value ?? null,
     },
     groups: [...groups.values()],
     documents: approved.documents,
@@ -414,6 +550,7 @@ async function collect(
     snapshot,
     imageFileId: approved.main?.fileId,
     logoFileId: approved.logo?.fileId,
+    publicEligible: approved.publicEligible,
     attributeOptions: options.map(({ groupId: _groupId, ...option }) => option),
     logoOptions: approved.logos.map(({ id, label }) => ({ id, label })),
   };
@@ -588,7 +725,7 @@ export async function saveDatasheet(
           language: snapshot.language,
           issuedOn: generatedAt.slice(0, 10),
           issuer: snapshot.companyName,
-          distributionSafe: true,
+          distributionSafe: artifact.publicEligible,
           snapshot: {
             ...snapshot,
             previewHash,

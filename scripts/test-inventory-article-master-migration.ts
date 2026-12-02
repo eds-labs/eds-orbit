@@ -574,6 +574,22 @@ try {
     ],
   );
 
+  const beforeVariantInheritance = await snapshot("localized-content");
+  for (const variantMigration of [
+    "202612020011_inventory_variant_attributes",
+    "202612020012_inventory_variant_media",
+    "202612020013_inventory_variant_content",
+    "202612020014_inventory_variant_master",
+  ])
+    await migrator.query(migrationSql(variantMigration));
+
+  assert.deepEqual(
+    await snapshot("localized-content"),
+    beforeVariantInheritance,
+    "The four AP01.5c migrations preserve existing article, variant, stock and document history",
+  );
+  assert.deepEqual(await captureLegacyMedia(), originals);
+
   const grants = spawnSync(
     process.execPath,
     ["--import", "tsx", "scripts/db-deploy.ts", "--grants-only"],
@@ -605,6 +621,72 @@ try {
       [legacyFile],
     ),
     { code: "42501" },
+  );
+  const groupImageAsset = uuid(94);
+  const groupImageVersion = uuid(95);
+  const groupImageAssignment = uuid(96);
+  await insert(app, "InventoryMediaAsset", {
+    ...own,
+    id: groupImageAsset,
+    kind: "image",
+  });
+  await insert(app, "InventoryMediaVersion", {
+    ...own,
+    id: groupImageVersion,
+    fileId: legacyFile,
+    assetId: groupImageAsset,
+    number: 1,
+    label: "Initial",
+    createdBy: "past-user",
+  });
+  await app.query(
+    'UPDATE "InventoryMediaAsset" SET "currentVersionId"=$1 WHERE id=$2',
+    [groupImageVersion, groupImageAsset],
+  );
+  await insert(app, "InventoryMediaAssignment", {
+    ...own,
+    id: groupImageAssignment,
+    assetId: groupImageAsset,
+    kind: "image",
+    role: "product",
+    variantGroupId: variantGroup,
+    ownerKind: "variant-groups",
+  });
+  await insert(app, "InventoryVariantOptionImage", {
+    ...own,
+    groupId: variantGroup,
+    assignmentId: groupImageAssignment,
+    definitionId: axis,
+    optionId: option,
+    preferredMain: true,
+  });
+  await insert(app, "InventoryVariantMediaExclusion", {
+    ...own,
+    groupId: variantGroup,
+    articleId: childArticle,
+    assignmentId: groupImageAssignment,
+    sourceKind: "image",
+  });
+  await insert(app, "InventoryVariantMediaPreference", {
+    ...own,
+    groupId: variantGroup,
+    articleId: childArticle,
+    replaceGallery: true,
+  });
+  await insert(app, "InventoryVariantMediaGroupPreference", {
+    ...own,
+    groupId: variantGroup,
+    axisPriority: [axis],
+  });
+  await assert.rejects(
+    insert(app, "InventoryVariantMediaExclusion", {
+      ...own,
+      groupId: variantGroup,
+      articleId: stockArticle,
+      assignmentId: groupImageAssignment,
+      sourceKind: "image",
+    }),
+    { code: "23503", constraint: "inv_variant_media_exclusion_article_fkey" },
   );
   await scope(app, neighbor);
   assert.equal(
@@ -940,9 +1022,31 @@ try {
   assert.equal((await app.query('SELECT id FROM "ErpTaxClass"')).rowCount, 0);
   await scope(migrator);
   await migrator.query('DELETE FROM "Project" WHERE id=$1', [own.projectId]);
+  assert.equal(
+    (
+      await migrator.query(
+        'SELECT * FROM "InventoryVariantOptionImage" WHERE "projectId"=$1',
+        [own.projectId],
+      )
+    ).rowCount,
+    0,
+  );
+  assert.equal(
+    (
+      await migrator.query(
+        'SELECT * FROM "InventoryVariantMediaExclusion" WHERE "projectId"=$1',
+        [own.projectId],
+      )
+    ).rowCount,
+    0,
+  );
+
   assert.deepEqual(
     (await migrator.query('SELECT id FROM "ErpTaxClass"')).rows,
     [{ id: neighborTax }],
+  );
+  console.log(
+    "AP01.5c preserved previous records and stabilized option image links, exclusions and whole-project cleanup.",
   );
   console.log(
     "AP01.4d preserved manufacturer documents and logos; initial versions, scoped access, append-only grants and file retention passed.",
