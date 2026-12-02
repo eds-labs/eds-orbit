@@ -8,6 +8,7 @@ import {
 } from "../crm/contract.ts";
 import { audit, DomainError } from "../../shared.ts";
 import { moduleMembers } from "../../platform/tenancy/module-members.ts";
+import { listDirectoryPage } from "./directory.ts";
 import type {
   AddressInput,
   BrandCreate,
@@ -159,39 +160,19 @@ function brandRows(
   `;
 }
 
-async function directoryPage<Row>(
-  tx: DbTx,
-  rows: Prisma.Sql,
-  sort: Prisma.Sql,
-  {
-    page,
-    pageSize,
-    direction,
-  }: { page: number; pageSize: number; direction: "asc" | "desc" },
-) {
-  const order = Prisma.sql`${sort} ${direction === "desc" ? Prisma.sql`DESC` : Prisma.sql`ASC`} NULLS LAST, id ASC`;
-  const [result] = await tx.$queryRaw<{ items: Row[]; total: number }[]>`
-    WITH matching AS (${rows}),
-      paged AS (SELECT * FROM matching ORDER BY ${order} LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize})
-    SELECT coalesce((SELECT jsonb_agg(to_jsonb(paged) ORDER BY ${order}) FROM paged), '[]'::jsonb) AS items,
-      (SELECT count(*)::int FROM matching) AS total
-  `;
-  return { ...result!, page, pageSize };
-}
-
 export const listManufacturers = (
   tx: DbTx,
   s: Scope,
   query: ManufacturerQuery,
 ) =>
-  directoryPage<ManufacturerRow>(
+  listDirectoryPage<ManufacturerRow>(
     tx,
     manufacturerRows(s, query),
     manufacturerSorts[query.sort],
     query,
   );
 export const listBrands = (tx: DbTx, s: Scope, query: BrandQuery) =>
-  directoryPage<BrandRow>(
+  listDirectoryPage<BrandRow>(
     tx,
     brandRows(s, query),
     brandSorts[query.sort],

@@ -14,6 +14,7 @@ import {
   type DirectoryPage,
 } from "./manufacturer-api";
 import { TextField } from "./manufacturer-fields";
+import type { ClassificationKind } from "./classification-api";
 import { InventoryRequestError } from "./inventory-request-error";
 import { useInventoryQuery } from "./use-inventory-query";
 import styles from "./manufacturer-workspace.module.css";
@@ -289,16 +290,22 @@ export function LinkedArticles({
 }: {
   base: string;
   projectId: string;
-  kind: DirectoryKind;
+  kind: DirectoryKind | ClassificationKind;
   id: string;
   locale: Locale;
 }) {
   const de = locale === "de";
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  const filterName = kind === "manufacturers" ? "manufacturerId" : "brandId";
+  const filterName = {
+    manufacturers: "manufacturerId",
+    brands: "brandId",
+    "item-groups": "itemGroupId",
+    "article-tags": "tagIds",
+  } as const;
+  const filter = filterName[kind];
   const path = articleListPath(base, {
-    [filterName]: id,
+    ...(filter === "tagIds" ? { tagIds: [id] } : { [filter]: id }),
     q: search.trim(),
     category: "all",
     descendants: true,
@@ -325,7 +332,7 @@ export function LinkedArticles({
         />
         <Button asChild size="sm" variant="outline">
           <Link
-            href={`${inventoryHref(projectId)}?${new URLSearchParams([[filterName, id]])}`}
+            href={`${inventoryHref(projectId)}?${new URLSearchParams([[filter, id]])}`}
           >
             {de
               ? "Gefilterte Artikelübersicht öffnen"

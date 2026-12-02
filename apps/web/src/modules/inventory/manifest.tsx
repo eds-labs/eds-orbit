@@ -1,7 +1,11 @@
-import { Factory, Package, Tags } from "lucide-react";
+import { Factory, Layers3, Package, Tag, Tags } from "lucide-react";
 import type { WebModule } from "@/platform/shell/types";
 import { InventoryView } from "./inventory";
 import { InventoryArticleView } from "./article-view";
+import {
+  ArticleTagWorkspace,
+  ItemGroupWorkspace,
+} from "./classification-workspace";
 import {
   BrandWorkspace,
   ManufacturerWorkspace,
@@ -45,6 +49,26 @@ export const inventoryWeb: WebModule = {
         label: { en: "Brands", de: "Marken" },
         icon: Tags,
         order: 2,
+      },
+    },
+    {
+      key: "inventory-item-groups",
+      path: "item-groups",
+      component: ItemGroupWorkspace,
+      nav: {
+        label: { en: "Item groups", de: "Warengruppen" },
+        icon: Layers3,
+        order: 3,
+      },
+    },
+    {
+      key: "inventory-article-tags",
+      path: "article-tags",
+      component: ArticleTagWorkspace,
+      nav: {
+        label: { en: "Article tags", de: "Artikel-Tags" },
+        icon: Tag,
+        order: 4,
       },
     },
     {

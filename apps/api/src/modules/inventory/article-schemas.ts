@@ -15,6 +15,11 @@ import {
   isInventoryManufacturerPartNumber,
   trimInventoryCode,
 } from "../../../../../packages/module-contracts/src/inventory-identities.ts";
+import {
+  articleClassificationInput,
+  articleClassificationQuery,
+  articleClassificationView,
+} from "./classification-schemas.ts";
 
 const hasNoNul = (value: string) => !value.includes("\0");
 const key = domainKey.refine(hasNoNul);
@@ -65,6 +70,9 @@ export const articleSort = z.enum([
   "manufacturerName",
   "brandName",
   "manufacturerPartNumber",
+  "itemGroupNumber",
+  "itemGroupName",
+  "tags",
 ]);
 const direction = z.enum(["asc", "desc"]);
 const positiveQueryInt = (max: number, fallback: number) =>
@@ -74,30 +82,41 @@ const positiveQueryInt = (max: number, fallback: number) =>
     .transform(Number)
     .pipe(z.int().max(max))
     .default(fallback);
-export const articleQuery = z.strictObject({
-  q: z
-    .string()
-    .max(500)
-    .transform(trimInventoryCode)
-    .refine(hasNoNul)
-    .default(""),
-  location: key.optional(),
-  manufacturerId: inputUuid.optional(),
-  brandId: inputUuid.optional(),
-  mpn: manufacturerPartNumber.optional(),
-  category: z
-    .union([z.enum(["all", "uncategorized"]), inputUuid])
-    .default("all"),
-  descendants: z.enum(["true", "false"]).default("true"),
-  sort: articleSort.default("sku"),
-  direction: direction.default("asc"),
-  page: positiveQueryInt(1_000_000, 1),
-  pageSize: positiveQueryInt(100, 25),
-});
+export const articleQuery = z
+  .strictObject({
+    q: z
+      .string()
+      .max(500)
+      .transform(trimInventoryCode)
+      .refine(hasNoNul)
+      .default(""),
+    location: key.optional(),
+    manufacturerId: inputUuid.optional(),
+    brandId: inputUuid.optional(),
+    mpn: manufacturerPartNumber.optional(),
+    ...articleClassificationQuery,
+    category: z
+      .union([z.enum(["all", "uncategorized"]), inputUuid])
+      .default("all"),
+    descendants: z.enum(["true", "false"]).default("true"),
+    sort: articleSort.default("sku"),
+    direction: direction.default("asc"),
+    page: positiveQueryInt(1_000_000, 1),
+    pageSize: positiveQueryInt(100, 25),
+  })
+  .refine(
+    (input) => !(input.withoutItemGroup === "true" && input.itemGroupId),
+    "Without item group cannot be combined with a selected item group",
+  )
+  .refine(
+    (input) => !(input.withoutTags === "true" && input.tagIds),
+    "Without tags cannot be combined with selected tags",
+  );
 
 export const createArticleInput = z
   .strictObject({
     ...articleMakerInput,
+    ...articleClassificationInput,
     sku: inventoryCode,
     name: text,
     unit: key.optional(),
@@ -114,6 +133,7 @@ export const patchArticleInput = z
   .strictObject({
     version,
     ...articleMakerInput,
+    ...articleClassificationInput,
     name: text.optional(),
     ean: eanInput.optional(),
     categoryIds: categoryIds.optional(),
@@ -126,6 +146,8 @@ export const patchArticleInput = z
       input.manufacturerId !== undefined ||
       input.brandId !== undefined ||
       input.manufacturerPartNumber !== undefined ||
+      input.itemGroupId !== undefined ||
+      input.tagIds !== undefined ||
       input.name !== undefined ||
       input.ean !== undefined ||
       input.categoryIds !== undefined ||
@@ -179,6 +201,7 @@ const identity = {
 };
 export const articleDetail = z.strictObject({
   ...identity,
+  ...articleClassificationView,
   manufacturerId: uuid.nullable(),
   brandId: uuid.nullable(),
   manufacturerPartNumber: z.string().nullable(),
@@ -215,6 +238,7 @@ export const categoryImpactView = z.strictObject({
 });
 const listRow = z.strictObject({
   ...identity,
+  ...articleClassificationView,
   ...quantities,
   primaryCategoryName: z.string().nullable(),
   manufacturerName: z.string().nullable(),

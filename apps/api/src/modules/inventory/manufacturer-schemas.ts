@@ -1,14 +1,12 @@
 import { z } from "zod";
+import {
+  directoryPageSchema,
+  directoryPreferenceSchema,
+  directoryText,
+} from "./directory.ts";
 
 const uuid = z.uuid();
 const inputUuid = uuid.transform((value) => value.toLowerCase());
-export const directoryText = (limit: number) =>
-  z
-    .string()
-    .trim()
-    .min(1)
-    .max(limit)
-    .refine((value) => !value.includes("\0"));
 const optionalText = (limit: number) => directoryText(limit).nullable();
 const website = directoryText(500)
   .refine((value) => {
@@ -235,16 +233,8 @@ export const brandRow = z.strictObject({
   manufacturerCount: z.int().nonnegative(),
 });
 export const brandView = brandRow.extend({ manufacturerIds: z.array(uuid) });
-function page<Row extends z.ZodType>(row: Row) {
-  return z.strictObject({
-    items: z.array(row),
-    total: z.int().nonnegative(),
-    page: z.int().positive(),
-    pageSize: z.int().positive(),
-  });
-}
-export const manufacturerPage = page(manufacturerRow);
-export const brandPage = page(brandRow);
+export const manufacturerPage = directoryPageSchema(manufacturerRow);
+export const brandPage = directoryPageSchema(brandRow);
 export const manufacturerPartnerView = z.strictObject({
   items: z.array(z.strictObject({ id: uuid, name: z.string() })),
 });
@@ -263,25 +253,5 @@ export type BrandRow = z.infer<typeof brandRow>;
 export type AddressInput = z.infer<typeof addressInput>;
 export type ContactInput = z.infer<typeof contactInput>;
 
-function directoryPreference(sort: typeof manufacturerSort | typeof brandSort) {
-  const shape = z.strictObject({
-    columns: z
-      .array(
-        z.strictObject({
-          id: sort,
-          visible: z.boolean(),
-          width: z.int().min(80).max(600),
-        }),
-      )
-      .max(sort.options.length)
-      .refine(
-        (columns) =>
-          columns.some((column) => column.visible) &&
-          new Set(columns.map((column) => column.id)).size === columns.length,
-      ),
-    sort: z.strictObject({ id: sort, direction }),
-  });
-  return z.strictObject({ preference: shape.nullable() });
-}
-export const manufacturerPreference = directoryPreference(manufacturerSort);
-export const brandPreference = directoryPreference(brandSort);
+export const manufacturerPreference = directoryPreferenceSchema(manufacturerSort);
+export const brandPreference = directoryPreferenceSchema(brandSort);

@@ -45,10 +45,13 @@ const PROJECT_TABLES = [
   "BusinessPartnerContact",
   "InventoryArticle",
   "InventoryArticleCategory",
+  "InventoryArticleTag",
   "InventoryArticleIdentifier",
   "InventoryArticleUnit",
   "InventoryBrand",
   "InventoryCategory",
+  "InventoryItemGroup",
+  "ErpTag",
   "InventoryManufacturer",
   "InventoryManufacturerBrand",
   "InventoryManufacturerDocument",
@@ -261,6 +264,9 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     BusinessPartnerContact: [true, true, false, true],
     InventoryArticle: [true, true, true, false],
     InventoryArticleCategory: [true, true, false, true],
+    InventoryArticleTag: [true, true, false, true],
+    InventoryItemGroup: [true, true, false, false],
+    ErpTag: [true, true, false, false],
     InventoryBrand: [true, true, false, false],
     InventoryCategory: [true, true, true, false],
     InventoryManufacturer: [true, true, false, false],
@@ -818,6 +824,18 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         workspaceId: s.workspaceId,
         projectId: s.projectId,
       };
+      const itemGroup = await tx.inventoryItemGroup.create({
+        data: { ...projectScope, id: randomUUID(), name: "Synthetic group" },
+      });
+      const articleTag = await tx.erpTag.create({
+        data: {
+          ...projectScope,
+          id: randomUUID(),
+          domain: "inventory.article",
+          name: "Synthetic tag",
+          color: "blue",
+        },
+      });
       const article = await tx.inventoryArticle.create({
         data: {
           ...projectScope,
@@ -825,7 +843,11 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
           sku: "RLS",
           name: "Synthetic valve",
           unit: "piece",
+          itemGroupId: itemGroup.id,
         },
+      });
+      await tx.inventoryArticleTag.create({
+        data: { ...projectScope, articleId: article.id, tagId: articleTag.id },
       });
       const inventoryCategory = await tx.inventoryCategory.create({
         data: { ...projectScope, id: randomUUID(), name: "Synthetic parts" },
@@ -2000,6 +2022,15 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
 
   it("limits Inventory directory updates to editable columns and keeps auth outside business records", async () => {
     const expected = {
+      ErpTag: ["active", "color", "description", "name"],
+      InventoryArticleTag: [],
+      InventoryItemGroup: [
+        "active",
+        "description",
+        "groupNumber",
+        "name",
+        "sortOrder",
+      ],
       BusinessPartnerAddress: [
         "city",
         "countryCode",
@@ -2409,6 +2440,65 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       );
       expect(attached.error ?? "inserted").toMatch(/foreign key/);
     }
+  });
+
+  it("keeps merchandise groups and article tags inside their project and domain", async () => {
+    const localArticle = await asScope(a, (tx) =>
+      tx.inventoryArticle.findFirstOrThrow({ where: { sku: "RLS" } }),
+    );
+    for (const otherScope of [b, c]) {
+      const [foreignArticle, foreignTag] = await asScope(
+        otherScope,
+        async (tx) => [
+          await tx.inventoryArticle.findFirstOrThrow({ where: { sku: "RLS" } }),
+          await tx.erpTag.findFirstOrThrow({
+            where: { domain: "inventory.article" },
+          }),
+        ],
+      );
+      const group = await attempt(
+        a,
+        `UPDATE "InventoryArticle" SET "itemGroupId" = $1::uuid WHERE id = $2::uuid`,
+        foreignArticle.itemGroupId,
+        localArticle.id,
+      );
+      expect(group.error ?? "updated").toMatch(/foreign key/);
+      const tag = await attempt(
+        a,
+        `INSERT INTO "InventoryArticleTag" ("workspaceId","projectId","articleId","tagId")
+         VALUES ($1::uuid,$2::uuid,$3::uuid,$4::uuid)`,
+        a.workspaceId,
+        a.projectId,
+        localArticle.id,
+        foreignTag.id,
+      );
+      expect(tag.error ?? "inserted").toMatch(/foreign key/);
+    }
+
+    const outsideDomain = await attempt(
+      a,
+      `INSERT INTO "ErpTag" (id,"workspaceId","projectId","domain","name","color")
+       VALUES ($1::uuid,$2::uuid,$3::uuid,'crm.customer','Other domain','blue')`,
+      randomUUID(),
+      a.workspaceId,
+      a.projectId,
+    );
+    expect(outsideDomain.error ?? "inserted").toMatch(
+      /row-level security policy/,
+    );
+
+    const otherDomainAssignment = await attempt(
+      a,
+      `INSERT INTO "InventoryArticleTag" ("workspaceId","projectId","articleId","tagId","domain")
+       VALUES ($1::uuid,$2::uuid,$3::uuid,$4::uuid,'crm.customer')`,
+      a.workspaceId,
+      a.projectId,
+      localArticle.id,
+      randomUUID(),
+    );
+    expect(otherDomainAssignment.error ?? "inserted").toMatch(
+      /check constraint/,
+    );
   });
 
   it("keeps finance references inside one project, even past RLS", async () => {

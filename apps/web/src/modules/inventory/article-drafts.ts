@@ -25,6 +25,8 @@ import {
   type ArticleDetail,
   type ArticlePatch,
   type ArticleMakerReference,
+  type ArticleItemGroup,
+  type ArticleTag,
 } from "./api";
 
 export function isArticleEan(value: string) {
@@ -38,6 +40,8 @@ type Changes = Partial<{
   manufacturer: ArticleMakerReference | null;
   brand: ArticleMakerReference | null;
   manufacturerPartNumber: string;
+  itemGroup: ArticleItemGroup | null;
+  tags: ArticleTag[];
   categoryIds: string[];
   primaryCategoryId: string | null;
   identifiers: IdentifierDraft[];
@@ -49,6 +53,8 @@ export type ArticleDraftIssue =
   | { kind: "invalid-maker"; field: "manufacturer" | "brand" }
   | { kind: "inactive-maker"; field: "manufacturer" | "brand" }
   | { kind: "invalid-mpn"; field: "manufacturerPartNumber" }
+  | { kind: "invalid-classification"; field: "itemGroup" | "tags" }
+  | { kind: "inactive-classification"; field: "itemGroup" | "tags" }
   | { kind: "invalid-ean"; field: "ean" }
   | { kind: "invalid-categories"; field: "categoryIds" }
   | { kind: "inactive-category"; field: "categoryIds" | "primaryCategoryId" }
@@ -123,6 +129,19 @@ function minimize(
       : intended.manufacturerPartNumber) === (base.manufacturerPartNumber ?? "")
   )
     delete intended.manufacturerPartNumber;
+  if (
+    intended.itemGroup !== undefined &&
+    (intended.itemGroup?.id ?? null) === (base.itemGroupId ?? null)
+  )
+    delete intended.itemGroup;
+  if (
+    intended.tags &&
+    sameKeys(
+      intended.tags.map(({ id }) => id),
+      (base.tags ?? []).map(({ id }) => id),
+    )
+  )
+    delete intended.tags;
   if (intended.categoryIds && sameKeys(intended.categoryIds, base.categoryIds))
     delete intended.categoryIds;
   if (intended.primaryCategoryId === (base.primaryCategoryId ?? null))
@@ -158,6 +177,20 @@ function rebaseChanges(
     const added = changes.categoryIds.filter((id) => !initial.has(id));
     rebased.categoryIds = [...new Set([...retained, ...added])];
   }
+  if (changes.tags !== undefined) {
+    const initial = new Set((base.tags ?? []).map(({ id }) => id));
+    const intended = new Set(changes.tags.map(({ id }) => id));
+    const retained = (latest.tags ?? []).filter(
+      ({ id }) => !initial.has(id) || intended.has(id),
+    );
+    const retainedIds = new Set(retained.map(({ id }) => id));
+    rebased.tags = [
+      ...retained,
+      ...changes.tags.filter(
+        ({ id }) => !initial.has(id) && !retainedIds.has(id),
+      ),
+    ];
+  }
   if (changes.identifiers)
     rebased.identifiers = rebaseIdentifiers(changes.identifiers, base, latest);
   if (changes.units) rebased.units = rebaseUnits(changes.units, base, latest);
@@ -179,6 +212,12 @@ function asPatch(changes: Changes, version: number): ArticlePatch {
       ? {
           manufacturerPartNumber: changes.manufacturerPartNumber.trim() || null,
         }
+      : {}),
+    ...(changes.itemGroup !== undefined
+      ? { itemGroupId: changes.itemGroup?.id ?? null }
+      : {}),
+    ...(changes.tags !== undefined
+      ? { tagIds: changes.tags.map(({ id }) => id) }
       : {}),
     ...(changes.categoryIds !== undefined
       ? { categoryIds: changes.categoryIds }
@@ -328,6 +367,8 @@ export function useArticleDraft(
       return fail({ kind: "invalid-mpn", field: "manufacturerPartNumber" });
     if (patch.ean && !isArticleEan(patch.ean))
       return fail({ kind: "invalid-ean", field: "ean" });
+    if (patch.tagIds && patch.tagIds.length > 100)
+      return fail({ kind: "invalid-classification", field: "tags" });
     if (patch.categoryIds && patch.categoryIds.length > 500)
       return fail({ kind: "invalid-categories", field: "categoryIds" });
     if (
@@ -419,6 +460,15 @@ export function useArticleDraft(
                 ? "manufacturer"
                 : "brand",
           });
+        if (error.code === "INVENTORY_ITEM_GROUP_INACTIVE")
+          return fail({ kind: "inactive-classification", field: "itemGroup" });
+        if (error.code === "INVENTORY_ARTICLE_TAG_INACTIVE")
+          return fail({ kind: "inactive-classification", field: "tags" });
+        if (error.code === "NOT_FOUND" && (patch.itemGroupId || patch.tagIds))
+          return fail({
+            kind: "invalid-classification",
+            field: patch.itemGroupId ? "itemGroup" : "tags",
+          });
         if (error.code === "ARTICLE_PRIMARY_CATEGORY_INVALID")
           return fail({
             kind: "invalid-primary-category",
@@ -466,6 +516,11 @@ export function useArticleDraft(
       draft?.changes.manufacturerPartNumber ??
       current?.manufacturerPartNumber ??
       "",
+    itemGroup:
+      draft?.changes.itemGroup === undefined
+        ? (current?.itemGroup ?? null)
+        : draft.changes.itemGroup,
+    tags: draft?.changes.tags ?? current?.tags ?? [],
     categoryIds,
     primaryCategoryId,
     identifiers: draft?.changes.identifiers ?? identifierDrafts(current),
@@ -481,6 +536,8 @@ export function useArticleDraft(
     setBrand: (brand: ArticleMakerReference | null) => update({ brand }),
     setManufacturerPartNumber: (manufacturerPartNumber: string) =>
       update({ manufacturerPartNumber }),
+    setItemGroup: (itemGroup: ArticleItemGroup | null) => update({ itemGroup }),
+    setTags: (tags: ArticleTag[]) => update({ tags }),
     setCategories: (categoryIds: string[]) =>
       update({
         categoryIds,

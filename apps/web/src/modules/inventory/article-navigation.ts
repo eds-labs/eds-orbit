@@ -21,6 +21,10 @@ export type ListContext = {
   manufacturerId?: string;
   brandId?: string;
   mpn?: string;
+  itemGroupId?: string;
+  tagIds?: string[];
+  withoutItemGroup?: boolean;
+  withoutTags?: boolean;
   page: number;
   selectedId: string | null;
 };

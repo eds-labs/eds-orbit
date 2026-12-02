@@ -1,8 +1,8 @@
 import { z } from "zod";
-import type { RouteShorthandOptions } from "fastify";
 import type { RouteContext } from "../../platform/http/routes.ts";
 import { searchPartnerIdentities } from "../crm/contract.ts";
 import { inModule } from "./http.ts";
+import { registerDirectoryPreference, type InventoryRouteContract } from "./directory.ts";
 import { READ, WRITE } from "./permissions.ts";
 import { requireInventoryAccess } from "./service.ts";
 import {
@@ -24,15 +24,10 @@ import {
 } from "./manufacturer-schemas.ts";
 import * as manufacturers from "./manufacturers.ts";
 
-type RouteContract = (
-  response: z.ZodType,
-  input?: { body: z.ZodType } | { querystring: z.ZodType },
-) => RouteShorthandOptions;
-
 export function registerManufacturerRoutes(
   { app, auth }: Pick<RouteContext, "app" | "auth">,
   base: string,
-  contract: RouteContract,
+  contract: InventoryRouteContract,
 ) {
   const ids = z.uuid();
   const manufacturerBase = `${base}/manufacturers`;
@@ -134,53 +129,18 @@ export function registerManufacturerRoutes(
       })),
   );
 
-  function preferences(
-    path: string,
-    listId: string,
-    schema: typeof manufacturerPreference,
-  ) {
-    app.get(`${base}/${path}`, contract(schema), (req) =>
-      inModule(
-        auth,
-        req,
-        READ,
-        async (tx, { projectId, userId }) => {
-          const row = await tx.projectListPreference.findUnique({
-            where: { projectId_userId_listId: { projectId, userId, listId } },
-            select: { preferences: true },
-          });
-          const result = schema.safeParse({ preference: row?.preferences });
-          return result.success ? result.data : { preference: null };
-        },
-        { personal: true },
-      ),
-    );
-    app.put(`${base}/${path}`, contract(schema, { body: schema }), (req) =>
-      inModule(
-        auth,
-        req,
-        READ,
-        async (tx, { workspaceId, projectId, userId }) => {
-          const { preference } = schema.parse(req.body);
-          const key = { projectId, userId, listId };
-          if (preference === null)
-            await tx.projectListPreference.deleteMany({ where: key });
-          else
-            await tx.projectListPreference.upsert({
-              where: { projectId_userId_listId: key },
-              create: { ...key, workspaceId, preferences: preference },
-              update: { preferences: preference },
-            });
-          return { preference };
-        },
-        { personal: true },
-      ),
-    );
-  }
-  preferences(
-    "manufacturer-list-preference",
+  registerDirectoryPreference(
+    { app, auth },
+    `${base}/manufacturer-list-preference`,
     "inventory.manufacturers",
     manufacturerPreference,
+    contract,
   );
-  preferences("brand-list-preference", "inventory.brands", brandPreference);
+  registerDirectoryPreference(
+    { app, auth },
+    `${base}/brand-list-preference`,
+    "inventory.brands",
+    brandPreference,
+    contract,
+  );
 }

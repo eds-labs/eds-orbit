@@ -246,10 +246,11 @@ try {
   assert.equal(preflightAfter.primaryAssignments, 0);
 
   // The snapshots above isolate AP01.2. Advance only the scratch schema
-  // before applying the current grants, which include the AP01.3 catalogs.
+  // before applying the current grants for subsequent Inventory catalogs.
   await migrator.query(
     migrationSql("202612020003_inventory_manufacturers_brands"),
   );
+  await migrator.query(migrationSql("202612020004_inventory_classification"));
 
   const grants = spawnSync(
     process.execPath,

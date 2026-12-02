@@ -4,6 +4,8 @@ import {
   inventoryLookupKey,
   normalizeInventorySku,
 } from "../../../../../packages/module-contracts/src/inventory-identities.ts";
+import { INVENTORY_ARTICLE_TAG_DOMAIN } from "../../../../../packages/module-contracts/src/erp-classification.ts";
+import { articleTagRows } from "./article-classification.ts";
 import { codeMatchesArticle } from "./identifiers.ts";
 import type { ArticlePage, ArticleQuery } from "./article-schemas.ts";
 
@@ -19,9 +21,12 @@ const sortFields = {
   manufacturerName: Prisma.sql`"manufacturerName"`,
   brandName: Prisma.sql`"brandName"`,
   manufacturerPartNumber: Prisma.sql`"manufacturerPartNumber"`,
+  itemGroupNumber: Prisma.sql`"itemGroupNumber"`,
+  itemGroupName: Prisma.sql`lower("itemGroupName")`,
+  tags: Prisma.sql`"tagSortKey"`,
 } satisfies Record<ArticleQuery["sort"], Prisma.Sql>;
 
-/** Apply search and location to both the rows and all category counts before paging. */
+/** Apply non-category filters to rows and category facets before paging. */
 export async function listArticles(
   tx: DbTx,
   scope: Scope,
@@ -34,6 +39,10 @@ export async function listArticles(
     manufacturerId,
     brandId,
     mpn,
+    itemGroupId,
+    tagIds,
+    withoutItemGroup,
+    withoutTags,
     category,
     descendants,
     sort,
@@ -83,6 +92,34 @@ export async function listArticles(
       ? Prisma.sql`AND lower(article."manufacturerPartNumber") = lower(${mpn})`
       : Prisma.empty,
   ];
+  const groupFilter = itemGroupId
+    ? Prisma.sql`AND article."itemGroupId" = ${itemGroupId}::uuid`
+    : withoutItemGroup === "true"
+      ? Prisma.sql`AND article."itemGroupId" IS NULL`
+      : Prisma.empty;
+  const tagLinks = Prisma.sql`
+    FROM "InventoryArticleTag" AS link
+    WHERE link."workspaceId" = ${workspaceId}::uuid
+      AND link."projectId" = ${projectId}::uuid
+      AND link.domain = ${INVENTORY_ARTICLE_TAG_DOMAIN}
+      AND link."articleId" = article.id
+  `;
+  const tagFilter = tagIds
+    ? Prisma.sql`
+      AND (SELECT count(*) ${tagLinks}
+        AND link."tagId" IN (${Prisma.join(tagIds.map((id) => Prisma.sql`${id}::uuid`))})
+      ) = ${tagIds.length}
+    `
+    : withoutTags === "true"
+      ? Prisma.sql`AND NOT EXISTS (SELECT 1 ${tagLinks})`
+      : Prisma.empty;
+  const tagSort =
+    sort === "tags"
+      ? Prisma.sql`(
+        SELECT min(lower(tag.name))
+        ${articleTagRows(scope, Prisma.sql`filtered.id`)}
+      )`
+      : Prisma.sql`NULL::text`;
   const selectedCategory =
     category === "all" || category === "uncategorized" ? null : category;
   const categoryFilter =
@@ -119,6 +156,7 @@ export async function listArticles(
       WHERE ${descendants === "true"}
     ), matching_articles AS (
       SELECT article."id", article."sku", article."name", article."unit", article."ean", article."version",
+             article."itemGroupId",
              article."manufacturerPartNumber", COALESCE(maker."displayName",company.name) AS "manufacturerName",
              brand.name AS "brandName"
       FROM "InventoryArticle" AS article
@@ -132,7 +170,7 @@ export async function listArticles(
         ON (brand."workspaceId", brand."projectId", brand."id") =
            (article."workspaceId", article."projectId", article."brandId")
       WHERE article."workspaceId" = ${workspaceId}::uuid AND article."projectId" = ${projectId}::uuid
-        ${search} ${withLocation} ${Prisma.join(makers, " ")}
+        ${search} ${withLocation} ${Prisma.join(makers, " ")} ${groupFilter} ${tagFilter}
     ), category_members ("categoryId", "articleId") AS (
       SELECT link."categoryId", article."id"
       FROM "InventoryArticleCategory" AS link
@@ -150,8 +188,16 @@ export async function listArticles(
       SELECT article.* FROM matching_articles AS article WHERE ${categoryFilter}
     ), quantities AS (
       SELECT filtered.*, stock."onHand", stock."reserved", stock."onHand" - stock."reserved" AS "available",
-        primary_category."name" AS "primaryCategoryName"
+        primary_category."name" AS "primaryCategoryName",
+        item_group."groupNumber" AS "itemGroupNumber", item_group.name AS "itemGroupName",
+        CASE WHEN item_group.id IS NOT NULL THEN jsonb_build_object(
+          'id', item_group.id, 'groupNumber', item_group."groupNumber", 'name', item_group.name, 'active', item_group.active
+        ) END AS "itemGroup",
+        ${tagSort} AS "tagSortKey"
       FROM filtered
+      LEFT JOIN "InventoryItemGroup" AS item_group
+        ON (item_group."workspaceId", item_group."projectId", item_group.id) =
+           (${workspaceId}::uuid, ${projectId}::uuid, filtered."itemGroupId")
       LEFT JOIN "InventoryArticleCategory" AS primary_link
         ON primary_link."workspaceId" = ${workspaceId}::uuid AND primary_link."projectId" = ${projectId}::uuid
         AND primary_link."articleId" = filtered."id" AND primary_link."isPrimary"
@@ -165,7 +211,15 @@ export async function listArticles(
       SELECT * FROM quantities ORDER BY ${order} LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
     )
     SELECT
-      coalesce((SELECT jsonb_agg(to_jsonb(page_rows) ORDER BY ${order}) FROM page_rows), '[]'::jsonb) AS "items",
+      coalesce((SELECT jsonb_agg(
+        (to_jsonb(page_rows) - 'itemGroupNumber' - 'itemGroupName' - 'tagSortKey')
+        || jsonb_build_object('tags', coalesce((
+          SELECT jsonb_agg(jsonb_build_object(
+            'id', tag.id, 'name', tag.name, 'color', tag.color, 'active', tag.active
+          ) ORDER BY lower(tag.name), tag.id)
+          ${articleTagRows(scope, Prisma.sql`page_rows.id`)}
+        ), '[]'::jsonb)) ORDER BY ${order}
+      ) FROM page_rows), '[]'::jsonb) AS "items",
       (SELECT count(*)::int FROM filtered) AS "total",
       (${Boolean(mpn || q)} AND (SELECT count(*) > 1 FROM filtered
         WHERE lower("manufacturerPartNumber") = lower(${mpn ?? q}))) AS "mpnAmbiguous",

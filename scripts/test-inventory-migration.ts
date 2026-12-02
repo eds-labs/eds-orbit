@@ -311,6 +311,7 @@ try {
   // before applying the current grants, which cover subsequent Inventory models.
   await migrator.query(sql("202612020002_inventory_category_management"));
   await migrator.query(sql("202612020003_inventory_manufacturers_brands"));
+  await migrator.query(sql("202612020004_inventory_classification"));
 
   const grants = spawnSync(
     process.execPath,

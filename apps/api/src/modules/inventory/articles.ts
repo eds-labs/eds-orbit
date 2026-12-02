@@ -33,6 +33,12 @@ import {
   readArticleMakerLinks,
   validateNewArticleMakerLinks,
 } from "./article-manufacturer.ts";
+import {
+  applyArticleTags,
+  planArticleTags,
+  readArticleClassification,
+  validateNewItemGroup,
+} from "./article-classification.ts";
 
 const scopeFilter = ({ workspaceId, projectId }: Scope) => ({
   workspaceId,
@@ -49,6 +55,7 @@ const identity = {
   manufacturerId: true,
   brandId: true,
   manufacturerPartNumber: true,
+  itemGroupId: true,
 } as const;
 async function articleFor(tx: DbTx, scope: Scope, id: string) {
   const article = await tx.inventoryArticle.findFirst({
@@ -75,6 +82,7 @@ export async function articleDetails(tx: DbTx, scope: Scope, id: string) {
   return {
     ...article,
     ...(await readArticleMakerLinks(tx, scope, article)),
+    ...(await readArticleClassification(tx, scope, article)),
     baseUnitCode: effectiveBaseUnit(article),
     identifiers: await listIdentifiers(tx, scope, id),
     units: await articleUnits(tx, scope, id),
@@ -115,10 +123,12 @@ export async function createArticle(
   scope: Scope,
   input: z.infer<typeof createArticleInput>,
 ) {
-  const { location, baseUnitCode, unit: legacyUnit, ...fields } = input;
+  const { location, baseUnitCode, unit: legacyUnit, tagIds, ...fields } = input;
   await requireFreeSku(tx, scope, fields.sku);
   await validatePrimaryGtin(tx, scope, fields.ean);
   await validateNewArticleMakerLinks(tx, scope, fields);
+  await validateNewItemGroup(tx, scope, fields.itemGroupId);
+  const tagChanges = await planArticleTags(tx, scope, null, tagIds);
   if (baseUnitCode !== undefined) {
     if (legacyUnit !== undefined && legacyUnit !== baseUnitCode)
       throw new DomainError("INVENTORY_UNIT_INVALID", 400);
@@ -130,6 +140,7 @@ export async function createArticle(
     data: { ...ids(scope), ...fields, unit, baseUnitCode },
     select: identity,
   });
+  if (tagChanges) await applyArticleTags(tx, scope, article.id, tagChanges);
   if (location !== undefined) await addPosition(tx, scope, article, location);
   await audit(tx, scope, "inventory.article.created", article.id);
   return articleDetails(tx, scope, article.id);
@@ -158,6 +169,7 @@ export async function patchArticle(
     primaryCategoryId,
     identifiers,
     units,
+    tagIds,
     ...changes
   } = input;
   const article = await articleFor(tx, scope, id);
@@ -166,6 +178,8 @@ export async function patchArticle(
   if (changes.ean !== undefined && changes.ean !== article.ean)
     await validatePrimaryGtin(tx, scope, changes.ean, id);
   await validateNewArticleMakerLinks(tx, scope, changes, article);
+  await validateNewItemGroup(tx, scope, changes.itemGroupId, article.itemGroupId);
+  const tagChanges = await planArticleTags(tx, scope, id, tagIds);
   const scoped = scopeFilter(scope);
   const assignmentChanges = await planCategoryAssignments(tx, scope, id, {
     categoryIds,
@@ -185,6 +199,7 @@ export async function patchArticle(
   if (assignmentChanges) {
     await applyCategoryAssignments(tx, scope, id, assignmentChanges);
   }
+  if (tagChanges) await applyArticleTags(tx, scope, id, tagChanges);
   if (units !== undefined) await replaceArticleUnits(tx, scope, article, units);
   if (
     identifiers !== undefined ||
@@ -226,6 +241,9 @@ export async function patchArticle(
         assignmentChanges.primaryCategoryId,
     identifiersChanged: identifiers !== undefined,
     unitsChanged: units !== undefined,
+    articleTagsChanged:
+      tagChanges !== null &&
+      (tagChanges.added.length > 0 || tagChanges.removed.length > 0),
   });
   return articleDetails(tx, scope, id);
 }

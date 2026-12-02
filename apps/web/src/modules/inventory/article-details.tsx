@@ -53,6 +53,7 @@ type Localize = (de: string, en: string) => string;
 type ArticleTab = "overview" | FullArticleSection;
 
 import { ArticleMakerFields } from "./article-maker-fields";
+import { ArticleClassificationFields } from "./classification-fields";
 
 function tabForField(field: ArticleDraftField, full: boolean): ArticleTab {
   if (field === "categoryIds" || field === "primaryCategoryId")
@@ -261,6 +262,29 @@ function DraftFeedback({
                     <dd>{latest.manufacturerPartNumber ?? "—"}</dd>
                   </div>
                 )}
+                {draft.changedFields.includes("itemGroup") && (
+                  <div>
+                    <dt>{L("Aktuelle Warengruppe", "Current item group")}</dt>
+                    <dd>
+                      {latest.itemGroup
+                        ? latest.itemGroup.groupNumber +
+                          " · " +
+                          latest.itemGroup.name
+                        : "—"}
+                    </dd>
+                  </div>
+                )}
+                {draft.changedFields.includes("tags") && (
+                  <div>
+                    <dt>
+                      {L("Aktuelle Artikel-Tags", "Current article tags")}
+                    </dt>
+                    <dd>
+                      {(latest.tags ?? []).map(({ name }) => name).join(", ") ||
+                        "—"}
+                    </dd>
+                  </div>
+                )}
                 {draft.changedFields.includes("identifiers") && (
                   <div>
                     <dt>
@@ -356,6 +380,14 @@ function DraftFeedback({
     "inactive-maker": L(
       "Dieser Eintrag ist inzwischen inaktiv. Wähle einen aktiven Eintrag.",
       "This entry is now inactive. Choose an active entry.",
+    ),
+    "invalid-classification": L(
+      "Prüfe die Warengruppe und die Tag-Zuordnungen. Wähle verfügbare Einträge aus diesem Projekt.",
+      "Review the item group and tags. Choose available entries from this project.",
+    ),
+    "inactive-classification": L(
+      "Diese Warengruppe oder dieser Tag wurde inzwischen deaktiviert. Entferne die neue Zuordnung oder wähle einen aktiven Eintrag.",
+      "This group or tag has been deactivated. Remove the new assignment or choose an active entry.",
     ),
     "invalid-mpn": L(
       "Die Herstellerartikelnummer darf höchstens 160 Zeichen und keine Steuerzeichen enthalten.",
@@ -1409,6 +1441,13 @@ export function ArticleDetails({
               <ArticleMakerFields
                 base={base}
                 article={detail}
+                draft={draft}
+                id={id}
+                locale={locale}
+                write={write}
+              />
+              <ArticleClassificationFields
+                base={base}
                 draft={draft}
                 id={id}
                 locale={locale}

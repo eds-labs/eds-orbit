@@ -1,4 +1,5 @@
 import { api, patch, post, remove } from "@/lib/api";
+import type { ErpTagColor } from "./classification-api";
 import type {
   ArticleUnitRole,
   IdentifierKind,
@@ -17,6 +18,9 @@ export const articleColumns = [
   "manufacturerName",
   "brandName",
   "manufacturerPartNumber",
+  "itemGroupNumber",
+  "itemGroupName",
+  "tags",
 ] as const;
 export type ArticleColumn = (typeof articleColumns)[number];
 
@@ -35,29 +39,40 @@ export type ArticleMakerReference = {
   active: boolean;
 };
 
+export type ArticleItemGroup = ArticleMakerReference & { groupNumber: string };
+export type ArticleTag = ArticleMakerReference & { color: ErpTagColor };
+
+type ArticleClassification = {
+  itemGroupId: string | null;
+  itemGroup: ArticleItemGroup | null;
+  tags: ArticleTag[];
+};
+
 type Quantity = { onHand: number; reserved: number; available: number };
 export type ArticleRow = ArticleIdentity &
-  Quantity & {
+  Quantity &
+  ArticleClassification & {
     primaryCategoryName: string | null;
     manufacturerName: string | null;
     brandName: string | null;
     manufacturerPartNumber: string | null;
   };
 export type StockPosition = Quantity & { id: string; location: string };
-export type ArticleDetail = ArticleIdentity & {
-  manufacturerId: string | null;
-  brandId: string | null;
-  manufacturerPartNumber: string | null;
-  manufacturer: ArticleMakerReference | null;
-  brand: ArticleMakerReference | null;
-  brandManufacturerMismatch: boolean;
-  categoryIds: string[];
-  primaryCategoryId: string | null;
-  positions: StockPosition[];
-  baseUnitCode: string | null;
-  identifiers: ArticleIdentifier[];
-  units: ArticleUnit[];
-};
+export type ArticleDetail = ArticleIdentity &
+  ArticleClassification & {
+    manufacturerId: string | null;
+    brandId: string | null;
+    manufacturerPartNumber: string | null;
+    manufacturer: ArticleMakerReference | null;
+    brand: ArticleMakerReference | null;
+    brandManufacturerMismatch: boolean;
+    categoryIds: string[];
+    primaryCategoryId: string | null;
+    positions: StockPosition[];
+    baseUnitCode: string | null;
+    identifiers: ArticleIdentifier[];
+    units: ArticleUnit[];
+  };
 
 export type ArticleIdentifier = {
   id: string;
@@ -131,6 +146,10 @@ export type ArticleListQuery = {
   manufacturerId?: string;
   brandId?: string;
   mpn?: string;
+  itemGroupId?: string;
+  tagIds?: string[];
+  withoutItemGroup?: boolean;
+  withoutTags?: boolean;
   sort: ArticleColumn;
   direction: "asc" | "desc";
   page: number;
@@ -141,6 +160,8 @@ export type ArticlePatch = {
   version: number;
   manufacturerId?: string | null;
   brandId?: string | null;
+  itemGroupId?: string | null;
+  tagIds?: string[];
   manufacturerPartNumber?: string | null;
   name?: string;
   ean?: string | null;
@@ -162,7 +183,18 @@ export const articlePath = (base: string, id: string) =>
   `${base}/articles/${encodeURIComponent(id)}`;
 
 export function articleListPath(base: string, query: ArticleListQuery) {
-  const { location, q, manufacturerId, brandId, mpn, ...parameters } = query;
+  const {
+    location,
+    q,
+    manufacturerId,
+    brandId,
+    mpn,
+    itemGroupId,
+    tagIds,
+    withoutItemGroup,
+    withoutTags,
+    ...parameters
+  } = query;
   const params = new URLSearchParams(
     Object.entries(parameters).map(([key, value]) => [key, String(value)]),
   );
@@ -171,6 +203,10 @@ export function articleListPath(base: string, query: ArticleListQuery) {
   if (manufacturerId) params.set("manufacturerId", manufacturerId);
   if (brandId) params.set("brandId", brandId);
   if (mpn) params.set("mpn", mpn);
+  if (itemGroupId) params.set("itemGroupId", itemGroupId);
+  if (tagIds?.length) params.set("tagIds", tagIds.join(","));
+  if (withoutItemGroup) params.set("withoutItemGroup", "true");
+  if (withoutTags) params.set("withoutTags", "true");
   return `${base}/articles?${params}`;
 }
 

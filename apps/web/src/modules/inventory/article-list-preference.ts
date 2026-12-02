@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, put } from "@/lib/api";
 import type { TableView } from "@/platform/ui/record-workspace";
-import { articleColumns, type ArticleColumn } from "./api";
+import type { ArticleColumn } from "./api";
 
 export const defaultArticleView: TableView<ArticleColumn> = {
   columns: [
@@ -16,6 +16,9 @@ export const defaultArticleView: TableView<ArticleColumn> = {
     { id: "manufacturerName", visible: false, width: 175 },
     { id: "brandName", visible: false, width: 150 },
     { id: "manufacturerPartNumber", visible: false, width: 168 },
+    { id: "itemGroupNumber", visible: false, width: 170 },
+    { id: "itemGroupName", visible: false, width: 190 },
+    { id: "tags", visible: false, width: 220 },
   ],
   sort: { id: "sku", direction: "asc" },
 };
@@ -26,14 +29,16 @@ function record(value: unknown): Record<string, unknown> {
     : {};
 }
 
-function isColumn(value: unknown): value is ArticleColumn {
-  return typeof value === "string" && articleColumns.some((id) => id === value);
-}
-
-function normalizeView(raw: unknown): TableView<ArticleColumn> {
+function normalizeView<Id extends string>(
+  raw: unknown,
+  defaults: TableView<Id>,
+): TableView<Id> {
+  const isColumn = (value: unknown): value is Id =>
+    typeof value === "string" &&
+    defaults.columns.some(({ id }) => id === value);
   const { columns, sort } = record(raw);
-  if (!Array.isArray(columns)) return defaultArticleView;
-  const seen = new Set<ArticleColumn>();
+  if (!Array.isArray(columns)) return defaults;
+  const seen = new Set<Id>();
   const current = columns.flatMap((column: unknown) => {
     const { id, visible, width } = record(column);
     if (
@@ -49,31 +54,38 @@ function normalizeView(raw: unknown): TableView<ArticleColumn> {
     seen.add(id);
     return [{ id, visible, width }];
   });
-  if (!current.some(({ visible }) => visible)) return defaultArticleView;
+  if (!current.some(({ visible }) => visible)) return defaults;
   const { id, direction } = record(sort);
   return {
     columns: [
       ...current,
-      ...defaultArticleView.columns.filter(({ id }) => !seen.has(id)),
+      ...defaults.columns.filter(({ id }) => !seen.has(id)),
     ],
     sort:
       isColumn(id) && (direction === "asc" || direction === "desc")
         ? { id, direction }
-        : defaultArticleView.sort,
+        : defaults.sort,
   };
 }
 
 const writes = new Map<string, Promise<void>>();
-const defaultPreference = JSON.stringify(defaultArticleView);
 
 type Result = "loading" | "ready" | "saving" | "load-error" | "save-error";
 
 export function useArticleListPreference(scopeKey: string, path: string) {
-  const [view, setView] = useState(defaultArticleView);
+  return useInventoryListPreference(scopeKey, path, defaultArticleView);
+}
+
+export function useInventoryListPreference<Id extends string>(
+  scopeKey: string,
+  path: string,
+  defaults: TableView<Id>,
+) {
+  const [view, setView] = useState(defaults);
   const [status, setStatus] = useState<Result>("loading");
   const revision = useRef(0);
   const [loadAttempt, setLoadAttempt] = useState(0);
-  const latest = useRef(defaultArticleView);
+  const latest = useRef(defaults);
   useEffect(() => {
     const abort = new AbortController();
     const startedAt = revision.current;
@@ -85,7 +97,7 @@ export function useArticleListPreference(scopeKey: string, path: string) {
           signal: abort.signal,
         });
         if (!abort.signal.aborted && startedAt === revision.current) {
-          latest.current = normalizeView(response.preference);
+          latest.current = normalizeView(response.preference, defaults);
           setView(latest.current);
           setStatus("ready");
         }
@@ -96,9 +108,9 @@ export function useArticleListPreference(scopeKey: string, path: string) {
     }
     void read();
     return () => abort.abort();
-  }, [scopeKey, path, loadAttempt]);
+  }, [scopeKey, path, loadAttempt, defaults]);
 
-  function update(next: TableView<ArticleColumn>) {
+  function update(next: TableView<Id>) {
     latest.current = next;
     setView(next);
     setStatus("saving");
@@ -107,7 +119,8 @@ export function useArticleListPreference(scopeKey: string, path: string) {
       if (version !== revision.current) return;
       try {
         await put(path, {
-          preference: JSON.stringify(next) === defaultPreference ? null : next,
+          preference:
+            JSON.stringify(next) === JSON.stringify(defaults) ? null : next,
         });
         if (version === revision.current) setStatus("ready");
       } catch {

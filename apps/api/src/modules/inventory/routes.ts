@@ -8,6 +8,7 @@ import * as articles from "./articles.ts";
 import * as categories from "./categories.ts";
 import { manufacturerFileRoutes } from "./manufacturer-files.ts";
 import { registerManufacturerRoutes } from "./manufacturer-routes.ts";
+import { registerClassificationRoutes } from "./classification-routes.ts";
 import { listArticles } from "./article-list.ts";
 import {
   getArticlePreference,
@@ -74,6 +75,7 @@ export const routes: RoutesContribution = (context) => {
   manufacturerFileRoutes(context);
   const base = "/api/projects/:projectId/inventory";
   registerManufacturerRoutes(context, base, routeContract);
+  registerClassificationRoutes(context, base, routeContract);
   const itemBase = `${base}/items`;
   const articleBase = `${base}/articles`;
   const categoryBase = `${base}/categories`;

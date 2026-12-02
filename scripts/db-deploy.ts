@@ -332,6 +332,20 @@ try {
   await migrator.query(
     'GRANT UPDATE ("kind","label","validFrom","validUntil","version","updatedAt") ON "InventoryManufacturerDocument" TO orbit_app',
   );
+  // Classification masters are archived. Their identity and version metadata
+  // are database-managed. Only typed article assignments are removable.
+  await migrator.query(
+    'GRANT SELECT,INSERT ON "InventoryItemGroup","ErpTag" TO orbit_app',
+  );
+  await migrator.query(
+    'GRANT UPDATE ("groupNumber","name","description","active","sortOrder") ON "InventoryItemGroup" TO orbit_app',
+  );
+  await migrator.query(
+    'GRANT UPDATE ("name","color","description","active") ON "ErpTag" TO orbit_app',
+  );
+  await migrator.query(
+    'GRANT SELECT,INSERT,DELETE ON "InventoryArticleTag" TO orbit_app',
+  );
   await migrator.query('GRANT SELECT,INSERT,UPDATE,DELETE ON "ProjectListPreference" TO orbit_app');
   // Finance records (spec §4): no DELETE for the business role, so posted
   // entries, their documents and payments cannot be removed; project

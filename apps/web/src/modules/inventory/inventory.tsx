@@ -52,6 +52,8 @@ import {
 } from "./api";
 import { ArticleDetails } from "./article-details";
 import { ArticleMakerPicker } from "./article-maker-fields";
+import { ArticleClassificationFilter } from "./classification-filter";
+import { TagChips } from "./classification-chips";
 import { useInventoryArticleDraft } from "./article-drafts";
 import {
   articleHref,
@@ -118,20 +120,39 @@ function ArticleWorkspace({
     const remembered = readArticleList(scopeKey);
     const manufacturerId = params.get("manufacturerId");
     const brandId = params.get("brandId");
+    const itemGroupId = params.get("itemGroupId");
     const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+    const tagIds = [
+      ...new Set(
+        (params.get("tagIds") ?? "")
+          .split(",")
+          .filter((id) => uuid.test(id))
+          .map((id) => id.toLowerCase()),
+      ),
+    ].slice(0, 100);
     const requested = {
+      itemGroupId:
+        itemGroupId && uuid.test(itemGroupId)
+          ? itemGroupId.toLowerCase()
+          : undefined,
+      tagIds: tagIds.length ? tagIds : undefined,
       manufacturerId:
         manufacturerId && uuid.test(manufacturerId)
           ? manufacturerId
           : undefined,
       brandId: brandId && uuid.test(brandId) ? brandId : undefined,
     };
-    return requested.manufacturerId || requested.brandId
+    return requested.manufacturerId ||
+      requested.brandId ||
+      requested.itemGroupId ||
+      requested.tagIds
       ? {
           ...remembered,
           ...requested,
           q: "",
           mpn: undefined,
+          withoutItemGroup: false,
+          withoutTags: false,
           category: "all",
           location: "",
           page: 1,
@@ -188,6 +209,10 @@ function ArticleWorkspace({
           manufacturerId: context.manufacturerId,
           brandId: context.brandId,
           mpn: context.mpn,
+          itemGroupId: context.itemGroupId,
+          tagIds: context.tagIds,
+          withoutItemGroup: context.withoutItemGroup,
+          withoutTags: context.withoutTags,
           page: context.page,
           pageSize,
           sort: preference.view.sort.id,
@@ -315,6 +340,10 @@ function ArticleWorkspace({
         | "manufacturerId"
         | "brandId"
         | "mpn"
+        | "itemGroupId"
+        | "tagIds"
+        | "withoutItemGroup"
+        | "withoutTags"
       >
     >,
   ) {
@@ -481,6 +510,10 @@ function ArticleWorkspace({
       manufacturerId: undefined,
       brandId: undefined,
       mpn: undefined,
+      itemGroupId: undefined,
+      tagIds: undefined,
+      withoutItemGroup: false,
+      withoutTags: false,
       category: "all",
       selectedId: created.id,
     }));
@@ -536,6 +569,25 @@ function ArticleWorkspace({
       id: "manufacturerPartNumber",
       label: L("Herstellerartikelnummer", "Manufacturer part number"),
       render: (row) => row.manufacturerPartNumber ?? "—",
+    },
+    {
+      id: "itemGroupNumber",
+      label: L("Warengruppennummer", "Item group number"),
+      render: (row) => row.itemGroup?.groupNumber ?? "—",
+    },
+    {
+      id: "itemGroupName",
+      label: L("Warengruppe", "Item group"),
+      render: (row) =>
+        row.itemGroup
+          ? row.itemGroup.name +
+            (!row.itemGroup.active ? L(" · Inaktiv", " · Inactive") : "")
+          : "—",
+    },
+    {
+      id: "tags",
+      label: L("Tags", "Tags"),
+      render: (row) => <TagChips tags={row.tags ?? []} locale={locale} />,
     },
   ];
   const total = list.data?.total ?? 0;
@@ -760,6 +812,14 @@ function ArticleWorkspace({
                 </form>
               </div>
             </details>
+          )}
+          {!unavailable && (
+            <ArticleClassificationFilter
+              base={base}
+              locale={locale}
+              value={context}
+              onChange={changeFilters}
+            />
           )}
           {list.data?.mpnAmbiguous && (
             <Alert kind="warning">

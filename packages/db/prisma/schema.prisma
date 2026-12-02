@@ -3510,6 +3510,7 @@ model InventoryArticle {
   baseUnitCode           String?
   manufacturerId         String? @db.Uuid
   brandId                String? @db.Uuid
+  itemGroupId            String? @db.Uuid
   /// A non-unique manufacturer identifier, separate from the SKU/GTIN scanner namespace.
   manufacturerPartNumber String?
   version                Int     @default(1)
@@ -3520,6 +3521,55 @@ model InventoryArticle {
   @@index([projectId, baseUnitCode])
   @@index([projectId, manufacturerId, manufacturerPartNumber], map: "InventoryArticle_project_manufacturer_mpn_idx")
   @@index([projectId, brandId])
+  @@index([projectId, itemGroupId])
+}
+
+/// One optional commercial classification per article, distinct from categories.
+model InventoryItemGroup {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  groupNumber String   @default("")
+  name        String
+  description String?
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  version     Int      @default(1)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, id])
+  @@unique([projectId, groupNumber], map: "INVENTORY_ITEM_GROUP_NUMBER_CONFLICT")
+  @@index([projectId, sortOrder, id])
+}
+
+/// ERP taxonomy. SQL enforces normalized uniqueness per project and domain.
+model ErpTag {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  domain      String
+  name        String
+  color       String
+  description String?
+  active      Boolean  @default(true)
+  version     Int      @default(1)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, domain, id])
+}
+
+/// A typed article-to-tag relation. Its domain and scope are checked by SQL.
+model InventoryArticleTag {
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  articleId   String @db.Uuid
+  tagId       String @db.Uuid
+  domain      String @default("inventory.article")
+
+  @@id([projectId, articleId, tagId])
+  @@index([projectId, tagId, articleId])
 }
 
 /// Shared business addresses. CRM-only customer data remains in its originating model.

@@ -179,22 +179,27 @@
     {
       "requirementId": "ART-008",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-008"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-008",
+        "AP01.4 database — packages/db/prisma/migrations/202612020004_inventory_classification/migration.sql (nullable InventoryArticle.itemGroupId, scoped FK, inactive assignment guard)",
+        "AP01.4 backend — apps/api/src/modules/inventory/article-classification.ts, article-list.ts and articles.ts (scope, atomic assignment, filtering)",
+        "AP01.4 frontend — apps/web/src/modules/inventory/classification-fields.tsx and article-drafts.ts (search, inline creation and shared article draft)",
+        "AP01.4 tests — scripts/test-inventory-classification-migration.ts, apps/api/tests/inventory-classification.integration.test.ts and apps/web/tests/inventory-classification.spec.ts (historical fixture, API assignment and shared editor)"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Internal category membership exists; no independent merchandise classification is referenced.",
         "Gap or follow-up — Agree a distinct stable group and scoped relation while retaining current category IDs.",
-        "Audit dependencies — KAT-031, STD-003"
+        "Audit dependencies — KAT-031, STD-003",
+        "The article can retain an inactive assigned group or clear it. A new assignment requires an active group in the same project. Category and primary-category memberships are independent."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:50:43Z"
     },
     {
       "requirementId": "ART-009",
@@ -211,14 +216,16 @@
         "Backend — apps/api/src/modules/inventory/article-categories.ts — planCategoryAssignments and applyCategoryAssignments preserve and reconcile the complete assigned set atomically.",
         "Frontend — apps/web/src/modules/inventory/article-details.tsx — shared CategoryForm supports several assignments. Category tree filters use the same article identities.",
         "Tests — scripts/test-inventory-category-migration.ts and apps/web/tests/inventory-categories.spec.ts — historical memberships and additive changes with deduplicated subtree results.",
-        "AP01.2 executed review — docs/erp/requirements/ap01-2-category-management.md#executed-preflight-and-local-verification"
+        "AP01.2 executed review — docs/erp/requirements/ap01-2-category-management.md#executed-preflight-and-local-verification",
+        "AP01.4 regression — scripts/test-inventory-classification-migration.ts and apps/api/tests/inventory-classification.integration.test.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "AP01.2 preserves scoped multi-assignment when setting a main category, moving a category or adding an assignment by drag or keyboard. Each article still uses its existing identity and stock positions."
+        "AP01.2 preserves scoped multi-assignment when setting a main category, moving a category or adding an assignment by drag or keyboard. Each article still uses its existing identity and stock positions.",
+        "Concurrent classification work preserves the existing category or primary membership contract."
       ],
-      "lastReviewedAt": "2026-12-02T12:31:58Z"
+      "lastReviewedAt": "2026-12-02T13:50:43Z"
     },
     {
       "requirementId": "ART-010",
@@ -234,14 +241,16 @@
         "Backend — apps/api/src/modules/inventory/article-categories.ts — membership validation and versioned, atomic set, change and clear through the same article PATCH.",
         "Frontend — apps/web/src/modules/inventory/article-details.tsx and article-list-preference.ts — one shared optional primary selection, archived warning and optional column.",
         "Tests — apps/api/tests/inventory-categories.integration.test.ts and apps/web/tests/inventory-categories.spec.ts — primary membership and version races, saves from both editors and column persistence.",
-        "AP01.2 executed review — docs/erp/requirements/ap01-2-category-management.md#executed-preflight-and-local-verification"
+        "AP01.2 executed review — docs/erp/requirements/ap01-2-category-management.md#executed-preflight-and-local-verification",
+        "AP01.4 regression — scripts/test-inventory-classification-migration.ts and apps/api/tests/inventory-classification.integration.test.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "AP01.2 permits zero or one primary category, preserves an explicitly assigned inactive primary and clears a removed primary link. Existing articles receive no inferred primary."
+        "AP01.2 permits zero or one primary category, preserves an explicitly assigned inactive primary and clears a removed primary link. Existing articles receive no inferred primary.",
+        "Concurrent classification work preserves the existing category or primary membership contract."
       ],
-      "lastReviewedAt": "2026-12-02T12:31:58Z"
+      "lastReviewedAt": "2026-12-02T13:50:43Z"
     },
     {
       "requirementId": "ART-011",
@@ -412,22 +421,27 @@
     {
       "requirementId": "ART-019",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-019"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-019",
+        "AP01.4 database — packages/db/prisma/migrations/202612020004_inventory_classification/migration.sql (ErpTag and typed InventoryArticleTag, normalized project/domain names, forced RLS)",
+        "AP01.4 backend — apps/api/src/modules/inventory/classification-routes.ts, article-classification.ts and article-list.ts (palette validation, versioned multiple assignments and AND filters)",
+        "AP01.4 frontend — apps/web/src/modules/inventory/classification-workspace.tsx, classification-fields.tsx and classification-filter.tsx (tag list, named color palette, readable chips and filters)",
+        "AP01.4 tests — scripts/test-inventory-classification-migration.ts, apps/api/tests/inventory-classification.integration.test.ts and apps/web/tests/inventory-classification.spec.ts (typed scope, duplicate rejection, recoloring and tag filtering)"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — CMS term/tag models and other modules' labels are isolated from Inventory. Internal categories are a hierarchy only.",
         "Gap or follow-up — Introduce an Inventory taxonomy for labels/tags or bind a shared owned contract. Keep their meaning separate from categories.",
-        "Audit dependencies — KAT-031"
+        "Audit dependencies — KAT-031",
+        "Project-scoped tags are stored in the inventory.article domain. Renaming, recoloring and inactivation preserve assignments. Article tags do not drive stock or sales rules."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:50:43Z"
     },
     {
       "requirementId": "ART-020",
@@ -2201,16 +2215,18 @@
         "tests": "missing"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#mer-001"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#mer-001",
+        "docs/erp/requirements/ap01-4-item-groups-tags.md#next-implementation-slice"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Inventory fields are statically defined. No article attribute definition or value entity exists.",
         "Gap or follow-up — Add typed reusable definition/value relationships scoped to article domain and align ownership with AP05.",
-        "Audit dependencies — CF-001"
+        "Audit dependencies — CF-001",
+        "AP01.4 explicitly separates tag and group storage from the future typed attribute definitions and values."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:50:43Z"
     },
     {
       "requirementId": "MER-002",
@@ -4734,16 +4750,20 @@
         "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-031"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-031",
+        "AP01.4 database/backend — packages/db/prisma/migrations/202612020004_inventory_classification/migration.sql and apps/api/src/modules/inventory/article-list.ts (separate group/tag data and category memberships)",
+        "AP01.4 frontend/tests — apps/web/src/modules/inventory/classification-fields.tsx, apps/api/tests/inventory-classification.integration.test.ts and apps/web/tests/inventory-classification.spec.ts (separate classification edits and filtering with categories)",
+        "docs/erp/requirements/ap01-4-item-groups-tags.md#baseline-and-classification-model"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Category and assignment have stable entities and a dedicated surface. Merchandise groups, typed attributes and item tags have no equivalent Inventory entities.",
         "Gap or follow-up — Agree four distinct meanings and IDs. Ensure UI and filters can remain distinct without duplicating taxonomies.",
-        "Audit dependencies — ART-008, ART-019, MER-001"
+        "Audit dependencies — ART-008, ART-019, MER-001",
+        "AP01.4 keeps categories, commercial groups and free tags distinct. The technical attribute definition/value contract in MER-001 remains open."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:50:43Z"
     },
     {
       "requirementId": "KUN-001",
@@ -6174,16 +6194,18 @@
         "tests": "missing"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-072"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-072",
+        "docs/erp/requirements/ap01-4-item-groups-tags.md#item-groups-and-tag-namespaces"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — SupportTicket.tags describe tickets; they do not categorize CRM counterparties.",
         "Gap or follow-up — Decide reusable tag contract and linking scope, distinct from pricing group KUN-032.",
-        "Audit dependencies — KUN-032"
+        "Audit dependencies — KUN-032",
+        "Future CRM customer tag assignments may reuse the ERP tag vocabulary through a separately scoped domain and typed relationship."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:50:43Z"
     },
     {
       "requirementId": "KUN-073",
@@ -7375,16 +7397,18 @@
         "tests": "missing"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-056"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-056",
+        "docs/erp/requirements/ap01-4-item-groups-tags.md#item-groups-and-tag-namespaces"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Tags are available e.g. for Support tickets, not supplier counterparties.",
         "Gap or follow-up — Add authorized supplier tagging and intended query/filter semantics after shared extension decisions.",
-        "Audit dependencies — LIE-055, KUN-072"
+        "Audit dependencies — LIE-055, KUN-072",
+        "Future Purchasing supplier tag assignments may reuse the ERP tag vocabulary through a separately scoped domain and typed relationship."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:50:43Z"
     },
     {
       "requirementId": "LIE-057",
@@ -9503,16 +9527,18 @@
         "tests": "missing"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#pro-008"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#pro-008",
+        "docs/erp/requirements/ap01-4-item-groups-tags.md#commercial-use-and-ap05-dependencies"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — InventoryCategory is a navigation classification. No merchandise-group commission override is registered.",
         "Gap or follow-up — Define approved merchandise group, propagation and rate priority without coupling license to Inventory.",
-        "Audit dependencies — STD-003, PRO-006, PRO-020"
+        "Audit dependencies — STD-003, PRO-006, PRO-020",
+        "AP01.4 delivers stable group identity only. Representatives still owns commission rules and business-time group snapshots."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:50:43Z"
     },
     {
       "requirementId": "PRO-009",
@@ -9797,22 +9823,27 @@
     {
       "requirementId": "STD-003",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#std-003"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#std-003",
+        "AP01.4 database — packages/db/prisma/migrations/202612020004_inventory_classification/migration.sql (InventoryItemGroup, WG number allocation under project lock, project uniqueness and version timestamps)",
+        "AP01.4 backend — apps/api/src/modules/inventory/classification.ts and classification-routes.ts (group directory, paging, counts and optimistic writes)",
+        "AP01.4 frontend — apps/web/src/modules/inventory/classification-workspace.tsx and classification-fields.tsx (group management and linked article navigation)",
+        "AP01.4 tests — scripts/test-inventory-classification-migration.ts, apps/api/tests/inventory-classification.integration.test.ts and apps/web/tests/inventory-classification.spec.ts (concurrent group allocation and management UI)"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Inventory has scoped hierarchical category assignment. It has no separate merchandise-group identifier or rule/commission dimension.",
         "Gap or follow-up — Decide whether a broadly assigned hierarchy satisfies part of merchandising, then define separate identity and product relations if needed.",
-        "Audit dependencies — KAT-001, PRO-008, inventory"
+        "Audit dependencies — KAT-001, PRO-008, inventory",
+        "Inventory owns the flat group catalog. Assignment identity is the UUID. Future reporting, commissions and finance need a contract to retain the group effective when the business record is issued."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:50:43Z"
     },
     {
       "requirementId": "STD-004",
@@ -11573,16 +11604,18 @@
         "tests": "missing"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ux-008"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ux-008",
+        "docs/erp/requirements/ap01-4-item-groups-tags.md#commercial-use-and-ap05-dependencies"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Native lists select one article or CRM row; individual PATCH operations and CRM contact import are separate from bulk update.",
         "Gap or follow-up — Define selected/filtered scope, preview, permission per target, concurrency and partial failure handling before a bulk write.",
-        "Audit dependencies — UX-007, UX-015, ARC-013"
+        "Audit dependencies — UX-007, UX-015, ARC-013",
+        "Inventory article classification needs the AP05 bulk-edit contract before offering multi-record assignment and removal."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:50:43Z"
     },
     {
       "requirementId": "UX-009",
@@ -11593,16 +11626,18 @@
         "tests": "missing"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ux-009"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ux-009",
+        "docs/erp/requirements/ap01-4-item-groups-tags.md#commercial-use-and-ap05-dependencies"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — SetupDialogs creates a blank new article. No action derives a copy from a selected article and previews which relationships carry over.",
         "Gap or follow-up — Define copyable fields and relationship reuse for new IDs. A dedicated copy record is unnecessary if only validated create and scoped audit are needed.",
-        "Audit dependencies — ART-001, UX-015"
+        "Audit dependencies — ART-001, UX-015",
+        "An eventual AP05 article duplication flow can use the current article group's stable identity. The category duplicate operation remains scoped to categories."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:50:43Z"
     },
     {
       "requirementId": "UX-010",
@@ -11647,22 +11682,25 @@
     {
       "requirementId": "UX-012",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ux-012"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ux-012",
+        "AP01.4 Inventory evidence — apps/web/src/modules/inventory/classification-fields.tsx, apps/api/tests/inventory-classification.integration.test.ts and apps/web/tests/inventory-classification.spec.ts",
+        "docs/erp/requirements/ap01-4-item-groups-tags.md#api-filters-and-workspace"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Inventory displays categories and values with no separate color/tag authoring or assignment semantics. Standard UI badges do not define a tag master.",
         "Gap or follow-up — Separate tags from categories and merchandising groups, then define label/color/a11y behavior and filter indexes.",
-        "Audit dependencies — KAT-001, STD-003, CF-011"
+        "Audit dependencies — KAT-001, STD-003, CF-011",
+        "Inventory now offers readable colored article tags, personal list columns and tag filters. AP05 still owns the wider extension and UX contract."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:50:43Z"
     },
     {
       "requirementId": "UX-013",
@@ -11873,16 +11911,18 @@
         "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#arc-001"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#arc-001",
+        "AP01.4 Inventory evidence — scripts/test-inventory-classification-migration.ts, apps/api/tests/rls-matrix.integration.test.ts, apps/api/tests/inventory-classification.integration.test.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Scoped DB transactions, composite ownership and server role/module checks are present. Worker dispatch takes project scope and checks registered owner. Sales verifies tenant and workspace isolation for its new tables.",
         "Gap or follow-up — Retain FORCE RLS and nullable/new-table coverage when extending ERP. The browser does not enforce DB/API/job isolation. RLS and route isolation passed, and the worker batch checks dispatch with a missing resource. It does not exercise every ERP worker scenario across tenants.",
-        "Audit dependencies — ARC-003, ARC-005, ARC-009"
+        "Audit dependencies — ARC-003, ARC-005, ARC-009",
+        "AP01.4 exercised project and domain isolation for item groups, ERP tags and article-tag assignments."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:50:43Z"
     },
     {
       "requirementId": "ARC-002",
@@ -11914,16 +11954,18 @@
       },
       "evidence": [
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#arc-003",
-        "AP00 executed verification — docs/erp/requirements/gap-analysis.md#execution"
+        "AP00 executed verification — docs/erp/requirements/gap-analysis.md#execution",
+        "AP01.4 Inventory evidence — apps/api/tests/access-matrix.integration.test.ts, apps/api/tests/inventory-classification.integration.test.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Module enforcement checks entitlement and current scope independently of presentation. AP00 passed explicit dependency, unknown module and disabled legacy Sales path tests.",
         "Gap or follow-up — Any new ERP endpoint, worker or connector must use its registered owner and entitlement. AP00 checked existing contracts and a synthetic local environment.",
-        "Audit dependencies — ARC-001, ARC-014"
+        "Audit dependencies — ARC-001, ARC-014",
+        "AP01.4 classification uses Inventory membership, activation, entitlement and editor checks. Tests cover Inventory-only access and entitlement denial."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:50:43Z"
     },
     {
       "requirementId": "ARC-004",
@@ -12034,16 +12076,18 @@
         "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#arc-009"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#arc-009",
+        "AP01.4 Inventory evidence — packages/db/prisma/migrations/202612020004_inventory_classification/migration.sql, scripts/test-inventory-classification-migration.ts, apps/api/tests/rls-matrix.integration.test.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Project, workspace and record keys exist across scoped migrations and Inventory. Stock SKU uniqueness is per project and location; InventoryArticle UUID is unique but master SKU has a nonunique lookup index.",
         "Gap or follow-up — Approve SKU normalization and uniqueness scope, then handle existing duplicates without merging merely by text. Preserve primary IDs and historical references.",
-        "Audit dependencies — ART-001, CMP-005, ARC-007"
+        "Audit dependencies — ART-001, CMP-005, ARC-007",
+        "AP01.4 adds composite scoped group/tag references, unique project-local group numbers, domain-scoped names and indexed assignment lookups."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T13:50:43Z"
     },
     {
       "requirementId": "ARC-010",
