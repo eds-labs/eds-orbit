@@ -266,7 +266,14 @@
         "AP01.5b backend — apps/api/src/modules/inventory/variants.ts (reads separately scoped parent and child roles)",
         "AP01.5b frontend — apps/web/src/modules/inventory/article-variant.tsx (shows the child's group and its combination)",
         "AP01.5b executed tests — apps/api/tests/inventory-attributes.integration.test.ts and apps/web/tests/inventory-variants.spec.ts (separate child and group workflows)",
-        "docs/erp/requirements/ap01-5b-variants.md#verification-by-requirement"
+        "docs/erp/requirements/ap01-5b-variants.md#verification-by-requirement",
+        "AP01.4b database — packages/db/prisma/migrations/202612020007_inventory_article_master/migration.sql (stock, packaging and service and the service/nonstock constraint)",
+        "AP01.4b backend — apps/api/src/modules/inventory/article-master.ts and apps/api/src/modules/inventory/article-policy.ts (type and stock-mode validation)",
+        "AP01.4b frontend — apps/web/src/modules/inventory/article-master-fields.tsx (supported type choices and stock-mode control)",
+        "AP01.4b executed — apps/api/tests/inventory-article-master.integration.test.ts (stock, packaging, service and blocked switching)",
+        "AP01.4b executed — apps/api/tests/sales-operations.integration.test.ts (typed native nonstock invoicing)",
+        "AP01.4b executed Chromium — apps/web/tests/inventory-article-master.spec.ts (create a native service and check its nonstock mode)",
+        "docs/erp/requirements/ap01-4b-article-master-lifecycle.md#verification-by-requirement"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -274,21 +281,29 @@
         "Observed — The position variant is a copied label. Sales can handle a service line without an item, but the article has no type discriminator.",
         "Gap or follow-up — Define item, service, variant and set semantics and stock applicability before introducing a discriminant.",
         "Audit dependencies — REL-001, MER-011",
-        "AP01.5b — A sellable child role and separate non-orderable group are defined through explicit relationships. The broader classification of standalone articles, services, virtual items, sets, packaging and vouchers remains open."
+        "AP01.5b — A sellable child role and separate non-orderable group are defined through explicit relationships. The broader classification of standalone articles, services, virtual items, sets, packaging and vouchers remains open.",
+        "AP01.4b — The three supported types use explicit policy. AP01.5b separately identifies each variant child. Trade sets, vouchers, virtual fulfilment and production need their own process rules."
       ],
-      "lastReviewedAt": "2026-12-02T15:45:58Z"
+      "lastReviewedAt": "2026-12-02T16:27:35Z"
     },
     {
       "requirementId": "ART-012",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-012",
-        "docs/erp/requirements/ap01-5a-typed-item-attributes.md#category-resolution-defaults-and-completeness"
+        "docs/erp/requirements/ap01-5a-typed-item-attributes.md#category-resolution-defaults-and-completeness",
+        "AP01.4b database — packages/db/prisma/migrations/202612020007_inventory_article_master/migration.sql (five lifecycle states and the explicit release timestamp)",
+        "AP01.4b backend — apps/api/src/modules/inventory/article-master.ts (versioned transitions, impact preview, required values and archive guards)",
+        "AP01.4b frontend — apps/web/src/modules/inventory/article-lifecycle.tsx (impact review, reasons and explicit confirmation)",
+        "AP01.4b executed — apps/api/tests/inventory-article-master.integration.test.ts (activation, stale versions, archive and historical stock)",
+        "AP01.4b executed — scripts/test-inventory-article-master-migration.ts (legacy defaults and retained references)",
+        "AP01.4b executed Chromium — apps/web/tests/inventory-article-master.spec.ts (create a draft, preview activation quality, activate, preview an archive blocker and deactivate tracked stock)",
+        "docs/erp/requirements/ap01-4b-article-master-lifecycle.md#verification-by-requirement"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -296,89 +311,123 @@
         "Observed — Only the optimistic version exists. Project/module deactivation changes access for the entire project.",
         "Gap or follow-up — Define lifecycle states, soft archival, search/sale policy and history retention with existing references.",
         "Audit dependencies — ARC-010, UX-016",
-        "AP01.5a computes technical completeness independently of lifecycle. A later release policy can consume this state."
+        "AP01.5a computes technical completeness independently of lifecycle. A later release policy can consume this state.",
+        "AP01.4b — Draft, active, discontinued, inactive and archived states use explicit transitions. Archive is blocked by live commitments, reservations, balances and shipments. Historical data remains available through its existing references."
       ],
-      "lastReviewedAt": "2026-12-02T14:22:35Z"
+      "lastReviewedAt": "2026-12-02T16:27:35Z"
     },
     {
       "requirementId": "ART-013",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-013"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-013",
+        "AP01.4b database — packages/db/prisma/migrations/202612020007_inventory_article_master/migration.sql (independent sales flag and lifecycle)",
+        "AP01.4b backend — apps/api/src/modules/inventory/article-policy.ts and apps/api/src/modules/sales/service.ts (offer validation and commitment boundary)",
+        "AP01.4b frontend — apps/web/src/modules/inventory/article-master-fields.tsx (sales flag and effective reason)",
+        "AP01.4b executed — apps/api/tests/inventory-article-master.integration.test.ts (independence and status)",
+        "AP01.4b executed — apps/api/tests/sales-operations.integration.test.ts (new-offer denial, acceptance denial and continued fulfilment)",
+        "AP01.4b executed Chromium — apps/web/tests/inventory-article-master.spec.ts (disable sales without changing purchasing and see the effective sales denial after activation)",
+        "docs/erp/requirements/ap01-4b-article-master-lifecycle.md#verification-by-requirement"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Sales has order status and role gates; there is no sellable state for an article.",
         "Gap or follow-up — Enforce explicit sellability at the Sales boundary and preserve issued lines.",
-        "Audit dependencies — ART-012, module:sales"
+        "Audit dependencies — ART-012, module:sales",
+        "AP01.4b — Sales checks new offers and uncommitted acceptance. The accepted order keeps its own fulfilment, return and correction path."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T16:27:35Z"
     },
     {
       "requirementId": "ART-014",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "partial",
+        "frontend": "verified",
+        "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-014"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-014",
+        "AP01.4b database — packages/db/prisma/migrations/202612020007_inventory_article_master/migration.sql (independent purchase flag and lifecycle)",
+        "AP01.4b backend — apps/api/src/modules/inventory/article-policy.ts (central effective purchase eligibility)",
+        "AP01.4b frontend — apps/web/src/modules/inventory/article-master-fields.tsx (purchase flag and effective reason)",
+        "AP01.4b executed — apps/api/tests/inventory-article-master.integration.test.ts (independence, inactive status and discontinued purchasing)",
+        "AP01.4b executed Chromium — apps/web/tests/inventory-article-master.spec.ts (verify that purchasing remains enabled when sales is changed)",
+        "docs/erp/requirements/ap01-4b-article-master-lifecycle.md#verification-by-requirement"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — No master-data purchase flag or registered purchasing module is present.",
         "Gap or follow-up — Agree item buyability and sourcing eligibility without deriving it from the Sales toggle.",
-        "Audit dependencies — BEZ-001, module:purchasing"
+        "Audit dependencies — BEZ-001, module:purchasing",
+        "AP01.4b — The Inventory flag and effective decision are tested. Procurement order integration remains with AP02."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T16:27:35Z"
     },
     {
       "requirementId": "ART-015",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-015"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-015",
+        "AP01.4b database — packages/db/prisma/migrations/202612020007_inventory_article_master/migration.sql (explicit stock mode and service compatibility)",
+        "AP01.4b backend — apps/api/src/modules/inventory/article-master.ts and apps/api/src/modules/inventory/service.ts (switching and regular stock restrictions)",
+        "AP01.4b frontend — apps/web/src/modules/inventory/article-master-fields.tsx and apps/web/src/modules/inventory/article-lifecycle.tsx (stock-mode control and impact)",
+        "AP01.4b executed — apps/api/tests/inventory-article-master.integration.test.ts (nonstock positions and unsafe switching, unchanged retained stock)",
+        "AP01.4b executed — apps/api/tests/sales-operations.integration.test.ts (nonstock reservation boundary)",
+        "AP01.4b executed — apps/api/tests/customer-shipping.integration.test.ts (physical shipping exclusion of nonstock lines)",
+        "AP01.4b executed Chromium — apps/web/tests/inventory-article-master.spec.ts (check a service's nonstock rule and preserve a tracked balance during deactivation)",
+        "docs/erp/requirements/ap01-4b-article-master-lifecycle.md#verification-by-requirement"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — An item may be created without any stock position, and positions can be added later. This does not persist an explicit tracking choice.",
         "Gap or follow-up — Define the tracked/untracked rule, downstream reservation behavior and safeguards against switching with balances.",
-        "Audit dependencies — ART-011, BST-001"
+        "Audit dependencies — ART-011, BST-001",
+        "AP01.4b — Tracked and nonstock workflows use the existing article and position identities. Component-based stock and later warehouse quality belong to their respective process scopes."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T16:27:35Z"
     },
     {
       "requirementId": "ART-016",
       "status": {
-        "database": "partial",
+        "database": "verified",
         "backend": "partial",
-        "frontend": "missing",
-        "tests": "missing"
+        "frontend": "verified",
+        "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-016"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-016",
+        "AP01.4b database — packages/db/prisma/migrations/202612020007_inventory_article_master/migration.sql (same-scope ErpTaxClass relation)",
+        "AP01.4b backend — apps/api/src/modules/inventory/article-master.ts and apps/api/src/modules/sales/service.ts (scoped assignment, explicit rate validation and snapshots)",
+        "AP01.4b frontend — apps/web/src/modules/inventory/article-master-fields.tsx (tax class directory and assignment)",
+        "AP01.4b executed — apps/api/tests/inventory-article-master.integration.test.ts (assignment without Finance, archived and cross-project references)",
+        "AP01.4b executed — apps/api/tests/sales-operations.integration.test.ts (explicit tax retained in invoices)",
+        "AP01.4b executed — apps/api/tests/rls-matrix.integration.test.ts (least-privilege shared tax directory)",
+        "AP01.4b executed Chromium — apps/web/tests/inventory-article-master.spec.ts (create a tax class in Inventory and persist its assignment in article detail)",
+        "docs/erp/requirements/ap01-4b-article-master-lifecycle.md#verification-by-requirement"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Sales takes a tax basis-point value on a line. The tax number is captured in the issued snapshot and is independent of item master.",
         "Gap or follow-up — Add optional tax-class reference and jurisdiction resolution. Retain the supplied historical rate on old documents.",
-        "Audit dependencies — STD-009, module:finance, module:sales"
+        "Audit dependencies — STD-009, module:finance, module:sales",
+        "AP01.4b — The class is an optional Inventory classification. Jurisdiction, dates, effective rate, override rules and category defaults remain pending."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T16:27:35Z"
     },
     {
       "requirementId": "ART-017",
@@ -409,22 +458,29 @@
     {
       "requirementId": "ART-018",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-018"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-018",
+        "AP01.4b database — packages/db/prisma/migrations/202612020007_inventory_article_master/migration.sql (scoped internalNote text)",
+        "AP01.4b backend — apps/api/src/modules/inventory/article-master.ts (authorised detail projection and exclusion from list summary)",
+        "AP01.4b frontend — apps/web/src/modules/inventory/article-master-fields.tsx (shared internal note draft)",
+        "AP01.4b executed — apps/api/tests/inventory-article-master.integration.test.ts (private detail and list omission)",
+        "AP01.4b executed Chromium — apps/web/tests/inventory-article-master.spec.ts (edit the internal note in quick view, save the shared draft in full view and confirm list exclusion)",
+        "docs/erp/requirements/ap01-4b-article-master-lifecycle.md#verification-by-requirement"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Movement reasons describe a specific booking. No internal remark attaches to the item record.",
         "Gap or follow-up — Add access-scoped remark behavior distinct from public descriptions and booking history.",
-        "Audit dependencies — ART-031"
+        "Audit dependencies — ART-031",
+        "AP01.4b — The note is article master data with authorised Inventory detail visibility. Commercial projections and stock movements carry their own fields."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T16:27:35Z"
     },
     {
       "requirementId": "ART-019",
@@ -454,122 +510,165 @@
     {
       "requirementId": "ART-020",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-020"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-020",
+        "AP01.4b database — packages/db/prisma/migrations/202612020007_inventory_article_master/migration.sql (DATE releaseDate and ordered planning dates)",
+        "AP01.4b backend — apps/api/src/modules/inventory/article-master.ts (calendar dates and project-day comparison)",
+        "AP01.4b frontend — apps/web/src/modules/inventory/article-master-fields.tsx (appearance date in shared draft)",
+        "AP01.4b executed — apps/api/tests/inventory-article-master.integration.test.ts (calendar-day roundtrip, ordering and filters)",
+        "AP01.4b executed Chromium — apps/web/tests/inventory-article-master.spec.ts (persist the appearance date through the shared article draft)",
+        "docs/erp/requirements/ap01-4b-article-master-lifecycle.md#verification-by-requirement"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Inventory has no scheduled market-release date or start window.",
         "Gap or follow-up — Decide publication semantics, time zone and ERP versus channel ownership before adding the date.",
-        "Audit dependencies — ART-013, EC-001"
+        "Audit dependencies — ART-013, EC-001",
+        "AP01.4b — The appearance date is a project-calendar planning field. Activation and channel release are explicit independent decisions."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T16:27:35Z"
     },
     {
       "requirementId": "ART-021",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-021"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-021",
+        "AP01.4b database — packages/db/prisma/migrations/202612020007_inventory_article_master/migration.sql (DATE discontinueDate and ordered planning dates)",
+        "AP01.4b backend — apps/api/src/modules/inventory/article-master.ts (project-calendar date and lifecycle separation)",
+        "AP01.4b frontend — apps/web/src/modules/inventory/article-master-fields.tsx (discontinuation date in shared draft)",
+        "AP01.4b executed — apps/api/tests/inventory-article-master.integration.test.ts (calendar-day roundtrip, ordering and filters)",
+        "AP01.4b executed Chromium — apps/web/tests/inventory-article-master.spec.ts (persist the discontinuation date through the shared article draft)",
+        "docs/erp/requirements/ap01-4b-article-master-lifecycle.md#verification-by-requirement"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Inventory does not store discontinuation dates or derive a sell-by lifecycle.",
         "Gap or follow-up — Separate item phase-out from soft archival and channel availability.",
-        "Audit dependencies — ART-012, ART-022"
+        "Audit dependencies — ART-012, ART-022",
+        "AP01.4b — The discontinuation date is recorded for planning. It creates no stock or lifecycle transition."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T16:27:35Z"
     },
     {
       "requirementId": "ART-022",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-022"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-022",
+        "AP01.4b database — packages/db/prisma/migrations/202612020007_inventory_article_master/migration.sql (same-scope successor reference and serialized cycle guard)",
+        "AP01.4b backend — apps/api/src/modules/inventory/article-master.ts (scoped validated assignment and direct reference)",
+        "AP01.4b frontend — apps/web/src/modules/inventory/article-master-fields.tsx (search, assignment and link to successor)",
+        "AP01.4b executed — apps/api/tests/inventory-article-master.integration.test.ts (foreign, self and simultaneous cyclic references)",
+        "AP01.4b executed — scripts/test-inventory-article-master-migration.ts (database concurrency and references)",
+        "AP01.4b executed Chromium — apps/web/tests/inventory-article-master.spec.ts (select a successor in quick view and confirm the saved article ID)",
+        "docs/erp/requirements/ap01-4b-article-master-lifecycle.md#verification-by-requirement"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — An item may be versioned, but has no successor relationship.",
         "Gap or follow-up — Use a typed successor edge with lifecycle validity and cycle policy.",
-        "Audit dependencies — ART-021, REL-009"
+        "Audit dependencies — ART-021, REL-009",
+        "AP01.4b — The single successor relation shares its identity with REL-009. Historical obligations and inventory keep their existing references."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T16:27:35Z"
     },
     {
       "requirementId": "ART-023",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-023"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-023",
+        "AP01.4b database — packages/db/prisma/migrations/202612020007_inventory_article_master/migration.sql (article origin country code shape)",
+        "AP01.4b backend — apps/api/src/modules/inventory/article-master-schemas.ts (shared ERP country set, uppercasing and validation)",
+        "AP01.4b frontend — apps/web/src/modules/inventory/article-master-fields.tsx (article origin combobox)",
+        "AP01.4b executed — apps/api/tests/inventory-article-master.integration.test.ts (country validation, normalization and filtering)",
+        "AP01.4b executed Chromium — apps/web/tests/inventory-article-master.spec.ts (persist the selected origin, filter by it and show it in a personal table column)",
+        "docs/erp/requirements/ap01-4b-article-master-lifecycle.md#verification-by-requirement"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — There is no product country-of-origin link. An organization address or sale document country is a separate fact.",
         "Gap or follow-up — Record explicit origin per trade item with validation and historical shipment use where required.",
-        "Audit dependencies — module:logistics"
+        "Audit dependencies — module:logistics",
+        "AP01.4b — The ISO 3166-1 alpha-2 Inventory master value is verified. Logistics customs and shipment documentation are a separate integration."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T16:27:35Z"
     },
     {
       "requirementId": "ART-024",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-024"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-024",
+        "AP01.4b database — packages/db/prisma/migrations/202612020007_inventory_article_master/migration.sql (textual customs identifier and optional classification system)",
+        "AP01.4b backend — apps/api/src/modules/inventory/article-master.ts (shape, textual leading zeros and system/code validation)",
+        "AP01.4b frontend — apps/web/src/modules/inventory/article-master-fields.tsx (customs code and optional system)",
+        "AP01.4b executed — apps/api/tests/inventory-article-master.integration.test.ts (textual customs validation, filtering and roundtrip)",
+        "AP01.4b executed Chromium — apps/web/tests/inventory-article-master.spec.ts (persist the classification and confirm leading zeroes in the narrow full detail view)",
+        "docs/erp/requirements/ap01-4b-article-master-lifecycle.md#verification-by-requirement"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — No tariff code on article master appears in either Inventory DTO. Shipping records only the current fulfillment fields.",
         "Gap or follow-up — Choose classification, format and validity rules and a handoff to shipment snapshots.",
-        "Audit dependencies — ART-023, module:logistics"
+        "Audit dependencies — ART-023, module:logistics",
+        "AP01.4b — The Inventory master field preserves leading zeros and allows the same code on several articles. Legal classification or documentation evidence belongs to Logistics."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T16:27:35Z"
     },
     {
       "requirementId": "ART-025",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-025"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-025",
+        "AP01.4b database — packages/db/prisma/migrations/202612020007_inventory_article_master/migration.sql (article condition enumeration and unknown default)",
+        "AP01.4b backend — apps/api/src/modules/inventory/article-master.ts (validated independent article field and filters)",
+        "AP01.4b frontend — apps/web/src/modules/inventory/article-master-fields.tsx (article condition selector)",
+        "AP01.4b executed — apps/api/tests/inventory-article-master.integration.test.ts (unknown legacy default, selected condition and filtering)",
+        "AP01.4b executed Chromium — apps/web/tests/inventory-article-master.spec.ts (select refurbished condition and verify the saved value)",
+        "docs/erp/requirements/ap01-4b-article-master-lifecycle.md#verification-by-requirement"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Position on-hand/reserved values do not encode item condition.",
         "Gap or follow-up — Decide whether condition is a sellable variant or scoped stock quality dimension. Retain existing references and balance meaning.",
-        "Audit dependencies — MER-011, module:wms"
+        "Audit dependencies — MER-011, module:wms",
+        "AP01.4b — The condition describes the sellable article and stays independent of quarantine, returns and physical stock quality."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T16:27:35Z"
     },
     {
       "requirementId": "ART-026",
@@ -2851,22 +2950,30 @@
     {
       "requirementId": "REL-009",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#rel-009"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#rel-009",
+        "AP01.4b database — packages/db/prisma/migrations/202612020007_inventory_article_master/migration.sql (the same successor reference as ART-022)",
+        "AP01.4b backend — apps/api/src/modules/inventory/article-master.ts (scope, optimistic write and recursive cycle guards)",
+        "AP01.4b frontend — apps/web/src/modules/inventory/article-master-fields.tsx (successor selection and direct article link)",
+        "AP01.4b executed — apps/api/tests/inventory-article-master.integration.test.ts (scope and concurrent cycle rejection)",
+        "AP01.4b executed — scripts/test-inventory-article-master-migration.ts (serialized database cycle guard)",
+        "AP01.4b executed Chromium — apps/web/tests/inventory-article-master.spec.ts (select a successor in quick view and confirm the saved article ID)",
+        "docs/erp/requirements/ap01-4b-article-master-lifecycle.md#verification-by-requirement"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Article links contain category assignments only. No replacement chain or effective date exists.",
         "Gap or follow-up — Use the shared successor edge for ART-022 and define precedence over archival.",
-        "Audit dependencies — ART-022, ART-012"
+        "Audit dependencies — ART-022, ART-012",
+        "AP01.4b — ART-022 and REL-009 use the same explicit link. It has no automatic commercial substitution or stock transfer rule."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T16:27:35Z"
     },
     {
       "requirementId": "REL-010",
@@ -4533,7 +4640,13 @@
       },
       "evidence": [
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-014",
-        "AP01.5a slice evidence — apps/api/src/modules/inventory/category-attribute-rules.ts, apps/api/src/modules/inventory/article-attributes.ts, apps/web/src/modules/inventory/category-attributes-dialog.tsx, apps/web/src/modules/inventory/article-attributes.tsx, docs/erp/requirements/ap01-5a-typed-item-attributes.md#evidence-by-requirement, apps/api/tests/inventory-attributes.integration.test.ts, apps/web/tests/inventory-attributes.spec.ts"
+        "AP01.5a slice evidence — apps/api/src/modules/inventory/category-attribute-rules.ts, apps/api/src/modules/inventory/article-attributes.ts, apps/web/src/modules/inventory/category-attributes-dialog.tsx, apps/web/src/modules/inventory/article-attributes.tsx, docs/erp/requirements/ap01-5a-typed-item-attributes.md#evidence-by-requirement, apps/api/tests/inventory-attributes.integration.test.ts, apps/web/tests/inventory-attributes.spec.ts",
+        "AP01.4b database — packages/db/prisma/migrations/202612020007_inventory_article_master/migration.sql (existing typed category requirements used in activation)",
+        "AP01.4b backend — apps/api/src/modules/inventory/article-master.ts (activation blocks missing invalid or unresolved required attribute values)",
+        "AP01.4b frontend — apps/web/src/modules/inventory/article-master-fields.tsx and apps/web/src/modules/inventory/article-lifecycle.tsx (visible completeness and review)",
+        "AP01.4b executed — apps/api/tests/inventory-article-master.integration.test.ts (required category values gate activation)",
+        "AP01.4b executed Chromium — apps/web/tests/inventory-article-master.spec.ts (display and review missing required attributes before activation)",
+        "docs/erp/requirements/ap01-4b-article-master-lifecycle.md#verification-by-requirement"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -4541,9 +4654,10 @@
         "Observed — Global schema constraints exist for standard saved fields only. Categories do not contribute required checks.",
         "Gap or follow-up — Use category applicability policy and server-side validation with defined multi-category precedence.",
         "Audit dependencies — MER-008, CF-016",
-        "AP01.5a computes required technical attributes and shows missing values. General configurable required fields and lifecycle-based blocking remain open."
+        "AP01.5a computes required technical attributes and shows missing values. General configurable required fields and lifecycle-based blocking remain open.",
+        "AP01.4b — The scope is category-required technical attributes. General configurable mandatory fields depend on AP05."
       ],
-      "lastReviewedAt": "2026-12-02T14:22:35Z"
+      "lastReviewedAt": "2026-12-02T16:27:35Z"
     },
     {
       "requirementId": "KAT-015",
@@ -10107,16 +10221,24 @@
         "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#std-009"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#std-009",
+        "AP01.4b database — packages/db/prisma/migrations/202612020007_inventory_article_master/migration.sql (project classification identity separated from applied rates)",
+        "AP01.4b backend — apps/api/src/modules/inventory/article-master.ts and apps/api/src/modules/sales/service.ts (optional class mapping and explicit historical applied values)",
+        "AP01.4b frontend — apps/web/src/modules/inventory/article-master-fields.tsx (Inventory directory and assignment)",
+        "AP01.4b executed — apps/api/tests/inventory-article-master.integration.test.ts (scope and usability without Finance)",
+        "AP01.4b executed — apps/api/tests/sales-operations.integration.test.ts (preserved explicit rate snapshot)",
+        "AP01.4b executed Chromium — apps/web/tests/inventory-article-master.spec.ts (create and assign a shared tax class from Inventory)",
+        "docs/erp/requirements/ap01-4b-article-master-lifecycle.md#verification-by-requirement"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Sales validates per-line tax basis points and retains them through typed line and invoice snapshots. It does not derive rates from article tax-class metadata.",
         "Gap or follow-up — Approve a tax-class identity and effective rate selection policy independently of historic snapshot data. Cover override and effective date acceptance.",
-        "Audit dependencies — ARC-006, ARC-011, inventory, sales, finance"
+        "Audit dependencies — ARC-006, ARC-011, inventory, sales, finance",
+        "AP01.4b — Jurisdiction, effective periods, calculated rates and authorised override policy await the Finance/ERP rule contract."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T16:27:35Z"
     },
     {
       "requirementId": "STD-010",
@@ -11925,16 +12047,24 @@
         "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ux-016"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ux-016",
+        "AP01.4b database — packages/db/prisma/migrations/202612020007_inventory_article_master/migration.sql (retained article identities and archive state)",
+        "AP01.4b backend — apps/api/src/modules/inventory/article-master.ts (versioned non-destructive Inventory archival)",
+        "AP01.4b frontend — apps/web/src/modules/inventory/article-lifecycle.tsx (reviewed status transition)",
+        "AP01.4b executed — apps/api/tests/inventory-article-master.integration.test.ts (archive blockers and readable historic records)",
+        "AP01.4b executed — scripts/test-inventory-article-master-migration.ts (retained physical and document history)",
+        "AP01.4b executed Chromium — apps/web/tests/inventory-article-master.spec.ts (review archive impact and keep tracked history when deactivating)",
+        "docs/erp/requirements/ap01-4b-article-master-lifecycle.md#verification-by-requirement"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Finance cost center archive preserves references and CRM rejects protected deletes. Inventory provides no archived article state.",
         "Gap or follow-up — Add non-destructive domain archival with read compatibility for prior order/stock links, and decide archived search/default behavior.",
-        "Audit dependencies — ARC-010, CMP-013"
+        "Audit dependencies — ARC-010, CMP-013",
+        "AP01.4b — Inventory adds archive handling for articles. This is evidence for one module of the broader AP05 requirement."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T16:27:35Z"
     },
     {
       "requirementId": "UX-017",
@@ -12258,16 +12388,24 @@
         "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#arc-010"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#arc-010",
+        "AP01.4b database — packages/db/prisma/migrations/202612020007_inventory_article_master/migration.sql (scoped retained article and related identities)",
+        "AP01.4b backend — apps/api/src/modules/inventory/article-master.ts (permissioned lifecycle transition and safe blockers)",
+        "AP01.4b frontend — apps/web/src/modules/inventory/article-lifecycle.tsx (impact preview and writing rights)",
+        "AP01.4b executed — apps/api/tests/inventory-article-master.integration.test.ts (rights and archive/recovery workflows)",
+        "AP01.4b executed — scripts/test-inventory-article-master-migration.ts (preserved references and role separation)",
+        "AP01.4b executed Chromium — apps/web/tests/inventory-article-master.spec.ts (show why the article is blocked from archival when stock remains)",
+        "docs/erp/requirements/ap01-4b-article-master-lifecycle.md#verification-by-requirement"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Finance archives cost centers and protects references, and CRM rejects deletions of referenced counterparties. InventoryArticle lacks archivedAt and no archive action exists.",
         "Gap or follow-up — Define archival transition and role, visibility of archived references, UI warning and rollback without deleting historical document links.",
-        "Audit dependencies — UX-016, CMP-013, ARC-005"
+        "Audit dependencies — UX-016, CMP-013, ARC-005",
+        "AP01.4b — Inventory archive respect for document and stock references adds module evidence. Wider AP05 archival coverage remains partial."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T16:27:35Z"
     },
     {
       "requirementId": "ARC-011",

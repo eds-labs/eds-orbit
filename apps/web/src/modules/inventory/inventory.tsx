@@ -54,6 +54,7 @@ import { ArticleDetails } from "./article-details";
 import { ArticleMakerPicker } from "./article-maker-fields";
 import { ArticleClassificationFilter } from "./classification-filter";
 import { ArticleAttributeFilter } from "./article-attribute-filter";
+import { ArticleMasterFilter, articleMasterListColumns } from "./article-master-list";
 import { CategoryAttributesDialog } from "./category-attributes-dialog";
 import { TagChips } from "./classification-chips";
 import { useInventoryArticleDraft } from "./article-drafts";
@@ -220,6 +221,8 @@ function ArticleWorkspace({
           withoutItemGroup: context.withoutItemGroup,
           withoutTags: context.withoutTags,
           attributeFilters: context.attributeFilters,
+          masterFilters: context.masterFilters,
+          includeQuality: preference.view.columns.some(({ id, visible }) => visible && id === "attributeQuality"),
           page: context.page,
           pageSize,
           sort: preference.view.sort.id,
@@ -352,6 +355,7 @@ function ArticleWorkspace({
         | "withoutItemGroup"
         | "withoutTags"
         | "attributeFilters"
+        | "masterFilters"
       >
     >,
   ) {
@@ -523,6 +527,7 @@ function ArticleWorkspace({
       withoutItemGroup: false,
       withoutTags: false,
       attributeFilters: undefined,
+      masterFilters: undefined,
       category: "all",
       selectedId: created.id,
     }));
@@ -598,6 +603,7 @@ function ArticleWorkspace({
       label: L("Tags", "Tags"),
       render: (row) => <TagChips tags={row.tags ?? []} locale={locale} />,
     },
+    ...articleMasterListColumns(locale),
   ];
   const total = list.data?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
@@ -835,6 +841,10 @@ function ArticleWorkspace({
               value={context.attributeFilters ?? []}
               onChange={(attributeFilters) => changeFilters({ attributeFilters })}
             />
+          )}
+          {!unavailable && (
+            <ArticleMasterFilter base={base} locale={locale} value={context.masterFilters ?? {}}
+              onChange={(masterFilters) => changeFilters({ masterFilters })} />
           )}
           {list.data?.mpnAmbiguous && (
             <Alert kind="warning">

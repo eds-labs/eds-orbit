@@ -7,6 +7,14 @@ import type {
   UnitDimension,
 } from "../../../../../packages/module-contracts/src/inventory-identities.ts";
 
+import {
+  articleMasterColumns,
+  type ArticleMaster,
+  type ArticleMasterFilters,
+  type ArticleMasterPatch,
+  type ArticleQuality,
+} from "./article-master-api";
+
 export const articleColumns = [
   "sku",
   "name",
@@ -22,6 +30,7 @@ export const articleColumns = [
   "itemGroupNumber",
   "itemGroupName",
   "tags",
+  ...articleMasterColumns,
 ] as const;
 export type ArticleColumn = (typeof articleColumns)[number];
 
@@ -54,6 +63,8 @@ export type ArticleRow = ArticleIdentity &
   Quantity &
   ArticleClassification & {
     primaryCategoryName: string | null;
+    master: Omit<ArticleMaster, "internalNote">;
+    attributeQuality: ArticleQuality | null;
     manufacturerName: string | null;
     brandName: string | null;
     manufacturerPartNumber: string | null;
@@ -61,6 +72,8 @@ export type ArticleRow = ArticleIdentity &
 export type StockPosition = Quantity & { id: string; location: string };
 export type ArticleDetail = ArticleIdentity &
   ArticleClassification & {
+    master: ArticleMaster;
+    attributeQuality: ArticleQuality;
     manufacturerId: string | null;
     brandId: string | null;
     manufacturerPartNumber: string | null;
@@ -152,6 +165,8 @@ export type ArticleListQuery = {
   withoutItemGroup?: boolean;
   withoutTags?: boolean;
   attributeFilters?: AttributeFilter[];
+  masterFilters?: ArticleMasterFilters;
+  includeQuality?: boolean;
   sort: ArticleColumn;
   direction: "asc" | "desc";
   page: number;
@@ -172,11 +187,14 @@ export type ArticlePatch = {
   identifiers?: ArticleIdentifierInput[];
   units?: ArticleUnitInput[];
   attributes?: AttributeChange[];
+  master?: ArticleMasterPatch;
 };
 type ArticleCreate = Pick<ArticleIdentity, "sku" | "name"> & {
   baseUnitCode: string;
   ean?: string | null;
   location?: string;
+  activate?: boolean;
+  master?: ArticleMasterPatch;
 };
 
 export const inventoryPath = (projectId: string) =>
@@ -197,6 +215,8 @@ export function articleListPath(base: string, query: ArticleListQuery) {
     withoutItemGroup,
     withoutTags,
     attributeFilters,
+    masterFilters,
+    includeQuality,
     ...parameters
   } = query;
   const params = new URLSearchParams(
@@ -212,6 +232,10 @@ export function articleListPath(base: string, query: ArticleListQuery) {
   if (withoutItemGroup) params.set("withoutItemGroup", "true");
   if (withoutTags) params.set("withoutTags", "true");
   if (attributeFilters?.length) params.set("attributeFilters", JSON.stringify(attributeFilters));
+  for (const [key, value] of Object.entries(masterFilters ?? {})) {
+    if (value !== undefined && value !== "") params.set(key, String(value));
+  }
+  if (includeQuality) params.set("includeQuality", "true");
   return `${base}/articles?${params}`;
 }
 

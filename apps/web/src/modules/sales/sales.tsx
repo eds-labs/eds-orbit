@@ -3,7 +3,7 @@ import styles from "@/platform/ui/operations.module.css";
 import { useState } from "react";
 import { useWorkspace } from "@/components/workspace-context";
 import { Alert, Button, Empty, Loading } from "@/components/ui/primitives";
-import { api, post, useResource } from "@/lib/api";
+import { api, ApiError, post, useResource } from "@/lib/api";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
 import {
   ActionForm,
@@ -37,13 +37,17 @@ type Order = {
   offerId: string;
   lines: Array<{
     id: string;
+    itemId: string | null;
     description: string;
     quantity: number;
     reserved: number;
     delivered: number;
     outstanding: number;
   }>;
-  deliveries: Array<{ id: string; lines: Array<{ quantity: number }> }>;
+  deliveries: Array<{
+    id: string;
+    lines: Array<{ lineId: string; quantity: number }>;
+  }>;
   invoices: Array<{
     id: string;
     invoiceId: string;
@@ -58,6 +62,7 @@ type Sales = {
     snapshot: { product: string; net: string; currency: string };
   }>;
   items: Item[];
+  nonstockArticles: Array<{ id: string; sku: string; name: string }>;
   offers: Offer[];
   orders: Order[];
   issuers: Array<{
@@ -66,6 +71,36 @@ type Sales = {
   }>;
 };
 const today = () => new Date().toISOString().slice(0, 10);
+const salePolicyErrors = new Map<string, readonly [string, string]>([
+  [
+    "ARTICLE_NOT_OPERATIONAL",
+    [
+      "Der Artikelstatus oder Artikeltyp sperrt diesen Verkauf.",
+      "The article status or type prevents this sale.",
+    ],
+  ],
+  [
+    "ARTICLE_SALE_DISABLED",
+    [
+      "Die Verkaufsfreigabe des Artikels ist deaktiviert.",
+      "Sales are disabled for this article.",
+    ],
+  ],
+  [
+    "SALE_STOCK_POSITION_REQUIRED",
+    [
+      "Wähle eine Lagerposition für den bestandsgeführten Artikel.",
+      "Choose a stock position for the stock-tracked article.",
+    ],
+  ],
+  [
+    "ARTICLE_STOCK_DISABLED",
+    [
+      "Der Artikel ist nicht bestandsführend.",
+      "This article is not stock-tracked.",
+    ],
+  ],
+] as const);
 export function SalesView() {
   const { project, locale, isOwner } = useWorkspace();
   const de = locale === "de",
@@ -80,14 +115,24 @@ export function SalesView() {
   const data = useResource<Sales>(base);
   const [selectedInvoice, setSelectedInvoice] = useState<string | null>(null);
   const act = async (path: string, body: unknown = {}) => {
-    await post(base + path, body);
-    data.refresh();
+    try {
+      await post(base + path, body);
+      data.refresh();
+    } catch (error) {
+      const message =
+        error instanceof ApiError
+          ? salePolicyErrors.get(error.code)
+          : undefined;
+      if (message) throw new Error(L(...message));
+      throw error;
+    }
   };
   if (data.loading) return <Loading />;
   if (data.error)
     return <ResourceError error={data.error} retry={data.refresh} />;
   if (!data.data) return null;
   const s = data.data;
+  const nonstockArticles = s.nonstockArticles ?? [];
   return (
     <div className={`support-page ${styles.root}`}>
       <PageHead
@@ -144,19 +189,33 @@ export function SalesView() {
                 ).map((value) => ({ value, label: value })),
               },
               {
-                name: "itemId",
+                name: "lineSource",
                 required: false,
-                label: L("Artikel", "Item"),
+                label: L("Artikel oder Leistung", "Item or service"),
                 options: [
-                  { value: "", label: L("Dienstleistung", "Service") },
+                  {
+                    value: "",
+                    label: L("Freie Leistungsposition", "Manual service line"),
+                  },
                   ...s.items.map((i) => ({
-                    value: i.id,
-                    label: i.sku + " · " + i.variant,
+                    value: "stock:" + i.id,
+                    label: i.sku + " · " + i.variant + " · " + i.location,
+                  })),
+                  ...nonstockArticles.map((article) => ({
+                    value: "article:" + article.id,
+                    label:
+                      article.sku +
+                      " · " +
+                      article.name +
+                      " (" +
+                      L("ohne Bestand", "nonstock") +
+                      ")",
                   })),
                 ],
               },
               {
                 name: "description",
+                required: false,
                 label: L("Leistung / Beschreibung", "Service / description"),
               },
               {
@@ -178,7 +237,6 @@ export function SalesView() {
                 min: 0,
                 max: 100,
                 step: "0.01",
-                value: "19",
               },
               {
                 name: "categoryId",
@@ -190,8 +248,35 @@ export function SalesView() {
                     .map((c) => ({ value: c.id, label: c.name })) ?? [],
               },
             ]}
-            onSubmit={(f, requestKey) =>
-              act("/offers", {
+            onSubmit={(f, requestKey) => {
+              const [kind, id] = t(f, "lineSource").split(":");
+              const stockItem =
+                kind === "stock" && s.items.find((item) => item.id === id);
+              const nonstock =
+                kind === "article" &&
+                nonstockArticles.find((item) => item.id === id);
+              if (
+                (kind === "stock" && !stockItem) ||
+                (kind === "article" && !nonstock)
+              )
+                throw new Error(
+                  L(
+                    "Der gewählte Artikel steht nicht mehr zur Auswahl.",
+                    "The selected item is no longer available.",
+                  ),
+                );
+              const description =
+                t(f, "description").trim() ||
+                (stockItem && stockItem.variant) ||
+                (nonstock && nonstock.name);
+              if (!description)
+                throw new Error(
+                  L(
+                    "Gib eine Leistungsbeschreibung ein.",
+                    "Enter a service description.",
+                  ),
+                );
+              return act("/offers", {
                 companyId: t(f, "companyId"),
                 externalKey: requestKey,
                 revision: 1,
@@ -205,20 +290,18 @@ export function SalesView() {
                   },
                   lines: [
                     {
-                      itemId: t(f, "itemId") || null,
+                      itemId: stockItem ? stockItem.id : null,
+                      ...(nonstock ? { articleId: nonstock.id } : {}),
                       quantity: n(f, "quantity"),
                       unitNet: t(f, "unitNet"),
                       taxBasisPoints: Math.round(n(f, "tax") * 100),
                       categoryId: t(f, "categoryId") || null,
-                      description:
-                        t(f, "description") ||
-                        s.items.find((i) => i.id === t(f, "itemId"))?.variant ||
-                        "Service",
+                      description,
                     },
                   ],
                 },
-              })
-            }
+              });
+            }}
           />
         </details>
       )}
@@ -280,9 +363,13 @@ export function SalesView() {
               <h3>{l.description}</h3>
               <p>
                 {L("Bestellt", "Ordered")}: {l.quantity} ·{" "}
-                {L("Geliefert", "Delivered")}: {l.delivered} ·{" "}
-                {L("Offen", "Outstanding")}: {l.outstanding} ·{" "}
-                {L("Reserviert", "Reserved")}: {l.reserved}
+                {l.itemId
+                  ? L("Geliefert", "Delivered")
+                  : L("Erbracht", "Completed")}
+                : {l.delivered} · {L("Offen", "Outstanding")}: {l.outstanding}
+                {l.itemId
+                  ? " · " + L("Reserviert", "Reserved") + " " + l.reserved
+                  : ""}
               </p>
               {write && l.outstanding > 0 && (
                 <ActionForm
@@ -293,11 +380,20 @@ export function SalesView() {
                       name: "action",
                       label: L("Schritt", "Action"),
                       options: [
+                        ...(l.itemId
+                          ? [
+                              {
+                                value: "reserve",
+                                label: L("Reservieren", "Reserve"),
+                              },
+                            ]
+                          : []),
                         {
-                          value: "reserve",
-                          label: L("Reservieren", "Reserve"),
+                          value: "deliver",
+                          label: l.itemId
+                            ? L("Liefern", "Deliver")
+                            : L("Leistung erfassen", "Record service"),
                         },
-                        { value: "deliver", label: L("Liefern", "Deliver") },
                       ],
                     },
                     {
@@ -310,7 +406,9 @@ export function SalesView() {
                     },
                     {
                       name: "date",
-                      label: L("Lieferdatum", "Delivery date"),
+                      label: l.itemId
+                        ? L("Lieferdatum", "Delivery date")
+                        : L("Leistungsdatum", "Service date"),
                       type: "date",
                       value: today(),
                     },
@@ -330,11 +428,16 @@ export function SalesView() {
           ))}
           {o.deliveries.map((d) => {
             const invoice = o.invoices.find((i) => i.deliveryId === d.id);
+            const stockDelivery = d.lines.some(({ lineId }) =>
+              o.lines.some((line) => line.id === lineId && line.itemId),
+            );
             return (
               <article className="panel work-stack" key={d.id}>
                 <h3>
-                  {L("Lieferschein", "Delivery note")} ·{" "}
-                  {d.lines.reduce((a, l) => a + l.quantity, 0)}{" "}
+                  {stockDelivery
+                    ? L("Lieferschein", "Delivery note")
+                    : L("Leistungsnachweis", "Service completion")}{" "}
+                  · {d.lines.reduce((a, l) => a + l.quantity, 0)}{" "}
                   {L("Stück", "units")}
                 </h3>
                 {invoice ? (

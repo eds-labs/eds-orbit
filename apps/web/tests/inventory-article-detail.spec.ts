@@ -54,6 +54,7 @@ test("the full article and quick details share one draft and return to the origi
     unit: "piece",
     ean: "00123457",
     location,
+    activate: true,
   });
   await write(page, "PATCH", `${api}/articles/${article.id}`, {
     version: article.version,
@@ -204,6 +205,7 @@ test("supports a direct link, rejects foreign records and fits the German record
     unit: "Stück",
     ean: "00123464",
     location: "Hauptlager Verbindungstechnik West",
+    activate: true,
   });
   const full = `${list}/articles/${article.id}`;
   const browserFixture = JSON.parse(

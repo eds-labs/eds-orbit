@@ -26,6 +26,12 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
   const item = page.getByRole("dialog", { name: "Create item", exact: true });
   await item.getByLabel("SKU", { exact: true }).fill(sku);
   await item.getByLabel("Name", { exact: true }).fill(description);
+  await item
+    .getByRole("checkbox", {
+      name: "Activate immediately after validation",
+      exact: true,
+    })
+    .check();
   await item.getByLabel("Location (optional)", { exact: true }).fill("Synthetic warehouse");
   await item.getByRole("button", { name: "Save item", exact: true }).click();
   await page.getByRole("tab", { name: "Stock booking", exact: true }).click();
@@ -47,10 +53,11 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
     .fill("5 Example Street, Test City");
   await offer.getByLabel("Country code", { exact: true }).fill("US");
   await offer
-    .getByRole("combobox", { name: "Item", exact: true })
-    .selectOption({ label: sku + " · " + description });
+    .getByRole("combobox", { name: "Item or service", exact: true })
+    .selectOption({ label: `${sku} · ${description} · Synthetic warehouse` });
   await offer.getByLabel("Service / description",{exact:true}).fill(description);
   await offer.getByLabel("Quantity", { exact: true }).fill("5");
+  await offer.getByLabel("Tax rate (%)", { exact: true }).fill("19");
   await offer.getByRole("button", { name: "Save offer", exact: true }).click();
   const acceptance = page
     .getByRole("form", { name: "accept", exact: true })
@@ -70,7 +77,7 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
   await order.getByRole("button", { name: "Record", exact: true }).click();
   await expect(
     page
-      .getByText("Ordered: 5 · Delivered: 0 · Outstanding: 5 · Reserved: 5", {
+      .getByText("Ordered: 5 · Delivered: 0 · Outstanding: 5 · Reserved 5", {
         exact: true,
       })
       .last(),
@@ -82,7 +89,7 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
   await order.getByRole("button", { name: "Record", exact: true }).click();
   await expect(
     page
-      .getByText("Ordered: 5 · Delivered: 3 · Outstanding: 2 · Reserved: 2", {
+      .getByText("Ordered: 5 · Delivered: 3 · Outstanding: 2 · Reserved 2", {
         exact: true,
       })
       .last(),

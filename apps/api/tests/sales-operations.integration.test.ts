@@ -67,7 +67,7 @@ describe.skipIf(!enabled)(
     ) => scoped(workspaceId, project, (tx) => fn(tx, scope(who, project)));
     const call = (
       who: string,
-      method: "GET" | "POST",
+      method: "GET" | "POST" | "PATCH",
       path: string,
       payload?: object,
       project = projectId,
@@ -1447,6 +1447,304 @@ describe.skipIf(!enabled)(
         ).rejects.toMatchObject({ status: 403 });
       }, "viewer");
     });
+    it("blocks quote and manual stock writes but fulfils a previously accepted stock order", async () => {
+      const o = await order("EUR", "B2B", 2, 4);
+      const line = o.lines[0]!;
+      const itemId = line.itemId!;
+      const previous = await run((tx) =>
+        tx.financeSaleOffer.findUniqueOrThrow({ where: { id: o.offerId } }),
+      );
+      const request = {
+        companyId,
+        revision: 1,
+        externalKey: randomUUID(),
+        snapshot: previous.snapshot,
+      };
+      const draft = await run((tx, s) => sales.createOffer(tx, s, request));
+      const waiting = await run(async (tx, s) => {
+        const item = await sales.createStockItem(tx, s, {
+          sku: randomUUID(),
+          variant: "Committed zero-stock item",
+          unit: "piece",
+          location: "Waiting shelf",
+        });
+        const { articleId } = await tx.financeStockItem.findUniqueOrThrow({
+          where: { id: item.id },
+        });
+        const snapshot = sales.offerSnapshot.parse(request.snapshot);
+        const accepted = await sales.createOffer(tx, s, {
+          ...request,
+          externalKey: randomUUID(),
+          snapshot: {
+            ...snapshot,
+            lines: [{ ...snapshot.lines[0]!, itemId: item.id.toUpperCase() }],
+          },
+        });
+        return {
+          offer: await sales.acceptOffer(tx, s, accepted.id),
+          item,
+          articleId,
+        };
+      });
+      const waitingPath = "/inventory/articles/" + waiting.articleId;
+      const preview = await call(
+        "owner",
+        "GET",
+        waitingPath + "/lifecycle-impact?target=archived",
+      );
+      expect(preview.statusCode, preview.body).toBe(200);
+      expect(preview.json()).toMatchObject({
+        allowed: false,
+        blockers: ["ARTICLE_LIFECYCLE_IMPACT"],
+        impact: {
+          openOrders: 0,
+          pendingAcceptedOffers: 1,
+          nonzeroPositions: 0,
+        },
+      });
+      const version = preview.json().version;
+      const archive = await call("owner", "POST", waitingPath + "/lifecycle", {
+        version,
+        target: "archived",
+      });
+      expect(archive.statusCode, archive.body).toBe(409);
+      expect(archive.json()).toMatchObject({
+        error: { code: "ARTICLE_LIFECYCLE_IMPACT" },
+      });
+      const untrack = await call("owner", "PATCH", waitingPath, {
+        version,
+        master: { stockMode: "none" },
+      });
+      expect(untrack.statusCode, untrack.body).toBe(409);
+      expect(untrack.json()).toMatchObject({
+        error: { code: "ARTICLE_STOCK_MODE_IN_USE" },
+      });
+      const deactivate = await call(
+        "owner",
+        "POST",
+        waitingPath + "/lifecycle",
+        {
+          version,
+          target: "inactive",
+        },
+      );
+      expect(deactivate.statusCode, deactivate.body).toBe(200);
+      expect(deactivate.json()).toMatchObject({
+        master: { lifecycle: "inactive" },
+      });
+      const { articleId } = await run((tx) =>
+        tx.financeStockItem.findUniqueOrThrow({ where: { id: itemId } }),
+      );
+      const snapshot = sales.offerSnapshot.parse(request.snapshot);
+      await expect(
+        run((tx, s) =>
+          sales.createOffer(tx, s, {
+            ...request,
+            externalKey: randomUUID(),
+            snapshot: {
+              ...snapshot,
+              lines: [{ ...snapshot.lines[0]!, itemId: null, articleId }],
+            },
+          }),
+        ),
+      ).rejects.toMatchObject({ code: "SALE_STOCK_POSITION_REQUIRED" });
+      await run(async (tx) => {
+        const { articleId } = await tx.financeStockItem.findUniqueOrThrow({
+          where: { id: itemId },
+        });
+        await tx.inventoryArticle.update({
+          where: { id: articleId },
+          data: { salesEnabled: false },
+        });
+      });
+      await expect(
+        run((tx, s) =>
+          sales.createOffer(tx, s, { ...request, externalKey: randomUUID() }),
+        ),
+      ).rejects.toMatchObject({ code: "ARTICLE_SALE_DISABLED" });
+      await expect(
+        run((tx, s) => sales.acceptOffer(tx, s, draft.id)),
+      ).rejects.toMatchObject({ code: "ARTICLE_SALE_DISABLED" });
+      const overview = await run((tx, s) => sales.salesOverview(tx, s));
+      expect(overview.items.some((item) => item.id === itemId)).toBe(false);
+      await run(async (tx) => {
+        const { articleId } = await tx.financeStockItem.findUniqueOrThrow({
+          where: { id: itemId },
+        });
+        await tx.inventoryArticle.update({
+          where: { id: articleId },
+          data: { lifecycle: "inactive" },
+        });
+      });
+      await expect(
+        run((tx, s) =>
+          sales.moveStock(tx, s, itemId, {
+            externalKey: randomUUID(),
+            kind: "receipt",
+            delta: 1,
+            reason: "New receipt after deactivation",
+          }),
+        ),
+      ).rejects.toMatchObject({ code: "ARTICLE_NOT_OPERATIONAL" });
+      const replay = await run((tx, s) =>
+        sales.createOffer(tx, s, {
+          ...request,
+          externalKey: previous.externalKey,
+        }),
+      );
+      expect(replay.id).toBe(previous.id);
+      expect(replay.snapshot).toEqual(previous.snapshot);
+      await run(async (tx, s) => {
+        expect((await sales.acceptOffer(tx, s, previous.id)).id).toBe(
+          previous.id,
+        );
+        expect((await sales.createOrder(tx, s, previous.id)).id).toBe(o.id);
+        const convertedAfterDeactivation = await sales.createOrder(
+          tx,
+          s,
+          waiting.offer.id,
+        );
+        expect(convertedAfterDeactivation.lines[0]).toMatchObject({
+          itemId: waiting.item.id,
+        });
+        await sales.cancelRemainder(tx, s, convertedAfterDeactivation.id);
+        await sales.reserve(tx, s, o.id, {
+          externalKey: randomUUID(),
+          lines: [{ lineId: line.id, quantity: 2 }],
+        });
+        const delivered = await sales.deliver(tx, s, o.id, {
+          externalKey: randomUUID(),
+          deliveredOn: "2026-11-30",
+          lines: [{ lineId: line.id, quantity: 1 }],
+        });
+        const closed = await sales.cancelRemainder(tx, s, o.id);
+        expect(closed.lines[0]).toMatchObject({
+          delivered: 1,
+          canceled: 1,
+          reserved: 0,
+        });
+        const invoice = await sales.issueDelivery(tx, s, delivered.id, {
+          issuerReleaseId: issuerId,
+          issueDate: "2026-11-30",
+          dueDate: "2026-12-30",
+          confirmed: true,
+        });
+        expect(invoice.snapshot).toMatchObject({
+          lines: [{ description: "Synthetic unit", taxBasisPoints: 1900 }],
+        });
+      });
+    });
+
+    it("invoices a service article using its scoped ID and explicit snapshotted tax without stock", async () => {
+      const article = await run(async (tx) => {
+        const tax = await tx.erpTaxClass.create({
+          data: {
+            id: randomUUID(),
+            workspaceId,
+            projectId,
+            code: "SERVICE_CLASS",
+            name: "Synthetic category for services",
+          },
+        });
+        return tx.inventoryArticle.create({
+          data: {
+            id: randomUUID(),
+            workspaceId,
+            projectId,
+            sku: randomUUID(),
+            name: "Synthetic consulting",
+            unit: "hour",
+            articleType: "service",
+            stockMode: "none",
+            lifecycle: "active",
+            releasedAt: new Date(),
+            taxClassId: tax.id,
+          },
+        });
+      });
+      const source = {
+        companyId,
+        revision: 1,
+        externalKey: randomUUID(),
+        snapshot: {
+          businessType: "B2B",
+          currency: "EUR",
+          recipient: {
+            name: "Synthetic buyer",
+            address: "2 Test Road",
+            country: "US",
+          },
+          lines: [
+            {
+              articleId: article.id,
+              quantity: 2,
+              unitNet: "30",
+              taxBasisPoints: 700,
+              categoryId,
+              description: "Consulting completed",
+            },
+          ],
+        },
+      };
+      const catalog = await run((tx, s) => sales.salesOverview(tx, s));
+      expect(catalog.nonstockArticles).toContainEqual({
+        id: article.id,
+        sku: article.sku,
+        name: article.name,
+      });
+      const created = await run(async (tx, s) => {
+        const offer = await sales.createOffer(tx, s, source);
+        await sales.acceptOffer(tx, s, offer.id);
+        return sales.createOrder(tx, s, offer.id);
+      });
+      const line = created.lines[0]!;
+      expect(line).toMatchObject({ articleId: article.id, itemId: null });
+      await expect(
+        run((tx, s) =>
+          sales.reserve(tx, s, created.id, {
+            externalKey: randomUUID(),
+            lines: [{ lineId: line.id, quantity: 1 }],
+          }),
+        ),
+      ).rejects.toMatchObject({ code: "SERVICE_RESERVATION_NOT_REQUIRED" });
+      await run(async (tx, s) => {
+        await tx.inventoryArticle.update({
+          where: { id: article.id },
+          data: {
+            lifecycle: "inactive",
+            taxClassId: null,
+            name: "Renamed after acceptance",
+          },
+        });
+        const completion = await sales.deliver(tx, s, created.id, {
+          externalKey: randomUUID(),
+          deliveredOn: "2026-11-30",
+          lines: [{ lineId: line.id, quantity: 2 }],
+        });
+        const invoice = await sales.issueDelivery(tx, s, completion.id, {
+          issuerReleaseId: issuerId,
+          issueDate: "2026-11-30",
+          dueDate: "2026-12-30",
+          confirmed: true,
+        });
+        expect(invoice.snapshot).toMatchObject({
+          lines: [
+            {
+              articleId: article.id,
+              description: "Consulting completed",
+              taxBasisPoints: 700,
+            },
+          ],
+        });
+        expect(
+          await tx.financeStockItem.count({ where: { articleId: article.id } }),
+        ).toBe(0);
+        expect(
+          (await listFulfilments(tx, s)).some(({ id }) => id === completion.id),
+        ).toBe(false);
+      });
+    });
+
     it("denies the legacy Sales API when the Sales module is disabled even while Finance is enabled", async () => {
       await run((tx) =>
         tx.projectModule.upsert({

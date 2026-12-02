@@ -1213,6 +1213,17 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         );
         await failure(inventory("GET", "/articles/" + group.id), 404);
         const book = async (id: string, quantity: number) => {
+          const draft = await success<{
+            version: number;
+            master: { lifecycle: string };
+          }>(inventory("GET", "/articles/" + id));
+          expect(draft.master.lifecycle).toBe("draft");
+          await success(
+            inventory("POST", "/articles/" + id + "/lifecycle", {
+              target: "active",
+              version: draft.version,
+            }),
+          );
           const article = await success<{ positions: { id: string }[] }>(
             inventory("POST", "/articles/" + id + "/positions", {
               location: "east",

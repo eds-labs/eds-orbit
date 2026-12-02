@@ -58,6 +58,7 @@ const PROJECT_TABLES = [
   "InventoryCategory",
   "InventoryItemGroup",
   "ErpTag",
+  "ErpTaxClass",
   "InventoryManufacturer",
   "InventoryManufacturerBrand",
   "InventoryManufacturerDocument",
@@ -281,6 +282,7 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     InventoryArticleTag: [true, true, false, true],
     InventoryItemGroup: [true, true, false, false],
     ErpTag: [true, true, false, false],
+    ErpTaxClass: [true, true, false, false],
     InventoryBrand: [true, true, false, false],
     InventoryCategory: [true, true, true, false],
     InventoryManufacturer: [true, true, false, false],
@@ -852,6 +854,14 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
           color: "blue",
         },
       });
+      const taxClass = await tx.erpTaxClass.create({
+        data: {
+          ...projectScope,
+          id: randomUUID(),
+          code: "STANDARD",
+          name: "Synthetic tax class",
+        },
+      });
       const variantUnit = await tx.inventoryUnit.create({
         data: {
           ...projectScope,
@@ -871,6 +881,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
           unit: variantUnit.code,
           baseUnitCode: variantUnit.code,
           itemGroupId: itemGroup.id,
+          taxClassId: taxClass.id,
         },
       });
       await tx.inventoryArticleTag.create({
@@ -2131,6 +2142,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
   it("limits Inventory directory updates to editable columns and keeps auth outside business records", async () => {
     const expected = {
       ErpTag: ["active", "color", "description", "name"],
+      ErpTaxClass: ["active", "name", "updatedAt", "version"],
       InventoryArticleAttribute: [
         "booleanValue",
         "numericValue",

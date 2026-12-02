@@ -6,5 +6,8 @@ export {
   itemReference,
   reservationReplay,
   applyStockDelta,
+  assertOfferReferences,
+  offerCatalog,
+  receiveCommittedReturn,
 } from "./service.ts";
 export { active } from "./gate.ts";

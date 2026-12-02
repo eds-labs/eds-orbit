@@ -1,5 +1,7 @@
 import type { AttributeFilter } from "../../../../../packages/module-contracts/src/item-attributes.ts";
 
+import type { ArticleMasterFilters } from "./article-master-api";
+
 export const inventoryHref = (projectId: string) =>
   `/p/${encodeURIComponent(projectId)}/inventory`;
 
@@ -28,6 +30,7 @@ export type ListContext = {
   withoutItemGroup?: boolean;
   withoutTags?: boolean;
   attributeFilters?: AttributeFilter[];
+  masterFilters?: ArticleMasterFilters;
   page: number;
   selectedId: string | null;
 };

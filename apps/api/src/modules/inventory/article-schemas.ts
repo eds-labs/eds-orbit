@@ -1,5 +1,12 @@
 import { z } from "zod";
 import {
+  articleMasterColumns,
+  articleMasterInput,
+  articleMasterQuery,
+  articleMasterSummary,
+  articleMasterView,
+} from "./article-master-schemas.ts";
+import {
   key as domainKey,
   text as domainText,
 } from "../../../../../packages/module-contracts/src/domain-values.ts";
@@ -83,6 +90,7 @@ export const articleSort = z.enum([
   "itemGroupNumber",
   "itemGroupName",
   "tags",
+  ...articleMasterColumns,
 ]);
 const attributeFilters = z
   .string()
@@ -130,6 +138,7 @@ export const articleQuery = z
     brandId: inputUuid.optional(),
     mpn: manufacturerPartNumber.optional(),
     ...articleClassificationQuery,
+    ...articleMasterQuery,
     attributeFilters: attributeFilters.optional(),
     category: z
       .union([z.enum(["all", "uncategorized"]), inputUuid])
@@ -162,6 +171,8 @@ export const createArticleInput = z
     baseUnitCode: unitCode.optional(),
     ean: eanInput.optional(),
     location: key.optional(),
+    master: articleMasterInput.optional(),
+    activate: z.boolean().optional(),
   })
   .refine(
     (value) => value.unit !== undefined || value.baseUnitCode !== undefined,
@@ -180,6 +191,7 @@ export const patchArticleInput = z
     primaryCategoryId: inputUuid.nullable().optional(),
     identifiers: z.array(identifierInput).max(100).optional(),
     units: z.array(articleUnitInput).max(100).optional(),
+    master: articleMasterInput.optional(),
   })
   .refine(
     (input) =>
@@ -194,7 +206,8 @@ export const patchArticleInput = z
       input.categoryIds !== undefined ||
       input.primaryCategoryId !== undefined ||
       input.identifiers !== undefined ||
-      input.units !== undefined,
+      input.units !== undefined ||
+      (input.master !== undefined && Object.keys(input.master).length > 0),
     "At least one editable field is required",
   );
 
@@ -242,6 +255,7 @@ const identity = {
 };
 export const articleDetail = z.strictObject({
   attributeQuality,
+  master: articleMasterView,
   ...identity,
   ...articleClassificationView,
   manufacturerId: uuid.nullable(),
@@ -279,6 +293,8 @@ export const categoryImpactView = z.strictObject({
   primaryArticleCount: z.int().nonnegative(),
 });
 const listRow = z.strictObject({
+  attributeQuality: attributeQuality.nullable(),
+  master: articleMasterSummary,
   ...identity,
   ...articleClassificationView,
   ...quantities,

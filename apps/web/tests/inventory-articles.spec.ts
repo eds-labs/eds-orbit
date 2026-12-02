@@ -176,6 +176,7 @@ test("keeps an ambiguous stock booking bound to the original position across tab
       name: `Synthetic booking ${suffix}`,
       unit: "piece",
       location,
+      activate: true,
     });
     expect(response.status()).toBe(200);
     return response.json();
@@ -246,7 +247,7 @@ test("keeps an ambiguous stock booking bound to the original position across tab
     .click();
   await expect(
     page.getByRole("heading", {
-      name: `${other.name} ${other.sku}`,
+      name: `${other.name} ${other.sku} Active`,
       exact: true,
     }),
   ).toBeVisible();
@@ -287,6 +288,7 @@ test("renders the populated German Orbit shell at the mobile boundary and in bot
     unit: "Stück",
     ean: "00123891",
     location: "Hauptlager Verbindungstechnik West",
+    activate: true,
   });
   expect(article.status()).toBe(200);
   const record = await article.json();

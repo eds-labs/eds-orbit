@@ -140,12 +140,14 @@ export function applyVariants(
   locale: Locale,
   version: number,
   variants: VariantInput[],
+  activate = false,
 ) {
   return post<VariantResult>(
     variantGroupPath(base, id) + "/apply?locale=" + locale,
     {
       version,
       variants,
+      ...(activate ? { activate: true } : {}),
     },
   );
 }

@@ -245,6 +245,7 @@ try {
   await migrator.query(sql("202612020004_inventory_classification"));
   await migrator.query(sql("202612020005_inventory_attributes"));
   await migrator.query(sql("202612020006_inventory_variants"));
+  await migrator.query(sql("202612020007_inventory_article_master"));
   const grants = spawnSync(
     process.execPath,
     ["--import", "tsx", "scripts/db-deploy.ts", "--grants-only"],

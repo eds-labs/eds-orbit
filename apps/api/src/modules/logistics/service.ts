@@ -19,7 +19,7 @@ import {
   ids,
   json,
 } from "../../../../../packages/module-contracts/src/domain-values.ts";
-import { moveStock } from "../inventory/contract.ts";
+import { receiveCommittedReturn } from "../inventory/contract.ts";
 import {
   fulfilmentReference,
   saleLineReference,
@@ -71,7 +71,7 @@ async function insertShipment(
     if (old.requestHash !== requestHash) conflict("RETRY_CONFLICT");
     return old;
   }
-  const { delivery, order, offer } = await fulfilmentReference(
+  const { delivery, offer, shippable } = await fulfilmentReference(
     tx,
     s,
     i.deliveryId,
@@ -94,6 +94,8 @@ async function insertShipment(
         .reduce((n, p) => n + p.quantity, 0);
       if (line.quantity + used > capacity)
         conflict("SHIPMENT_QUANTITY_EXCEEDED");
+      if (!shippable.some((position) => position.lineId === line.lineId))
+        conflict("SHIPMENT_LINE_NOT_PHYSICAL");
     }
   } else {
     const origin = await shipment(tx, s, originShipmentId);
@@ -345,9 +347,8 @@ export async function receiveReturn(tx: DbTx, s: Scope, id: string) {
   for (const p of positions.parse(original.lines)) {
     const line = await saleLineReference(tx, s, p.lineId);
     if (!line.itemId) conflict("RETURN_STOCK_ITEM_REQUIRED");
-    await moveStock(tx, s, line.itemId!, {
+    await receiveCommittedReturn(tx, s, line.itemId!, {
       externalKey: `return:${id}:${line.id}`,
-      kind: "return",
       delta: p.quantity,
       reason: id,
     });

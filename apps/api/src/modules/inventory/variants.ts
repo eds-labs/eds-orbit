@@ -490,6 +490,7 @@ export async function applyVariants(
       name,
       ean,
       baseUnitCode: group.baseUnitCode,
+      activate: input.activate,
       attributes: attributes!,
     });
     await tx.inventoryVariant.create({

@@ -8,6 +8,7 @@ import { INVENTORY_ARTICLE_TAG_DOMAIN } from "../../../../../packages/module-con
 import { attributeFilterSql } from "./attribute-filters.ts";
 import { articleTagRows } from "./article-classification.ts";
 import { codeMatchesArticle } from "./identifiers.ts";
+import { masterListSummaries, qualityForArticles } from "./article-master.ts";
 import type { ArticlePage, ArticleQuery } from "./article-schemas.ts";
 
 const sortFields = {
@@ -25,6 +26,18 @@ const sortFields = {
   itemGroupNumber: Prisma.sql`"itemGroupNumber"`,
   itemGroupName: Prisma.sql`lower("itemGroupName")`,
   tags: Prisma.sql`"tagSortKey"`,
+  articleType: Prisma.sql`"articleType"`,
+  lifecycle: Prisma.sql`"lifecycle"`,
+  condition: Prisma.sql`"condition"`,
+  salesEnabled: Prisma.sql`"salesEnabled"`,
+  purchasingEnabled: Prisma.sql`"purchasingEnabled"`,
+  stockMode: Prisma.sql`"stockMode"`,
+  taxClassId: Prisma.sql`"taxSortCode"`,
+  originCountry: Prisma.sql`"originCountry"`,
+  customsCode: Prisma.sql`"customsCode"`,
+  releaseDate: Prisma.sql`"releaseDate"`,
+  discontinueDate: Prisma.sql`"discontinueDate"`,
+  attributeQuality: Prisma.sql`"quality"`,
 } satisfies Record<ArticleQuery["sort"], Prisma.Sql>;
 
 /** Apply non-category filters to rows and category facets before paging. */
@@ -143,9 +156,91 @@ export async function listArticles(
       WHERE link."projectId" = ${projectId}::uuid AND link."articleId" = article."id"
     )`;
 
-  const [result] = await tx.$queryRaw<
-    Array<Omit<ArticlePage, "page" | "pageSize">>
-  >(Prisma.sql`
+  const masterPredicates = [
+    query.articleType
+      ? Prisma.sql`AND article."articleType" = ${query.articleType}`
+      : Prisma.empty,
+    query.lifecycle
+      ? Prisma.sql`AND article.lifecycle = ${query.lifecycle}`
+      : Prisma.empty,
+    query.condition
+      ? Prisma.sql`AND article.condition = ${query.condition}`
+      : Prisma.empty,
+    query.salesEnabled
+      ? Prisma.sql`AND article."salesEnabled" = ${query.salesEnabled === "true"}`
+      : Prisma.empty,
+    query.purchasingEnabled
+      ? Prisma.sql`AND article."purchasingEnabled" = ${query.purchasingEnabled === "true"}`
+      : Prisma.empty,
+    query.stockMode
+      ? Prisma.sql`AND article."stockMode" = ${query.stockMode}`
+      : Prisma.empty,
+    query.taxClassId
+      ? Prisma.sql`AND article."taxClassId" = ${query.taxClassId}::uuid`
+      : Prisma.empty,
+    query.originCountry
+      ? Prisma.sql`AND article."originCountry" = ${query.originCountry}`
+      : Prisma.empty,
+    query.customsCode
+      ? Prisma.sql`AND article."customsCode" = ${query.customsCode}`
+      : Prisma.empty,
+    query.releaseDate
+      ? Prisma.sql`AND article."releaseDate" = ${query.releaseDate}::date`
+      : Prisma.empty,
+    query.discontinueDate
+      ? Prisma.sql`AND article."discontinueDate" = ${query.discontinueDate}::date`
+      : Prisma.empty,
+  ];
+  const matchingFrom = Prisma.sql`
+      FROM "InventoryArticle" AS article
+      LEFT JOIN "InventoryManufacturer" AS maker
+        ON (maker."workspaceId", maker."projectId", maker."id") =
+           (article."workspaceId", article."projectId", article."manufacturerId")
+      LEFT JOIN "FinanceCounterparty" AS company
+        ON (company."workspaceId", company."projectId", company."id") =
+           (maker."workspaceId", maker."projectId", maker."partnerId")
+      LEFT JOIN "InventoryBrand" AS brand
+        ON (brand."workspaceId", brand."projectId", brand."id") =
+           (article."workspaceId", article."projectId", article."brandId")
+
+      LEFT JOIN "ErpTaxClass" AS tax
+        ON (tax."workspaceId",tax."projectId",tax.id) =
+           (article."workspaceId",article."projectId",article."taxClassId")
+  `;
+  const matchingWhere = Prisma.sql`
+      WHERE article."workspaceId" = ${workspaceId}::uuid AND article."projectId" = ${projectId}::uuid
+        ${search} ${withLocation} ${Prisma.join(makers, " ")} ${groupFilter} ${tagFilter} ${attributePredicates}
+        ${Prisma.join(masterPredicates, " ")}
+  `;
+  const calculateBeforePaging =
+    query.quality !== undefined || sort === "attributeQuality";
+  const candidates = calculateBeforePaging
+    ? await tx.$queryRaw<{ id: string }[]>(
+        Prisma.sql`SELECT article.id ${matchingFrom} ${matchingWhere}`,
+      )
+    : [];
+  const qualities = await qualityForArticles(
+    tx,
+    scope,
+    candidates.map(({ id }) => id),
+  );
+  const qualityJoin = calculateBeforePaging
+    ? Prisma.sql`LEFT JOIN jsonb_to_recordset(
+        ${JSON.stringify([...qualities].map(([id, quality]) => ({ id, quality })))}::jsonb
+      ) AS article_quality(id uuid, quality text) ON article_quality.id = article.id`
+    : Prisma.empty;
+  const qualityColumn = calculateBeforePaging
+    ? Prisma.sql`article_quality.quality`
+    : Prisma.sql`NULL::text`;
+  const matchingSource = Prisma.sql`${matchingFrom} ${qualityJoin} ${matchingWhere}`;
+  const qualityWhere = query.quality
+    ? Prisma.sql`AND article_quality.quality = ${query.quality}`
+    : Prisma.empty;
+
+  type Result = Omit<ArticlePage, "page" | "pageSize" | "items"> & {
+    items: Omit<ArticlePage["items"][number], "master" | "attributeQuality">[];
+  };
+  const [result] = await tx.$queryRaw<Result[]>(Prisma.sql`
     WITH RECURSIVE categories AS (
       SELECT "id", "name", "parentId", "sortOrder", "categoryNumber", "active", "version"
       FROM "InventoryCategory"
@@ -165,19 +260,12 @@ export async function listArticles(
       SELECT article."id", article."sku", article."name", article."unit", article."ean", article."version",
              article."itemGroupId",
              article."manufacturerPartNumber", COALESCE(maker."displayName",company.name) AS "manufacturerName",
-             brand.name AS "brandName"
-      FROM "InventoryArticle" AS article
-      LEFT JOIN "InventoryManufacturer" AS maker
-        ON (maker."workspaceId", maker."projectId", maker."id") =
-           (article."workspaceId", article."projectId", article."manufacturerId")
-      LEFT JOIN "FinanceCounterparty" AS company
-        ON (company."workspaceId", company."projectId", company."id") =
-           (maker."workspaceId", maker."projectId", maker."partnerId")
-      LEFT JOIN "InventoryBrand" AS brand
-        ON (brand."workspaceId", brand."projectId", brand."id") =
-           (article."workspaceId", article."projectId", article."brandId")
-      WHERE article."workspaceId" = ${workspaceId}::uuid AND article."projectId" = ${projectId}::uuid
-        ${search} ${withLocation} ${Prisma.join(makers, " ")} ${groupFilter} ${tagFilter} ${attributePredicates}
+             brand.name AS "brandName",
+             article."articleType", article."lifecycle", article."condition", article."salesEnabled",
+             article."purchasingEnabled", article."stockMode", tax.code AS "taxSortCode",
+             article."originCountry", article."customsCode", article."releaseDate", article."discontinueDate",
+             ${qualityColumn} AS "quality"
+      ${matchingSource} ${qualityWhere}
     ), category_members ("categoryId", "articleId") AS (
       SELECT link."categoryId", article."id"
       FROM "InventoryArticleCategory" AS link
@@ -219,7 +307,11 @@ export async function listArticles(
     )
     SELECT
       coalesce((SELECT jsonb_agg(
-        (to_jsonb(page_rows) - 'itemGroupNumber' - 'itemGroupName' - 'tagSortKey')
+        (to_jsonb(page_rows) - ARRAY[
+          'itemGroupNumber','itemGroupName','tagSortKey','articleType','lifecycle','condition',
+          'salesEnabled','purchasingEnabled','stockMode','taxSortCode','originCountry','customsCode',
+          'releaseDate','discontinueDate','quality'
+        ])
         || jsonb_build_object('tags', coalesce((
           SELECT jsonb_agg(jsonb_build_object(
             'id', tag.id, 'name', tag.name, 'color', tag.color, 'active', tag.active
@@ -246,5 +338,22 @@ export async function listArticles(
         WHERE link."projectId" = ${projectId}::uuid AND link."articleId" = article."id"
       ))) FROM matching_articles AS article) AS "counts"
   `);
-  return { ...result!, page, pageSize };
+  const { items, ...summary } = result!;
+  const ids = items.map(({ id }) => id);
+  const [master, pageQualities] = await Promise.all([
+    ids.length ? masterListSummaries(tx, scope, ids) : new Map(),
+    query.includeQuality === "true" && !calculateBeforePaging
+      ? qualityForArticles(tx, scope, ids)
+      : qualities,
+  ]);
+  return {
+    ...summary,
+    page,
+    pageSize,
+    items: items.map((item) => ({
+      ...item,
+      master: master.get(item.id)!,
+      attributeQuality: pageQualities.get(item.id) ?? null,
+    })),
+  };
 }

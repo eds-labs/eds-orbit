@@ -29,6 +29,7 @@ import {
   type UnitCatalog,
 } from "./api";
 import { isArticleEan } from "./article-drafts";
+import { articleMasterMessage, articleTypes, masterFieldLabel, masterValueLabel, type ArticleType } from "./article-master-api";
 import {
   categoryParentOptions,
   type CategoryAction,
@@ -62,6 +63,8 @@ export function CreateArticleDialog({
   const mutation = useMutation();
   const id = useId();
   const baseUnitChoices = unitCatalog.data?.items ?? [];
+  const [articleType, setArticleType] = useState<ArticleType>("stock");
+  const [activate, setActivate] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -95,7 +98,9 @@ export function CreateArticleDialog({
           name,
           baseUnitCode,
           ean: ean || null,
-          ...(location && { location }),
+          master: { articleType, stockMode: articleType === "service" ? "none" : "tracked" },
+          ...(activate && { activate: true }),
+          ...(activate && articleType !== "service" && location && { location }),
         });
       } catch (error) {
         if (
@@ -109,6 +114,8 @@ export function CreateArticleDialog({
             ),
           );
         if (error instanceof ApiError) {
+          if (error.code.startsWith("ARTICLE_ACTIVATION_"))
+            throw new Error(articleMasterMessage(error.code, locale));
           const messages: Record<string, string> = {
             INVENTORY_SKU_CONFLICT: L(
               "Diese Artikelnummer ist im Projekt bereits vergeben.",
@@ -203,6 +210,23 @@ export function CreateArticleDialog({
             />
           </Field>
           <Field>
+            <FieldLabel htmlFor={id + "-article-type"}>{masterFieldLabel("articleType", locale)}</FieldLabel>
+            <select className="input" id={id + "-article-type"} value={articleType} disabled={mutation.pending}
+              onChange={(event) => setArticleType(event.currentTarget.value as ArticleType)}>
+              {articleTypes.map((choice) => <option key={choice} value={choice}>{masterValueLabel(choice, locale)}</option>)}
+            </select>
+          </Field>
+          <Field>
+            <label className="field-label" htmlFor={id + "-activate"}>
+              <input type="checkbox" id={id + "-activate"} checked={activate} disabled={mutation.pending}
+                onChange={(event) => setActivate(event.currentTarget.checked)} />{" "}
+              {L("Nach Prüfung sofort aktivieren", "Activate immediately after validation")}
+            </label>
+            <p className="field-hint">
+              {L("Ohne Aktivierung wird ein Entwurf angelegt.", "The item starts as a draft unless activated here.")}
+            </p>
+          </Field>
+          <Field>
             <FieldLabel htmlFor={`${id}-location`}>
               {L("Lagerort (optional)", "Location (optional)")}
             </FieldLabel>
@@ -211,6 +235,7 @@ export function CreateArticleDialog({
               name="location"
               maxLength={160}
               list={`${id}-locations`}
+              disabled={!activate || articleType === "service" || mutation.pending}
               aria-describedby={`${id}-location-hint`}
             />
             <datalist id={`${id}-locations`}>
@@ -220,8 +245,8 @@ export function CreateArticleDialog({
             </datalist>
             <p id={`${id}-location-hint`} className={styles.help}>
               {L(
-                "Mit Lagerort wird eine Bestandsposition mit Menge 0 angelegt.",
-                "Entering a location creates a stock position with quantity 0.",
+                "Bei sofortiger Aktivierung legt ein Lagerort eine Bestandsposition mit Menge 0 an.",
+                "For immediate activation, entering a location creates a stock position with quantity 0.",
               )}
             </p>
           </Field>

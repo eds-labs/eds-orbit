@@ -10,6 +10,7 @@ import {
 } from "react";
 import {
   Alert,
+  Badge,
   Button,
   Field,
   FieldLabel,
@@ -58,8 +59,12 @@ import { ArticleAttributes } from "./article-attributes";
 import { ArticleVariantInfo } from "./article-variant";
 import { attributeIssueLabel, attributeValueLabel } from "./attribute-value-field";
 import { labelFor } from "./attribute-api";
+import { ArticleAdditionalMasterFields, masterSectionForField } from "./article-master-fields";
+import { ArticleLifecycleControls } from "./article-lifecycle";
+import { articleMasterMessage, masterFieldLabel, masterStoredValueLabel, masterValueLabel, type ArticleMasterField } from "./article-master-api";
 
-function tabForField(field: ArticleDraftField, full: boolean): ArticleTab {
+function tabForField(field: ArticleDraftField, full: boolean, masterField?: ArticleMasterField): ArticleTab {
+  if (field === "master") return full ? masterSectionForField(masterField) : "master";
   if (field === "attributes") return "attributes";
   if (field === "categoryIds" || field === "primaryCategoryId")
     return "categories";
@@ -250,6 +255,15 @@ function DraftFeedback({
                     </div>
                   );
                 })}
+                {draft.masterChangedFields.map((field) => {
+                  const locale = L("de", "en") as Locale;
+                  return (
+                    <div key={field}>
+                      <dt>{masterFieldLabel(field, locale)}</dt>
+                      <dd>{masterStoredValueLabel(latest.master, field, locale)}</dd>
+                    </div>
+                  );
+                })}
                 {draft.changedFields.includes("ean") && (
                   <div>
                     <dt>{L("Aktuelle EAN / GTIN", "Current EAN / GTIN")}</dt>
@@ -386,6 +400,13 @@ function DraftFeedback({
             </div>
           )}
         </div>
+      </Alert>
+    );
+  }
+  if (issue.kind === "invalid-master") {
+    return (
+      <Alert kind="error">
+        <p id={id + "-error"}>{articleMasterMessage(issue.code, L("de", "en") as Locale)}</p>
       </Alert>
     );
   }
@@ -1218,6 +1239,9 @@ function CategoryForm({
 
 const fullSections = [
   { id: "master", label: { de: "Allgemein", en: "General" } },
+  { id: "release", label: { de: "Freigaben", en: "Permissions" } },
+  { id: "commercial", label: { de: "Kaufmännische Angaben", en: "Commercial information" } },
+  { id: "internal", label: { de: "Interne Informationen", en: "Internal information" } },
   { id: "identifiers", label: { de: "Kennungen", en: "Identifiers" } },
   { id: "units", label: { de: "Mengeneinheiten", en: "Units of measure" } },
   {
@@ -1236,6 +1260,9 @@ const fullSections = [
 ] as const;
 type FullArticleSection =
   | "master"
+  | "release"
+  | "commercial"
+  | "internal"
   | "identifiers"
   | "units"
   | "positions"
@@ -1383,20 +1410,24 @@ export function ArticleDetails({
   }, [full, articleId]);
   const field =
     draft.issue && "field" in draft.issue ? draft.issue.field : null;
+  const masterField = draft.issue?.kind === "invalid-master" ? draft.issue.masterField : undefined;
   const shouldFocus = field && draft.issue !== handledIssue;
-  const active = shouldFocus ? tabForField(field, full) : selectedTab;
+  const active = shouldFocus ? tabForField(field, full, masterField) : selectedTab;
   useEffect(() => {
     if (!articleId || !field || !shouldFocus) return;
-    setTab({ articleId, tab: tabForField(field, full) });
+    setTab({ articleId, tab: tabForField(field, full, masterField) });
     setHandledIssue(draft.issue);
     requestAnimationFrame(() => {
       if (draft.issue?.kind === "invalid-attribute" && draft.issue.definitionId) {
         const row = document.getElementById(id + "-attributes-" + draft.issue.definitionId);
         if (row) { row.focus(); return; }
       }
-      document.getElementById(`${id}-${field}`)?.focus();
+      const target = masterField ? id + "-master-" + masterField : id + "-" + field;
+      const element = document.getElementById(target);
+      if (element && !element.matches(":disabled")) element.focus();
+      else if (field === "master") document.getElementById(id + "-master")?.focus();
     });
-  }, [articleId, draft.issue, field, full, id, shouldFocus]);
+  }, [articleId, draft.issue, field, full, id, masterField, shouldFocus]);
   const categoryMap = new Map(
     categories.map((category) => [category.id, category]),
   );
@@ -1414,6 +1445,9 @@ export function ArticleDetails({
   const showUnits = active === "units" || (!full && active === "master");
   const editing =
     active === "master" ||
+    active === "release" ||
+    active === "commercial" ||
+    active === "internal" ||
     active === "categories" ||
     active === "attributes" ||
     showIdentifiers ||
@@ -1429,6 +1463,8 @@ export function ArticleDetails({
     <BookingFeedback booking={booking} write={write} locale={locale} L={L} />
   );
   if (!detail) return feedback;
+  const stockRestriction = detail.master.eligibility.stock;
+  const showMaster = active === "master" || active === "release" || active === "commercial" || active === "internal";
   const body = (
     <>
       {draft.issue && (
@@ -1437,13 +1473,20 @@ export function ArticleDetails({
       {active === "overview" && (
         <Overview article={detail} location={location} locale={locale} L={L} />
       )}
+      {active === "master" && (
+        <ArticleLifecycleControls key={detail.id} article={detail} base={base} locale={locale}
+          draftDirty={draft.dirty || draft.saving} write={write} onChanged={onChanged} />
+      )}
+      {(active === "positions" || active === "booking") && stockRestriction && write && (
+        <Alert kind="info">{articleMasterMessage(stockRestriction, locale)}</Alert>
+      )}
       {active === "positions" && (
         <Positions
           key={detail.id}
           article={detail}
           locations={locations}
           base={base}
-          write={write}
+          write={write && !stockRestriction}
           locale={locale}
           onChanged={onChanged}
           L={L}
@@ -1453,7 +1496,7 @@ export function ArticleDetails({
         <BookingForm
           article={detail}
           booking={booking}
-          write={write}
+          write={write && !stockRestriction}
           locale={locale}
           L={L}
         />
@@ -1503,6 +1546,10 @@ export function ArticleDetails({
                 write={write}
               />
             </>
+          )}
+          {showMaster && (
+            <ArticleAdditionalMasterFields base={base} id={id} article={detail} draft={draft}
+              locale={locale} write={write} section={full ? active : "all"} />
           )}
           {showIdentifiers && (
             <ArticleIdentifiers
@@ -1605,7 +1652,13 @@ export function ArticleDetails({
             ? L("Mengeneinheiten", "Units of measure")
             : section === "attributes"
               ? L("Attribute und Merkmale", "Attributes and characteristics")
-              : tabs.find(({ id }) => id === section)?.label;
+              : section === "release"
+                ? L("Freigaben", "Permissions")
+                : section === "commercial"
+                  ? L("Kaufmännische Angaben", "Commercial information")
+                  : section === "internal"
+                    ? L("Interne Informationen", "Internal information")
+                    : tabs.find(({ id }) => id === section)?.label;
     return (
       <RecordWorkspace
         navigation={
@@ -1625,7 +1678,7 @@ export function ArticleDetails({
           <h1 ref={heading} tabIndex={-1}>
             {detail.name}
           </h1>
-          <p>{detail.sku}</p>
+          <p>{detail.sku} · <Badge tone={detail.master.lifecycle === "active" ? "success" : "neutral"}>{masterValueLabel(detail.master.lifecycle, locale)}</Badge></p>
         </header>
         {feedback}
         <section
@@ -1654,7 +1707,8 @@ export function ArticleDetails({
           <div className={styles.quickIdentity}>
             <h2 className={styles.title}>
               <span className={styles.titleName}>{detail.name}</span>{" "}
-              <small className={styles.titleSku}>{detail.sku}</small>
+              <small className={styles.titleSku}>{detail.sku}</small>{" "}
+              <Badge tone={detail.master.lifecycle === "active" ? "success" : "neutral"}>{masterValueLabel(detail.master.lifecycle, locale)}</Badge>
             </h2>
             {navigation?.action}
           </div>

@@ -11,6 +11,7 @@ export const inventoryModule: ServerModule = {
   tables: [
     "FinanceStockItem",
     "FinanceStockMovement",
+    "ErpTaxClass",
     "InventoryArticle",
     "InventoryCategory",
     "InventoryArticleCategory",

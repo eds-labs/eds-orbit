@@ -3513,7 +3513,22 @@ model InventoryArticle {
   itemGroupId            String? @db.Uuid
   /// A non-unique manufacturer identifier, separate from the SKU/GTIN scanner namespace.
   manufacturerPartNumber String?
-  version                Int     @default(1)
+  version                Int       @default(1)
+  articleType            String    @default("stock")
+  lifecycle              String    @default("active")
+  salesEnabled           Boolean   @default(true)
+  purchasingEnabled      Boolean   @default(true)
+  stockMode              String    @default("tracked")
+  releasedAt             DateTime? @db.Timestamptz(3)
+  internalNote           String?
+  releaseDate            DateTime? @db.Date
+  discontinueDate        DateTime? @db.Date
+  successorArticleId     String?   @db.Uuid
+  originCountry          String?
+  customsCode            String?
+  customsSystem          String?
+  condition              String    @default("unknown")
+  taxClassId             String?   @db.Uuid
 
   @@unique([workspaceId, projectId, id])
   @@unique([workspaceId, projectId, id, sku, unit])
@@ -3522,6 +3537,26 @@ model InventoryArticle {
   @@index([projectId, manufacturerId, manufacturerPartNumber], map: "InventoryArticle_project_manufacturer_mpn_idx")
   @@index([projectId, brandId])
   @@index([projectId, itemGroupId])
+  @@index([projectId, articleType], map: "inventory_article_project_type_idx")
+  @@index([projectId, lifecycle], map: "inventory_article_project_lifecycle_idx")
+  @@index([projectId, successorArticleId], map: "inventory_article_project_successor_idx")
+  @@index([projectId, taxClassId], map: "inventory_article_project_tax_class_idx")
+}
+
+/// Party-neutral ERP tax classification. Applied rates belong to each commercial snapshot.
+model ErpTaxClass {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  code        String
+  name        String
+  active      Boolean  @default(true)
+  version     Int      @default(1)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, id], map: "erp_tax_class_scope_key")
+  @@unique([projectId, code], map: "ERP_TAX_CLASS_CODE_CONFLICT")
 }
 
 /// One optional commercial classification per article, distinct from categories.
@@ -3959,6 +3994,7 @@ projectId String @db.Uuid
 createdAt DateTime @default(now()) @db.Timestamptz(3)
 orderId String @db.Uuid
 itemId String? @db.Uuid
+articleId String? @db.Uuid
 position Int
 quantity Int
 reserved Int @default(0)
@@ -3970,6 +4006,7 @@ categoryId String? @db.Uuid
 description String
 @@unique([projectId, id])
 @@unique([projectId, orderId, position])
+@@index([projectId, articleId], map: "finance_sale_line_project_article_idx")
 }
 
 model FinanceStockMovement {

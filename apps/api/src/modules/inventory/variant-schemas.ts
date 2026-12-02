@@ -47,6 +47,7 @@ export const previewVariantsInput = z.strictObject({
 });
 export const applyVariantsInput = z.strictObject({
   version,
+  activate: z.boolean().optional(),
   variants: z
     .array(
       z.strictObject({

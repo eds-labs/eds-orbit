@@ -287,6 +287,8 @@ try {
   // Keep the AP01.4 snapshot above separate from the current grants.
   await migrator.query(sql("202612020005_inventory_attributes"));
   await migrator.query(sql("202612020006_inventory_variants"));
+  await migrator.query(sql("202612020007_inventory_article_master"));
+  const currentSchemaHistory = await history();
 
   const grants = spawnSync(
     process.execPath,
@@ -544,7 +546,7 @@ try {
 
   assert.deepEqual(
     await history(),
-    before,
+    currentSchemaHistory,
     "Group and tag changes must leave historical article and sales data intact",
   );
   await app.query(

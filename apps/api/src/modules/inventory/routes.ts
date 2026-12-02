@@ -2,7 +2,23 @@ import { z } from "zod";
 import type { RouteShorthandOptions } from "fastify";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
 import { inModule } from "./http.ts";
-import { READ, WRITE } from "./permissions.ts";
+import { READ, SETTINGS, WRITE } from "./permissions.ts";
+import {
+  addTaxClass,
+  articleLifecycleImpact,
+  listTaxClasses,
+  patchTaxClass,
+  updateArticleLifecycle,
+} from "./article-master.ts";
+import {
+  articleLifecycleInput,
+  createTaxClassInput,
+  lifecycleImpactQuery,
+  lifecycleImpactView,
+  patchTaxClassInput,
+  taxClassesView,
+  taxClassView,
+} from "./article-master-schemas.ts";
 import * as stock from "./service.ts";
 import * as articles from "./articles.ts";
 import * as categories from "./categories.ts";
@@ -88,8 +104,57 @@ export const routes: RoutesContribution = (context) => {
   const itemBase = `${base}/items`;
   const articleBase = `${base}/articles`;
   const categoryBase = `${base}/categories`;
+  const taxClasses = base + "/tax-classes";
+  app.get(taxClasses, routeContract(taxClassesView), (req) =>
+    inModule(auth, req, READ, listTaxClasses),
+  );
+  app.post(
+    taxClasses,
+    routeContract(taxClassView, { body: createTaxClassInput }),
+    (req) =>
+      inModule(auth, req, SETTINGS, (tx, scope) =>
+        addTaxClass(tx, scope, createTaxClassInput.parse(req.body)),
+      ),
+  );
+  app.patch(
+    taxClasses + "/:id",
+    routeContract(taxClassView, { body: patchTaxClassInput }),
+    (req) =>
+      inModule(auth, req, SETTINGS, (tx, scope, params) =>
+        patchTaxClass(
+          tx,
+          scope,
+          uuid.parse(params.id),
+          patchTaxClassInput.parse(req.body),
+        ),
+      ),
+  );
   const preference = `${base}/article-list-preference`;
   const id = (p: { id?: string }) => uuid.parse(p.id);
+  app.get(
+    articleBase + "/:id/lifecycle-impact",
+    routeContract(lifecycleImpactView, { querystring: lifecycleImpactQuery }),
+    (req) =>
+      inModule(auth, req, WRITE, (tx, scope, params) =>
+        articleLifecycleImpact(
+          tx,
+          scope,
+          id(params),
+          lifecycleImpactQuery.parse(req.query).target,
+        ),
+      ),
+  );
+  app.post(
+    articleBase + "/:id/lifecycle",
+    routeContract(articleDetail, { body: articleLifecycleInput }),
+    (req) =>
+      inModule(auth, req, WRITE, async (tx, scope, params) => {
+        const articleId = id(params);
+        const { version, target } = articleLifecycleInput.parse(req.body);
+        await updateArticleLifecycle(tx, scope, articleId, version, target);
+        return articles.articleDetails(tx, scope, articleId);
+      }),
+  );
 
   app.get(itemBase, (req) =>
     inModule(auth, req, READ, async (tx, s) => ({

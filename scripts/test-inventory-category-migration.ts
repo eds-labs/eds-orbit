@@ -253,6 +253,7 @@ try {
   await migrator.query(migrationSql("202612020004_inventory_classification"));
   await migrator.query(migrationSql("202612020005_inventory_attributes"));
   await migrator.query(migrationSql("202612020006_inventory_variants"));
+  await migrator.query(migrationSql("202612020007_inventory_article_master"));
 
   const grants = spawnSync(
     process.execPath,

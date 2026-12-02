@@ -1,8 +1,8 @@
 import { requireModule } from "./gate.ts";
 import { companyReference } from "../crm/contract.ts";
 import {
-  listItems,
-  itemReference,
+  offerCatalog,
+  assertOfferReferences,
   reservationReplay,
   applyStockDelta,
 } from "../inventory/contract.ts";
@@ -58,14 +58,19 @@ export const offerSnapshot = z.object({
   }),
   lines: z
     .array(
-      z.object({
-        itemId: z.uuid().nullable().optional(),
-        quantity: qty,
-        unitNet: text,
-        taxBasisPoints: z.number().int().min(0).max(10000),
-        categoryId: z.uuid().nullable().optional(),
-        description: text,
-      }),
+      z
+        .object({
+          itemId: z.uuid().nullable().optional(),
+          articleId: z.uuid().nullable().optional(),
+          quantity: qty,
+          unitNet: text,
+          taxBasisPoints: z.number().int().min(0).max(10000),
+          categoryId: z.uuid().nullable().optional(),
+          description: text,
+        })
+        .refine((line) => !(line.itemId && line.articleId), {
+          message: "Choose an inventory position or a nonstock article",
+        }),
     )
     .min(1)
     .max(100),
@@ -135,6 +140,19 @@ export async function releaseIssuer(tx: DbTx, s: Scope, raw: unknown) {
   });
   return row;
 }
+async function assertSellableLines(
+  tx: DbTx,
+  s: Scope,
+  lines: z.output<typeof offerSnapshot>["lines"],
+  operation: "new" | "accept",
+) {
+  const references = [];
+  for (const line of lines) {
+    if (line.itemId) references.push({ itemId: line.itemId });
+    else if (line.articleId) references.push({ articleId: line.articleId });
+  }
+  await assertOfferReferences(tx, s, references, operation);
+}
 export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
   await requireModule(tx, s);
   const i = z
@@ -147,12 +165,6 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
     .strict()
     .parse(raw);
   await companyReference(tx, s, i.companyId);
-  for (const line of i.snapshot.lines) {
-    if (line.itemId) await itemReference(tx, s, line.itemId);
-    if (line.categoryId) await assertIncomeCategory(tx, s, line.categoryId);
-    if (parseAmount(line.unitNet, i.snapshot.currency) <= 0n)
-      fail("PRICE_INVALID");
-  }
   const previous = await tx.financeSaleOffer.findFirst({
     where: {
       projectId: s.projectId,
@@ -178,6 +190,12 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
     })
   )
     fail("OFFER_ALREADY_ACCEPTED");
+  await assertSellableLines(tx, s, i.snapshot.lines, "new");
+  for (const line of i.snapshot.lines) {
+    if (line.categoryId) await assertIncomeCategory(tx, s, line.categoryId);
+    if (parseAmount(line.unitNet, i.snapshot.currency) <= 0n)
+      fail("PRICE_INVALID");
+  }
   const row = await tx.financeSaleOffer.create({
     data: { ...ids(s), ...i, snapshot: json(i.snapshot) },
   });
@@ -200,6 +218,14 @@ export async function acceptOffer(tx: DbTx, s: Scope, id: string) {
     },
   });
   if (newer) fail("OFFER_SUPERSEDED");
+  // Acceptance converts an offer draft into a commitment. The portal already
+  // authorized its exact offer for external buyers without Inventory roles.
+  await assertSellableLines(
+    tx,
+    s,
+    offerSnapshot.parse(offer.snapshot).lines,
+    "accept",
+  );
   const accepted = await tx.financeSaleOffer.update({
     where: { id },
     data: { acceptedAt: new Date(), acceptedBy: s.userId },
@@ -510,7 +536,12 @@ export async function issueDelivery(
     offerId: offer.id,
     offerRevision: offer.revision,
     deliveryId,
-    lines,
+    lines: lines.map((line) => {
+      const articleId = order.lines.find(
+        ({ id }) => id === line.lineId,
+      )?.articleId;
+      return articleId ? { ...line, articleId } : line;
+    }),
     total: formatMicros(total, original.currency),
   };
   let pdf: Buffer;
@@ -559,17 +590,20 @@ export async function issuedView(tx: DbTx, s: Scope, id: string) {
 export async function salesOverview(tx: DbTx, s: Scope) {
   await requireModule(tx, s);
   const where = { projectId: s.projectId };
-  let items: Awaited<ReturnType<typeof listItems>> = [];
+  let catalog: Awaited<ReturnType<typeof offerCatalog>> = {
+    items: [],
+    nonstockArticles: [],
+  };
   if (await inventoryActive(tx, s)) {
     try {
-      items = await listItems(tx, s);
+      catalog = await offerCatalog(tx, s);
     } catch (error) {
       if (!(error instanceof DomainError) || ![403, 404].includes(error.status))
         throw error;
     }
   }
   return {
-    items,
+    ...catalog,
     offers: await tx.financeSaleOffer.findMany({
       where,
       orderBy: { createdAt: "desc" },

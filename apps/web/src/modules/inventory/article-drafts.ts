@@ -39,6 +39,13 @@ import {
   type ArticleTag,
 } from "./api";
 
+import {
+  articleMasterFields,
+  initialArticleMaster,
+  type ArticleMasterField,
+  type ArticleMasterPatch,
+} from "./article-master-api";
+
 export function isArticleEan(value: string) {
   const trimmed = value.trim();
   return !trimmed || isValidGtin(trimmed);
@@ -77,6 +84,7 @@ type Changes = Partial<{
   identifiers: IdentifierDraft[];
   units: ArticleUnitDraft[];
   attributes: Record<string, AttributeEdit>;
+  master: ArticleMasterPatch;
 }>;
 export type ArticleDraftField = keyof Changes;
 export type ArticleDraftIssue =
@@ -101,6 +109,12 @@ export type ArticleDraftIssue =
       latestAttributes?: EffectiveAttributes | null;
     }
   | { kind: "invalid-attribute"; field: "attributes"; definitionId?: string; reason?: AttributeValueIssue }
+  | {
+      kind: "invalid-master";
+      field: "master";
+      masterField?: ArticleMasterField;
+      code: string;
+    }
   | { kind: "save-failed" };
 
 type Draft = {
@@ -132,12 +146,33 @@ function write(key: string, value: Draft | null) {
   for (const listener of listeners) listener();
 }
 
+function masterChanges(
+  changes: ArticleMasterPatch,
+  base: ArticleDetail,
+  normalize: boolean,
+): ArticleMasterPatch {
+  const values = base.master ?? initialArticleMaster;
+  return Object.fromEntries(
+    articleMasterFields.flatMap((field) => {
+      const proposed = changes[field];
+      if (proposed === undefined) return [];
+      const tidy = normalize && (field === "customsCode" || field === "customsSystem");
+      const value = tidy && typeof proposed === "string" ? proposed.trim().toUpperCase() || null : proposed;
+      return value === values[field] ? [] : [[field, value]];
+    }),
+  );
+}
+
 function minimize(
   changes: Changes,
   base: ArticleDetail,
   normalize = false,
 ): Changes {
   const intended = { ...changes };
+  if (intended.master) {
+    intended.master = masterChanges(intended.master, base, normalize);
+    if (!Object.keys(intended.master).length) delete intended.master;
+  }
   if (intended.attributes && !Object.keys(intended.attributes).length) delete intended.attributes;
   if (
     intended.name !== undefined &&
@@ -288,6 +323,7 @@ function rebaseChanges(
 function asPatch(changes: Changes, version: number): ArticlePatch {
   return {
     version,
+    ...(changes.master ? { master: changes.master } : {}),
     ...(changes.attributes !== undefined ? {
       attributes: Object.entries(changes.attributes).map(([definitionId, { value }]) => ({ definitionId, value })),
     } : {}),
@@ -441,6 +477,11 @@ export function useArticleDraft(
     adapter.onSaved(latest);
   }
 
+  function setMaster(patch: ArticleMasterPatch) {
+    if (!key) return;
+    update({ master: { ...drafts.get(key)?.changes.master, ...patch } });
+  }
+
   async function save(): Promise<boolean> {
     if (!articleId || !key) return true;
     const existing = drafts.get(key);
@@ -456,6 +497,26 @@ export function useArticleDraft(
       return true;
     }
     const patch = asPatch(changes, existing.base.version);
+    if (patch.master) {
+      const master = { ...existing.base.master, ...patch.master };
+      for (const field of ["customsCode", "customsSystem"] as const) {
+        const value = patch.master[field];
+        if (value && !/^[A-Z0-9][A-Z0-9 .-]{0,39}$/.test(value))
+          return fail({
+            kind: "invalid-master",
+            field: "master",
+            masterField: field,
+            code: "ARTICLE_MASTER_CUSTOMS_FORMAT",
+          });
+      }
+      if (master.releaseDate && master.discontinueDate && master.releaseDate > master.discontinueDate)
+        return fail({
+          kind: "invalid-master",
+          field: "master",
+          masterField: "discontinueDate",
+          code: "ARTICLE_MASTER_DATE_ORDER",
+        });
+    }
     if (patch.name !== undefined && (!patch.name || patch.name.length > 500))
       return fail({ kind: "invalid-name", field: "name" });
     if (
@@ -514,6 +575,34 @@ export function useArticleDraft(
           return fail({ kind: "invalid-attribute", field: "attributes" });
         if (error.code === "ARTICLE_VERSION_CONFLICT") {
           return fail(await readConflict(articleId, changes));
+        }
+        if (patch.master) {
+          const field = {
+            ARTICLE_STOCK_MODE_IN_USE: "stockMode",
+            ARTICLE_TYPE_STOCK_MODE: "stockMode",
+            ARTICLE_SUCCESSOR_CYCLE: "successorArticleId",
+            ARTICLE_SUCCESSOR_INVALID: "successorArticleId",
+            ARTICLE_MASTER_DATE_ORDER: "discontinueDate",
+            ARTICLE_CUSTOMS_CODE_REQUIRED: "customsCode",
+            ARTICLE_ORIGIN_COUNTRY_INVALID: "originCountry",
+            ARTICLE_TAX_CLASS_INVALID: "taxClassId",
+            ARTICLE_TAX_CLASS_INACTIVE: "taxClassId",
+          }[error.code] as ArticleMasterField | undefined;
+          if (
+            field ||
+            error.code.startsWith("ARTICLE_MASTER_") ||
+            (error.code === "NOT_FOUND" && ("taxClassId" in patch.master || "successorArticleId" in patch.master))
+          )
+            return fail({
+              kind: "invalid-master",
+              field: "master",
+              masterField: field ?? (error.code === "NOT_FOUND"
+                ? "taxClassId" in patch.master ? "taxClassId" : "successorArticleId"
+                : undefined),
+              code: error.code === "NOT_FOUND"
+                ? "taxClassId" in patch.master ? "ARTICLE_TAX_CLASS_INVALID" : "ARTICLE_SUCCESSOR_INVALID"
+                : error.code,
+            });
         }
         if (
           error.code === "ARTICLE_EAN_INVALID" ||
@@ -637,6 +726,9 @@ export function useArticleDraft(
     issue: draft?.issue ?? null,
     changedFields: Object.keys(draft?.changes ?? {}) as ArticleDraftField[],
     attributeEdits: draft?.changes.attributes ?? {},
+    master: { ...initialArticleMaster, ...current?.master, ...draft?.changes.master },
+    masterChangedFields: Object.keys(draft?.changes.master ?? {}) as ArticleMasterField[],
+    setMaster,
     setAttribute: (
       definition: AttributeDefinition,
       value: AttributeValue | null,

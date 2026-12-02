@@ -47,6 +47,7 @@ export function VariantGenerator({
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const titleId = useId();
   const previewHeading = useRef<HTMLHeadingElement>(null);
+  const [activate, setActivate] = useState(false);
   const [picked, setPicked] = useState<Record<string, string[]>>({});
   const [preview, setPreview] = useState<VariantPreview | null>(null);
   const [drafts, setDrafts] = useState<Record<string, CandidateDraft>>({});
@@ -155,10 +156,12 @@ export function VariantGenerator({
           sku: trimInventoryCode(draft.sku),
           ean: draft.ean.trim() || null,
         })),
+        activate,
       );
       setResult(saved);
       setPreview(null);
       setDrafts({});
+      setActivate(false);
       onApplied();
     } catch (reason) {
       setError(variantErrorText(reason, locale));
@@ -388,6 +391,12 @@ export function VariantGenerator({
               )}
             </Alert>
           )}
+          <label className={styles.check}>
+            <input type="checkbox" checked={activate} disabled={pending !== null || !previewCurrent}
+              onChange={(event) => setActivate(event.currentTarget.checked)} />
+            {L("Neue Varianten nach Prüfung sofort aktivieren", "Activate new variants immediately after validation")}
+          </label>
+          {!activate && <p className="field-hint">{L("Neue Varianten werden als Entwurf angelegt.", "New variants start as drafts.")}</p>}
           <div className={styles.actions}>
             <Button
               type="submit"

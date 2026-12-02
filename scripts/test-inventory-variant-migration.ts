@@ -325,6 +325,8 @@ try {
       0,
     );
 
+  await migrator.query(migrationSql("202612020007_inventory_article_master"));
+
   const grants = spawnSync(
     process.execPath,
     ["--import", "tsx", "scripts/db-deploy.ts", "--grants-only"],

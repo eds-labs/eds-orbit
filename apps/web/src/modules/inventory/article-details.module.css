@@ -351,3 +351,16 @@
     min-inline-size: 44px;
   }
 }
+
+.masterGroup {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--space-3, 0.75rem);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.masterGroup > legend {
+  margin-block-end: var(--space-2, 0.5rem);
+}

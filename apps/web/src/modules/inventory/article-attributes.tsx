@@ -76,6 +76,10 @@ const issueLabels: Record<
   },
 };
 
+export function effectiveAttributeIssueLabel(issue: NonNullable<EffectiveAttribute["issue"]>, locale: Locale) {
+  return issueLabels[issue][locale];
+}
+
 export function ArticleAttributes({
   base,
   article,

@@ -14,10 +14,22 @@ import { inventoryCode } from "./identity-schemas.ts";
 import { authorize } from "../../platform/tenancy/permissions.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { READ, WRITE } from "./permissions.ts";
+import { articleOperations, canTrackStock } from "./article-policy.ts";
 const fail = (code: string): never => {
   throw new DomainError(code, 409);
 };
 const legacyStock = { articleId: true } as const;
+const scopeWhere = ({ workspaceId, projectId }: Scope) => ({
+  workspaceId,
+  projectId,
+});
+const policyFields = {
+  articleType: true,
+  lifecycle: true,
+  salesEnabled: true,
+  purchasingEnabled: true,
+  stockMode: true,
+} as const;
 const found = <T>(v: T | null): T => {
   if (!v) throw new DomainError("NOT_FOUND", 404);
   return v;
@@ -51,7 +63,16 @@ export async function createStockItem(tx: DbTx, s: Scope, raw: unknown) {
   // for an existing article require the explicit, UUID-based position route.
   await requireFreeSku(tx, s, i.sku);
   const article = await tx.inventoryArticle.create({
-    data: { ...ids(s), sku: i.sku, name: i.variant, unit: i.unit },
+    data: {
+      ...ids(s),
+      sku: i.sku,
+      name: i.variant,
+      unit: i.unit,
+      articleType: "stock",
+      lifecycle: "active",
+      stockMode: "tracked",
+      releasedAt: new Date(),
+    },
     select: { id: true },
   });
   return tx.financeStockItem.create({
@@ -59,6 +80,13 @@ export async function createStockItem(tx: DbTx, s: Scope, raw: unknown) {
     omit: legacyStock,
   });
 }
+const stockMovement = z.strictObject({
+  externalKey: key,
+  kind: z.enum(["receipt", "return", "withdrawal", "adjustment"]),
+  delta: z.number().int().min(-1_000_000).max(1_000_000),
+  reason: text,
+});
+
 export async function moveStock(
   tx: DbTx,
   s: Scope,
@@ -66,15 +94,33 @@ export async function moveStock(
   raw: unknown,
 ) {
   await requireInventoryAccess(tx, s, true);
-  const i = z
-    .object({
-      externalKey: key,
-      kind: z.enum(["receipt", "return", "withdrawal", "adjustment"]),
-      delta: z.number().int().min(-1_000_000).max(1_000_000),
-      reason: text,
-    })
-    .strict()
-    .parse(raw);
+  return recordStockMovement(tx, s, itemId, stockMovement.parse(raw), "manual");
+}
+
+/** Logistics may receive inventory against an already authorized original shipment. */
+export async function receiveCommittedReturn(
+  tx: DbTx,
+  s: Scope,
+  itemId: string,
+  input: Omit<z.input<typeof stockMovement>, "kind">,
+) {
+  await requireInventoryAccess(tx, s, true);
+  return recordStockMovement(
+    tx,
+    s,
+    itemId,
+    stockMovement.parse({ ...input, kind: "return" }),
+    "committed",
+  );
+}
+
+async function recordStockMovement(
+  tx: DbTx,
+  s: Scope,
+  itemId: string,
+  i: z.output<typeof stockMovement>,
+  purpose: "manual" | "committed",
+) {
   const requestHash = hash({ itemId, ...i });
   const old = await tx.financeStockMovement.findFirst({
     where: { projectId: s.projectId, externalKey: i.externalKey },
@@ -85,9 +131,16 @@ export async function moveStock(
   }
   const item = found(
     await tx.financeStockItem.findFirst({
-      where: { id: itemId, projectId: s.projectId },
+      where: { ...scopeWhere(s), id: itemId },
     }),
   );
+  const article = await policyArticle(tx, s, item.articleId);
+  if (purpose === "committed") {
+    if (!canTrackStock(article)) fail("ARTICLE_STOCK_DISABLED");
+  } else {
+    const blocked = articleOperations(article).stock;
+    if (blocked) fail(blocked);
+  }
   if (
     !i.delta ||
     ((i.kind === "receipt" || i.kind === "return") && i.delta < 0) ||
@@ -122,6 +175,82 @@ export async function itemReference(tx: DbTx, s: Scope, id: string) {
     }),
   );
 }
+async function policyArticle(tx: DbTx, s: Scope, id: string) {
+  return found(
+    await tx.inventoryArticle.findFirst({
+      where: { ...scopeWhere(s), id },
+      select: policyFields,
+    }),
+  );
+}
+
+type OfferReference = { itemId: string } | { articleId: string };
+
+/** A stored offer grant can authorize buyer acceptance without Inventory
+ * membership. Only eligibility is shared across this module boundary. */
+export async function assertOfferReferences(
+  tx: DbTx,
+  s: Scope,
+  references: OfferReference[],
+  operation: "new" | "accept",
+) {
+  if (!references.length) return;
+  if (operation === "new") await requireInventoryAccess(tx, s);
+  else await requireModule(tx, s);
+  for (const reference of references)
+    await checkOfferReference(tx, s, reference);
+}
+
+async function checkOfferReference(
+  tx: DbTx,
+  s: Scope,
+  reference: OfferReference,
+) {
+  const articleId =
+    "itemId" in reference
+      ? found(
+          await tx.financeStockItem.findFirst({
+            where: { ...scopeWhere(s), id: reference.itemId },
+            select: { articleId: true },
+          }),
+        ).articleId
+      : reference.articleId;
+  const article = await policyArticle(tx, s, articleId);
+  const blocked = articleOperations(article).sale;
+  if (blocked) fail(blocked);
+  if ("itemId" in reference) {
+    if (!canTrackStock(article)) fail("ARTICLE_STOCK_DISABLED");
+  } else if (canTrackStock(article)) {
+    fail("SALE_STOCK_POSITION_REQUIRED");
+  }
+}
+
+export async function offerCatalog(tx: DbTx, s: Scope) {
+  await requireInventoryAccess(tx, s);
+  const where = scopeWhere(s);
+  const articles = await tx.inventoryArticle.findMany({
+    where,
+    select: { id: true, sku: true, name: true, ...policyFields },
+    orderBy: [{ sku: "asc" }, { id: "asc" }],
+  });
+  const sellable = articles.filter(
+    (article) => !articleOperations(article).sale,
+  );
+  const tracked = new Set(sellable.filter(canTrackStock).map(({ id }) => id));
+  const stock = await tx.financeStockItem.findMany({
+    where,
+    orderBy: [{ sku: "asc" }, { location: "asc" }, { id: "asc" }],
+  });
+  return {
+    items: stock
+      .filter(({ articleId }) => tracked.has(articleId))
+      .map(({ articleId: _articleId, ...row }) => row),
+    nonstockArticles: sellable
+      .filter((article) => article.stockMode === "none")
+      .map(({ id, sku, name }) => ({ id, sku, name })),
+  };
+}
+
 export async function movementStatus(
   tx: DbTx,
   s: Scope,
@@ -172,7 +301,7 @@ export async function applyStockDelta(
     itemId: string;
     externalKey: string;
     requestHash: string;
-    kind: string;
+    kind: "reservation" | "delivery" | "cancellation";
     delta: number;
     reservedDelta: number;
     reason: string;
@@ -186,7 +315,15 @@ export async function applyStockDelta(
     if (old.requestHash !== input.requestHash) fail("RETRY_CONFLICT");
     return old;
   }
-  const item = await itemReference(tx, s, input.itemId);
+  // Only a committed Sales workflow reaches this contract. Its scoped line
+  // is authoritative for the position and the requested movement.
+  const item = found(
+    await tx.financeStockItem.findFirst({
+      where: { ...scopeWhere(s), id: input.itemId },
+    }),
+  );
+  if (!canTrackStock(await policyArticle(tx, s, item.articleId)))
+    fail("ARTICLE_STOCK_DISABLED");
   const onHand = item.onHand + input.delta,
     reserved = item.reserved + input.reservedDelta;
   if (onHand < 0 || reserved < 0 || reserved > onHand)

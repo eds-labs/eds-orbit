@@ -168,6 +168,7 @@ test("previews explicit variant creation, preserves fixed choices and separate s
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
     .toBeLessThanOrEqual(320);
+  await generator.getByLabel("Activate new variants immediately after validation", { exact: true }).check();
   await generator
     .getByRole("button", { name: "Create selected variants", exact: true })
     .click();
@@ -198,6 +199,7 @@ test("previews explicit variant creation, preserves fixed choices and separate s
   await generator
     .getByRole("textbox", { name: /^SKU for .*Green/ })
     .fill(secondSku);
+  await generator.getByLabel("Activate new variants immediately after validation", { exact: true }).check();
   await generator
     .getByRole("button", { name: "Create selected variants", exact: true })
     .click();

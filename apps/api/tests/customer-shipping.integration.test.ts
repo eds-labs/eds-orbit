@@ -270,10 +270,38 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         overview.shipments.find((p) => p.id === ret.shipmentId)!
           .originShipmentId,
       ).toBe(packageId);
-      await Promise.all([
-        f.run((tx, s) => ship.receiveReturn(tx, s, returnId)),
-        f.run((tx, s) => ship.receiveReturn(tx, s, returnId)),
-      ]);
+      const { articleId } = await f.run((tx) =>
+        tx.financeStockItem.findUniqueOrThrow({ where: { id: f.itemId } }),
+      );
+      await f.run((tx) =>
+        tx.inventoryArticle.update({
+          where: { id: articleId },
+          data: { lifecycle: "inactive" },
+        }),
+      );
+      try {
+        await expect(
+          f.run((tx, s) =>
+            sales.moveStock(tx, s, f.itemId, {
+              externalKey: randomUUID(),
+              kind: "return",
+              delta: 1,
+              reason: "Unlinked return",
+            }),
+          ),
+        ).rejects.toMatchObject({ code: "ARTICLE_NOT_OPERATIONAL" });
+        await Promise.all([
+          f.run((tx, s) => ship.receiveReturn(tx, s, returnId)),
+          f.run((tx, s) => ship.receiveReturn(tx, s, returnId)),
+        ]);
+      } finally {
+        await f.run((tx) =>
+          tx.inventoryArticle.update({
+            where: { id: articleId },
+            data: { lifecycle: "active" },
+          }),
+        );
+      }
       await f.run(async (tx) =>
         expect(
           await tx.financeStockMovement.count({ where: { kind: "return" } }),
@@ -395,6 +423,34 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           )
         ).statusCode,
       ).toBe(409);
+      const { articleId } = await f.run((tx) =>
+        tx.financeStockItem.findUniqueOrThrow({ where: { id: f.itemId } }),
+      );
+      await f.run((tx) =>
+        tx.inventoryArticle.update({
+          where: { id: articleId },
+          data: { salesEnabled: false },
+        }),
+      );
+      try {
+        const denied = await call(
+          "customerA",
+          "POST",
+          customer(grants.offer) + "/accept",
+          {},
+        );
+        expect(denied.statusCode).toBe(409);
+        expect(denied.json()).toMatchObject({
+          error: { code: "ARTICLE_SALE_DISABLED" },
+        });
+      } finally {
+        await f.run((tx) =>
+          tx.inventoryArticle.update({
+            where: { id: articleId },
+            data: { salesEnabled: true },
+          }),
+        );
+      }
       const responses = await Promise.all([
         call("customerA", "POST", customer(grants.offer) + "/accept", {}),
         call("customerA", "POST", customer(grants.offer) + "/accept", {}),
@@ -767,6 +823,68 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         f.otherProjectId,
       );
       expect(await db.financeShipment.count()).toBe(0);
+    });
+    it("keeps a completed nonstock article out of physical shipment creation", async () => {
+      await f.run(async (tx, s) => {
+        const article = await tx.inventoryArticle.create({
+          data: {
+            ...sales.ids(s),
+            sku: randomUUID(),
+            name: "Synthetic consultation",
+            unit: "hour",
+            articleType: "service",
+            stockMode: "none",
+            lifecycle: "active",
+            releasedAt: new Date(),
+          },
+        });
+        const offer = await sales.createOffer(tx, s, {
+          companyId: f.companies.customerA!.id,
+          externalKey: randomUUID(),
+          revision: 1,
+          snapshot: {
+            businessType: "B2B",
+            currency: "EUR",
+            recipient: {
+              name: "Synthetic buyer",
+              address: "2 Test Road",
+              country: "US",
+            },
+            lines: [
+              {
+                articleId: article.id,
+                quantity: 1,
+                unitNet: "30",
+                taxBasisPoints: 0,
+                description: "Consultation completed",
+              },
+            ],
+          },
+        });
+        await sales.acceptOffer(tx, s, offer.id);
+        const order = await sales.createOrder(tx, s, offer.id);
+        const lines = [{ lineId: order.lines[0]!.id, quantity: 1 }];
+        const serviceCompletion = await sales.deliver(tx, s, order.id, {
+          externalKey: randomUUID(),
+          deliveredOn: "2026-11-30",
+          lines,
+        });
+        await expect(
+          ship.createShipment(tx, s, {
+            externalKey: randomUUID(),
+            deliveryId: serviceCompletion.id,
+            carrier: carrier.id,
+            service: "test-parcel",
+            parcel: f.parcel,
+            lines,
+          }),
+        ).rejects.toMatchObject({ code: "SHIPMENT_LINE_NOT_PHYSICAL" });
+        expect(
+          (await ship.shippingOverview(tx, s)).deliveries.some(
+            ({ id }) => id === serviceCompletion.id,
+          ),
+        ).toBe(false);
+      });
     });
   },
 );

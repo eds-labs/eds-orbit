@@ -4,6 +4,13 @@ import { ids } from "../../../../../packages/module-contracts/src/domain-values.
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { audit, DomainError } from "../../shared.ts";
 import {
+  activateNewArticle,
+  articleMasterColumnsSelect,
+  masterDetails,
+  masterWrite,
+} from "./article-master.ts";
+import { articleOperations } from "./article-policy.ts";
+import {
   createArticleInput,
   createPositionInput,
   patchArticleInput,
@@ -62,6 +69,7 @@ const identity = {
   brandId: true,
   manufacturerPartNumber: true,
   itemGroupId: true,
+  ...articleMasterColumnsSelect,
 } as const;
 async function articleFor(tx: DbTx, scope: Scope, id: string) {
   const article = await tx.inventoryArticle.findFirst({
@@ -95,8 +103,32 @@ export async function articleDetails(tx: DbTx, scope: Scope, id: string) {
     categoryIds,
     primaryCategoryId,
   );
+  const {
+    id: articleId,
+    sku,
+    name,
+    unit,
+    ean,
+    version,
+    baseUnitCode: _base,
+    manufacturerId,
+    brandId,
+    manufacturerPartNumber,
+    itemGroupId,
+    ...master
+  } = article;
   return {
-    ...article,
+    id: articleId,
+    sku,
+    name,
+    unit,
+    ean,
+    version,
+    manufacturerId,
+    brandId,
+    manufacturerPartNumber,
+    itemGroupId,
+    master: await masterDetails(tx, scope, master),
     attributeQuality: attributes.quality,
     ...(await readArticleMakerLinks(tx, scope, article)),
     ...(await readArticleClassification(tx, scope, article)),
@@ -118,6 +150,8 @@ async function addPosition(
   article: Awaited<ReturnType<typeof articleFor>>,
   location: string,
 ) {
+  const reason = articleOperations(article).stock;
+  if (reason) throw new DomainError(reason, 409);
   const { id: articleId, sku, unit, name: variant } = article;
   const previous = await tx.financeStockItem.findFirst({
     where: { ...scopeFilter(scope), sku, location },
@@ -147,6 +181,8 @@ export async function insertArticle(
     categoryIds,
     primaryCategoryId,
     attributes,
+    master,
+    activate,
     ...fields
   } = input;
   await requireFreeSku(tx, scope, fields.sku);
@@ -161,8 +197,16 @@ export async function insertArticle(
   }
   const unit = baseUnitCode ?? legacyUnit;
   if (!unit) throw new DomainError("INVENTORY_UNIT_INVALID", 400);
+  const masterFields = await masterWrite(tx, scope, master ?? {});
   const article = await tx.inventoryArticle.create({
-    data: { ...ids(scope), ...fields, unit, baseUnitCode },
+    data: {
+      ...ids(scope),
+      ...fields,
+      ...masterFields,
+      lifecycle: "draft",
+      unit,
+      baseUnitCode,
+    },
     select: identity,
   });
   const assignments = await planCategoryAssignments(tx, scope, article.id, {
@@ -174,9 +218,14 @@ export async function insertArticle(
   if (attributes)
     await applyArticleAttributeChanges(tx, scope, article.id, attributes);
   if (tagChanges) await applyArticleTags(tx, scope, article.id, tagChanges);
-  if (location !== undefined) await addPosition(tx, scope, article, location);
-  await audit(tx, scope, "inventory.article.created", article.id);
-  return article;
+  const saved = activate
+    ? await activateNewArticle(tx, scope, article.id)
+    : article;
+  if (location !== undefined) await addPosition(tx, scope, saved, location);
+  await audit(tx, scope, "inventory.article.created", article.id, {
+    lifecycle: saved.lifecycle,
+  });
+  return saved;
 }
 
 export async function createArticle(
@@ -213,6 +262,7 @@ export async function patchArticle(
     units,
     tagIds,
     attributes,
+    master,
     ...changes
   } = input;
   const article = await articleFor(tx, scope, id);
@@ -228,15 +278,19 @@ export async function patchArticle(
     article.itemGroupId,
   );
   const tagChanges = await planArticleTags(tx, scope, id, tagIds);
-  if (attributes) await requireEditableArticleAttributes(tx, scope, id, attributes);
+  if (attributes)
+    await requireEditableArticleAttributes(tx, scope, id, attributes);
   const scoped = scopeFilter(scope);
   const assignmentChanges = await planCategoryAssignments(tx, scope, id, {
     categoryIds,
     primaryCategoryId,
   });
+  const masterFields = master
+    ? await masterWrite(tx, scope, master, article)
+    : {};
   const { count } = await tx.inventoryArticle.updateMany({
     where: { ...scoped, id, version },
-    data: { ...changes, version: { increment: 1 } },
+    data: { ...changes, ...masterFields, version: { increment: 1 } },
   });
   if (!count) throw new DomainError("ARTICLE_VERSION_CONFLICT", 409);
   if (changes.name !== undefined) {
@@ -283,7 +337,7 @@ export async function patchArticle(
     }
   }
   await audit(tx, scope, "inventory.article.updated", id, {
-    fields: Object.keys(changes),
+    fields: [...Object.keys(changes), ...Object.keys(master ?? {})],
     categoryAssignmentsChanged: categoryIds !== undefined,
     primaryCategoryChanged:
       assignmentChanges !== null &&

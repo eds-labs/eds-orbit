@@ -304,6 +304,12 @@ try {
   await migrator.query('GRANT UPDATE ("completedAt","completedBy","effectivenessAt","effectivenessBy","effectivenessEvidence") ON "WorkQualityMeasure" TO orbit_app');
   // Inventory owns article masters and taxonomy, with no deletion workflow for either.
   await migrator.query('GRANT SELECT,INSERT,UPDATE ON "InventoryArticle","InventoryCategory" TO orbit_app');
+  // ERP tax classes retain their scoped code even when archived. Applied
+  // document rates and future jurisdiction rules are separate.
+  await migrator.query('GRANT SELECT,INSERT ON "ErpTaxClass" TO orbit_app');
+  await migrator.query(
+    'GRANT UPDATE ("name","active","version","updatedAt") ON "ErpTaxClass" TO orbit_app',
+  );
   await migrator.query('GRANT SELECT,INSERT,DELETE ON "InventoryArticleCategory" TO orbit_app');
   await migrator.query('GRANT UPDATE ("isPrimary") ON "InventoryArticleCategory" TO orbit_app');
   await migrator.query(

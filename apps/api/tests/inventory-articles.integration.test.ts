@@ -63,7 +63,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     };
     const create = (
       sku: string,
-      options: { name?: string; ean?: string; location?: string } = {},
+      options: {
+        name?: string;
+        ean?: string;
+        location?: string;
+        activate?: boolean;
+      } = {},
     ) =>
       result<Article>(
         call("POST", "/articles", {
@@ -230,10 +235,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       const article = await create("FILTER-100", {
         name: "Distinct synthetic tool",
         location: "north",
+        activate: true,
       });
       const other = await create("FILTER-200", {
         name: "Distinct synthetic tool",
         location: "south",
+        activate: true,
       });
       await create("FILTER-300", { name: "Distinct synthetic tool" });
       await result(
@@ -849,6 +856,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           name: "Measured product",
           baseUnitCode: "kg",
           location: "AP01 floor",
+          activate: true,
         }),
       );
       const path = "/articles/" + article.id;
