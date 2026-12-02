@@ -2,6 +2,8 @@ import { requireModule } from "./gate.ts";
 import { companyReference } from "../crm/contract.ts";
 import {
   offerCatalog,
+  offerArticleTextDefaults,
+  offerContentLanguages,
   assertOfferReferences,
   reservationReplay,
   applyStockDelta,
@@ -16,6 +18,8 @@ import { randomUUID, createHash } from "node:crypto";
 import { z } from "zod";
 import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import { contentLimits } from "../../../../../packages/schemas/src/inventory-content.ts";
+import { languageCode } from "../../../../../packages/schemas/src/project-settings.ts";
 import { readCompanyData } from "../../platform/management/company-data.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
 import {
@@ -32,7 +36,7 @@ import {
   formatMicros,
   parseAmount,
 } from "../finance/contract.ts";
-import { invoicePdf } from "./pdf.ts";
+import { assertPdfLineText, invoicePdf } from "./pdf.ts";
 
 const text = z.string().trim().min(1).max(500);
 const key = z.string().trim().min(1).max(160);
@@ -48,33 +52,120 @@ const found = <T>(v: T | null): T => {
   if (!v) throw new DomainError("NOT_FOUND", 404);
   return v;
 };
-export const offerSnapshot = z.object({
+const offerLineFields = z.object({
+  itemId: z.uuid().nullable().optional(),
+  articleId: z.uuid().nullable().optional(),
+  quantity: qty,
+  unitNet: text,
+  taxBasisPoints: z.number().int().min(0).max(10000),
+  categoryId: z.uuid().nullable().optional(),
+});
+const offerHeader = z.object({
   businessType: z.enum(["B2B", "B2C"]),
   currency,
+  contentLanguage: languageCode.optional(),
   recipient: z.object({
     name: text,
     address: text,
     country: z.string().length(2),
   }),
+});
+const articleName = text.regex(/^[^\x00-\x1f\x7f]*$/u);
+const salesDescription = z
+  .string()
+  .max(contentLimits.salesDescription)
+  .regex(/^[^\x00-\x08\x0b\x0c\x0e-\x1f\x7f]*$/u);
+const oneSource = {
+  message: "Choose an inventory position or a nonstock article",
+};
+const offerDraft = offerHeader.extend({
   lines: z
     .array(
-      z
-        .object({
-          itemId: z.uuid().nullable().optional(),
-          articleId: z.uuid().nullable().optional(),
-          quantity: qty,
-          unitNet: text,
-          taxBasisPoints: z.number().int().min(0).max(10000),
-          categoryId: z.uuid().nullable().optional(),
-          description: text,
+      offerLineFields
+        .extend({
+          description: text.optional(),
+          articleName: articleName.nullable().optional(),
+          salesDescription: salesDescription.nullable().optional(),
         })
-        .refine((line) => !(line.itemId && line.articleId), {
-          message: "Choose an inventory position or a nonstock article",
-        }),
+        .refine((line) => !(line.itemId && line.articleId), oneSource)
+        .refine(
+          (line) =>
+            line.itemId ||
+            line.articleId ||
+            (line.description &&
+              line.articleName == null &&
+              line.salesDescription == null),
+          {
+            path: ["description"],
+            message: "Enter a description for manual lines",
+          },
+        ),
     )
     .min(1)
     .max(100),
 });
+export const offerSnapshot = offerHeader.extend({
+  lines: z
+    .array(
+      offerLineFields
+        .extend({
+          description: text,
+          articleName: articleName.optional(),
+          salesDescription: salesDescription.nullable().optional(),
+        })
+        .refine((line) => !(line.itemId && line.articleId), oneSource),
+    )
+    .min(1)
+    .max(100),
+});
+
+export const offerTextQuery = z
+  .object({
+    itemId: z.uuid().optional(),
+    articleId: z.uuid().optional(),
+    contentLanguage: languageCode.optional(),
+  })
+  .strict()
+  .refine(
+    (value) => Boolean(value.itemId) !== Boolean(value.articleId),
+    oneSource,
+  );
+
+export const offerTextView = z.object({
+  contentLanguage: languageCode,
+  articleName,
+  description: salesDescription.nullable(),
+});
+
+type LineReference = { itemId: string } | { articleId: string };
+function lineReference(line: {
+  itemId?: string | null;
+  articleId?: string | null;
+}): LineReference | null {
+  if (line.itemId) return { itemId: line.itemId.toLowerCase() };
+  if (line.articleId) return { articleId: line.articleId.toLowerCase() };
+  return null;
+}
+function offerReferences(lines: Parameters<typeof lineReference>[0][]) {
+  return lines.flatMap((line) => {
+    const reference = lineReference(line);
+    return reference ? [reference] : [];
+  });
+}
+
+export async function previewOfferText(tx: DbTx, s: Scope, raw: unknown) {
+  await requireModule(tx, s);
+  const query = offerTextQuery.parse(raw);
+  const refs = offerReferences([query]);
+  await assertOfferReferences(tx, s, refs, "new");
+  const defaults = await offerArticleTextDefaults(
+    tx,
+    s,
+    refs,
+    query.contentLanguage,
+  );
+  return { contentLanguage: defaults.language, ...defaults.lines[0]! };
+}
 
 export async function releaseIssuer(tx: DbTx, s: Scope, raw: unknown) {
   await requireModule(tx, s);
@@ -140,19 +231,6 @@ export async function releaseIssuer(tx: DbTx, s: Scope, raw: unknown) {
   });
   return row;
 }
-async function assertSellableLines(
-  tx: DbTx,
-  s: Scope,
-  lines: z.output<typeof offerSnapshot>["lines"],
-  operation: "new" | "accept",
-) {
-  const references = [];
-  for (const line of lines) {
-    if (line.itemId) references.push({ itemId: line.itemId });
-    else if (line.articleId) references.push({ articleId: line.articleId });
-  }
-  await assertOfferReferences(tx, s, references, operation);
-}
 export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
   await requireModule(tx, s);
   const i = z
@@ -160,7 +238,7 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
       companyId: z.uuid(),
       externalKey: key,
       revision: z.number().int().positive(),
-      snapshot: offerSnapshot,
+      snapshot: offerDraft,
     })
     .strict()
     .parse(raw);
@@ -172,13 +250,16 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
       revision: i.revision,
     },
   });
+  const requestHash = hash(i.snapshot);
   if (previous) {
     if (
-      hash(previous.snapshot) !== hash(i.snapshot) ||
+      (previous.requestHash !== requestHash &&
+        hash(previous.snapshot) !== requestHash) ||
       previous.companyId !== i.companyId
     )
       fail("RETRY_CONFLICT");
-    return previous;
+    const { requestHash: _requestHash, ...view } = previous;
+    return view;
   }
   if (
     await tx.financeSaleOffer.findFirst({
@@ -190,14 +271,59 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
     })
   )
     fail("OFFER_ALREADY_ACCEPTED");
-  await assertSellableLines(tx, s, i.snapshot.lines, "new");
+  const references = offerReferences(i.snapshot.lines);
+  await assertOfferReferences(tx, s, references, "new");
   for (const line of i.snapshot.lines) {
     if (line.categoryId) await assertIncomeCategory(tx, s, line.categoryId);
     if (parseAmount(line.unitNet, i.snapshot.currency) <= 0n)
       fail("PRICE_INVALID");
   }
+  const defaults =
+    references.length || i.snapshot.contentLanguage
+      ? await offerArticleTextDefaults(
+          tx,
+          s,
+          references,
+          i.snapshot.contentLanguage,
+        )
+      : null;
+  let referenceIndex = 0;
+  const snapshot = offerSnapshot.parse({
+    ...i.snapshot,
+    ...(defaults ? { contentLanguage: defaults.language } : {}),
+    lines: i.snapshot.lines.map((line) => {
+      const {
+        articleName: nameOverride,
+        salesDescription: textOverride,
+        ...fields
+      } = line;
+      if (!lineReference(line)) return fields;
+      const resolved = defaults!.lines[referenceIndex++]!;
+      const name = nameOverride ?? resolved.articleName;
+      const description =
+        textOverride === undefined
+          ? (line.description ?? resolved.description)
+          : textOverride;
+      const trimmed = description?.trim();
+      return {
+        ...fields,
+        // Maintain the bounded description consumed by accounting and old clients.
+        description: trimmed && trimmed.length <= 500 ? trimmed : name,
+        articleName: name,
+        salesDescription: description,
+      };
+    }),
+  });
   const row = await tx.financeSaleOffer.create({
-    data: { ...ids(s), ...i, snapshot: json(i.snapshot) },
+    data: {
+      ...ids(s),
+      companyId: i.companyId,
+      externalKey: i.externalKey,
+      revision: i.revision,
+      requestHash,
+      snapshot: json(snapshot),
+    },
+    omit: { requestHash: true },
   });
   await audit(tx, s, "sales.offer.created", row.id, { revision: i.revision });
   return row;
@@ -207,6 +333,7 @@ export async function acceptOffer(tx: DbTx, s: Scope, id: string) {
   const offer = found(
     await tx.financeSaleOffer.findFirst({
       where: { id, projectId: s.projectId },
+      omit: { requestHash: true },
     }),
   );
   if (offer.acceptedAt) return offer;
@@ -220,15 +347,19 @@ export async function acceptOffer(tx: DbTx, s: Scope, id: string) {
   if (newer) fail("OFFER_SUPERSEDED");
   // Acceptance converts an offer draft into a commitment. The portal already
   // authorized its exact offer for external buyers without Inventory roles.
-  await assertSellableLines(
-    tx,
-    s,
-    offerSnapshot.parse(offer.snapshot).lines,
-    "accept",
-  );
+  const { lines } = offerSnapshot.parse(offer.snapshot);
+  await assertOfferReferences(tx, s, offerReferences(lines), "accept");
+  try {
+    for (const line of lines)
+      if (line.articleName)
+        assertPdfLineText(line.articleName, line.salesDescription);
+  } catch {
+    throw new DomainError("OFFER_TEXT_PDF_UNSUPPORTED", 422);
+  }
   const accepted = await tx.financeSaleOffer.update({
     where: { id },
     data: { acceptedAt: new Date(), acceptedBy: s.userId },
+    omit: { requestHash: true },
   });
   await audit(tx, s, "sales.offer.accepted", id, { revision: offer.revision });
   return accepted;
@@ -483,9 +614,17 @@ export async function issueDelivery(
     const net = parseAmount(l.unitNet, original.currency) * BigInt(p.quantity);
     const rate = (l.taxBasisPoints / 10000).toFixed(4);
     const tax = convert(net, rate, CURRENCY_DECIMALS[original.currency]);
+    // A prior binary may have converted an offer after a code rollback. Its
+    // immutable offer still carries the original document text at this position.
+    const source = original.lines[l.position];
+    const articleName = l.articleName ?? source?.articleName;
+    const salesDescription = l.articleName
+      ? l.salesDescription
+      : source?.salesDescription;
     return {
       lineId: l.id,
       description: l.description,
+      ...(articleName ? { articleName, salesDescription } : {}),
       quantity: p.quantity,
       unitNet: l.unitNet,
       taxBasisPoints: l.taxBasisPoints,
@@ -506,7 +645,15 @@ export async function issueDelivery(
     issueDate: i.issueDate,
     dueDate: i.dueDate,
     lines: lines.map(
-      ({ lineId, quantity, unitNet, taxBasisPoints, ...l }) => l,
+      ({
+        lineId,
+        quantity,
+        unitNet,
+        taxBasisPoints,
+        articleName,
+        salesDescription,
+        ...l
+      }) => l,
     ),
   };
   const booking =
@@ -530,6 +677,9 @@ export async function issueDelivery(
     recipient: original.recipient,
     businessType: original.businessType,
     currency: original.currency,
+    ...(original.contentLanguage
+      ? { contentLanguage: original.contentLanguage }
+      : {}),
     issueDate: i.issueDate,
     dueDate: i.dueDate,
     deliveredOn: delivery.deliveredOn.toISOString().slice(0, 10),
@@ -604,10 +754,12 @@ export async function salesOverview(tx: DbTx, s: Scope) {
   }
   return {
     ...catalog,
+    contentLanguages: await offerContentLanguages(tx, s),
     offers: await tx.financeSaleOffer.findMany({
       where,
       orderBy: { createdAt: "desc" },
       take: 100,
+      omit: { requestHash: true },
     }),
     orders: await Promise.all(
       (await tx.financeSaleOrder.findMany({ where, take: 100 })).map((o) =>

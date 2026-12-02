@@ -36,6 +36,8 @@ AP01 includes 98 P1, 50 P2 and 0 P3 requirements. The table names each ID once a
 
 ## C. Product copy, files and document defaults
 
+[AP01.4c implementation and evidence](ap01-4c-localized-content-seo.md) covers the text, SEO, search, Sales defaults and AI assistance slice. AP01.4d owns media.
+
 - **Data model and migration.** Add scoped canonical product text with locale and private/public distinction. Reuse Platform files through an Inventory item-file relation with document kind, ordering, primary designation, revision and explicit release. Set migration defaults nullable and review historical text import mapping. Preserve original bytes and released revisions.
 - **Backend and API.** Implement validation and fallback for localized text, rich body, slug, media roles and files. Reject draft/private release or references from a different scope. Expose bounded Sales description defaults at draft time and keep issued descriptions frozen (ART-028). ART-029 depends on the AP02 purchasing document contract. Channel overrides and publication need AP06. AI translation/description (ART-038/039) require governed Inventory capabilities, source privacy and explicit human approval.
 - **Frontend.** Add functional Media & texts editor sections through the same full/quick draft pattern and module permissions. Show localized and internal text distinctly. Provide file status, primary ordering, localized alt and safe Document view. Keep forms hidden until their complete route and rights exist.

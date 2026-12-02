@@ -304,6 +304,17 @@ try {
   await migrator.query('GRANT UPDATE ("completedAt","completedBy","effectivenessAt","effectivenessBy","effectivenessEvidence") ON "WorkQualityMeasure" TO orbit_app');
   // Inventory owns article masters and taxonomy, with no deletion workflow for either.
   await migrator.query('GRANT SELECT,INSERT,UPDATE ON "InventoryArticle","InventoryCategory" TO orbit_app');
+  // Localized fields share the master record's optimistic version. The
+  // business role can clear fields but cannot reassign localized rows.
+  await migrator.query(
+    'GRANT SELECT,INSERT ON "InventoryArticleContent","InventoryCategoryContent" TO orbit_app',
+  );
+  await migrator.query(
+    'GRANT UPDATE ("name","shortDescription","longDescription","technicalDescription","salesDescription","purchaseDescription","internalDescription","keywords","seoTitle","seoDescription","slug","searchTerms") ON "InventoryArticleContent" TO orbit_app',
+  );
+  await migrator.query(
+    'GRANT UPDATE ("name","shortDescription","longDescription","seoTitle","seoDescription","slug") ON "InventoryCategoryContent" TO orbit_app',
+  );
   // ERP tax classes retain their scoped code even when archived. Applied
   // document rates and future jurisdiction rules are separate.
   await migrator.query('GRANT SELECT,INSERT ON "ErpTaxClass" TO orbit_app');

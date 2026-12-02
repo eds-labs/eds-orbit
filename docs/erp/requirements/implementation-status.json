@@ -673,134 +673,169 @@
     {
       "requirementId": "ART-026",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-026"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-026",
+        "AP01.4c database — packages/db/prisma/migrations/202612020008_inventory_localized_content/migration.sql (InventoryArticleContent.shortDescription)",
+        "AP01.4c backend — apps/api/src/modules/inventory/localized-content.ts (InventoryArticleContent.shortDescription)",
+        "AP01.4c frontend — apps/web/src/modules/inventory/localized-content.tsx (InventoryArticleContent.shortDescription)",
+        "AP01.4c executed — apps/api/tests/inventory-localized-content.integration.test.ts, packages/schemas/src/inventory-content.test.ts and apps/web/tests/inventory-localized-content.spec.ts (article roundtrip, multilingual quick/full draft and fallback)"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Current Inventory name is the only item text. It is not a separate short description.",
         "Gap or follow-up — Add a typed summary separate from editorial content and locale defaults.",
-        "Audit dependencies — ART-032"
+        "Audit dependencies — ART-032",
+        "AP01.4c — Locale-specific short description with absent and explicit-empty states."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T16:52:58Z"
     },
     {
       "requirementId": "ART-027",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-027"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-027",
+        "AP01.4c database — packages/db/prisma/migrations/202612020008_inventory_localized_content/migration.sql (InventoryArticleContent.longDescription)",
+        "AP01.4c backend — apps/api/src/modules/inventory/article-schemas.ts (InventoryArticleContent.longDescription)",
+        "AP01.4c frontend — apps/web/src/modules/inventory/content-rich-text.tsx (InventoryArticleContent.longDescription)",
+        "AP01.4c executed — apps/api/tests/inventory-localized-content.integration.test.ts, packages/schemas/src/inventory-content.test.ts and apps/web/tests/inventory-localized-content.spec.ts (document validation and rich text saved in Chromium)"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — CMS provides a rich editorial body; the Inventory master and editor have no long body contract.",
         "Gap or follow-up — Choose shared sanitized document format, then bind product content and editor with Inventory authorization.",
-        "Audit dependencies — ART-032"
+        "Audit dependencies — ART-032",
+        "AP01.4c — The API accepts the bounded OrbitDoc subset and safe links. The shared editor uses paragraphs, headings, lists, marks and history."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T16:52:58Z"
     },
     {
       "requirementId": "ART-028",
       "status": {
-        "database": "partial",
+        "database": "verified",
         "backend": "partial",
-        "frontend": "missing",
+        "frontend": "verified",
         "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-028"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-028",
+        "AP01.4c database — packages/db/prisma/migrations/202612020009_sales_localized_text_snapshots/migration.sql (localized line snapshots and idempotent offer request hash)",
+        "AP01.4c backend — apps/api/src/modules/inventory/purpose-content.ts and apps/api/src/modules/sales/service.ts (locale and snapshot)",
+        "AP01.4c frontend — apps/web/src/modules/sales/sales.tsx (language, line edit and saved offer revision)",
+        "AP01.4c executed — apps/api/tests/sales-operations.integration.test.ts and apps/web/tests/sales-operations.spec.ts (default, override, retries and final invoice contents)",
+        "AP01.4c limitation — docs/erp/requirements/ap01-4c-localized-content-seo.md#sales-and-procurement"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — A supplied line description is snapshotted for offers and invoices. There is no article-owned document description or automatic default handoff.",
         "Gap or follow-up — Resolve Inventory default and locale at drafting time and preserve old issued descriptions.",
-        "Audit dependencies — ART-032, module:sales"
+        "Audit dependencies — ART-032, module:sales",
+        "AP01.4c — Existing Sales quote composition, order conversion and invoice issuance use frozen language and text. PDF supports its existing WinAnsi character repertoire. Saved unaccepted offers can be revised through the established Sales revision workflow. Unsupported line glyphs stop acceptance before commitment."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T16:52:58Z"
     },
     {
       "requirementId": "ART-029",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-029"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-029",
+        "AP01.4c database — packages/db/prisma/migrations/202612020008_inventory_localized_content/migration.sql (InventoryArticleContent.purchaseDescription)",
+        "AP01.4c backend — apps/api/src/modules/inventory/purpose-content.ts (purchaseArticleTextDefaults)",
+        "AP01.4c frontend — apps/web/src/modules/inventory/localized-content.tsx (purchasing description editing)",
+        "AP01.4c executed — apps/api/tests/inventory-localized-content.integration.test.ts (purchasing-purpose lookup, separation and local empty)"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — No registered purchasing route or item default text used for supplier orders.",
         "Gap or follow-up — Define procurement document snapshot and its reference to current article copy.",
-        "Audit dependencies — module:purchasing, ART-032"
+        "Audit dependencies — module:purchasing, ART-032",
+        "AP01.4c — The localized purchasing description and purpose-specific resolver are ready for AP02. Purchase order creation and its business snapshots remain an AP02 dependency."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T16:52:58Z"
     },
     {
       "requirementId": "ART-030",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-030"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-030",
+        "AP01.4c database — packages/db/prisma/migrations/202612020008_inventory_localized_content/migration.sql (InventoryArticleContent.technicalDescription)",
+        "AP01.4c backend — apps/api/src/modules/inventory/localized-content.ts (InventoryArticleContent.technicalDescription)",
+        "AP01.4c frontend — apps/web/src/modules/inventory/localized-content.tsx (InventoryArticleContent.technicalDescription)",
+        "AP01.4c executed — apps/api/tests/inventory-localized-content.integration.test.ts, packages/schemas/src/inventory-content.test.ts and apps/web/tests/inventory-localized-content.spec.ts (article text roundtrip and draft editor)"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Technical product data does not exist in current Inventory text payload.",
         "Gap or follow-up — Distinguish free-form technical description from structured measurements and downloadable sheets.",
-        "Audit dependencies — MER-004, MED-005"
+        "Audit dependencies — MER-004, MED-005",
+        "AP01.4c — The technical copy is a language-scoped text type with its own validation."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T16:52:58Z"
     },
     {
       "requirementId": "ART-031",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-031"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-031",
+        "AP01.4c database — packages/db/prisma/migrations/202612020008_inventory_localized_content/migration.sql (InventoryArticleContent.internalDescription)",
+        "AP01.4c backend — apps/api/src/modules/inventory/localized-content.ts (InventoryArticleContent.internalDescription)",
+        "AP01.4c frontend — apps/web/src/modules/inventory/localized-content.tsx (InventoryArticleContent.internalDescription)",
+        "AP01.4c executed — apps/api/tests/inventory-localized-content.integration.test.ts, packages/schemas/src/inventory-content.test.ts and apps/web/tests/inventory-localized-content.spec.ts (authorizations, private visibility and purpose isolation)"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — There is no dedicated internal article description apart from the shared name.",
         "Gap or follow-up — Specify restricted text visibility separate from public copy, and test that publishing excludes it.",
-        "Audit dependencies — ART-018, MED-011"
+        "Audit dependencies — ART-018, MED-011",
+        "AP01.4c — Authorized Inventory detail has a localized internal description distinct from the existing master note. Purpose projections and AI exclude internal text."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T16:52:58Z"
     },
     {
       "requirementId": "ART-032",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-032",
-        "docs/erp/requirements/ap01-5a-typed-item-attributes.md#locales-and-workspace"
+        "docs/erp/requirements/ap01-5a-typed-item-attributes.md#locales-and-workspace",
+        "AP01.4c database — packages/db/prisma/migrations/202612020008_inventory_localized_content/migration.sql (InventoryArticleContent.locale)",
+        "AP01.4c backend — apps/api/src/modules/inventory/localized-content.ts (InventoryArticleContent.locale)",
+        "AP01.4c frontend — apps/web/src/modules/inventory/localized-content.tsx (InventoryArticleContent.locale)",
+        "AP01.4c executed — apps/api/tests/inventory-localized-content.integration.test.ts, packages/schemas/src/inventory-content.test.ts and apps/web/tests/inventory-localized-content.spec.ts (multiple locales, kind-specific fallback, unchanged canonical identity, shared draft and language switch)"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -808,9 +843,10 @@
         "Observed — CMS has locale-specific drafts; there are no Inventory locale rows or fallback reads.",
         "Gap or follow-up — Decide canonical locale and fallback per field, including creation, search and snapshot consumers.",
         "Audit dependencies — ART-026, ART-027",
-        "AP01.5a establishes locale fallback for technical attributes only. Article title and description localization remain in their own contract."
+        "AP01.5a establishes locale fallback for technical attributes only. Article title and description localization remain in their own contract.",
+        "AP01.4c — Project content languages, field-level fallback and a canonical name binding coexist with one article identity."
       ],
-      "lastReviewedAt": "2026-12-02T14:22:35Z"
+      "lastReviewedAt": "2026-12-02T16:52:58Z"
     },
     {
       "requirementId": "ART-033",
@@ -835,122 +871,152 @@
     {
       "requirementId": "ART-034",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-034"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-034",
+        "AP01.4c database — packages/db/prisma/migrations/202612020008_inventory_localized_content/migration.sql (InventoryArticleContent.keywords and searchTerms)",
+        "AP01.4c backend — apps/api/src/modules/inventory/article-list.ts (InventoryArticleContent.keywords and searchTerms)",
+        "AP01.4c frontend — apps/web/src/modules/inventory/inventory.tsx (InventoryArticleContent.keywords and searchTerms)",
+        "AP01.4c executed — apps/api/tests/inventory-localized-content.integration.test.ts, packages/schemas/src/inventory-content.test.ts and apps/web/tests/inventory-localized-content.spec.ts (Unicode search normalization and list filtering)"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Search indexes SKU, name and EAN only; CMS/SEO keywords target another aggregate.",
         "Gap or follow-up — Provide scoped searchable item keywords with language and deduplication semantics.",
-        "Audit dependencies — ART-032"
+        "Audit dependencies — ART-032",
+        "AP01.4c — Structured language-specific keywords are deduplicated and indexed for internal article search."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T16:52:58Z"
     },
     {
       "requirementId": "ART-035",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-035"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-035",
+        "AP01.4c database — packages/db/prisma/migrations/202612020008_inventory_localized_content/migration.sql (InventoryArticleContent.seoTitle)",
+        "AP01.4c backend — apps/api/src/modules/inventory/localized-content.ts (InventoryArticleContent.seoTitle)",
+        "AP01.4c frontend — apps/web/src/modules/inventory/localized-content.tsx (InventoryArticleContent.seoTitle)",
+        "AP01.4c executed — apps/api/tests/inventory-localized-content.integration.test.ts, packages/schemas/src/inventory-content.test.ts and apps/web/tests/inventory-localized-content.spec.ts (per-language persistence and SEO preview)"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — SEO title is available for CMS content, with no InventoryArticle binding.",
         "Gap or follow-up — Put Product/Commerce SEO metadata in the correct locale/channel read model and decide what persists.",
-        "Audit dependencies — ART-032, EC-001"
+        "Audit dependencies — ART-032, EC-001",
+        "AP01.4c — Localized SEO titles have technical limits and editable suggestions with a preview."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T16:52:58Z"
     },
     {
       "requirementId": "ART-036",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-036"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-036",
+        "AP01.4c database — packages/db/prisma/migrations/202612020008_inventory_localized_content/migration.sql (InventoryArticleContent.seoDescription)",
+        "AP01.4c backend — apps/api/src/modules/inventory/localized-content.ts (InventoryArticleContent.seoDescription)",
+        "AP01.4c frontend — apps/web/src/modules/inventory/localized-content.tsx (InventoryArticleContent.seoDescription)",
+        "AP01.4c executed — apps/api/tests/inventory-localized-content.integration.test.ts, packages/schemas/src/inventory-content.test.ts and apps/web/tests/inventory-localized-content.spec.ts (per-language persistence and SEO preview)"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Current SEO meta descriptions are editorial; Inventory has no channel-ready metadata projection.",
         "Gap or follow-up — Define editable product meta description, length policy and fallback separately from internal text.",
-        "Audit dependencies — ART-032, ART-035"
+        "Audit dependencies — ART-032, ART-035",
+        "AP01.4c — Localized SEO descriptions have technical limits and editable suggestions with a preview."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T16:52:58Z"
     },
     {
       "requirementId": "ART-037",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-037"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-037",
+        "AP01.4c database — packages/db/prisma/migrations/202612020008_inventory_localized_content/migration.sql (InventoryArticleContent.slug)",
+        "AP01.4c backend — apps/api/src/modules/inventory/localized-content.ts (InventoryArticleContent.slug)",
+        "AP01.4c frontend — apps/web/src/modules/inventory/localized-content.tsx (InventoryArticleContent.slug)",
+        "AP01.4c executed — apps/api/tests/inventory-localized-content.integration.test.ts, packages/schemas/src/inventory-content.test.ts and apps/web/tests/inventory-localized-content.spec.ts (normalized slug, conflict checks, empty value and retained manual slug)"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — The editor deep-links through an item UUID, with no public product slug.",
         "Gap or follow-up — Keep internal UUID routes. Agree channel/locale slug uniqueness, redirect behavior and release ownership.",
-        "Audit dependencies — ART-032, EC-001"
+        "Audit dependencies — ART-032, EC-001",
+        "AP01.4c — Stable normalized slug with scoped uniqueness, an explicit generator and conflict checking. Shop URLs belong to AP06."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T16:52:58Z"
     },
     {
       "requirementId": "ART-038",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "not_applicable",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-038"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-038",
+        "AP01.4c database — docs/erp/requirements/ap01-4c-localized-content-seo.md#governed-ai-text-suggestions (existing AgentRun and budget storage, transient suggestions)",
+        "AP01.4c backend — apps/api/src/modules/inventory/content-ai-routes.ts and apps/api/src/platform/agents/structured-run.ts (translation, exact confirmation and budget)",
+        "AP01.4c frontend — apps/web/src/modules/inventory/content-ai-dialog.tsx (compare, revise, apply or discard)",
+        "AP01.4c executed — apps/api/tests/inventory-content-ai.integration.test.ts and apps/web/tests/inventory-localized-content.spec.ts (mocked transport, permission, review path and no automatic save)"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Localized CMS assistance exists but no Inventory agent capability or product locale destination exists.",
         "Gap or follow-up — Contribute an Inventory-specific approval-bound translation workflow after localized fields exist.",
-        "Audit dependencies — ART-032, UX-017"
+        "Audit dependencies — ART-032, UX-017",
+        "AP01.4c — Selected public-facing copy is translated into an editable, reviewable draft. The source selection is exact and the provider sees the reviewed allowed values only."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T16:52:58Z"
     },
     {
       "requirementId": "ART-039",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "not_applicable",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-039"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-039",
+        "AP01.4c database — docs/erp/requirements/ap01-4c-localized-content-seo.md#governed-ai-text-suggestions (existing AgentRun and budget storage, transient suggestions)",
+        "AP01.4c backend — apps/api/src/modules/inventory/content-ai-routes.ts and apps/api/src/platform/agents/structured-run.ts (product copy, exact confirmation and budget)",
+        "AP01.4c frontend — apps/web/src/modules/inventory/content-ai-dialog.tsx (compare, revise, apply or discard)",
+        "AP01.4c executed — apps/api/tests/inventory-content-ai.integration.test.ts and apps/web/tests/inventory-localized-content.spec.ts (mocked transport, permission, review path and no automatic save)"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — CMS proposals prepare editorial drafts, while Inventory has no product-description draft/tool.",
         "Gap or follow-up — Use permitted product facts and human review before storing channel-ready item text.",
-        "Audit dependencies — ART-027, UX-017"
+        "Audit dependencies — ART-027, UX-017",
+        "AP01.4c — Bounded product copy uses approved source context and generates reviewable draft fields, with structured validation and numeric checks. Qualitative product claims still require review."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T16:52:58Z"
     },
     {
       "requirementId": "PRE-001",
@@ -4505,42 +4571,52 @@
     {
       "requirementId": "KAT-008",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-008"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-008",
+        "AP01.4c database — packages/db/prisma/migrations/202612020008_inventory_localized_content/migration.sql (InventoryCategoryContent.shortDescription)",
+        "AP01.4c backend — apps/api/src/modules/inventory/localized-content.ts (InventoryCategoryContent.shortDescription)",
+        "AP01.4c frontend — apps/web/src/modules/inventory/setup-dialogs.tsx (InventoryCategoryContent.shortDescription)",
+        "AP01.4c executed — apps/api/tests/inventory-localized-content.integration.test.ts, packages/schemas/src/inventory-content.test.ts and apps/web/tests/inventory-localized-content.spec.ts (category text roundtrip and browser category editing)"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Category DTO contains name, parent and order only, so no short description is stored or editable.",
         "Gap or follow-up — Add category summary with localization rules and chosen visibility.",
-        "Audit dependencies — KAT-011"
+        "Audit dependencies — KAT-011",
+        "AP01.4c — Category short copy is versioned per language on its existing category identity."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T16:52:58Z"
     },
     {
       "requirementId": "KAT-009",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-009"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-009",
+        "AP01.4c database — packages/db/prisma/migrations/202612020008_inventory_localized_content/migration.sql (InventoryCategoryContent.longDescription)",
+        "AP01.4c backend — apps/api/src/modules/inventory/localized-content.ts (InventoryCategoryContent.longDescription)",
+        "AP01.4c frontend — apps/web/src/modules/inventory/content-rich-text.tsx (InventoryCategoryContent.longDescription)",
+        "AP01.4c executed — apps/api/tests/inventory-localized-content.integration.test.ts, packages/schemas/src/inventory-content.test.ts and apps/web/tests/inventory-localized-content.spec.ts (rich category copy and safe schemas)"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — CategoryDialog supports no long body or rich-text validation.",
         "Gap or follow-up — Reuse a sanitization/format contract with Inventory ownership of long body text.",
-        "Audit dependencies — KAT-011, ART-027"
+        "Audit dependencies — KAT-011, ART-027",
+        "AP01.4c — Category long copy uses the same restricted OrbitDoc as article long copy."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T16:52:58Z"
     },
     {
       "requirementId": "KAT-010",
@@ -4565,42 +4641,52 @@
     {
       "requirementId": "KAT-011",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-011"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-011",
+        "AP01.4c database — packages/db/prisma/migrations/202612020008_inventory_localized_content/migration.sql (InventoryCategoryContent.locale)",
+        "AP01.4c backend — apps/api/src/modules/inventory/localized-content.ts (InventoryCategoryContent.locale)",
+        "AP01.4c frontend — apps/web/src/modules/inventory/setup-dialogs.tsx (InventoryCategoryContent.locale)",
+        "AP01.4c executed — apps/api/tests/inventory-localized-content.integration.test.ts, packages/schemas/src/inventory-content.test.ts and apps/web/tests/inventory-localized-content.spec.ts (multi-language editing and duplicate ownership)"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Single language-agnostic name is persisted, with localized UI labels only.",
         "Gap or follow-up — Choose category locale records and default/fallback behavior without changing tree IDs.",
-        "Audit dependencies — ART-032"
+        "Audit dependencies — ART-032",
+        "AP01.4c — Localized category names and descriptions preserve the tree, category number and assignments."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T16:52:58Z"
     },
     {
       "requirementId": "KAT-012",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-012"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-012",
+        "AP01.4c database — packages/db/prisma/migrations/202612020008_inventory_localized_content/migration.sql (InventoryCategoryContent.seoTitle, seoDescription and slug)",
+        "AP01.4c backend — apps/api/src/modules/inventory/localized-content.ts (InventoryCategoryContent.seoTitle, seoDescription and slug)",
+        "AP01.4c frontend — apps/web/src/modules/inventory/setup-dialogs.tsx (InventoryCategoryContent.seoTitle, seoDescription and slug)",
+        "AP01.4c executed — apps/api/tests/inventory-localized-content.integration.test.ts, packages/schemas/src/inventory-content.test.ts and apps/web/tests/inventory-localized-content.spec.ts (category metadata, scoped slug checking and category copy)"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — CMS localized slugs/SEO belong to CMS entries, not InventoryCategory.",
         "Gap or follow-up — Define channel-specific SEO ownership, canonical path rules and translation consistency.",
-        "Audit dependencies — KAT-011, KAT-026"
+        "Audit dependencies — KAT-011, KAT-026",
+        "AP01.4c — Localized category SEO fields use a separate slug namespace. Copying a category drops its slugs."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T16:52:58Z"
     },
     {
       "requirementId": "KAT-013",

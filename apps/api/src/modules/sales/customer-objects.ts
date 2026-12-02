@@ -26,10 +26,21 @@ export const offerProvider: CustomerObjectProvider = {
       current: newer === 0,
       acceptedAt: offer.acceptedAt,
       currency: snapshot.currency,
+      ...(snapshot.contentLanguage
+        ? { contentLanguage: snapshot.contentLanguage }
+        : {}),
       recipient: snapshot.recipient,
       lines: snapshot.lines.map(
-        ({ description, quantity, unitNet, taxBasisPoints }) => ({
+        ({
           description,
+          articleName,
+          salesDescription,
+          quantity,
+          unitNet,
+          taxBasisPoints,
+        }) => ({
+          description,
+          ...(articleName ? { articleName, salesDescription } : {}),
           quantity,
           unitNet,
           taxBasisPoints,

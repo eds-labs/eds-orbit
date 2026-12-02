@@ -20,6 +20,7 @@ export type CustomerObject =
       current: boolean;
       acceptedAt: Date | null;
       currency: string;
+      contentLanguage?: string;
       recipient: unknown;
       lines: unknown[];
     }

@@ -45,6 +45,7 @@ const PROJECT_TABLES = [
   "BusinessPartnerContact",
   "InventoryArticle",
   "InventoryArticleAttribute",
+  "InventoryArticleContent",
   "InventoryArticleAttributeOption",
   "InventoryAttributeDefinition",
   "InventoryAttributeGroup",
@@ -56,6 +57,7 @@ const PROJECT_TABLES = [
   "InventoryArticleUnit",
   "InventoryBrand",
   "InventoryCategory",
+  "InventoryCategoryContent",
   "InventoryItemGroup",
   "ErpTag",
   "ErpTaxClass",
@@ -272,6 +274,7 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     BusinessPartnerAddress: [true, true, false, true],
     BusinessPartnerContact: [true, true, false, true],
     InventoryArticle: [true, true, true, false],
+    InventoryArticleContent: [true, true, false, false],
     InventoryArticleAttribute: [true, true, false, true],
     InventoryArticleAttributeOption: [true, true, false, true],
     InventoryAttributeDefinition: [true, true, false, false],
@@ -285,6 +288,7 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     ErpTaxClass: [true, true, false, false],
     InventoryBrand: [true, true, false, false],
     InventoryCategory: [true, true, true, false],
+    InventoryCategoryContent: [true, true, false, false],
     InventoryManufacturer: [true, true, false, false],
     InventoryManufacturerBrand: [true, true, false, true],
     InventoryManufacturerDocument: [true, true, false, true],
@@ -889,6 +893,25 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       });
       const inventoryCategory = await tx.inventoryCategory.create({
         data: { ...projectScope, id: randomUUID(), name: "Synthetic parts" },
+      });
+      await tx.inventoryArticleContent.create({
+        data: {
+          ...projectScope,
+          articleId: article.id,
+          locale: "en",
+          shortDescription: "Synthetic valve text",
+          internalDescription: "Synthetic private text",
+          slug: "synthetic-valve",
+        },
+      });
+      await tx.inventoryCategoryContent.create({
+        data: {
+          ...projectScope,
+          categoryId: inventoryCategory.id,
+          locale: "en",
+          shortDescription: "Synthetic parts text",
+          slug: "synthetic-parts",
+        },
       });
       await tx.inventoryArticleCategory.create({
         data: {
@@ -2153,6 +2176,14 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         "version",
       ],
       InventoryArticleAttributeOption: [],
+      InventoryArticleContent: [
+        "internalDescription", "keywords", "longDescription", "name",
+        "purchaseDescription", "salesDescription", "searchTerms", "seoDescription",
+        "seoTitle", "shortDescription", "slug", "technicalDescription",
+      ],
+      InventoryCategoryContent: [
+        "longDescription", "name", "seoDescription", "seoTitle", "shortDescription", "slug",
+      ],
       InventoryAttributeDefinition: [
         "active",
         "defaultValue",

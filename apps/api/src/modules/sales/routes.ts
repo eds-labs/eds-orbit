@@ -32,6 +32,28 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       return sales.releaseIssuer(tx, s, req.body);
     });
   });
+  const { $schema: _queryDraft, ...querystring } = z.toJSONSchema(
+    sales.offerTextQuery,
+    { target: "draft-7" },
+  );
+  const { $schema: _responseDraft, ...offerText } = z.toJSONSchema(
+    sales.offerTextView,
+    { target: "draft-7" },
+  );
+  app.get(
+    b + "/sales/offer-text",
+    {
+      config: { openApiResponse: "declared" },
+      schema: { querystring, response: { 200: offerText } },
+      // Validate article and language selections after authentication and module checks.
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req) =>
+      inFinance(auth, req, FINANCE_WRITE, (tx, s) =>
+        sales.previewOfferText(tx, s, req.query),
+      ),
+  );
+
   app.post(b + "/sales/offers", (req) =>
     inFinance(auth, req, FINANCE_WRITE, (tx, s) =>
       sales.createOffer(tx, s, req.body),

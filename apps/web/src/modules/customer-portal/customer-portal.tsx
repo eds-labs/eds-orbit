@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Button, Input } from "@/components/ui/primitives";
-import { api, post } from "@/lib/api";
+import { api, ApiError, post } from "@/lib/api";
 import styles from "./customer-portal.module.css";
 import { shippingText } from "@/platform/ui/customer-shipping-text";
 type Item = {
@@ -16,7 +16,14 @@ type Item = {
   acceptedAt?: string;
   canDecide: boolean;
   currency?: string;
-  lines?: Array<{ description: string; quantity: number; unitNet: string }>;
+  contentLanguage?: string;
+  lines?: Array<{
+    description: string;
+    articleName?: string;
+    salesDescription?: string | null;
+    quantity: number;
+    unitNet: string;
+  }>;
   events?: Array<{ id: string; state: string; at: string }>;
 };
 type Overview = { company: string; items: Item[] };
@@ -86,7 +93,16 @@ export function CustomerPortal({ projectId }: { projectId: string }) {
       await fn();
       await refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      const message =
+        e instanceof ApiError && e.code === "OFFER_TEXT_PDF_UNSUPPORTED"
+          ? L(
+              "Der Anbieter muss die Artikeltexte dieses Angebots vor der Annahme überarbeiten.",
+              "The seller needs to revise the item texts before this offer can be accepted.",
+            )
+          : e instanceof Error
+            ? e.message
+            : String(e);
+      setError(message);
     } finally {
       setBusy(false);
     }
@@ -294,9 +310,19 @@ export function CustomerPortal({ projectId }: { projectId: string }) {
               {item.lines && (
                 <ul>
                   {item.lines.map((l, i) => (
-                    <li key={i}>
-                      {l.quantity} × {l.description} · {l.unitNet}{" "}
-                      {item.currency}
+                    <li key={i} lang={item.contentLanguage}>
+                      {l.quantity} × {l.articleName ?? l.description} ·{" "}
+                      {l.unitNet} {item.currency}
+                      {l.articleName && l.salesDescription && (
+                        <p
+                          style={{
+                            whiteSpace: "pre-line",
+                            overflowWrap: "anywhere",
+                          }}
+                        >
+                          {l.salesDescription}
+                        </p>
+                      )}
                     </li>
                   ))}
                 </ul>

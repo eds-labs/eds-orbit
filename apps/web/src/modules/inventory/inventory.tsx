@@ -16,6 +16,8 @@ import {
   Alert,
   Button,
   Empty,
+  Field,
+  FieldLabel,
   Input,
   Loading,
 } from "@/components/ui/primitives";
@@ -26,6 +28,8 @@ import {
   isInventoryCode,
   isInventoryManufacturerPartNumber,
 } from "../../../../../packages/module-contracts/src/inventory-identities.ts";
+import { contentLanguageOptions } from "@/platform/project-settings/project-configuration";
+import { contentSummaryFields, contentSummaryLabel } from "./content-draft";
 import { PageHead } from "@/platform/ui/collection";
 import {
   ConfigurableTable,
@@ -122,6 +126,8 @@ function ArticleWorkspace({
 }) {
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const params = useSearchParams();
+  const { project } = useWorkspace();
+  const contentLanguage = useId();
   const [context, setContext] = useState(() => {
     const remembered = readArticleList(scopeKey);
     const manufacturerId = params.get("manufacturerId");
@@ -205,6 +211,8 @@ function ArticleWorkspace({
     articlePreferencePath(base),
   );
   const selectedId = context.selectedId;
+  const contentLanguages = contentLanguageOptions(project, locale);
+  const selectedContentLocale = contentLanguages.find(({ value }) => value === context.contentFilters?.contentLocale)?.value;
   const listPath =
     preference.status === "loading"
       ? null
@@ -222,6 +230,7 @@ function ArticleWorkspace({
           withoutTags: context.withoutTags,
           attributeFilters: context.attributeFilters,
           masterFilters: context.masterFilters,
+          contentFilters: { ...context.contentFilters, contentLocale: selectedContentLocale },
           includeQuality: preference.view.columns.some(({ id, visible }) => visible && id === "attributeQuality"),
           page: context.page,
           pageSize,
@@ -356,6 +365,7 @@ function ArticleWorkspace({
         | "withoutTags"
         | "attributeFilters"
         | "masterFilters"
+        | "contentFilters"
       >
     >,
   ) {
@@ -528,6 +538,7 @@ function ArticleWorkspace({
       withoutTags: false,
       attributeFilters: undefined,
       masterFilters: undefined,
+      contentFilters: undefined,
       category: "all",
       selectedId: created.id,
     }));
@@ -604,6 +615,13 @@ function ArticleWorkspace({
       render: (row) => <TagChips tags={row.tags ?? []} locale={locale} />,
     },
     ...articleMasterListColumns(locale),
+    ...contentSummaryFields.map((id) => ({
+      id,
+      label: contentSummaryLabel(id, locale),
+      render: (row: ArticleRow) => row.contentSummary === undefined
+        ? "—"
+        : row.contentSummary[id] ? L("Ja", "Yes") : L("Nein", "No"),
+    })),
   ];
   const total = list.data?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
@@ -710,8 +728,8 @@ function ArticleWorkspace({
                 />
                 <span id={`${searchId}-hint`} className="sr-only">
                   {L(
-                    "Nach Artikelnummer, Bezeichnung, EAN/GTIN, Kennungen, Hersteller, Marke oder HAN suchen.",
-                    "Search by SKU, name, EAN/GTIN, identifiers, manufacturer, brand or MPN.",
+                    "Nach Artikelnummer, Bezeichnung, EAN/GTIN, Kennungen, Hersteller, Marke, HAN oder Suchbegriffen suchen.",
+                    "Search by SKU, name, EAN/GTIN, identifiers, manufacturer, brand, MPN or search terms.",
                   )}
                 </span>
               </div>
@@ -845,6 +863,41 @@ function ArticleWorkspace({
           {!unavailable && (
             <ArticleMasterFilter base={base} locale={locale} value={context.masterFilters ?? {}}
               onChange={(masterFilters) => changeFilters({ masterFilters })} />
+          )}
+          {!unavailable && (
+            <details>
+              <summary>{L("Artikeltexte filtern", "Filter article text")}</summary>
+              <div className={styles.filters}>
+                <Field>
+                  <FieldLabel htmlFor={contentLanguage}>{L("Sprache der Textprüfung", "Language for text checks")}</FieldLabel>
+                  <select id={contentLanguage} className="input"
+                    value={selectedContentLocale ?? project.language}
+                    onChange={(event) => changeFilters({
+                      contentFilters: { ...context.contentFilters, contentLocale: event.currentTarget.value === project.language ? undefined : event.currentTarget.value },
+                    })}>
+                    {contentLanguages.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+                  </select>
+                </Field>
+                {contentSummaryFields.map((field) => {
+                  const value = context.contentFilters?.[field];
+                  return (
+                    <Field key={field}>
+                      <FieldLabel htmlFor={`${contentLanguage}-${field}`}>{contentSummaryLabel(field, locale)}</FieldLabel>
+                      <select id={`${contentLanguage}-${field}`} className="input"
+                        value={value === undefined ? "" : String(value)}
+                        onChange={(event) => {
+                          const value = event.currentTarget.value;
+                          changeFilters({ contentFilters: { ...context.contentFilters, [field]: value === "" ? undefined : value === "true" } });
+                        }}>
+                        <option value="">{L("Alle", "All")}</option>
+                        <option value="true">{L("Ja", "Yes")}</option>
+                        <option value="false">{L("Nein", "No")}</option>
+                      </select>
+                    </Field>
+                  );
+                })}
+              </div>
+            </details>
           )}
           {list.data?.mpnAmbiguous && (
             <Alert kind="warning">

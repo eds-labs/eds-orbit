@@ -9,7 +9,16 @@ import { attributeFilterSql } from "./attribute-filters.ts";
 import { articleTagRows } from "./article-classification.ts";
 import { codeMatchesArticle } from "./identifiers.ts";
 import { masterListSummaries, qualityForArticles } from "./article-master.ts";
-import type { ArticlePage, ArticleQuery } from "./article-schemas.ts";
+import {
+  type ArticlePage,
+  type ArticleQuery,
+  articleContentColumns,
+} from "./article-schemas.ts";
+import {
+  contentLanguages,
+  contentSearchKeys,
+  requireContentLanguage,
+} from "./localized-content.ts";
 
 const sortFields = {
   sku: Prisma.sql`"sku"`,
@@ -38,7 +47,42 @@ const sortFields = {
   releaseDate: Prisma.sql`"releaseDate"`,
   discontinueDate: Prisma.sql`"discontinueDate"`,
   attributeQuality: Prisma.sql`"quality"`,
+  hasShortDescription: Prisma.sql`"hasShortDescription"`,
+  hasLongDescription: Prisma.sql`"hasLongDescription"`,
+  missingTranslations: Prisma.sql`"missingTranslations"`,
+  missingSeo: Prisma.sql`"missingSeo"`,
 } satisfies Record<ArticleQuery["sort"], Prisma.Sql>;
+
+type ContentSummary = ArticlePage["items"][number]["contentSummary"];
+
+function localizedSummaryJoin(locale: string, translations: string[]) {
+  const hasMissingTranslation = translations.length
+    ? Prisma.sql`EXISTS (
+        SELECT 1 FROM unnest(ARRAY[${Prisma.join(translations)}]::text[]) AS needed(locale)
+        WHERE needed.locale IS DISTINCT FROM article."canonicalNameLanguage"
+          AND NOT EXISTS (
+            SELECT 1 FROM "InventoryArticleContent" AS copy
+            WHERE (copy."workspaceId", copy."projectId", copy."articleId", copy.locale)
+                = (article."workspaceId", article."projectId", article.id, needed.locale)
+              AND copy.name IS NOT NULL
+          )
+      )`
+    : Prisma.sql`false`;
+  return Prisma.sql`
+    LEFT JOIN "InventoryArticleContent" AS chosen_content
+      ON (chosen_content."workspaceId", chosen_content."projectId", chosen_content."articleId", chosen_content.locale)
+       = (article."workspaceId", article."projectId", article.id, ${locale})
+    CROSS JOIN LATERAL (
+      SELECT COALESCE(btrim(chosen_content."shortDescription"), '') <> '' AS "hasShortDescription",
+        COALESCE(jsonb_path_exists(chosen_content."longDescription", '$.blocks.**.text ? (@ != "")'), false)
+          AS "hasLongDescription",
+        (${hasMissingTranslation}) AS "missingTranslations",
+        (COALESCE(btrim(chosen_content."seoTitle"), '') = ''
+          OR COALESCE(btrim(chosen_content."seoDescription"), '') = ''
+          OR COALESCE(chosen_content.slug, '') = '') AS "missingSeo"
+    ) AS copy_status
+  `;
+}
 
 /** Apply non-category filters to rows and category facets before paging. */
 export async function listArticles(
@@ -65,6 +109,36 @@ export async function listArticles(
     page,
     pageSize,
   } = query;
+  const config = await contentLanguages(tx, scope);
+  const contentLocale = query.contentLocale ?? config.defaultLanguage;
+  requireContentLanguage(config, contentLocale);
+  const translations = config.languages.filter(
+    (language) => language !== config.defaultLanguage,
+  );
+  const summaryJoin = localizedSummaryJoin(contentLocale, translations);
+  const summarizeBeforePaging = articleContentColumns.some(
+    (field) => query[field] !== undefined || sort === field,
+  );
+  const contentFilters = articleContentColumns.flatMap((field) =>
+    query[field] === undefined
+      ? []
+      : [
+          Prisma.sql`AND copy_status.${sortFields[field]} = ${query[field] === "true"}`,
+        ],
+  );
+  const contentSummarySelect = summarizeBeforePaging
+    ? Prisma.sql`, copy_status.*`
+    : Prisma.empty;
+  const searchKeys = contentSearchKeys(q);
+  const localizedSearch = searchKeys.length
+    ? Prisma.sql`OR article.id IN (
+        SELECT copy."articleId" FROM "InventoryArticleContent" AS copy
+        WHERE copy."workspaceId" = ${workspaceId}::uuid
+          AND copy."projectId" = ${projectId}::uuid
+          AND copy.locale IN (${Prisma.join(config.languages)})
+          AND copy."searchTerms" @> ARRAY[${Prisma.join(searchKeys)}]::text[]
+      )`
+    : Prisma.empty;
   const attributePredicates = await attributeFilterSql(
     tx,
     scope,
@@ -87,6 +161,7 @@ export async function listArticles(
     OR strpos(lower(brand."name"), lower(${q})) > 0
     OR strpos(lower(article."manufacturerPartNumber"), lower(${q})) > 0
     OR ${codeMatchesArticle(Prisma.sql`${inventoryLookupKey(q)}`)}
+    ${localizedSearch}
     OR EXISTS (
       SELECT 1 FROM "InventoryArticleIdentifier" AS alias
       WHERE alias."workspaceId" = article."workspaceId"
@@ -206,11 +281,12 @@ export async function listArticles(
       LEFT JOIN "ErpTaxClass" AS tax
         ON (tax."workspaceId",tax."projectId",tax.id) =
            (article."workspaceId",article."projectId",article."taxClassId")
+      ${summarizeBeforePaging ? summaryJoin : Prisma.empty}
   `;
   const matchingWhere = Prisma.sql`
       WHERE article."workspaceId" = ${workspaceId}::uuid AND article."projectId" = ${projectId}::uuid
         ${search} ${withLocation} ${Prisma.join(makers, " ")} ${groupFilter} ${tagFilter} ${attributePredicates}
-        ${Prisma.join(masterPredicates, " ")}
+        ${Prisma.join(masterPredicates, " ")} ${contentFilters.length ? Prisma.join(contentFilters, " ") : Prisma.empty}
   `;
   const calculateBeforePaging =
     query.quality !== undefined || sort === "attributeQuality";
@@ -238,7 +314,10 @@ export async function listArticles(
     : Prisma.empty;
 
   type Result = Omit<ArticlePage, "page" | "pageSize" | "items"> & {
-    items: Omit<ArticlePage["items"][number], "master" | "attributeQuality">[];
+    items: Omit<
+      ArticlePage["items"][number],
+      "master" | "attributeQuality" | "contentSummary"
+    >[];
   };
   const [result] = await tx.$queryRaw<Result[]>(Prisma.sql`
     WITH RECURSIVE categories AS (
@@ -264,7 +343,7 @@ export async function listArticles(
              article."articleType", article."lifecycle", article."condition", article."salesEnabled",
              article."purchasingEnabled", article."stockMode", tax.code AS "taxSortCode",
              article."originCountry", article."customsCode", article."releaseDate", article."discontinueDate",
-             ${qualityColumn} AS "quality"
+             ${qualityColumn} AS "quality"${contentSummarySelect}
       ${matchingSource} ${qualityWhere}
     ), category_members ("categoryId", "articleId") AS (
       SELECT link."categoryId", article."id"
@@ -310,7 +389,7 @@ export async function listArticles(
         (to_jsonb(page_rows) - ARRAY[
           'itemGroupNumber','itemGroupName','tagSortKey','articleType','lifecycle','condition',
           'salesEnabled','purchasingEnabled','stockMode','taxSortCode','originCountry','customsCode',
-          'releaseDate','discontinueDate','quality'
+          'releaseDate','discontinueDate','quality','hasShortDescription','hasLongDescription','missingTranslations','missingSeo'
         ])
         || jsonb_build_object('tags', coalesce((
           SELECT jsonb_agg(jsonb_build_object(
@@ -340,12 +419,24 @@ export async function listArticles(
   `);
   const { items, ...summary } = result!;
   const ids = items.map(({ id }) => id);
-  const [master, pageQualities] = await Promise.all([
+  const [master, pageQualities, contentSummaries] = await Promise.all([
     ids.length ? masterListSummaries(tx, scope, ids) : new Map(),
     query.includeQuality === "true" && !calculateBeforePaging
       ? qualityForArticles(tx, scope, ids)
       : qualities,
+    ids.length
+      ? tx.$queryRaw<(ContentSummary & { id: string })[]>`
+          SELECT article.id, copy_status.*
+          FROM "InventoryArticle" AS article ${summaryJoin}
+          WHERE article."workspaceId" = ${workspaceId}::uuid
+            AND article."projectId" = ${projectId}::uuid
+            AND article.id IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))})
+        `
+      : [],
   ]);
+  const byArticle = new Map(
+    contentSummaries.map(({ id, ...content }) => [id, content]),
+  );
   return {
     ...summary,
     page,
@@ -353,6 +444,7 @@ export async function listArticles(
     items: items.map((item) => ({
       ...item,
       master: master.get(item.id)!,
+      contentSummary: byArticle.get(item.id)!,
       attributeQuality: pageQualities.get(item.id) ?? null,
     })),
   };

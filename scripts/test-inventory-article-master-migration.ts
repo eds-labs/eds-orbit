@@ -339,15 +339,26 @@ const articleMasterFields = [
   "condition",
   "taxClassId",
 ];
-async function snapshot() {
+async function snapshot(
+  stage: "article-master" | "localized-content" = "article-master",
+) {
   const rows = new Map<string, unknown[]>();
   for (const table of trackedTables) {
     const added =
-      table === "InventoryArticle"
-        ? articleMasterFields
-        : table === "FinanceSaleLine"
-          ? ["articleId"]
-          : [];
+      stage === "localized-content"
+        ? ((
+            {
+              InventoryArticle: ["canonicalNameLanguage"],
+              InventoryCategory: ["canonicalNameLanguage"],
+              FinanceSaleOffer: ["requestHash"],
+              FinanceSaleLine: ["articleName", "salesDescription"],
+            } as Record<string, string[]>
+          )[table] ?? [])
+        : table === "InventoryArticle"
+          ? articleMasterFields
+          : table === "FinanceSaleLine"
+            ? ["articleId"]
+            : [];
     const result = await migrator.query(
       "SELECT to_jsonb(row) - $1::text[] AS record FROM " +
         quoteIdentifier(table) +
@@ -417,6 +428,49 @@ try {
     0,
   );
 
+  const beforeLocalizedContent = await snapshot("localized-content");
+  await migrator.query(
+    migrationSql("202612020008_inventory_localized_content"),
+  );
+  await migrator.query(
+    migrationSql("202612020009_sales_localized_text_snapshots"),
+  );
+  assert.deepEqual(
+    await snapshot("localized-content"),
+    beforeLocalizedContent,
+    "AP01.4c preserves all existing identity, stock and document data",
+  );
+  for (const table of ["InventoryArticleContent", "InventoryCategoryContent"]) {
+    assert.equal(
+      (await migrator.query("SELECT * FROM " + quoteIdentifier(table)))
+        .rowCount,
+      0,
+      "The migration does not attribute historical names to a content language",
+    );
+  }
+  for (const table of ["InventoryArticle", "InventoryCategory"]) {
+    assert.equal(
+      (
+        await migrator.query(
+          "SELECT id FROM " +
+            quoteIdentifier(table) +
+            ' WHERE "canonicalNameLanguage" IS NOT NULL',
+        )
+      ).rowCount,
+      0,
+    );
+  }
+
+  const enrichedLegacyRows = await migrator.query(
+    'SELECT id FROM "FinanceSaleOffer" WHERE "requestHash" IS NOT NULL ' +
+      'UNION ALL SELECT id FROM "FinanceSaleLine" WHERE "articleName" IS NOT NULL OR "salesDescription" IS NOT NULL',
+  );
+  assert.equal(
+    enrichedLegacyRows.rowCount,
+    0,
+    "Historical Sales rows remain untagged",
+  );
+
   const grants = spawnSync(
     process.execPath,
     ["--import", "tsx", "scripts/db-deploy.ts", "--grants-only"],
@@ -435,6 +489,93 @@ try {
   await connect(app);
   await connect(auth);
   await connect(rival);
+  for (const table of ["InventoryArticleContent", "InventoryCategoryContent"]) {
+    await assert.rejects(
+      auth.query("SELECT locale FROM " + quoteIdentifier(table)),
+      { code: "42501" },
+    );
+    assert.equal(
+      (await app.query("SELECT locale FROM " + quoteIdentifier(table)))
+        .rowCount,
+      0,
+    );
+  }
+  await scope(app, neighbor);
+  await insert(app, "InventoryArticleContent", {
+    ...neighbor,
+    articleId: neighborArticle,
+    locale: "en",
+    slug: "shared-slug",
+  });
+  await scope(app);
+  await insert(app, "InventoryArticleContent", {
+    ...own,
+    articleId: stockArticle,
+    locale: "en",
+    slug: "shared-slug",
+  });
+  await insert(app, "InventoryCategoryContent", {
+    ...own,
+    categoryId: category,
+    locale: "en",
+    slug: "shared-slug",
+  });
+  await insert(app, "InventoryArticleContent", {
+    ...own,
+    articleId: noPositionArticle,
+    locale: "en",
+    slug: "",
+  });
+  await insert(app, "InventoryArticleContent", {
+    ...own,
+    articleId: childArticle,
+    locale: "en",
+    slug: "",
+  });
+  assert.equal(
+    (await app.query('SELECT locale FROM "InventoryArticleContent"')).rowCount,
+    3,
+  );
+  assert.equal(
+    (await app.query('SELECT locale FROM "InventoryCategoryContent"')).rowCount,
+    1,
+  );
+  await assert.rejects(
+    insert(app, "InventoryArticleContent", {
+      ...own,
+      articleId: neighborArticle,
+      locale: "en",
+    }),
+    { code: "23503", constraint: "inv_article_content_article_fkey" },
+  );
+  await assert.rejects(
+    insert(app, "InventoryArticleContent", {
+      ...neighbor,
+      articleId: neighborArticle,
+      locale: "de",
+    }),
+    { code: "42501" },
+  );
+  await assert.rejects(
+    insert(app, "InventoryArticleContent", {
+      ...own,
+      articleId: noPositionArticle,
+      locale: "de_DE",
+    }),
+    { code: "23514" },
+  );
+  await assert.rejects(
+    app.query(
+      'UPDATE "InventoryArticleContent" SET slug=$1 WHERE "articleId"=$2',
+      ["shared-slug", noPositionArticle],
+    ),
+    { code: "23505", constraint: "inv_article_content_slug_key" },
+  );
+  await assert.rejects(
+    app.query('UPDATE "InventoryCategoryContent" SET locale=$1', ["de"]),
+    { code: "42501" },
+  );
+
   const [taxClass] = (
     await app.query(
       "SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname='ErpTaxClass'",
@@ -678,6 +819,9 @@ try {
   assert.deepEqual(
     (await migrator.query('SELECT id FROM "ErpTaxClass"')).rows,
     [{ id: neighborTax }],
+  );
+  console.log(
+    "AP01.4c preserved prior names and all populated AP01.4b data. Unscoped access, scoped foreign keys, immutable locale keys and normalized slug namespaces passed.",
   );
   console.log(
     "AP01.4b preserved " +

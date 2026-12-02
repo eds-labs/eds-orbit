@@ -1,5 +1,13 @@
 import { z } from "zod";
 import {
+  articleContentEdits,
+  articleContentRow,
+  categoryContentEdits,
+  categoryContentRow,
+  contentLanguageConfig,
+} from "../../../../../packages/schemas/src/inventory-content.ts";
+import { languageCode } from "../../../../../packages/schemas/src/project-settings.ts";
+import {
   articleMasterColumns,
   articleMasterInput,
   articleMasterQuery,
@@ -75,6 +83,14 @@ const categoryIds = z
     "ARTICLE_CATEGORY_INVALID",
   );
 
+export const articleContentColumns = [
+  "hasShortDescription",
+  "hasLongDescription",
+  "missingTranslations",
+  "missingSeo",
+] as const;
+const contentStatus = z.enum(["true", "false"]).optional();
+
 export const articleSort = z.enum([
   "sku",
   "name",
@@ -91,6 +107,7 @@ export const articleSort = z.enum([
   "itemGroupName",
   "tags",
   ...articleMasterColumns,
+  ...articleContentColumns,
 ]);
 const attributeFilters = z
   .string()
@@ -139,6 +156,11 @@ export const articleQuery = z
     mpn: manufacturerPartNumber.optional(),
     ...articleClassificationQuery,
     ...articleMasterQuery,
+    contentLocale: languageCode.optional(),
+    hasShortDescription: contentStatus,
+    hasLongDescription: contentStatus,
+    missingTranslations: contentStatus,
+    missingSeo: contentStatus,
     attributeFilters: attributeFilters.optional(),
     category: z
       .union([z.enum(["all", "uncategorized"]), inputUuid])
@@ -173,6 +195,7 @@ export const createArticleInput = z
     location: key.optional(),
     master: articleMasterInput.optional(),
     activate: z.boolean().optional(),
+    content: articleContentEdits.optional(),
   })
   .refine(
     (value) => value.unit !== undefined || value.baseUnitCode !== undefined,
@@ -191,6 +214,7 @@ export const patchArticleInput = z
     primaryCategoryId: inputUuid.nullable().optional(),
     identifiers: z.array(identifierInput).max(100).optional(),
     units: z.array(articleUnitInput).max(100).optional(),
+    content: articleContentEdits.optional(),
     master: articleMasterInput.optional(),
   })
   .refine(
@@ -207,6 +231,7 @@ export const patchArticleInput = z
       input.primaryCategoryId !== undefined ||
       input.identifiers !== undefined ||
       input.units !== undefined ||
+      input.content?.some(({ fields }) => Object.keys(fields).length) ||
       (input.master !== undefined && Object.keys(input.master).length > 0),
     "At least one editable field is required",
   );
@@ -226,6 +251,7 @@ export const createCategoryInput = z.strictObject({
   ...categoryFields,
   categoryNumber: categoryNumberInput.optional(),
   active: z.boolean().optional(),
+  content: categoryContentEdits.optional(),
 });
 export const patchCategoryInput = createCategoryInput
   .partial()
@@ -233,11 +259,16 @@ export const patchCategoryInput = createCategoryInput
   .refine(
     ({ version: _version, ...changes }) => Object.keys(changes).length > 0,
     "At least one category field is required",
+  )
+  .refine(
+    ({ version, content }) => content === undefined || version !== undefined,
+    { message: "Category content edits require a version", path: ["version"] },
   );
 export const duplicateCategoryInput = z.strictObject({
   ...categoryFields,
   version,
   active: z.boolean(),
+  copyContent: z.boolean().optional(),
 });
 
 const quantities = {
@@ -255,6 +286,8 @@ const identity = {
 };
 export const articleDetail = z.strictObject({
   attributeQuality,
+  content: z.array(articleContentRow),
+  contentLanguages: contentLanguageConfig,
   master: articleMasterView,
   ...identity,
   ...articleClassificationView,
@@ -283,6 +316,20 @@ export const categoryView = z.strictObject({
   effectiveActive: z.boolean(),
   version,
 });
+export const categoryContentView = categoryView.extend({
+  content: z.array(categoryContentRow),
+  contentLanguages: contentLanguageConfig,
+});
+export const contentSlugQuery = z.strictObject({
+  entity: z.enum(["article", "category"]),
+  locale: languageCode,
+  value: z.string().max(500).refine(hasNoNul),
+  id: inputUuid.optional(),
+});
+export const contentSlugView = z.strictObject({
+  slug: z.string(),
+  available: z.boolean(),
+});
 export const categoryImpactView = z.strictObject({
   descendants: z.array(z.strictObject({ id: uuid, name: z.string() })),
   articles: z
@@ -295,6 +342,12 @@ export const categoryImpactView = z.strictObject({
 const listRow = z.strictObject({
   attributeQuality: attributeQuality.nullable(),
   master: articleMasterSummary,
+  contentSummary: z.strictObject({
+    hasShortDescription: z.boolean(),
+    hasLongDescription: z.boolean(),
+    missingTranslations: z.boolean(),
+    missingSeo: z.boolean(),
+  }),
   ...identity,
   ...articleClassificationView,
   ...quantities,

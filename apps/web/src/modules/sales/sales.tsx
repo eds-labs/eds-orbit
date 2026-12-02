@@ -2,7 +2,14 @@
 import styles from "@/platform/ui/operations.module.css";
 import { useState } from "react";
 import { useWorkspace } from "@/components/workspace-context";
-import { Alert, Button, Empty, Loading } from "@/components/ui/primitives";
+import {
+  Alert,
+  Button,
+  Empty,
+  Input,
+  Loading,
+  Textarea,
+} from "@/components/ui/primitives";
 import { api, ApiError, post, useResource } from "@/lib/api";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
 import {
@@ -13,6 +20,8 @@ import {
 import { financePath } from "./api";
 import { formatMoney } from "@/platform/ui/money";
 import { useFinanceAccess } from "./access";
+import { languageName } from "@/platform/project-settings/catalog";
+import { contentLimits } from "../../../../../packages/schemas/src/inventory-content";
 type Item = {
   id: string;
   sku: string;
@@ -21,29 +30,47 @@ type Item = {
   onHand: number;
   reserved: number;
 };
+type LineText = {
+  description: string;
+  articleName?: string | null;
+  salesDescription?: string | null;
+};
 type Offer = {
   id: string;
+  companyId: string;
+  externalKey: string;
   revision: number;
   acceptedAt: string | null;
   snapshot: {
-    recipient: { name: string };
+    recipient: { name: string; address: string; country: string };
     currency: string;
     businessType: string;
-    lines: Array<{ quantity: number; description: string }>;
+    contentLanguage?: string;
+    lines: Array<
+      LineText & {
+        quantity: number;
+        itemId?: string | null;
+        articleId?: string | null;
+        unitNet: string;
+        taxBasisPoints: number;
+        categoryId?: string | null;
+      }
+    >;
   };
 };
 type Order = {
   id: string;
   offerId: string;
-  lines: Array<{
-    id: string;
-    itemId: string | null;
-    description: string;
-    quantity: number;
-    reserved: number;
-    delivered: number;
-    outstanding: number;
-  }>;
+  lines: Array<
+    LineText & {
+      id: string;
+      itemId: string | null;
+      quantity: number;
+      reserved: number;
+      delivered: number;
+      outstanding: number;
+    }
+  >;
   deliveries: Array<{
     id: string;
     lines: Array<{ lineId: string; quantity: number }>;
@@ -55,6 +82,11 @@ type Order = {
     number: string;
   }>;
 };
+type SalesContext = {
+  companies: Array<{ id: string; name: string }>;
+  categories: Array<{ id: string; name: string; kind: string }>;
+  settings: { currencies: string[] };
+};
 type Sales = {
   drafts: Array<{
     id: string;
@@ -62,6 +94,7 @@ type Sales = {
     snapshot: { product: string; net: string; currency: string };
   }>;
   items: Item[];
+  contentLanguages: { defaultLanguage: string; languages: string[] };
   nonstockArticles: Array<{ id: string; sku: string; name: string }>;
   offers: Offer[];
   orders: Order[];
@@ -100,6 +133,13 @@ const salePolicyErrors = new Map<string, readonly [string, string]>([
       "This article is not stock-tracked.",
     ],
   ],
+  [
+    "OFFER_TEXT_PDF_UNSUPPORTED",
+    [
+      "Die PDF-Schrift unterstützt mindestens ein Zeichen nicht. Prüfe die Artikeltexte im Entwurf und speichere eine neue Angebotsfassung.",
+      "The PDF font cannot display one or more characters. Review the draft item texts and save a new offer revision.",
+    ],
+  ],
 ] as const);
 export function SalesView() {
   const { project, locale, isOwner } = useWorkspace();
@@ -107,11 +147,7 @@ export function SalesView() {
     L = (a: string, b: string) => (de ? a : b);
   const { write } = useFinanceAccess();
   const base = financePath(project.id) + "/sales";
-  const context = useResource<{
-    companies: Array<{ id: string; name: string }>;
-    categories: Array<{ id: string; name: string; kind: string }>;
-    settings: { currencies: string[] };
-  }>(base + "/context");
+  const context = useResource<SalesContext>(base + "/context");
   const data = useResource<Sales>(base);
   const [selectedInvoice, setSelectedInvoice] = useState<string | null>(null);
   const act = async (path: string, body: unknown = {}) => {
@@ -132,7 +168,16 @@ export function SalesView() {
     return <ResourceError error={data.error} retry={data.refresh} />;
   if (!data.data) return null;
   const s = data.data;
-  const nonstockArticles = s.nonstockArticles ?? [];
+  const offersById = new Map(
+    s.offers.map((offer) => [offer.id, offer.snapshot]),
+  );
+  const latestRevisions = new Map<string, number>();
+  for (const offer of s.offers) {
+    latestRevisions.set(
+      offer.externalKey,
+      Math.max(latestRevisions.get(offer.externalKey) ?? 0, offer.revision),
+    );
+  }
   return (
     <div className={`support-page ${styles.root}`}>
       <PageHead
@@ -153,214 +198,95 @@ export function SalesView() {
       {write && (
         <details className="panel">
           <summary>{L("Angebot erstellen", "Create offer")}</summary>
-          <ActionForm
-            title="offer"
-            submit={L("Angebot speichern", "Save offer")}
-            fields={[
-              {
-                name: "companyId",
-                label: L("CRM-Kunde", "CRM customer"),
-                options:
-                  context.data?.companies.map((c) => ({
-                    value: c.id,
-                    label: c.name,
-                  })) ?? [],
-              },
-              { name: "name", label: L("Empfängername", "Recipient name") },
-              {
-                name: "address",
-                label: L("Rechnungsanschrift", "Billing address"),
-              },
-              { name: "country", label: L("Ländercode", "Country code") },
-              {
-                name: "businessType",
-                label: L("Geschäftstyp", "Business type"),
-                options: [
-                  { value: "B2B", label: "B2B" },
-                  { value: "B2C", label: "B2C" },
-                ],
-              },
-              {
-                name: "currency",
-                label: L("Währung", "Currency"),
-                value: "EUR",
-                options: (
-                  context.data?.settings.currencies ?? ["EUR", "USD"]
-                ).map((value) => ({ value, label: value })),
-              },
-              {
-                name: "lineSource",
-                required: false,
-                label: L("Artikel oder Leistung", "Item or service"),
-                options: [
-                  {
-                    value: "",
-                    label: L("Freie Leistungsposition", "Manual service line"),
-                  },
-                  ...s.items.map((i) => ({
-                    value: "stock:" + i.id,
-                    label: i.sku + " · " + i.variant + " · " + i.location,
-                  })),
-                  ...nonstockArticles.map((article) => ({
-                    value: "article:" + article.id,
-                    label:
-                      article.sku +
-                      " · " +
-                      article.name +
-                      " (" +
-                      L("ohne Bestand", "nonstock") +
-                      ")",
-                  })),
-                ],
-              },
-              {
-                name: "description",
-                required: false,
-                label: L("Leistung / Beschreibung", "Service / description"),
-              },
-              {
-                name: "quantity",
-                label: L("Menge", "Quantity"),
-                type: "number",
-                min: 1,
-                value: "1",
-              },
-              {
-                name: "unitNet",
-                label: L("Nettopreis je Einheit", "Net unit price"),
-                value: "100.00",
-              },
-              {
-                name: "tax",
-                label: L("Steuersatz (%)", "Tax rate (%)"),
-                type: "number",
-                min: 0,
-                max: 100,
-                step: "0.01",
-              },
-              {
-                name: "categoryId",
-                required: false,
-                label: L("Erlöskategorie", "Revenue category"),
-                options:
-                  context.data?.categories
-                    .filter((c) => c.kind === "income")
-                    .map((c) => ({ value: c.id, label: c.name })) ?? [],
-              },
-            ]}
-            onSubmit={(f, requestKey) => {
-              const [kind, id] = t(f, "lineSource").split(":");
-              const stockItem =
-                kind === "stock" && s.items.find((item) => item.id === id);
-              const nonstock =
-                kind === "article" &&
-                nonstockArticles.find((item) => item.id === id);
-              if (
-                (kind === "stock" && !stockItem) ||
-                (kind === "article" && !nonstock)
-              )
-                throw new Error(
-                  L(
-                    "Der gewählte Artikel steht nicht mehr zur Auswahl.",
-                    "The selected item is no longer available.",
-                  ),
-                );
-              const description =
-                t(f, "description").trim() ||
-                (stockItem && stockItem.variant) ||
-                (nonstock && nonstock.name);
-              if (!description)
-                throw new Error(
-                  L(
-                    "Gib eine Leistungsbeschreibung ein.",
-                    "Enter a service description.",
-                  ),
-                );
-              return act("/offers", {
-                companyId: t(f, "companyId"),
-                externalKey: requestKey,
-                revision: 1,
-                snapshot: {
-                  businessType: t(f, "businessType"),
-                  currency: t(f, "currency"),
-                  recipient: {
-                    name: t(f, "name"),
-                    address: t(f, "address"),
-                    country: t(f, "country").toUpperCase(),
-                  },
-                  lines: [
-                    {
-                      itemId: stockItem ? stockItem.id : null,
-                      ...(nonstock ? { articleId: nonstock.id } : {}),
-                      quantity: n(f, "quantity"),
-                      unitNet: t(f, "unitNet"),
-                      taxBasisPoints: Math.round(n(f, "tax") * 100),
-                      categoryId: t(f, "categoryId") || null,
-                      description,
-                    },
-                  ],
-                },
-              });
-            }}
+          <NewOffer
+            base={base}
+            sales={s}
+            context={context.data}
+            save={(body) => act("/offers", body)}
           />
         </details>
       )}
       <section className="panel work-stack">
         <h2>{L("Angebote und Aufträge", "Offers and orders")}</h2>
-        {s.offers.map((o) => (
-          <article className="panel work-stack" key={o.id}>
-            <h3>
-              {o.snapshot.recipient.name} · {o.snapshot.businessType} ·{" "}
-              {o.snapshot.currency}
-            </h3>
-            <p>
-              {o.snapshot.lines
-                .map((l) => `${l.quantity} × ${l.description}`)
-                .join(", ")}{" "}
-              ·{" "}
-              {o.acceptedAt
-                ? L("Angenommen", "Accepted")
-                : L("Entwurf", "Draft")}
-            </p>
-            {write && !o.acceptedAt && (
-              <ActionForm
-                title="accept"
-                fields={[
-                  {
-                    name: "confirmed",
-                    type: "checkbox",
-                    label: L(
-                      "Die Annahme dieser Angebotsfassung ist bestätigt.",
-                      "Acceptance of this offer revision is confirmed.",
-                    ),
-                  },
-                ]}
-                submit={L("Annahme festhalten", "Record acceptance")}
-                onSubmit={() => act(`/offers/${o.id}/accept`)}
-              />
-            )}{" "}
-            {write &&
-              o.acceptedAt &&
-              !s.orders.some((x) => x.offerId === o.id) && (
-                <ActionForm
-                  title="create-order"
-                  fields={[]}
-                  submit={L("Auftrag erstellen", "Create order")}
-                  onSubmit={() => act(`/offers/${o.id}/order`)}
+        {s.offers.map((o) => {
+          const current = o.revision === latestRevisions.get(o.externalKey);
+          return (
+            <article className="panel work-stack" key={o.id}>
+              <h3>
+                {o.snapshot.recipient.name} · {o.snapshot.businessType} ·{" "}
+                {o.snapshot.currency}
+              </h3>
+              <p>
+                {o.acceptedAt
+                  ? L("Angenommen", "Accepted")
+                  : current
+                    ? L("Entwurf", "Draft")
+                    : L("Ersetzt", "Superseded")}
+                {o.snapshot.contentLanguage
+                  ? ` · ${o.snapshot.contentLanguage}`
+                  : ""}
+              </p>
+              <ul>
+                {o.snapshot.lines.map((line, position) => (
+                  <li key={position} lang={o.snapshot.contentLanguage}>
+                    {line.quantity} × {line.articleName ?? line.description}
+                    <SalesLineDescription
+                      line={line}
+                      language={o.snapshot.contentLanguage}
+                    />
+                  </li>
+                ))}
+              </ul>
+              {write && current && !o.acceptedAt && (
+                <OfferTextRevision
+                  offer={o}
+                  save={(body) => act("/offers", body)}
                 />
               )}
-          </article>
-        ))}
+              {write && current && !o.acceptedAt && (
+                <ActionForm
+                  title="accept"
+                  fields={[
+                    {
+                      name: "confirmed",
+                      type: "checkbox",
+                      label: L(
+                        "Die Annahme dieser Angebotsfassung ist bestätigt.",
+                        "Acceptance of this offer revision is confirmed.",
+                      ),
+                    },
+                  ]}
+                  submit={L("Annahme festhalten", "Record acceptance")}
+                  onSubmit={() => act(`/offers/${o.id}/accept`)}
+                />
+              )}{" "}
+              {write &&
+                o.acceptedAt &&
+                !s.orders.some((x) => x.offerId === o.id) && (
+                  <ActionForm
+                    title="create-order"
+                    fields={[]}
+                    submit={L("Auftrag erstellen", "Create order")}
+                    onSubmit={() => act(`/offers/${o.id}/order`)}
+                  />
+                )}
+            </article>
+          );
+        })}
       </section>
       {s.orders.map((o) => (
         <section className="panel work-stack" key={o.id}>
           <h2>
             {L("Auftrag", "Order")} ·{" "}
-            {s.offers.find((f) => f.id === o.offerId)?.snapshot.recipient.name}
+            {offersById.get(o.offerId)?.recipient.name}
           </h2>
           {o.lines.map((l) => (
             <article key={l.id}>
-              <h3>{l.description}</h3>
+              <h3>{l.articleName ?? l.description}</h3>
+              <SalesLineDescription
+                line={l}
+                language={offersById.get(o.offerId)?.contentLanguage}
+              />
               <p>
                 {L("Bestellt", "Ordered")}: {l.quantity} ·{" "}
                 {l.itemId
@@ -373,7 +299,7 @@ export function SalesView() {
               </p>
               {write && l.outstanding > 0 && (
                 <ActionForm
-                  title={l.description}
+                  title={l.articleName ?? l.description}
                   submit={L("Buchen", "Record")}
                   fields={[
                     {
@@ -525,6 +451,325 @@ export function SalesView() {
     </div>
   );
 }
+function OfferTextRevision({
+  offer,
+  save,
+}: {
+  offer: Offer;
+  save: (body: unknown) => Promise<void>;
+}) {
+  const { locale } = useWorkspace();
+  const L = (de: string, en: string) => (locale === "de" ? de : en);
+  const fields = offer.snapshot.lines.flatMap((line, position) =>
+    line.articleName
+      ? [
+          {
+            name: `articleName-${position}`,
+            label: `${position + 1}. ${L("Artikelbezeichnung im Beleg", "Item name on document")}`,
+            value: line.articleName,
+          },
+          {
+            name: `salesDescription-${position}`,
+            label: `${position + 1}. ${L("Verkaufsbeschreibung", "Sales description")}`,
+            type: "textarea",
+            required: false,
+            value: line.salesDescription ?? "",
+          },
+        ]
+      : [],
+  );
+  if (!fields.length) return null;
+  const title = L("Textentwurf bearbeiten", "Edit draft texts");
+  return (
+    <details>
+      <summary>{title}</summary>
+      <ActionForm
+        title={title}
+        submit={L("Neue Angebotsfassung speichern", "Save new offer revision")}
+        fields={fields}
+        onSubmit={(form) =>
+          save({
+            companyId: offer.companyId,
+            externalKey: offer.externalKey,
+            revision: offer.revision + 1,
+            snapshot: {
+              ...offer.snapshot,
+              lines: offer.snapshot.lines.map((line, position) => {
+                if (!line.articleName) return line;
+                const description = t(form, `salesDescription-${position}`);
+                return {
+                  ...line,
+                  articleName: t(form, `articleName-${position}`),
+                  salesDescription:
+                    !description && line.salesDescription == null
+                      ? null
+                      : description,
+                };
+              }),
+            },
+          })
+        }
+      />
+    </details>
+  );
+}
+function NewOffer({
+  base,
+  sales,
+  context,
+  save,
+}: {
+  base: string;
+  sales: Sales;
+  context: SalesContext | null;
+  save: (body: unknown) => Promise<void>;
+}) {
+  const { locale } = useWorkspace();
+  const L = (de: string, en: string) => (locale === "de" ? de : en);
+  const [language, setLanguage] = useState<string>();
+  const [source, setSource] = useState("");
+  const [manualText, setManualText] = useState("");
+  const [drafts, setDrafts] = useState<
+    Record<string, { articleName?: string; salesDescription?: string }>
+  >({});
+  const contentLanguage =
+    language ?? sales.contentLanguages?.defaultLanguage ?? "";
+  const [kind, id] = source.split(":");
+  const reference = id
+    ? kind === "stock"
+      ? { itemId: id }
+      : { articleId: id }
+    : null;
+  const previewPath = id
+    ? `${base}/offer-text?${new URLSearchParams({
+        [kind === "stock" ? "itemId" : "articleId"]: id,
+        ...(contentLanguage ? { contentLanguage } : {}),
+      })}`
+    : null;
+  const preview = useResource<{
+    articleName: string;
+    description: string | null;
+  }>(previewPath);
+  const resolved = preview.path === previewPath ? preview.data : null;
+  const draftKey = `${source}/${contentLanguage}`;
+  const draft = drafts[draftKey] ?? {};
+  const edit = (values: typeof draft) =>
+    setDrafts((previous) => ({
+      ...previous,
+      [draftKey]: { ...previous[draftKey], ...values },
+    }));
+  return (
+    <ActionForm
+      title="offer"
+      submit={L("Angebot speichern", "Save offer")}
+      fields={[
+        {
+          name: "companyId",
+          label: L("CRM-Kunde", "CRM customer"),
+          options:
+            context?.companies.map((c) => ({
+              value: c.id,
+              label: c.name,
+            })) ?? [],
+        },
+        { name: "name", label: L("Empfängername", "Recipient name") },
+        {
+          name: "address",
+          label: L("Rechnungsanschrift", "Billing address"),
+        },
+        { name: "country", label: L("Ländercode", "Country code") },
+        {
+          name: "businessType",
+          label: L("Geschäftstyp", "Business type"),
+          options: [
+            { value: "B2B", label: "B2B" },
+            { value: "B2C", label: "B2C" },
+          ],
+        },
+        {
+          name: "currency",
+          label: L("Währung", "Currency"),
+          value: "EUR",
+          options: (context?.settings.currencies ?? ["EUR", "USD"]).map(
+            (value) => ({ value, label: value }),
+          ),
+        },
+        {
+          name: "quantity",
+          label: L("Menge", "Quantity"),
+          type: "number",
+          min: 1,
+          value: "1",
+        },
+        {
+          name: "unitNet",
+          label: L("Nettopreis je Einheit", "Net unit price"),
+          value: "100.00",
+        },
+        {
+          name: "tax",
+          label: L("Steuersatz (%)", "Tax rate (%)"),
+          type: "number",
+          min: 0,
+          max: 100,
+          step: "0.01",
+        },
+        {
+          name: "categoryId",
+          required: false,
+          label: L("Erlöskategorie", "Revenue category"),
+          options:
+            context?.categories
+              .filter((c) => c.kind === "income")
+              .map((c) => ({ value: c.id, label: c.name })) ?? [],
+        },
+      ]}
+      onSubmit={(f, requestKey) => {
+        const description = t(f, "description").trim();
+        if (reference && !resolved)
+          throw new Error(
+            L("Lade zuerst die Artikeltexte.", "Load the item texts first."),
+          );
+        if (!reference && !description)
+          throw new Error(
+            L(
+              "Gib eine Leistungsbeschreibung ein.",
+              "Enter a service description.",
+            ),
+          );
+        return save({
+          companyId: t(f, "companyId"),
+          externalKey: requestKey,
+          revision: 1,
+          snapshot: {
+            businessType: t(f, "businessType"),
+            currency: t(f, "currency"),
+            ...(contentLanguage ? { contentLanguage } : {}),
+            recipient: {
+              name: t(f, "name"),
+              address: t(f, "address"),
+              country: t(f, "country").toUpperCase(),
+            },
+            lines: [
+              {
+                ...(reference ?? {}),
+                quantity: n(f, "quantity"),
+                unitNet: t(f, "unitNet"),
+                taxBasisPoints: Math.round(n(f, "tax") * 100),
+                categoryId: t(f, "categoryId") || null,
+                ...(resolved
+                  ? {
+                      articleName: draft.articleName ?? resolved.articleName,
+                      salesDescription:
+                        draft.salesDescription ?? resolved.description,
+                    }
+                  : { description }),
+              },
+            ],
+          },
+        });
+      }}
+    >
+      {sales.contentLanguages && (
+        <label>
+          {L("Belegsprache", "Document language")}
+          <select
+            className="input"
+            value={contentLanguage}
+            onChange={(event) => setLanguage(event.currentTarget.value)}
+          >
+            {sales.contentLanguages.languages.map((value) => (
+              <option key={value} value={value}>
+                {languageName(value, locale)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <label>
+        {L("Artikel oder Leistung", "Item or service")}
+        <select
+          className="input"
+          value={source}
+          onChange={(event) => setSource(event.currentTarget.value)}
+        >
+          <option value="">
+            {L("Freie Leistungsposition", "Manual service line")}
+          </option>
+          {sales.items.map((item) => (
+            <option key={item.id} value={`stock:${item.id}`}>
+              {item.sku} · {item.variant} · {item.location}
+            </option>
+          ))}
+          {(sales.nonstockArticles ?? []).map((article) => (
+            <option key={article.id} value={`article:${article.id}`}>
+              {article.sku} · {article.name} ({L("ohne Bestand", "nonstock")})
+            </option>
+          ))}
+        </select>
+      </label>
+      {reference ? (
+        resolved ? (
+          <>
+            <label>
+              {L("Artikelbezeichnung im Beleg", "Item name on document")}
+              <Input
+                required
+                maxLength={500}
+                value={draft.articleName ?? resolved.articleName}
+                onChange={(event) =>
+                  edit({ articleName: event.currentTarget.value })
+                }
+              />
+            </label>
+            <label>
+              {L("Leistung / Beschreibung", "Service / description")}
+              <Textarea
+                maxLength={contentLimits.salesDescription}
+                value={draft.salesDescription ?? resolved.description ?? ""}
+                onChange={(event) =>
+                  edit({ salesDescription: event.currentTarget.value })
+                }
+              />
+            </label>
+          </>
+        ) : preview.error && preview.errorPath === previewPath ? (
+          <ResourceError error={preview.error} retry={preview.refresh} />
+        ) : (
+          <Loading />
+        )
+      ) : (
+        <label>
+          {L("Leistung / Beschreibung", "Service / description")}
+          <Input
+            required
+            maxLength={500}
+            name="description"
+            value={manualText}
+            onChange={(event) => setManualText(event.currentTarget.value)}
+          />
+        </label>
+      )}
+    </ActionForm>
+  );
+}
+function SalesLineDescription({
+  line,
+  language,
+}: {
+  line: LineText;
+  language?: string;
+}) {
+  if (!line.articleName || !line.salesDescription) return null;
+  return (
+    <p
+      lang={language}
+      style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}
+    >
+      {line.salesDescription}
+    </p>
+  );
+}
 function InvoiceStatus({
   base,
   id,
@@ -541,11 +786,13 @@ function InvoiceStatus({
     number: string;
     accountingStatus: "posted" | "pending";
     snapshot: {
-      lines: Array<{
-        lineId: string;
-        description: string;
-        categoryId: string | null;
-      }>;
+      contentLanguage?: string;
+      lines: Array<
+        LineText & {
+          lineId: string;
+          categoryId: string | null;
+        }
+      >;
     };
     finance: null | {
       currency: string;
@@ -557,6 +804,17 @@ function InvoiceStatus({
   return v.data ? (
     <section className="panel">
       <h2>{v.data.number}</h2>
+      <ul>
+        {v.data.snapshot.lines.map((line) => (
+          <li key={line.lineId} lang={v.data?.snapshot.contentLanguage}>
+            {line.articleName ?? line.description}
+            <SalesLineDescription
+              line={line}
+              language={v.data?.snapshot.contentLanguage}
+            />
+          </li>
+        ))}
+      </ul>
       {v.data.finance ? (
         <>
           <p>
@@ -601,7 +859,7 @@ function InvoiceStatus({
                   .filter((line) => !line.categoryId)
                   .map((line) => ({
                     name: line.lineId,
-                    label: line.description,
+                    label: line.articleName ?? line.description,
                     options: categories.map((category) => ({
                       value: category.id,
                       label: category.name,

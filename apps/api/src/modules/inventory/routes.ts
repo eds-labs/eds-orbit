@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { contentLanguageConfig } from "../../../../../packages/schemas/src/inventory-content.ts";
+import { checkContentSlug, contentLanguages } from "./localized-content.ts";
+import { registerInventoryContentAiRoutes } from "./content-ai-routes.ts";
 import type { RouteShorthandOptions } from "fastify";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
 import { inModule } from "./http.ts";
@@ -42,8 +45,10 @@ import {
   articlePage,
   articlePreferenceView,
   articleQuery,
+  categoryContentView,
   categoryImpactView,
-  categoryView,
+  contentSlugQuery,
+  contentSlugView,
   createArticleInput,
   createCategoryInput,
   createPositionInput,
@@ -101,9 +106,23 @@ export const routes: RoutesContribution = (context) => {
   registerClassificationRoutes(context, base, routeContract);
   registerAttributeAdminRoutes(context, base, routeContract);
   registerVariantRoutes(context, base, routeContract);
+  registerInventoryContentAiRoutes(context, base);
   const itemBase = `${base}/items`;
   const articleBase = `${base}/articles`;
   const categoryBase = `${base}/categories`;
+  app.get(
+    `${base}/content-languages`,
+    routeContract(contentLanguageConfig),
+    (req) => inModule(auth, req, READ, contentLanguages),
+  );
+  app.get(
+    `${base}/content-slug`,
+    routeContract(contentSlugView, { querystring: contentSlugQuery }),
+    (req) =>
+      inModule(auth, req, READ, (tx, scope) =>
+        checkContentSlug(tx, scope, contentSlugQuery.parse(req.query)),
+      ),
+  );
   const taxClasses = base + "/tax-classes";
   app.get(taxClasses, routeContract(taxClassesView), (req) =>
     inModule(auth, req, READ, listTaxClasses),
@@ -307,7 +326,7 @@ export const routes: RoutesContribution = (context) => {
 
   app.post(
     categoryBase,
-    routeContract(categoryView, { body: createCategoryInput }),
+    routeContract(categoryContentView, { body: createCategoryInput }),
     (req) =>
       inModule(auth, req, WRITE, async (tx, s) => {
         await stock.requireInventoryAccess(tx, s, true);
@@ -320,7 +339,7 @@ export const routes: RoutesContribution = (context) => {
   );
   app.patch(
     `${categoryBase}/:id`,
-    routeContract(categoryView, { body: patchCategoryInput }),
+    routeContract(categoryContentView, { body: patchCategoryInput }),
     (req) =>
       inModule(auth, req, WRITE, async (tx, s, p) => {
         await stock.requireInventoryAccess(tx, s, true);
@@ -335,7 +354,7 @@ export const routes: RoutesContribution = (context) => {
 
   app.post(
     `${categoryBase}/:id/duplicate`,
-    routeContract(categoryView, { body: duplicateCategoryInput }),
+    routeContract(categoryContentView, { body: duplicateCategoryInput }),
     (req) =>
       inModule(auth, req, WRITE, async (tx, s, p) => {
         await stock.requireInventoryAccess(tx, s, true);
@@ -346,6 +365,14 @@ export const routes: RoutesContribution = (context) => {
           duplicateCategoryInput.parse(req.body),
         );
       }),
+  );
+  app.get(
+    `${categoryBase}/:id/content`,
+    routeContract(categoryContentView),
+    (req) =>
+      inModule(auth, req, READ, (tx, scope, params) =>
+        categories.categoryContentDetails(tx, scope, id(params)),
+      ),
   );
   app.get(
     `${categoryBase}/:id/impact`,

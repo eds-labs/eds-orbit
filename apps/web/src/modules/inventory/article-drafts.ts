@@ -1,3 +1,5 @@
+import { articleContentEdits, type ArticleContent } from "../../../../../packages/schemas/src/inventory-content.ts";
+import { applyContentEdits, editContent, minimizeContentEdits, type ContentEdits, type ContentField } from "./content-draft";
 import {
   validateAttributeValue,
   type AttributeValue,
@@ -85,6 +87,7 @@ type Changes = Partial<{
   units: ArticleUnitDraft[];
   attributes: Record<string, AttributeEdit>;
   master: ArticleMasterPatch;
+  content: ContentEdits;
 }>;
 export type ArticleDraftField = keyof Changes;
 export type ArticleDraftIssue =
@@ -115,6 +118,7 @@ export type ArticleDraftIssue =
       masterField?: ArticleMasterField;
       code: string;
     }
+  | { kind: "invalid-content"; field: "content"; contentField?: ContentField; locale?: string; code: string }
   | { kind: "save-failed" };
 
 type Draft = {
@@ -172,6 +176,10 @@ function minimize(
   if (intended.master) {
     intended.master = masterChanges(intended.master, base, normalize);
     if (!Object.keys(intended.master).length) delete intended.master;
+  }
+  if (intended.content) {
+    intended.content = minimizeContentEdits(intended.content, base.content ?? []);
+    if (!intended.content.length) delete intended.content;
   }
   if (intended.attributes && !Object.keys(intended.attributes).length) delete intended.attributes;
   if (
@@ -323,6 +331,7 @@ function rebaseChanges(
 function asPatch(changes: Changes, version: number): ArticlePatch {
   return {
     version,
+    ...(changes.content ? { content: changes.content } : {}),
     ...(changes.master ? { master: changes.master } : {}),
     ...(changes.attributes !== undefined ? {
       attributes: Object.entries(changes.attributes).map(([definitionId, { value }]) => ({ definitionId, value })),
@@ -497,6 +506,28 @@ export function useArticleDraft(
       return true;
     }
     const patch = asPatch(changes, existing.base.version);
+    if (patch.content) {
+      const config = existing.base.contentLanguages;
+      const language = config?.canonicalNameLanguage ?? config?.defaultLanguage;
+      const establishedTranslation = !config?.canonicalNameLanguage &&
+        existing.base.content?.some((row) => row.locale === language && row.fields.name != null);
+      if (patch.name !== undefined && !establishedTranslation) {
+        const name = patch.name;
+        patch.content = patch.content.map((edit) => edit.locale === language && edit.fields.name != null
+          ? { ...edit, fields: { ...edit.fields, name } }
+          : edit);
+      }
+      const validation = articleContentEdits.safeParse(patch.content);
+      if (!validation.success) {
+        const [index, , field] = validation.error.issues[0]?.path ?? [];
+        return fail({
+          kind: "invalid-content", field: "content", code: "CONTENT_INVALID",
+          contentField: typeof field === "string" ? field as ContentField : undefined,
+          locale: typeof index === "number" ? patch.content[index]?.locale : undefined,
+        });
+      }
+      patch.content = validation.data;
+    }
     if (patch.master) {
       const master = { ...existing.base.master, ...patch.master };
       for (const field of ["customsCode", "customsSystem"] as const) {
@@ -571,6 +602,12 @@ export function useArticleDraft(
       saved = await adapter.save(articleId, patch);
     } catch (error) {
       if (error instanceof ApiError) {
+        if (patch.content && error.code.startsWith("CONTENT_")) {
+          const slug = error.code === "CONTENT_SLUG_CONFLICT";
+          const slugEdits = patch.content.filter(({ fields }) => fields.slug !== undefined);
+          return fail({ kind: "invalid-content", field: "content", code: error.code,
+            contentField: slug ? "slug" : undefined, locale: slug && slugEdits.length === 1 ? slugEdits[0]?.locale : undefined });
+        }
         if (error.code.startsWith("ATTRIBUTE_") && patch.attributes)
           return fail({ kind: "invalid-attribute", field: "attributes" });
         if (error.code === "ARTICLE_VERSION_CONFLICT") {
@@ -727,6 +764,11 @@ export function useArticleDraft(
     changedFields: Object.keys(draft?.changes ?? {}) as ArticleDraftField[],
     attributeEdits: draft?.changes.attributes ?? {},
     master: { ...initialArticleMaster, ...current?.master, ...draft?.changes.master },
+    persistedContent: current?.content ?? [],
+    content: applyContentEdits(current?.content ?? [], draft?.changes.content ?? []),
+    contentLanguages: current?.contentLanguages,
+    contentEdits: draft?.changes.content ?? [],
+    setContent: (edit: ArticleContent) => update({ content: editContent((key ? drafts.get(key)?.changes.content : undefined) ?? [], edit) }),
     masterChangedFields: Object.keys(draft?.changes.master ?? {}) as ArticleMasterField[],
     setMaster,
     setAttribute: (

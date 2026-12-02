@@ -11,6 +11,11 @@ import {
 } from "./article-master.ts";
 import { articleOperations } from "./article-policy.ts";
 import {
+  planLocalizedContent,
+  readArticleContent,
+  writeArticleContent,
+} from "./localized-content.ts";
+import {
   createArticleInput,
   createPositionInput,
   patchArticleInput,
@@ -61,6 +66,7 @@ const identity = {
   id: true,
   sku: true,
   name: true,
+  canonicalNameLanguage: true,
   unit: true,
   ean: true,
   version: true,
@@ -107,6 +113,7 @@ export async function articleDetails(tx: DbTx, scope: Scope, id: string) {
     id: articleId,
     sku,
     name,
+    canonicalNameLanguage,
     unit,
     ean,
     version,
@@ -129,6 +136,10 @@ export async function articleDetails(tx: DbTx, scope: Scope, id: string) {
     manufacturerPartNumber,
     itemGroupId,
     master: await masterDetails(tx, scope, master),
+    ...(await readArticleContent(tx, scope, {
+      id: articleId,
+      canonicalNameLanguage,
+    })),
     attributeQuality: attributes.quality,
     ...(await readArticleMakerLinks(tx, scope, article)),
     ...(await readArticleClassification(tx, scope, article)),
@@ -183,6 +194,7 @@ export async function insertArticle(
     attributes,
     master,
     activate,
+    content,
     ...fields
   } = input;
   await requireFreeSku(tx, scope, fields.sku);
@@ -198,17 +210,30 @@ export async function insertArticle(
   const unit = baseUnitCode ?? legacyUnit;
   if (!unit) throw new DomainError("INVENTORY_UNIT_INVALID", 400);
   const masterFields = await masterWrite(tx, scope, master ?? {});
+  const localized = content
+    ? await planLocalizedContent(
+        tx,
+        scope,
+        "article",
+        null,
+        fields.name,
+        content,
+      )
+    : null;
   const article = await tx.inventoryArticle.create({
     data: {
       ...ids(scope),
       ...fields,
       ...masterFields,
+      ...localized?.master,
       lifecycle: "draft",
       unit,
       baseUnitCode,
     },
     select: identity,
   });
+  if (localized)
+    await writeArticleContent(tx, scope, article.id, localized.rows);
   const assignments = await planCategoryAssignments(tx, scope, article.id, {
     categoryIds,
     primaryCategoryId,
@@ -263,6 +288,7 @@ export async function patchArticle(
     tagIds,
     attributes,
     master,
+    content,
     ...changes
   } = input;
   const article = await articleFor(tx, scope, id);
@@ -288,17 +314,29 @@ export async function patchArticle(
   const masterFields = master
     ? await masterWrite(tx, scope, master, article)
     : {};
+  const localized = content
+    ? await planLocalizedContent(
+        tx,
+        scope,
+        "article",
+        article,
+        changes.name,
+        content,
+      )
+    : null;
+  const update = { ...changes, ...masterFields, ...localized?.master };
   const { count } = await tx.inventoryArticle.updateMany({
     where: { ...scoped, id, version },
-    data: { ...changes, ...masterFields, version: { increment: 1 } },
+    data: { ...update, version: { increment: 1 } },
   });
   if (!count) throw new DomainError("ARTICLE_VERSION_CONFLICT", 409);
-  if (changes.name !== undefined) {
+  if (update.name !== undefined) {
     await tx.financeStockItem.updateMany({
       where: { ...scoped, articleId: id },
-      data: { variant: changes.name },
+      data: { variant: update.name },
     });
   }
+  if (localized) await writeArticleContent(tx, scope, id, localized.rows);
   if (assignmentChanges) {
     await applyCategoryAssignments(tx, scope, id, assignmentChanges);
   }
@@ -337,7 +375,7 @@ export async function patchArticle(
     }
   }
   await audit(tx, scope, "inventory.article.updated", id, {
-    fields: [...Object.keys(changes), ...Object.keys(master ?? {})],
+    fields: Object.keys(update),
     categoryAssignmentsChanged: categoryIds !== undefined,
     primaryCategoryChanged:
       assignmentChanges !== null &&

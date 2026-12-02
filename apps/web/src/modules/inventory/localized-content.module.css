@@ -1,0 +1,133 @@
+.stack {
+  display: grid;
+  gap: var(--space-3, 0.75rem);
+  min-inline-size: 0;
+}
+
+.actions,
+.languages,
+.terms {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+
+.languages,
+.terms {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.term {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-inline-size: 0;
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 0.5rem);
+}
+
+.stack h3,
+.stack h4,
+.stack p {
+  margin: 0;
+}
+
+.editor,
+.preview {
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 0.5rem);
+  min-inline-size: 0;
+}
+
+.toolbar {
+  padding: 0.375rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.tool {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  background: transparent;
+  color: inherit;
+}
+
+.tool:disabled {
+  opacity: 0.45;
+}
+
+.tool[aria-pressed="true"] {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.prose,
+.preview {
+  padding: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.prose {
+  min-height: 7rem;
+}
+
+.prose ul,
+.prose ol {
+  padding-inline-start: 1.5rem;
+}
+
+.prose ul {
+  list-style: disc;
+}
+
+.prose ol {
+  list-style: decimal;
+}
+
+.prose a,
+.previewTitle {
+  color: var(--primary);
+}
+
+.prose a {
+  text-decoration: underline;
+}
+
+.previewTitle {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+@media (max-width: 760px) {
+  .tool {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+.sources {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  margin: 0;
+}
+
+.sources dt {
+  font-weight: 600;
+}
+
+.sources dd,
+.sourceText {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

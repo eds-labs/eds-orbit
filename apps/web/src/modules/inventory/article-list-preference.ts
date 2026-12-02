@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, put } from "@/lib/api";
 import type { TableView } from "@/platform/ui/record-workspace";
 import type { ArticleColumn } from "./api";
+import { contentSummaryFields } from "./content-draft";
 import { articleMasterColumns } from "./article-master-api";
 
 export const defaultArticleView: TableView<ArticleColumn> = {
@@ -21,6 +22,7 @@ export const defaultArticleView: TableView<ArticleColumn> = {
     { id: "itemGroupName", visible: false, width: 190 },
     { id: "tags", visible: false, width: 220 },
     ...articleMasterColumns.map((id) => ({ id, visible: false, width: 170 })),
+    ...contentSummaryFields.map((id) => ({ id, visible: false, width: 185 })),
   ],
   sort: { id: "sku", direction: "asc" },
 };

@@ -5,11 +5,10 @@ import {
   type Extensions,
 } from "@tiptap/core";
 import { Placeholder } from "@tiptap/extensions";
-import StarterKit from "@tiptap/starter-kit";
+import { orbitRichTextStarterKit } from "@/platform/ui/orbit-rich-text-schema";
 import {
   CALLOUT_TONES,
   LIMITS,
-  linkAllowed,
   type CalloutTone,
 } from "../../../../../../packages/content-doc/src/index.ts";
 
@@ -147,20 +146,7 @@ export function editorExtensions({
   srcOf = () => null,
 }: { placeholder?: string; srcOf?: ImageSource } = {}): Extensions {
   return [
-    StarterKit.configure({
-      heading: { levels: [2, 3, 4] },
-      strike: false,
-      underline: false,
-      link: {
-        openOnClick: false,
-        autolink: true,
-        defaultProtocol: "https",
-        protocols: ["https", "mailto"],
-        isAllowedUri: (url) => linkAllowed(url),
-        shouldAutoLink: (url) => linkAllowed(url),
-        HTMLAttributes: { rel: "noopener noreferrer", target: null },
-      },
-    }),
+    orbitRichTextStarterKit(),
     Placeholder.configure({ placeholder }),
     Callout,
     OrbitImage.configure({ srcOf }),

@@ -11,3 +11,8 @@ export {
   receiveCommittedReturn,
 } from "./service.ts";
 export { active } from "./gate.ts";
+export {
+  offerArticleTextDefaults,
+  offerContentLanguages,
+  purchaseArticleTextDefaults,
+} from "./purpose-content.ts";

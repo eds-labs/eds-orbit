@@ -14,6 +14,18 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
   const failures: string[] = [];
   page.on("pageerror", (e) => failures.push(e.message));
   await signIn(page);
+  const api = `/api/projects/${projectId}`;
+  const headers = { origin: new URL(page.url()).origin };
+  const languages = await page.request.post(`${api}/actions/project-settings`, {
+    headers,
+    data: {
+      name: "EOP 36 · Synthetic pilot",
+      timezone: "Europe/Berlin",
+      defaultContentLanguage: "en",
+      contentLanguages: ["en", "fr"],
+    },
+  });
+  expect(languages.status()).toBe(200);
   await page.goto(`/p/${projectId}/inventory`);
   await expect(
     page.getByRole("heading", { name: "Inventory", exact: true }),
@@ -32,17 +44,55 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
       exact: true,
     })
     .check();
-  await item.getByLabel("Location (optional)", { exact: true }).fill("Synthetic warehouse");
+  await item
+    .getByLabel("Location (optional)", { exact: true })
+    .fill("Synthetic warehouse");
   await item.getByRole("button", { name: "Save item", exact: true }).click();
   await page.getByRole("tab", { name: "Stock booking", exact: true }).click();
-  await page.getByLabel("Booking location", { exact: true }).selectOption({ label: "Synthetic warehouse" });
-  await page.getByLabel("Movement type", { exact: true }).selectOption("receipt");
+  await page
+    .getByLabel("Booking location", { exact: true })
+    .selectOption({ label: "Synthetic warehouse" });
+  await page
+    .getByLabel("Movement type", { exact: true })
+    .selectOption("receipt");
   await page.getByLabel(/^Quantity change/).fill("5");
-  await page.getByLabel("Reason", { exact: true }).fill("Synthetic receipt of five units");
-  await page.getByRole("button", { name: "Record stock movement", exact: true }).click();
-  await expect(page.getByText("Stock booking confirmed.", { exact: true })).toBeVisible();
+  await page
+    .getByLabel("Reason", { exact: true })
+    .fill("Synthetic receipt of five units");
+  await page
+    .getByRole("button", { name: "Record stock movement", exact: true })
+    .click();
+  await expect(
+    page.getByText("Stock booking confirmed.", { exact: true }),
+  ).toBeVisible();
+  const lookup = await page.request.get(
+    `${api}/inventory/articles/lookup?code=${encodeURIComponent(sku)}`,
+  );
+  expect(lookup.status()).toBe(200);
+  const article = await lookup.json();
+  const frenchName = "Pièce de démonstration";
+  const frenchText = "Vente de cinq unités — Texte du fabricant.";
+  const override = "Vente de cinq unités — Texte convenu avec le client.";
+  const updated = await page.request.patch(
+    `${api}/inventory/articles/${article.id}`,
+    {
+      headers,
+      data: {
+        version: article.version,
+        content: [
+          {
+            locale: "fr",
+            fields: { name: frenchName, salesDescription: frenchText },
+          },
+        ],
+      },
+    },
+  );
+  expect(updated.status()).toBe(200);
   await page.goto(`/p/${projectId}/sales`);
-  await expect(page.getByRole("heading",{name:"Sales",exact:true})).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Sales", exact: true }),
+  ).toBeVisible();
   await page.getByText("Create offer", { exact: true }).click();
   const offer = page.getByRole("form", { name: "offer", exact: true });
   await offer
@@ -55,10 +105,37 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
   await offer
     .getByRole("combobox", { name: "Item or service", exact: true })
     .selectOption({ label: `${sku} · ${description} · Synthetic warehouse` });
-  await offer.getByLabel("Service / description",{exact:true}).fill(description);
+  const documentLanguage = offer.getByRole("combobox", {
+    name: "Document language",
+    exact: true,
+  });
+  const documentName = offer.getByLabel("Item name on document", {
+    exact: true,
+  });
+  const documentDescription = offer.getByRole("textbox", {
+    name: "Service / description",
+    exact: true,
+  });
+  await expect(documentName).toHaveValue(description);
+  await documentLanguage.selectOption("fr");
+  await expect(documentName).toHaveValue(frenchName);
+  await expect(documentDescription).toHaveValue(frenchText);
+  await documentDescription.fill(override);
+  await documentLanguage.selectOption("en");
+  await expect(documentName).toHaveValue(description);
+  await documentLanguage.selectOption("fr");
+  await expect(documentDescription).toHaveValue(override);
   await offer.getByLabel("Quantity", { exact: true }).fill("5");
   await offer.getByLabel("Tax rate (%)", { exact: true }).fill("19");
   await offer.getByRole("button", { name: "Save offer", exact: true }).click();
+  await page.getByText("Edit draft texts", { exact: true }).click();
+  const revision = page.getByRole("form", { name: "Edit draft texts", exact: true });
+  const revisedText = "Vente de cinq unités — Texte final approuvé par le client.";
+  const revisionField = revision.getByRole("textbox", { name: "1. Sales description", exact: true });
+  await expect(revisionField).toHaveValue(override);
+  await revisionField.fill(revisedText);
+  await revision.getByRole("button", { name: "Save new offer revision", exact: true }).click();
+  await expect(page.getByText("Superseded · fr", { exact: true })).toBeVisible();
   const acceptance = page
     .getByRole("form", { name: "accept", exact: true })
     .last();
@@ -71,7 +148,7 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
     .last()
     .click();
   const order = page
-    .getByRole("form", { name: description, exact: true })
+    .getByRole("form", { name: frenchName, exact: true })
     .last();
   await order.getByLabel("Quantity", { exact: true }).fill("5");
   await order.getByRole("button", { name: "Record", exact: true }).click();
@@ -106,6 +183,10 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
   expect(response.status()).toBe(200);
   const first = await response.json();
   expect(first.finance.totalMicros).toBe("357000000");
+  expect(first.snapshot).toMatchObject({
+    contentLanguage: "fr",
+    lines: [{ articleName: frenchName, salesDescription: revisedText }],
+  });
   const repeat = await page.request.post(response.url(), {
     data: response.request().postDataJSON(),
     headers: { origin: new URL(page.url()).origin },
@@ -131,7 +212,9 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
     `/api/projects/${projectId}/finance/sales/invoices/${first.id}/pdf`,
   );
   expect(pdf.status()).toBe(200);
-  expect((await pdf.body()).subarray(0, 8).toString()).toContain("%PDF-1.4");
+  const pdfContents = await pdf.body();
+  expect(pdfContents.subarray(0, 8).toString()).toContain("%PDF-1.4");
+  expect(pdfContents.includes(Buffer.from("/Lang (fr)"))).toBe(true);
   // A named HR custodian approves a separate employee's original correction.
   await page.goto(`/p/${projectId}/work/personnel`);
   await expect(

@@ -6,6 +6,7 @@ import {
 import { createCounterparty } from "../src/modules/crm/contract.ts";
 import { reconcilePaymentNotice } from "../src/modules/finance/payment-notices.ts";
 import { randomUUID, randomBytes } from "node:crypto";
+import { extractDocument } from "../../../packages/knowledge/src/extract.ts";
 import { beforeAll, afterAll, describe, it, expect } from "vitest";
 import {
   authDb,
@@ -1743,6 +1744,386 @@ describe.skipIf(!enabled)(
           (await listFulfilments(tx, s)).some(({ id }) => id === completion.id),
         ).toBe(false);
       });
+    });
+
+    it("resolves scoped Sales defaults, accepts document overrides and preserves the exact offer and invoice text", async () => {
+      const previousSettings = await authDb.project.findUniqueOrThrow({
+        where: { id: projectId },
+        select: { language: true, contentLanguages: true },
+      });
+      const frenchName = "Œuvre synthétique";
+      const frenchDescription =
+        "Intervention sur place. ".repeat(26).trim() + "\nContrôle final (€).";
+      const storedDescription =
+        "Description négociée.\nLivraison convenue dès la signature.";
+      const storedName = "Œuvre pour le devis";
+      await authDb.project.update({
+        where: { id: projectId },
+        data: { language: "de", contentLanguages: ["de", "fr", "fr-CA"] },
+      });
+      try {
+        const { itemId, articleId } = await run(async (tx, scope) => {
+          const item = await sales.createStockItem(tx, scope, {
+            sku: randomUUID(),
+            variant: "Kanonischer Name",
+            unit: "piece",
+            location: "Sales fixture",
+          });
+          await sales.moveStock(tx, scope, item.id, {
+            externalKey: randomUUID(),
+            kind: "receipt",
+            delta: 1,
+            reason: "Synthetic receipt",
+          });
+          const { articleId } = await tx.financeStockItem.findUniqueOrThrow({
+            where: { id: item.id },
+          });
+          await tx.inventoryArticleContent.createMany({
+            data: [
+              {
+                workspaceId,
+                projectId,
+                articleId,
+                locale: "de",
+                salesDescription: "Standardverkaufstext",
+              },
+              {
+                workspaceId,
+                projectId,
+                articleId,
+                locale: "fr",
+                name: frenchName,
+                salesDescription: frenchDescription,
+                shortDescription: "PUBLIC-OTHER-TEXT",
+                purchaseDescription: "PROCUREMENT-OTHER-TEXT",
+                internalDescription: "PRIVATE-OTHER-TEXT",
+              },
+              {
+                workspaceId,
+                projectId,
+                articleId,
+                locale: "fr-CA",
+                salesDescription: "",
+              },
+            ],
+          });
+          return { itemId: item.id, articleId };
+        });
+        const previewPath = `/finance/sales/offer-text?itemId=${itemId}`;
+        const preview = await call(
+          "owner",
+          "GET",
+          `${previewPath}&contentLanguage=fr`,
+        );
+        expect(preview.statusCode, preview.body).toBe(200);
+        expect(preview.json()).toEqual({
+          contentLanguage: "fr",
+          articleName: frenchName,
+          description: frenchDescription,
+        });
+        const projectDefault = await call("owner", "GET", previewPath);
+        expect(projectDefault.json()).toEqual({
+          contentLanguage: "de",
+          articleName: "Kanonischer Name",
+          description: "Standardverkaufstext",
+        });
+        const explicitEmpty = await call(
+          "owner",
+          "GET",
+          `${previewPath}&contentLanguage=fr-CA`,
+        );
+        expect(explicitEmpty.json()).toEqual({
+          contentLanguage: "fr-CA",
+          articleName: "Kanonischer Name",
+          description: "",
+        });
+        expect(
+          (await call("owner", "GET", `${previewPath}&contentLanguage=es`))
+            .statusCode,
+        ).toBe(400);
+        expect(
+          (await call("viewer", "GET", `${previewPath}&contentLanguage=fr`))
+            .statusCode,
+        ).toBe(403);
+        expect(
+          (await call("owner", "GET", previewPath, undefined, otherProjectId))
+            .statusCode,
+        ).toBe(404);
+
+        const line = {
+          itemId,
+          quantity: 1,
+          unitNet: "30.00",
+          taxBasisPoints: 1900,
+          categoryId,
+        };
+        const request = {
+          companyId,
+          externalKey: randomUUID(),
+          revision: 1,
+          snapshot: {
+            businessType: "B2B",
+            currency: "EUR",
+            contentLanguage: "fr",
+            recipient: {
+              name: "Acheteur synthétique",
+              address: "2 rue du Test",
+              country: "FR",
+            },
+            lines: [line],
+          },
+        };
+        const draft = await call(
+          "owner",
+          "POST",
+          "/finance/sales/offers",
+          request,
+        );
+        expect(draft.statusCode, draft.body).toBe(200);
+        expect(draft.json()).toMatchObject({
+          snapshot: {
+            contentLanguage: "fr",
+            lines: [
+              {
+                articleName: frenchName,
+                salesDescription: frenchDescription,
+                description: frenchName,
+              },
+            ],
+          },
+        });
+        expect(draft.json()).not.toHaveProperty("requestHash");
+        const unsupportedRequest = {
+          ...request,
+          externalKey: randomUUID(),
+          snapshot: {
+            ...request.snapshot,
+            lines: [{ ...line, salesDescription: "製品の設置" }],
+          },
+        };
+        const unsupported = await call(
+          "owner",
+          "POST",
+          "/finance/sales/offers",
+          unsupportedRequest,
+        );
+        expect(unsupported.statusCode, unsupported.body).toBe(200);
+        expect(unsupported.json().snapshot.lines[0].salesDescription).toBe(
+          "製品の設置",
+        );
+        const denied = await call(
+          "owner",
+          "POST",
+          `/finance/sales/offers/${unsupported.json().id}/accept`,
+          {},
+        );
+        expect(denied.statusCode, denied.body).toBe(422);
+        expect(denied.json()).toMatchObject({
+          error: { code: "OFFER_TEXT_PDF_UNSUPPORTED" },
+        });
+        const remainingDraft = await run((tx) =>
+          tx.financeSaleOffer.findUniqueOrThrow({
+            where: { id: unsupported.json().id },
+          }),
+        );
+        expect(remainingDraft.acceptedAt).toBeNull();
+        const corrected = await call("owner", "POST", "/finance/sales/offers", {
+          ...unsupportedRequest,
+          revision: 2,
+          snapshot: {
+            ...request.snapshot,
+            lines: [{ ...line, salesDescription: "Installation du produit" }],
+          },
+        });
+        expect(corrected.statusCode, corrected.body).toBe(200);
+        const correctedAcceptance = await call(
+          "owner",
+          "POST",
+          `/finance/sales/offers/${corrected.json().id}/accept`,
+          {},
+        );
+        expect(correctedAcceptance.statusCode, correctedAcceptance.body).toBe(
+          200,
+        );
+
+        const editedRequest = {
+          ...request,
+          revision: 2,
+          snapshot: {
+            ...request.snapshot,
+            lines: [
+              {
+                ...line,
+                articleName: storedName,
+                salesDescription: storedDescription,
+              },
+            ],
+          },
+        };
+        const edited = await call(
+          "owner",
+          "POST",
+          "/finance/sales/offers",
+          editedRequest,
+        );
+        expect(edited.statusCode, edited.body).toBe(200);
+        expect(edited.json().snapshot).toMatchObject({
+          contentLanguage: "fr",
+          lines: [
+            { articleName: storedName, salesDescription: storedDescription },
+          ],
+        });
+        const editedOfferId = edited.json().id;
+        await run(async (tx) => {
+          await tx.inventoryArticle.update({
+            where: { id: articleId },
+            data: { name: "Neuer Artikelname" },
+          });
+          await tx.inventoryArticleContent.update({
+            where: {
+              projectId_articleId_locale: {
+                projectId,
+                articleId,
+                locale: "fr",
+              },
+            },
+            data: {
+              name: "Nouvel intitulé",
+              salesDescription: "Nouveau texte",
+            },
+          });
+        });
+        const retry = await call(
+          "owner",
+          "POST",
+          "/finance/sales/offers",
+          request,
+        );
+        expect(retry.statusCode, retry.body).toBe(200);
+        expect(retry.json().snapshot).toEqual(draft.json().snapshot);
+        const conflict = await call("owner", "POST", "/finance/sales/offers", {
+          ...request,
+          snapshot: { ...request.snapshot, contentLanguage: "de" },
+        });
+        expect(conflict.statusCode).toBe(409);
+        expect(conflict.json()).toMatchObject({
+          error: { code: "RETRY_CONFLICT" },
+        });
+
+        expect(
+          (
+            await call(
+              "owner",
+              "POST",
+              `/finance/sales/offers/${editedOfferId}/accept`,
+              {},
+            )
+          ).statusCode,
+        ).toBe(200);
+        const orderResponse = await call(
+          "owner",
+          "POST",
+          `/finance/sales/offers/${editedOfferId}/order`,
+          {},
+        );
+        expect(orderResponse.statusCode, orderResponse.body).toBe(200);
+        const order = orderResponse.json();
+        expect(order.lines).toMatchObject([
+          {
+            articleName: storedName,
+            salesDescription: storedDescription,
+            itemId,
+          },
+        ]);
+        const invoice = await run(async (tx, scope) => {
+          await sales.reserve(tx, scope, order.id, {
+            externalKey: randomUUID(),
+            lines: [{ lineId: order.lines[0].id, quantity: 1 }],
+          });
+          const delivery = await sales.deliver(tx, scope, order.id, {
+            externalKey: randomUUID(),
+            deliveredOn: "2026-11-30",
+            lines: [{ lineId: order.lines[0].id, quantity: 1 }],
+          });
+          return sales.issueDelivery(tx, scope, delivery.id, {
+            issuerReleaseId: issuerId,
+            issueDate: "2026-11-30",
+            dueDate: "2026-12-30",
+            confirmed: true,
+          });
+        });
+        expect(invoice.snapshot).toMatchObject({
+          contentLanguage: "fr",
+          lines: [
+            { articleName: storedName, salesDescription: storedDescription },
+          ],
+        });
+        expect(invoice.finance).not.toBeNull();
+        const pdf = await call(
+          "owner",
+          "GET",
+          `/finance/sales/invoices/${invoice.id}/pdf`,
+        );
+        expect(pdf.statusCode, pdf.body).toBe(200);
+        expect(pdf.rawPayload.includes(Buffer.from("/Lang (fr)"))).toBe(true);
+        const extracted = await extractDocument(
+          pdf.rawPayload,
+          "application/pdf",
+        );
+        expect(extracted.text).toContain(storedName);
+        expect(extracted.text).toContain(storedDescription);
+        expect(extracted.text).not.toContain("Nouveau texte");
+      } finally {
+        await authDb.project.update({
+          where: { id: projectId },
+          data: previousSettings,
+        });
+      }
+    });
+
+    it("replays a pre-localization offer without rewriting its historical snapshot", async () => {
+      const id = randomUUID();
+      const request = {
+        companyId,
+        externalKey: randomUUID(),
+        revision: 1,
+        snapshot: {
+          businessType: "B2B",
+          currency: "EUR",
+          recipient: {
+            name: "Historical buyer",
+            address: "2 Original Road",
+            country: "US",
+          },
+          lines: [
+            {
+              quantity: 1,
+              unitNet: "30",
+              taxBasisPoints: 0,
+              description: "Historical draft line",
+            },
+          ],
+        },
+      };
+      await run((tx) =>
+        tx.financeSaleOffer.create({
+          data: { ...request, id, workspaceId, projectId },
+        }),
+      );
+      const response = await call(
+        "owner",
+        "POST",
+        "/finance/sales/offers",
+        request,
+      );
+      expect(response.statusCode, response.body).toBe(200);
+      expect(response.json()).toMatchObject({ id });
+      expect(response.json().snapshot).toEqual(request.snapshot);
+      const stored = await run((tx) =>
+        tx.financeSaleOffer.findUniqueOrThrow({ where: { id } }),
+      );
+      expect(stored.snapshot).toEqual(request.snapshot);
+      expect(stored.requestHash).toBeNull();
     });
 
     it("denies the legacy Sales API when the Sales module is disabled even while Finance is enabled", async () => {

@@ -57,6 +57,8 @@ import { ArticleMakerFields } from "./article-maker-fields";
 import { ArticleClassificationFields } from "./classification-fields";
 import { ArticleAttributes } from "./article-attributes";
 import { ArticleVariantInfo } from "./article-variant";
+import { contentErrorMessage, localizedFieldLabel, LocalizedContentFields } from "./localized-content";
+import { plainText } from "../../../../../packages/content-doc/src/index.ts";
 import { attributeIssueLabel, attributeValueLabel } from "./attribute-value-field";
 import { labelFor } from "./attribute-api";
 import { ArticleAdditionalMasterFields, masterSectionForField } from "./article-master-fields";
@@ -65,6 +67,7 @@ import { articleMasterMessage, masterFieldLabel, masterStoredValueLabel, masterV
 
 function tabForField(field: ArticleDraftField, full: boolean, masterField?: ArticleMasterField): ArticleTab {
   if (field === "master") return full ? masterSectionForField(masterField) : "master";
+  if (field === "content") return "content";
   if (field === "attributes") return "attributes";
   if (field === "categoryIds" || field === "primaryCategoryId")
     return "categories";
@@ -255,6 +258,18 @@ function DraftFeedback({
                     </div>
                   );
                 })}
+                {draft.contentEdits.flatMap(({ locale: code, fields }) => {
+                  const current = latest.content?.find(({ locale }) => locale === code)?.fields;
+                  return (Object.keys(fields) as (keyof typeof fields)[]).map((field) => {
+                    const value = current?.[field];
+                    return (
+                      <div key={code + field}>
+                        <dt>{localizedFieldLabel(field, L("de", "en") as Locale)} · {code}</dt>
+                        <dd>{value == null ? "—" : typeof value === "string" ? value : Array.isArray(value) ? value.join(", ") : plainText(value)}</dd>
+                      </div>
+                    );
+                  });
+                })}
                 {draft.masterChangedFields.map((field) => {
                   const locale = L("de", "en") as Locale;
                   return (
@@ -418,6 +433,13 @@ function DraftFeedback({
             L("Prüfe die Artikelmerkmale. Dein Entwurf ist erhalten.",
               "Review the article attributes. Your draft is still here.")}
         </p>
+      </Alert>
+    );
+  }
+  if (issue.kind === "invalid-content") {
+    return (
+      <Alert kind="error">
+        <p id={id + "-error"} tabIndex={-1}>{contentErrorMessage(issue.code, L("de", "en") as Locale)}</p>
       </Alert>
     );
   }
@@ -1254,12 +1276,14 @@ const fullSections = [
       { id: "booking", label: { de: "Bestandsbuchung", en: "Stock booking" } },
     ],
   },
+  { id: "content", label: { de: "Beschreibungen und Texte", en: "Descriptions and text" } },
   { id: "categories", label: { de: "Kategorien", en: "Categories" } },
   { id: "attributes", label: { de: "Attribute und Merkmale", en: "Attributes and characteristics" } },
   { id: "variants", label: { de: "Varianten", en: "Variants" } },
 ] as const;
 type FullArticleSection =
   | "master"
+  | "content"
   | "release"
   | "commercial"
   | "internal"
@@ -1418,6 +1442,11 @@ export function ArticleDetails({
     setTab({ articleId, tab: tabForField(field, full, masterField) });
     setHandledIssue(draft.issue);
     requestAnimationFrame(() => {
+      if (draft.issue?.kind === "invalid-content") {
+        const target = draft.issue.contentField ? document.getElementById(id + "-content-" + draft.issue.contentField) : null;
+        (target ?? document.getElementById(id + "-error"))?.focus();
+        return;
+      }
       if (draft.issue?.kind === "invalid-attribute" && draft.issue.definitionId) {
         const row = document.getElementById(id + "-attributes-" + draft.issue.definitionId);
         if (row) { row.focus(); return; }
@@ -1436,6 +1465,7 @@ export function ArticleDetails({
     { id: "master", label: L("Stammdaten", "Master data") },
     { id: "positions", label: L("Bestände", "Stock") },
     { id: "booking", label: L("Bestandsbuchung", "Stock booking") },
+    { id: "content", label: L("Texte", "Text") },
     { id: "categories", label: L("Kategorien", "Categories") },
     { id: "attributes", label: L("Merkmale", "Attributes") },
     { id: "variants", label: L("Varianten", "Variants") },
@@ -1450,6 +1480,7 @@ export function ArticleDetails({
     active === "internal" ||
     active === "categories" ||
     active === "attributes" ||
+    active === "content" ||
     showIdentifiers ||
     showUnits;
   const units = unitCatalog.data?.items ?? [];
@@ -1587,6 +1618,14 @@ export function ArticleDetails({
               />
             </>
           )}
+          {active === "content" && (draft.contentLanguages ? (
+            <LocalizedContentFields key={detail.id} base={base} entity="article" entityId={detail.id}
+              id={`${id}-content`} locale={locale} languages={draft.contentLanguages}
+              name={draft.name} setName={draft.setName} rows={draft.content} persistedRows={draft.persistedContent}
+              editable={write && !draft.saving} quick={!full} onChange={draft.setContent}
+              errorField={draft.issue?.kind === "invalid-content" ? draft.issue.contentField : undefined}
+              errorLocale={draft.issue?.kind === "invalid-content" ? draft.issue.locale : undefined} />
+          ) : <p>{L("Artikeltexte sind nicht verfügbar.", "Article text is unavailable.")}</p>)}
           {active === "attributes" && (
             <ArticleAttributes key={detail.id} base={base} article={detail} revision={attributeRevision} draft={draft}
               locale={locale} write={write} id={id} />
@@ -1658,7 +1697,9 @@ export function ArticleDetails({
                   ? L("Kaufmännische Angaben", "Commercial information")
                   : section === "internal"
                     ? L("Interne Informationen", "Internal information")
-                    : tabs.find(({ id }) => id === section)?.label;
+                    : section === "content"
+                      ? L("Beschreibungen und Texte", "Descriptions and text")
+                      : tabs.find(({ id }) => id === section)?.label;
     return (
       <RecordWorkspace
         navigation={

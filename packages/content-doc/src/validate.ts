@@ -139,8 +139,10 @@ export function validateOrbitDoc(value: unknown): ValidationResult {
     if (stop()) return;
     blockCount += 1;
     if (!isRecord(node)) return report(path, "unknown_block");
-    const allowed = BLOCK_KEYS[node.type as string];
-    if (!allowed) return report(path, "unknown_block");
+    if (typeof node.type !== "string" || !Object.hasOwn(BLOCK_KEYS, node.type)) {
+      return report(path, "unknown_block");
+    }
+    const allowed = BLOCK_KEYS[node.type]!;
     if (depth > LIMITS.depth) return report(path, "too_deep");
     for (const key of Object.keys(node)) {
       if (!allowed.includes(key)) report(`${path}.${key}`, "unknown_key");

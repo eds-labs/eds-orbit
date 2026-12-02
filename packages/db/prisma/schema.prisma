@@ -3492,6 +3492,7 @@ companyId String @db.Uuid
 revision Int
 externalKey String
 snapshot Json
+requestHash String?
 acceptedAt DateTime? @db.Timestamptz(3)
 acceptedBy String?
 @@unique([projectId, id])
@@ -3505,6 +3506,7 @@ model InventoryArticle {
   projectId              String  @db.Uuid
   sku                    String
   name                   String
+  canonicalNameLanguage  String?
   unit                   String
   ean                    String?
   baseUnitCode           String?
@@ -3541,6 +3543,30 @@ model InventoryArticle {
   @@index([projectId, lifecycle], map: "inventory_article_project_lifecycle_idx")
   @@index([projectId, successorArticleId], map: "inventory_article_project_successor_idx")
   @@index([projectId, taxClassId], map: "inventory_article_project_tax_class_idx")
+}
+
+/// A localized copy of an existing article. Null means missing and empty means intentional.
+model InventoryArticleContent {
+  workspaceId          String   @db.Uuid
+  projectId            String   @db.Uuid
+  articleId            String   @db.Uuid
+  locale               String
+  name                 String?
+  shortDescription     String?
+  longDescription      Json?
+  technicalDescription String?
+  salesDescription     String?
+  purchaseDescription  String?
+  internalDescription  String?
+  keywords             Json?
+  seoTitle             String?
+  seoDescription       String?
+  slug                 String?
+  searchTerms          String[] @default([])
+
+  // A partial SQL uniqueness rule excludes intentionally empty slugs.
+  @@id([projectId, articleId, locale], map: "inv_article_content_pkey")
+  @@index([searchTerms], type: Gin, map: "inv_article_content_search_idx")
 }
 
 /// Party-neutral ERP tax classification. Applied rates belong to each commercial snapshot.
@@ -3916,6 +3942,7 @@ model InventoryCategory {
   workspaceId    String   @db.Uuid
   projectId      String   @db.Uuid
   name           String
+  canonicalNameLanguage String?
   parentId       String?  @db.Uuid
   sortOrder      Int      @default(0)
   // The INSERT trigger allocates a project-local number when this placeholder is omitted.
@@ -3928,6 +3955,23 @@ model InventoryCategory {
   @@unique([workspaceId, projectId, id])
   @@unique([projectId, categoryNumber], map: "INVENTORY_CATEGORY_NUMBER_CONFLICT")
   @@index([projectId, parentId, sortOrder])
+}
+
+/// A localized copy of an existing category, independent of the tree and assignments.
+model InventoryCategoryContent {
+  workspaceId      String  @db.Uuid
+  projectId        String  @db.Uuid
+  categoryId       String  @db.Uuid
+  locale           String
+  name             String?
+  shortDescription String?
+  longDescription  Json?
+  seoTitle         String?
+  seoDescription   String?
+  slug             String?
+
+  // A partial SQL uniqueness rule excludes intentionally empty slugs.
+  @@id([projectId, categoryId, locale], map: "inv_category_content_pkey")
 }
 
 model InventoryArticleCategory {
@@ -4004,6 +4048,8 @@ unitNet String
 taxBasisPoints Int
 categoryId String? @db.Uuid
 description String
+articleName String?
+salesDescription String?
 @@unique([projectId, id])
 @@unique([projectId, orderId, position])
 @@index([projectId, articleId], map: "finance_sale_line_project_article_idx")

@@ -19,7 +19,7 @@ import {
 import { DomainError } from "../../shared.ts";
 import { markTransmitted, reserve, settle } from "../ai/budget.ts";
 import { assertProviderAllowedForData, type DataClass } from "../ai/data-class.ts";
-import { planCall } from "../ai/call-plan.ts";
+import { planCall, type CallPlan } from "../ai/call-plan.ts";
 import {
   openAiConfigurationVersion,
   runtimeOpenAiConfiguration,
@@ -154,6 +154,8 @@ export type StructuredRunSpec<O, R = O> = {
     agentId?: string;
     /** The caller's own ceiling, checked with the estimate before each reservation. */
     check?(tx: DbTx, scope: Scope, estimateMicros: number, now: Date): Promise<void>;
+    /** Confirms the actual route and estimate before reserve, including provider fallback. */
+    checkPlan?(plan: CallPlan): void;
   };
   /**
    * The strictest data class the run's tools return (ADR 0021 D-11): a
@@ -442,6 +444,7 @@ export async function runStructured<O, R = O>(
           { maxOutputTokens: spec.maxOutputTokens },
         );
         assertProviderAllowedForData(plan.provider, spec.dataClass);
+        spec.budget.checkPlan?.(plan);
         if (spec.budget.check)
           await spec.budget.check(tx, scope, plan.estimateMicros, now);
         const reservation = await reserve(

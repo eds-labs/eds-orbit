@@ -1,3 +1,5 @@
+import type { ArticleContent, CategoryContent, ContentLanguageConfig } from "../../../../../packages/schemas/src/inventory-content.ts";
+import { contentSummaryFields, type ArticleContentFilters, type ArticleContentSummary } from "./content-draft";
 import type { AttributeChange, AttributeFilter } from "../../../../../packages/module-contracts/src/item-attributes.ts";
 import { api, patch, post, remove } from "@/lib/api";
 import type { ErpTagColor } from "./classification-api";
@@ -31,6 +33,7 @@ export const articleColumns = [
   "itemGroupName",
   "tags",
   ...articleMasterColumns,
+  ...contentSummaryFields,
 ] as const;
 export type ArticleColumn = (typeof articleColumns)[number];
 
@@ -63,6 +66,7 @@ export type ArticleRow = ArticleIdentity &
   Quantity &
   ArticleClassification & {
     primaryCategoryName: string | null;
+    contentSummary?: ArticleContentSummary;
     master: Omit<ArticleMaster, "internalNote">;
     attributeQuality: ArticleQuality | null;
     manufacturerName: string | null;
@@ -73,6 +77,8 @@ export type StockPosition = Quantity & { id: string; location: string };
 export type ArticleDetail = ArticleIdentity &
   ArticleClassification & {
     master: ArticleMaster;
+    content?: ArticleContent[];
+    contentLanguages?: ContentLanguageConfig;
     attributeQuality: ArticleQuality;
     manufacturerId: string | null;
     brandId: string | null;
@@ -132,6 +138,10 @@ export type CategoryRecord = CategoryFields & {
   effectiveActive: boolean;
   version: number;
 };
+export type CategoryContentRecord = CategoryRecord & {
+  content: CategoryContent[];
+  contentLanguages: ContentLanguageConfig;
+};
 export type ArticleCategory = CategoryRecord & { count: number };
 export type CategoryImpact = {
   descendants: { id: string; name: string }[];
@@ -167,6 +177,7 @@ export type ArticleListQuery = {
   attributeFilters?: AttributeFilter[];
   masterFilters?: ArticleMasterFilters;
   includeQuality?: boolean;
+  contentFilters?: ArticleContentFilters;
   sort: ArticleColumn;
   direction: "asc" | "desc";
   page: number;
@@ -188,6 +199,7 @@ export type ArticlePatch = {
   units?: ArticleUnitInput[];
   attributes?: AttributeChange[];
   master?: ArticleMasterPatch;
+  content?: ArticleContent[];
 };
 type ArticleCreate = Pick<ArticleIdentity, "sku" | "name"> & {
   baseUnitCode: string;
@@ -217,6 +229,7 @@ export function articleListPath(base: string, query: ArticleListQuery) {
     attributeFilters,
     masterFilters,
     includeQuality,
+    contentFilters,
     ...parameters
   } = query;
   const params = new URLSearchParams(
@@ -233,6 +246,9 @@ export function articleListPath(base: string, query: ArticleListQuery) {
   if (withoutTags) params.set("withoutTags", "true");
   if (attributeFilters?.length) params.set("attributeFilters", JSON.stringify(attributeFilters));
   for (const [key, value] of Object.entries(masterFilters ?? {})) {
+    if (value !== undefined && value !== "") params.set(key, String(value));
+  }
+  for (const [key, value] of Object.entries(contentFilters ?? {})) {
     if (value !== undefined && value !== "") params.set(key, String(value));
   }
   if (includeQuality) params.set("includeQuality", "true");
@@ -257,6 +273,10 @@ export const addArticlePosition = (
 const categoryPath = (base: string, id: string) =>
   `${base}/categories/${encodeURIComponent(id)}`;
 
+export const contentLanguagesPath = (base: string) => `${base}/content-languages`;
+
+export const categoryContentPath = (base: string, id: string) => `${categoryPath(base, id)}/content`;
+
 export const categoryImpactPath = (base: string, id: string) =>
   `${categoryPath(base, id)}/impact`;
 
@@ -266,13 +286,13 @@ export const createCategory = (base: string, input: CategoryCreate) =>
 export const patchCategory = (
   base: string,
   id: string,
-  input: Partial<CategoryCreate> & { version: number },
+  input: Partial<CategoryCreate> & { version: number; content?: CategoryContent[] },
 ) => patch<CategoryRecord>(categoryPath(base, id), input);
 
 export const duplicateCategory = (
   base: string,
   id: string,
-  input: CategoryFields & { version: number; active: boolean },
+  input: CategoryFields & { version: number; active: boolean; copyContent?: boolean },
 ) => post<CategoryRecord>(`${categoryPath(base, id)}/duplicate`, input);
 
 export const unitCatalogPath = (base: string) => `${base}/units`;

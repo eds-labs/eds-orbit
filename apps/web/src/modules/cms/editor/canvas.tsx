@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import type { Editor, JSONContent } from "@tiptap/core";
 import {
@@ -23,6 +23,7 @@ import {
   Unlink,
 } from "lucide-react";
 import { Button, Input } from "@/components/ui/primitives";
+import { RichTextTool } from "@/platform/ui/rich-text-tool";
 import {
   CALLOUT_TONES,
   LIMITS,
@@ -51,36 +52,6 @@ export type CanvasProps = {
   /** Opens the media library; resolves with the chosen asset id. */
   pickImage: () => Promise<string | null>;
 };
-
-function Tool({
-  label,
-  active,
-  disabled,
-  onClick,
-  children,
-}: {
-  label: string;
-  active?: boolean;
-  disabled?: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      className="cms-tool"
-      aria-label={label}
-      title={label}
-      aria-pressed={active}
-      disabled={disabled}
-      // Keep the selection in the editor while clicking the toolbar.
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={onClick}
-    >
-      {children}
-    </button>
-  );
-}
 
 function LinkForm({
   editor,
@@ -174,94 +145,94 @@ function Toolbar({
   return (
     <div className="cms-toolbar" role="toolbar" aria-label={t.toolbar}>
       <div className="cms-toolbar-row">
-        <Tool
+        <RichTextTool className="cms-tool"
           label={t.tools.paragraph}
           active={state.paragraph}
           onClick={() => c().setParagraph().run()}
         >
           <Pilcrow />
-        </Tool>
-        <Tool
+        </RichTextTool>
+        <RichTextTool className="cms-tool"
           label={t.tools.h2}
           active={state.h2}
           onClick={() => c().toggleHeading({ level: 2 }).run()}
         >
           <Heading2 />
-        </Tool>
-        <Tool
+        </RichTextTool>
+        <RichTextTool className="cms-tool"
           label={t.tools.h3}
           active={state.h3}
           onClick={() => c().toggleHeading({ level: 3 }).run()}
         >
           <Heading3 />
-        </Tool>
-        <Tool
+        </RichTextTool>
+        <RichTextTool className="cms-tool"
           label={t.tools.h4}
           active={state.h4}
           onClick={() => c().toggleHeading({ level: 4 }).run()}
         >
           <Heading4 />
-        </Tool>
+        </RichTextTool>
         <span className="cms-toolbar-sep" aria-hidden="true" />
-        <Tool
+        <RichTextTool className="cms-tool"
           label={t.tools.bold}
           active={state.bold}
           onClick={() => c().toggleBold().run()}
         >
           <Bold />
-        </Tool>
-        <Tool
+        </RichTextTool>
+        <RichTextTool className="cms-tool"
           label={t.tools.italic}
           active={state.italic}
           onClick={() => c().toggleItalic().run()}
         >
           <Italic />
-        </Tool>
-        <Tool
+        </RichTextTool>
+        <RichTextTool className="cms-tool"
           label={t.tools.code}
           active={state.code}
           onClick={() => c().toggleCode().run()}
         >
           <Code />
-        </Tool>
-        <Tool
+        </RichTextTool>
+        <RichTextTool className="cms-tool"
           label={t.tools.link}
           active={state.link || linkOpen}
           onClick={() => setLinkOpen((v) => !v)}
         >
           <LinkIcon />
-        </Tool>
+        </RichTextTool>
         {state.link && (
-          <Tool
+          <RichTextTool className="cms-tool"
             label={t.tools.unlink}
             onClick={() => c().extendMarkRange("link").unsetLink().run()}
           >
             <Unlink />
-          </Tool>
+          </RichTextTool>
         )}
         <span className="cms-toolbar-sep" aria-hidden="true" />
-        <Tool
+        <RichTextTool className="cms-tool"
           label={t.tools.bullet}
           active={state.bullet}
           onClick={() => c().toggleBulletList().run()}
         >
           <List />
-        </Tool>
-        <Tool
+        </RichTextTool>
+        <RichTextTool className="cms-tool"
           label={t.tools.ordered}
           active={state.ordered}
           onClick={() => c().toggleOrderedList().run()}
         >
           <ListOrdered />
-        </Tool>
-        <Tool
+        </RichTextTool>
+        <RichTextTool className="cms-tool"
           label={t.tools.quote}
           active={state.quote}
           onClick={() => c().toggleBlockquote().run()}
         >
           <Quote />
-        </Tool>
-        <Tool
+        </RichTextTool>
+        <RichTextTool className="cms-tool"
           label={t.tools.callout}
           active={state.callout}
           onClick={() =>
@@ -271,15 +242,15 @@ function Toolbar({
           }
         >
           <Info />
-        </Tool>
-        <Tool
+        </RichTextTool>
+        <RichTextTool className="cms-tool"
           label={t.tools.codeBlock}
           active={state.codeBlock}
           onClick={() => c().toggleCodeBlock().run()}
         >
           <SquareCode />
-        </Tool>
-        <Tool
+        </RichTextTool>
+        <RichTextTool className="cms-tool"
           label={t.tools.divider}
           onClick={() => {
             // Lists, quotes and callouts hold no dividers: it goes after them.
@@ -292,8 +263,8 @@ function Toolbar({
           }}
         >
           <Minus />
-        </Tool>
-        <Tool
+        </RichTextTool>
+        <RichTextTool className="cms-tool"
           label={t.tools.image}
           onClick={async () => {
             const assetId = await pickImage();
@@ -310,22 +281,22 @@ function Toolbar({
           }}
         >
           <ImagePlus />
-        </Tool>
+        </RichTextTool>
         <span className="cms-toolbar-sep" aria-hidden="true" />
-        <Tool
+        <RichTextTool className="cms-tool"
           label={t.tools.undo}
           disabled={!state.canUndo}
           onClick={() => c().undo().run()}
         >
           <Undo2 />
-        </Tool>
-        <Tool
+        </RichTextTool>
+        <RichTextTool className="cms-tool"
           label={t.tools.redo}
           disabled={!state.canRedo}
           onClick={() => c().redo().run()}
         >
           <Redo2 />
-        </Tool>
+        </RichTextTool>
       </div>
       {linkOpen && (
         <LinkForm editor={editor} t={t} onDone={() => setLinkOpen(false)} />

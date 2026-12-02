@@ -3,6 +3,12 @@ import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import { ids } from "../../../../../packages/module-contracts/src/domain-values.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { audit, DomainError } from "../../shared.ts";
+import {
+  copyCategoryContent,
+  planLocalizedContent,
+  readCategoryContent,
+  writeCategoryContent,
+} from "./localized-content.ts";
 import type {
   categoryImpactView,
   createCategoryInput,
@@ -13,6 +19,7 @@ import type {
 const categoryFields = {
   id: true,
   name: true,
+  canonicalNameLanguage: true,
   parentId: true,
   sortOrder: true,
   categoryNumber: true,
@@ -45,6 +52,22 @@ async function withEffectiveStatus<T extends { id: string }>(
     ) AS "effectiveActive"
   `;
   return { ...category, effectiveActive: status!.effectiveActive };
+}
+
+export async function categoryContentDetails(
+  tx: DbTx,
+  scope: Scope,
+  id: string,
+) {
+  const { canonicalNameLanguage, ...category } = await categoryFor(
+    tx,
+    scope,
+    id,
+  );
+  return {
+    ...(await withEffectiveStatus(tx, scope, category)),
+    ...(await readCategoryContent(tx, scope, { id, canonicalNameLanguage })),
+  };
 }
 
 async function validateParent(
@@ -93,14 +116,27 @@ export async function createCategory(
   scope: Scope,
   input: z.infer<typeof createCategoryInput>,
 ) {
+  const { content, ...fields } = input;
   await validateParent(tx, scope, input.parentId);
   await validateCategoryNumber(tx, scope, input.categoryNumber);
+  const localized = content
+    ? await planLocalizedContent(
+        tx,
+        scope,
+        "category",
+        null,
+        fields.name,
+        content,
+      )
+    : null;
   const category = await tx.inventoryCategory.create({
-    data: { ...ids(scope), ...input },
+    data: { ...ids(scope), ...fields, ...localized?.master },
     select: categoryFields,
   });
+  if (localized)
+    await writeCategoryContent(tx, scope, category.id, localized.rows);
   await audit(tx, scope, "inventory.category.created", category.id);
-  return withEffectiveStatus(tx, scope, category);
+  return categoryContentDetails(tx, scope, category.id);
 }
 
 export async function patchCategory(
@@ -109,7 +145,7 @@ export async function patchCategory(
   id: string,
   input: z.infer<typeof patchCategoryInput>,
 ) {
-  const { version, ...changes } = input;
+  const { version, content, ...changes } = input;
   const current = await categoryFor(tx, scope, id);
   const expectedVersion = version ?? current.version;
   if (expectedVersion !== current.version)
@@ -118,16 +154,27 @@ export async function patchCategory(
     await validateParent(tx, scope, changes.parentId, current.id);
   if (changes.categoryNumber !== current.categoryNumber)
     await validateCategoryNumber(tx, scope, changes.categoryNumber);
+  const localized = content
+    ? await planLocalizedContent(
+        tx,
+        scope,
+        "category",
+        current,
+        changes.name,
+        content,
+      )
+    : null;
+  const update = { ...changes, ...localized?.master };
   const { count } = await tx.inventoryCategory.updateMany({
     where: { ...scopeWhere(scope), id: current.id, version: expectedVersion },
-    data: { ...changes, version: { increment: 1 } },
+    data: { ...update, version: { increment: 1 } },
   });
   if (!count) throw new DomainError("CATEGORY_VERSION_CONFLICT", 409);
+  if (localized) await writeCategoryContent(tx, scope, id, localized.rows);
   await audit(tx, scope, "inventory.category.updated", current.id, {
-    fields: Object.keys(changes),
+    fields: Object.keys(update),
   });
-  const updated = await categoryFor(tx, scope, current.id);
-  return withEffectiveStatus(tx, scope, updated);
+  return categoryContentDetails(tx, scope, id);
 }
 
 export async function duplicateCategory(
@@ -136,19 +183,26 @@ export async function duplicateCategory(
   id: string,
   input: z.infer<typeof duplicateCategoryInput>,
 ) {
+  const { version, copyContent, ...fields } = input;
   const current = await categoryFor(tx, scope, id);
-  const { version, ...fields } = input;
   if (version !== current.version)
     throw new DomainError("CATEGORY_VERSION_CONFLICT", 409);
   await validateParent(tx, scope, fields.parentId);
   const category = await tx.inventoryCategory.create({
-    data: { ...ids(scope), ...fields },
+    data: {
+      ...ids(scope),
+      ...fields,
+      canonicalNameLanguage: copyContent ? current.canonicalNameLanguage : null,
+    },
     select: categoryFields,
   });
+  if (copyContent)
+    await copyCategoryContent(tx, scope, current.id, category.id);
   await audit(tx, scope, "inventory.category.duplicated", category.id, {
     sourceCategoryId: current.id,
+    copiedContent: copyContent === true,
   });
-  return withEffectiveStatus(tx, scope, category);
+  return categoryContentDetails(tx, scope, category.id);
 }
 
 export async function categoryImpact(

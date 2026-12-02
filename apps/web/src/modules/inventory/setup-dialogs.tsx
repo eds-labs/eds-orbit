@@ -17,6 +17,7 @@ import {
 import type { Locale } from "@/lib/i18n";
 import {
   categoryImpactPath,
+  categoryContentPath,
   createArticle,
   createCategory,
   duplicateCategory,
@@ -25,6 +26,7 @@ import {
   type ArticleDetail,
   type ArticleList,
   type CategoryImpact,
+  type CategoryContentRecord,
   type CategoryRecord,
   type UnitCatalog,
 } from "./api";
@@ -34,6 +36,9 @@ import {
   categoryParentOptions,
   type CategoryAction,
 } from "./category-navigation";
+import { categoryContentEdits } from "../../../../../packages/schemas/src/inventory-content.ts";
+import { applyContentEdits, editContent, minimizeContentEdits, type ContentEdits } from "./content-draft";
+import { contentErrorMessage, LocalizedContentFields } from "./localized-content";
 import { InventoryRequestError } from "./inventory-request-error";
 import { unitLabel } from "./unit-label";
 import { useInventoryQuery } from "./use-inventory-query";
@@ -385,6 +390,14 @@ export function CategoryDialog({
     active: existing || duplicate ? (category?.active ?? true) : true,
   }));
   const [values, setValues] = useState(initial);
+  const [contentOpen, setContentOpen] = useState(false);
+  const [copyContent, setCopyContent] = useState(false);
+  const [contentEdits, setContentEdits] = useState<ContentEdits>([]);
+  const content = useInventoryQuery<CategoryContentRecord>(
+    mode === "edit" && category && (contentOpen || contentEdits.length > 0) ? categoryContentPath(base, category.id) : null,
+  );
+  const [acceptedContent, setAcceptedContent] = useState<CategoryContentRecord>();
+  const contentBase = acceptedContent ?? content.data;
   const [acceptedCategory, setAcceptedCategory] = useState(category);
   const [acceptedTree, setAcceptedTree] = useState<ArticleCategory[]>();
   const [conflict, setConflict] = useState(false);
@@ -436,7 +449,7 @@ export function CategoryDialog({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (conflict || (deactivatesExisting && !impact.fresh)) return;
+    if (conflict || (deactivatesExisting && !impact.fresh) || (contentEdits.length > 0 && !contentBase)) return;
     if (
       deactivatesExisting &&
       !new FormData(event.currentTarget).has("confirmImpact")
@@ -472,6 +485,14 @@ export function CategoryDialog({
           active,
           ...(number && { categoryNumber: number.toUpperCase() }),
         };
+        const textChanges = minimizeContentEdits(contentEdits, contentBase?.content ?? []);
+        const canonicalLanguage = contentBase?.contentLanguages.canonicalNameLanguage ?? contentBase?.contentLanguages.defaultLanguage;
+        const canonical = textChanges.find((edit) => edit.locale === canonicalLanguage && edit.fields.name != null);
+        const establishedTranslation = !contentBase?.contentLanguages.canonicalNameLanguage &&
+          contentBase?.content.some((row) => row.locale === canonicalLanguage && row.fields.name != null);
+        if (canonical && !establishedTranslation) canonical.fields.name = name;
+        const validContent = categoryContentEdits.safeParse(textChanges);
+        if (!validContent.success) throw new Error(contentErrorMessage("CONTENT_INVALID", locale));
         if ((existing || duplicate || lifecycle) && acceptedCategory) {
           const expectedVersion = acceptedCategory.version;
           if (duplicate)
@@ -481,6 +502,7 @@ export function CategoryDialog({
               parentId,
               sortOrder,
               active,
+              ...(copyContent && { copyContent: true }),
             });
           if (lifecycle)
             return await patchCategory(base, acceptedCategory.id, {
@@ -494,6 +516,7 @@ export function CategoryDialog({
                 categoryNumber: number.toUpperCase(),
               }),
             ...(activeChanges && { active }),
+            ...(validContent.data.length && { content: validContent.data }),
             ...(requestedParent && { parentId }),
             ...(values.sortOrder !== initial.sortOrder && { sortOrder }),
           };
@@ -508,6 +531,7 @@ export function CategoryDialog({
         if (!(error instanceof ApiError)) throw error;
         if (error.code === "CATEGORY_VERSION_CONFLICT") {
           setConflict(true);
+          if (contentEdits.length) content.refresh();
           throw new Error(
             L(
               "Die Kategorie wurde inzwischen geändert. Deine Eingaben sind erhalten.",
@@ -515,6 +539,7 @@ export function CategoryDialog({
             ),
           );
         }
+        if (error.code.startsWith("CONTENT_")) throw new Error(contentErrorMessage(error.code, locale));
         const messages: Record<string, string> = {
           CATEGORY_CYCLE: L(
             "Die gewählte übergeordnete Kategorie würde einen Zyklus erzeugen.",
@@ -676,14 +701,41 @@ export function CategoryDialog({
               </label>
             )}
             {duplicate && (
+              <label className={styles.check}>
+                <input type="checkbox" checked={copyContent}
+                  onChange={(event) => setCopyContent(event.currentTarget.checked)} />
+                {L("Textübersetzungen und SEO-Angaben übernehmen", "Copy text translations and SEO fields")}
+              </label>
+            )}
+            {duplicate && (
               <p className={styles.help}>
                 {L(
-                  "Die Kopie erhält eine neue Nummer und beginnt ohne Unterkategorien und Artikelzuordnungen.",
-                  "The copy receives a new number and starts without subcategories or article assignments.",
+                  "Die Kopie erhält eine neue Nummer und beginnt ohne Unterkategorien und Artikelzuordnungen. Lege bei Bedarf eigene URL-Slugs für die Kopie fest.",
+                  "The copy receives a new number and starts without subcategories or article assignments. Set new URL slugs for the copy.",
                 )}
               </p>
             )}
           </FieldGroup>
+        )}
+        {mode === "edit" && category && (
+          <details onToggle={(event) => setContentOpen(event.currentTarget.open)}>
+            <summary>{L("Beschreibungen, Übersetzungen und SEO", "Descriptions, translations and SEO")}</summary>
+            {(contentOpen || contentEdits.length > 0) && (
+              content.error ? <InventoryRequestError error={content.error} locale={locale} retry={content.refresh} /> :
+                contentBase ? (
+                  <LocalizedContentFields base={base} entity="category" entityId={category.id}
+                    id={`${id}-content`} locale={locale} languages={contentBase.contentLanguages}
+                    name={values.name === initial.name ? (acceptedCategory?.name ?? values.name) : values.name}
+                    setName={(name) => setValues((current) => ({ ...current, name }))}
+                    rows={applyContentEdits(contentBase.content, contentEdits)} persistedRows={contentBase.content}
+                    editable={!mutation.pending && !conflict} canonicalNameEditable={false}
+                    onChange={(edit) => {
+                      setAcceptedContent(contentBase);
+                      setContentEdits((current) => minimizeContentEdits(editContent(current, edit), contentBase.content));
+                    }} />
+                ) : <Loading label={L("Kategorietexte werden geladen …", "Loading category text…")} />
+            )}
+          </details>
         )}
         {mode !== "deactivate" &&
           (mode === "reactivate"
@@ -753,7 +805,13 @@ export function CategoryDialog({
                     type="button"
                     size="sm"
                     variant="outline"
+                    disabled={contentEdits.length > 0 && content.fresh?.version !== latest.version}
                     onClick={() => {
+                      if (contentEdits.length && content.fresh) {
+                        const current = content.fresh;
+                        setAcceptedContent(current);
+                        setContentEdits((edits) => minimizeContentEdits(edits, current.content));
+                      }
                       setAcceptedCategory(latest);
                       setAcceptedTree(currentCategories.fresh?.categories);
                       setConflict(false);

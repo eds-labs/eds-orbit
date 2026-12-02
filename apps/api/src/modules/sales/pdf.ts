@@ -1,15 +1,82 @@
+// WinAnsi's extra printable characters in byte order (unassigned bytes use null).
+const winAnsiExtras = [
+  "€",
+  null,
+  "‚",
+  "ƒ",
+  "„",
+  "…",
+  "†",
+  "‡",
+  "ˆ",
+  "‰",
+  "Š",
+  "‹",
+  "Œ",
+  null,
+  "Ž",
+  null,
+  null,
+  "‘",
+  "’",
+  "“",
+  "”",
+  "•",
+  "–",
+  "—",
+  "˜",
+  "™",
+  "š",
+  "›",
+  "œ",
+  null,
+  "ž",
+  "Ÿ",
+];
+
+function pdfString(text: string): string {
+  const bytes = Array.from(text, (char) => {
+    if (/^[\x20-\x7e\xa0-\xff]$/u.test(char)) return char;
+    const offset = winAnsiExtras.indexOf(char);
+    if (offset >= 0) return String.fromCharCode(0x80 + offset);
+    throw new Error("PDF_CHARACTER_UNSUPPORTED");
+  }).join("");
+  return bytes.replace(/[\\()]/g, (char) => "\\" + char);
+}
+
+function pdfTextRows(text: string): string[] {
+  return text
+    .normalize("NFC")
+    .replace(/\t/g, "    ")
+    .split(/\r\n|[\n\r\u2028\u2029]/u)
+    .flatMap((line) => line.match(/.{1,50}/gu) ?? [""]);
+}
+
+/** Validate with the same encoder that will render the committed line. */
+export function assertPdfLineText(
+  articleName: string,
+  salesDescription?: string | null,
+) {
+  for (const row of pdfTextRows(articleName)) pdfString(row);
+  if (salesDescription)
+    for (const row of pdfTextRows(salesDescription)) pdfString(row);
+}
+
 /** Deterministic, archived PDF. This is a human-readable pilot document, not EN16931. */
 export function invoicePdf(snapshot: {
   number: string;
   issuer: unknown;
   recipient: unknown;
   currency: string;
+  contentLanguage?: string;
   issueDate: string;
   dueDate: string;
   deliveredOn: string;
   total: string;
   lines: Array<{
     description: string;
+    articleName?: string;
+    salesDescription?: string | null;
     quantity: number;
     unitNet: string;
     amount: string;
@@ -33,19 +100,19 @@ export function invoicePdf(snapshot: {
     "Recipient",
     ...flatten(snapshot.recipient),
     ...snapshot.lines.flatMap((l) => [
-      l.description,
+      l.articleName ?? l.description,
+      ...(l.articleName && l.salesDescription ? [l.salesDescription] : []),
       `${l.quantity} x ${l.unitNet} | net ${l.amount} | tax ${l.tax} (${l.taxBasisPoints / 100}%)`,
     ]),
     `Total ${snapshot.total} ${snapshot.currency}`,
-  ].flatMap((s) => s.match(/.{1,85}/gu) ?? [""]);
-  // WinAnsi font supports the pilot's Latin text. Refuse silent loss of names.
-  if (lines.some((s) => /[^\x20-\x7e\xa0-\xff]/u.test(s)))
-    throw new Error("PDF_CHARACTER_UNSUPPORTED");
-  const escape = (s: string) => s.replace(/[\\()]/g, (c) => "\\" + c);
+  ].flatMap(pdfTextRows);
   const pages: string[][] = [];
   for (let i = 0; i < lines.length; i += 49) pages.push(lines.slice(i, i + 49));
+  const language = snapshot.contentLanguage
+    ? ` /Lang (${pdfString(snapshot.contentLanguage)})`
+    : "";
   const objects: string[] = [
-    "<< /Type /Catalog /Pages 2 0 R >>",
+    `<< /Type /Catalog /Pages 2 0 R${language} >>`,
     "",
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
   ];
@@ -53,7 +120,7 @@ export function invoicePdf(snapshot: {
   for (const p of pages) {
     const id = objects.length + 1;
     pageIds.push(id);
-    const stream = `BT /F1 10 Tf 45 795 Td 14 TL ${p.map((s, i) => (i ? "T* " : "") + `(${escape(s)}) Tj`).join("\n")} ET`;
+    const stream = `BT /F1 10 Tf 45 795 Td 14 TL ${p.map((s, i) => (i ? "T* " : "") + `(${pdfString(s)}) Tj`).join("\n")} ET`;
     objects.push(
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${id + 1} 0 R >>`,
       `<< /Length ${Buffer.byteLength(stream, "latin1")} >>\nstream\n${stream}\nendstream`,
