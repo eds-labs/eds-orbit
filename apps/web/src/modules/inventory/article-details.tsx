@@ -16,6 +16,7 @@ import {
   Input,
   Textarea,
 } from "@/components/ui/primitives";
+import { ArrowUpRight } from "lucide-react";
 import { ApiError } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import {
@@ -52,7 +53,8 @@ type Localize = (de: string, en: string) => string;
 type ArticleTab = "overview" | FullArticleSection;
 
 function tabForField(field: ArticleDraftField, full: boolean): ArticleTab {
-  if (field === "categoryIds") return "categories";
+  if (field === "categoryIds" || field === "primaryCategoryId")
+    return "categories";
   if (full && (field === "identifiers" || field === "units")) return field;
   return "master";
 }
@@ -274,6 +276,19 @@ function DraftFeedback({
                     </dd>
                   </div>
                 )}
+                {(draft.changedFields.includes("primaryCategoryId") ||
+                  draft.changedFields.includes("categoryIds")) && (
+                  <div>
+                    <dt>
+                      {L("Aktuelle Hauptkategorie", "Current primary category")}
+                    </dt>
+                    <dd>
+                      {latest.primaryCategoryId
+                        ? categoryName(latest.primaryCategoryId, categories)
+                        : L("Keine Hauptkategorie", "No primary category")}
+                    </dd>
+                  </div>
+                )}
               </dl>
               <p>
                 {L(
@@ -320,6 +335,14 @@ function DraftFeedback({
     "invalid-categories": L(
       "Prüfe die Kategoriezuordnungen. Es können bis zu 500 vorhandene Kategorien zugeordnet werden.",
       "Review the category assignments. You can assign up to 500 existing categories.",
+    ),
+    "inactive-category": L(
+      "Diese Kategorie ist inzwischen inaktiv. Entferne sie aus den neuen Zuordnungen oder wähle eine andere Hauptkategorie.",
+      "This category is now inactive. Remove it from the new assignments or choose another primary category.",
+    ),
+    "invalid-primary-category": L(
+      "Wähle eine zugeordnete Kategorie als Hauptkategorie oder entferne die Hauptkategorie.",
+      "Choose an assigned category as the primary category or clear the primary category.",
     ),
     "invalid-identifiers": L(
       "Prüfe Typ, Wert und Prüfziffer der alternativen Kennungen.",
@@ -443,6 +466,7 @@ function Positions({
   write: boolean;
   locale: Locale;
   onChanged: (detail?: ArticleDetail) => void;
+  onShowCategory?: (categoryId: string) => void;
   L: Localize;
 }) {
   const id = useId();
@@ -910,72 +934,188 @@ function BookingForm({
 function CategoryForm({
   draft,
   categories,
+  persistedCategoryIds,
   id,
   write,
   L,
+  onShowCategory,
 }: {
   draft: ArticleDraft;
   categories: Map<string, ArticleCategory>;
+  persistedCategoryIds: string[];
   id: string;
   write: boolean;
   L: Localize;
+  onShowCategory?: (categoryId: string) => void;
 }) {
-  const choices = [...categories.values()].map(({ id: categoryId }) => ({
-    id: categoryId,
-    name: categoryName(categoryId, categories),
-  }));
-  const invalid = draft.issue?.kind === "invalid-categories";
+  const assigned = new Set(draft.categoryIds);
+  const persisted = new Set(persistedCategoryIds);
+  const primary = draft.primaryCategoryId;
+  const choices = [...categories.values()].filter(
+    (category) =>
+      category.effectiveActive ||
+      assigned.has(category.id) ||
+      persisted.has(category.id),
+  );
+  const invalidAssignments = Boolean(
+    draft.issue &&
+    "field" in draft.issue &&
+    draft.issue.field === "categoryIds",
+  );
+  const invalidPrimary = Boolean(
+    draft.issue &&
+    "field" in draft.issue &&
+    draft.issue.field === "primaryCategoryId",
+  );
+  const optionLabel = (categoryId: string) => {
+    const category = categories.get(categoryId);
+    if (!category)
+      return L("Kategorie nicht verfügbar", "Category unavailable");
+    const path = categoryName(categoryId, categories);
+    return category.effectiveActive
+      ? path
+      : `${path} · ${L("Inaktiv", "Inactive")}`;
+  };
+  const showInTree = (categoryId: string) =>
+    onShowCategory && categories.has(categoryId) ? (
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className={styles.categoryJump}
+        aria-label={L(
+          `${categoryName(categoryId, categories)} im Kategoriebaum anzeigen`,
+          `Show ${categoryName(categoryId, categories)} in category tree`,
+        )}
+        title={L("Im Kategoriebaum anzeigen", "Show in category tree")}
+        onClick={() => onShowCategory(categoryId)}
+      >
+        <ArrowUpRight aria-hidden="true" size={16} />
+      </Button>
+    ) : null;
+  const inactivePrimary = Boolean(
+    primary &&
+    assigned.has(primary) &&
+    categories.get(primary)?.effectiveActive === false,
+  );
   return (
-    <fieldset
-      id={`${id}-categoryIds`}
-      tabIndex={-1}
-      aria-invalid={invalid || undefined}
-      aria-describedby={invalid ? `${id}-error` : undefined}
-      className={styles.assignments}
-      disabled={draft.saving}
-    >
-      <legend>{L("Kategoriezuordnungen", "Category assignments")}</legend>
-      {write ? (
-        choices.length ? (
-          choices.map((choice) => {
-            const assigned = draft.categoryIds.includes(choice.id);
-            return (
-              <label key={choice.id} className={styles.categoryChoice}>
-                <input
-                  type="checkbox"
-                  checked={assigned}
-                  onChange={(event) =>
-                    draft.setCategories(
-                      event.target.checked
-                        ? [...draft.categoryIds, choice.id]
-                        : draft.categoryIds.filter(
-                            (value) => value !== choice.id,
-                          ),
-                    )
-                  }
-                />
-                {choice.name}
-              </label>
-            );
-          })
+    <div className={styles.stack}>
+      <fieldset
+        id={`${id}-categoryIds`}
+        tabIndex={-1}
+        aria-invalid={invalidAssignments || undefined}
+        aria-describedby={invalidAssignments ? `${id}-error` : undefined}
+        className={styles.assignments}
+        disabled={draft.saving}
+      >
+        <legend>{L("Kategoriezuordnungen", "Category assignments")}</legend>
+        {write ? (
+          choices.length ? (
+            <ul className={styles.categoryAssignments}>
+              {choices.map(({ id: categoryId }) => (
+                <li className={styles.categoryAssignment} key={categoryId}>
+                  <label className={styles.categoryChoice}>
+                    <input
+                      type="checkbox"
+                      checked={assigned.has(categoryId)}
+                      onChange={(event) =>
+                        draft.setCategories(
+                          event.target.checked
+                            ? [...draft.categoryIds, categoryId]
+                            : draft.categoryIds.filter(
+                                (value) => value !== categoryId,
+                              ),
+                        )
+                      }
+                    />
+                    {optionLabel(categoryId)}
+                  </label>
+                  {assigned.has(categoryId) && showInTree(categoryId)}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>
+              {L(
+                "Im Kategoriebaum sind keine aktiven Kategorien verfügbar.",
+                "There are no active categories in the category tree.",
+              )}
+            </p>
+          )
+        ) : draft.categoryIds.length ? (
+          <ul className={styles.categoryAssignments}>
+            {draft.categoryIds.map((value) => (
+              <li className={styles.categoryAssignment} key={value}>
+                <span>{optionLabel(value)}</span>
+                {showInTree(value)}
+              </li>
+            ))}
+          </ul>
         ) : (
-          <p>
-            {L(
-              "Lege eine Kategorie im Kategoriebaum an.",
-              "Create a category in the category tree.",
+          <p>{L("Ohne Kategorie", "Uncategorized")}</p>
+        )}
+      </fieldset>
+      {write ? (
+        <Field>
+          <FieldLabel htmlFor={`${id}-primaryCategoryId`}>
+            {L("Hauptkategorie", "Primary category")}
+          </FieldLabel>
+          <select
+            id={`${id}-primaryCategoryId`}
+            className="input"
+            value={primary ?? ""}
+            disabled={draft.saving}
+            aria-invalid={invalidPrimary || undefined}
+            aria-describedby={invalidPrimary ? `${id}-error` : undefined}
+            onChange={(event) =>
+              draft.setPrimaryCategory(event.target.value || null)
+            }
+          >
+            <option value="">
+              {L("Keine Hauptkategorie", "No primary category")}
+            </option>
+            {primary && !assigned.has(primary) && (
+              <option value={primary} disabled>
+                {optionLabel(primary)}
+              </option>
             )}
-          </p>
-        )
-      ) : draft.categoryIds.length ? (
-        <ul>
-          {draft.categoryIds.map((value) => (
-            <li key={value}>{categoryName(value, categories)}</li>
-          ))}
-        </ul>
+            {draft.categoryIds.map((categoryId) => (
+              <option
+                key={categoryId}
+                value={categoryId}
+                disabled={!categories.get(categoryId)?.effectiveActive}
+              >
+                {optionLabel(categoryId)}
+              </option>
+            ))}
+          </select>
+        </Field>
       ) : (
-        <p>{L("Ohne Kategorie", "Uncategorized")}</p>
+        <dl className={styles.facts}>
+          <div>
+            <dt>{L("Hauptkategorie", "Primary category")}</dt>
+            <dd>
+              {primary
+                ? optionLabel(primary)
+                : L("Keine Hauptkategorie", "No primary category")}
+            </dd>
+          </div>
+        </dl>
       )}
-    </fieldset>
+      {inactivePrimary && (
+        <Alert kind="warning">
+          {write
+            ? L(
+                "Die Hauptkategorie ist inaktiv. Du kannst eine aktive zugeordnete Kategorie wählen oder die Hauptkategorie entfernen.",
+                "The primary category is inactive. You can choose an active assigned category or clear the primary category.",
+              )
+            : L(
+                "Die Hauptkategorie ist inaktiv.",
+                "The primary category is inactive.",
+              )}
+        </Alert>
+      )}
+    </div>
   );
 }
 
@@ -1090,6 +1230,7 @@ export function ArticleDetails({
   write,
   locale,
   onChanged,
+  onShowCategory,
   navigation,
   unitCatalog,
 }: {
@@ -1103,6 +1244,7 @@ export function ArticleDetails({
   write: boolean;
   locale: Locale;
   onChanged: (detail?: ArticleDetail) => void;
+  onShowCategory?: (categoryId: string) => void;
   navigation?: { kind: "quick" | "full"; action: ReactNode };
   unitCatalog: ReturnType<typeof useInventoryQuery<UnitCatalog>>;
 }) {
@@ -1265,6 +1407,8 @@ export function ArticleDetails({
             <CategoryForm
               draft={draft}
               categories={categoryMap}
+              onShowCategory={onShowCategory}
+              persistedCategoryIds={detail.categoryIds}
               id={id}
               write={write}
               L={L}

@@ -34,6 +34,7 @@ type Changes = Partial<{
   name: string;
   ean: string;
   categoryIds: string[];
+  primaryCategoryId: string | null;
   identifiers: IdentifierDraft[];
   units: ArticleUnitDraft[];
 }>;
@@ -42,6 +43,8 @@ export type ArticleDraftIssue =
   | { kind: "invalid-name"; field: "name" }
   | { kind: "invalid-ean"; field: "ean" }
   | { kind: "invalid-categories"; field: "categoryIds" }
+  | { kind: "inactive-category"; field: "categoryIds" | "primaryCategoryId" }
+  | { kind: "invalid-primary-category"; field: "primaryCategoryId" }
   | { kind: "invalid-identifiers"; field: "identifiers" }
   | { kind: "identifier-conflict"; field: "ean" | "identifiers" }
   | { kind: "invalid-units"; field: "units" }
@@ -97,6 +100,8 @@ function minimize(
     delete intended.ean;
   if (intended.categoryIds && sameKeys(intended.categoryIds, base.categoryIds))
     delete intended.categoryIds;
+  if (intended.primaryCategoryId === (base.primaryCategoryId ?? null))
+    delete intended.primaryCategoryId;
   if (normalize && intended.identifiers) {
     intended.identifiers = intended.identifiers.map((row) => ({
       ...row,
@@ -141,6 +146,9 @@ function asPatch(changes: Changes, version: number): ArticlePatch {
     ...(changes.ean !== undefined ? { ean: changes.ean.trim() || null } : {}),
     ...(changes.categoryIds !== undefined
       ? { categoryIds: changes.categoryIds }
+      : {}),
+    ...(changes.primaryCategoryId !== undefined
+      ? { primaryCategoryId: changes.primaryCategoryId }
       : {}),
     ...(changes.identifiers !== undefined
       ? {
@@ -282,6 +290,16 @@ export function useArticleDraft(
     if (patch.categoryIds && patch.categoryIds.length > 500)
       return fail({ kind: "invalid-categories", field: "categoryIds" });
     if (
+      patch.primaryCategoryId &&
+      !(patch.categoryIds ?? existing.base.categoryIds).includes(
+        patch.primaryCategoryId,
+      )
+    )
+      return fail({
+        kind: "invalid-primary-category",
+        field: "primaryCategoryId",
+      });
+    if (
       patch.identifiers?.some(
         ({ kind, value }) =>
           !isInventoryCode(value) || !isGtinForKind(kind, value),
@@ -338,6 +356,16 @@ export function useArticleDraft(
           error.code === "INVENTORY_UNIT_CONFLICT"
         )
           return fail({ kind: "invalid-units", field: "units" });
+        if (error.code === "ARTICLE_PRIMARY_CATEGORY_INVALID")
+          return fail({
+            kind: "invalid-primary-category",
+            field: "primaryCategoryId",
+          });
+        if (error.code === "ARTICLE_CATEGORY_INACTIVE")
+          return fail({
+            kind: "inactive-category",
+            field: patch.categoryIds ? "categoryIds" : "primaryCategoryId",
+          });
         if (
           error.code === "ARTICLE_CATEGORY_INVALID" ||
           error.code === "CATEGORY_NOT_FOUND"
@@ -351,10 +379,20 @@ export function useArticleDraft(
     return true;
   }
 
+  const categoryIds = draft?.changes.categoryIds ?? current?.categoryIds ?? [];
+  const previousPrimary = current?.primaryCategoryId ?? null;
+  const primaryCategoryId =
+    draft?.changes.primaryCategoryId !== undefined
+      ? draft.changes.primaryCategoryId
+      : previousPrimary && categoryIds.includes(previousPrimary)
+        ? previousPrimary
+        : null;
+
   return {
     name: draft?.changes.name ?? current?.name ?? "",
     ean: draft?.changes.ean ?? current?.ean ?? "",
-    categoryIds: draft?.changes.categoryIds ?? current?.categoryIds ?? [],
+    categoryIds,
+    primaryCategoryId,
     identifiers: draft?.changes.identifiers ?? identifierDrafts(current),
     units: draft?.changes.units ?? unitDrafts(current),
     dirty: draft !== null,
@@ -363,7 +401,16 @@ export function useArticleDraft(
     changedFields: Object.keys(draft?.changes ?? {}) as ArticleDraftField[],
     setName: (name: string) => update({ name }),
     setEan: (ean: string) => update({ ean }),
-    setCategories: (categoryIds: string[]) => update({ categoryIds }),
+    setCategories: (categoryIds: string[]) =>
+      update({
+        categoryIds,
+        ...(draft?.changes.primaryCategoryId &&
+        !categoryIds.includes(draft.changes.primaryCategoryId)
+          ? { primaryCategoryId: null }
+          : {}),
+      }),
+    setPrimaryCategory: (primaryCategoryId: string | null) =>
+      update({ primaryCategoryId }),
     setIdentifiers: (identifiers: IdentifierDraft[]) => update({ identifiers }),
     setUnits: (units: ArticleUnitDraft[]) => update({ units }),
     discard,

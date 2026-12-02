@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type DragEvent,
+  type FormEvent,
+} from "react";
 import Link from "next/link";
 import { ArrowUpRight, Plus } from "lucide-react";
 import { useWorkspace } from "@/components/workspace-context";
@@ -11,7 +18,7 @@ import {
   Input,
   Loading,
 } from "@/components/ui/primitives";
-import { ApiError, useMutation } from "@/lib/api";
+import { api, ApiError, useMutation } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import {
   trimInventoryCode,
@@ -32,6 +39,7 @@ import {
   articlePreferencePath,
   inventoryPath,
   lookupArticle,
+  patchArticle,
   unitCatalogPath,
   type ArticleCategory,
   type ArticleColumn,
@@ -59,13 +67,16 @@ import {
   defaultArticleView,
   useArticleListPreference,
 } from "./article-list-preference";
-import { CategoryNavigation } from "./category-navigation";
+import { CategoryNavigation, type CategoryAction } from "./category-navigation";
+import { CategoryAssignmentDialog } from "./category-assignment-dialog";
 import { CategoryDialog, CreateArticleDialog } from "./setup-dialogs";
 import { UnitCatalogDialog } from "./unit-catalog-dialog";
 import { useInventoryQuery } from "./use-inventory-query";
 import styles from "./inventory.module.css";
 
 const pageSize = 25;
+const categoryDragType = "application/x-orbit-inventory-article";
+type AssignmentArticle = Pick<ArticleRow, "id" | "version">;
 const noCategories: ArticleCategory[] = [];
 const noLocations: string[] = [];
 
@@ -112,7 +123,15 @@ function ArticleWorkspace({
   const lookup = useMutation();
   const [categoryDialog, setCategoryDialog] = useState<{
     category: ArticleCategory | null;
+    action?: CategoryAction;
   } | null>(null);
+  const [assignmentOpen, setAssignmentOpen] = useState(false);
+  const [assignedCategory, setAssignedCategory] = useState<{
+    name: string;
+    already: boolean;
+  } | null>(null);
+  const assignment = useMutation();
+  const draggedArticle = useRef<AssignmentArticle | null>(null);
   const selectedAtCreation = useRef<string | null>(null);
   const createdDetail = useRef<ArticleDetail | null>(null);
   const searchId = useId();
@@ -322,6 +341,80 @@ function ArticleWorkspace({
     if (category !== context.category) changeFilters({ category });
   }
 
+  async function assignCategory(target: AssignmentArticle, categoryId: string) {
+    if (!write || assignment.pending) return;
+    setAssignedCategory(null);
+    const category = categories.find(({ id }) => id === categoryId);
+    const result = await assignment.run(async () => {
+      if (!category?.effectiveActive)
+        throw new Error(
+          L("Diese Kategorie ist inaktiv.", "This category is inactive."),
+        );
+      try {
+        const current = await api<ArticleDetail>(articlePath(base, target.id));
+        if (current.categoryIds.includes(categoryId))
+          return { detail: current, name: category.name, already: true };
+        if (current.version !== target.version)
+          throw new ApiError("ARTICLE_VERSION_CONFLICT", 409);
+        const updated = await patchArticle(base, current.id, {
+          version: current.version,
+          categoryIds: [...current.categoryIds, categoryId],
+        });
+        return { detail: updated, name: category.name, already: false };
+      } catch (error) {
+        if (
+          error instanceof ApiError &&
+          error.code === "ARTICLE_VERSION_CONFLICT"
+        ) {
+          list.refresh();
+          if (target.id === selectedId) detail.refresh();
+          throw new Error(
+            L(
+              "Der Artikel wurde inzwischen geändert. Prüfe die aktualisierten Daten und versuche es erneut.",
+              "The item changed in the meantime. Review the refreshed data and try again.",
+            ),
+          );
+        }
+        if (
+          error instanceof ApiError &&
+          error.code === "ARTICLE_CATEGORY_INACTIVE"
+        ) {
+          list.refresh();
+          throw new Error(
+            L("Diese Kategorie ist inaktiv.", "This category is inactive."),
+          );
+        }
+        throw new Error(
+          L(
+            "Der Artikel konnte der Kategorie nicht zugeordnet werden.",
+            "The item could not be assigned to the category.",
+          ),
+        );
+      }
+    });
+    if (result) {
+      onChanged(result.detail);
+      setAssignedCategory({ name: result.name, already: result.already });
+      setAssignmentOpen(false);
+    }
+  }
+
+  function startCategoryDrag(
+    row: ArticleRow,
+    event: DragEvent<HTMLTableRowElement>,
+  ) {
+    draggedArticle.current = { id: row.id, version: row.version };
+    event.dataTransfer.effectAllowed = "copy";
+    event.dataTransfer.setData(categoryDragType, row.id);
+  }
+
+  function dropOnCategory(categoryId: string, event: DragEvent<HTMLElement>) {
+    const target = draggedArticle.current;
+    draggedArticle.current = null;
+    if (target && event.dataTransfer.getData(categoryDragType) === target.id)
+      void assignCategory(target, categoryId);
+  }
+
   function onCreated(created: ArticleDetail) {
     setCreateOpen(false);
     selectedAtCreation.current = created.id;
@@ -368,12 +461,21 @@ function ArticleWorkspace({
     },
     { id: "ean", label: "EAN/GTIN", render: (row) => row.ean ?? "—" },
     { id: "unit", label: L("Einheit", "Unit"), render: (row) => row.unit },
+    {
+      id: "primaryCategoryName",
+      label: L("Hauptkategorie", "Primary category"),
+      render: (row) => row.primaryCategoryName ?? "—",
+    },
   ];
   const total = list.data?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const pageFrom = total ? (context.page - 1) * pageSize + 1 : 0;
   const pageTo = Math.min(total, context.page * pageSize);
   const unavailable = restrictedInventoryError(list.error);
+  const canAssign =
+    write && !unavailable && !restrictedInventoryError(detail.error);
+  const canDrag =
+    canAssign && !draft.dirty && !draft.saving && !assignment.pending;
   const categoryNavigation = (
     <CategoryNavigation
       categories={categories}
@@ -393,6 +495,11 @@ function ArticleWorkspace({
       }}
       onCreate={() => setCategoryDialog({ category: null })}
       onEdit={(category) => setCategoryDialog({ category })}
+      onCategoryAction={(action, category) =>
+        setCategoryDialog({ category, action })
+      }
+      categoryDragType={canDrag ? categoryDragType : undefined}
+      onCategoryDrop={canDrag ? dropOnCategory : undefined}
     />
   );
 
@@ -547,6 +654,22 @@ function ArticleWorkspace({
                     )}
             </Alert>
           )}
+          {!assignmentOpen && assignment.error && (
+            <Alert kind="error">{assignment.error}</Alert>
+          )}
+          {assignedCategory && (
+            <Alert kind="success">
+              {assignedCategory.already
+                ? L(
+                    `Der Artikel ist „${assignedCategory.name}“ bereits zugeordnet.`,
+                    `The item is already assigned to “${assignedCategory.name}”.`,
+                  )
+                : L(
+                    `Der Artikel wurde „${assignedCategory.name}“ zugeordnet.`,
+                    `The item was assigned to “${assignedCategory.name}”.`,
+                  )}
+            </Alert>
+          )}
           {(preference.status === "load-error" ||
             preference.status === "save-error") && (
             <Alert kind="warning">
@@ -597,6 +720,16 @@ function ArticleWorkspace({
             rowLabel={(row) => `${row.sku} · ${row.name}`}
             selectedId={selectedId}
             onSelect={selectArticle}
+            rowDrag={
+              canDrag
+                ? {
+                    start: startCategoryDrag,
+                    end: () => {
+                      draggedArticle.current = null;
+                    },
+                  }
+                : undefined
+            }
             loading={list.loading || preference.status === "loading"}
             empty={
               !list.error && (
@@ -642,6 +775,26 @@ function ArticleWorkspace({
               )}
             </div>
           )}
+          {canAssign &&
+            article &&
+            categories.some(({ effectiveActive }) => effectiveActive) && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className={styles.assignmentButton}
+                disabled={assignment.pending}
+                onClick={() =>
+                  transition.run(() => {
+                    assignment.clear();
+                    setAssignedCategory(null);
+                    setAssignmentOpen(true);
+                  })
+                }
+              >
+                {L("Kategorie zuordnen", "Assign to category")}
+              </Button>
+            )}
           {article && (
             <Button
               className={styles.mobileDetailsLink}
@@ -696,6 +849,7 @@ function ArticleWorkspace({
             locale={locale}
             scopeKey={scopeKey}
             onChanged={onChanged}
+            onShowCategory={selectCategory}
             navigation={
               article && selectedArticleHref
                 ? {
@@ -746,12 +900,28 @@ function ArticleWorkspace({
           onClose={() => setUnitCatalogOpen(false)}
         />
       )}
+      {canAssign && assignmentOpen && article && (
+        <CategoryAssignmentDialog
+          locale={locale}
+          article={article}
+          categories={categories}
+          pending={assignment.pending}
+          error={assignment.error}
+          onClose={() => {
+            if (assignment.pending) return;
+            assignment.clear();
+            setAssignmentOpen(false);
+          }}
+          onAssign={(categoryId) => void assignCategory(article, categoryId)}
+        />
+      )}
       {write && !unavailable && categoryDialog && (
         <CategoryDialog
           base={base}
           locale={locale}
           categories={categories}
           category={categoryDialog.category}
+          action={categoryDialog.action}
           initialParent={
             categories.some(({ id }) => id === context.category)
               ? context.category

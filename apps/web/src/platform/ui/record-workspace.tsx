@@ -5,6 +5,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type DragEvent,
   type ReactNode,
 } from "react";
 import {
@@ -60,6 +61,7 @@ export function ConfigurableTable<Row, Id extends string>({
   rowLabel,
   selectedId,
   onSelect,
+  rowDrag,
   loading,
   empty,
   locale,
@@ -75,6 +77,10 @@ export function ConfigurableTable<Row, Id extends string>({
   rowLabel?: (row: Row) => string;
   selectedId: string | null;
   onSelect: (row: Row) => void;
+  rowDrag?: {
+    start: (row: Row, event: DragEvent<HTMLTableRowElement>) => void;
+    end: () => void;
+  };
   loading?: boolean;
   empty?: ReactNode;
   locale: Locale;
@@ -313,6 +319,11 @@ export function ConfigurableTable<Row, Id extends string>({
                   key={id}
                   role="row"
                   data-active={active || undefined}
+                  draggable={rowDrag ? true : undefined}
+                  onDragStart={
+                    rowDrag && ((event) => rowDrag.start(row, event))
+                  }
+                  onDragEnd={rowDrag?.end}
                   onClick={() => onSelect(row)}
                 >
                   {visible.map((setting) => {

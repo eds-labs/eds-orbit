@@ -307,6 +307,10 @@ try {
     alternateIdentifierTableAvailable: true,
   });
 
+  // The snapshots above isolate AP01.1. Bring the scratch database forward
+  // before applying the current grants, which include AP01.2's primary marker.
+  await migrator.query(sql("202612020002_inventory_category_management"));
+
   const grants = spawnSync(
     process.execPath,
     ["--import", "tsx", "scripts/db-deploy.ts", "--grants-only"],

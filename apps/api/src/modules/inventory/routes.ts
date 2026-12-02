@@ -5,6 +5,7 @@ import { inModule } from "./http.ts";
 import { READ, WRITE } from "./permissions.ts";
 import * as stock from "./service.ts";
 import * as articles from "./articles.ts";
+import * as categories from "./categories.ts";
 import { listArticles } from "./article-list.ts";
 import {
   getArticlePreference,
@@ -15,10 +16,12 @@ import {
   articlePage,
   articlePreferenceView,
   articleQuery,
+  categoryImpactView,
   categoryView,
   createArticleInput,
   createCategoryInput,
   createPositionInput,
+  duplicateCategoryInput,
   movementResult,
   patchArticleInput,
   patchCategoryInput,
@@ -212,7 +215,7 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     (req) =>
       inModule(auth, req, WRITE, async (tx, s) => {
         await stock.requireInventoryAccess(tx, s, true);
-        return articles.createCategory(
+        return categories.createCategory(
           tx,
           s,
           createCategoryInput.parse(req.body),
@@ -225,13 +228,36 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     (req) =>
       inModule(auth, req, WRITE, async (tx, s, p) => {
         await stock.requireInventoryAccess(tx, s, true);
-        return articles.patchCategory(
+        return categories.patchCategory(
           tx,
           s,
           id(p),
           patchCategoryInput.parse(req.body),
         );
       }),
+  );
+
+  app.post(
+    `${categoryBase}/:id/duplicate`,
+    routeContract(categoryView, { body: duplicateCategoryInput }),
+    (req) =>
+      inModule(auth, req, WRITE, async (tx, s, p) => {
+        await stock.requireInventoryAccess(tx, s, true);
+        return categories.duplicateCategory(
+          tx,
+          s,
+          id(p),
+          duplicateCategoryInput.parse(req.body),
+        );
+      }),
+  );
+  app.get(
+    `${categoryBase}/:id/impact`,
+    routeContract(categoryImpactView),
+    (req) =>
+      inModule(auth, req, READ, (tx, s, p) =>
+        categories.categoryImpact(tx, s, id(p)),
+      ),
   );
 
   app.get(preference, routeContract(articlePreferenceView), (req) =>

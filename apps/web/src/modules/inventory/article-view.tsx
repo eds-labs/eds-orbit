@@ -22,6 +22,7 @@ import {
   articleIdFromPath,
   ensureArticleReturn,
   readArticleList,
+  rememberArticleList,
   inventoryHref,
 } from "./article-navigation";
 import {
@@ -65,6 +66,7 @@ function ArticlePage({
   locale: "en" | "de";
 }) {
   const { write } = useInventoryAccess();
+  const router = useRouter();
   const base = inventoryPath(projectId);
   const detail = useInventoryQuery<ArticleDetail>(
     articleId ? articlePath(base, articleId) : null,
@@ -137,6 +139,17 @@ function ArticlePage({
             write={write && !error}
             locale={locale}
             onChanged={detail.refresh}
+            onShowCategory={(categoryId) =>
+              transition.run(() => {
+                rememberArticleList(scopeKey, {
+                  ...readArticleList(scopeKey),
+                  category: categoryId,
+                  page: 1,
+                  selectedId: articleId,
+                });
+                router.push(listHref);
+              })
+            }
             navigation={{ kind: "full", action: back }}
           />
         </>

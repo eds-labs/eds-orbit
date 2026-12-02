@@ -15,6 +15,7 @@ const sortFields = {
   available: Prisma.sql`"available"`,
   ean: Prisma.sql`"ean"`,
   unit: Prisma.sql`"unit"`,
+  primaryCategoryName: Prisma.sql`"primaryCategoryName"`,
 } satisfies Record<ArticleQuery["sort"], Prisma.Sql>;
 
 /** Apply search and location to both the rows and all category counts before paging. */
@@ -23,7 +24,7 @@ export async function listArticles(
   scope: Scope,
   query: ArticleQuery,
 ): Promise<ArticlePage> {
-  const { projectId } = scope;
+  const { workspaceId, projectId } = scope;
   const {
     q,
     location,
@@ -61,6 +62,8 @@ export async function listArticles(
     SELECT 1 FROM "FinanceStockItem" AS stock
     WHERE stock."projectId" = article."projectId" AND stock."articleId" = article."id" ${stockLocation}
   )`;
+  const selectedCategory =
+    category === "all" || category === "uncategorized" ? null : category;
   const categoryFilter =
     category === "all"
       ? Prisma.sql`TRUE`
@@ -72,35 +75,54 @@ export async function listArticles(
         : Prisma.sql`EXISTS (
       SELECT 1 FROM "InventoryArticleCategory" AS link
       JOIN category_tree AS tree ON tree."categoryId" = link."categoryId"
-      WHERE link."projectId" = ${projectId}::uuid AND link."articleId" = article."id" AND tree."rootId" = ${category}::uuid
+      WHERE link."projectId" = ${projectId}::uuid AND link."articleId" = article."id"
     )`;
 
   const [result] = await tx.$queryRaw<
     Array<Omit<ArticlePage, "page" | "pageSize">>
   >(Prisma.sql`
     WITH RECURSIVE categories AS (
-      SELECT "id", "name", "parentId", "sortOrder" FROM "InventoryCategory" WHERE "projectId" = ${projectId}::uuid
-    ), category_tree ("rootId", "categoryId") AS (
-      SELECT "id", "id" FROM categories
+      SELECT "id", "name", "parentId", "sortOrder", "categoryNumber", "active", "version"
+      FROM "InventoryCategory"
+      WHERE "workspaceId" = ${workspaceId}::uuid AND "projectId" = ${projectId}::uuid
+    ), inactive_categories ("id") AS (
+      SELECT "id" FROM categories WHERE NOT "active"
       UNION
-      SELECT tree."rootId", child."id"
+      SELECT child."id"
+      FROM inactive_categories AS parent JOIN categories AS child ON child."parentId" = parent."id"
+    ), category_tree ("categoryId") AS (
+      SELECT "id" FROM categories WHERE "id" = ${selectedCategory}::uuid
+      UNION
+      SELECT child."id"
       FROM category_tree AS tree JOIN categories AS child ON child."parentId" = tree."categoryId"
       WHERE ${descendants === "true"}
     ), matching_articles AS (
       SELECT article."id", article."sku", article."name", article."unit", article."ean", article."version"
       FROM "InventoryArticle" AS article
       WHERE article."projectId" = ${projectId}::uuid ${search} ${withLocation}
-    ), category_totals AS (
-      SELECT tree."rootId", count(DISTINCT article."id") AS "count"
-      FROM category_tree AS tree
-      JOIN "InventoryArticleCategory" AS link ON link."categoryId" = tree."categoryId" AND link."projectId" = ${projectId}::uuid
+    ), category_members ("categoryId", "articleId") AS (
+      SELECT link."categoryId", article."id"
+      FROM "InventoryArticleCategory" AS link
       JOIN matching_articles AS article ON article."id" = link."articleId"
-      GROUP BY tree."rootId"
+      WHERE link."workspaceId" = ${workspaceId}::uuid AND link."projectId" = ${projectId}::uuid
+      UNION
+      SELECT category."parentId", members."articleId"
+      FROM category_members AS members JOIN categories AS category ON category."id" = members."categoryId"
+      WHERE ${descendants === "true"} AND category."parentId" IS NOT NULL
+    ), category_totals AS (
+      SELECT "categoryId", count(*) AS "count"
+      FROM category_members
+      GROUP BY "categoryId"
     ), filtered AS (
       SELECT article.* FROM matching_articles AS article WHERE ${categoryFilter}
     ), quantities AS (
-      SELECT filtered.*, stock."onHand", stock."reserved", stock."onHand" - stock."reserved" AS "available"
+      SELECT filtered.*, stock."onHand", stock."reserved", stock."onHand" - stock."reserved" AS "available",
+        primary_category."name" AS "primaryCategoryName"
       FROM filtered
+      LEFT JOIN "InventoryArticleCategory" AS primary_link
+        ON primary_link."workspaceId" = ${workspaceId}::uuid AND primary_link."projectId" = ${projectId}::uuid
+        AND primary_link."articleId" = filtered."id" AND primary_link."isPrimary"
+      LEFT JOIN categories AS primary_category ON primary_category."id" = primary_link."categoryId"
       CROSS JOIN LATERAL (
         SELECT coalesce(sum(stock."onHand"), 0) AS "onHand", coalesce(sum(stock."reserved"), 0) AS "reserved"
         FROM "FinanceStockItem" AS stock
@@ -116,9 +138,13 @@ export async function listArticles(
         SELECT DISTINCT location FROM "FinanceStockItem" WHERE "projectId" = ${projectId}::uuid
       ) AS locations), '[]'::jsonb) AS "locations",
       coalesce((SELECT jsonb_agg(
-        to_jsonb(categories) || jsonb_build_object('count', coalesce(category_totals.count, 0))
+        to_jsonb(categories) || jsonb_build_object(
+          'count', coalesce(category_totals.count, 0), 'effectiveActive', inactive_categories."id" IS NULL
+        )
         ORDER BY categories."sortOrder", categories."name", categories."id"
-      ) FROM categories LEFT JOIN category_totals ON category_totals."rootId" = categories."id"), '[]'::jsonb) AS "categories",
+      ) FROM categories
+      LEFT JOIN category_totals ON category_totals."categoryId" = categories."id"
+      LEFT JOIN inactive_categories ON inactive_categories."id" = categories."id"), '[]'::jsonb) AS "categories",
       (SELECT jsonb_build_object('all', count(*), 'uncategorized', count(*) FILTER (WHERE NOT EXISTS (
         SELECT 1 FROM "InventoryArticleCategory" AS link
         WHERE link."projectId" = ${projectId}::uuid AND link."articleId" = article."id"

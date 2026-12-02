@@ -1,4 +1,4 @@
-import { useId, type FormEvent } from "react";
+import { useId, useMemo, useState, type FormEvent } from "react";
 import {
   Alert,
   Button,
@@ -16,18 +16,27 @@ import {
 } from "../../../../../packages/module-contracts/src/inventory-identities.ts";
 import type { Locale } from "@/lib/i18n";
 import {
+  categoryImpactPath,
   createArticle,
   createCategory,
+  duplicateCategory,
   patchCategory,
   type ArticleCategory,
   type ArticleDetail,
+  type ArticleList,
+  type CategoryImpact,
+  type CategoryRecord,
   type UnitCatalog,
 } from "./api";
 import { isArticleEan } from "./article-drafts";
-import { categoryParentOptions } from "./category-navigation";
+import {
+  categoryParentOptions,
+  type CategoryAction,
+} from "./category-navigation";
 import { InventoryRequestError } from "./inventory-request-error";
 import { unitLabel } from "./unit-label";
-import type { useInventoryQuery } from "./use-inventory-query";
+import { useInventoryQuery } from "./use-inventory-query";
+import categoryStyles from "./category-management.module.css";
 import styles from "./inventory.module.css";
 
 function field(form: FormData, name: string) {
@@ -238,12 +247,82 @@ export function CreateArticleDialog({
   );
 }
 
+type Localize = (de: string, en: string) => string;
+
+function ImpactSummary({
+  impact,
+  L,
+  locale,
+}: {
+  impact: CategoryImpact;
+  L: Localize;
+  locale: Locale;
+}) {
+  const format = (count: number) => new Intl.NumberFormat(locale).format(count);
+  return (
+    <Alert kind="warning">
+      <div className={categoryStyles.impact}>
+        <p>
+          {L(
+            "Neue Zuordnungen sind für diese Kategorie und ihre Unterkategorien gesperrt. Bestehende Zuordnungen und Hauptkategorien bleiben erhalten.",
+            "New assignments are blocked for this category and its subcategories. Existing assignments and primary categories remain in place.",
+          )}
+        </p>
+        <p>
+          {L(
+            `${format(impact.descendants.length)} Unterkategorien · ${format(impact.articleCount)} Artikel · ${format(impact.assignmentCount)} Zuordnungen · ${format(impact.primaryArticleCount)} Hauptkategorien`,
+            `${format(impact.descendants.length)} subcategories · ${format(impact.articleCount)} articles · ${format(impact.assignmentCount)} assignments · ${format(impact.primaryArticleCount)} primary categories`,
+          )}
+        </p>
+        {impact.descendants.length > 0 && (
+          <details>
+            <summary>
+              {L("Betroffene Unterkategorien", "Affected subcategories")}
+            </summary>
+            <ul
+              aria-label={L(
+                "Betroffene Unterkategorien",
+                "Affected subcategories",
+              )}
+            >
+              {impact.descendants.map(({ id, name }) => (
+                <li key={id}>{name}</li>
+              ))}
+            </ul>
+          </details>
+        )}
+        {impact.articles.length > 0 && (
+          <details>
+            <summary>{L("Betroffene Artikel", "Affected articles")}</summary>
+            <ul aria-label={L("Betroffene Artikel", "Affected articles")}>
+              {impact.articles.map(({ id, name, sku }) => (
+                <li key={id}>
+                  {sku} · {name}
+                </li>
+              ))}
+            </ul>
+            {impact.articles.length < impact.articleCount && (
+              <p>
+                {L(
+                  `Die ersten ${format(impact.articles.length)} von ${format(impact.articleCount)} Artikeln werden angezeigt.`,
+                  `Showing the first ${format(impact.articles.length)} of ${format(impact.articleCount)} articles.`,
+                )}
+              </p>
+            )}
+          </details>
+        )}
+      </div>
+    </Alert>
+  );
+}
+
 export function CategoryDialog({
   base,
   locale,
   categories,
   category,
   initialParent,
+  action,
   onClose,
   onSaved,
 }: {
@@ -252,127 +331,456 @@ export function CategoryDialog({
   categories: ArticleCategory[];
   category: ArticleCategory | null;
   initialParent: string;
+  action?: CategoryAction;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (category: CategoryRecord) => void;
 }) {
-  const L = (de: string, en: string) => (locale === "de" ? de : en);
+  const L: Localize = (de, en) => (locale === "de" ? de : en);
   const mutation = useMutation();
   const id = useId();
-  const parentOptions = categoryParentOptions(
-    categories,
-    category?.id ?? null,
-    locale,
+  const mode = action ?? (category ? "edit" : "create");
+  const existing = mode === "edit" || mode === "move";
+  const duplicate = mode === "duplicate";
+  const lifecycle = mode === "deactivate" || mode === "reactivate";
+  const copySuffix = L(" (Kopie)", " (copy)");
+  const [initial] = useState(() => ({
+    name: existing
+      ? (category?.name ?? "")
+      : duplicate
+        ? (category?.name ?? "").slice(0, 500 - copySuffix.length) + copySuffix
+        : "",
+    categoryNumber: existing ? (category?.categoryNumber ?? "") : "",
+    parentId:
+      existing || duplicate
+        ? (category?.parentId ?? "")
+        : mode === "child"
+          ? (category?.id ?? "")
+          : initialParent,
+    sortOrder: String(existing || duplicate ? (category?.sortOrder ?? 0) : 0),
+    active: existing || duplicate ? (category?.active ?? true) : true,
+  }));
+  const [values, setValues] = useState(initial);
+  const [acceptedCategory, setAcceptedCategory] = useState(category);
+  const [acceptedTree, setAcceptedTree] = useState<ArticleCategory[]>();
+  const [conflict, setConflict] = useState(false);
+  const currentCategories = useInventoryQuery<Pick<ArticleList, "categories">>(
+    conflict ? `${base}/articles?pageSize=1` : null,
   );
+  const latest = currentCategories.fresh?.categories.find(
+    ({ id }) => id === category?.id,
+  );
+  const sourceCategories =
+    currentCategories.fresh?.categories ?? acceptedTree ?? categories;
+  const requestedParent = values.parentId !== initial.parentId;
+  const parentId =
+    requestedParent || !existing ? values.parentId : acceptedCategory?.parentId;
+  const parent = sourceCategories.find(({ id }) => id === parentId);
+  const parentOptions = useMemo(
+    () =>
+      categoryParentOptions(
+        sourceCategories,
+        existing ? (category?.id ?? null) : null,
+        locale,
+      ),
+    [category?.id, existing, locale, sourceCategories],
+  );
+  const activeChanges = mode === "edit" && values.active !== initial.active;
+  const effectiveActiveAfterEdit = activeChanges
+    ? values.active
+    : acceptedCategory?.active;
+  const deactivatesExisting =
+    !!acceptedCategory &&
+    (mode === "deactivate" ||
+      (existing &&
+        ((acceptedCategory.active && !effectiveActiveAfterEdit) ||
+          (acceptedCategory.effectiveActive &&
+            requestedParent &&
+            parent?.effectiveActive === false))));
+  const impact = useInventoryQuery<CategoryImpact>(
+    deactivatesExisting ? categoryImpactPath(base, acceptedCategory.id) : null,
+  );
+  const title = {
+    create: L("Kategorie anlegen", "Create category"),
+    child: L("Unterkategorie anlegen", "Create subcategory"),
+    edit: L("Kategorie bearbeiten", "Edit category"),
+    move: L("Kategorie verschieben", "Move category"),
+    duplicate: L("Kategorie duplizieren", "Duplicate category"),
+    deactivate: L("Kategorie deaktivieren", "Deactivate category"),
+    reactivate: L("Kategorie reaktivieren", "Reactivate category"),
+  }[mode];
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const input = {
-      name: field(form, "name"),
-      parentId: field(form, "parentId") || null,
-      sortOrder: Number(field(form, "sortOrder")),
-    };
+    if (conflict || (deactivatesExisting && !impact.fresh)) return;
+    if (
+      deactivatesExisting &&
+      !new FormData(event.currentTarget).has("confirmImpact")
+    )
+      return;
+    const name = values.name.trim();
+    const number = values.categoryNumber.trim();
+    const sortOrder = Number(values.sortOrder);
+    const parentId = values.parentId || null;
+    const active = values.active;
     const saved = await mutation.run(async () => {
-      if (!input.name)
+      if (!lifecycle && (!name || name.length > 500))
         throw new Error(
           L("Gib einen Kategorienamen ein.", "Enter a category name."),
         );
+      if (
+        mode !== "move" &&
+        !lifecycle &&
+        ((number && !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,31}$/.test(number)) ||
+          (mode === "edit" && !number))
+      )
+        throw new Error(
+          L(
+            "Gib eine Kategorienummer mit bis zu 32 Buchstaben (A–Z), Ziffern, Punkten, Unterstrichen oder Bindestrichen ein.",
+            "Enter a category number with up to 32 letters (A–Z), digits, dots, underscores or hyphens.",
+          ),
+        );
       try {
-        return await (category
-          ? patchCategory(base, category.id, input)
-          : createCategory(base, input));
+        const input = {
+          name,
+          parentId,
+          sortOrder,
+          active,
+          ...(number && { categoryNumber: number.toUpperCase() }),
+        };
+        if ((existing || duplicate || lifecycle) && acceptedCategory) {
+          const expectedVersion = acceptedCategory.version;
+          if (duplicate)
+            return await duplicateCategory(base, acceptedCategory.id, {
+              version: expectedVersion,
+              name,
+              parentId,
+              sortOrder,
+              active,
+            });
+          if (lifecycle)
+            return await patchCategory(base, acceptedCategory.id, {
+              version: expectedVersion,
+              active: mode === "reactivate",
+            });
+          const changes = {
+            ...(mode === "edit" && name !== initial.name && { name }),
+            ...(mode === "edit" &&
+              number.toUpperCase() !== initial.categoryNumber && {
+                categoryNumber: number.toUpperCase(),
+              }),
+            ...(activeChanges && { active }),
+            ...(requestedParent && { parentId }),
+            ...(values.sortOrder !== initial.sortOrder && { sortOrder }),
+          };
+          if (!Object.keys(changes).length) return acceptedCategory;
+          return await patchCategory(base, acceptedCategory.id, {
+            version: expectedVersion,
+            ...changes,
+          });
+        }
+        return await createCategory(base, input);
       } catch (error) {
-        if (error instanceof ApiError && error.code === "CATEGORY_CYCLE")
+        if (!(error instanceof ApiError)) throw error;
+        if (error.code === "CATEGORY_VERSION_CONFLICT") {
+          setConflict(true);
           throw new Error(
             L(
-              "Die gewählte übergeordnete Kategorie würde einen Zyklus erzeugen.",
-              "The chosen parent category would create a cycle.",
+              "Die Kategorie wurde inzwischen geändert. Deine Eingaben sind erhalten.",
+              "The category changed while you were editing. Your input is still here.",
             ),
           );
+        }
+        const messages: Record<string, string> = {
+          CATEGORY_CYCLE: L(
+            "Die gewählte übergeordnete Kategorie würde einen Zyklus erzeugen.",
+            "The chosen parent category would create a cycle.",
+          ),
+          CATEGORY_NUMBER_CONFLICT: L(
+            "Diese Kategorienummer ist im Projekt bereits vergeben.",
+            "This category number is already assigned in the project.",
+          ),
+          CATEGORY_NUMBER_INVALID: L(
+            "Prüfe die Eingabe im Feld Kategorienummer.",
+            "Review the category number.",
+          ),
+          NOT_FOUND: L(
+            "Die Kategorie oder ihre gewählte übergeordnete Kategorie ist nicht mehr verfügbar.",
+            "The category or its chosen parent category is no longer available.",
+          ),
+        };
+        if (messages[error.code]) throw new Error(messages[error.code]);
         throw error;
       }
     });
-    if (saved) onSaved();
+    if (saved) onSaved(saved);
   }
+
   return (
     <Modal
-      title={
-        category
-          ? L("Kategorie bearbeiten", "Edit category")
-          : L("Kategorie anlegen", "Create category")
-      }
-      onClose={onClose}
+      title={title}
+      onClose={() => {
+        if (!mutation.pending) onClose();
+      }}
     >
       <form
         className={styles.dialogForm}
         onSubmit={(event) => void submit(event)}
       >
-        <FieldGroup>
-          <Field>
-            <FieldLabel htmlFor={`${id}-name`}>
-              {L("Kategoriename", "Category name")}
-            </FieldLabel>
-            <Input
-              required
-              id={`${id}-name`}
-              name="name"
-              maxLength={500}
-              defaultValue={category?.name ?? ""}
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor={`${id}-parent`}>
-              {L("Übergeordnete Kategorie", "Parent category")}
-            </FieldLabel>
-            <select
-              className="input"
-              id={`${id}-parent`}
-              name="parentId"
-              defaultValue={
-                category ? (category.parentId ?? "") : initialParent
-              }
-            >
-              <option value="">
-                {L("Keine (oberste Ebene)", "None (top level)")}
-              </option>
-              {parentOptions.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
+        {lifecycle ? (
+          <p>
+            <strong>{category?.name}</strong> · {category?.categoryNumber}
+          </p>
+        ) : (
+          <FieldGroup>
+            {mode !== "move" && (
+              <Field>
+                <FieldLabel htmlFor={`${id}-name`}>
+                  {L("Kategoriename", "Category name")}
+                </FieldLabel>
+                <Input
+                  required
+                  id={`${id}-name`}
+                  name="name"
+                  maxLength={500}
+                  value={values.name}
+                  onChange={(event) =>
+                    setValues({ ...values, name: event.target.value })
+                  }
+                />
+              </Field>
+            )}
+            {mode !== "move" && !duplicate && (
+              <Field>
+                <FieldLabel htmlFor={`${id}-number`}>
+                  {L("Kategorienummer", "Category number")}
+                </FieldLabel>
+                <Input
+                  id={`${id}-number`}
+                  name="categoryNumber"
+                  maxLength={32}
+                  required={mode === "edit"}
+                  autoComplete="off"
+                  aria-describedby={
+                    mode === "edit" ? undefined : `${id}-number-hint`
+                  }
+                  value={values.categoryNumber}
+                  onChange={(event) =>
+                    setValues({ ...values, categoryNumber: event.target.value })
+                  }
+                />
+                {mode !== "edit" && (
+                  <p id={`${id}-number-hint`} className={styles.help}>
+                    {L(
+                      "Bei leerem Feld wird automatisch eine Kategorienummer vergeben.",
+                      "Leave this blank to assign a category number automatically.",
+                    )}
+                  </p>
+                )}
+              </Field>
+            )}
+            <Field>
+              <FieldLabel htmlFor={`${id}-parent`}>
+                {L("Übergeordnete Kategorie", "Parent category")}
+              </FieldLabel>
+              <select
+                className="input"
+                id={`${id}-parent`}
+                name="parentId"
+                value={values.parentId}
+                onChange={(event) =>
+                  setValues({ ...values, parentId: event.target.value })
+                }
+              >
+                <option value="">
+                  {L("Keine (oberste Ebene)", "None (top level)")}
                 </option>
-              ))}
-            </select>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor={`${id}-order`}>
-              {L("Reihenfolge", "Position in order")}
-            </FieldLabel>
-            <Input
-              required
-              type="number"
-              id={`${id}-order`}
-              name="sortOrder"
-              min={0}
-              max={10000}
-              step={1}
-              defaultValue={category?.sortOrder ?? 0}
-              aria-describedby={`${id}-order-hint`}
-            />
-            <p id={`${id}-order-hint`} className={styles.help}>
+                {values.parentId &&
+                  !parentOptions.some(({ id }) => id === values.parentId) && (
+                    <option value={values.parentId} disabled>
+                      {L("Kategorie nicht verfügbar", "Category unavailable")}
+                    </option>
+                  )}
+                {parentOptions.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                    {!option.effectiveActive
+                      ? ` · ${L("Inaktiv", "Inactive")}`
+                      : ""}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor={`${id}-order`}>
+                {L("Reihenfolge", "Position in order")}
+              </FieldLabel>
+              <Input
+                required
+                type="number"
+                id={`${id}-order`}
+                name="sortOrder"
+                min={0}
+                max={10000}
+                step={1}
+                value={values.sortOrder}
+                onChange={(event) =>
+                  setValues({
+                    ...values,
+                    sortOrder: event.target.value,
+                  })
+                }
+                aria-describedby={`${id}-order-hint`}
+              />
+              <p id={`${id}-order-hint`} className={styles.help}>
+                {L(
+                  "Kleinere Zahlen erscheinen innerhalb derselben Ebene zuerst.",
+                  "Lower numbers appear first within the same level.",
+                )}
+              </p>
+            </Field>
+            {mode !== "move" && (
+              <label className={styles.check}>
+                <input
+                  type="checkbox"
+                  checked={values.active}
+                  onChange={(event) =>
+                    setValues({ ...values, active: event.target.checked })
+                  }
+                />
+                {L("Aktiv", "Active")}
+              </label>
+            )}
+            {duplicate && (
+              <p className={styles.help}>
+                {L(
+                  "Die Kopie erhält eine neue Nummer und beginnt ohne Unterkategorien und Artikelzuordnungen.",
+                  "The copy receives a new number and starts without subcategories or article assignments.",
+                )}
+              </p>
+            )}
+          </FieldGroup>
+        )}
+        {mode !== "deactivate" &&
+          (mode === "reactivate"
+            ? categories.some(
+                ({ id, effectiveActive }) =>
+                  id === acceptedCategory?.parentId && !effectiveActive,
+              )
+            : values.active && parent?.effectiveActive === false) && (
+            <Alert kind="warning">
               {L(
-                "Kleinere Zahlen erscheinen innerhalb derselben Ebene zuerst.",
-                "Lower numbers appear first within the same level.",
+                "Die übergeordnete Kategorie ist inaktiv. Dadurch bleibt die Kategorie für neue Zuordnungen gesperrt.",
+                "The parent category is inactive. This category remains unavailable for new assignments.",
               )}
-            </p>
-          </Field>
-        </FieldGroup>
+            </Alert>
+          )}
+        {deactivatesExisting &&
+          (impact.error ? (
+            <InventoryRequestError
+              error={impact.error}
+              locale={locale}
+              retry={impact.refresh}
+            />
+          ) : !impact.fresh ? (
+            <Loading
+              label={L(
+                "Betroffene Zuordnungen werden geladen …",
+                "Loading affected assignments…",
+              )}
+            />
+          ) : (
+            <>
+              <ImpactSummary impact={impact.fresh} L={L} locale={locale} />
+              <label className={styles.check}>
+                <input type="checkbox" name="confirmImpact" required />
+                {L("Auswirkungen bestätigen", "Confirm impact")}
+              </label>
+            </>
+          ))}
         {mutation.error && <Alert kind="error">{mutation.error}</Alert>}
+        {conflict &&
+          (currentCategories.error ? (
+            <InventoryRequestError
+              error={currentCategories.error}
+              locale={locale}
+              retry={currentCategories.refresh}
+            />
+          ) : latest ? (
+            <Alert kind="warning">
+              <div className={categoryStyles.impact}>
+                <p>{L("Aktuelle Werte", "Current values")}</p>
+                <p>
+                  {latest.categoryNumber} · {latest.name} ·{" "}
+                  {L("Reihenfolge", "Position in order")} {latest.sortOrder} ·{" "}
+                  {latest.active
+                    ? L("Aktiv", "Active")
+                    : L("Inaktiv", "Inactive")}
+                </p>
+                <p>
+                  {L("Übergeordnete Kategorie", "Parent category")}:{" "}
+                  {latest.parentId
+                    ? sourceCategories.find(({ id }) => id === latest.parentId)
+                        ?.name
+                    : L("Keine", "None")}
+                </p>
+                <div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setAcceptedCategory(latest);
+                      setAcceptedTree(currentCategories.fresh?.categories);
+                      setConflict(false);
+                      mutation.clear();
+                      if (deactivatesExisting) impact.refresh();
+                    }}
+                  >
+                    {L(
+                      "Neue Version übernehmen und Eingaben behalten",
+                      "Use the new version and keep my input",
+                    )}
+                  </Button>
+                </div>
+              </div>
+            </Alert>
+          ) : currentCategories.loading ? (
+            <Loading
+              label={L(
+                "Aktuelle Kategorie wird geladen …",
+                "Loading current category…",
+              )}
+            />
+          ) : (
+            <Alert kind="error">
+              {L(
+                "Die Kategorie ist nicht mehr verfügbar.",
+                "The category is no longer available.",
+              )}
+            </Alert>
+          ))}
         <div className={styles.dialogActions}>
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onClose}
+            disabled={mutation.pending}
+          >
             {L("Abbrechen", "Cancel")}
           </Button>
-          <Button type="submit" disabled={mutation.pending}>
+          <Button
+            type="submit"
+            disabled={
+              mutation.pending ||
+              conflict ||
+              (deactivatesExisting && !impact.fresh)
+            }
+          >
             {mutation.pending
               ? L("Wird gespeichert …", "Saving…")
-              : L("Kategorie speichern", "Save category")}
+              : mode === "create" || mode === "child" || mode === "edit"
+                ? L("Kategorie speichern", "Save category")
+                : title}
           </Button>
         </div>
       </form>

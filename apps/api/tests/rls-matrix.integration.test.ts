@@ -1911,6 +1911,18 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
     }
   });
 
+  it("allows updating only the primary flag on Inventory category assignments", async () => {
+    const updates = await db.$queryRaw<{ columnName: string }[]>`
+      SELECT attname AS "columnName"
+      FROM pg_attribute
+      WHERE attrelid = '"InventoryArticleCategory"'::regclass
+        AND attnum > 0 AND NOT attisdropped
+        AND has_column_privilege(current_user, attrelid, attnum, 'UPDATE')
+      ORDER BY attname
+    `;
+    expect(updates).toEqual([{ columnName: "isPrimary" }]);
+  });
+
   it("keeps the system audit log append-only for the auth role", async () => {
     const [grants] = await authDb.$queryRaw<
       { select: boolean; insert: boolean; update: boolean; delete: boolean }[]

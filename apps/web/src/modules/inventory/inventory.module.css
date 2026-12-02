@@ -302,3 +302,8 @@
 .categorySelect > span:first-child {
   hyphens: auto;
 }
+
+.assignmentButton {
+  justify-self: start;
+  max-width: 100%;
+}

@@ -191,36 +191,42 @@
       },
       "evidence": [
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-009",
-        "AP00 executed verification — docs/erp/requirements/gap-analysis.md#execution"
+        "AP00 executed verification — docs/erp/requirements/gap-analysis.md#execution",
+        "Database — packages/db/prisma/migrations/202612020002_inventory_category_management/migration.sql — historic junction rows and composite identity retained.",
+        "Backend — apps/api/src/modules/inventory/article-categories.ts — planCategoryAssignments and applyCategoryAssignments preserve and reconcile the complete assigned set atomically.",
+        "Frontend — apps/web/src/modules/inventory/article-details.tsx — shared CategoryForm supports several assignments. Category tree filters use the same article identities.",
+        "Tests — scripts/test-inventory-category-migration.ts and apps/web/tests/inventory-categories.spec.ts — historical memberships and additive changes with deduplicated subtree results.",
+        "AP01.2 executed review — docs/erp/requirements/ap01-2-category-management.md#executed-preflight-and-local-verification"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — The API and Chromium integration exercise creating and retaining multiple UUID assignments, with distinct recursive result counts.",
-        "Gap or follow-up — Retain one scoped row per assignment; the separate primary role is still open.",
-        "Audit dependencies — ART-010, KAT-001"
+        "AP01.2 preserves scoped multi-assignment when setting a main category, moving a category or adding an assignment by drag or keyboard. Each article still uses its existing identity and stock positions."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T12:31:58Z"
     },
     {
       "requirementId": "ART-010",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-010"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-010",
+        "Database — packages/db/prisma/migrations/202612020002_inventory_category_management/migration.sql — isPrimary lives on the junction with a partial unique index per project and article.",
+        "Backend — apps/api/src/modules/inventory/article-categories.ts — membership validation and versioned, atomic set, change and clear through the same article PATCH.",
+        "Frontend — apps/web/src/modules/inventory/article-details.tsx and article-list-preference.ts — one shared optional primary selection, archived warning and optional column.",
+        "Tests — apps/api/tests/inventory-categories.integration.test.ts and apps/web/tests/inventory-categories.spec.ts — primary membership and version races, saves from both editors and column persistence.",
+        "AP01.2 executed review — docs/erp/requirements/ap01-2-category-management.md#executed-preflight-and-local-verification"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — The junction has only articleId/categoryId. Alphabetical or UUID order carries no primary designation.",
-        "Gap or follow-up — Add an explicit primary invariant against the existing assigned set and decide fallback without guessing from order.",
-        "Audit dependencies — ART-009"
+        "AP01.2 permits zero or one primary category, preserves an explicitly assigned inactive primary and clears a removed primary link. Existing articles receive no inferred primary."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T12:31:58Z"
     },
     {
       "requirementId": "ART-011",
@@ -4036,62 +4042,71 @@
       "status": {
         "database": "verified",
         "backend": "verified",
-        "frontend": "implemented",
+        "frontend": "verified",
         "tests": "verified"
       },
       "evidence": [
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-001",
-        "AP00 executed verification — docs/erp/requirements/gap-analysis.md#execution"
+        "AP00 executed verification — docs/erp/requirements/gap-analysis.md#execution",
+        "Database — packages/db/prisma/migrations/202612020002_inventory_category_management/migration.sql — UUID, workspace and project identity become explicitly immutable on category updates.",
+        "Backend — apps/api/src/modules/inventory/categories.ts — existing category IDs survive PATCH and moved subtrees retain their memberships. Copies get distinct IDs.",
+        "Frontend — apps/web/src/modules/inventory/category-navigation.tsx — the tree routes and selections use the same stable category ID independently of visible numbering.",
+        "Tests — scripts/test-inventory-category-migration.ts and apps/api/tests/inventory-categories.integration.test.ts — historical UUID snapshot equality and move/copy identity.",
+        "AP01.2 executed review — docs/erp/requirements/ap01-2-category-management.md#executed-preflight-and-local-verification"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — A scoped stable UUID is returned and used for parent, filter, selection and assignment. Integration confirms persistence and valid UUID-based routes.",
-        "Gap or follow-up — Keep historical category IDs when adding human-facing numbering and external keys.",
-        "Audit dependencies — KAT-002, KAT-025"
+        "Category IDs remain the scoped relationship keys. The new human-readable number is a separate editable field and an eventual external ID will be a scoped mapping."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T12:31:58Z"
     },
     {
       "requirementId": "KAT-002",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-002"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-002",
+        "Database — packages/db/prisma/migrations/202612020002_inventory_category_management/migration.sql — deterministic CAT backfill, automatic allocation, canonical constraint and project uniqueness.",
+        "Backend — apps/api/src/modules/inventory/article-schemas.ts and categories.ts — normalization, optional automatic input and conflict on duplicate project numbers.",
+        "Frontend — apps/web/src/modules/inventory/setup-dialogs.tsx and category-navigation.tsx — create/edit number and category-tree search.",
+        "Tests — scripts/test-inventory-category-migration.ts, apps/api/tests/inventory-categories.integration.test.ts and apps/web/tests/inventory-categories.spec.ts — allocation, independent projects, conflicts and lookup by entered number.",
+        "AP01.2 executed review — docs/erp/requirements/ap01-2-category-management.md#executed-preflight-and-local-verification"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — The generated UUID is the only persistent category identifier.",
-        "Gap or follow-up — Add human numbering and scope/uniqueness rules without replacing existing UUIDs.",
-        "Audit dependencies — KAT-001"
+        "Numbers are canonical uppercase, separate from category UUIDs and unique within each project. Automatic CAT numbers use the first available positive suffix."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T12:31:58Z"
     },
     {
       "requirementId": "KAT-003",
       "status": {
         "database": "verified",
         "backend": "verified",
-        "frontend": "implemented",
+        "frontend": "verified",
         "tests": "verified"
       },
       "evidence": [
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-003",
-        "AP00 executed verification — docs/erp/requirements/gap-analysis.md#execution"
+        "AP00 executed verification — docs/erp/requirements/gap-analysis.md#execution",
+        "Database — packages/db/prisma/schema.prisma — InventoryCategory stores the category name and shares the same UUID across edits.",
+        "Backend — apps/api/src/modules/inventory/categories.ts — versioned create and rename preserve name as the display field.",
+        "Frontend — apps/web/src/modules/inventory/setup-dialogs.tsx and category-navigation.tsx — category name entry, rename, search and display.",
+        "Tests — apps/api/tests/inventory-categories.integration.test.ts and apps/web/tests/inventory-categories.spec.ts — create, rename and rerender after a concurrent category edit.",
+        "AP01.2 executed review — docs/erp/requirements/ap01-2-category-management.md#executed-preflight-and-local-verification"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Create, rename and list expose the same saved category name with nonblank bounded input.",
-        "Gap or follow-up — Agree display-name collisions and localization separately from UUID identity.",
-        "Audit dependencies — KAT-011"
+        "Display names do not identify records and may repeat. Multilingual category names remain a distinct requirement."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T12:31:58Z"
     },
     {
       "requirementId": "KAT-004",
@@ -4103,77 +4118,89 @@
       },
       "evidence": [
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-004",
-        "AP00 executed verification — docs/erp/requirements/gap-analysis.md#execution"
+        "AP00 executed verification — docs/erp/requirements/gap-analysis.md#execution",
+        "Database — packages/db/prisma/migrations/202612020002_inventory_category_management/migration.sql — existing composite parent key plus scoped parent-change guard.",
+        "Backend — apps/api/src/modules/inventory/categories.ts — validateParent checks ancestry and project ownership before versioned reparenting.",
+        "Frontend — apps/web/src/modules/inventory/setup-dialogs.tsx — parent choice supports root, subcategory and moving to another eligible parent.",
+        "Tests — scripts/test-inventory-category-migration.ts, apps/api/tests/inventory-categories.integration.test.ts and apps/web/tests/inventory-categories.spec.ts — parent selection, tenant scope and rejected competing cycle.",
+        "AP01.2 executed review — docs/erp/requirements/ap01-2-category-management.md#executed-preflight-and-local-verification"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — A composite project/workspace parent FK and server ancestor check back the category dialog. API/browser fixtures create parent-child categories and verify operations.",
-        "Gap or follow-up — Retain the no-cycle rule and project-serialized transitions when adding duplication.",
-        "Audit dependencies — KAT-005, KAT-029"
+        "AP01.2 preserves the scoped parent relation, root categories and user-selected parent changes. Moves serialize in the existing project transaction."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T12:31:58Z"
     },
     {
       "requirementId": "KAT-005",
       "status": {
-        "database": "implemented",
-        "backend": "implemented",
-        "frontend": "implemented",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-005"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-005",
+        "Database — packages/db/prisma/migrations/202612020002_inventory_category_management/migration.sql — recursive ancestry and project lock guard cycles.",
+        "Backend — apps/api/src/modules/inventory/article-list.ts and categories.ts — recursive tree/filter queries preserve deep descendants and count distinct articles.",
+        "Frontend — apps/web/src/modules/inventory/category-navigation.tsx — recursive navigation and ancestor paths, with configurable branch expansion and search.",
+        "Tests — scripts/test-inventory-category-migration.ts, apps/api/tests/inventory-categories.integration.test.ts and apps/web/tests/inventory-categories.spec.ts — 40-level database traversal, competing cycle, deep API query and nested browser search.",
+        "AP01.2 executed review — docs/erp/requirements/ap01-2-category-management.md#executed-preflight-and-local-verification"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Recursive backend and tree UI have no hard-coded hierarchy depth. Fixture results cover root-child and reparenting, not deep operational limits.",
-        "Gap or follow-up — Agree practical bounds for depth, breadth, filtering performance and small-screen navigation.",
-        "Audit dependencies — KAT-004"
+        "There is no fixed business nesting depth. Verification covers the exercised depth and data volume. Tree indentation is bounded for readability."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T12:31:58Z"
     },
     {
       "requirementId": "KAT-006",
       "status": {
         "database": "verified",
         "backend": "verified",
-        "frontend": "implemented",
+        "frontend": "verified",
         "tests": "verified"
       },
       "evidence": [
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-006",
-        "AP00 executed verification — docs/erp/requirements/gap-analysis.md#execution"
+        "AP00 executed verification — docs/erp/requirements/gap-analysis.md#execution",
+        "Database — packages/db/prisma/migrations/202612020002_inventory_category_management/migration.sql — existing order values preserved and bounded to 0–10000.",
+        "Backend — apps/api/src/modules/inventory/article-list.ts — stable sort order, name and UUID tie-breaks.",
+        "Frontend — apps/web/src/modules/inventory/setup-dialogs.tsx and category-navigation.tsx — editable order and stable visible sibling ties.",
+        "Tests — scripts/test-inventory-category-migration.ts, apps/api/tests/inventory-categories.integration.test.ts and apps/web/tests/inventory-categories.spec.ts — preserved order, equal-key API and browser ordering.",
+        "AP01.2 executed review — docs/erp/requirements/ap01-2-category-management.md#executed-preflight-and-local-verification"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — The API test changes sortOrder and rereads value 5; tree orders siblings by sortOrder. The editor bounds the value.",
-        "Gap or follow-up — Add an explicit acceptance assertion for equal-key tie and visible sibling order if required.",
-        "Audit dependencies — KAT-004"
+        "Move and edit use 0–10000 sort values. Each reader orders ties by name and stable UUID."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T12:31:58Z"
     },
     {
       "requirementId": "KAT-007",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-007"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-007",
+        "Database — packages/db/prisma/migrations/202612020002_inventory_category_management/migration.sql — own activity and recursive effective status protect new links and promotions.",
+        "Backend — apps/api/src/modules/inventory/categories.ts and article-categories.ts — archive/reactivate, complete scope counts, sample affected articles and validation of new links.",
+        "Frontend — apps/web/src/modules/inventory/setup-dialogs.tsx, category-navigation.tsx and article-details.tsx — deactivation impact, inactive visibility and retained primary warning.",
+        "Tests — scripts/test-inventory-category-migration.ts, apps/api/tests/inventory-categories.integration.test.ts and apps/web/tests/inventory-categories.spec.ts — retained links/flags and archive/reactivate UI.",
+        "AP01.2 executed review — docs/erp/requirements/ap01-2-category-management.md#executed-preflight-and-local-verification"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Trees and counts include scoped categories with no active flag.",
-        "Gap or follow-up — Define effect on descendants, existing items, filters and external release.",
-        "Audit dependencies — KAT-004, KAT-016"
+        "The effective status is derived from the category and its ancestors. Archive preserves articles, previous memberships and primary designations. Publishing per sales channel is separate."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T12:31:58Z"
     },
     {
       "requirementId": "KAT-008",
@@ -4598,42 +4625,48 @@
     {
       "requirementId": "KAT-029",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-029"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-029",
+        "Database — packages/db/prisma/migrations/202612020002_inventory_category_management/migration.sql — immutable IDs, scoped parents, cycle guard and fresh project numbering.",
+        "Backend — apps/api/src/modules/inventory/categories.ts and routes.ts — PATCH moves intact and duplicateCategory creates a scoped shallow copy.",
+        "Frontend — apps/web/src/modules/inventory/setup-dialogs.tsx and category-navigation.tsx — move and duplicate actions for parent and sort, with copy name/activity.",
+        "Tests — apps/api/tests/inventory-categories.integration.test.ts and apps/web/tests/inventory-categories.spec.ts — move, preserved membership and shallow duplicate.",
+        "AP01.2 executed review — docs/erp/requirements/ap01-2-category-management.md#executed-preflight-and-local-verification"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — CategoryDialog and PATCH can move and guard ancestors. No duplicate command or clone policy exists; tests cover move only.",
-        "Gap or follow-up — Decide shallow/deep clone semantics for assignments, defaults and channel mappings.",
-        "Audit dependencies — KAT-004, KAT-024"
+        "Move preserves descendants and all memberships. Duplicate gets a new identity and number with its chosen parent and position. Children, assignments and primary designations stay on the original."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T12:31:58Z"
     },
     {
       "requirementId": "KAT-030",
       "status": {
-        "database": "implemented",
-        "backend": "implemented",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-030"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#kat-030",
+        "Database — packages/db/prisma/migrations/202612020002_inventory_category_management/migration.sql — shared scoped links deduplicate and reject effectively inactive new targets.",
+        "Backend — apps/api/src/modules/inventory/articles.ts and article-categories.ts — adds to the scoped, versioned article PATCH set and preserves a retained primary.",
+        "Frontend — apps/web/src/modules/inventory/inventory.tsx and category-assignment-dialog.tsx — drop and keyboard dialog use the same additive assignment path and show feedback.",
+        "Tests — apps/web/tests/inventory-categories.spec.ts and apps/api/tests/inventory-categories.integration.test.ts — native drag, mobile keyboard alternative, persistence, duplicate prevention and stale article conflict.",
+        "AP01.2 executed review — docs/erp/requirements/ap01-2-category-management.md#executed-preflight-and-local-verification"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — The existing scoped junction and versioned PATCH can save assignments, including from the checkbox form.",
-        "Gap or follow-up — Add optional drag-and-drop with a keyboard equivalent and conflict handling; acceptance must exercise gesture and persistence.",
-        "Audit dependencies — ART-009, UX-005"
+        "One article can be added per drag because the current list has no multi-select. The same operation is available from the keyboard dialog. Existing links remain unless explicitly removed in article editing."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-02T12:31:58Z"
     },
     {
       "requirementId": "KAT-031",

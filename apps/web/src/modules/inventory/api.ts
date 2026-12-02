@@ -13,6 +13,7 @@ export const articleColumns = [
   "available",
   "ean",
   "unit",
+  "primaryCategoryName",
 ] as const;
 export type ArticleColumn = (typeof articleColumns)[number];
 
@@ -26,10 +27,14 @@ export type ArticleIdentity = {
 };
 
 type Quantity = { onHand: number; reserved: number; available: number };
-export type ArticleRow = ArticleIdentity & Quantity;
+export type ArticleRow = ArticleIdentity &
+  Quantity & {
+    primaryCategoryName: string | null;
+  };
 export type StockPosition = Quantity & { id: string; location: string };
 export type ArticleDetail = ArticleIdentity & {
   categoryIds: string[];
+  primaryCategoryId: string | null;
   positions: StockPosition[];
   baseUnitCode: string | null;
   identifiers: ArticleIdentifier[];
@@ -69,7 +74,25 @@ export type CategoryFields = {
   parentId: string | null;
   sortOrder: number;
 };
-export type ArticleCategory = CategoryFields & { id: string; count: number };
+type CategoryCreate = CategoryFields & {
+  categoryNumber?: string;
+  active?: boolean;
+};
+export type CategoryRecord = CategoryFields & {
+  id: string;
+  categoryNumber: string;
+  active: boolean;
+  effectiveActive: boolean;
+  version: number;
+};
+export type ArticleCategory = CategoryRecord & { count: number };
+export type CategoryImpact = {
+  descendants: { id: string; name: string }[];
+  articles: { id: string; sku: string; name: string }[];
+  articleCount: number;
+  assignmentCount: number;
+  primaryArticleCount: number;
+};
 
 export type ArticleList = {
   items: ArticleRow[];
@@ -97,6 +120,7 @@ export type ArticlePatch = {
   name?: string;
   ean?: string | null;
   categoryIds?: string[];
+  primaryCategoryId?: string | null;
   identifiers?: ArticleIdentifierInput[];
   units?: ArticleUnitInput[];
 };
@@ -137,18 +161,26 @@ export const addArticlePosition = (
   input: { location: string },
 ) => post<ArticleDetail>(`${articlePath(base, id)}/positions`, input);
 
-export const createCategory = (base: string, input: CategoryFields) =>
-  post<CategoryFields & { id: string }>(`${base}/categories`, input);
+const categoryPath = (base: string, id: string) =>
+  `${base}/categories/${encodeURIComponent(id)}`;
+
+export const categoryImpactPath = (base: string, id: string) =>
+  `${categoryPath(base, id)}/impact`;
+
+export const createCategory = (base: string, input: CategoryCreate) =>
+  post<CategoryRecord>(`${base}/categories`, input);
 
 export const patchCategory = (
   base: string,
   id: string,
-  input: CategoryFields,
-) =>
-  patch<CategoryFields & { id: string }>(
-    `${base}/categories/${encodeURIComponent(id)}`,
-    input,
-  );
+  input: Partial<CategoryCreate> & { version: number },
+) => patch<CategoryRecord>(categoryPath(base, id), input);
+
+export const duplicateCategory = (
+  base: string,
+  id: string,
+  input: CategoryFields & { version: number; active: boolean },
+) => post<CategoryRecord>(`${categoryPath(base, id)}/duplicate`, input);
 
 export const unitCatalogPath = (base: string) => `${base}/units`;
 

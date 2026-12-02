@@ -39,6 +39,7 @@ export const articleSort = z.enum([
   "available",
   "ean",
   "unit",
+  "primaryCategoryName",
 ]);
 const direction = z.enum(["asc", "desc"]);
 const positiveQueryInt = (max: number, fallback: number) =>
@@ -86,6 +87,7 @@ export const patchArticleInput = z
     name: text.optional(),
     ean: eanInput.optional(),
     categoryIds: categoryIds.optional(),
+    primaryCategoryId: inputUuid.nullable().optional(),
     identifiers: z.array(identifierInput).max(100).optional(),
     units: z.array(articleUnitInput).max(100).optional(),
   })
@@ -94,22 +96,40 @@ export const patchArticleInput = z
       input.name !== undefined ||
       input.ean !== undefined ||
       input.categoryIds !== undefined ||
+      input.primaryCategoryId !== undefined ||
       input.identifiers !== undefined ||
       input.units !== undefined,
     "At least one editable field is required",
   );
 
-export const createCategoryInput = z.strictObject({
+const categoryNumberPattern = /^[A-Z0-9][A-Z0-9._-]{0,31}$/;
+const categoryNumberInput = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/)
+  .transform((value) => value.toUpperCase());
+const categoryFields = {
   name: text,
   parentId: inputUuid.nullable(),
   sortOrder: z.int().min(0).max(10_000),
+};
+export const createCategoryInput = z.strictObject({
+  ...categoryFields,
+  categoryNumber: categoryNumberInput.optional(),
+  active: z.boolean().optional(),
 });
 export const patchCategoryInput = createCategoryInput
   .partial()
+  .extend({ version: version.optional() })
   .refine(
-    (input) => Object.keys(input).length > 0,
+    ({ version: _version, ...changes }) => Object.keys(changes).length > 0,
     "At least one category field is required",
   );
+export const duplicateCategoryInput = z.strictObject({
+  ...categoryFields,
+  version,
+  active: z.boolean(),
+});
 
 const quantities = {
   onHand: z.int().nonnegative(),
@@ -127,6 +147,7 @@ const identity = {
 export const articleDetail = z.strictObject({
   ...identity,
   categoryIds: z.array(uuid),
+  primaryCategoryId: uuid.nullable(),
   baseUnitCode: unitCode.nullable(),
   identifiers: z.array(identifierView),
   units: z.array(articleUnitView),
@@ -139,8 +160,25 @@ export const categoryView = z.strictObject({
   name: z.string(),
   parentId: uuid.nullable(),
   sortOrder: z.int().min(0).max(10_000),
+  categoryNumber: z.string().regex(categoryNumberPattern),
+  active: z.boolean(),
+  effectiveActive: z.boolean(),
+  version,
 });
-const listRow = z.strictObject({ ...identity, ...quantities });
+export const categoryImpactView = z.strictObject({
+  descendants: z.array(z.strictObject({ id: uuid, name: z.string() })),
+  articles: z
+    .array(z.strictObject({ id: uuid, sku: z.string(), name: z.string() }))
+    .max(100),
+  articleCount: z.int().nonnegative(),
+  assignmentCount: z.int().nonnegative(),
+  primaryArticleCount: z.int().nonnegative(),
+});
+const listRow = z.strictObject({
+  ...identity,
+  ...quantities,
+  primaryCategoryName: z.string().nullable(),
+});
 const countedCategory = categoryView.extend({ count: z.int().nonnegative() });
 const counts = z.strictObject({
   all: z.int().nonnegative(),

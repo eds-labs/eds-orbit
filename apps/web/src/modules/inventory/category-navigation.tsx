@@ -1,11 +1,22 @@
-import { useId, useMemo, useState } from "react";
-import { ChevronRight, FolderPlus, Pencil } from "lucide-react";
+import { useId, useMemo, useState, type DragEvent } from "react";
+import {
+  ChevronRight,
+  Copy,
+  Ellipsis,
+  FolderInput,
+  FolderPlus,
+  Pencil,
+  Power,
+} from "lucide-react";
 import { Button, Input } from "@/components/ui/primitives";
 import type { Locale } from "@/lib/i18n";
 import type { ArticleCategory, ArticleList } from "./api";
+import categoryStyles from "./category-management.module.css";
 import styles from "./inventory.module.css";
 
 type CategoryNode = ArticleCategory & { children: CategoryNode[] };
+export type CategoryAction =
+  "edit" | "move" | "duplicate" | "child" | "deactivate" | "reactivate";
 
 function categoryTree(categories: ArticleCategory[], locale: Locale) {
   const nodes = new Map(
@@ -30,35 +41,50 @@ function categoryTree(categories: ArticleCategory[], locale: Locale) {
 }
 
 function filterTree(
-  nodes: CategoryNode[],
-  query: string,
-  locale: Locale,
+  roots: CategoryNode[],
+  matches: (node: CategoryNode) => boolean,
 ): CategoryNode[] {
-  if (!query) return nodes;
-  return nodes.flatMap((node) => {
-    const children = filterTree(node.children, query, locale);
-    return children.length ||
-      node.name.toLocaleLowerCase(locale).includes(query)
-      ? [{ ...node, children }]
-      : [];
-  });
+  const ordered: CategoryNode[] = [];
+  const stack = [...roots];
+  while (stack.length) {
+    const node = stack.pop()!;
+    ordered.push(node);
+    for (const child of node.children) stack.push(child);
+  }
+  const visible = new Map<string, CategoryNode>();
+  for (let index = ordered.length - 1; index >= 0; index--) {
+    const node = ordered[index]!;
+    const children = node.children.flatMap(
+      (child) => visible.get(child.id) ?? [],
+    );
+    if (children.length || matches(node))
+      visible.set(node.id, { ...node, children });
+  }
+  return roots.flatMap((root) => visible.get(root.id) ?? []);
 }
 
-function categoryOptions(
-  nodes: CategoryNode[],
-  parents: string[] = [],
-): Array<{
-  id: string;
-  label: string;
-  count: number;
-}> {
-  return nodes.flatMap((node) => {
-    const path = [...parents, node.name];
-    return [
-      { id: node.id, label: path.join(" / "), count: node.count },
-      ...categoryOptions(node.children, path),
-    ];
-  });
+function categoryOptions(nodes: CategoryNode[], exclude: string | null = null) {
+  const options: {
+    id: string;
+    label: string;
+    count: number;
+    effectiveActive: boolean;
+  }[] = [];
+  const remaining = [...nodes].reverse().map((node) => ({ node, path: "" }));
+  while (remaining.length) {
+    const { node, path } = remaining.pop()!;
+    if (node.id === exclude) continue;
+    const label = path ? `${path} / ${node.name}` : node.name;
+    options.push({
+      id: node.id,
+      label,
+      count: node.count,
+      effectiveActive: node.effectiveActive,
+    });
+    for (const child of [...node.children].reverse())
+      remaining.push({ node: child, path: label });
+  }
+  return options;
 }
 
 export function categoryParentOptions(
@@ -66,14 +92,101 @@ export function categoryParentOptions(
   exclude: string | null,
   locale: Locale,
 ) {
-  const excludeBranch = (nodes: CategoryNode[]): CategoryNode[] =>
-    nodes
-      .filter((node) => node.id !== exclude)
-      .map((node) => ({
-        ...node,
-        children: excludeBranch(node.children),
-      }));
-  return categoryOptions(excludeBranch(categoryTree(categories, locale)));
+  return categoryOptions(categoryTree(categories, locale), exclude);
+}
+
+type Localize = (de: string, en: string) => string;
+
+function CategoryActionMenu({
+  category,
+  L,
+  onAction,
+}: {
+  category: ArticleCategory;
+  L: Localize;
+  onAction: (action: CategoryAction, category: ArticleCategory) => void;
+}) {
+  const actions: {
+    action: CategoryAction;
+    label: string;
+    Icon: typeof Pencil;
+  }[] = [
+    {
+      action: "edit",
+      label: L("Kategorie bearbeiten", "Edit category"),
+      Icon: Pencil,
+    },
+    {
+      action: "child",
+      label: L("Unterkategorie anlegen", "Create subcategory"),
+      Icon: FolderPlus,
+    },
+    {
+      action: "move",
+      label: L("Kategorie verschieben", "Move category"),
+      Icon: FolderInput,
+    },
+    {
+      action: "duplicate",
+      label: L("Kategorie duplizieren", "Duplicate category"),
+      Icon: Copy,
+    },
+    category.active
+      ? {
+          action: "deactivate",
+          label: L("Kategorie deaktivieren", "Deactivate category"),
+          Icon: Power,
+        }
+      : {
+          action: "reactivate",
+          label: L("Kategorie reaktivieren", "Reactivate category"),
+          Icon: Power,
+        },
+  ];
+  const label = L(
+    `Aktionen für ${category.name}`,
+    `Actions for ${category.name}`,
+  );
+  return (
+    <details
+      className={categoryStyles.actions}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !event.currentTarget.open) return;
+        event.preventDefault();
+        event.currentTarget.open = false;
+        event.currentTarget.querySelector("summary")?.focus();
+      }}
+    >
+      <summary
+        className={categoryStyles.actionToggle}
+        aria-label={label}
+        title={label}
+      >
+        <Ellipsis aria-hidden="true" size={16} />
+      </summary>
+      <div className={categoryStyles.actionItems}>
+        {actions.map(({ action, label: actionLabel, Icon }) => (
+          <Button
+            key={action}
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={(event) => {
+              const disclosure = event.currentTarget.closest("details");
+              if (disclosure) {
+                disclosure.open = false;
+                disclosure.querySelector("summary")?.focus();
+              }
+              onAction(action, category);
+            }}
+          >
+            <Icon aria-hidden="true" size={15} />
+            {actionLabel}
+          </Button>
+        ))}
+      </div>
+    </details>
+  );
 }
 
 type Props = {
@@ -87,6 +200,12 @@ type Props = {
   onDescendants: (value: boolean) => void;
   onCreate: () => void;
   onEdit: (category: ArticleCategory) => void;
+  onCategoryAction?: (
+    action: CategoryAction,
+    category: ArticleCategory,
+  ) => void;
+  onCategoryDrop?: (categoryId: string, event: DragEvent<HTMLElement>) => void;
+  categoryDragType?: string;
 };
 
 export function CategoryNavigation({
@@ -100,13 +219,19 @@ export function CategoryNavigation({
   onDescendants,
   onCreate,
   onEdit,
+  onCategoryAction,
+  onCategoryDrop,
+  categoryDragType,
 }: Props) {
-  const L = (de: string, en: string) => (locale === "de" ? de : en);
+  const L: Localize = (de, en) => (locale === "de" ? de : en);
   const [search, setSearch] = useState("");
+  const [showInactive, setShowInactive] = useState(false);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [searchExpansion, setSearchExpansion] = useState<
     Record<string, boolean>
   >({});
+  const [previousSelection, setPreviousSelection] = useState(selected);
   const heading = useId();
   const searchId = useId();
   const pickerId = useId();
@@ -115,15 +240,45 @@ export function CategoryNavigation({
     [categories, locale],
   );
   const query = search.trim().toLocaleLowerCase(locale);
-  const visible = filterTree(tree, query, locale);
-  const selectedCategory = categories.find(({ id }) => id === selected);
-  const selectedAncestors = new Set<string>();
   const byId = new Map(categories.map((category) => [category.id, category]));
+  const selectedCategory = byId.get(selected);
+  const selectedAncestors = new Set<string>();
   let parentId = selectedCategory?.parentId;
   while (parentId && !selectedAncestors.has(parentId)) {
     selectedAncestors.add(parentId);
     parentId = byId.get(parentId)?.parentId;
   }
+  const matchesSearch = (category: ArticleCategory) =>
+    !query ||
+    category.name.toLocaleLowerCase(locale).includes(query) ||
+    category.categoryNumber?.toLocaleLowerCase(locale).includes(query);
+  const shown = showInactive
+    ? tree
+    : filterTree(tree, (node) => node.effectiveActive || node.id === selected);
+  const visible = query
+    ? filterTree(shown, (node) => Boolean(matchesSearch(node)))
+    : shown;
+
+  if (previousSelection !== selected) {
+    setPreviousSelection(selected);
+    if (selectedCategory) {
+      // A category picked from the article editor must be reachable even when
+      // its ancestors were collapsed or the tree retained an unrelated search.
+      const closed = [...selectedAncestors].filter(
+        (id) => expanded[id] === false,
+      );
+      if (closed.length)
+        setExpanded({
+          ...expanded,
+          ...Object.fromEntries(closed.map((id) => [id, true])),
+        });
+      if (query && !matchesSearch(selectedCategory)) {
+        setSearch("");
+        setSearchExpansion({});
+      }
+    }
+  }
+
   const number = new Intl.NumberFormat(locale);
   const countText = (count: number | undefined) =>
     !counts || count === undefined ? "—" : number.format(count);
@@ -141,17 +296,38 @@ export function CategoryNavigation({
       id: selected,
       label: selectedCategory.name,
       count: selectedCategory.count,
+      effectiveActive: selectedCategory.effectiveActive,
     });
 
-  function selectButton(id: string, name: string, count: number | undefined) {
+  function selectButton(
+    id: string,
+    name: string,
+    count: number | undefined,
+    category?: ArticleCategory,
+  ) {
+    const inactive = category?.effectiveActive === false;
+    const info = inactive
+      ? category.active
+        ? L("Übergeordnete Kategorie inaktiv", "Parent category inactive")
+        : L("Inaktiv", "Inactive")
+      : null;
     return (
       <button
         type="button"
         className={styles.categorySelect}
         aria-current={selected === id ? "true" : undefined}
+        aria-label={`${name} ${countText(count)}${info ? `, ${info}` : ""}`}
+        aria-description={category?.categoryNumber}
         onClick={() => onSelect(id)}
       >
-        <span>{name}</span>
+        <span>
+          {name}
+          {category && (
+            <small className={categoryStyles.metadata}>
+              {[category.categoryNumber, info].filter(Boolean).join(" · ")}
+            </small>
+          )}
+        </span>
         <span className={styles.count}>{countText(count)}</span>
       </button>
     );
@@ -162,11 +338,42 @@ export function CategoryNavigation({
       ? (searchExpansion[node.id] ?? true)
       : (expanded[node.id] ?? selectedAncestors.has(node.id));
     const childId = `${heading}-${node.id}`;
+    const acceptsDrop = (event: DragEvent<HTMLElement>) =>
+      write &&
+      node.effectiveActive &&
+      Boolean(
+        onCategoryDrop &&
+        categoryDragType &&
+        event.dataTransfer.types.includes(categoryDragType),
+      );
+    const actions = write && onCategoryAction;
     return (
       <li key={node.id}>
         <div
-          className={styles.categoryRow}
+          className={`${styles.categoryRow} ${actions ? categoryStyles.withActions : ""}`}
           style={{ paddingInlineStart: Math.min(depth, 7) * 9 }}
+          data-category-drop-target={node.id}
+          data-drop-active={dropTarget === node.id || undefined}
+          onDragOver={(event) => {
+            if (!acceptsDrop(event)) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = "copy";
+            setDropTarget(node.id);
+          }}
+          onDragLeave={(event) => {
+            if (
+              event.relatedTarget instanceof Node &&
+              event.currentTarget.contains(event.relatedTarget)
+            )
+              return;
+            setDropTarget((current) => (current === node.id ? null : current));
+          }}
+          onDrop={(event) => {
+            setDropTarget(null);
+            if (!acceptsDrop(event)) return;
+            event.preventDefault();
+            onCategoryDrop?.(node.id, event);
+          }}
         >
           {node.children.length ? (
             <Button
@@ -194,7 +401,10 @@ export function CategoryNavigation({
           ) : (
             <span aria-hidden="true" className={styles.toggleSpacer} />
           )}
-          {selectButton(node.id, node.name, node.count)}
+          {selectButton(node.id, node.name, node.count, node)}
+          {actions && (
+            <CategoryActionMenu category={node} L={L} onAction={actions} />
+          )}
         </div>
         {!!node.children.length && (
           <ul id={childId} className={styles.categoryItems} hidden={!open}>
@@ -251,12 +461,20 @@ export function CategoryNavigation({
               {name} ({countText(count)})
             </option>
           ))}
-          {mobileOptions.map(({ id, label, count }) => (
+          {mobileOptions.map(({ id, label, count, effectiveActive }) => (
             <option key={id} value={id}>
               {label} ({countText(count)})
+              {!effectiveActive ? ` · ${L("Inaktiv", "Inactive")}` : ""}
             </option>
           ))}
         </select>
+        {selectedCategory && write && onCategoryAction && (
+          <CategoryActionMenu
+            category={selectedCategory}
+            L={L}
+            onAction={onCategoryAction}
+          />
+        )}
       </div>
       {query && !visible.length && (
         <p className={styles.categoryEmpty} role="status">
@@ -271,10 +489,18 @@ export function CategoryNavigation({
         />
         {L("Unterkategorien einbeziehen", "Include subcategories")}
       </label>
+      <label className={styles.check}>
+        <input
+          type="checkbox"
+          checked={showInactive}
+          onChange={(event) => setShowInactive(event.target.checked)}
+        />
+        {L("Inaktive Kategorien anzeigen", "Show inactive categories")}
+      </label>
       {write && (
         <div className={styles.categoryActions}>
           <Button type="button" variant="outline" size="sm" onClick={onCreate}>
-            <FolderPlus aria-hidden="true" />{" "}
+            <FolderPlus aria-hidden="true" />
             {L("Kategorie anlegen", "Create category")}
           </Button>
           {selectedCategory && (
@@ -284,7 +510,7 @@ export function CategoryNavigation({
               size="sm"
               onClick={() => onEdit(selectedCategory)}
             >
-              <Pencil aria-hidden="true" />{" "}
+              <Pencil aria-hidden="true" />
               {L("Kategorie bearbeiten", "Edit category")}
             </Button>
           )}

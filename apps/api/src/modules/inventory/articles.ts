@@ -5,12 +5,14 @@ import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { audit, DomainError } from "../../shared.ts";
 import {
   createArticleInput,
-  createCategoryInput,
   createPositionInput,
   patchArticleInput,
-  patchCategoryInput,
 } from "./article-schemas.ts";
 import type { conversionQuery } from "./identity-schemas.ts";
+import {
+  applyCategoryAssignments,
+  planCategoryAssignments,
+} from "./article-categories.ts";
 import {
   listIdentifiers,
   lookupArticleId,
@@ -40,13 +42,6 @@ const identity = {
   version: true,
   baseUnitCode: true,
 } as const;
-const categoryView = {
-  id: true,
-  name: true,
-  parentId: true,
-  sortOrder: true,
-} as const;
-
 async function articleFor(tx: DbTx, scope: Scope, id: string) {
   const article = await tx.inventoryArticle.findFirst({
     where: { ...scopeFilter(scope), id },
@@ -66,7 +61,7 @@ export async function articleDetails(tx: DbTx, scope: Scope, id: string) {
   });
   const assignments = await tx.inventoryArticleCategory.findMany({
     where,
-    select: { categoryId: true },
+    select: { categoryId: true, isPrimary: true },
     orderBy: { categoryId: "asc" },
   });
   return {
@@ -75,6 +70,8 @@ export async function articleDetails(tx: DbTx, scope: Scope, id: string) {
     identifiers: await listIdentifiers(tx, scope, id),
     units: await articleUnits(tx, scope, id),
     categoryIds: assignments.map(({ categoryId }) => categoryId),
+    primaryCategoryId:
+      assignments.find(({ isPrimary }) => isPrimary)?.categoryId ?? null,
     positions: positions.map((position) => ({
       ...position,
       available: position.onHand - position.reserved,
@@ -145,20 +142,24 @@ export async function patchArticle(
   id: string,
   input: z.infer<typeof patchArticleInput>,
 ) {
-  const { version, categoryIds, identifiers, units, ...changes } = input;
+  const {
+    version,
+    categoryIds,
+    primaryCategoryId,
+    identifiers,
+    units,
+    ...changes
+  } = input;
   const article = await articleFor(tx, scope, id);
   if (article.version !== version)
     throw new DomainError("ARTICLE_VERSION_CONFLICT", 409);
   if (changes.ean !== undefined && changes.ean !== article.ean)
     await validatePrimaryGtin(tx, scope, changes.ean, id);
   const scoped = scopeFilter(scope);
-  if (categoryIds?.length) {
-    const count = await tx.inventoryCategory.count({
-      where: { ...scoped, id: { in: categoryIds } },
-    });
-    if (count !== categoryIds.length)
-      throw new DomainError("ARTICLE_CATEGORY_INVALID", 404);
-  }
+  const assignmentChanges = await planCategoryAssignments(tx, scope, id, {
+    categoryIds,
+    primaryCategoryId,
+  });
   const { count } = await tx.inventoryArticle.updateMany({
     where: { ...scoped, id, version },
     data: { ...changes, version: { increment: 1 } },
@@ -170,24 +171,8 @@ export async function patchArticle(
       data: { variant: changes.name },
     });
   }
-  if (categoryIds !== undefined) {
-    await tx.inventoryArticleCategory.deleteMany({
-      where: {
-        ...scoped,
-        articleId: id,
-        ...(categoryIds.length ? { categoryId: { notIn: categoryIds } } : {}),
-      },
-    });
-    if (categoryIds.length) {
-      await tx.inventoryArticleCategory.createMany({
-        data: categoryIds.map((categoryId) => ({
-          ...scoped,
-          articleId: id,
-          categoryId,
-        })),
-        skipDuplicates: true,
-      });
-    }
+  if (assignmentChanges) {
+    await applyCategoryAssignments(tx, scope, id, assignmentChanges);
   }
   if (units !== undefined) await replaceArticleUnits(tx, scope, article, units);
   if (
@@ -224,6 +209,10 @@ export async function patchArticle(
   await audit(tx, scope, "inventory.article.updated", id, {
     fields: Object.keys(changes),
     categoryAssignmentsChanged: categoryIds !== undefined,
+    primaryCategoryChanged:
+      assignmentChanges !== null &&
+      assignmentChanges.previousPrimaryId !==
+        assignmentChanges.primaryCategoryId,
     identifiersChanged: identifiers !== undefined,
     unitsChanged: units !== undefined,
   });
@@ -246,68 +235,4 @@ export async function convertUnits(
     await articleFor(tx, scope, id),
     input,
   );
-}
-
-async function validateParent(
-  tx: DbTx,
-  scope: Scope,
-  parentId: string | null | undefined,
-  subject?: string,
-) {
-  if (!parentId) return;
-  if (parentId === subject?.toLowerCase())
-    throw new DomainError("CATEGORY_CYCLE", 409);
-  const { projectId } = scope;
-  const parents = await tx.$queryRaw<{ id: string }[]>`
-    WITH RECURSIVE ancestors AS (
-      SELECT "id", "parentId" FROM "InventoryCategory"
-      WHERE "projectId" = ${projectId}::uuid AND "id" = ${parentId}::uuid
-      UNION
-      SELECT parent."id", parent."parentId" FROM "InventoryCategory" AS parent
-      JOIN ancestors ON parent."id" = ancestors."parentId"
-      WHERE parent."projectId" = ${projectId}::uuid
-    )
-    SELECT "id" FROM ancestors
-  `;
-  if (!parents.length) throw new DomainError("NOT_FOUND", 404);
-  if (parents.some(({ id }) => id === subject?.toLowerCase()))
-    throw new DomainError("CATEGORY_CYCLE", 409);
-}
-
-export async function createCategory(
-  tx: DbTx,
-  scope: Scope,
-  input: z.infer<typeof createCategoryInput>,
-) {
-  await validateParent(tx, scope, input.parentId);
-  const category = await tx.inventoryCategory.create({
-    data: { ...ids(scope), ...input },
-    select: categoryView,
-  });
-  await audit(tx, scope, "inventory.category.created", category.id);
-  return category;
-}
-
-export async function patchCategory(
-  tx: DbTx,
-  scope: Scope,
-  id: string,
-  input: z.infer<typeof patchCategoryInput>,
-) {
-  const where = { ...scopeFilter(scope), id };
-  if (
-    !(await tx.inventoryCategory.findFirst({ where, select: { id: true } }))
-  ) {
-    throw new DomainError("NOT_FOUND", 404);
-  }
-  await validateParent(tx, scope, input.parentId, id);
-  const category = await tx.inventoryCategory.update({
-    where,
-    data: input,
-    select: categoryView,
-  });
-  await audit(tx, scope, "inventory.category.updated", id, {
-    fields: Object.keys(input),
-  });
-  return category;
 }

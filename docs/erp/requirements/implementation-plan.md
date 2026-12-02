@@ -25,6 +25,8 @@ AP01 includes 98 P1, 50 P2 and 0 P3 requirements. The table names each ID once a
 
 ## B. Internal category, manufacturer, brand and classification
 
+[AP01.2 implementation and evidence](ap01-2-category-management.md) records the completed local category and primary-assignment slice. Maker, brand and the other classification work stays in the scope below.
+
 - **Data model and migration.** Reuse InventoryCategory and scoped assignment PK/FKs. Add stable optional primary category constrained to membership. Keep merchandise group, flat tag and category identity distinct. Decide maker identity, optional shared party/contact types and explicit standalone brand ownership/maker relationship. Add typed file roles for maker/category media after agreeing the Platform file link contract. Use an additive migration that preserves all old categories and emits unmatched or ambiguous candidate references.
 - **Backend and API.** Expand the category and maker paths under Inventory-owned permissions. Preserve visible filters, counts and optimistic article edits. Define scoped duplicate/move semantics and cycle prevention. Add typed maker and brand references with distinct manufacturer and supplier roles. Keep new shared CRM references bounded and optional.
 - **Frontend.** Extend category dialogs and full article/category detail using the existing context slot, category chooser and grouped metadata. Add primary selection, separate filters, maker/brand forms and scoped relation views. Provide keyboard equivalents for category assignment gestures.

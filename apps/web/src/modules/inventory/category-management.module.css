@@ -1,0 +1,88 @@
+.withActions.withActions {
+  position: relative;
+  grid-template-columns: 28px minmax(0, 1fr) 28px;
+}
+
+.withActions[data-drop-active] {
+  border-radius: 8px;
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+}
+
+.metadata {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.withActions .actions {
+  grid-column: 1 / -1;
+}
+
+.withActions .actionToggle {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+}
+
+.actionToggle {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  inline-size: 28px;
+  min-block-size: 36px;
+  border-radius: 8px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.actionToggle::-webkit-details-marker {
+  display: none;
+}
+
+.actionToggle:hover,
+.actions[open] > .actionToggle {
+  background: var(--muted);
+}
+
+.actionItems {
+  grid-column: 2 / -1;
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  padding: 4px 0 6px;
+}
+
+.actionItems :global(.button) {
+  max-inline-size: 100%;
+  white-space: normal;
+  text-align: start;
+}
+
+.impact {
+  display: grid;
+  gap: 8px;
+}
+
+.impact p,
+.impact ul {
+  margin: 0;
+}
+
+.impact ul {
+  max-block-size: 10rem;
+  overflow: auto;
+  padding-inline-start: 1.5rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .actionToggle,
+  .actionItems :global(.button) {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+}

@@ -3559,22 +3559,31 @@ model InventoryArticleIdentifier {
 }
 
 model InventoryCategory {
-  id          String  @id @db.Uuid
-  workspaceId String  @db.Uuid
-  projectId   String  @db.Uuid
-  name        String
-  parentId    String? @db.Uuid
-  sortOrder   Int     @default(0)
+  id             String   @id @db.Uuid
+  workspaceId    String   @db.Uuid
+  projectId      String   @db.Uuid
+  name           String
+  parentId       String?  @db.Uuid
+  sortOrder      Int      @default(0)
+  // The INSERT trigger allocates a project-local number when this placeholder is omitted.
+  categoryNumber String   @default("")
+  active         Boolean  @default(true)
+  version        Int      @default(1)
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime @default(now()) @db.Timestamptz(3)
 
   @@unique([workspaceId, projectId, id])
+  @@unique([projectId, categoryNumber], map: "INVENTORY_CATEGORY_NUMBER_CONFLICT")
   @@index([projectId, parentId, sortOrder])
 }
 
 model InventoryArticleCategory {
-  workspaceId String @db.Uuid
-  projectId   String @db.Uuid
-  articleId   String @db.Uuid
-  categoryId  String @db.Uuid
+  workspaceId String  @db.Uuid
+  projectId   String  @db.Uuid
+  articleId   String  @db.Uuid
+  categoryId  String  @db.Uuid
+  // The migration adds the partial unique index for the primary assignment.
+  isPrimary   Boolean @default(false)
 
   @@id([projectId, articleId, categoryId])
   @@index([projectId, categoryId])
