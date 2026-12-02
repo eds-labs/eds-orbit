@@ -123,6 +123,6 @@ For an isolated recreation, use --catalog-dir before the subcommand. Copy the ar
 
 If a write is interrupted, the command prints the digest needed to resume when it detects the pending plan. Run import --apply with that same digest. The resume step checks both target files before finishing. If either changed externally after interruption, reconcile against the pending plan and the Git version before continuing.
 
-## Next review in AP00
+## AP00 review and AP01 plan
 
-Start with stable ID-based evidence for the existing Inventory article workspace. Trace the model and migrations, the API, the current UI, and their tests before assigning statuses. Include role, tenant, and module activation checks. Then review boundaries for shared partner and item identity, purchasing, base inventory versus WMS, and BI. Record unresolved ownership, licensing, derived values, and migration decisions before planning schema work.
+The AP00 evidence traces each catalog ID across database, backend, frontend and tests. The implementation status file retains the current evaluations. See the [gap analysis](gap-analysis.md), [module ownership](module-ownership.md), [data model](data-model.md), [AP01 implementation plan](implementation-plan.md) and [AP00 report snapshot](audit/ap00/progress.md).
