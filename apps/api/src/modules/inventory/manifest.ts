@@ -23,6 +23,8 @@ export const inventoryModule: ServerModule = {
     "InventoryCategoryAttribute",
     "InventoryArticleAttribute",
     "InventoryArticleAttributeOption",
+    "InventoryVariantGroup",
+    "InventoryVariant",
     "InventoryArticleIdentifier",
     "InventoryArticleUnit",
     "InventoryUnit",

@@ -369,6 +369,13 @@ try {
   await migrator.query(
     'GRANT UPDATE ("textValue","numericValue","booleanValue","unitCode","translations","version","updatedAt") ON "InventoryArticleAttribute" TO orbit_app',
   );
+  // Variant groups are archived without changing axis or member identities.
+  await migrator.query(
+    'GRANT SELECT,INSERT ON "InventoryVariantGroup","InventoryVariant" TO orbit_app',
+  );
+  await migrator.query(
+    'GRANT UPDATE ("name","active","version","updatedAt") ON "InventoryVariantGroup" TO orbit_app',
+  );
   await migrator.query('GRANT SELECT,INSERT,UPDATE,DELETE ON "ProjectListPreference" TO orbit_app');
   // Finance records (spec §4): no DELETE for the business role, so posted
   // entries, their documents and payments cannot be removed; project

@@ -68,6 +68,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       { id: string; cookie: string; email: string }
     >();
     const orgs: string[] = [];
+    let requestNumber = 0;
 
     function request(
       method: Method,
@@ -76,8 +77,17 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       who: Person = "owner",
       project = projectId,
     ) {
+      // Each synthetic request has its own IP; the combined suites exceed the
+      // production per-IP write quota without exercising rate limiting here.
+      const client = requestNumber++;
       return app.inject({
         method,
+        remoteAddress: [
+          198,
+          19,
+          Math.floor(client / 250),
+          (client % 250) + 1,
+        ].join("."),
         url: `/api/projects/${project}${route}`,
         headers: {
           origin: process.env.APP_ORIGIN!,
@@ -879,6 +889,520 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       } finally {
         setEntitlementsResolver();
       }
+    });
+
+    describe("sellable variant groups", () => {
+      type Variant = {
+        articleId: string;
+        sku: string;
+        optionIds: string[];
+        created: boolean;
+      };
+      type Candidate = {
+        key: string;
+        optionIds: string[];
+        label: string;
+        existingArticleId: string | null;
+      };
+      type VariantGroup = {
+        group: RecordRef & { variantCount: number };
+        axes: RecordRef[];
+        variants: Variant[];
+      };
+      const path = (id: string) => "/variant-groups/" + id;
+      const createGroup = (code: string, axisIds: string[]) =>
+        success<VariantGroup>(
+          inventory("POST", "/variant-groups", {
+            code,
+            name: code,
+            axisIds,
+            baseUnitCode: "piece",
+          }),
+        );
+      const axis = (code: string) =>
+        addDefinition(code, "single", { variantAxis: true, filterable: true });
+      const preview = (
+        id: string,
+        selections: { definitionId: string; optionIds: string[] }[],
+        locale = "de",
+      ) =>
+        success<{ version: number; candidates: Candidate[] }>(
+          inventory("POST", path(id) + "/preview?locale=" + locale, {
+            selections,
+          }),
+        );
+      const apply = (
+        group: RecordRef,
+        variants: { optionIds: string[]; sku: string; ean?: string | null }[],
+      ) =>
+        inventory("POST", path(group.id) + "/apply", {
+          version: group.version,
+          variants,
+        });
+
+      it("canonicalizes scoped single-choice axes and previews each combination only once", async () => {
+        const color = await axis("VAR_COLOR");
+        const size = await axis("VAR_SIZE");
+        const red = await createOption(color.id, "RED");
+        const blue = await createOption(color.id, "BLUE");
+        const small = await createOption(size.id, "SMALL");
+        const large = await createOption(size.id, "LARGE");
+        await success(
+          inventory("PATCH", "/attributes/" + color.id + "/options/" + red.id, {
+            version: red.version,
+            translations: { en: { name: "Translated Red" } },
+          }),
+        );
+        const unsupported = await addDefinition("VAR_UNSUPPORTED", "multi", {
+          variantAxis: true,
+        });
+        await failure(
+          inventory("POST", "/variant-groups", {
+            code: "VAR_BAD",
+            name: "Invalid axes",
+            axisIds: [unsupported.id],
+            baseUnitCode: "piece",
+          }),
+          400,
+          "INVENTORY_VARIANT_AXES_INVALID",
+        );
+        await failure(
+          inventory("POST", "/variant-groups", {
+            code: "VAR_DUP_AXIS",
+            name: "Duplicate axes",
+            axisIds: [color.id, color.id],
+            baseUnitCode: "piece",
+          }),
+          400,
+          "INVENTORY_VARIANT_AXES_INVALID",
+        );
+        const { group, axes } = await createGroup("var_config", [
+          size.id,
+          color.id,
+        ]);
+        expect(group.code).toBe("VAR_CONFIG");
+        expect(axes.map(({ id }) => id)).toEqual([color.id, size.id].sort());
+        await failure(
+          inventory("POST", "/variant-groups", {
+            code: "var_config",
+            name: "Duplicate code",
+            axisIds: [color.id],
+            baseUnitCode: "piece",
+          }),
+          409,
+          "INVENTORY_VARIANT_GROUP_CODE_CONFLICT",
+        );
+        const selected = [
+          { definitionId: color.id, optionIds: [red.id, blue.id] },
+          { definitionId: size.id, optionIds: [small.id, large.id] },
+        ];
+        const first = await preview(group.id, selected, "en");
+        const second = await preview(
+          group.id,
+          [...selected].reverse().map(({ definitionId, optionIds }) => ({
+            definitionId,
+            optionIds: [...optionIds].reverse(),
+          })),
+          "en",
+        );
+        expect(first).toEqual(second);
+        expect(first.candidates).toHaveLength(4);
+        expect(new Set(first.candidates.map(({ key }) => key)).size).toBe(4);
+        expect(
+          first.candidates.filter(({ label }) =>
+            label.includes("Translated Red"),
+          ),
+        ).toHaveLength(2);
+        expect(
+          first.candidates.every(
+            ({ existingArticleId }) => existingArticleId === null,
+          ),
+        ).toBe(true);
+        await failure(
+          inventory("POST", path(group.id) + "/preview", {
+            selections: [selected[0], selected[0]],
+          }),
+          400,
+          "INVENTORY_VARIANT_AXES_INVALID",
+        );
+        await failure(
+          inventory("POST", path(group.id) + "/preview", {
+            selections: [
+              { definitionId: color.id, optionIds: [small.id] },
+              selected[1],
+            ],
+          }),
+          400,
+          "INVENTORY_VARIANT_OPTIONS_INVALID",
+        );
+        await failure(
+          apply(group, [
+            {
+              optionIds: [...first.candidates[0]!.optionIds].reverse(),
+              sku: "VAR-SWAPPED",
+            },
+          ]),
+          400,
+          "INVENTORY_VARIANT_OPTIONS_INVALID",
+        );
+        expect(
+          (await success<VariantGroup>(inventory("GET", path(group.id))))
+            .variants,
+        ).toEqual([]);
+        const firstPair = first.candidates[0]!;
+        const { variants } = await success<{ variants: Variant[] }>(
+          apply(group, [
+            { optionIds: firstPair.optionIds, sku: "VAR-TWO-AXES" },
+          ]),
+        );
+        const child = await success<Article>(
+          inventory("GET", "/articles/" + variants[0]!.articleId),
+        );
+        const effective = await attributes(child);
+        for (const [index, { id }] of axes.entries())
+          expect(rowFor(effective, id)).toMatchObject({
+            identityLocked: true,
+            value: { kind: "single", optionIds: [firstPair.optionIds[index]] },
+          });
+        const otherGroup = await createGroup("VAR_OTHER_GROUP", [
+          color.id,
+          size.id,
+        ]);
+        const repeatedPair = await success<{ variants: Variant[] }>(
+          apply(otherGroup.group, [
+            { optionIds: firstPair.optionIds, sku: "VAR-OTHER-PAIR" },
+          ]),
+        );
+        expect(repeatedPair.variants[0]!.articleId).not.toBe(child.id);
+      });
+
+      it("creates selected sellable children atomically and replays concurrent requests without duplicates", async () => {
+        const fabric = await axis("VAR_FABRIC");
+        const cotton = await createOption(fabric.id, "COTTON");
+        const linen = await createOption(fabric.id, "LINEN");
+        const wool = await createOption(fabric.id, "WOOL");
+        const { group } = await createGroup("VAR_TEXTILES", [fabric.id]);
+        const original = {
+          optionIds: [cotton.id],
+          sku: "VAR-COTTON",
+          ean: "04006381333931",
+        };
+        const copies = await Promise.all([
+          success<{ variants: Variant[] }>(apply(group, [original])),
+          success<{ variants: Variant[] }>(apply(group, [original])),
+        ]);
+        const [created, replay] = copies.flatMap(({ variants }) => variants);
+        expect([created!.created, replay!.created].sort()).toEqual([
+          false,
+          true,
+        ]);
+        expect(created!.articleId).toBe(replay!.articleId);
+        expect(created!.articleId).not.toBe(group.id);
+        expect(
+          await success(inventory("GET", "/articles/" + created!.articleId)),
+        ).toMatchObject({
+          sku: original.sku,
+          ean: original.ean,
+          unit: "piece",
+          positions: [],
+        });
+        expect(
+          await success(
+            inventory("GET", "/articles/" + created!.articleId + "/variant"),
+          ),
+        ).toMatchObject({
+          variant: {
+            group: { id: group.id },
+            child: { articleId: created!.articleId, ean: original.ean },
+          },
+        });
+        const shown = await preview(group.id, [
+          { definitionId: fabric.id, optionIds: [cotton.id, linen.id] },
+        ]);
+        expect(
+          shown.candidates.find(({ optionIds }) => optionIds[0] === cotton.id)
+            ?.existingArticleId,
+        ).toBe(created!.articleId);
+        await failure(
+          apply(group, [{ ...original, sku: "VAR-REPLACEMENT" }]),
+          409,
+          "INVENTORY_VARIANT_COMBINATION_CONFLICT",
+        );
+        const linenInput = { optionIds: [linen.id], sku: "VAR-LINEN" };
+        await failure(
+          apply(group, [
+            linenInput,
+            { optionIds: [wool.id], sku: " var-cotton " },
+          ]),
+          409,
+          "INVENTORY_SKU_CONFLICT",
+        );
+        await failure(
+          apply(group, [
+            linenInput,
+            { optionIds: [wool.id], sku: "VAR-WOOL", ean: "4006381333931" },
+          ]),
+          409,
+          "INVENTORY_IDENTIFIER_CONFLICT",
+        );
+        await failure(
+          apply(group, [linenInput, linenInput]),
+          409,
+          "INVENTORY_VARIANT_COMBINATION_CONFLICT",
+        );
+        await failure(
+          apply(group, [{ ...linenInput, ean: "4006381333932" }]),
+          400,
+          "INVENTORY_GTIN_INVALID",
+        );
+        expect(
+          (await success<VariantGroup>(inventory("GET", path(group.id)))).group
+            .variantCount,
+        ).toBe(1);
+        const query = encodeURIComponent("VAR-LINEN");
+        expect(
+          await success(inventory("GET", "/articles?q=" + query)),
+        ).toMatchObject({ items: [] });
+      });
+
+      it("keeps typed axes read-only and books inventory separately on each child UUID", async () => {
+        const finish = await axis("VAR_FINISH");
+        const matte = await createOption(finish.id, "MATTE");
+        const polished = await createOption(finish.id, "POLISHED");
+        const local = await addDefinition("VAR_LOCAL_TEXT", "text");
+        const { group } = await createGroup("VAR_HARDWARE", [finish.id]);
+        const { variants } = await success<{ variants: Variant[] }>(
+          apply(group, [
+            { optionIds: [matte.id], sku: "VAR-MATTE" },
+            { optionIds: [polished.id], sku: "VAR-POLISHED" },
+          ]),
+        );
+        const first = await success<Article>(
+          inventory("GET", "/articles/" + variants[0]!.articleId),
+        );
+        const second = variants[1]!.articleId;
+        expect(rowFor(await attributes(first), finish.id)).toMatchObject({
+          identityLocked: true,
+          value: { kind: "single", optionIds: [matte.id] },
+        });
+        await failure(
+          inventory("PATCH", "/articles/" + first.id, {
+            version: first.version,
+            attributes: [{ definitionId: finish.id, value: null }],
+          }),
+          409,
+          "INVENTORY_VARIANT_AXIS_LOCKED",
+        );
+        await edit(first, {
+          attributes: [
+            {
+              definitionId: local.id,
+              value: { kind: "text", text: "Child-specific" },
+            },
+          ],
+        });
+        expect(rowFor(await attributes(first), local.id)).toMatchObject({
+          identityLocked: false,
+          value: { kind: "text", text: "Child-specific" },
+        });
+        await failure(
+          inventory("POST", "/articles/" + group.id + "/positions", {
+            location: "east",
+          }),
+          404,
+        );
+        await failure(inventory("GET", "/articles/" + group.id), 404);
+        const book = async (id: string, quantity: number) => {
+          const article = await success<{ positions: { id: string }[] }>(
+            inventory("POST", "/articles/" + id + "/positions", {
+              location: "east",
+            }),
+          );
+          const position = article.positions[0]!;
+          await success(
+            inventory("POST", "/items/" + position.id + "/movements", {
+              externalKey: randomUUID(),
+              kind: "receipt",
+              delta: quantity,
+              reason: "Synthetic independent receipt",
+            }),
+          );
+          return position.id;
+        };
+        const leftPosition = await book(first.id, 3);
+        const rightPosition = await book(second, 8);
+        expect(leftPosition).not.toBe(rightPosition);
+        expect(
+          await success(inventory("GET", "/articles/" + first.id)),
+        ).toMatchObject({
+          positions: [{ id: leftPosition, onHand: 3 }],
+        });
+        expect(
+          await success(inventory("GET", "/articles/" + second)),
+        ).toMatchObject({
+          positions: [{ id: rightPosition, onHand: 8 }],
+        });
+        const query = encodeURIComponent(
+          JSON.stringify([
+            {
+              definitionId: finish.id,
+              op: "options",
+              optionIds: [polished.id],
+            },
+          ]),
+        );
+        expect(
+          await success(
+            inventory("GET", "/articles?attributeFilters=" + query),
+          ),
+        ).toMatchObject({
+          items: [{ id: second }],
+        });
+      });
+
+      it("preserves historical combinations through axis and group archival and protects the generation version", async () => {
+        const format = await axis("VAR_FORMAT");
+        const small = await createOption(format.id, "SMALL");
+        const large = await createOption(format.id, "LARGE");
+        const { group } = await createGroup("VAR_PRINT", [format.id]);
+        const selected = { optionIds: [small.id], sku: "VAR-FORMAT-S" };
+        const { variants } = await success<{ variants: Variant[] }>(
+          apply(group, [selected]),
+        );
+        await failure(
+          inventory("PATCH", "/attributes/" + format.id, {
+            version: format.version,
+            variantAxis: false,
+          }),
+          409,
+          "INVENTORY_VARIANT_AXIS_IN_USE",
+        );
+        await success(
+          inventory(
+            "PATCH",
+            "/attributes/" + format.id + "/options/" + small.id,
+            {
+              version: small.version,
+              name: "Historic format",
+              active: false,
+            },
+          ),
+        );
+        expect(await success(inventory("GET", path(group.id)))).toMatchObject({
+          variants: [
+            { articleId: variants[0]!.articleId, label: "Historic format" },
+          ],
+        });
+        expect(await success(apply(group, [selected]))).toMatchObject({
+          variants: [{ articleId: variants[0]!.articleId, created: false }],
+        });
+        await failure(
+          inventory("POST", path(group.id) + "/preview", {
+            selections: [{ definitionId: format.id, optionIds: [small.id] }],
+          }),
+          400,
+          "INVENTORY_VARIANT_OPTIONS_INVALID",
+        );
+        const archived = await success<VariantGroup>(
+          inventory("PATCH", path(group.id), {
+            version: group.version,
+            active: false,
+          }),
+        );
+        await failure(
+          apply(group, [{ optionIds: [large.id], sku: "VAR-FORMAT-L" }]),
+          409,
+          "INVENTORY_VARIANT_VERSION_CONFLICT",
+        );
+        await failure(
+          apply(archived.group, [
+            { optionIds: [large.id], sku: "VAR-FORMAT-L" },
+          ]),
+          409,
+          "INVENTORY_VARIANT_GROUP_INACTIVE",
+        );
+        expect(
+          await success(
+            inventory(
+              "GET",
+              "/articles/" + variants[0]!.articleId + "/variant",
+            ),
+          ),
+        ).toMatchObject({
+          variant: {
+            group: { id: group.id, active: false },
+            child: { articleId: variants[0]!.articleId },
+          },
+        });
+      });
+
+      it("enforces Inventory rights, project scope and the pre-expansion combination limit", async () => {
+        const first = await axis("VAR_WIDE_FIRST");
+        const second = await axis("VAR_WIDE_SECOND");
+        const { group } = await createGroup("VAR_SCOPED", [
+          first.id,
+          second.id,
+        ]);
+        await failure(
+          inventory("GET", path(group.id), undefined, "viewer"),
+          403,
+        );
+        await failure(
+          inventory(
+            "PATCH",
+            path(group.id),
+            { version: group.version, active: false },
+            "viewer",
+          ),
+          403,
+        );
+        await failure(
+          inventory("GET", path(group.id), undefined, "owner", sibling),
+          404,
+        );
+        await failure(
+          inventory("GET", path(group.id), undefined, "owner", foreign),
+          404,
+        );
+        await failure(
+          inventory("GET", "/variant-groups", undefined, "owner", disabled),
+          404,
+          "MODULE_DISABLED",
+        );
+        await failure(
+          inventory(
+            "POST",
+            "/variant-groups",
+            {
+              code: "VAR_SCOPED",
+              name: "Foreign axes",
+              baseUnitCode: "piece",
+              axisIds: [first.id],
+            },
+            "owner",
+            sibling,
+          ),
+          400,
+          "INVENTORY_VARIANT_AXES_INVALID",
+        );
+        const selections = [];
+        for (const [definition, count] of [
+          [first, 11],
+          [second, 10],
+        ] as const) {
+          const optionIds = [];
+          for (let index = 0; index < count; index++)
+            optionIds.push(
+              (await createOption(definition.id, "CHOICE_" + index)).id,
+            );
+          selections.push({ definitionId: definition.id, optionIds });
+        }
+        await failure(
+          inventory("POST", path(group.id) + "/preview", { selections }),
+          400,
+          "INVENTORY_VARIANT_LIMIT",
+        );
+      });
     });
   },
 );

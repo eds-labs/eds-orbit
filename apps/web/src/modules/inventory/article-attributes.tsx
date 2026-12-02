@@ -50,6 +50,7 @@ function addedRow(definition: AttributeDefinition): EffectiveAttribute {
     conflict: false,
     sources: [],
     issue: null,
+    identityLocked: false,
   };
 }
 
@@ -197,7 +198,9 @@ export function ArticleAttributes({
             </legend>
             {items.map((item) => {
               const { definition } = item;
-              const edit = draft.attributeEdits[definition.id];
+              const edit = item.identityLocked
+                ? undefined
+                : draft.attributeEdits[definition.id];
               const value = edit ? edit.value : item.value;
               const title = labelFor(definition, locale, fallbackLocale);
               const description = descriptionFor(
@@ -207,7 +210,7 @@ export function ArticleAttributes({
               );
               const pending =
                 draft.saving || loaded.loading || Boolean(loaded.error);
-              const editable = write && definition.active;
+              const editable = write && definition.active && !item.identityLocked;
               const setValue = (next: typeof value) =>
                 draft.setAttribute(definition, next, item.value);
               const issue = edit
@@ -267,7 +270,14 @@ export function ArticleAttributes({
                           fallbackLocale,
                         )}
                       </div>
-                      {write && value !== null && (
+                      {item.identityLocked && (
+                        <p className={styles.meta}>
+                          {de
+                            ? "Die Variantenkombination legt diesen Wert fest."
+                            : "This value is fixed by the variant combination."}
+                        </p>
+                      )}
+                      {write && !item.identityLocked && value !== null && (
                         <div>
                           <Button
                             type="button"
@@ -294,7 +304,8 @@ export function ArticleAttributes({
                   )}
                   {defaultValue !== null &&
                     value === null &&
-                    !item.conflict && (
+                    !item.conflict &&
+                    !item.identityLocked && (
                       <div className={styles.actions}>
                         <span className={styles.meta}>
                           {de

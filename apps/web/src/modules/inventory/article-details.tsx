@@ -55,6 +55,7 @@ type ArticleTab = "overview" | FullArticleSection;
 import { ArticleMakerFields } from "./article-maker-fields";
 import { ArticleClassificationFields } from "./classification-fields";
 import { ArticleAttributes } from "./article-attributes";
+import { ArticleVariantInfo } from "./article-variant";
 import { attributeIssueLabel, attributeValueLabel } from "./attribute-value-field";
 import { labelFor } from "./attribute-api";
 
@@ -1231,9 +1232,17 @@ const fullSections = [
   },
   { id: "categories", label: { de: "Kategorien", en: "Categories" } },
   { id: "attributes", label: { de: "Attribute und Merkmale", en: "Attributes and characteristics" } },
+  { id: "variants", label: { de: "Varianten", en: "Variants" } },
 ] as const;
 type FullArticleSection =
-  "master" | "identifiers" | "units" | "positions" | "booking" | "categories" | "attributes";
+  | "master"
+  | "identifiers"
+  | "units"
+  | "positions"
+  | "booking"
+  | "categories"
+  | "attributes"
+  | "variants";
 
 function ArticleSections({
   active,
@@ -1398,6 +1407,7 @@ export function ArticleDetails({
     { id: "booking", label: L("Bestandsbuchung", "Stock booking") },
     { id: "categories", label: L("Kategorien", "Categories") },
     { id: "attributes", label: L("Merkmale", "Attributes") },
+    { id: "variants", label: L("Varianten", "Variants") },
   ];
   const showIdentifiers =
     active === "identifiers" || (!full && active === "master");
@@ -1447,6 +1457,9 @@ export function ArticleDetails({
           locale={locale}
           L={L}
         />
+      )}
+      {active === "variants" && (
+        <ArticleVariantInfo base={base} articleId={detail.id} locale={locale} />
       )}
       {editing && (
         <form

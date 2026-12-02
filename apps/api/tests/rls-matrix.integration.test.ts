@@ -62,6 +62,8 @@ const PROJECT_TABLES = [
   "InventoryManufacturerBrand",
   "InventoryManufacturerDocument",
   "InventoryUnit",
+  "InventoryVariant",
+  "InventoryVariantGroup",
   "KnowledgeChunk",
   "KnowledgeDocument",
   "KnowledgeIndex",
@@ -284,6 +286,8 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     InventoryManufacturer: [true, true, false, false],
     InventoryManufacturerBrand: [true, true, false, true],
     InventoryManufacturerDocument: [true, true, false, true],
+    InventoryVariant: [true, true, false, false],
+    InventoryVariantGroup: [true, true, false, false],
     // Disabling a module keeps its row (WP1.4).
     ProjectModule: [true, true, true, false],
     // ADR 0016: links are removed softly; events are append-only and
@@ -848,13 +852,24 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
           color: "blue",
         },
       });
+      const variantUnit = await tx.inventoryUnit.create({
+        data: {
+          ...projectScope,
+          code: "piece",
+          label: "Piece",
+          dimension: "count",
+          factorNumerator: "1",
+          factorDenominator: "1",
+        },
+      });
       const article = await tx.inventoryArticle.create({
         data: {
           ...projectScope,
           id: randomUUID(),
           sku: "RLS",
           name: "Synthetic valve",
-          unit: "piece",
+          unit: variantUnit.code,
+          baseUnitCode: variantUnit.code,
           itemGroupId: itemGroup.id,
         },
       });
@@ -915,6 +930,41 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
           definitionId: attributeDefinition.id,
           optionId: attributeOption.id,
           kind: "multi",
+        },
+      });
+      const variantAxis = await tx.inventoryAttributeDefinition.create({
+        data: {
+          ...attributeRow(),
+          groupId: attributeGroup.id,
+          code: "SIZE",
+          name: "Synthetic size",
+          kind: "single",
+          variantAxis: true,
+        },
+      });
+      const variantOption = await tx.inventoryAttributeOption.create({
+        data: {
+          ...attributeRow(),
+          definitionId: variantAxis.id,
+          code: "STANDARD",
+          name: "Standard",
+        },
+      });
+      const variantGroup = await tx.inventoryVariantGroup.create({
+        data: {
+          ...attributeRow(),
+          code: "VALVE",
+          name: "Synthetic valve family",
+          baseUnitCode: variantUnit.code,
+          axisIds: [variantAxis.id],
+        },
+      });
+      await tx.inventoryVariant.create({
+        data: {
+          ...projectScope,
+          articleId: article.id,
+          groupId: variantGroup.id,
+          optionIds: [variantOption.id],
         },
       });
       const unit = await tx.inventoryUnit.create({
@@ -2139,6 +2189,8 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         "sortOrder",
       ],
       InventoryArticleTag: [],
+      InventoryVariant: [],
+      InventoryVariantGroup: ["active", "name", "updatedAt", "version"],
       InventoryItemGroup: [
         "active",
         "description",

@@ -43,6 +43,7 @@ import {
 import {
   applyArticleAttributeChanges,
   effectiveArticleAttributes,
+  requireEditableArticleAttributes,
 } from "./article-attributes.ts";
 
 const scopeFilter = ({ workspaceId, projectId }: Scope) => ({
@@ -133,7 +134,7 @@ async function addPosition(
   });
 }
 
-export async function createArticle(
+export async function insertArticle(
   tx: DbTx,
   scope: Scope,
   input: z.infer<typeof createArticleInput>,
@@ -175,6 +176,15 @@ export async function createArticle(
   if (tagChanges) await applyArticleTags(tx, scope, article.id, tagChanges);
   if (location !== undefined) await addPosition(tx, scope, article, location);
   await audit(tx, scope, "inventory.article.created", article.id);
+  return article;
+}
+
+export async function createArticle(
+  tx: DbTx,
+  scope: Scope,
+  input: z.infer<typeof createArticleInput>,
+) {
+  const article = await insertArticle(tx, scope, input);
   return articleDetails(tx, scope, article.id);
 }
 
@@ -218,6 +228,7 @@ export async function patchArticle(
     article.itemGroupId,
   );
   const tagChanges = await planArticleTags(tx, scope, id, tagIds);
+  if (attributes) await requireEditableArticleAttributes(tx, scope, id, attributes);
   const scoped = scopeFilter(scope);
   const assignmentChanges = await planCategoryAssignments(tx, scope, id, {
     categoryIds,

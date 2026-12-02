@@ -3696,6 +3696,37 @@ model InventoryArticleAttributeOption {
   @@index([projectId, definitionId, optionId, valueId], map: "inv_article_attr_option_idx")
 }
 
+/// Non-orderable parent. Axes are immutable, ordered UUIDs of single-select definitions.
+model InventoryVariantGroup {
+  id           String   @id @db.Uuid
+  workspaceId  String   @db.Uuid
+  projectId    String   @db.Uuid
+  code         String
+  name         String
+  baseUnitCode String
+  axisIds      String[] @db.Uuid
+  active       Boolean  @default(true)
+  version      Int      @default(1)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, id], map: "inv_variant_group_scope_key")
+  @@unique([projectId, code], map: "INVENTORY_VARIANT_GROUP_CODE_CONFLICT")
+  @@index([projectId, baseUnitCode], map: "inv_variant_group_unit_idx")
+  @@index([axisIds], type: Gin, map: "inv_variant_group_axes_idx")
+}
+
+/// A sellable article owns one immutable combination of its group's axes.
+model InventoryVariant {
+  articleId   String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  groupId     String   @db.Uuid
+  optionIds   String[] @db.Uuid
+
+  @@unique([groupId, optionIds], map: "INVENTORY_VARIANT_COMBINATION_CONFLICT")
+}
+
 /// Shared business addresses. CRM-only customer data remains in its originating model.
 model BusinessPartnerAddress {
   id          String  @id @db.Uuid

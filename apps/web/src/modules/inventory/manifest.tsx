@@ -1,8 +1,9 @@
-import { Factory, Layers3, Package, SlidersHorizontal, Tag, Tags } from "lucide-react";
+import { Factory, GitFork, Layers3, Package, SlidersHorizontal, Tag, Tags } from "lucide-react";
 import type { WebModule } from "@/platform/shell/types";
 import { InventoryView } from "./inventory";
 import { AttributeWorkspace } from "./attribute-workspace";
 import { InventoryArticleView } from "./article-view";
+import { VariantWorkspace } from "./variant-workspace";
 import {
   ArticleTagWorkspace,
   ItemGroupWorkspace,
@@ -80,6 +81,17 @@ export const inventoryWeb: WebModule = {
         label: { en: "Article attributes", de: "Artikelmerkmale" },
         icon: SlidersHorizontal,
         order: 5,
+      },
+    },
+    {
+      key: "inventory-variant-groups",
+      path: "variant-groups",
+      subpaths: true,
+      component: VariantWorkspace,
+      nav: {
+        label: { en: "Variant groups", de: "Variantengruppen" },
+        icon: GitFork,
+        order: 6,
       },
     },
     {

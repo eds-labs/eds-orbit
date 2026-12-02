@@ -248,6 +248,8 @@ try {
       0,
     );
 
+  await migrator.query(migrationSql("202612020006_inventory_variants"));
+
   const grants = spawnSync(
     process.execPath,
     ["--import", "tsx", "scripts/db-deploy.ts", "--grants-only"],

@@ -95,6 +95,7 @@ export type EffectiveAttribute = {
   suggested: AttributeValue | null;
   required: boolean;
   conflict: boolean;
+  identityLocked: boolean;
   sources: AttributeSource[];
   issue:
     | "missing-required"

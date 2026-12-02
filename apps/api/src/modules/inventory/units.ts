@@ -203,7 +203,7 @@ async function customUnit(tx: DbTx, scope: Scope, code: string) {
 
 async function requireUnused(tx: DbTx, scope: Scope, code: string) {
   const where = scopeOf(scope);
-  const [article, conversion, identifier] = await Promise.all([
+  const [article, conversion, identifier, variantGroup] = await Promise.all([
     tx.inventoryArticle.findFirst({
       where: { ...where, baseUnitCode: code },
       select: { id: true },
@@ -216,8 +216,12 @@ async function requireUnused(tx: DbTx, scope: Scope, code: string) {
       where: { ...where, unitCode: code },
       select: { id: true },
     }),
+    tx.inventoryVariantGroup.findFirst({
+      where: { ...where, baseUnitCode: code },
+      select: { id: true },
+    }),
   ]);
-  if (article || conversion || identifier)
+  if (article || conversion || identifier || variantGroup)
     invalid("INVENTORY_UNIT_IN_USE", 409);
 }
 

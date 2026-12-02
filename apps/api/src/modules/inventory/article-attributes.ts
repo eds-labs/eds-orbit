@@ -20,6 +20,7 @@ import {
   attributeGroupView,
 } from "./attribute-admin-schemas.ts";
 import { planCategoryAssignments } from "./article-categories.ts";
+import { lockedArticleVariantAxes } from "./variant-identity.ts";
 import {
   findCategoryAttributeRules,
   suggestAttributeValue,
@@ -68,6 +69,7 @@ export const articleAttributesView = z.strictObject({
       group: attributeGroupView,
       value: attributeValueSchema.nullable(),
       valueVersion: z.int().positive().nullable(),
+      identityLocked: z.boolean(),
       suggested: attributeValueSchema.nullable(),
       required: z.boolean(),
       conflict: z.boolean(),
@@ -244,7 +246,10 @@ export async function effectiveArticleAttributes(
       quality: "complete",
     };
 
-  const definitions = await readAttributeDefinitions(tx, scope, definitionIds);
+  const [definitions, lockedAxes] = await Promise.all([
+    readAttributeDefinitions(tx, scope, definitionIds),
+    lockedArticleVariantAxes(tx, scope, articleId),
+  ]);
   const groups = await tx.inventoryAttributeGroup.findMany({
     where: {
       ...projectScope(scope),
@@ -284,6 +289,7 @@ export async function effectiveArticleAttributes(
         group: groupsById.get(definition.groupId)!,
         value: stored?.value ?? null,
         valueVersion: stored?.row.version ?? null,
+        identityLocked: lockedAxes.has(definition.id),
         suggested: stored || !definition.active ? null : suggested,
         required,
         conflict,
@@ -338,6 +344,18 @@ export async function readEffectiveArticleAttributes(
       ? preview.primaryCategoryId
       : (assigned.find(({ isPrimary }) => isPrimary)?.categoryId ?? null),
   );
+}
+
+export async function requireEditableArticleAttributes(
+  tx: DbTx,
+  scope: Scope,
+  articleId: string,
+  changes: AttributeChange[],
+) {
+  if (!changes.length) return;
+  const lockedAxes = await lockedArticleVariantAxes(tx, scope, articleId);
+  if (changes.some(({ definitionId }) => lockedAxes.has(definitionId)))
+    throw new DomainError("INVENTORY_VARIANT_AXIS_LOCKED", 409);
 }
 
 export async function applyArticleAttributeChanges(

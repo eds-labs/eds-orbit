@@ -15,6 +15,7 @@ import {
   readEffectiveArticleAttributes,
 } from "./article-attributes.ts";
 import { registerClassificationRoutes } from "./classification-routes.ts";
+import { registerVariantRoutes } from "./variant-routes.ts";
 import { listArticles } from "./article-list.ts";
 import {
   getArticlePreference,
@@ -83,6 +84,7 @@ export const routes: RoutesContribution = (context) => {
   registerManufacturerRoutes(context, base, routeContract);
   registerClassificationRoutes(context, base, routeContract);
   registerAttributeAdminRoutes(context, base, routeContract);
+  registerVariantRoutes(context, base, routeContract);
   const itemBase = `${base}/items`;
   const articleBase = `${base}/articles`;
   const categoryBase = `${base}/categories`;

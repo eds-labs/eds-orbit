@@ -286,6 +286,7 @@ try {
 
   // Keep the AP01.4 snapshot above separate from the current grants.
   await migrator.query(sql("202612020005_inventory_attributes"));
+  await migrator.query(sql("202612020006_inventory_variants"));
 
   const grants = spawnSync(
     process.execPath,

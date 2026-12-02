@@ -528,6 +528,13 @@ export async function updateAttributeDefinition(
   if (changes.groupId !== undefined && changes.groupId !== old.groupId)
     await requireActiveGroup(tx, scope, changes.groupId);
   const next = { ...old, ...changes };
+  if (
+    (next.kind !== old.kind || next.variantAxis !== old.variantAxis) &&
+    (await tx.inventoryVariantGroup.count({
+      where: { ...attributeScope(scope), axisIds: { has: id } },
+    }))
+  )
+    throw conflict("INVENTORY_VARIANT_AXIS_IN_USE");
   validateDefinitionConfig(next);
   const validationChanged = validationFields.some(
     (field) => !equalRuleValue(field, next, old),
