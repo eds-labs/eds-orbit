@@ -7,7 +7,7 @@ test.skip(
   "requires the isolated AP02 owner and purchasable article fixture",
 );
 
-test("saves and reopens a sourced local purchase draft in Purchasing", async ({
+test("validates quantities and reopens the selected tier in a purchase draft", async ({
   page,
 }, testInfo) => {
   const { projectId } = JSON.parse(readFileSync(SEED, "utf8")) as {
@@ -50,9 +50,17 @@ test("saves and reopens a sourced local purchase draft in Purchasing", async ({
       currency: "EUR",
       net: "23.450001",
       validFrom: "2026-01-01",
+      conditions: {
+        minOrderQuantity: "2",
+        orderMultiple: "1",
+        tiers: [{ minQuantity: "5", net: "20.444444" }],
+      },
     },
   );
   await page.goto(`/p/${projectId}/purchasing`);
+  const search = page.getByLabel("Find suppliers", { exact: true });
+  await search.fill(supplierName);
+  await search.press("Enter");
   await page.getByRole("button", { name: supplierName, exact: true }).click();
   await page.getByRole("tab", { name: "Sources", exact: true }).click();
   await page.getByRole("button", { name: "Prices", exact: true }).click();
@@ -72,10 +80,40 @@ test("saves and reopens a sourced local purchase draft in Purchasing", async ({
     .getByRole("combobox", { name: "Purchasing unit", exact: true })
     .selectOption("piece");
   await draft.getByLabel("Price date", { exact: true }).fill("2026-12-01");
-  await draft.getByLabel("Quantity", { exact: true }).fill("5");
-  await draft
-    .getByRole("button", { name: "Save order draft", exact: true })
-    .click();
+  const quantity = draft.getByLabel("Quantity", { exact: true });
+  const save = draft.getByRole("button", {
+    name: "Save order draft",
+    exact: true,
+  });
+  await expect(draft.getByText(/minimum order quantity/i)).toBeVisible();
+  await expect(save).toBeDisabled();
+  await quantity.fill("3");
+  const baseQuote = draft.getByText("23.450001 EUR / piece", { exact: true });
+  await expect(baseQuote).toBeVisible();
+  await expect(save).toBeEnabled();
+  await quantity.fill("4.5");
+  await expect(draft.getByText(/multiple/i)).toBeVisible();
+  await expect(baseQuote).toHaveCount(0);
+  await expect(save).toBeDisabled();
+  await quantity.fill("5");
+  await expect(
+    draft.getByText(/20\.444444 EUR \/ piece · Tier from 5\.000000 piece/),
+  ).toBeVisible();
+  await expect(baseQuote).toHaveCount(0);
+  const saved = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/purchasing/order-drafts") &&
+      response.request().method() === "POST",
+  );
+  await save.click();
+  const response = await saved;
+  expect(response.status(), await response.text()).toBe(200);
+  expect((await response.json()).lines).toMatchObject([
+    {
+      quantity: "5.000000",
+      price: { net: "20.444444", appliedTierMinimum: "5.000000" },
+    },
+  ]);
   await expect(
     dialog.getByText("Order draft saved", { exact: true }),
   ).toBeVisible();
@@ -92,6 +130,9 @@ test("saves and reopens a sourced local purchase draft in Purchasing", async ({
   await dialog.getByText("Purchase order drafts", { exact: true }).click();
   await dialog.getByRole("button", { name: /^Draft [0-9a-f]{8}$/ }).click();
   await expect(dialog.getByText(lineName, { exact: true })).toBeVisible();
+  await expect(
+    dialog.getByText("Tier from 5.000000 piece", { exact: true }),
+  ).toBeVisible();
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     await visibleLine.scrollIntoViewIfNeeded();

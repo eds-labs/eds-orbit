@@ -48,9 +48,15 @@ import {
   PRICE_WRITE,
   READ,
   SETTINGS,
+  STOCK_READ,
   WRITE,
 } from "./permissions.ts";
 import * as schemas from "../../../../../packages/schemas/src/purchasing.ts";
+import {
+  priceComparisonQuery,
+  priceComparisonView,
+} from "../../../../../packages/schemas/src/purchasing-comparison.ts";
+import { compareArticlePrices } from "./price-comparison.ts";
 import {
   purchasingPartnerOrdersQuery,
   purchasingPartnerOrdersView,
@@ -257,6 +263,20 @@ export const routes: RoutesContribution = ({ app, auth }) => {
           schemas.articleReferenceQuery.parse(req.query),
         ),
       ),
+  );
+  app.get(
+    `${base}/articles/:id/price-comparison`,
+    route(priceComparisonView, { querystring: priceComparisonQuery }),
+    (req) =>
+      inPurchasing(req, PRICE_READ, async (tx, scope) => {
+        await scopeFor(auth, req, scope.projectId, STOCK_READ);
+        return compareArticlePrices(
+          tx,
+          scope,
+          id(req),
+          priceComparisonQuery.parse(req.query),
+        );
+      }),
   );
   app.get(
     `${base}/articles/:id/sources`,

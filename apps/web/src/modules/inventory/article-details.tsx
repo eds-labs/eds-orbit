@@ -1705,6 +1705,7 @@ export function ArticleDetails({
           projectId={projectId}
           locale={locale}
           canWrite={purchasingWrite && !detail.master.eligibility.purchase}
+          baseUnitCode={detail.baseUnitCode}
         />
       )}
       {active === "safety" && (

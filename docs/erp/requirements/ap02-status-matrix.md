@@ -7,10 +7,10 @@ AP00 status is historical evidence. The package reports record checks run in thi
 
 | Layer | Verified | Implemented | Partial | Missing |
 | --- | ---: | ---: | ---: | ---: |
-| Database | 64 | 0 | 37 | 56 |
-| Backend | 64 | 0 | 37 | 56 |
-| Frontend | 63 | 0 | 35 | 59 |
-| Tests | 63 | 0 | 35 | 59 |
+| Database | 72 | 0 | 34 | 51 |
+| Backend | 72 | 0 | 34 | 51 |
+| Frontend | 71 | 0 | 32 | 54 |
+| Tests | 71 | 0 | 32 | 54 |
 
 ## AP02.1 — Gemeinsamer Geschäftspartnerstamm
 
@@ -139,22 +139,22 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | BEZ-002 | Bevorzugter Lieferant | verified | verified | verified | verified | Both native workspaces list the same scoped article/supplier source. Leading zeros, exact links, paged reads, concurrent preference, archival and independent roles are verified. |
 | BEZ-003 | Lieferantenartikelnummer | verified | verified | verified | verified | Both native workspaces list the same scoped article/supplier source. Leading zeros, exact links, paged reads, concurrent preference, archival and independent roles are verified. |
 | BEZ-004 | Artikelbezeichnung beim Lieferanten | verified | verified | verified | verified | Both native workspaces list the same scoped article/supplier source. Leading zeros, exact links, paged reads, concurrent preference, archival and independent roles are verified. |
-| BEZ-005 | Einkaufspreis je Lieferant | partial | partial | partial | partial | Purchasing has immutable dated, exact net price revisions with currency and Inventory unit ratios. Stock-tracked orders now freeze the selected revision. Purchasing price comparison across units or currencies, full validity windows and tiers remain open. |
-| BEZ-006 | Einkaufswährung | partial | partial | partial | partial | Purchasing has immutable dated, exact net price revisions with currency and Inventory unit ratios. Stock-tracked orders now freeze the selected revision. Purchasing price comparison across units or currencies, full validity windows and tiers remain open. |
-| BEZ-007 | Einkaufsstaffelpreise | missing | missing | missing | missing | Represent boundary, unit, currency and rule validity; test overlaps. |
-| BEZ-008 | Mindestbestellmenge | missing | missing | missing | missing | Add positive supplier minimum and check proposed purchase line unit/quantity. |
-| BEZ-009 | Bestellintervall / Bestellvielfaches | missing | missing | missing | missing | Clarify minimum multiple versus calendar cadence and enforce with item unit conversion. |
+| BEZ-005 | Einkaufspreis je Lieferant | verified | verified | verified | verified | Each supplier source holds exact private net revisions in the selected ISO or supported four-letter currency. The order and comparison resolve the same currency and dated revision. |
+| BEZ-006 | Einkaufswährung | verified | verified | verified | verified | Each supplier source holds exact private net revisions in the selected ISO or supported four-letter currency. The order and comparison resolve the same currency and dated revision. |
+| BEZ-007 | Einkaufsstaffelpreise | verified | verified | verified | verified | One immutable Purchasing price revision has a base price and up to 20 strictly ascending quantity tiers. Browser and HTTP cover exact threshold selection and persisted history. |
+| BEZ-008 | Mindestbestellmenge | verified | verified | verified | verified | An optional exact minimum in the purchase unit is checked by the quote resolver, draft, issuance and comparison. Inputs below the minimum are rejected. |
+| BEZ-009 | Bestellintervall / Bestellvielfaches | verified | verified | verified | verified | The order quantity must be an exact multiple of the configured step from zero in the purchase unit. Purchase drafts and issue checks share the same rule, with no automatic rounding. |
 | BEZ-010 | Verpackungseinheit | missing | missing | missing | missing | Define units and exact conversion ratios for inbound ordering/receipt. |
 | BEZ-011 | Lieferzeit | verified | verified | verified | verified | Optional calendar days apply to the individual source, with an explicit zero and a supplier-level fallback. Both source views use the same precedence. |
 | BEZ-012 | Lieferantenbestand | verified | verified | verified | verified | Scoped supplier availability reports show exact quantities, including zero and missing, independently of internal Inventory. |
 | BEZ-013 | Letzte Bestandsaktualisierung | verified | verified | verified | verified | The supplier report time, acceptance time, age and owner-configured expiry are verified through HTTP and browser flows. |
 | BEZ-014 | Dropshipping möglich | missing | missing | missing | missing | Add per-source override of approved supplier policy, with handoff and traceability. |
 | BEZ-015 | Lieferanten-Produktlink | verified | verified | verified | verified | The owner maintains an optional HTTP(S) product URL with credential and scheme validation. Both native projections expose the exact safe link. |
-| BEZ-016 | Gültigkeitszeitraum der Konditionen | partial | partial | partial | partial | Purchasing has immutable dated, exact net price revisions with currency and Inventory unit ratios. Stock-tracked orders now freeze the selected revision. Purchasing price comparison across units or currencies, full validity windows and tiers remain open. |
-| BEZ-017 | Historie der Einkaufspreise | partial | partial | partial | partial | Purchasing has immutable dated, exact net price revisions with currency and Inventory unit ratios. Stock-tracked orders now freeze the selected revision. Purchasing price comparison across units or currencies, full validity windows and tiers remain open. |
-| BEZ-018 | Automatischer Lieferantenpreisvergleich | missing | missing | missing | missing | Define ranking inputs, currency/date, minimum constraints and reason; avoid writing redundant price outputs. |
+| BEZ-016 | Gültigkeitszeitraum der Konditionen | verified | verified | verified | verified | Inclusive UTC start and optional end apply to one source, currency and purchase unit. Same-day revisions are ordered by version. Expiry never reactivates a superseded revision. |
+| BEZ-017 | Historie der Einkaufspreise | verified | verified | verified | verified | Immutable price history stores the base net, dates, each tier and quantity limits. The browser reopens the exact revision and issued order snapshots retain their applied price. |
+| BEZ-018 | Automatischer Lieferantenpreisvergleich | verified | verified | verified | verified | Purchasing compares equal article base quantities by exact net total within the requested currency, after authorized unit conversion, validity and quantity checks. Supplier stock freshness is shown separately. |
 | LIE-021 | Einkaufspreisliste | missing | missing | missing | missing | Model price list, scoped supplier/item identity, currency/version/effective dates; link supplier import preview. |
-| LIE-022 | Rabattstaffeln | missing | missing | missing | missing | Define tier thresholds, overlap/rounding and priority against item price schedules. |
+| LIE-022 | Rabattstaffeln | partial | partial | partial | partial | Quantity-dependent net prices are authoritative and tested. An independently configured percentage or rebate schedule and its precedence remain open. |
 | LIE-033 | Zugeordnete Artikel | verified | verified | verified | verified | Both native workspaces list the same scoped article/supplier source. Leading zeros, exact links, paged reads, concurrent preference, archival and independent roles are verified. |
 | LIE-050 | Preislisten | partial | partial | partial | partial | Design typed supplier-specific artifact references and relationship to executable price-list versions. |
 

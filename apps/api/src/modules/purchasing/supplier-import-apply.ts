@@ -11,7 +11,7 @@ import {
 } from "../inventory/contract.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
 import { PRICE_WRITE } from "./permissions.ts";
-import { appendPrice, effectivePrice } from "./prices.ts";
+import { appendPrice, flatImportPreviousPrice } from "./prices.ts";
 import {
   requireSupplierImportActor,
   supplierImportBatchDetail,
@@ -85,11 +85,17 @@ export async function applySupplierImport(
       throw new DomainError("SUPPLIER_IMPORT_STALE", 409);
     }
     const { currency, unitCode, validFrom } = row.next;
-    const { price } = await effectivePrice(tx, actor, supplierId, source.id, {
-      currency,
-      unitCode,
-      asOf: validFrom,
-    });
+    const price = await flatImportPreviousPrice(
+      tx,
+      actor,
+      supplierId,
+      source.id,
+      {
+        currency,
+        unitCode,
+        asOf: validFrom,
+      },
+    );
     const units = await purchasingPriceUnits(tx, actor, source.articleId);
     if (
       price?.id !== row.previous?.id ||

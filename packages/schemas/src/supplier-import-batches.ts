@@ -71,6 +71,7 @@ export const supplierImportApplication = z.strictObject({
 export const supplierImportBatchIssue = z.enum([
   ...supplierImportIssue.options,
   "PRICE_FIELDS_INVALID",
+  "PRICE_CONDITIONS_UNSUPPORTED",
   "CURRENCY_UNSUPPORTED",
   "INVENTORY_UNIT_INCOMPATIBLE",
 ]);

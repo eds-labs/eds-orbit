@@ -1,13 +1,14 @@
 import { z } from "zod";
-import { effectivePriceQuery, sourcePrice, uuid } from "./purchasing.ts";
+import {
+  effectivePriceQuery,
+  purchaseQuantity as quantity,
+  sourcePrice,
+  uuid,
+} from "./purchasing.ts";
 
 const currency = effectivePriceQuery.shape.currency;
 const unitCode = effectivePriceQuery.shape.unitCode;
 const version = z.int().positive().max(2_147_483_647);
-const quantity = z
-  .string()
-  .regex(/^\d{1,12}(?:\.\d{1,6})?$/)
-  .refine((value) => /[1-9]/.test(value));
 const dateString = z.iso.date();
 const draftLineInput = z.strictObject({
   sourceId: uuid,

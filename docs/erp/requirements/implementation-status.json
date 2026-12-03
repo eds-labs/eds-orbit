@@ -1582,12 +1582,13 @@
     {
       "requirementId": "BEZ-005",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-5-bezugsquellen.md#tier-prices-and-comparison",
         "docs/erp/requirements/ap02-5-bezugsquellen.md",
         "docs/erp/requirements/ap02-6-beschaffung.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-005"
@@ -1598,19 +1599,21 @@
         "Observed — Vendor invoice may show payable totals; there is no structured item/vendor purchase unit price.",
         "Gap or follow-up — Own versioned supplier item prices and use commercial snapshot for accepted orders.",
         "Audit dependencies — LIE-021, BEZ-006, BEZ-016",
-        "AP02 local review — Purchasing has immutable dated, exact net price revisions with currency and Inventory unit ratios. Stock-tracked orders now freeze the selected revision. Purchasing price comparison across units or currencies, full validity windows and tiers remain open."
+        "AP02 local review — Purchasing has immutable dated, exact net price revisions with currency and Inventory unit ratios. Stock-tracked orders now freeze the selected revision. Purchasing price comparison across units or currencies, full validity windows and tiers remain open.",
+        "AP02.5 pricing follow-up — Each supplier source holds exact private net revisions in the selected ISO or supported four-letter currency. The order and comparison resolve the same currency and dated revision."
       ],
-      "lastReviewedAt": "2026-12-03T15:15:12Z"
+      "lastReviewedAt": "2026-12-03T16:53:35Z"
     },
     {
       "requirementId": "BEZ-006",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-5-bezugsquellen.md#tier-prices-and-comparison",
         "docs/erp/requirements/ap02-5-bezugsquellen.md",
         "docs/erp/requirements/ap02-6-beschaffung.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-006"
@@ -1621,19 +1624,21 @@
         "Observed — Finance and Sales transactions carry currency. Supplier source relation and own purchasing currency are absent.",
         "Gap or follow-up — Validate currency at supplier conditions source and preserve native currency in purchase agreements.",
         "Audit dependencies — BEZ-005, LIE-017",
-        "AP02 local review — Purchasing has immutable dated, exact net price revisions with currency and Inventory unit ratios. Stock-tracked orders now freeze the selected revision. Purchasing price comparison across units or currencies, full validity windows and tiers remain open."
+        "AP02 local review — Purchasing has immutable dated, exact net price revisions with currency and Inventory unit ratios. Stock-tracked orders now freeze the selected revision. Purchasing price comparison across units or currencies, full validity windows and tiers remain open.",
+        "AP02.5 pricing follow-up — Each supplier source holds exact private net revisions in the selected ISO or supported four-letter currency. The order and comparison resolve the same currency and dated revision."
       ],
-      "lastReviewedAt": "2026-12-03T15:15:12Z"
+      "lastReviewedAt": "2026-12-03T16:53:35Z"
     },
     {
       "requirementId": "BEZ-007",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-5-bezugsquellen.md#tier-prices-and-comparison",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-007"
       ],
       "relatedIssues": [],
@@ -1641,19 +1646,21 @@
       "notes": [
         "Observed — No quantity band table or API resolving a price for one supplier and item.",
         "Gap or follow-up — Represent boundary, unit, currency and rule validity; test overlaps.",
-        "Audit dependencies — BEZ-005, LIE-022"
+        "Audit dependencies — BEZ-005, LIE-022",
+        "AP02.5 pricing follow-up — One immutable Purchasing price revision has a base price and up to 20 strictly ascending quantity tiers. Browser and HTTP cover exact threshold selection and persisted history."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T16:53:35Z"
     },
     {
       "requirementId": "BEZ-008",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-5-bezugsquellen.md#tier-prices-and-comparison",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-008"
       ],
       "relatedIssues": [],
@@ -1661,19 +1668,21 @@
       "notes": [
         "Observed — Stock receipts validate movement quantities, not supplier item minimum quantity.",
         "Gap or follow-up — Add positive supplier minimum and check proposed purchase line unit/quantity.",
-        "Audit dependencies — BEZ-001, BEZ-009"
+        "Audit dependencies — BEZ-001, BEZ-009",
+        "AP02.5 pricing follow-up — An optional exact minimum in the purchase unit is checked by the quote resolver, draft, issuance and comparison. Inputs below the minimum are rejected."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T16:53:35Z"
     },
     {
       "requirementId": "BEZ-009",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-5-bezugsquellen.md#tier-prices-and-comparison",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-009"
       ],
       "relatedIssues": [],
@@ -1681,9 +1690,10 @@
       "notes": [
         "Observed — No ordering increment or recurrence model on a supplier-item association.",
         "Gap or follow-up — Clarify minimum multiple versus calendar cadence and enforce with item unit conversion.",
-        "Audit dependencies — BEZ-008, BEZ-010"
+        "Audit dependencies — BEZ-008, BEZ-010",
+        "AP02.5 pricing follow-up — The order quantity must be an exact multiple of the configured step from zero in the purchase unit. Purchase drafts and issue checks share the same rule, with no automatic rounding."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T16:53:35Z"
     },
     {
       "requirementId": "BEZ-010",
@@ -1816,12 +1826,13 @@
     {
       "requirementId": "BEZ-016",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-5-bezugsquellen.md#tier-prices-and-comparison",
         "docs/erp/requirements/ap02-5-bezugsquellen.md",
         "docs/erp/requirements/ap02-6-beschaffung.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-016"
@@ -1832,19 +1843,21 @@
         "Observed — Contracts has term timelines for subscriptions, but supplier item price/conditions are absent.",
         "Gap or follow-up — Version agreement sets by effective period; define resolution and overlap behavior.",
         "Audit dependencies — BEZ-005, BEZ-007, PRE-014",
-        "AP02 local review — Purchasing has immutable dated, exact net price revisions with currency and Inventory unit ratios. Stock-tracked orders now freeze the selected revision. Purchasing price comparison across units or currencies, full validity windows and tiers remain open."
+        "AP02 local review — Purchasing has immutable dated, exact net price revisions with currency and Inventory unit ratios. Stock-tracked orders now freeze the selected revision. Purchasing price comparison across units or currencies, full validity windows and tiers remain open.",
+        "AP02.5 pricing follow-up — Inclusive UTC start and optional end apply to one source, currency and purchase unit. Same-day revisions are ordered by version. Expiry never reactivates a superseded revision."
       ],
-      "lastReviewedAt": "2026-12-03T15:15:12Z"
+      "lastReviewedAt": "2026-12-03T16:53:35Z"
     },
     {
       "requirementId": "BEZ-017",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-5-bezugsquellen.md#tier-prices-and-comparison",
         "docs/erp/requirements/ap02-5-bezugsquellen.md",
         "docs/erp/requirements/ap02-6-beschaffung.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-017"
@@ -1855,19 +1868,21 @@
         "Observed — Sales snapshot history contains outgoing prices; Finance has no supplier item permissioned purchase-price history.",
         "Gap or follow-up — Store immutable revisions/receipt-unit cost linked to vendor and item with source conditions history.",
         "Audit dependencies — BEZ-005, BEZ-016, PRE-002",
-        "AP02 local review — Purchasing has immutable dated, exact net price revisions with currency and Inventory unit ratios. Stock-tracked orders now freeze the selected revision. Purchasing price comparison across units or currencies, full validity windows and tiers remain open."
+        "AP02 local review — Purchasing has immutable dated, exact net price revisions with currency and Inventory unit ratios. Stock-tracked orders now freeze the selected revision. Purchasing price comparison across units or currencies, full validity windows and tiers remain open.",
+        "AP02.5 pricing follow-up — Immutable price history stores the base net, dates, each tier and quantity limits. The browser reopens the exact revision and issued order snapshots retain their applied price."
       ],
-      "lastReviewedAt": "2026-12-03T15:15:12Z"
+      "lastReviewedAt": "2026-12-03T16:53:35Z"
     },
     {
       "requirementId": "BEZ-018",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-5-bezugsquellen.md#tier-prices-and-comparison",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-018"
       ],
       "relatedIssues": [],
@@ -1875,9 +1890,10 @@
       "notes": [
         "Observed — No comparable vendor quotes or ranking over price, unit, freight or availability.",
         "Gap or follow-up — Define ranking inputs, currency/date, minimum constraints and reason; avoid writing redundant price outputs.",
-        "Audit dependencies — BEZ-002, BEZ-005, BEZ-012, LIE-025"
+        "Audit dependencies — BEZ-002, BEZ-005, BEZ-012, LIE-025",
+        "AP02.5 pricing follow-up — Purchasing compares equal article base quantities by exact net total within the requested currency, after authorized unit conversion, validity and quantity checks. Supplier stock freshness is shown separately."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T16:53:35Z"
     },
     {
       "requirementId": "BEZ-019",
@@ -7688,12 +7704,13 @@
     {
       "requirementId": "LIE-022",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-5-bezugsquellen.md#tier-prices-and-comparison",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-022"
       ],
       "relatedIssues": [],
@@ -7701,9 +7718,10 @@
       "notes": [
         "Observed — No supplier quantity/amount discount bands, nor application of bands in purchase pricing.",
         "Gap or follow-up — Define tier thresholds, overlap/rounding and priority against item price schedules.",
-        "Audit dependencies — LIE-021, BEZ-007"
+        "Audit dependencies — LIE-021, BEZ-007",
+        "AP02.5 pricing follow-up — Quantity-dependent net prices are authoritative and tested. An independently configured percentage or rebate schedule and its precedence remain open."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T16:53:35Z"
     },
     {
       "requirementId": "LIE-023",

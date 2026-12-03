@@ -27,7 +27,7 @@ import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { authorize } from "../../platform/tenancy/permissions.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
 import { IMPORT_DECIDE, PRICE_WRITE } from "./permissions.ts";
-import { effectivePrice, priceOptions } from "./prices.ts";
+import { flatImportPreviousPrice, priceOptions } from "./prices.ts";
 import {
   assertActiveImportSupplier,
   matchSupplierImport,
@@ -342,17 +342,28 @@ async function candidateRows(
       invalid.push({ row: match.row, issue: "INVENTORY_UNIT_INCOMPATIBLE" });
       continue;
     }
-    const { price: previous } = await effectivePrice(
-      tx,
-      scope,
-      supplierId,
-      match.sourceId,
-      {
-        currency: proposed.data.currency,
-        unitCode: unit.unitCode,
-        asOf: proposed.data.validFrom,
-      },
-    );
+    let previous: SourcePrice | null;
+    try {
+      previous = await flatImportPreviousPrice(
+        tx,
+        scope,
+        supplierId,
+        match.sourceId,
+        {
+          currency: proposed.data.currency,
+          unitCode: unit.unitCode,
+          asOf: proposed.data.validFrom,
+        },
+      );
+    } catch (error) {
+      if (
+        !(error instanceof DomainError) ||
+        error.code !== "SUPPLIER_IMPORT_PRICE_CONDITIONS_UNSUPPORTED"
+      )
+        throw error;
+      invalid.push({ row: match.row, issue: "PRICE_CONDITIONS_UNSUPPORTED" });
+      continue;
+    }
     const next = {
       ...unit,
       currency: proposed.data.currency,

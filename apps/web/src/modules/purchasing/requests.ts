@@ -30,6 +30,19 @@ export function label(locale: Locale) {
   return (de: string, en: string) => (locale === "de" ? de : en);
 }
 
+function quantityDetail(error: unknown, field: string, locale: Locale) {
+  if (
+    !(error instanceof ApiError) ||
+    !error.detail ||
+    typeof error.detail !== "object"
+  )
+    return null;
+  const value = (error.detail as Record<string, unknown>)[field];
+  if (typeof value !== "string" || !/^\d{1,12}(?:\.\d{1,6})?$/.test(value))
+    return null;
+  return locale === "de" ? value.replace(".", ",") : value;
+}
+
 export function purchasingError(error: unknown, locale: Locale) {
   const L = label(locale);
   const code = error instanceof ApiError ? error.code : "";
@@ -69,6 +82,30 @@ export function purchasingError(error: unknown, locale: Locale) {
         "Die Menge überschreitet die offene Restmenge.",
         "The quantity exceeds the remaining amount.",
       );
+    case "PURCHASE_MINIMUM_QUANTITY": {
+      const minimum = quantityDetail(error, "minOrderQuantity", locale);
+      return minimum
+        ? L(
+            `Die Mindestbestellmenge beträgt ${minimum} in der gewählten Einkaufseinheit.`,
+            `The minimum order quantity is ${minimum} in the selected purchasing unit.`,
+          )
+        : L(
+            "Die Menge unterschreitet die Mindestbestellmenge.",
+            "The quantity is below the minimum order quantity.",
+          );
+    }
+    case "PURCHASE_ORDER_MULTIPLE": {
+      const multiple = quantityDetail(error, "orderMultiple", locale);
+      return multiple
+        ? L(
+            `Bestelle ein Vielfaches von ${multiple} in der gewählten Einkaufseinheit.`,
+            `Order a multiple of ${multiple} in the selected purchasing unit.`,
+          )
+        : L(
+            "Die Menge muss ein gültiges Bestellvielfaches sein.",
+            "The quantity must be a valid order multiple.",
+          );
+    }
     case "PURCHASE_QUANTITY_INCOMPATIBLE":
       return L(
         "Die Menge lässt sich nicht in ganze Lagereinheiten umrechnen.",

@@ -5287,6 +5287,8 @@ model PurchasingSourcePrice {
   numerator     String
   denominator   String
   validFrom     DateTime @db.Date
+  validUntil    DateTime? @db.Date
+  conditions    Json?
   createdAt     DateTime @default(now()) @db.Timestamptz(3)
 
   @@unique([projectId, sourceId, sourceVersion], map: "purchasing_price_source_version_key")

@@ -79,11 +79,19 @@ function DraftPanel({
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const attempt = useRef<{ key: string; requestId: string } | null>(null);
-  const price = useScopedResource<{ price: SourcePrice | null }>(
-    options && currency && unitCode && date
-      ? `${path}/prices/effective?${new URLSearchParams({ currency, unitCode, asOf: date })}`
-      : null,
-  );
+  const quantityText = quantity.trim().replace(",", ".");
+  const quantityValid =
+    /^\d{1,12}(?:\.\d{1,6})?$/.test(quantityText) && /[1-9]/.test(quantityText);
+  const pricePath =
+    options && currency && unitCode && date && quantityValid
+      ? `${path}/prices/effective?${new URLSearchParams({
+          currency,
+          unitCode,
+          asOf: date,
+          quantity: quantityText,
+        })}`
+      : null;
+  const price = useScopedResource<{ price: SourcePrice | null }>(pricePath);
   const list = useScopedResource<DraftPage>(
     `${base}?${new URLSearchParams({
       supplierId: source.supplierId,
@@ -95,10 +103,7 @@ function DraftPanel({
   const selected = useScopedResource<Draft>(
     selectedId ? `${base}/${selectedId}` : null,
   );
-  const effective = price.data?.price;
-  const quantityText = quantity.trim().replace(",", ".");
-  const quantityValid =
-    /^\d{1,12}(?:\.\d{1,6})?$/.test(quantityText) && /[1-9]/.test(quantityText);
+  const effective = price.loading || price.error ? null : price.data?.price;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -222,19 +227,32 @@ function DraftPanel({
               />
             </label>
           </fieldset>
-          {price.error && (
-            <Alert kind="error">{purchasingError(price.error, locale)}</Alert>
-          )}
-          {price.data && (
-            <p>
-              {effective
-                ? `${effective.net} ${effective.currency} / ${effective.unitCode}`
-                : L(
+          {pricePath &&
+            (price.error ? (
+              <Alert kind="error">{purchasingError(price.error, locale)}</Alert>
+            ) : (
+              <p role="status">
+                {effective ? (
+                  <>
+                    {effective.net} {effective.currency} / {effective.unitCode}
+                    {effective.appliedTierMinimum && (
+                      <>
+                        {" · "}
+                        {L("Staffel ab", "Tier from")}{" "}
+                        {effective.appliedTierMinimum} {effective.unitCode}
+                      </>
+                    )}
+                  </>
+                ) : price.loading || !price.data ? (
+                  L("Preis wird ermittelt …", "Checking price…")
+                ) : (
+                  L(
                     "Kein gültiger Preis verfügbar",
                     "No effective price available",
-                  )}
-            </p>
-          )}
+                  )
+                )}
+              </p>
+            ))}
           {error && <Alert kind="error">{error}</Alert>}
           <div>
             <Button
@@ -332,6 +350,12 @@ function DraftPanel({
                 <span>
                   {line.price.net} {line.price.currency} / {line.price.unitCode}
                 </span>
+                {line.price.appliedTierMinimum && (
+                  <span>
+                    {L("Staffel ab", "Tier from")}{" "}
+                    {line.price.appliedTierMinimum} {line.price.unitCode}
+                  </span>
+                )}
                 {line.description && <span>{line.description}</span>}
               </li>
             ))}

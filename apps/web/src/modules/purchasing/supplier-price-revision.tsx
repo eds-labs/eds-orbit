@@ -4,6 +4,7 @@ import { Alert, Button, Loading } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import type { PurchasingPriceRevision } from "../../../../../packages/schemas/src/purchasing-partner-history";
 import { label, purchasingError, useScopedResource } from "./requests";
+import { SupplierPriceConditions } from "./supplier-prices-conditions";
 import styles from "./supplier-workspace.module.css";
 
 export function SupplierPriceRevision({
@@ -47,38 +48,55 @@ export function SupplierPriceRevision({
       ) : !price ? (
         <Loading label={L("Lädt …", "Loading…")} />
       ) : (
-        <dl className={`${styles.formGrid} ${styles.priceRevisionDetails}`}>
-          <div className={styles.field}>
-            <dt className="field-label">
-              {L("Lieferanten-SKU", "Supplier SKU")}
-            </dt>
-            <dd>{price.supplierSku}</dd>
-          </div>
-          <div className={styles.field}>
-            <dt className="field-label">{L("Nettopreis", "Net price")}</dt>
-            <dd>
-              {price.net} {price.currency} / {price.unitCode}
-            </dd>
-          </div>
-          <div className={styles.field}>
-            <dt className="field-label">{L("Gültig ab", "Effective from")}</dt>
-            <dd>
-              <time dateTime={price.validFrom}>{price.validFrom}</time>
-            </dd>
-          </div>
-          <div className={styles.field}>
-            <dt className="field-label">{L("Version", "Version")}</dt>
-            <dd>{price.sourceVersion}</dd>
-          </div>
-          <div className={styles.field}>
-            <dt className="field-label">
-              {L("Umrechnung zur Basiseinheit", "Base unit conversion")}
-            </dt>
-            <dd>
-              {price.numerator} / {price.denominator} {price.baseUnitCode}
-            </dd>
-          </div>
-        </dl>
+        <>
+          <dl className={`${styles.formGrid} ${styles.priceRevisionDetails}`}>
+            <div className={styles.field}>
+              <dt className="field-label">
+                {L("Lieferanten-SKU", "Supplier SKU")}
+              </dt>
+              <dd>{price.supplierSku}</dd>
+            </div>
+            <div className={styles.field}>
+              <dt className="field-label">{L("Nettopreis", "Net price")}</dt>
+              <dd>
+                {price.net} {price.currency} / {price.unitCode}
+              </dd>
+            </div>
+            <div className={styles.field}>
+              <dt className="field-label">
+                {L("Gültig ab", "Effective from")}
+              </dt>
+              <dd>
+                <time dateTime={price.validFrom}>{price.validFrom}</time>
+              </dd>
+            </div>
+            {price.validUntil && (
+              <div className={styles.field}>
+                <dt className="field-label">
+                  {L("Gültig bis einschließlich", "Effective through")}
+                </dt>
+                <dd>
+                  <time dateTime={price.validUntil}>{price.validUntil}</time>
+                </dd>
+              </div>
+            )}
+            <div className={styles.field}>
+              <dt className="field-label">{L("Version", "Version")}</dt>
+              <dd>{price.sourceVersion}</dd>
+            </div>
+            <div className={styles.field}>
+              <dt className="field-label">
+                {L("Umrechnung zur Basiseinheit", "Base unit conversion")}
+              </dt>
+              <dd>
+                {price.numerator} / {price.denominator} {price.baseUnitCode}
+              </dd>
+            </div>
+          </dl>
+          {price.conditions && (
+            <SupplierPriceConditions price={price} locale={locale} />
+          )}
+        </>
       )}
     </section>
   );

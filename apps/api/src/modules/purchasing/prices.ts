@@ -6,7 +6,7 @@ import {
   formatMicros,
 } from "../../../../../packages/money/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
-import type * as schemas from "../../../../../packages/schemas/src/purchasing.ts";
+import * as schemas from "../../../../../packages/schemas/src/purchasing.ts";
 import type { PurchasingPriceRevision } from "../../../../../packages/schemas/src/purchasing-partner-history.ts";
 import { CURRENCY_DECIMALS } from "../finance/contract.ts";
 import {
@@ -21,15 +21,25 @@ const scopeWhere = ({ workspaceId, projectId }: Scope) => ({
 });
 const date = (value: string) => new Date(`${value}T00:00:00.000Z`);
 
-function knownCurrency(currency: string) {
+export function knownCurrency(currency: string) {
   if (!Object.hasOwn(CURRENCY_DECIMALS, currency))
     throw new DomainError("CURRENCY_UNSUPPORTED", 422);
 }
 
 export function projectSourcePrice(
-  row: Omit<schemas.SourcePrice, "net" | "validFrom" | "createdAt"> & {
+  row: Omit<
+    schemas.SourcePrice,
+    | "net"
+    | "validFrom"
+    | "validUntil"
+    | "conditions"
+    | "appliedTierMinimum"
+    | "createdAt"
+  > & {
     netMicros: bigint;
     validFrom: Date;
+    validUntil?: Date | null;
+    conditions?: unknown;
     createdAt: Date;
   },
 ): schemas.SourcePrice {
@@ -43,6 +53,8 @@ export function projectSourcePrice(
     numerator,
     denominator,
     validFrom,
+    validUntil,
+    conditions,
     createdAt,
   } = row;
   return {
@@ -55,8 +67,59 @@ export function projectSourcePrice(
     numerator,
     denominator,
     validFrom: validFrom.toISOString().slice(0, 10),
+    ...(validUntil && { validUntil: validUntil.toISOString().slice(0, 10) }),
+    ...(conditions != null && {
+      conditions: schemas.sourcePriceConditions.parse(conditions),
+    }),
     createdAt: createdAt.toISOString(),
   };
+}
+
+function normalizedDecimal(value: string) {
+  return formatMicros(decimalToMicros(value), 6);
+}
+
+function normalizedConditions({
+  minOrderQuantity,
+  orderMultiple,
+  tiers,
+}: z.output<typeof schemas.sourcePriceConditions>) {
+  return {
+    ...(minOrderQuantity && {
+      minOrderQuantity: normalizedDecimal(minOrderQuantity),
+    }),
+    ...(orderMultiple && { orderMultiple: normalizedDecimal(orderMultiple) }),
+    ...(tiers && {
+      tiers: tiers.map(({ minQuantity, net }) => ({
+        minQuantity: normalizedDecimal(minQuantity),
+        net: normalizedDecimal(net),
+      })),
+    }),
+  };
+}
+
+/** Resolves a catalog revision for an exact quantity in the order unit. */
+export function resolvePriceQuantity(
+  price: schemas.SourcePrice,
+  quantity: string,
+): schemas.SourcePrice {
+  if (!price.conditions) return price;
+  const amount = decimalToMicros(quantity);
+  const { minOrderQuantity, orderMultiple, tiers } = price.conditions;
+  if (minOrderQuantity && amount < decimalToMicros(minOrderQuantity))
+    throw Object.assign(new DomainError("PURCHASE_MINIMUM_QUANTITY", 422), {
+      detail: { minOrderQuantity },
+    });
+  if (orderMultiple && amount % decimalToMicros(orderMultiple) !== 0n)
+    throw Object.assign(new DomainError("PURCHASE_ORDER_MULTIPLE", 422), {
+      detail: { orderMultiple },
+    });
+  const tier = tiers?.findLast(
+    ({ minQuantity }) => decimalToMicros(minQuantity) <= amount,
+  );
+  return tier
+    ? { ...price, net: tier.net, appliedTierMinimum: tier.minQuantity }
+    : price;
 }
 
 async function sourceReference(
@@ -139,7 +202,7 @@ export async function priceRevision(
   };
 }
 
-export async function effectivePrice(
+async function latestStartedPrice(
   tx: DbTx,
   scope: Scope,
   supplierId: string,
@@ -158,7 +221,51 @@ export async function effectivePrice(
     },
     orderBy: [{ validFrom: "desc" }, { sourceVersion: "desc" }],
   });
-  return { price: row ? projectSourcePrice(row) : null };
+  return row ? projectSourcePrice(row) : null;
+}
+
+export async function effectivePrice(
+  tx: DbTx,
+  scope: Scope,
+  supplierId: string,
+  sourceId: string,
+  input: z.output<typeof schemas.effectivePriceQuery>,
+) {
+  const price = await latestStartedPrice(
+    tx,
+    scope,
+    supplierId,
+    sourceId,
+    input,
+  );
+  if (price?.validUntil && price.validUntil < input.asOf)
+    return { price: null };
+  return {
+    price:
+      price && input.quantity
+        ? resolvePriceQuantity(price, input.quantity)
+        : price,
+  };
+}
+
+/** Flat imports can only supersede revisions they can represent in their approved diff. */
+export async function flatImportPreviousPrice(
+  tx: DbTx,
+  scope: Scope,
+  supplierId: string,
+  sourceId: string,
+  input: z.output<typeof schemas.effectivePriceQuery>,
+) {
+  const price = await latestStartedPrice(
+    tx,
+    scope,
+    supplierId,
+    sourceId,
+    input,
+  );
+  if (price?.conditions || price?.validUntil)
+    throw new DomainError("SUPPLIER_IMPORT_PRICE_CONDITIONS_UNSUPPORTED", 409);
+  return price;
 }
 
 export async function appendPrice(
@@ -201,6 +308,10 @@ export async function appendPrice(
       currency: input.currency,
       netMicros: decimalToMicros(input.net),
       validFrom: date(input.validFrom),
+      ...(input.validUntil && { validUntil: date(input.validUntil) }),
+      ...(input.conditions && {
+        conditions: normalizedConditions(input.conditions),
+      }),
     },
   });
   await audit(tx, scope, "purchasing.source.price_appended", row.id, {

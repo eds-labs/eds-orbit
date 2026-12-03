@@ -1,0 +1,346 @@
+"use client";
+
+import { useId, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { Button, Empty, Input, Loading } from "@/components/ui/primitives";
+import { ApiError } from "@/lib/api";
+import type { Locale } from "@/lib/i18n";
+import type { PriceComparisonView } from "../../../../../packages/schemas/src/purchasing-comparison";
+import { InventoryRequestError } from "./inventory-request-error";
+import { useInventoryQuery } from "./use-inventory-query";
+import styles from "./article-price-comparison.module.css";
+
+type Item = PriceComparisonView["items"][number];
+type Request = {
+  quantity: string;
+  currency: string;
+  asOf: string;
+  page: number;
+};
+const pageSize = 10;
+const quantityPattern = "[0-9]{1,12}([.,][0-9]{1,6})?";
+
+const failureText: Record<
+  Item["unavailable"][number],
+  readonly [string, string]
+> = {
+  no_current_price: [
+    "Kein gültiger Preis in dieser Währung",
+    "No current price in this currency",
+  ],
+  unit_incompatible: [
+    "Preiseinheit nicht mehr gültig",
+    "Price unit is no longer valid",
+  ],
+  quantity_unrepresentable: [
+    "Menge in Preiseinheit nicht exakt darstellbar",
+    "Quantity cannot be represented exactly in the price unit",
+  ],
+  minimum_order_quantity: [
+    "Mindestbestellmenge unterschritten",
+    "Below minimum order quantity",
+  ],
+  order_multiple: ["Bestellvielfaches nicht erfüllt", "Order multiple not met"],
+};
+
+function StockReport({
+  stock,
+  locale,
+}: {
+  stock: Item["stock"];
+  locale: Locale;
+}) {
+  const de = locale === "de";
+  if (stock.status === "missing")
+    return <span>{de ? "Kein Bestandsbericht" : "No stock report"}</span>;
+  const coverage =
+    stock.status === "stale"
+      ? de
+        ? "Veraltet"
+        : "Stale"
+      : stock.coverage === "sufficient"
+        ? de
+          ? "Menge verfügbar"
+          : "Quantity reported available"
+        : stock.coverage === "insufficient"
+          ? de
+            ? "Menge nicht verfügbar"
+            : "Reported stock below quantity"
+          : de
+            ? "Verfügbarkeit unbekannt"
+            : "Availability unknown";
+  return (
+    <div className={styles.cell}>
+      <span>{coverage}</span>
+      <span>
+        {stock.quantity} {stock.unitCode}
+      </span>
+      <time dateTime={stock.observedAt}>
+        {new Intl.DateTimeFormat(de ? "de-DE" : "en", {
+          dateStyle: "medium",
+          timeStyle: "short",
+          timeZone: "UTC",
+        }).format(new Date(stock.observedAt))}{" "}
+        UTC
+      </time>
+    </div>
+  );
+}
+
+export function ArticlePriceComparison({
+  articleId,
+  projectId,
+  baseUnitCode,
+  locale,
+}: {
+  articleId: string;
+  projectId: string;
+  baseUnitCode: string | null;
+  locale: Locale;
+}) {
+  const de = locale === "de";
+  const heading = useId();
+  const [submitted, setSubmitted] = useState<Request | null>(null);
+  const [quantity, setQuantity] = useState("1");
+  const [currency, setCurrency] = useState("EUR");
+  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const comparable =
+    /^[0-9]{1,12}(?:[.,][0-9]{1,6})?$/.test(quantity.trim()) &&
+    /[1-9]/.test(quantity);
+  const query = useInventoryQuery<PriceComparisonView>(
+    submitted
+      ? `/projects/${encodeURIComponent(projectId)}/purchasing/articles/${encodeURIComponent(articleId)}/price-comparison?${new URLSearchParams(
+          {
+            quantity: submitted.quantity,
+            currency: submitted.currency,
+            asOf: submitted.asOf,
+            page: String(submitted.page),
+            pageSize: String(pageSize),
+          },
+        )}`
+      : null,
+  );
+  const data = query.fresh;
+  const totalPages = data ? Math.max(1, Math.ceil(data.total / pageSize)) : 1;
+
+  function compare(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!comparable) return;
+    const next = {
+      quantity: quantity.trim().replace(",", "."),
+      currency: currency.trim().toUpperCase(),
+      asOf: date,
+      page: 1,
+    };
+    if (submitted && JSON.stringify(next) === JSON.stringify(submitted))
+      query.refresh();
+    else setSubmitted(next);
+  }
+
+  return (
+    <section className={styles.panel} aria-labelledby={heading}>
+      <h3 id={heading}>
+        {de ? "Einkaufspreise vergleichen" : "Compare purchase prices"}
+      </h3>
+      <form className={styles.form} onSubmit={compare}>
+        <label>
+          {de ? "Menge in Basiseinheit" : "Quantity in base unit"}
+          {baseUnitCode && ` (${baseUnitCode})`}
+          <Input
+            required
+            inputMode="decimal"
+            pattern={quantityPattern}
+            value={quantity}
+            onChange={(event) => setQuantity(event.target.value)}
+          />
+        </label>
+        <label>
+          {de ? "Währung" : "Currency"}
+          <Input
+            required
+            autoCapitalize="characters"
+            minLength={3}
+            maxLength={4}
+            pattern="[A-Za-z]{3,4}"
+            value={currency}
+            onChange={(event) => setCurrency(event.target.value)}
+          />
+        </label>
+        <label>
+          {de ? "Preisdatum" : "Price date"}
+          <Input
+            type="date"
+            required
+            value={date}
+            onChange={(event) => setDate(event.target.value)}
+          />
+        </label>
+        <Button type="submit" disabled={!comparable}>
+          {de ? "Vergleichen" : "Compare"}
+        </Button>
+      </form>
+      {query.loading && (
+        <Loading
+          label={de ? "Preise werden verglichen …" : "Comparing prices…"}
+        />
+      )}
+      {query.error &&
+        (query.error instanceof ApiError &&
+        query.error.code === "CURRENCY_UNSUPPORTED" ? (
+          <p role="alert">
+            {de
+              ? "Diese Währung ist nicht verfügbar."
+              : "This currency is not supported."}
+          </p>
+        ) : (
+          <InventoryRequestError
+            error={query.error}
+            locale={locale}
+            retry={query.refresh}
+          />
+        ))}
+      {data && (
+        <>
+          <p role="status">
+            {de
+              ? "Sortiert nach Nettogesamtpreis für"
+              : "Sorted by net total for"}{" "}
+            {data.quantity} {data.baseUnitCode}, {data.currency} ·{" "}
+            <time dateTime={data.asOf}>{data.asOf}</time>.{" "}
+            {de
+              ? "Fracht, Steuern und Skonto werden separat behandelt."
+              : "Freight, taxes and early-payment discounts are handled separately."}
+          </p>
+          {data.items.length === 0 ? (
+            <Empty title={de ? "Keine aktiven Angebote" : "No active offers"} />
+          ) : (
+            <div
+              className={styles.tableRegion}
+              tabIndex={0}
+              role="region"
+              aria-label={
+                de ? "Vergleichsergebnisse" : "Price comparison results"
+              }
+            >
+              <table
+                className={styles.table}
+                aria-label={
+                  de ? "Einkaufspreisvergleich" : "Purchase price comparison"
+                }
+              >
+                <thead>
+                  <tr>
+                    <th scope="col">{de ? "Lieferant" : "Supplier"}</th>
+                    <th scope="col">
+                      {de ? "Preis / Menge" : "Price / quantity"}
+                    </th>
+                    <th scope="col" aria-sort="ascending">
+                      {de ? "Netto gesamt" : "Net total"}
+                    </th>
+                    <th scope="col">
+                      {de
+                        ? "Gemeldeter Fremdbestand"
+                        : "Reported supplier stock"}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.items.map((row) => {
+                    const { quote } = row;
+                    const href = quote
+                      ? `/p/${encodeURIComponent(projectId)}/purchasing?${new URLSearchParams(
+                          {
+                            supplier: row.supplierId,
+                            source: row.sourceId,
+                            price: quote.priceId,
+                          },
+                        )}`
+                      : null;
+                    return (
+                      <tr key={row.sourceId}>
+                        <th scope="row">
+                          <div className={styles.cell}>
+                            {href ? (
+                              <Link href={href}>{row.supplierName}</Link>
+                            ) : (
+                              row.supplierName
+                            )}
+                            <span>{row.supplierSku}</span>
+                          </div>
+                        </th>
+                        <td>
+                          {quote ? (
+                            <div className={styles.cell}>
+                              <span>
+                                {quote.unitNet} {data.currency} /{" "}
+                                {quote.unitCode}
+                              </span>
+                              <span>
+                                {quote.orderQuantity} {quote.unitCode}
+                              </span>
+                              {quote.appliedTierMinimum && (
+                                <span>
+                                  {de ? "Staffel ab" : "Tier from"}{" "}
+                                  {quote.appliedTierMinimum}
+                                </span>
+                              )}
+                              <span>
+                                {quote.validFrom}
+                                {quote.validUntil && ` – ${quote.validUntil}`}
+                              </span>
+                            </div>
+                          ) : (
+                            <div className={styles.cell}>
+                              {row.unavailable.map((reason) => (
+                                <span key={reason}>
+                                  {failureText[reason][de ? 0 : 1]}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          {quote ? `${quote.totalNet} ${data.currency}` : "—"}
+                        </td>
+                        <td>
+                          <StockReport stock={row.stock} locale={locale} />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {submitted && (totalPages > 1 || submitted.page > 1) && (
+            <div className="work-actions">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={submitted.page <= 1}
+                onClick={() =>
+                  setSubmitted({ ...submitted, page: submitted.page - 1 })
+                }
+              >
+                {de ? "Zurück" : "Previous"}
+              </Button>
+              <span>
+                {submitted.page} / {totalPages}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={submitted.page >= totalPages}
+                onClick={() =>
+                  setSubmitted({ ...submitted, page: submitted.page + 1 })
+                }
+              >
+                {de ? "Weiter" : "Next"}
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

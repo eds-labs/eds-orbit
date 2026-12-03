@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import { isErpCountryCode } from "../../../../../packages/module-contracts/src/countries.ts";
 import type { PermissionDef } from "../../../../../packages/module-contracts/src/index.ts";
+import { decimalToMicros } from "../../../../../packages/money/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
   purchaseOrder,
@@ -346,9 +347,24 @@ export async function issuePurchaseOrder(
           currency: draft.currency,
           unitCode: line.price.unitCode,
           asOf: draft.priceOn,
+          quantity: line.quantity,
         },
-      );
-      if (price?.id !== line.price.id)
+      ).catch((error: unknown) => {
+        // A saved draft may become ineligible after a price revision.
+        if (
+          error instanceof DomainError &&
+          ["PURCHASE_MINIMUM_QUANTITY", "PURCHASE_ORDER_MULTIPLE"].includes(
+            error.code,
+          )
+        )
+          throw new DomainError("SOURCE_PRICE_CHANGED", 409);
+        throw error;
+      });
+      if (
+        price?.id !== line.price.id ||
+        decimalToMicros(price.net) !== decimalToMicros(line.price.net) ||
+        price.appliedTierMinimum !== line.price.appliedTierMinimum
+      )
         throw new DomainError("SOURCE_PRICE_CHANGED", 409);
       const units = await purchasingPriceUnits(tx, scope, line.articleId);
       if (

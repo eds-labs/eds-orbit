@@ -13,6 +13,7 @@ import {
 import { patch } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import type { ArticleSourcingPage } from "../../../../../packages/schemas/src/purchasing";
+import { ArticlePriceComparison } from "./article-price-comparison";
 import { InventoryRequestError } from "./inventory-request-error";
 import { useInventoryQuery } from "./use-inventory-query";
 import styles from "./article-details.module.css";
@@ -25,11 +26,13 @@ export function ArticleSources({
   projectId,
   locale,
   canWrite,
+  baseUnitCode,
 }: {
   articleId: string;
   projectId: string;
   locale: Locale;
   canWrite: boolean;
+  baseUnitCode: string | null;
 }) {
   const de = locale === "de";
   const [page, setPage] = useState(1);
@@ -83,6 +86,11 @@ export function ArticleSources({
   const data = sources.fresh;
   return (
     <div className={styles.stack}>
+      {canWrite && data.total > 0 && (
+        <ArticlePriceComparison
+          {...{ articleId, projectId, baseUnitCode, locale }}
+        />
+      )}
       {error && (
         <Alert kind="error">
           {de

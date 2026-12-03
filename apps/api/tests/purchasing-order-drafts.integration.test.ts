@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { authDb, scoped } from "../../../packages/db/src/index.ts";
+import type { PurchaseOrder } from "../../../packages/schemas/src/purchasing-orders.ts";
 import type { SourcePrice } from "../../../packages/schemas/src/purchasing.ts";
 import { makeAuth } from "../src/auth.ts";
 import {
@@ -309,6 +310,195 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         drafts: await tx.purchasingOrderDraft.count({ where: { projectId } }),
       }));
       expect(sideEffects).toEqual({ stock: 0, invoices: 0, drafts: 1 });
+    });
+
+    it("enforces order quantities, freezes the selected tier and rejects a superseded draft", async () => {
+      const identity = await scoped(workspaceId, projectId, (tx) =>
+        tx.financeCounterparty.create({
+          data: {
+            id: randomUUID(),
+            workspaceId,
+            projectId,
+            name: "Synthetic tier supplier",
+            normalizedName: "synthetic tier supplier",
+          },
+        }),
+      );
+      const { id: supplierId } = await success<{ id: string }>(
+        request("POST", "/purchasing/suppliers", { partnerId: identity.id }),
+      );
+      const article = await success<{ id: string; version: number }>(
+        request("POST", "/inventory/articles", {
+          sku: "AP02-DRAFT-TIERS",
+          name: "Synthetic tier component",
+          baseUnitCode: "piece",
+          location: "Tier fixture bay",
+          activate: true,
+        }),
+      );
+      const unitCode = "draft-tier-carton";
+      await success(
+        request("POST", "/inventory/units", {
+          code: unitCode,
+          label: "Draft tier carton",
+          dimension: "package",
+        }),
+      );
+      await success(
+        request("PATCH", `/inventory/articles/${article.id}`, {
+          version: article.version,
+          units: [
+            { unitCode, roles: ["purchase"], numerator: "6", denominator: "1" },
+          ],
+        }),
+      );
+      const supplierPath = `/purchasing/suppliers/${supplierId}/sources`;
+      const { id: sourceId, version } = await success<{
+        id: string;
+        version: number;
+      }>(
+        request("POST", supplierPath, {
+          articleId: article.id,
+          supplierSku: "000TIER02",
+        }),
+      );
+      const pricePath = `${supplierPath}/${sourceId}/prices`;
+      const pricing = {
+        unitCode,
+        currency: "EUR",
+        net: "17.123456",
+        validFrom: "2026-02-01",
+        validUntil: "2026-12-01",
+        conditions: {
+          minOrderQuantity: "1.5",
+          orderMultiple: "0.5",
+          tiers: [
+            { minQuantity: "2.5", net: "11.200001" },
+            { minQuantity: "5", net: "9.000009" },
+          ],
+        },
+      };
+      const price = await success<SourcePrice>(
+        request("POST", pricePath, { ...pricing, version }),
+      );
+      const path = "/purchasing/order-drafts";
+      const goodRequestId = randomUUID();
+      const draftInput = (
+        quantity: string,
+        priceOn = "2026-12-01",
+        requestId = randomUUID(),
+      ) => ({
+        requestId,
+        supplierId,
+        currency: "EUR",
+        priceOn,
+        lines: [
+          {
+            sourceId,
+            expectedSourceVersion: price.sourceVersion,
+            expectedPriceId: price.id,
+            unitCode,
+            quantity,
+          },
+        ],
+      });
+
+      await failure(
+        request("POST", path, draftInput("1", undefined, goodRequestId)),
+        422,
+        "PURCHASE_MINIMUM_QUANTITY",
+      );
+      await failure(
+        request("POST", path, draftInput("2.25")),
+        422,
+        "PURCHASE_ORDER_MULTIPLE",
+      );
+      await failure(
+        request("POST", path, draftInput("2.5", "2026-12-02")),
+        409,
+        "SOURCE_PRICE_CHANGED",
+      );
+
+      const boundaryInput = draftInput("2.5", undefined, goodRequestId);
+      type Draft = {
+        id: string;
+        lines: Array<{ quantity: string; price: SourcePrice }>;
+      };
+      const boundary = await success<Draft>(
+        request("POST", path, boundaryInput),
+      );
+      const stale = await success<Draft>(
+        request("POST", path, draftInput("2")),
+      );
+      expect(boundary.lines).toMatchObject([
+        {
+          quantity: "2.500000",
+          price: {
+            id: price.id,
+            net: "11.200001",
+            appliedTierMinimum: "2.500000",
+            validUntil: pricing.validUntil,
+            conditions: {
+              minOrderQuantity: "1.500000",
+              orderMultiple: "0.500000",
+            },
+          },
+        },
+      ]);
+      expect(stale.lines[0]!.price.net).toBe("17.123456");
+      expect(stale.lines[0]!.price.appliedTierMinimum).toBeUndefined();
+
+      const approval = {
+        requestId: randomUUID(),
+        shipTo: {
+          name: "Synthetic tier consignee",
+          street: "7 Fixture Road",
+          postalCode: "10115",
+          city: "Berlin",
+          country: "DE",
+        },
+      };
+      const issue = `${path}/${boundary.id}/issue`;
+      const order = await success<PurchaseOrder>(
+        request("POST", issue, approval),
+      );
+      expect(order.lines).toMatchObject([
+        {
+          orderedBaseQuantity: 15,
+          price: boundary.lines[0]!.price,
+        },
+      ]);
+
+      await success(
+        request("POST", pricePath, {
+          ...pricing,
+          version: price.sourceVersion,
+          conditions: { ...pricing.conditions, minOrderQuantity: "3" },
+        }),
+      );
+      await failure(
+        request("POST", `${path}/${stale.id}/issue`, {
+          ...approval,
+          requestId: randomUUID(),
+        }),
+        409,
+        "SOURCE_PRICE_CHANGED",
+      );
+      expect(await success(request("POST", path, boundaryInput))).toEqual(
+        boundary,
+      );
+      expect(await success(request("POST", issue, approval))).toEqual(order);
+      expect(
+        await success(request("GET", `/purchasing/orders/${order.id}`)),
+      ).toEqual(order);
+      expect(await success(request("GET", `${path}/${stale.id}`))).toEqual(
+        stale,
+      );
+      const persisted = await scoped(workspaceId, projectId, async (tx) => ({
+        drafts: await tx.purchasingOrderDraft.count({ where: { supplierId } }),
+        orders: await tx.purchasingOrder.count({ where: { supplierId } }),
+      }));
+      expect(persisted).toEqual({ drafts: 2, orders: 1 });
     });
   },
 );

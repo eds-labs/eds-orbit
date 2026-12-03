@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/primitives";
 import { post } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
+import { decimalToMicros } from "../../../../../packages/money/src/index";
 import type {
   PurchasePriceUnit,
   SourcePrice,
@@ -22,7 +23,16 @@ import {
   type Page,
 } from "./requests";
 import { PurchaseOrderDraftPanel } from "./purchase-order-draft";
+import {
+  emptyPriceConditions,
+  priceDecimalPattern,
+  SupplierPriceConditions,
+  SupplierPriceConditionsEditor,
+} from "./supplier-prices-conditions";
+import priceStyles from "./supplier-prices.module.css";
 import styles from "./supplier-workspace.module.css";
+
+const decimal = (value: string) => value.trim().replace(",", ".");
 
 export function SupplierPricesDialog({
   path,
@@ -43,6 +53,9 @@ export function SupplierPricesDialog({
   const [currency, setCurrency] = useState("");
   const [net, setNet] = useState("");
   const [validFrom, setValidFrom] = useState("");
+  const [validUntil, setValidUntil] = useState("");
+  const [conditions, setConditions] = useState(emptyPriceConditions);
+  const [saved, setSaved] = useState(false);
   const [pending, setPending] = useState(false);
   const [draftPending, setDraftPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,16 +76,61 @@ export function SupplierPricesDialog({
     if (pending || !history.data || !selectedUnit || !currency || !validFrom)
       return;
     setError(null);
+    setSaved(false);
+    const minimum = decimal(conditions.minOrderQuantity);
+    const multiple = decimal(conditions.orderMultiple);
+    const priceTiers = conditions.tiers.map(({ minQuantity, net }) => ({
+      minQuantity: decimal(minQuantity),
+      net: decimal(net),
+    }));
+    if (
+      [minimum, multiple].some(
+        (value) => value && decimalToMicros(value) === 0n,
+      )
+    ) {
+      setError(
+        L(
+          "Mindestbestellmenge und Bestellvielfaches müssen größer als null sein.",
+          "Minimum order quantity and order multiple must be greater than zero.",
+        ),
+      );
+      return;
+    }
+    let previousMinimum = 0n;
+    for (const tier of priceTiers) {
+      const currentMinimum = decimalToMicros(tier.minQuantity);
+      if (currentMinimum <= previousMinimum) {
+        setError(
+          L(
+            "Staffelmengen müssen größer als null sein und aufsteigend eingegeben werden.",
+            "Tier quantities must be positive and in increasing order.",
+          ),
+        );
+        return;
+      }
+      previousMinimum = currentMinimum;
+    }
     setPending(true);
     try {
       await post(`${path}/prices`, {
         version: history.data.sourceVersion,
         unitCode,
         currency,
-        net: net.trim().replace(",", "."),
+        net: decimal(net),
         validFrom,
+        ...(validUntil && { validUntil }),
+        ...((minimum || multiple || priceTiers.length) && {
+          conditions: {
+            ...(minimum && { minOrderQuantity: minimum }),
+            ...(multiple && { orderMultiple: multiple }),
+            ...(priceTiers.length && { tiers: priceTiers }),
+          },
+        }),
       });
       setNet("");
+      setValidUntil("");
+      setConditions(emptyPriceConditions);
+      setSaved(true);
       setPage(1);
       history.refresh();
     } catch (reason) {
@@ -98,8 +156,15 @@ export function SupplierPricesDialog({
           <Loading label={L("Lädt …", "Loading…")} />
         )}
         {options.data && (
-          <form className={styles.stack} onSubmit={submit}>
-            <div className={styles.formGrid}>
+          <form
+            className={styles.stack}
+            onChange={() => saved && setSaved(false)}
+            onSubmit={submit}
+          >
+            <fieldset
+              className={`${styles.formGrid} ${priceStyles.conditionGroup}`}
+              disabled={pending}
+            >
               <label className={styles.field}>
                 <span className="field-label">
                   {L("Nettopreis", "Net price")}
@@ -110,7 +175,7 @@ export function SupplierPricesDialog({
                   inputMode="decimal"
                   maxLength={19}
                   value={net}
-                  pattern="[0-9]{1,12}([.,][0-9]{1,6})?"
+                  pattern={priceDecimalPattern}
                   onChange={(event) => setNet(event.target.value)}
                 />
               </label>
@@ -163,7 +228,18 @@ export function SupplierPricesDialog({
                   onChange={(event) => setValidFrom(event.target.value)}
                 />
               </label>
-            </div>
+              <label className={styles.field}>
+                <span className="field-label">
+                  {L("Gültig bis einschließlich", "Effective through")}
+                </span>
+                <Input
+                  type="date"
+                  min={validFrom || undefined}
+                  value={validUntil}
+                  onChange={(event) => setValidUntil(event.target.value)}
+                />
+              </label>
+            </fieldset>
             {selectedUnit && (
               <p>
                 {L("Umrechnung", "Conversion")} · 1 {selectedUnit.unitCode} ={" "}
@@ -171,7 +247,18 @@ export function SupplierPricesDialog({
                 {selectedUnit.baseUnitCode}
               </p>
             )}
+            <SupplierPriceConditionsEditor
+              value={conditions}
+              onChange={setConditions}
+              disabled={pending}
+              locale={locale}
+            />
             {error && <Alert kind="error">{error}</Alert>}
+            {saved && (
+              <Alert kind="success">
+                {L("Preisrevision gespeichert.", "Price revision saved.")}
+              </Alert>
+            )}
             <div className={styles.actions}>
               <Button
                 type="submit"
@@ -210,8 +297,18 @@ export function SupplierPricesDialog({
                 </span>
                 <span>
                   {L("Gültig ab", "Effective from")} {row.validFrom} ·{" "}
+                  {row.validUntil &&
+                    `${L("Bis einschließlich", "Through")} ${row.validUntil} · `}
                   {L("Version", "Version")} {row.sourceVersion}
                 </span>
+                {row.conditions && (
+                  <details className={priceStyles.historyConditions}>
+                    <summary>
+                      {L("Preiskonditionen", "Price conditions")}
+                    </summary>
+                    <SupplierPriceConditions price={row} locale={locale} />
+                  </details>
+                )}
               </li>
             ))}
           </ul>

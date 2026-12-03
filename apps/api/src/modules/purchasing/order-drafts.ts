@@ -163,6 +163,7 @@ async function draftLines(tx: DbTx, scope: Scope, input: DraftInput) {
           currency: input.currency,
           unitCode: line.unitCode,
           asOf: input.priceOn,
+          quantity: line.quantity,
         },
       );
       if (!price || price.id !== line.expectedPriceId)

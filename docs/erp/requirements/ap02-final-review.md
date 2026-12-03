@@ -167,7 +167,7 @@ The AP02.8 closeout passed 284 focused tests across 32 files and seven independe
 
 ## Native follow-up on the extended candidate
 
-The continuation from `59c3b81f` closed 34 additional primary requirements across all four layers. The current matrix contains 63 fully verified, 38 mixed or intermediate and 56 missing primary requirements. All entries use the same 157-ID manifest. The 441 unrelated catalog entries match the prior worktree.
+The continuation from `59c3b81f` closed 34 additional primary requirements across all four layers. That checkpoint recorded 63 fully verified, 38 mixed or intermediate and 56 missing primary requirements. All entries use the same 157-ID manifest. The 441 unrelated catalog entries match the prior worktree.
 
 | Package | Fully verified | Extended result |
 | --- | ---: | --- |
@@ -191,3 +191,13 @@ The application and test revision is `b9064a6efd3ae910558516c532e290bb5ef2b886`.
 Eight Vitest shards ran against separate clean PostgreSQL databases with all 108 migrations and isolated Redis fixtures. The initial result was 8,880 passed, nine skipped and three failed across 796 suites. The three failures were in the same Matomo suite. Two exceeded 30 seconds. A following mock call assertion also failed. All 25 cases in that suite passed on a new database in 17.69 seconds. The complete affected shard then passed all 1,134 tests across its 99 suites on another clean database without concurrent shards. Taking the seven passing original shards and that replay gives 8,883 distinct passing tests and nine opt-in skips across 796 suites.
 
 The nine opt-in skips cover two Inventory benchmarks and seven Customer Context n8n cases. Browser evidence is scoped to the listed scenarios. Logs are retained under `.runtime/ap02/native-closeout/`, with raw shard, Matomo retry, isolated shard replay and synthetic upgrade output in the corresponding run folders. This local checkpoint supplies no deployment or live supplier-provider acceptance.
+
+## AP02.5 tier pricing and comparison checkpoint
+
+The continuation from `32c0e396` verifies eight more primary requirements, including BEZ-007, BEZ-008, BEZ-009 and BEZ-018. AP02.5 now has 17 of 22 requirements verified in all four layers. The [current matrix](ap02-status-matrix.md) records 71 fully verified, 35 mixed or intermediate and 51 missing across AP02. The 441 unrelated catalog rows remain unchanged.
+
+The same Purchasing resolver drives immutable supplier tier prices, quantities, dated quotes and purchase drafts. The Inventory article compares active supplier sources by exact net total for the same base quantity and selected currency. It retains independent supplier stock authority and observation freshness. See the [package evidence](ap02-5-bezugsquellen.md#tier-prices-and-comparison) for the application, comparison and rollback contracts.
+
+The populated local fixture upgraded from 108 to 109 migrations. It preserved the former exact flat price and source version, initialized the optional fields as null and passed app grants, forced RLS and all migration checksum checks. The generated OpenAPI and client add one Purchasing GET path and extend thirteen existing scoped path schemas. The versioned machine API is byte-identical.
+
+The focused Vitest run passed 71 in seven suites covering price and stock workflows, order drafts, receipts and immutable snapshots, partner prices, supplier feeds and both access matrices. Five Chromium scenarios passed against the optimized local build. Lint, TypeScript, build, plan, ERP catalog and framework checks passed. Logs and browser screenshots are under `.runtime/ap02/tier-pricing/`. The relevant screenshot evidence is linked from the package record.

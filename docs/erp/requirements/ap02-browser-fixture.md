@@ -58,3 +58,15 @@ E2E_AP02=1 E2E_PAYMENT_CONDITIONS=1 E2E_SEED=.runtime/ap02/browser-user.json \
   apps/web/tests/finance-payment-conditions.spec.ts \
   --workers=1 --output .runtime/ap02/native-closeout/browser-final
 ```
+
+## Purchase tiers and article comparison
+
+Apply the 109-migration candidate. Run the five AP02.5 and procurement regression scenarios from the repository root with the seeded fixture.
+
+```sh
+E2E_AP02=1 E2E_SEED=.runtime/ap02/browser-user.json PLAYWRIGHT_BASE_URL=http://localhost:4320 \
+  pnpm exec playwright test apps/web/tests/ap02-supplier-price-tiers.spec.ts \
+  apps/web/tests/ap02-purchase-price-comparison.spec.ts apps/web/tests/ap02-purchase-order-drafts.spec.ts \
+  apps/web/tests/ap02-article-sourcing.spec.ts apps/web/tests/ap02-purchase-order-overview.spec.ts \
+  --workers=1 --output .runtime/ap02/tier-pricing/browser-final
+```

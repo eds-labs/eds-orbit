@@ -19,6 +19,13 @@ const rowIssueDetail = z.strictObject({
     .max(supplierCsvRowLimit),
 });
 
+function configuredPriceMessage(locale: Locale) {
+  return label(locale)(
+    "Die Preisrevision hat Mengenregeln oder ein Gültigkeitsende. Pflege den Preis bei der Bezugsquelle.",
+    "The price revision has quantity rules or an end date. Update it on the supplier source.",
+  );
+}
+
 export function supplierImportRowIssue(issue: string, locale: Locale) {
   const L = label(locale);
   const messages: Record<string, string> = {
@@ -67,6 +74,7 @@ export function supplierImportRowIssue(issue: string, locale: Locale) {
       "Prüfe Preis, Währung, Einheit und Gültigkeitsdatum.",
       "Check the net price, currency, unit and effective date.",
     ),
+    PRICE_CONDITIONS_UNSUPPORTED: configuredPriceMessage(locale),
     CURRENCY_UNSUPPORTED: L(
       "Die Währung wird nicht unterstützt.",
       "The currency is unsupported.",
@@ -141,6 +149,8 @@ export function supplierImportError(problem: unknown, locale: Locale) {
       "Die Datei enthält keine neuen Preisänderungen.",
       "The file contains no new price changes.",
     ),
+    SUPPLIER_IMPORT_PRICE_CONDITIONS_UNSUPPORTED:
+      configuredPriceMessage(locale),
     SUPPLIER_IMPORT_STALE: L(
       "Eine Bezugsquelle, ein Preis oder eine Einheit hat sich geändert. Bereite die Datei erneut zur Freigabe vor.",
       "A source, price or unit has changed. Prepare the file again for approval.",

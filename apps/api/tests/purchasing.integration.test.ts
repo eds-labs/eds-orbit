@@ -20,6 +20,7 @@ import type {
   SupplierGroup,
   SupplierSource,
 } from "../../../packages/schemas/src/purchasing.ts";
+import type { PriceComparisonView } from "../../../packages/schemas/src/purchasing-comparison.ts";
 import type {
   SupplierImportApplication,
   SupplierImportBatch,
@@ -1158,6 +1159,255 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       }
     });
 
+    it("ranks only exact same-currency quotes for the requested base quantity and reports external stock separately", async () => {
+      if (process.env.ORBIT_INVENTORY !== "true") {
+        vi.stubEnv("ORBIT_INVENTORY", "true");
+        const actor = await installGrant(2, ["purchasing", "inventory"]);
+        await setOrganizationModuleEnabled(
+          actor,
+          moduleRegistry(),
+          "inventory",
+          true,
+        );
+        await success(request("PUT", "/modules/inventory", { enabled: true }));
+      }
+
+      const context = { workspaceId, projectId };
+      const article = await scoped(workspaceId, projectId, async (tx) => {
+        const row = await tx.inventoryArticle.create({
+          data: {
+            id: randomUUID(),
+            ...context,
+            sku: "AP02-COMPARE",
+            name: "Synthetic comparison item",
+            unit: "piece",
+            lifecycle: "active",
+          },
+        });
+        await tx.inventoryUnit.create({
+          data: {
+            ...context,
+            code: "comparison-carton",
+            label: "Comparison carton",
+            dimension: "package",
+          },
+        });
+        await tx.inventoryArticleUnit.create({
+          data: {
+            ...context,
+            articleId: row.id,
+            unitCode: "comparison-carton",
+            roles: ["purchase"],
+            numerator: "6",
+            denominator: "1",
+          },
+        });
+        return row;
+      });
+
+      async function offer(
+        label: string,
+        unitCode: string,
+        currency: string,
+        net: string,
+        fields: object,
+      ) {
+        const supplier = await success<Supplier>(
+          purchasing("POST", "/suppliers", {
+            partnerId: (await partner(label)).id,
+          }),
+        );
+        const base = `/suppliers/${supplier.id}`;
+        const source = await success<SupplierSource>(
+          purchasing("POST", `${base}/sources`, {
+            articleId: article.id,
+            supplierSku: "000-A",
+          }),
+        );
+        const path = `${base}/sources/${source.id}/prices`;
+        const price = await success<SourcePrice>(
+          purchasing("POST", path, {
+            version: source.version,
+            unitCode,
+            currency,
+            net,
+            validFrom: "2026-01-02",
+            ...fields,
+          }),
+        );
+        return { base, source, price };
+      }
+
+      const pieces = await offer("Comparison pieces", "piece", "EUR", "9", {
+        validUntil: "2026-01-31",
+        conditions: {
+          minOrderQuantity: "5",
+          orderMultiple: "3",
+          tiers: [{ minQuantity: "12", net: "6.000001" }],
+        },
+      });
+      const cartons = await offer(
+        "Comparison cartons",
+        "comparison-carton",
+        "EUR",
+        "48",
+        {
+          conditions: {
+            minOrderQuantity: "1",
+            orderMultiple: "1",
+            tiers: [{ minQuantity: "2", net: "35" }],
+          },
+        },
+      );
+      const dollars = await offer(
+        "Comparison dollars",
+        "piece",
+        "USD",
+        "1",
+        {},
+      );
+      const now = new Date();
+      for (const [offer, observedAt, quantity, unitCode] of [
+        [pieces, new Date(now.getTime() - 3 * 60_000), "0", "piece"],
+        [
+          cartons,
+          new Date(now.getTime() - 48 * 60 * 60_000),
+          "4",
+          "comparison-carton",
+        ],
+      ] as const) {
+        await success(
+          purchasing("POST", `${offer.base}/stock-observations`, {
+            requestId: randomUUID(),
+            observedAt: observedAt.toISOString(),
+            rows: [{ sourceId: offer.source.id, quantity, unitCode }],
+          }),
+        );
+      }
+
+      const view = (
+        quantity: string,
+        currency = "EUR",
+        asOf = "2026-01-31",
+        page = "",
+      ) =>
+        `/articles/${article.id}/price-comparison?quantity=${quantity}&currency=${currency}&asOf=${asOf}${page}`;
+      const response = await purchasing("GET", view("12"), undefined, "editor");
+      expect(response.statusCode, response.body).toBe(200);
+      expect(response.headers["cache-control"]).toBe("private, no-store");
+      expect(response.json()).toMatchObject({
+        baseUnitCode: "piece",
+        currency: "EUR",
+        total: 3,
+        items: [
+          {
+            sourceId: cartons.source.id,
+            quote: {
+              priceId: cartons.price.id,
+              unitCode: "comparison-carton",
+              orderQuantity: "2.000000",
+              totalNet: "70",
+              appliedTierMinimum: "2.000000",
+            },
+            stock: { status: "stale", quantity: "4.000000" },
+          },
+          {
+            sourceId: pieces.source.id,
+            quote: {
+              priceId: pieces.price.id,
+              totalNet: "72.000012",
+              validUntil: "2026-01-31",
+            },
+            stock: {
+              status: "fresh",
+              coverage: "insufficient",
+              quantity: "0.000000",
+            },
+          },
+          {
+            sourceId: dollars.source.id,
+            quote: null,
+            unavailable: ["no_current_price"],
+            stock: { status: "missing" },
+          },
+        ],
+      });
+      const pageTwo = await success<PriceComparisonView>(
+        purchasing(
+          "GET",
+          view("12", "EUR", "2026-01-31", "&page=2&pageSize=1"),
+        ),
+      );
+      expect(pageTwo).toMatchObject({
+        total: 3,
+        items: [{ sourceId: pieces.source.id }],
+      });
+      const base = await success<PriceComparisonView>(
+        purchasing("GET", view("6")),
+      );
+      expect(base.items[0]?.quote).toMatchObject({
+        unitNet: "48.000000",
+        totalNet: "48",
+      });
+      const small = await success<PriceComparisonView>(
+        purchasing("GET", view("1")),
+      );
+      expect(
+        small.items.find(({ sourceId }) => sourceId === pieces.source.id),
+      ).toMatchObject({
+        quote: null,
+        unavailable: ["minimum_order_quantity"],
+      });
+      expect(
+        small.items.find(({ sourceId }) => sourceId === cartons.source.id),
+      ).toMatchObject({
+        quote: null,
+        unavailable: ["quantity_unrepresentable"],
+      });
+      const offMultiple = await success<PriceComparisonView>(
+        purchasing("GET", view("7.5")),
+      );
+      expect(
+        offMultiple.items.find(({ sourceId }) => sourceId === pieces.source.id),
+      ).toMatchObject({
+        quote: null,
+        unavailable: ["order_multiple"],
+      });
+      const afterExpiry = await success<PriceComparisonView>(
+        purchasing("GET", view("12", "EUR", "2026-02-01")),
+      );
+      expect(
+        afterExpiry.items.find(({ sourceId }) => sourceId === pieces.source.id)
+          ?.quote,
+      ).toBeNull();
+      const differentCurrency = await success<PriceComparisonView>(
+        purchasing("GET", view("12", "USD")),
+      );
+      expect(differentCurrency.items[0]).toMatchObject({
+        sourceId: dollars.source.id,
+        quote: { totalNet: "12" },
+      });
+      expect(
+        differentCurrency.items.slice(1).every(({ quote }) => quote === null),
+      ).toBe(true);
+      await failure(
+        purchasing("GET", view("12"), undefined, "viewer"),
+        403,
+        "FORBIDDEN",
+      );
+      expect(
+        (await purchasing("GET", view("12"), undefined, "owner", siblingId))
+          .statusCode,
+      ).toBe(404);
+
+      await success(request("PUT", "/modules/inventory", { enabled: false }));
+      try {
+        expect((await purchasing("GET", view("12"))).statusCode).toBe(404);
+      } finally {
+        await success(request("PUT", "/modules/inventory", { enabled: true }));
+      }
+    });
+
     it("appends exact, independently scoped purchase prices with deterministic effective revisions", async () => {
       if (process.env.ORBIT_INVENTORY === "false") {
         vi.stubEnv("ORBIT_INVENTORY", "true");
@@ -1303,6 +1553,247 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         404,
         "NOT_FOUND",
       );
+    });
+
+    it("selects exact purchase tiers and enforces order quantity and inclusive validity", async () => {
+      const fixture = await preparePriceImportFixture(
+        "Synthetic tier supplier",
+      );
+      const item = await fixture.source("000-PRICE-TIER");
+      const base = {
+        unitCode: "piece",
+        net: "12.123456",
+        currency: "EUR",
+        validFrom: "2026-03-01",
+        version: item.link.version,
+      };
+      const old = await success<SourcePrice>(
+        purchasing("POST", item.prices, base),
+      );
+      expect(old).not.toHaveProperty("conditions");
+      expect(old).not.toHaveProperty("validUntil");
+
+      const structured = {
+        ...base,
+        version: old.sourceVersion,
+        validFrom: "2026-04-01",
+        validUntil: "2026-04-30",
+        conditions: {
+          minOrderQuantity: "1.25",
+          orderMultiple: "0.25",
+          tiers: [
+            { minQuantity: "2.5", net: "9.000001" },
+            { minQuantity: "5", net: "0" },
+            { minQuantity: "999999999999.999998", net: "1.000001" },
+            { minQuantity: "999999999999.999999", net: "1.000002" },
+          ],
+        },
+      };
+      for (const invalid of [
+        { ...structured, validUntil: "2026-03-31" },
+        { ...structured, conditions: { minOrderQuantity: "0.000000" } },
+        { ...structured, conditions: { orderMultiple: "-0.25" } },
+        { ...structured, conditions: { orderMultiple: "0.0000001" } },
+        {
+          ...structured,
+          conditions: {
+            tiers: [
+              { minQuantity: "2.5", net: "9" },
+              { minQuantity: "02.500000", net: "0" },
+            ],
+          },
+        },
+        {
+          ...structured,
+          conditions: {
+            tiers: [
+              { minQuantity: "5", net: "0" },
+              { minQuantity: "2.5", net: "9" },
+            ],
+          },
+        },
+        {
+          ...structured,
+          conditions: {
+            tiers: Array.from({ length: 21 }, (_, index) => ({
+              minQuantity: String(index + 1),
+              net: "1",
+            })),
+          },
+        },
+      ]) {
+        const response = await purchasing("POST", item.prices, invalid);
+        expect(response.statusCode, response.body).toBe(400);
+      }
+      const attempts = await Promise.all([
+        purchasing("POST", item.prices, structured),
+        purchasing("POST", item.prices, structured),
+      ]);
+      expect(attempts.map(({ statusCode }) => statusCode).sort()).toEqual([
+        200, 409,
+      ]);
+      const revision = attempts
+        .find(({ statusCode }) => statusCode === 200)!
+        .json<SourcePrice>();
+      expect(revision).toMatchObject({
+        net: "12.123456",
+        validFrom: "2026-04-01",
+        validUntil: "2026-04-30",
+        sourceVersion: old.sourceVersion + 1,
+        conditions: {
+          minOrderQuantity: "1.250000",
+          orderMultiple: "0.250000",
+          tiers: [
+            { minQuantity: "2.500000", net: "9.000001" },
+            { minQuantity: "5.000000", net: "0.000000" },
+            { minQuantity: "999999999999.999998", net: "1.000001" },
+            { minQuantity: "999999999999.999999", net: "1.000002" },
+          ],
+        },
+      });
+
+      function effective(asOf: string, quantity?: string, who?: string) {
+        const query = new URLSearchParams({
+          currency: "EUR",
+          unitCode: "piece",
+          asOf,
+        });
+        if (quantity !== undefined) query.set("quantity", quantity);
+        return purchasing(
+          "GET",
+          `${item.prices}/effective?${query}`,
+          undefined,
+          who,
+        );
+      }
+      expect(await success(effective("2026-03-31", "1"))).toEqual({
+        price: old,
+      });
+      expect(await success(effective("2026-04-01"))).toEqual({
+        price: revision,
+      });
+      expect(await success(effective("2026-04-01", "2.25"))).toEqual({
+        price: revision,
+      });
+      expect(await success(effective("2026-04-01", "2.50"))).toEqual({
+        price: { ...revision, net: "9.000001", appliedTierMinimum: "2.500000" },
+      });
+      expect(await success(effective("2026-04-30", "5"))).toEqual({
+        price: { ...revision, net: "0.000000", appliedTierMinimum: "5.000000" },
+      });
+      expect(await success(effective("2026-05-01", "5"))).toEqual({
+        price: null,
+      });
+      const below = await effective("2026-04-01", "1.00");
+      expect(below.statusCode, below.body).toBe(422);
+      expect(below.json()).toMatchObject({
+        error: {
+          code: "PURCHASE_MINIMUM_QUANTITY",
+          detail: { minOrderQuantity: "1.250000" },
+        },
+      });
+      const misaligned = await effective("2026-04-01", "2.500001");
+      expect(misaligned.statusCode, misaligned.body).toBe(422);
+      expect(misaligned.json()).toMatchObject({
+        error: {
+          code: "PURCHASE_ORDER_MULTIPLE",
+          detail: { orderMultiple: "0.250000" },
+        },
+      });
+      await failure(
+        effective("2026-04-01", "2.50", "viewer"),
+        403,
+        "FORBIDDEN",
+      );
+      const correction = await success<SourcePrice>(
+        purchasing("POST", item.prices, {
+          ...structured,
+          version: revision.sourceVersion,
+          validUntil: structured.validFrom,
+          net: "12.123455",
+        }),
+      );
+      expect(await success(effective("2026-04-01", "2.25"))).toEqual({
+        price: correction,
+      });
+      expect(await success(effective("2026-04-02", "2.25"))).toEqual({
+        price: null,
+      });
+      expect(await success(purchasing("GET", item.prices))).toMatchObject({
+        items: [correction, revision, old],
+        total: 3,
+      });
+    });
+
+    it("keeps flat file imports from replacing structured price revisions", async () => {
+      const fixture = await preparePriceImportFixture(
+        "Synthetic tier import supplier",
+      );
+      const { imports, payload } = fixture;
+      const item = await fixture.source("000-TIER-IMPORT");
+      const batch = await success<SupplierImportBatch>(
+        purchasing(
+          "POST",
+          imports,
+          payload("000-TIER-IMPORT;3;EUR;piece;2026-06-01"),
+        ),
+      );
+      const approved = await approvePriceImport(imports, batch);
+      const schedule = await success<SourcePrice>(
+        purchasing("POST", item.prices, {
+          version: item.link.version,
+          unitCode: "piece",
+          net: "12",
+          currency: "EUR",
+          validFrom: "2026-04-01",
+          validUntil: "2026-04-30",
+          conditions: {
+            minOrderQuantity: "2",
+            tiers: [{ minQuantity: "5", net: "7" }],
+          },
+        }),
+      );
+      await failure(
+        purchasing("POST", `${approved}/apply`, {
+          requestId: randomUUID(),
+          packageHash: batch.packageHash,
+        }),
+        409,
+        "SUPPLIER_IMPORT_STALE",
+      );
+      for (const date of ["2026-04-02", "2026-06-01"]) {
+        const response = await purchasing(
+          "POST",
+          imports,
+          payload(`000-TIER-IMPORT;3;EUR;piece;${date}`),
+        );
+        expect(response.statusCode, response.body).toBe(422);
+        expect(response.json()).toMatchObject({
+          error: {
+            code: "SUPPLIER_IMPORT_ROWS_INVALID",
+            detail: {
+              rows: [{ row: 2, issue: "PRICE_CONDITIONS_UNSUPPORTED" }],
+            },
+          },
+        });
+      }
+      expect(await success(purchasing("GET", item.prices))).toMatchObject({
+        items: [schedule],
+        total: 1,
+      });
+      expect(await success(purchasing("GET", approved))).toMatchObject({
+        status: "approved",
+        application: null,
+      });
+      expect(
+        await success(
+          purchasing(
+            "POST",
+            imports,
+            payload("000-TIER-IMPORT;3;USD;piece;2026-06-01"),
+          ),
+        ),
+      ).toMatchObject({ status: "prepared", rowCount: 1 });
     });
 
     it("previews local XML and uses the existing approval and exact application path", async () => {

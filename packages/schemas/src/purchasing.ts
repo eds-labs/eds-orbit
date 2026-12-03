@@ -222,6 +222,42 @@ const netDecimal = z
   .string()
   .trim()
   .regex(/^\d{1,12}(?:\.\d{1,6})?$/);
+const quantityPattern = /^\d{1,12}(?:\.\d{1,6})?$/;
+export const purchaseQuantity = z
+  .string()
+  .regex(quantityPattern)
+  .refine((value) => /[1-9]/.test(value));
+
+function quantityKey(value: string) {
+  const [whole = "", fraction = ""] = value.split(".");
+  return whole.padStart(12, "0") + fraction.padEnd(6, "0");
+}
+
+export const sourcePriceConditions = z
+  .strictObject({
+    minOrderQuantity: purchaseQuantity.optional(),
+    orderMultiple: purchaseQuantity.optional(),
+    tiers: z
+      .array(z.strictObject({ minQuantity: purchaseQuantity, net: netDecimal }))
+      .min(1)
+      .max(20)
+      .refine(
+        (tiers) =>
+          tiers.every(
+            ({ minQuantity }, index) =>
+              index === 0 ||
+              quantityKey(tiers[index - 1]!.minQuantity) <
+                quantityKey(minQuantity),
+          ),
+        "Tier thresholds must be strictly increasing",
+      )
+      .optional(),
+  })
+  .refine(
+    ({ minOrderQuantity, orderMultiple, tiers }) =>
+      Boolean(minOrderQuantity || orderMultiple || tiers),
+    "Enter at least one price condition",
+  );
 export const purchasePriceUnit = z.strictObject({
   unitCode,
   baseUnitCode: unitCode,
@@ -238,6 +274,9 @@ export const sourcePrice = purchasePriceUnit.extend({
   currency: currencyCode,
   net: netDecimal,
   validFrom: priceDate,
+  validUntil: priceDate.optional(),
+  conditions: sourcePriceConditions.optional(),
+  appliedTierMinimum: purchaseQuantity.optional(),
   createdAt: z.iso.datetime(),
 });
 export const sourcePricePage = directoryPage(sourcePrice).extend({
@@ -250,13 +289,25 @@ export const effectivePriceQuery = z.strictObject({
   currency: currencyCode,
   unitCode,
   asOf: priceDate,
+  quantity: purchaseQuantity.optional(),
 });
-export const createSourcePrice = z.strictObject({
-  version,
-  currency: currencyCode,
-  unitCode,
-  net: netDecimal,
-  validFrom: priceDate,
-});
+export const createSourcePrice = z
+  .strictObject({
+    version,
+    currency: currencyCode,
+    unitCode,
+    net: netDecimal,
+    validFrom: priceDate,
+    validUntil: priceDate.optional(),
+    conditions: sourcePriceConditions.optional(),
+  })
+  .refine(
+    ({ validFrom, validUntil }) =>
+      validUntil === undefined || validFrom <= validUntil,
+    {
+      path: ["validUntil"],
+      message: "The end date must follow or equal the start date",
+    },
+  );
 export type SourcePrice = z.output<typeof sourcePrice>;
 export type PurchasePriceUnit = z.output<typeof purchasePriceUnit>;

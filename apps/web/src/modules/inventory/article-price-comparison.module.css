@@ -1,0 +1,68 @@
+.panel {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--space-3, 0.75rem);
+  padding-block-end: var(--space-3, 0.75rem);
+  border-block-end: 1px solid var(--border);
+}
+
+.panel > :is(h3, p) {
+  margin: 0;
+}
+
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3, 0.75rem);
+}
+
+.form label,
+.cell {
+  display: grid;
+  gap: var(--space-1, 0.25rem);
+  overflow-wrap: anywhere;
+}
+
+.form label {
+  flex: 1 1 9rem;
+  min-inline-size: 0;
+}
+
+.tableRegion {
+  max-inline-size: 100%;
+  overflow: auto;
+}
+
+.table {
+  width: 100%;
+  min-inline-size: 32rem;
+  border-collapse: collapse;
+}
+
+.table :is(th, td) {
+  padding: var(--space-2, 0.5rem);
+  border-block-end: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.table td:nth-child(3) {
+  min-inline-size: 8rem;
+  white-space: nowrap;
+}
+
+.table a {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+@media (max-width: 760px) {
+  .form button {
+    min-block-size: 44px;
+  }
+
+  .table th:first-child {
+    min-inline-size: 9rem;
+  }
+}

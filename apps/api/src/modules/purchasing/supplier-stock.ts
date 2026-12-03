@@ -34,6 +34,9 @@ const scopedTo = ({ workspaceId, projectId }: Scope, supplierId: string) => ({
   supplierId,
 });
 
+export const supplierStockFreshUntil = (observedAt: Date, maxAgeMinutes: number) =>
+  observedAt.getTime() + maxAgeMinutes * 60_000;
+
 async function latestSupplierStock(
   tx: DbTx,
   scope: Scope,
@@ -131,7 +134,7 @@ export async function listSupplierStock(
       const source = { sourceId: id, supplierSku, active };
       if (!row) return { ...source, status: "missing", observation: null };
       const observed = row.observedAt.getTime();
-      const freshUntil = observed + maxAgeMinutes * 60_000;
+      const freshUntil = supplierStockFreshUntil(row.observedAt, maxAgeMinutes);
       return {
         ...source,
         status: asOf.getTime() < freshUntil ? "fresh" : "stale",
