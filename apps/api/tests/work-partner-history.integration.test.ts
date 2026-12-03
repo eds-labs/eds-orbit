@@ -481,6 +481,59 @@ describe.skipIf(
     }
   });
 
+  it("rejects unsupported partner links and hides legacy link metadata from readers without CRM access", async () => {
+    const row = await task("Project task for partner link visibility");
+    const path = `/tasks/${row.id}/links`;
+    const unsupported = {
+      targetType: "crm.partner",
+      targetId: primary,
+      relation: "documents",
+    };
+    const rejected = await call("POST", path, { payload: unsupported });
+    expect(rejected.statusCode).toBe(422);
+    expect(rejected.json()).toMatchObject({
+      error: { code: "LINK_PAIR_UNSUPPORTED" },
+    });
+
+    const legacy = await scoped(workspaceId, projectId, (tx) =>
+      tx.objectLink.create({
+        data: {
+          workspaceId,
+          projectId,
+          id: randomUUID(),
+          sourceType: "work.task",
+          sourceId: row.id,
+          ...unsupported,
+          createdByKind: "user",
+          createdById: people.get("owner")!.id,
+        },
+      }),
+    );
+    const key = {
+      projectId,
+      userId: people.get("editor")!.id,
+      moduleId: "crm",
+    };
+    await authDb.projectMemberModuleRole.create({
+      data: { ...key, workspaceId, role: "viewer" },
+    });
+    try {
+      const result = await call("GET", path, { actor: "editor" });
+      expect(result.statusCode).toBe(200);
+      expect(result.json()).toEqual({ items: [] });
+      expect(result.body).not.toContain(primary);
+      expect(result.body).not.toContain(legacy.id);
+      expect(
+        (await call("DELETE", `/links/${legacy.id}`, { actor: "editor" }))
+          .statusCode,
+      ).toBe(404);
+    } finally {
+      await authDb.projectMemberModuleRole.delete({
+        where: { projectId_userId_moduleId: key },
+      });
+    }
+  });
+
   it("rechecks the license for both modules using the same session", async () => {
     await page();
     const grant = defaultEntitlements();

@@ -2016,11 +2016,41 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         mime: "text/csv",
         name: "supplier-feed-fixture.csv",
       };
-      const [file, siblingFile, otherModuleFile] = await Promise.all([
-        storeFile(scope, fixtureFile),
-        storeFile({ ...scope, projectId: siblingId }, fixtureFile),
-        storeFile(scope, { ...fixtureFile, moduleId: "platform" }),
-      ]);
+      const [file, siblingFile, otherModuleFile, inactiveFile] =
+        await Promise.all([
+          storeFile(scope, fixtureFile),
+          storeFile({ ...scope, projectId: siblingId }, fixtureFile),
+          storeFile(scope, { ...fixtureFile, moduleId: "platform" }),
+          storeFile({ ...scope, projectId: missingActivation }, fixtureFile),
+        ]);
+      const download = `/files/${file.id}`;
+      for (const role of ["owner", "editor"]) {
+        const response = await request("GET", download, undefined, role);
+        expect(response.statusCode).toBe(200);
+        expect(response.rawPayload).toEqual(bytes);
+        expect(response.headers["cache-control"]).toBe("private, no-store");
+      }
+      await failure(
+        request("GET", download, undefined, "viewer"),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        request("GET", download, undefined, "owner", siblingId),
+        404,
+        "NOT_FOUND",
+      );
+      await failure(
+        request(
+          "GET",
+          `/files/${inactiveFile.id}`,
+          undefined,
+          "owner",
+          missingActivation,
+        ),
+        404,
+        "MODULE_DISABLED",
+      );
       const initial = {
         expectedVersion: 0,
         enabled: false,

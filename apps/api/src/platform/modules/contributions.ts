@@ -270,9 +270,10 @@ export type ModuleContributions = {
    * The module's platform files (platform/files/). With `privateToModule`
    * they are reachable only through the module's own routes: the platform
    * file routes answer 404 for them, so the module's own checks (such as
-   * finance's sensitive permissions) are never bypassed.
+   * finance's sensitive permissions) are never bypassed. For files exposed
+   * through platform routes, readPermission overrides the project read rule.
    */
-  files?: { privateToModule?: boolean };
+  files?: { privateToModule?: boolean; readPermission?: PermissionDef };
   /**
    * False while the module is switched off for the whole installation, such
    * as support without ORBIT_SUPPORT (WP5.1): projects neither see it in the
@@ -1324,6 +1325,10 @@ export function registeredUserNotifications() {
 /** True when a module's files are reachable through its own routes only. */
 export function registeredPrivateFiles(moduleId: string) {
   return current().byModule.get(moduleId)?.files?.privateToModule === true;
+}
+
+export function registeredFileReadPermission(moduleId: string) {
+  return current().byModule.get(moduleId)?.files?.readPermission;
 }
 
 export function registeredEmailInbound() {

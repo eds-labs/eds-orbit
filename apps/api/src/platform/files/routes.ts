@@ -13,7 +13,11 @@ import {
   PROJECT_WRITE,
 } from "../tenancy/permissions.ts";
 import { assertModuleEnabled } from "../modules/enforcement.ts";
-import { registeredPrivateFiles, registeredRegistry } from "../modules/contributions.ts";
+import {
+  registeredFileReadPermission,
+  registeredPrivateFiles,
+  registeredRegistry,
+} from "../modules/contributions.ts";
 import { DomainError } from "../shared.ts";
 import { loadConfig } from "../../../../../packages/config/src/index.ts";
 import { deleteFile, fileRow, readFile, storeFile } from "./files.ts";
@@ -66,7 +70,8 @@ const moduleOf = (scope: Scope, id: string) =>
  */
 export async function readMemberFile(member: Scope, id: string) {
   const moduleId = await moduleOf(member, id);
-  const scope = await inModule(member, moduleId, PROJECT_READ);
+  const permission = registeredFileReadPermission(moduleId) ?? PROJECT_READ;
+  const scope = await inModule(member, moduleId, permission);
   return { moduleId, ...(await readFile(scope, id)) };
 }
 
@@ -157,7 +162,9 @@ export async function registerFileRoutes(app: FastifyInstance, auth: Auth) {
       };
       const id = z.uuid().parse(fileId);
       const member = await scopeFor(auth, req, projectId);
-      const { file, bytes } = await readMemberFile(member, id);
+      const { moduleId, file, bytes } = await readMemberFile(member, id);
+      if (registeredFileReadPermission(moduleId)?.sensitive)
+        reply.header("Cache-Control", "private, no-store");
       return reply
         .header("Content-Type", file.mime)
         .header("Content-Length", String(bytes.byteLength))
