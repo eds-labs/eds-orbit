@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { prepareSupplierImportBatch } from "./supplier-import-batches.ts";
+import { supplierPriceImportColumns } from "./supplier-import-batches.ts";
 import {
   supplierCsvHeader,
   supplierCsvInput,
@@ -22,9 +22,9 @@ export const supplierStockFeedConfig = z.strictObject({
   columns: stockColumns,
   observedAt: recordSupplierStockInput.shape.observedAt,
 });
-export const supplierPriceFeedConfig = prepareSupplierImportBatch.omit({
-  base64: true,
-  requestId: true,
+export const supplierPriceFeedConfig = z.strictObject({
+  delimiter: supplierCsvInput.shape.delimiter,
+  columns: supplierPriceImportColumns,
 });
 
 const feedConfig = z.union([supplierStockFeedConfig, supplierPriceFeedConfig]);

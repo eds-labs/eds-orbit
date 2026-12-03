@@ -5,7 +5,7 @@ import type { PermissionDef } from "../../../../../packages/module-contracts/src
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
   supplierCsvByteLimit,
-  supplierCsvInput,
+  supplierImportInput,
   supplierImportPreview,
   type SupplierImportPreview,
 } from "../../../../../packages/schemas/src/supplier-import-preview.ts";
@@ -38,7 +38,7 @@ export function supplierImportPreviewRoutes(
         rateLimit: { max: 20, timeWindow: "1 minute" },
       },
       schema: {
-        body: jsonSchema(supplierCsvInput, "input"),
+        body: jsonSchema(supplierImportInput, "input"),
         response: { 200: jsonSchema(supplierImportPreview, "output") },
       },
       validatorCompiler: () => (value) => ({ value }),

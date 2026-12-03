@@ -159477,6 +159477,13 @@ export interface operations {
                         supplierSku?: string;
                         gtin?: string;
                     };
+                } | {
+                    /** Format: byte */
+                    xml: string;
+                    columns: {
+                        supplierSku?: string;
+                        gtin?: string;
+                    };
                 };
             };
         };
@@ -165779,6 +165786,19 @@ export interface operations {
                      * @enum {string}
                      */
                     delimiter?: "," | ";" | "\t";
+                    columns: {
+                        supplierSku?: string;
+                        gtin?: string;
+                        net: string;
+                        currency: string;
+                        unitCode: string;
+                        validFrom: string;
+                    };
+                    /** Format: uuid */
+                    requestId: string;
+                } | {
+                    /** Format: byte */
+                    xml: string;
                     columns: {
                         supplierSku?: string;
                         gtin?: string;

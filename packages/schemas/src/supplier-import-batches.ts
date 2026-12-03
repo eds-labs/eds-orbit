@@ -10,13 +10,14 @@ import {
   supplierCsvInput,
   supplierCsvRowLimit,
   supplierImportIssue,
+  supplierXmlInput,
 } from "./supplier-import-preview.ts";
 
 const uuid = z.uuid().toLowerCase();
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const decision = z.enum(["approve", "reject"]);
 
-const priceColumns = supplierCsvInput.shape.columns
+export const supplierPriceImportColumns = supplierCsvInput.shape.columns
   .safeExtend({
     net: supplierCsvHeader,
     currency: supplierCsvHeader,
@@ -30,10 +31,11 @@ const priceColumns = supplierCsvInput.shape.columns
     return new Set(headers).size === headers.length;
   });
 
-export const prepareSupplierImportBatch = supplierCsvInput.extend({
-  requestId: uuid,
-  columns: priceColumns,
-});
+const prepareColumns = { requestId: uuid, columns: supplierPriceImportColumns };
+export const prepareSupplierImportBatch = z.union([
+  supplierCsvInput.extend(prepareColumns),
+  supplierXmlInput.extend(prepareColumns),
+]);
 
 export const decideSupplierImportBatch = z.strictObject({
   requestId: uuid,

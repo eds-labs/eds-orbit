@@ -353636,48 +353636,87 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "base64": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 174764,
-                    "format": "byte",
-                    "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$"
-                  },
-                  "delimiter": {
-                    "default": ",",
-                    "type": "string",
-                    "enum": [
-                      ",",
-                      ";",
-                      "\t"
-                    ]
-                  },
-                  "columns": {
+                "anyOf": [
+                  {
                     "type": "object",
                     "properties": {
-                      "supplierSku": {
+                      "base64": {
                         "type": "string",
                         "minLength": 1,
-                        "maxLength": 128,
-                        "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+                        "maxLength": 174764,
+                        "format": "byte",
+                        "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$"
                       },
-                      "gtin": {
+                      "delimiter": {
+                        "default": ",",
                         "type": "string",
-                        "minLength": 1,
-                        "maxLength": 128,
-                        "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+                        "enum": [
+                          ",",
+                          ";",
+                          "\t"
+                        ]
+                      },
+                      "columns": {
+                        "type": "object",
+                        "properties": {
+                          "supplierSku": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128,
+                            "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+                          },
+                          "gtin": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128,
+                            "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+                          }
+                        },
+                        "additionalProperties": false
                       }
                     },
+                    "required": [
+                      "base64",
+                      "columns"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "xml": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 174764,
+                        "format": "byte",
+                        "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$"
+                      },
+                      "columns": {
+                        "type": "object",
+                        "properties": {
+                          "supplierSku": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128,
+                            "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+                          },
+                          "gtin": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128,
+                            "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "xml",
+                      "columns"
+                    ],
                     "additionalProperties": false
                   }
-                },
-                "required": [
-                  "base64",
-                  "columns"
-                ],
-                "additionalProperties": false
+                ]
               }
             }
           }
@@ -370820,84 +370859,159 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "base64": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 174764,
-                    "format": "byte",
-                    "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$"
-                  },
-                  "delimiter": {
-                    "default": ",",
-                    "type": "string",
-                    "enum": [
-                      ",",
-                      ";",
-                      "\t"
-                    ]
-                  },
-                  "columns": {
+                "anyOf": [
+                  {
                     "type": "object",
                     "properties": {
-                      "supplierSku": {
+                      "base64": {
                         "type": "string",
                         "minLength": 1,
-                        "maxLength": 128,
-                        "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+                        "maxLength": 174764,
+                        "format": "byte",
+                        "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$"
                       },
-                      "gtin": {
+                      "delimiter": {
+                        "default": ",",
                         "type": "string",
-                        "minLength": 1,
-                        "maxLength": 128,
-                        "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+                        "enum": [
+                          ",",
+                          ";",
+                          "\t"
+                        ]
                       },
-                      "net": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 128,
-                        "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+                      "columns": {
+                        "type": "object",
+                        "properties": {
+                          "supplierSku": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128,
+                            "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+                          },
+                          "gtin": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128,
+                            "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+                          },
+                          "net": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128,
+                            "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+                          },
+                          "currency": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128,
+                            "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+                          },
+                          "unitCode": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128,
+                            "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+                          },
+                          "validFrom": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128,
+                            "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+                          }
+                        },
+                        "required": [
+                          "net",
+                          "currency",
+                          "unitCode",
+                          "validFrom"
+                        ],
+                        "additionalProperties": false
                       },
-                      "currency": {
+                      "requestId": {
                         "type": "string",
-                        "minLength": 1,
-                        "maxLength": 128,
-                        "pattern": "^[^\\x00-\\x1f\\x7f]+$"
-                      },
-                      "unitCode": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 128,
-                        "pattern": "^[^\\x00-\\x1f\\x7f]+$"
-                      },
-                      "validFrom": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 128,
-                        "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                       }
                     },
                     "required": [
-                      "net",
-                      "currency",
-                      "unitCode",
-                      "validFrom"
+                      "base64",
+                      "columns",
+                      "requestId"
                     ],
                     "additionalProperties": false
                   },
-                  "requestId": {
-                    "type": "string",
-                    "format": "uuid",
-                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  {
+                    "type": "object",
+                    "properties": {
+                      "xml": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 174764,
+                        "format": "byte",
+                        "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$"
+                      },
+                      "columns": {
+                        "type": "object",
+                        "properties": {
+                          "supplierSku": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128,
+                            "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+                          },
+                          "gtin": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128,
+                            "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+                          },
+                          "net": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128,
+                            "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+                          },
+                          "currency": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128,
+                            "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+                          },
+                          "unitCode": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128,
+                            "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+                          },
+                          "validFrom": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128,
+                            "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+                          }
+                        },
+                        "required": [
+                          "net",
+                          "currency",
+                          "unitCode",
+                          "validFrom"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "requestId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      }
+                    },
+                    "required": [
+                      "xml",
+                      "columns",
+                      "requestId"
+                    ],
+                    "additionalProperties": false
                   }
-                },
-                "required": [
-                  "base64",
-                  "columns",
-                  "requestId"
-                ],
-                "additionalProperties": false
+                ]
               }
             }
           }

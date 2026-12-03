@@ -1050,6 +1050,156 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       );
     });
 
+    it("previews local XML and uses the existing approval and exact application path", async () => {
+      const fixture = await preparePriceImportFixture("Synthetic XML supplier");
+      const item = await fixture.source("000-XML");
+      const gtin = "0001234567758";
+      await scoped(workspaceId, projectId, (tx) =>
+        tx.inventoryArticle.update({
+          where: { id: item.article.id },
+          data: { ean: gtin },
+        }),
+      );
+      const requestId = randomUUID();
+      const columns = {
+        supplierSku: "sku",
+        gtin: "gtin",
+        net: "price",
+        currency: "currency",
+        unitCode: "unit",
+        validFrom: "date",
+      };
+      const row = `<row><sku>000-XML</sku><gtin>${gtin}</gtin><price>12,123456</price><currency>EUR</currency><unit>piece</unit><date>2026-03-01</date></row>`;
+      const document = (rows: string) =>
+        Buffer.from(
+          `\uFEFF<?xml version="1.0" encoding="UTF-8"?><supplierData>${rows}</supplierData>`,
+        ).toString("base64");
+      const previewPath = `/suppliers/${fixture.supplier.id}/import-preview`;
+      const preview = {
+        xml: document(row),
+        columns: { supplierSku: "sku", gtin: "gtin" },
+      };
+      const pricesBefore = await success(purchasing("GET", item.prices));
+      expect(
+        await success(purchasing("POST", previewPath, preview, "editor")),
+      ).toMatchObject({
+        rows: [
+          { row: 2, gtin, supplierSku: "000-XML", sourceId: item.link.id },
+        ],
+      });
+      expect(
+        await success(
+          purchasing("POST", previewPath, {
+            ...preview,
+            xml: document(row.repeat(2)),
+          }),
+        ),
+      ).toMatchObject({
+        rows: [
+          { row: 2, issue: "DUPLICATE_SOURCE" },
+          { row: 3, issue: "DUPLICATE_SOURCE" },
+        ],
+      });
+      await failure(
+        purchasing("POST", previewPath, preview, "viewer"),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        purchasing("POST", previewPath, preview, "owner", siblingId),
+        404,
+        "NOT_FOUND",
+      );
+      await failure(
+        purchasing("POST", previewPath, {
+          ...preview,
+          columns: { gtin: "unknownField" },
+        }),
+        422,
+        "SUPPLIER_XML_MAPPING_INVALID",
+      );
+      const unsafe = Buffer.from(
+        "<!DOCTYPE supplierData><supplierData><row><sku>000-XML</sku></row></supplierData>",
+      ).toString("base64");
+      await failure(
+        purchasing("POST", previewPath, { ...preview, xml: unsafe }),
+        422,
+        "SUPPLIER_XML_INVALID",
+      );
+      expect(await success(purchasing("GET", fixture.imports))).toMatchObject({
+        total: 0,
+      });
+      expect(await success(purchasing("GET", item.prices))).toEqual(
+        pricesBefore,
+      );
+
+      const invalid = await purchasing("POST", fixture.imports, {
+        requestId: randomUUID(),
+        columns,
+        xml: document(row.replace("12,123456", "invalid price")),
+      });
+      expect(invalid.statusCode, invalid.body).toBe(422);
+      expect(invalid.json()).toMatchObject({
+        error: {
+          code: "SUPPLIER_IMPORT_ROWS_INVALID",
+          detail: { rows: [{ row: 2, issue: "PRICE_FIELDS_INVALID" }] },
+        },
+      });
+      expect(invalid.body).not.toContain("invalid price");
+
+      const payload = { requestId, ...preview, columns };
+      const prepared = await success<SupplierImportBatch>(
+        purchasing("POST", fixture.imports, payload, "editor"),
+      );
+      expect(prepared).toMatchObject({
+        status: "prepared",
+        rows: [{ sourceId: item.link.id, next: { net: "12.123456" } }],
+      });
+      expect(
+        await success(purchasing("POST", fixture.imports, payload)),
+      ).toEqual(prepared);
+      await failure(
+        purchasing("POST", fixture.imports, {
+          ...payload,
+          xml: document(row.replace("12,123456", "12,123457")),
+        }),
+        409,
+        "RETRY_CONFLICT",
+      );
+      const detail = `${fixture.imports}/${prepared.id}`;
+      const approval = {
+        requestId: randomUUID(),
+        packageHash: prepared.packageHash,
+        decision: "approve",
+      };
+      await failure(
+        purchasing("POST", `${detail}/decision`, approval, "editor"),
+        403,
+        "FORBIDDEN",
+      );
+      await success(purchasing("POST", `${detail}/decision`, approval));
+      expect(await success(purchasing("GET", item.prices))).toEqual(
+        pricesBefore,
+      );
+      const application = {
+        requestId: randomUUID(),
+        packageHash: prepared.packageHash,
+      };
+      const applied = await Promise.all([
+        success<SupplierImportApplication>(
+          purchasing("POST", `${detail}/apply`, application, "editor"),
+        ),
+        success<SupplierImportApplication>(
+          purchasing("POST", `${detail}/apply`, application, "editor"),
+        ),
+      ]);
+      expect(applied[0]).toEqual(applied[1]);
+      expect(await success(purchasing("GET", item.prices))).toMatchObject({
+        total: 1,
+        items: [{ id: applied[0].rows[0].priceId, net: "12.123456" }],
+      });
+    });
+
     it("stores an exact price package and one owner decision without changing prices", async () => {
       const fixture = await preparePriceImportFixture(
         "Synthetic approval supplier",

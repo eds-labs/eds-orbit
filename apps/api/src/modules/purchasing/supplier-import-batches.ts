@@ -31,8 +31,8 @@ import { effectivePrice, priceOptions } from "./prices.ts";
 import {
   assertActiveImportSupplier,
   matchSupplierImport,
-  readSupplierCsv,
-  supplierCsvColumn,
+  readSupplierDocument,
+  supplierImportColumn,
 } from "./supplier-import-preview.ts";
 
 type RowIssue = {
@@ -270,12 +270,30 @@ async function candidateRows(
   supplierId: string,
   input: PrepareSupplierImportBatch,
 ) {
-  const csv = readSupplierCsv(input);
-  const net = supplierCsvColumn(csv.columns, input.columns.net);
-  const currency = supplierCsvColumn(csv.columns, input.columns.currency);
-  const unitCode = supplierCsvColumn(csv.columns, input.columns.unitCode);
-  const validFrom = supplierCsvColumn(csv.columns, input.columns.validFrom);
-  const matched = await matchSupplierImport(tx, scope, supplierId, input, csv);
+  const table = readSupplierDocument(input);
+  const net = supplierImportColumn(input, table.columns, input.columns.net);
+  const currency = supplierImportColumn(
+    input,
+    table.columns,
+    input.columns.currency,
+  );
+  const unitCode = supplierImportColumn(
+    input,
+    table.columns,
+    input.columns.unitCode,
+  );
+  const validFrom = supplierImportColumn(
+    input,
+    table.columns,
+    input.columns.validFrom,
+  );
+  const matched = await matchSupplierImport(
+    tx,
+    scope,
+    supplierId,
+    input,
+    table,
+  );
   const rows: SupplierImportBatchRow[] = [];
   const invalid: RowIssue[] = [];
   let unchangedCount = 0;
@@ -284,7 +302,7 @@ async function candidateRows(
       invalid.push({ row: match.row, issue: match.issue });
       continue;
     }
-    const cells = csv.data[match.row - 2];
+    const cells = table.data[match.row - 2];
     const proposed = createSourcePrice.safeParse({
       version: match.sourceVersion,
       net: cells?.[net]?.trim().replace(",", "."),
@@ -372,9 +390,13 @@ export async function stageSupplierImportBatch(
   const actor = await requireSupplierImportActor(tx, scope, PRICE_WRITE);
   const where = scopeWhere(actor);
   const fileHash = createHash("sha256")
-    .update(Buffer.from(input.base64, "base64"))
+    .update(Buffer.from("xml" in input ? input.xml : input.base64, "base64"))
     .digest("hex");
-  const mapping = { delimiter: input.delimiter, columns: input.columns };
+  // Preserve the digest of batches prepared with the original CSV mapping.
+  const mapping =
+    "xml" in input
+      ? { format: "xml", version: 1, columns: input.columns }
+      : { delimiter: input.delimiter, columns: input.columns };
   const requestHash = hash({ supplierId, fileHash, mapping });
   const previous = await tx.purchasingImportBatch.findFirst({
     where: { ...where, requestId: input.requestId },

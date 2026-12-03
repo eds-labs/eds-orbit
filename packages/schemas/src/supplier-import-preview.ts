@@ -9,23 +9,37 @@ export const supplierCsvHeader = z
   .min(1)
   .max(128)
   .regex(/^[^\x00-\x1f\x7f]+$/u);
+const documentBase64 = z
+  .base64()
+  .min(1)
+  .max(4 * Math.ceil(supplierCsvByteLimit / 3));
+
+const identityColumns = z
+  .strictObject({
+    supplierSku: supplierCsvHeader.optional(),
+    gtin: supplierCsvHeader.optional(),
+  })
+  .refine(
+    (value) =>
+      Boolean(value.supplierSku || value.gtin) &&
+      value.supplierSku !== value.gtin,
+  );
+
 export const supplierCsvInput = z.strictObject({
-  base64: z
-    .base64()
-    .min(1)
-    .max(4 * Math.ceil(supplierCsvByteLimit / 3)),
+  base64: documentBase64,
   delimiter: z.enum([",", ";", "\t"]).default(","),
-  columns: z
-    .strictObject({
-      supplierSku: supplierCsvHeader.optional(),
-      gtin: supplierCsvHeader.optional(),
-    })
-    .refine(
-      (value) =>
-        Boolean(value.supplierSku || value.gtin) &&
-        value.supplierSku !== value.gtin,
-    ),
+  columns: identityColumns,
 });
+
+export const supplierXmlInput = z.strictObject({
+  xml: documentBase64,
+  columns: identityColumns,
+});
+
+export const supplierImportInput = z.union([
+  supplierCsvInput,
+  supplierXmlInput,
+]);
 
 export const supplierImportIssue = z.enum([
   "CSV_COLUMN_COUNT_MISMATCH",

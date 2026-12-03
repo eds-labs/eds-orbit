@@ -10,10 +10,12 @@ import {
   supplierCsvByteLimit,
   supplierCsvInput,
   supplierCsvRowLimit,
+  supplierImportInput,
   type SupplierImportPreview,
 } from "../../../../../packages/schemas/src/supplier-import-preview.ts";
 import { purchasingImportArticles } from "../inventory/contract.ts";
 import { DomainError } from "../../shared.ts";
+import { readSupplierXml } from "./supplier-import-xml.ts";
 
 const MAX_COLUMNS = 50;
 const MAX_RECORD_SIZE = 4096;
@@ -30,6 +32,7 @@ const failure = (
 type ReadyRow = Row & { skuKey: string | null; gtinKey: string | null };
 
 type CsvInput = z.output<typeof supplierCsvInput>;
+type ImportInput = z.output<typeof supplierImportInput>;
 
 export function readSupplierCsv(input: CsvInput) {
   const bytes = Buffer.from(input.base64, "base64");
@@ -65,21 +68,43 @@ export function readSupplierCsv(input: CsvInput) {
   return { columns, data };
 }
 
-export function supplierCsvColumn(columns: string[], name?: string) {
+export function readSupplierDocument(input: ImportInput) {
+  return "xml" in input
+    ? readSupplierXml({ base64: input.xml })
+    : readSupplierCsv(input);
+}
+
+function invalidMapping(input: ImportInput) {
+  return new DomainError(
+    "xml" in input
+      ? "SUPPLIER_XML_MAPPING_INVALID"
+      : "SUPPLIER_CSV_MAPPING_INVALID",
+    422,
+  );
+}
+
+export function supplierImportColumn(
+  input: ImportInput,
+  columns: string[],
+  name?: string,
+) {
   if (!name) return -1;
   const column = columns.indexOf(normalizedHeader(name));
-  if (column < 0) throw new DomainError("SUPPLIER_CSV_MAPPING_INVALID", 422);
+  if (column < 0) throw invalidMapping(input);
   return column;
 }
 
 function readRows(
-  input: CsvInput,
-  { columns, data }: ReturnType<typeof readSupplierCsv>,
+  input: ImportInput,
+  { columns, data }: ReturnType<typeof readSupplierDocument>,
 ): (ReadyRow | Extract<Result, { status: "error" }>)[] {
-  const skuColumn = supplierCsvColumn(columns, input.columns.supplierSku);
-  const gtinColumn = supplierCsvColumn(columns, input.columns.gtin);
-  if (skuColumn === gtinColumn)
-    throw new DomainError("SUPPLIER_CSV_MAPPING_INVALID", 422);
+  const skuColumn = supplierImportColumn(
+    input,
+    columns,
+    input.columns.supplierSku,
+  );
+  const gtinColumn = supplierImportColumn(input, columns, input.columns.gtin);
+  if (skuColumn === gtinColumn) throw invalidMapping(input);
   return data.map((record, index) => {
     const row = { row: index + 2, supplierSku: null, gtin: null };
     if (record.length !== columns.length)
@@ -123,11 +148,11 @@ export async function matchSupplierImport(
   tx: DbTx,
   scope: Scope,
   supplierId: string,
-  input: CsvInput,
-  csv: ReturnType<typeof readSupplierCsv>,
+  input: ImportInput,
+  table: ReturnType<typeof readSupplierDocument>,
 ): Promise<SupplierImportPreview> {
   const tenant = { workspaceId: scope.workspaceId, projectId: scope.projectId };
-  const parsed = readRows(input, csv);
+  const parsed = readRows(input, table);
   const valid = parsed.filter((row): row is ReadyRow => "skuKey" in row);
   const sourceProjection = {
     id: true,
@@ -220,12 +245,12 @@ export async function previewSupplierImport(
   raw: unknown,
 ): Promise<SupplierImportPreview> {
   await assertActiveImportSupplier(tx, scope, supplierId);
-  const input = supplierCsvInput.parse(raw);
+  const input = supplierImportInput.parse(raw);
   return matchSupplierImport(
     tx,
     scope,
     supplierId,
     input,
-    readSupplierCsv(input),
+    readSupplierDocument(input),
   );
 }

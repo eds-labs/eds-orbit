@@ -1,8 +1,8 @@
 # AP02.7 — Supplier data, stock and scheduled imports
 
-AP02.7 is partial. Purchasing can preview a local supplier CSV, freeze and explicitly approve price changes, and apply the accepted package once. It can also record supplier stock independently of Inventory and schedule scoped, simulated reads of encrypted local supplier files. Live provider connectivity and XML, SFTP and EDI remain separate work. The native Purchasing price timeline and internal Inventory stock retain their own authorities.
+AP02.7 is partial. Purchasing can preview a local supplier CSV or XML document, freeze and explicitly approve price changes, and apply the accepted package once. It can also record supplier stock independently of Inventory and schedule scoped, simulated reads of encrypted local supplier files. Live provider connectivity remains separate work. The native Purchasing price timeline and internal Inventory stock retain their own authorities.
 
-## Local CSV contracts
+## Local document contracts
 
 All routes start at `/api/projects/:projectId/purchasing/suppliers/:id`.
 
@@ -17,6 +17,25 @@ All routes start at `/api/projects/:projectId/purchasing/suppliers/:id`.
 The parser uses strict UTF-8 with optional BOM and a comma, semicolon or tab separator. It limits uploads to 128 KiB, 250 data rows, 50 columns and 4096 characters per record. Prices use an exact decimal string with up to six decimal places and either decimal dot or comma. Thousands separators are unsupported. SKU and GTIN cells remain text, including leading zeroes. The server verifies the purchase unit and supported currency and keeps invalid-row responses to row numbers and symbolic issue codes. A bad row prevents the entire package from being prepared. A price with the same effective date, unit ratio, currency and exact value as the current effective revision is unchanged. Unchanged rows are skipped and an all-unchanged file creates no batch.
 
 The native [supplier import view](../../../apps/web/src/modules/purchasing/supplier-import-preview.tsx) keeps identity preview separate from preparation. Its [batch review](../../../apps/web/src/modules/purchasing/supplier-import-batches.tsx) shows saved status, old and new exact prices, and the decision and application history. It recovers a known result from the scoped API after an ambiguous response. Only opaque request IDs are kept in browser session storage. The database keeps the file's fingerprint and mapping provenance plus the commercial diff. Raw CSV bytes and unrelated cells stay out of storage, audit and logs.
+
+## Local XML profile
+
+The preview and preparation endpoints also accept `{ "xml": "<base64>", "columns": { ... } }`. Preparation uses the existing `requestId` and price-field mapping. XML element names are case-sensitive. The first imported row uses the same ordinal 2 as CSV, and subsequent errors identify the affected ordinal. The same matching, frozen diff, owner decision and atomic application apply to both formats. The digest includes the original XML fingerprint and the versioned XML mapping. Earlier CSV digests keep their original form.
+
+The `supplierData` profile accepts ordered `row` elements with flat named fields. A file can use a UTF-8 BOM and an optional XML 1.0 UTF-8 declaration. The parser accepts plain text and the five predefined XML escapes. It rejects DTDs, custom entities, namespaces, attributes and nested field content without resolving any resource. Limits are 128 KiB, 250 rows, 50 distinct fields and 4096 characters of raw field text per row. Missing fields are empty. Duplicate fields in one row are rejected. Parsing, wrong mapping, identity and price errors contain codes and row ordinals where applicable.
+
+~~~xml
+<supplierData>
+  <row>
+    <sku>000-XML</sku>
+    <gtin>0036000291452</gtin>
+    <price>12,123456</price>
+    <currency>EUR</currency>
+    <unit>piece</unit>
+    <date>2026-03-01</date>
+  </row>
+</supplierData>
+~~~
 
 ## Approval and atomic application
 
@@ -52,7 +71,7 @@ The isolated older database was upgraded from 100 to 102 migrations in two steps
 | --- | --- |
 | LIE-034 | Provider API contract and concrete approved partner integration remain open. |
 | LIE-035 | Bounded local CSV preview, audited preparation, approval and native application. |
-| LIE-036 | Supplier XML mapping and hardened parser remain open. |
+| LIE-036 | Bounded local XML v1, mapped preview and price preparation, owner decision and idempotent application. Partner-specific document layouts remain open. |
 | LIE-037 | Approved SFTP/FTP transport and connection contract remain open. |
 | LIE-038 | EDI message profile, mapping and transport remain open. |
 | LIE-039 | The native scheduler and worker prepare price batches from a versioned local encrypted fixture and keep owner approval and apply separate. External transport remains open. |
@@ -62,6 +81,7 @@ The isolated older database was upgraded from 100 to 102 migrations in two steps
 
 ## Validation
 
+- [XML parser tests](../../../apps/api/tests/supplier-import-xml.test.ts) exercise UTF-8/BOM, leading zeroes, entity and declaration boundaries, and document, row and value limits. The Purchasing HTTP suite verifies exact XML replay, row diagnostics, scope and one native price revision.
 - [Purchasing HTTP integration](../../../apps/api/tests/purchasing.integration.test.ts) exercises the actual source-price path, scope and roles, input validation, rejected approval, stale inputs, concurrent replay and rollback under a failed native price update.
 - [Supplier import Chromium spec](../../../apps/web/tests/supplier-import-preview.spec.ts) runs against the [isolated browser fixture](ap02-browser-fixture.md). It exercises read-only preview, row errors, approval and rejection, history after reopening, and a lost application response. Exact replay returns the original receipt and native price ID, and the price timeline gains one revision. Six combined Purchasing scenarios passed. [Approval at 1440 px](../../evidence/ap02/supplier-price-approval-1440.png), [approval at 390 px](../../evidence/ap02/supplier-price-approval-390.png), [application at 1440 px](../../evidence/ap02/supplier-price-application-1440.png), [application at 390 px](../../evidence/ap02/supplier-price-application-390.png).
 - [Supplier stock Chromium spec](../../../apps/web/tests/supplier-stock.spec.ts) covers missing, stale, fresh and zero observations, freshness settings and recovery after a lost response. [Fresh at 1440 px](../../evidence/ap02/supplier-stock-fresh-1440.png), [fresh at 390 px](../../evidence/ap02/supplier-stock-fresh-390.png), [stale at 1440 px](../../evidence/ap02/supplier-stock-stale-1440.png).

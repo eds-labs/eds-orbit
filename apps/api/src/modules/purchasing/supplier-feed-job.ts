@@ -29,7 +29,7 @@ import {
   assertActiveImportSupplier,
   matchSupplierImport,
   readSupplierCsv,
-  supplierCsvColumn,
+  supplierImportColumn,
 } from "./supplier-import-preview.ts";
 import { recordSupplierStock } from "./supplier-stock.ts";
 
@@ -79,11 +79,16 @@ async function ingestStockFixture(
     base64,
   };
   const csv = readSupplierCsv(csvInput);
-  const quantityColumn = supplierCsvColumn(
+  const quantityColumn = supplierImportColumn(
+    csvInput,
     csv.columns,
     config.columns.quantity,
   );
-  const unitColumn = supplierCsvColumn(csv.columns, config.columns.unitCode);
+  const unitColumn = supplierImportColumn(
+    csvInput,
+    csv.columns,
+    config.columns.unitCode,
+  );
   const match = await matchSupplierImport(tx, actor, supplierId, csvInput, csv);
   const rows = match.rows.map((row) => {
     if (row.status !== "matched")
