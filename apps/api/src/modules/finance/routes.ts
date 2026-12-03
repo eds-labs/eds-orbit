@@ -1,6 +1,14 @@
 import { partnerReferences, createCounterparty } from "../crm/contract.ts";
 import { withModuleRecovery } from "../../platform/modules/recovery.ts";
 import { z } from "zod";
+import {
+  paymentConditionArchive,
+  paymentConditionCreate,
+  paymentConditionList,
+  paymentConditionQuery,
+  paymentConditionUpdate,
+  paymentConditionView,
+} from "../../../../../packages/schemas/src/payment-conditions.ts";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -84,6 +92,12 @@ import {
   updateDraft,
 } from "./review.ts";
 import { applyFinanceTemplate } from "./setup.ts";
+import {
+  archivePaymentCondition,
+  createPaymentCondition,
+  listPaymentConditions,
+  updatePaymentCondition,
+} from "./payment-conditions.ts";
 import { readFinanceSettings, writeFinanceSettings } from "./settings.ts";
 import { microsIn, toJson } from "./views.ts";
 
@@ -341,6 +355,79 @@ export const financeRoutes: RoutesContribution = ({ app, auth }) => {
   const includeArchived = (query: unknown) => ({
     includeArchived: archivedQuery.parse(query).includeArchived === "true",
   });
+
+  const conditionPath = `${BASE}/payment-conditions`;
+  const conditionOptions = {
+    config: { openApiResponse: "declared" as const },
+    // Defer validation to the authorized service. Do not coerce request fields.
+    validatorCompiler: () => (value: unknown) => ({ value }),
+  };
+  const schema = (value: z.ZodType, io: "input" | "output") => {
+    const { $schema, ...json } = z.toJSONSchema(value, {
+      target: "draft-7",
+      io,
+    });
+    return json;
+  };
+  const conditionResponse = { 200: schema(paymentConditionView, "output") };
+  app.get(
+    conditionPath,
+    {
+      ...conditionOptions,
+      schema: {
+        querystring: schema(paymentConditionQuery, "input"),
+        response: { 200: schema(paymentConditionList, "output") },
+      },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s) =>
+        listPaymentConditions(tx, s, req.query),
+      );
+    },
+  );
+  app.post(
+    conditionPath,
+    {
+      ...conditionOptions,
+      schema: {
+        body: schema(paymentConditionCreate, "input"),
+        response: conditionResponse,
+      },
+    },
+    (req) =>
+      inFinance(auth, req, FINANCE_SETTINGS, (tx, s) =>
+        createPaymentCondition(tx, s, req.body),
+      ),
+  );
+  app.patch(
+    `${conditionPath}/:id`,
+    {
+      ...conditionOptions,
+      schema: {
+        body: schema(paymentConditionUpdate, "input"),
+        response: conditionResponse,
+      },
+    },
+    (req) =>
+      inFinance(auth, req, FINANCE_SETTINGS, (tx, s, p) =>
+        updatePaymentCondition(tx, s, idOf(p), req.body),
+      ),
+  );
+  app.post(
+    `${conditionPath}/:id/archive`,
+    {
+      ...conditionOptions,
+      schema: {
+        body: schema(paymentConditionArchive, "input"),
+        response: conditionResponse,
+      },
+    },
+    (req) =>
+      inFinance(auth, req, FINANCE_SETTINGS, (tx, s, p) =>
+        archivePaymentCondition(tx, s, idOf(p), req.body),
+      ),
+  );
 
   // Settings and the starting chart of accounts.
   app.get(`${BASE}/settings`, (req) =>

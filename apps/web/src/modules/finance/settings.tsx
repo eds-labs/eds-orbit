@@ -29,6 +29,7 @@ import { financeText, type FinanceText } from "./labels";
 import { errorText } from "./lists";
 import { amountMicros, microsToInput, rateText } from "./amount";
 import { CURRENCIES } from "./money";
+import { PaymentConditions, paymentConditionText } from "./payment-conditions";
 
 // Finance's sections of the project settings (spec §9): mailboxes, accounts
 // and categories, cost centers, currencies and exchange rates, AI extraction.
@@ -1071,6 +1072,16 @@ function section(
 
 /** Finance's settings sections, in the order of the module's group. */
 export const financeSettings: readonly SettingsSection[] = [
+  {
+    tab: {
+      key: "finance-payment-conditions",
+      label: { en: paymentConditionText.en.title, de: paymentConditionText.de.title },
+      order: 44,
+    },
+    description: { en: paymentConditionText.en.description, de: paymentConditionText.de.description },
+    order: 10,
+    useSection: () => ({ content: <PaymentConditions /> }),
+  },
   section(
     "finance-mailboxes",
     40,
@@ -1101,7 +1112,7 @@ export const financeSettings: readonly SettingsSection[] = [
   ),
   section(
     "finance-ai",
-    44,
+    45,
     (t) => t.ai.tab,
     (t) => t.ai.tabDescription,
     AiExtraction,

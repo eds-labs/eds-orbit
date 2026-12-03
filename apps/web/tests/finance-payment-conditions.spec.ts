@@ -1,0 +1,69 @@
+import { existsSync, readFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { expect, test } from "./fixtures";
+import { SEED, signIn } from "./settings-center-helpers";
+
+test.skip(
+  process.env.E2E_PAYMENT_CONDITIONS !== "1" || !existsSync(SEED),
+  "requires an isolated Finance-enabled project and synthetic owner",
+);
+
+test("manages versioned project payment definitions on desktop and mobile", async ({
+  page,
+}, testInfo) => {
+  const { projectId } = JSON.parse(readFileSync(SEED, "utf8")) as {
+    projectId: string;
+  };
+  const code = `AP02-${randomUUID().slice(0, 8).toUpperCase()}`;
+  const initialName = "Synthetic payment terms with an early-payment discount";
+  const revisedName = "Synthetic revised net payment terms";
+  await signIn(page);
+  await page.goto(`/manage/p/${projectId}/modules/finance/payment-conditions`);
+  const panel = page.getByRole("region", { name: "Payment methods and terms" });
+  await expect(panel).toBeVisible();
+  await panel.getByLabel("Definition type").selectOption("term");
+  await panel.getByRole("button", { name: "New definition" }).click();
+  await panel.getByLabel("Code", { exact: true }).fill(code);
+  await panel.getByLabel("Name", { exact: true }).fill(initialName);
+  await panel.getByLabel("Net payment days", { exact: true }).fill("30");
+  await panel
+    .getByRole("checkbox", { name: "Early-payment discount", exact: true })
+    .check();
+  await panel.getByLabel("Discount deadline in days").fill("10");
+  await panel.getByLabel("Discount (%)", { exact: true }).fill("2.5");
+  await panel.getByRole("button", { name: "Save definition" }).click();
+  await expect(panel.getByText(initialName, { exact: true })).toBeVisible();
+  await expect(panel.getByText("Definition saved.")).toBeVisible();
+  await panel.getByRole("button", { name: `Edit ${initialName}` }).click();
+  await expect(panel.getByLabel("Name", { exact: true })).toBeFocused();
+  await panel.getByLabel("Name", { exact: true }).fill(revisedName);
+  await panel.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Unsaved changes" })
+    .getByRole("button", { name: "Keep editing" })
+    .click();
+  await expect(panel.getByLabel("Name", { exact: true })).toHaveValue(
+    revisedName,
+  );
+  for (const width of [2560, 1280, 761, 760, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const save = panel.getByRole("button", { name: "Save definition" });
+    await expect(save).toBeVisible();
+    await save.scrollIntoViewIfNeeded();
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+      .toBeLessThanOrEqual(width);
+    if ([1280, 390].includes(width))
+      await page.screenshot({
+        path: testInfo.outputPath(`payment-conditions-${width}.png`),
+      });
+  }
+  await panel.getByRole("button", { name: "Save definition" }).click();
+  await expect(panel.getByText(revisedName, { exact: true })).toBeVisible();
+  await panel.getByRole("button", { name: `Archive ${revisedName}` }).click();
+  await panel.getByRole("button", { name: "Confirm archive" }).click();
+  await expect(panel.getByText("Definition archived.")).toBeVisible();
+  await expect(panel.getByText(revisedName, { exact: true })).toHaveCount(0);
+  await panel.getByLabel("Show archived").check();
+  await expect(panel.getByText(revisedName, { exact: true })).toBeVisible();
+});

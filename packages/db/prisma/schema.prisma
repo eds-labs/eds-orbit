@@ -737,6 +737,27 @@ model FinanceCostCenter {
   @@unique([projectId, code])
 }
 
+model FinancePaymentCondition {
+  id                  String    @id @db.Uuid
+  workspaceId         String    @db.Uuid
+  projectId           String    @db.Uuid
+  kind                String
+  code                String
+  name                String
+  validFrom           DateTime? @db.Date
+  validUntil          DateTime? @db.Date
+  dueDays             Int?
+  discountDays        Int?
+  discountBasisPoints Int?
+  version             Int       @default(1)
+  createdAt           DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  archivedAt          DateTime? @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, id])
+  @@unique([projectId, kind, code])
+}
+
 model FinanceCounterparty {
   kind              String?
   blockedAt         DateTime? @db.Timestamptz(3)

@@ -9,6 +9,7 @@ import { requireFinance } from "./gate.ts";
 import { FINANCE_WRITE } from "./permissions.ts";
 import { bookingInput, createInvoice } from "./invoices.ts";
 export * from "./money.ts";
+export { paymentCalendarDeadline, resolvePaymentCondition } from "./payment-conditions.ts";
 export { invoiceDetail } from "./queries.ts";
 export {
   allocationSchema,

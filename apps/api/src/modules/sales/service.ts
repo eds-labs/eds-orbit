@@ -31,6 +31,7 @@ import {
 } from "../../../../../packages/schemas/src/inventory-bundles.ts";
 import { languageCode } from "../../../../../packages/schemas/src/project-settings.ts";
 import { offerRelationSuggestionsView } from "../../../../../packages/schemas/src/inventory-relations.ts";
+import { selectedPaymentConditions } from "../../../../../packages/schemas/src/payment-conditions.ts";
 import { saleTransportContext } from "../../../../../packages/schemas/src/customer-shipping.ts";
 import {
   orderDestination,
@@ -44,6 +45,8 @@ import {
   canPostIssuedDocument,
   invoiceDetail,
   assertIncomeCategory,
+  paymentCalendarDeadline,
+  resolvePaymentCondition,
 } from "../finance/contract.ts";
 
 import {
@@ -138,6 +141,7 @@ const offerDraft = offerHeader.extend({
     .max(100),
 });
 export const offerSnapshot = offerHeader.extend({
+  paymentConditions: selectedPaymentConditions.optional(),
   lines: z
     .array(
       offerLineFields
@@ -290,6 +294,45 @@ export async function releaseIssuer(tx: DbTx, s: Scope, raw: unknown) {
   });
   return row;
 }
+const paymentConditionSelection = z
+  .strictObject({
+    methodId: z.uuid().optional(),
+    termId: z.uuid().optional(),
+  })
+  .refine((choice) => Boolean(choice.methodId || choice.termId));
+
+async function selectOfferPaymentConditions(
+  tx: DbTx,
+  s: Scope,
+  choice: z.infer<typeof paymentConditionSelection>,
+) {
+  const on = new Date().toISOString().slice(0, 10);
+  const selected: z.infer<typeof selectedPaymentConditions> = {};
+  if (choice.methodId) {
+    const resolved = await resolvePaymentCondition(tx, s, {
+      id: choice.methodId,
+      kind: "method",
+      on,
+    });
+    if (resolved.kind === "method") {
+      const { dueOn, discountUntil, ...method } = resolved;
+      selected.method = method;
+    } else fail("PAYMENT_CONDITION_KIND_MISMATCH");
+  }
+  if (choice.termId) {
+    const resolved = await resolvePaymentCondition(tx, s, {
+      id: choice.termId,
+      kind: "term",
+      on,
+    });
+    if (resolved.kind === "term") {
+      const { dueOn, discountUntil, ...term } = resolved;
+      selected.term = term;
+    } else fail("PAYMENT_CONDITION_KIND_MISMATCH");
+  }
+  return selected;
+}
+
 export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
   await requireModule(tx, s);
   const i = z
@@ -297,6 +340,7 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
       companyId: z.uuid(),
       externalKey: key,
       revision: z.number().int().positive(),
+      paymentConditions: paymentConditionSelection.nullable().optional(),
       snapshot: offerDraft,
     })
     .strict()
@@ -309,7 +353,11 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
       revision: i.revision,
     },
   });
-  const requestHash = hash(i.snapshot);
+  const requestHash = hash(
+    i.paymentConditions === undefined
+      ? i.snapshot
+      : { snapshot: i.snapshot, paymentConditions: i.paymentConditions },
+  );
   if (previous) {
     if (
       (previous.requestHash !== requestHash &&
@@ -337,7 +385,8 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
   const references = offerReferences(i.snapshot.lines);
   const articleTypes = await assertOfferReferences(tx, s, references, "new");
   const previousRevision =
-    i.revision > 1 && articleTypes.includes("bundle")
+    i.revision > 1 &&
+    (articleTypes.includes("bundle") || i.paymentConditions === undefined)
       ? await tx.financeSaleOffer.findFirst({
           where: {
             projectId: s.projectId,
@@ -349,12 +398,13 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
           select: { setSnapshots: true, snapshot: true },
         })
       : null;
-  const previousSets = previousRevision?.setSnapshots
-    ? readOfferSets(
-        previousRevision.setSnapshots,
-        offerSnapshot.parse(previousRevision.snapshot).lines.length,
-      )
-    : null;
+  const previousSets =
+    articleTypes.includes("bundle") && previousRevision?.setSnapshots
+      ? readOfferSets(
+          previousRevision.setSnapshots,
+          offerSnapshot.parse(previousRevision.snapshot).lines.length,
+        )
+      : null;
   const pinnedSets = new Map<string, SetSnapshot>();
   for (const set of previousSets ?? []) {
     if (!set) continue;
@@ -405,9 +455,15 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
           i.snapshot.contentLanguage,
         )
       : null;
+  const conditions = i.paymentConditions
+    ? await selectOfferPaymentConditions(tx, s, i.paymentConditions)
+    : i.paymentConditions === undefined && previousRevision
+      ? offerSnapshot.parse(previousRevision.snapshot).paymentConditions
+      : undefined;
   let referenceIndex = 0;
   const snapshot = offerSnapshot.parse({
     ...i.snapshot,
+    ...(conditions ? { paymentConditions: conditions } : {}),
     ...(defaults ? { contentLanguage: defaults.language } : {}),
     lines: i.snapshot.lines.map((line) => {
       const {
@@ -966,21 +1022,27 @@ export async function issueDelivery(
     .object({
       issuerReleaseId: z.uuid(),
       issueDate: day,
-      dueDate: day,
+      dueDate: day.optional(),
       confirmed: z.literal(true),
     })
     .strict()
     .parse(raw);
-  if (i.dueDate < i.issueDate) fail("DUE_DATE_INVALID");
+  if (i.dueDate && i.dueDate < i.issueDate) fail("DUE_DATE_INVALID");
   const previous = await tx.financeIssuedInvoice.findFirst({
     where: { projectId: s.projectId, deliveryId },
   });
   if (previous) {
-    const snap = previous.snapshot as { issueDate: string; dueDate: string };
+    const snap = previous.snapshot as {
+      issueDate: string;
+      dueDate: string;
+      dueDateSource?: "term" | "explicit";
+    };
     if (
       previous.issuerReleaseId !== i.issuerReleaseId ||
       snap.issueDate !== i.issueDate ||
-      snap.dueDate !== i.dueDate
+      (snap.dueDateSource === "term"
+        ? i.dueDate !== undefined
+        : snap.dueDate !== i.dueDate)
     )
       fail("RETRY_CONFLICT");
     return issuedView(tx, s, previous.id);
@@ -1003,6 +1065,17 @@ export async function issueDelivery(
     }),
   );
   const original = offerSnapshot.parse(offer.snapshot);
+  const term = original.paymentConditions?.term;
+  const dueDate =
+    i.dueDate ??
+    (term
+      ? paymentCalendarDeadline(i.issueDate, term.dueDays)
+      : fail("DUE_DATE_REQUIRED"));
+  const discountUntil = term?.discount
+    ? paymentCalendarDeadline(i.issueDate, term.discount.days)
+    : null;
+  if (discountUntil && discountUntil > dueDate)
+    fail("PAYMENT_DISCOUNT_AFTER_DUE");
   const lines = positions.parse(delivery.lines).map((p) => {
     const l = order.lines.find((l) => l.id === p.lineId.toLowerCase())!;
     const net = parseAmount(l.unitNet, original.currency) * BigInt(p.quantity);
@@ -1037,7 +1110,7 @@ export async function issueDelivery(
     number,
     currency: original.currency,
     issueDate: i.issueDate,
-    dueDate: i.dueDate,
+    dueDate,
     lines: lines.map(
       ({
         lineId,
@@ -1075,7 +1148,14 @@ export async function issueDelivery(
       ? { contentLanguage: original.contentLanguage }
       : {}),
     issueDate: i.issueDate,
-    dueDate: i.dueDate,
+    dueDate,
+    ...(original.paymentConditions
+      ? {
+          paymentConditions: original.paymentConditions,
+          dueDateSource: i.dueDate ? "explicit" : "term",
+          discountUntil,
+        }
+      : {}),
     deliveredOn: delivery.deliveredOn.toISOString().slice(0, 10),
     offerId: offer.id,
     offerRevision: offer.revision,

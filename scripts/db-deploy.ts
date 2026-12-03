@@ -369,6 +369,10 @@ try {
   await migrator.query(
     'GRANT SELECT,INSERT,UPDATE,DELETE ON "InventoryUnit","InventoryArticleUnit","InventoryArticleIdentifier" TO orbit_app',
   );
+  await migrator.query('GRANT SELECT,INSERT ON "FinancePaymentCondition" TO orbit_app');
+  await migrator.query(
+    'GRANT UPDATE ("name","validFrom","validUntil","dueDays","discountDays","discountBasisPoints","version","updatedAt","archivedAt") ON "FinancePaymentCondition" TO orbit_app',
+  );
   // AP01.3 keeps stable manufacturer/brand records and limits address and
   // document mutations to their owning API. Product binary contents stay in Files.
   await migrator.query(
