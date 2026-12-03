@@ -4,8 +4,10 @@ import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { PermissionDef } from "../../../../../packages/module-contracts/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
+  applySupplierImportBatch,
   decideSupplierImportBatch,
   prepareSupplierImportBatch,
+  supplierImportApplication,
   supplierImportBatch,
   supplierImportBatchPage,
   supplierImportBatchQuery,
@@ -13,6 +15,7 @@ import {
 import { supplierCsvByteLimit } from "../../../../../packages/schemas/src/supplier-import-preview.ts";
 import type { RouteContext } from "../../platform/http/routes.ts";
 import { IMPORT_DECIDE, PRICE_READ, PRICE_WRITE } from "./permissions.ts";
+import { applySupplierImport } from "./supplier-import-apply.ts";
 import {
   listSupplierImportBatches,
   recordSupplierImportDecision,
@@ -107,6 +110,28 @@ export function supplierImportBatchRoutes(
           prepareSupplierImportBatch.parse(req.body),
         ),
       ),
+  );
+  app.post(
+    `${path}/:batchId/apply`,
+    {
+      ...route(supplierImportApplication, { body: applySupplierImportBatch }),
+      bodyLimit: 2048,
+      config: {
+        openApiResponse: "declared",
+        rateLimit: { max: 20, timeWindow: "1 minute" },
+      },
+    },
+    (req) =>
+      inPurchasing(req, PRICE_WRITE, (tx, scope) => {
+        const { id, batchId } = batch.parse(req.params);
+        return applySupplierImport(
+          tx,
+          scope,
+          id,
+          batchId,
+          applySupplierImportBatch.parse(req.body),
+        );
+      }),
   );
   app.post(
     `${path}/:batchId/decision`,

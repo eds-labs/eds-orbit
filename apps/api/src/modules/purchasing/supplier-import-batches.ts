@@ -82,7 +82,11 @@ export async function requireSupplierImportActor(
   return effective;
 }
 
-function summary(batch: BatchSummaryRecord, decision?: string): Summary {
+function summary(
+  batch: BatchSummaryRecord,
+  decision?: string,
+  applied = false,
+): Summary {
   const {
     id,
     supplierId,
@@ -92,8 +96,9 @@ function summary(batch: BatchSummaryRecord, decision?: string): Summary {
     rowCount,
     unchangedCount,
   } = batch;
-  const status =
-    decision === "approve"
+  const status = applied
+    ? "applied"
+    : decision === "approve"
       ? "approved"
       : decision === "reject"
         ? "rejected"
@@ -156,9 +161,19 @@ export async function supplierImportBatchDetail(
       where: { ...where, batchId },
       select: { id: true, requestId: true, decision: true, decidedAt: true },
     });
+  const application = await tx.purchasingImportApplication.findFirst({
+    where: { ...where, batchId },
+    select: { id: true, requestId: true, appliedAt: true, result: true },
+  });
   const detail = supplierImportBatch.safeParse({
-    ...summary(batch, decision?.decision),
+    ...summary(batch, decision?.decision, application !== null),
     rows: records,
+    application: application && {
+      id: application.id,
+      requestId: application.requestId,
+      appliedAt: application.appliedAt.toISOString(),
+      rows: application.result,
+    },
     decision: decision && {
       ...decision,
       decidedAt: decision.decidedAt.toISOString(),
@@ -167,7 +182,9 @@ export async function supplierImportBatchDetail(
   if (
     !detail.success ||
     records.length !== batch.rowCount ||
-    packageDigest(batch, detail.data.rows) !== batch.packageHash
+    packageDigest(batch, detail.data.rows) !== batch.packageHash ||
+    (detail.data.application !== null &&
+      detail.data.application.rows.length !== batch.rowCount)
   ) {
     throw new DomainError("SUPPLIER_IMPORT_PACKAGE_CHANGED", 409);
   }
@@ -216,8 +233,15 @@ export async function listSupplierImportBatches(
   const byBatch = new Map(
     decisions.map(({ batchId, decision }) => [batchId, decision]),
   );
+  const applications = await tx.purchasingImportApplication.findMany({
+    where: { ...where, batchId: { in: batches.map(({ id }) => id) } },
+    select: { batchId: true },
+  });
+  const applied = new Set(applications.map(({ batchId }) => batchId));
   return {
-    items: batches.map((batch) => summary(batch, byBatch.get(batch.id))),
+    items: batches.map((batch) =>
+      summary(batch, byBatch.get(batch.id), applied.has(batch.id)),
+    ),
     page,
     pageSize,
     total: await tx.purchasingImportBatch.count({ where }),

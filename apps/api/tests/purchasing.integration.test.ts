@@ -20,6 +20,10 @@ import type {
   SupplierGroup,
   SupplierSource,
 } from "../../../packages/schemas/src/purchasing.ts";
+import type {
+  SupplierImportApplication,
+  SupplierImportBatch,
+} from "../../../packages/schemas/src/supplier-import-batches.ts";
 import { makeAuth } from "../src/auth.ts";
 import { buildServer } from "../src/server.ts";
 import { normalizeCounterpartyName } from "../src/modules/crm/contract.ts";
@@ -1229,6 +1233,386 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           }),
         ),
       ).toBe(2);
+    });
+
+    async function approvePriceImport(
+      imports: string,
+      batch: SupplierImportBatch,
+    ) {
+      const detail = `${imports}/${batch.id}`;
+      const approved = await success<SupplierImportBatch>(
+        purchasing("POST", `${detail}/decision`, {
+          requestId: randomUUID(),
+          packageHash: batch.packageHash,
+          decision: "approve",
+        }),
+      );
+      expect(approved).toMatchObject({ status: "approved", application: null });
+      return detail;
+    }
+
+    it("atomically applies an owner-approved import and replays one durable price outcome", async () => {
+      const fixture = await preparePriceImportFixture(
+        "Synthetic apply supplier",
+      );
+      const { imports, payload } = fixture;
+      const first = await fixture.source("000-APPLY-A");
+      const second = await fixture.source("000-APPLY-B");
+      await success(
+        request("POST", `/inventory/articles/${first.article.id}/positions`, {
+          location: "Apply fixture warehouse",
+        }),
+      );
+      const originalPrice = await success<SourcePrice>(
+        purchasing("POST", first.prices, {
+          version: first.link.version,
+          net: "9.000001",
+          currency: "EUR",
+          unitCode: "piece",
+          validFrom: "2026-01-01",
+        }),
+      );
+      function stockSnapshot() {
+        return scoped(workspaceId, projectId, async (tx) => ({
+          positions: await tx.financeStockItem.findMany({
+            where: {
+              projectId,
+              articleId: { in: [first.article.id, second.article.id] },
+            },
+            orderBy: { id: "asc" },
+          }),
+          movements: await tx.financeStockMovement.count({
+            where: { projectId },
+          }),
+        }));
+      }
+      const stockBefore = await stockSnapshot();
+      expect(stockBefore.positions).toHaveLength(1);
+      const csv =
+        "000-APPLY-A;10,123456;EUR;piece;2026-02-01\r\n" +
+        "000-APPLY-B;4;USD;piece;2026-02-01";
+      const prepared = await success<SupplierImportBatch>(
+        purchasing("POST", imports, payload(csv), "editor"),
+      );
+      const detail = `${imports}/${prepared.id}`;
+      const apply = `${detail}/apply`;
+      const applicationInput = {
+        requestId: randomUUID(),
+        packageHash: prepared.packageHash,
+      };
+      await failure(
+        purchasing("POST", apply, applicationInput, "editor"),
+        409,
+        "SUPPLIER_IMPORT_NOT_APPROVED",
+      );
+      await failure(
+        purchasing("POST", apply, applicationInput, "viewer"),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        purchasing("POST", apply, applicationInput, "owner", siblingId),
+        404,
+        "NOT_FOUND",
+      );
+      await approvePriceImport(imports, prepared);
+      await failure(
+        purchasing("POST", apply, {
+          ...applicationInput,
+          packageHash: "0".repeat(64),
+        }),
+        409,
+        "SUPPLIER_IMPORT_PACKAGE_CHANGED",
+      );
+
+      const [result, replay] = await Promise.all([
+        success<SupplierImportApplication>(
+          purchasing("POST", apply, applicationInput, "editor"),
+        ),
+        success<SupplierImportApplication>(
+          purchasing("POST", apply, applicationInput, "owner"),
+        ),
+      ]);
+      expect(replay).toEqual(result);
+      expect(result).toMatchObject({
+        requestId: applicationInput.requestId,
+        rows: [
+          {
+            row: 2,
+            sourceId: first.link.id,
+            sourceVersion: originalPrice.sourceVersion + 1,
+          },
+          {
+            row: 3,
+            sourceId: second.link.id,
+            sourceVersion: second.link.version + 1,
+          },
+        ],
+      });
+      expect(await success(purchasing("GET", first.prices))).toMatchObject({
+        total: 2,
+        items: [
+          {
+            id: result.rows[0]!.priceId,
+            net: "10.123456",
+            validFrom: "2026-02-01",
+          },
+          originalPrice,
+        ],
+      });
+      expect(await success(purchasing("GET", second.prices))).toMatchObject({
+        total: 1,
+        items: [
+          { id: result.rows[1]!.priceId, currency: "USD", net: "4.000000" },
+        ],
+      });
+      expect(await success(purchasing("GET", detail))).toMatchObject({
+        status: "applied",
+        decision: { decision: "approve" },
+        application: result,
+      });
+      expect(await success(purchasing("GET", imports))).toMatchObject({
+        items: [{ id: prepared.id, status: "applied" }],
+      });
+
+      await failure(
+        purchasing("POST", apply, {
+          ...applicationInput,
+          packageHash: "0".repeat(64),
+        }),
+        409,
+        "RETRY_CONFLICT",
+      );
+      await failure(
+        purchasing("POST", apply, {
+          ...applicationInput,
+          requestId: randomUUID(),
+        }),
+        409,
+        "SUPPLIER_IMPORT_ALREADY_APPLIED",
+      );
+      await failure(
+        purchasing("POST", imports, payload(csv)),
+        409,
+        "SUPPLIER_IMPORT_NO_CHANGES",
+      );
+      const rejected = await success<SupplierImportBatch>(
+        purchasing(
+          "POST",
+          imports,
+          payload("000-APPLY-B;8;USD;piece;2026-02-01"),
+        ),
+      );
+      const rejectedDetail = `${imports}/${rejected.id}`;
+      await success(
+        purchasing("POST", `${rejectedDetail}/decision`, {
+          requestId: randomUUID(),
+          packageHash: rejected.packageHash,
+          decision: "reject",
+        }),
+      );
+      await failure(
+        purchasing("POST", `${rejectedDetail}/apply`, {
+          ...applicationInput,
+          packageHash: rejected.packageHash,
+        }),
+        409,
+        "RETRY_CONFLICT",
+      );
+      await failure(
+        purchasing("POST", `${rejectedDetail}/apply`, {
+          requestId: randomUUID(),
+          packageHash: rejected.packageHash,
+        }),
+        409,
+        "SUPPLIER_IMPORT_NOT_APPROVED",
+      );
+      await success(request("PUT", "/modules/inventory", { enabled: false }));
+      try {
+        await failure(
+          purchasing("POST", apply, applicationInput),
+          404,
+          "MODULE_DISABLED",
+        );
+        expect(await success(purchasing("GET", detail))).toMatchObject({
+          status: "applied",
+          application: result,
+        });
+      } finally {
+        await success(request("PUT", "/modules/inventory", { enabled: true }));
+      }
+      expect(await stockSnapshot()).toEqual(stockBefore);
+      expect(
+        await scoped(workspaceId, projectId, async (tx) => ({
+          applications: await tx.purchasingImportApplication.count({
+            where: { projectId, supplierId: fixture.supplier.id },
+          }),
+          audits: await tx.auditEvent.count({
+            where: {
+              projectId,
+              action: "purchasing.import.applied",
+              resourceId: result.id,
+            },
+          }),
+        })),
+      ).toEqual({ applications: 1, audits: 1 });
+    });
+
+    it("keeps all approved import rows unapplied after a manual price revision or a changed purchase unit", async () => {
+      const fixture = await preparePriceImportFixture(
+        "Synthetic stale import supplier",
+      );
+      const { imports, payload } = fixture;
+      const first = await fixture.source("000-STALE-A");
+      const second = await fixture.source("000-STALE-B");
+      const batch = await success<SupplierImportBatch>(
+        purchasing(
+          "POST",
+          imports,
+          payload(
+            "000-STALE-A;2;EUR;piece;2026-02-01\r\n" +
+              "000-STALE-B;4;EUR;piece;2026-02-01",
+          ),
+        ),
+      );
+      const detail = await approvePriceImport(imports, batch);
+      const manual = await success<SourcePrice>(
+        purchasing("POST", second.prices, {
+          version: second.link.version,
+          net: "5",
+          currency: "EUR",
+          unitCode: "piece",
+          validFrom: "2026-03-01",
+        }),
+      );
+      await failure(
+        purchasing("POST", `${detail}/apply`, {
+          requestId: randomUUID(),
+          packageHash: batch.packageHash,
+        }),
+        409,
+        "SUPPLIER_IMPORT_STALE",
+      );
+      expect(await success(purchasing("GET", first.prices))).toMatchObject({
+        total: 0,
+      });
+      expect(await success(purchasing("GET", second.prices))).toMatchObject({
+        total: 1,
+        items: [manual],
+      });
+      expect(await success(purchasing("GET", detail))).toMatchObject({
+        status: "approved",
+        application: null,
+      });
+
+      const where = { workspaceId, projectId };
+      const unitCode = "import-test-carton";
+      await scoped(workspaceId, projectId, async (tx) => {
+        await tx.inventoryUnit.create({
+          data: {
+            ...where,
+            code: unitCode,
+            label: "Import test carton",
+            dimension: "package",
+          },
+        });
+        await tx.inventoryArticleUnit.create({
+          data: {
+            ...where,
+            articleId: first.article.id,
+            unitCode,
+            roles: ["purchase"],
+            numerator: "12",
+            denominator: "1",
+          },
+        });
+      });
+      const forUnit = await success<SupplierImportBatch>(
+        purchasing(
+          "POST",
+          imports,
+          payload(`000-STALE-A;2;EUR;${unitCode};2026-02-01`),
+        ),
+      );
+      const unitDetail = await approvePriceImport(imports, forUnit);
+      await scoped(workspaceId, projectId, (tx) =>
+        tx.inventoryArticleUnit.updateMany({
+          where: { ...where, articleId: first.article.id, unitCode },
+          data: { numerator: "24" },
+        }),
+      );
+      await failure(
+        purchasing("POST", `${unitDetail}/apply`, {
+          requestId: randomUUID(),
+          packageHash: forUnit.packageHash,
+        }),
+        409,
+        "SUPPLIER_IMPORT_STALE",
+      );
+      expect(await success(purchasing("GET", first.prices))).toMatchObject({
+        total: 0,
+      });
+      expect(await success(purchasing("GET", unitDetail))).toMatchObject({
+        status: "approved",
+        application: null,
+      });
+    });
+
+    it("rolls back earlier native writes when the last approved import row cannot append", async () => {
+      const fixture = await preparePriceImportFixture(
+        "Synthetic import rollback supplier",
+      );
+      const { imports, payload } = fixture;
+      const first = await fixture.source("000-ATOMIC-A");
+      const second = await fixture.source("000-ATOMIC-B");
+      const maxVersion = 2_147_483_647;
+      // This remains a valid staged version. The native writer's next
+      // increment overflows PostgreSQL integer after the first row has run.
+      await scoped(workspaceId, projectId, (tx) =>
+        tx.purchasingSupplierSource.update({
+          where: { id: second.link.id },
+          data: { version: maxVersion },
+        }),
+      );
+      const batch = await success<SupplierImportBatch>(
+        purchasing(
+          "POST",
+          imports,
+          payload(
+            "000-ATOMIC-A;2;EUR;piece;2026-02-01\r\n" +
+              "000-ATOMIC-B;4;EUR;piece;2026-02-01",
+          ),
+        ),
+      );
+      expect(
+        batch.rows.map(({ expectedSourceVersion }) => expectedSourceVersion),
+      ).toEqual([first.link.version, maxVersion]);
+      const detail = await approvePriceImport(imports, batch);
+      const input = { requestId: randomUUID(), packageHash: batch.packageHash };
+      await failure(
+        purchasing("POST", `${detail}/apply`, input),
+        500,
+        "REQUEST_FAILED",
+      );
+      expect(await success(purchasing("GET", first.prices))).toMatchObject({
+        total: 0,
+        sourceVersion: first.link.version,
+      });
+      expect(await success(purchasing("GET", second.prices))).toMatchObject({
+        total: 0,
+        sourceVersion: maxVersion,
+      });
+      expect(await success(purchasing("GET", detail))).toMatchObject({
+        status: "approved",
+        application: null,
+      });
+      expect(
+        await scoped(workspaceId, projectId, (tx) =>
+          tx.purchasingImportApplication.count({
+            where: { projectId, batchId: batch.id },
+          }),
+        ),
+      ).toBe(0);
     });
   },
 );

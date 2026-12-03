@@ -41,6 +41,31 @@ export const decideSupplierImportBatch = z.strictObject({
   decision,
 });
 
+export const applySupplierImportBatch = z.strictObject({
+  requestId: uuid,
+  packageHash: digest,
+});
+
+export const supplierImportApplication = z.strictObject({
+  id: uuid,
+  requestId: uuid,
+  appliedAt: z.iso.datetime(),
+  rows: z
+    .array(
+      z.strictObject({
+        row: z
+          .int()
+          .min(2)
+          .max(supplierCsvRowLimit + 1),
+        sourceId: uuid,
+        priceId: uuid,
+        sourceVersion: createSourcePrice.shape.version,
+      }),
+    )
+    .min(1)
+    .max(supplierCsvRowLimit),
+});
+
 export const supplierImportBatchIssue = z.enum([
   ...supplierImportIssue.options,
   "PRICE_FIELDS_INVALID",
@@ -84,6 +109,7 @@ export const supplierImportBatchSummary = z.strictObject({
 
 export const supplierImportBatch = supplierImportBatchSummary.extend({
   rows: z.array(supplierImportBatchRow).min(1).max(supplierCsvRowLimit),
+  application: supplierImportApplication.nullable(),
   decision: z
     .strictObject({
       id: uuid,
@@ -109,4 +135,11 @@ export type PrepareSupplierImportBatch = z.output<
 >;
 export type DecideSupplierImportBatch = z.output<
   typeof decideSupplierImportBatch
+>;
+
+export type ApplySupplierImportBatch = z.output<
+  typeof applySupplierImportBatch
+>;
+export type SupplierImportApplication = z.output<
+  typeof supplierImportApplication
 >;

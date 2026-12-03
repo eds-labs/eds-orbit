@@ -31,5 +31,6 @@ export const purchasingModule: ServerModule = {
     "PurchasingImportBatch",
     "PurchasingImportBatchRow",
     "PurchasingImportDecision",
+    "PurchasingImportApplication",
   ],
 };

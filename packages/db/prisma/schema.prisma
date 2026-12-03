@@ -5557,3 +5557,22 @@ model PurchasingImportDecision {
   @@unique([projectId, batchId])
   @@unique([workspaceId, projectId, supplierId, batchId, packageHash, id, decision], map: "purchasing_import_decision_approval_key")
 }
+
+model PurchasingImportApplication {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  supplierId  String   @db.Uuid
+  batchId     String   @db.Uuid
+  packageHash String
+  decisionId  String   @db.Uuid
+  decision    String   @default("approve")
+  requestId   String   @db.Uuid
+  requestHash String
+  appliedBy   String
+  appliedAt   DateTime @default(now()) @db.Timestamptz(3)
+  result      Json
+
+  @@unique([projectId, requestId])
+  @@unique([projectId, batchId])
+}
