@@ -57,3 +57,14 @@ Tests use generated isolated credentials, including a signed Purchasing fixture 
 - Complete partner history with correction-aware Finance, Logistics and Contracts projections and explicit source links. Validate the full order, receipt, cancellation and replacement lifecycle before seeking release approval.
 
 See [AP02.9](ap02-9-gesamtabnahme.md) for merge, deployment and rollback preparation. All changes are local commits. Production rollout requires separate approval.
+
+## Local quality gates
+
+| Gate | Result |
+| --- | --- |
+| Plan source and catalog | All 15 extracted files match the downloaded ZIP byte-for-byte. The AP02 validator passed for 157 IDs and nine tasks. The ERP validator passed for the 598 canonical rows. |
+| Repository framework and Python | Full framework validation passed with zero errors and warnings. Python unit suite passed 26 tests. Compose contract checks, the bounded secret pattern scan and dependency inventory check completed. |
+| Application | `pnpm lint`, `pnpm typecheck` and `pnpm build` passed. The build used Node 24.18.0, installed lockfile dependencies and the regenerated Prisma client. |
+| Targeted regression | 153 tests passed across 15 Vitest files covering the affected Inventory, CRM, Sales, Finance, Purchasing, access matrix, RLS, registry, settings and database guards. A further 35 web navigation and modular-route tests passed. |
+| Browser | Six AP02 Chromium scenarios passed in one run against the synthetic API and PostgreSQL. An expanded Finance scenario also passed against the built app and verified creation of payment methods as well as terms. Purchasing supplier/source and price controls were additionally checked in the actual shell at mobile, breakpoint and desktop widths. The documented screenshots are English. German UI rendering and the wider unrelated repository browser suite were not part of this fixture run. |
+| Forward migrations | 96 applied migrations in the disposable upgraded DB, including all eight AP02 additions. The AP01.7b preservation probe, real-role grant checks and the repository's marketing-profile migration rehearsal passed. |

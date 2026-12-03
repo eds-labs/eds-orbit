@@ -18,8 +18,7 @@ not a registered production module. Representatives will not depend on Inventory
 | Caller | Public provider contract | Missing provider behavior |
 | --- | --- | --- |
 | Sales | CRM partner references; Inventory stock/reservation; Finance issued-document posting | service sales without stock; accounting handoff pending without Finance; no invented posting |
-| Purchasing | CRM minimum partner identity; Inventory concrete articles and purchase units; shared Finance currency definitions | supplier profiles remain usable independently; sources and prices need Inventory access; definitions alone do not enable Finance |
-| Purchasing | CRM minimum identity, Inventory article eligibility and unit versions | Supplier profiles remain available with Purchasing alone. Article sourcing and new sourced drafts require the relevant Inventory read access. |
+| Purchasing | CRM minimum identity, Inventory article eligibility and purchase units, Finance currency definitions and optional payment terms | Supplier profiles remain available independently. Article sourcing and priced drafts require Inventory read access. Selecting a Finance payment term requires effective Finance access for resolution. |
 | Finance | CRM partner references; registered partner-integrity extension | existing financial records remain readable, no duplicate partner master |
 | Logistics | Sales fulfilment positions; Inventory returned stock | current pilot accepts Sales-linked shipping only; unavailable new integration actions explicitly denied |
 | Contracts | CRM released versions/audience; Finance reconciliation | business contract/managed seats distinct from posting and Orbit licensing |
@@ -55,8 +54,6 @@ flowchart LR
   Purchasing --> Inventory
   Purchasing --> Finance
   Finance --> CRM
-  Purchasing --> CRM
-  Purchasing --> Inventory
   Contracts --> CRM
   Contracts --> Finance
   Logistics --> Sales

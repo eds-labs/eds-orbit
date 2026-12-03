@@ -1503,7 +1503,7 @@
         "Audit dependencies — LIE-033",
         "AP02 local review — Purchasing supports scoped supplier/article links, supplier SKU and label, concurrent preference changes and an authorized supplier view. Inventory article-workspace navigation and broader source policy remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "BEZ-002",
@@ -1525,7 +1525,7 @@
         "Audit dependencies — BEZ-001, BEZ-018",
         "AP02 local review — Purchasing supports scoped supplier/article links, supplier SKU and label, concurrent preference changes and an authorized supplier view. Inventory article-workspace navigation and broader source policy remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "BEZ-003",
@@ -1547,7 +1547,7 @@
         "Audit dependencies — BEZ-001, LIE-041",
         "AP02 local review — Purchasing supports scoped supplier/article links, supplier SKU and label, concurrent preference changes and an authorized supplier view. Inventory article-workspace navigation and broader source policy remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "BEZ-004",
@@ -1569,7 +1569,7 @@
         "Audit dependencies — BEZ-003, BEZ-019",
         "AP02 local review — Purchasing supports scoped supplier/article links, supplier SKU and label, concurrent preference changes and an authorized supplier view. Inventory article-workspace navigation and broader source policy remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "BEZ-005",
@@ -1591,7 +1591,7 @@
         "Audit dependencies — LIE-021, BEZ-006, BEZ-016",
         "AP02 local review — Purchasing has immutable dated, exact net price revisions with currency and Inventory unit ratios. Currency/unit comparison, complete validity rules, tiers and buying workflow remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "BEZ-006",
@@ -1613,7 +1613,7 @@
         "Audit dependencies — BEZ-005, LIE-017",
         "AP02 local review — Purchasing has immutable dated, exact net price revisions with currency and Inventory unit ratios. Currency/unit comparison, complete validity rules, tiers and buying workflow remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "BEZ-007",
@@ -1815,7 +1815,7 @@
         "Audit dependencies — BEZ-005, BEZ-007, PRE-014",
         "AP02 local review — Purchasing has immutable dated, exact net price revisions with currency and Inventory unit ratios. Currency/unit comparison, complete validity rules, tiers and buying workflow remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "BEZ-017",
@@ -1837,7 +1837,7 @@
         "Audit dependencies — BEZ-005, BEZ-016, PRE-002",
         "AP02 local review — Purchasing has immutable dated, exact net price revisions with currency and Inventory unit ratios. Currency/unit comparison, complete validity rules, tiers and buying workflow remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "BEZ-018",
@@ -1879,7 +1879,7 @@
         "Audit dependencies — LIE-043, LIE-045, inventory",
         "AP02 local review — Scoped article-filtered draft query and live Purchasing draft UI are available. Confirmed purchase orders, article-workspace navigation and approved order lifecycle remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "BST-001",
@@ -5543,7 +5543,7 @@
         "Audit dependencies — LIE-001",
         "AP02 local review — Immutable project-local numbering works, including concurrent creation. Customer number import/backfill and configurable formatting remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-002",
@@ -5585,7 +5585,7 @@
         "Audit dependencies — KUN-028, sales",
         "AP02 local review — CRM company/person identity is editable. Sales profile classification defaults and explicit transaction behavior remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-004",
@@ -5607,7 +5607,7 @@
         "Audit dependencies — KUN-070",
         "AP02 local review — The Sales profile has an independent active state. New Sales order policy and legacy taxonomy integration remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-005",
@@ -5629,14 +5629,14 @@
         "Audit dependencies — KUN-001",
         "AP02 local review — Sales profiles persist and edit the field independently of the partner identity. Field-specific validation, output and consumer acceptance remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-006",
       "status": {
         "database": "verified",
         "backend": "verified",
-        "frontend": "verified",
+        "frontend": "implemented",
         "tests": "partial"
       },
       "evidence": [
@@ -5651,7 +5651,7 @@
         "Audit dependencies — KUN-001, crm",
         "AP02 local review — Canonical name is versioned and editable in CRM. Supplier and Sales read shared identity. Direct rendered rename and every historical consumer were not separately exercised."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-007",
@@ -5673,7 +5673,7 @@
         "Audit dependencies — KUN-006",
         "AP02 local review — Sales profiles persist and edit the field independently of the partner identity. Field-specific validation, output and consumer acceptance remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-008",
@@ -5695,7 +5695,7 @@
         "Audit dependencies — crm",
         "AP02 local review — Sales profiles persist and edit the field independently of the partner identity. Field-specific validation, output and consumer acceptance remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-009",
@@ -5717,7 +5717,7 @@
         "Audit dependencies — KUN-006",
         "AP02 local review — Sales profiles persist and edit the field independently of the partner identity. Field-specific validation, output and consumer acceptance remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-010",
@@ -5739,7 +5739,7 @@
         "Audit dependencies — KUN-006, KUN-028",
         "AP02 local review — Sales profiles store a registry number. Jurisdiction and typed register details remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-011",
@@ -5761,7 +5761,7 @@
         "Audit dependencies — KUN-024",
         "AP02 local review — The CRM-audience contact editor persists separate typed values. The contact-path safety regression passed; field-specific browser tests and optional Sales/Purchasing projections remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-012",
@@ -5783,7 +5783,7 @@
         "Audit dependencies — KUN-024",
         "AP02 local review — The CRM-audience contact editor persists separate typed values. The contact-path safety regression passed; field-specific browser tests and optional Sales/Purchasing projections remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-013",
@@ -5805,7 +5805,7 @@
         "Audit dependencies — KUN-014, KUN-024",
         "AP02 local review — A scoped contact case persisted the given name, mobile and preferred channel. Browser contact edits and authorized consumer behavior remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-014",
@@ -5827,7 +5827,7 @@
         "Audit dependencies — KUN-013, KUN-024",
         "AP02 local review — The CRM-audience contact editor persists separate typed values. The contact-path safety regression passed; field-specific browser tests and optional Sales/Purchasing projections remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-015",
@@ -5869,7 +5869,7 @@
         "Audit dependencies — KUN-027",
         "AP02 local review — The CRM-audience contact editor persists separate typed values. The contact-path safety regression passed; field-specific browser tests and optional Sales/Purchasing projections remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-017",
@@ -5891,7 +5891,7 @@
         "Audit dependencies — KUN-016, KUN-068",
         "AP02 local review — A scoped contact case persisted the given name, mobile and preferred channel. Browser contact edits and authorized consumer behavior remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-018",
@@ -5913,7 +5913,7 @@
         "Audit dependencies — KUN-023",
         "AP02 local review — CRM maintains independent scoped, named contact rows with email, phone and mobile. Shared manufacturer boundaries were exercised; Sales/Purchasing projections remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-019",
@@ -5935,7 +5935,7 @@
         "Audit dependencies — KUN-018, KUN-068",
         "AP02 local review — A scoped contact case persisted the given name, mobile and preferred channel. Browser contact edits and authorized consumer behavior remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-020",
@@ -5957,7 +5957,7 @@
         "Audit dependencies — KUN-021, KUN-022",
         "AP02 local review — CRM supports typed reusable addresses and atomic defaults; authorized purchasing and document address defaults remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-021",
@@ -5979,7 +5979,7 @@
         "Audit dependencies — KUN-020, sales",
         "AP02 local review — CRM supports typed reusable addresses and atomic defaults; authorized purchasing and document address defaults remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-022",
@@ -6001,7 +6001,7 @@
         "Audit dependencies — KUN-020, logistics",
         "AP02 local review — Delivery address create/save was exercised through the quick and full CRM views. Logistics and Sales delivery address projections and snapshots remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-023",
@@ -6023,7 +6023,7 @@
         "Audit dependencies — KUN-024",
         "AP02 local review — CRM maintains independent scoped, named contact rows with email, phone and mobile. Shared manufacturer boundaries were exercised; Sales/Purchasing projections remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-024",
@@ -6045,7 +6045,7 @@
         "Audit dependencies — KUN-013, KUN-014",
         "AP02 local review — CRM maintains independent scoped, named contact rows with email, phone and mobile. Shared manufacturer boundaries were exercised; Sales/Purchasing projections remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-025",
@@ -6067,7 +6067,7 @@
         "Audit dependencies — KUN-023",
         "AP02 local review — The CRM-audience contact editor persists separate typed values. The contact-path safety regression passed; field-specific browser tests and optional Sales/Purchasing projections remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-026",
@@ -6089,7 +6089,7 @@
         "Audit dependencies — KUN-025",
         "AP02 local review — The CRM-audience contact editor persists separate typed values. The contact-path safety regression passed; field-specific browser tests and optional Sales/Purchasing projections remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-027",
@@ -6111,7 +6111,7 @@
         "Audit dependencies — KUN-016, KUN-017, KUN-018",
         "AP02 local review — CRM maintains independent scoped, named contact rows with email, phone and mobile. Shared manufacturer boundaries were exercised; Sales/Purchasing projections remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-028",
@@ -6213,7 +6213,7 @@
         "Audit dependencies — PRE-010",
         "AP02 local review — Scoped unique groups, assignments, archived-group retention, project denial, UI management and filtering are covered. Pricing interpretation is a separate AP03 contract."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-033",
@@ -6295,7 +6295,7 @@
         "Audit dependencies — KUN-044, KUN-045",
         "AP02 local review — Explicit Sales acceptance and invoice snapshots consume versioned Finance conditions. Customer default ownership, Sales picker and settlement behavior remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-037",
@@ -6317,7 +6317,7 @@
         "Audit dependencies — KUN-038, finance",
         "AP02 local review — Explicit Sales acceptance and invoice snapshots consume versioned Finance conditions. Customer default ownership, Sales picker and settlement behavior remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-038",
@@ -6339,7 +6339,7 @@
         "Audit dependencies — KUN-037",
         "AP02 local review — Explicit Sales acceptance and invoice snapshots consume versioned Finance conditions. Customer default ownership, Sales picker and settlement behavior remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-039",
@@ -6701,7 +6701,7 @@
         "Audit dependencies — KUN-057, sales",
         "AP02 local review — Authorized and paginated Sales history projects native documents. Direct offer, order and delivery details and Commerce order history remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-057",
@@ -6723,7 +6723,7 @@
         "Audit dependencies — KUN-056, KUN-067",
         "AP02 local review — Authorized and paginated Sales history projects native documents. Direct offer, order and delivery details and Commerce order history remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-058",
@@ -6745,7 +6745,7 @@
         "Audit dependencies — KUN-057, KUN-059, finance",
         "AP02 local review — Authorized and paginated Sales history projects native documents. Direct offer, order and delivery details and Commerce order history remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-059",
@@ -6767,7 +6767,7 @@
         "Audit dependencies — KUN-057, logistics",
         "AP02 local review — Authorized and paginated Sales history projects native documents. Direct offer, order and delivery details and Commerce order history remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-060",
@@ -6929,7 +6929,7 @@
         "Audit dependencies — KUN-057, KUN-065, KUN-066",
         "AP02 local review — Authorized and paginated Sales history projects native documents. Direct offer, order and delivery details and Commerce order history remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-068",
@@ -6991,7 +6991,7 @@
         "Audit dependencies — KUN-004, KUN-068",
         "AP02 local review — CRM blocking metadata and independent profile archival exist. ERP-wide privacy handling, blocking effects and erasure policy remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-071",
@@ -7075,7 +7075,7 @@
         "Audit dependencies — KUN-070",
         "AP02 local review — CRM records minimal scoped operation and field metadata. Authorized per-record activity history and comprehensive change coverage remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "KUN-075",
@@ -7137,7 +7137,7 @@
         "Audit dependencies — KUN-001",
         "AP02 local review — Purchasing allocates immutable supplier numbers with concurrency protection; format configuration and conversion of legacy data remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "LIE-002",
@@ -7179,14 +7179,14 @@
         "Audit dependencies — LIE-001",
         "AP02 local review — The Purchasing profile supports its customer number at the supplier and scoped group assignment and archive. Differential browser coverage is recorded in the package report."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "LIE-004",
       "status": {
         "database": "verified",
         "backend": "verified",
-        "frontend": "verified",
+        "frontend": "implemented",
         "tests": "partial"
       },
       "evidence": [
@@ -7201,7 +7201,7 @@
         "Audit dependencies — LIE-001, KUN-006",
         "AP02 local review — Canonical name is versioned and editable in CRM. Supplier and Sales read shared identity. Direct rendered rename and every historical consumer were not separately exercised."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "LIE-005",
@@ -7243,7 +7243,7 @@
         "Audit dependencies — KUN-020, BEZ-019",
         "AP02 local review — CRM supports typed reusable addresses and atomic defaults; authorized purchasing and document address defaults remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "LIE-007",
@@ -7285,7 +7285,7 @@
         "Audit dependencies — KUN-023, LIE-009",
         "AP02 local review — CRM contacts carry explicit sales, inside-sales, accounting and support purposes. Supplier-audience dispatch/role projection remains open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "LIE-009",
@@ -7307,7 +7307,7 @@
         "Audit dependencies — LIE-008",
         "AP02 local review — CRM contacts carry explicit sales, inside-sales, accounting and support purposes. Supplier-audience dispatch/role projection remains open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "LIE-010",
@@ -7329,7 +7329,7 @@
         "Audit dependencies — LIE-008, LIE-014",
         "AP02 local review — CRM contacts carry explicit sales, inside-sales, accounting and support purposes. Supplier-audience dispatch/role projection remains open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "LIE-011",
@@ -7351,7 +7351,7 @@
         "Audit dependencies — LIE-008, support",
         "AP02 local review — CRM contacts carry explicit sales, inside-sales, accounting and support purposes. Supplier-audience dispatch/role projection remains open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "LIE-012",
@@ -7793,7 +7793,7 @@
         "Audit dependencies — BEZ-001, LIE-001, inventory",
         "AP02 local review — Purchasing supports scoped supplier/article links, supplier SKU and label, concurrent preference changes and an authorized supplier view. Inventory article-workspace navigation and broader source policy remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "LIE-034",
@@ -7835,7 +7835,7 @@
         "Audit dependencies — LIE-034, LIE-039, LIE-041",
         "AP02 local review — Scoped CSV preview uses real supplier SKU/GTIN source mapping, ambiguity checks and UTF-8 bounds. Persistent mappings, staged changes and apply remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "LIE-036",
@@ -7957,7 +7957,7 @@
         "Audit dependencies — ART-003, BEZ-003, LIE-039",
         "AP02 local review — Scoped CSV preview uses real supplier SKU/GTIN source mapping, ambiguity checks and UTF-8 bounds. Persistent mappings, staged changes and apply remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "LIE-042",
@@ -7999,7 +7999,7 @@
         "Audit dependencies — LIE-023, LIE-045, BEZ-019",
         "AP02 local review — Scoped article-filtered draft query and live Purchasing draft UI are available. Confirmed purchase orders, article-workspace navigation and approved order lifecycle remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "LIE-044",
@@ -8222,7 +8222,7 @@
         "Audit dependencies — LIE-021, BEZ-017, PRE-017",
         "AP02 local review — Purchasing displays source price revision history. Supplier-level historical trends and comparable unit/currency summaries remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "LIE-055",
@@ -10656,14 +10656,14 @@
         "Audit dependencies — ARC-004, crm",
         "AP02 local review — Scoped unique groups, assignments, archived-group retention, project denial, UI management and filtering are covered. Pricing interpretation is a separate AP03 contract."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "STD-002",
       "status": {
         "database": "verified",
         "backend": "verified",
-        "frontend": "verified",
+        "frontend": "implemented",
         "tests": "partial"
       },
       "evidence": [
@@ -10676,9 +10676,9 @@
         "Observed — The supplier role exists on shared party identity, with no business supplier group persisted or searchable.",
         "Gap or follow-up — Agree group semantics and its owning Procurement capability before wiring pricing and source selection.",
         "Audit dependencies — ARC-004, purchasing",
-        "AP02 local review — The Purchasing profile supports its customer number at the supplier and scoped group assignment and archive. Differential browser coverage is recorded in the package report."
+        "AP02 local review — The Purchasing profile supports scoped group assignment and archive. API coverage includes authorization and historic references. Group UI has independent acceptance pending."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "STD-003",
@@ -10781,7 +10781,7 @@
         "Audit dependencies — EC-017, finance",
         "AP02 local review — Finance condition definitions, explicit Sales snapshots, scoped permissions and browser editing passed isolated verification."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "STD-007",
@@ -10803,7 +10803,7 @@
         "Audit dependencies — ARC-006, STD-006, finance, sales",
         "AP02 local review — Net terms and one early-discount schedule are implemented and tested. Installment schedules remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:31:21Z"
+      "lastReviewedAt": "2026-12-03T10:36:58Z"
     },
     {
       "requirementId": "STD-008",

@@ -9,7 +9,7 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | --- | ---: | ---: | ---: | ---: |
 | Database | 10 | 23 | 47 | 77 |
 | Backend | 10 | 17 | 53 | 77 |
-| Frontend | 7 | 18 | 52 | 80 |
+| Frontend | 4 | 21 | 52 | 80 |
 | Tests | 4 | 0 | 73 | 80 |
 
 ## AP02.1 — Gemeinsamer Geschäftspartnerstamm
@@ -20,7 +20,7 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | --- | --- | --- | --- | --- | --- | --- |
 | KUN-003 | Kundentyp (B2B/B2C) | partial | partial | partial | partial | CRM company/person identity is editable. Sales profile classification defaults and explicit transaction behavior remain open. |
 | KUN-004 | Status | partial | partial | partial | partial | The Sales profile has an independent active state. New Sales order policy and legacy taxonomy integration remain open. |
-| KUN-006 | Firmenname | verified | verified | verified | partial | Canonical name is versioned and editable in CRM. Supplier and Sales read shared identity. Direct rendered rename and every historical consumer were not separately exercised. |
+| KUN-006 | Firmenname | verified | verified | implemented | partial | Canonical name is versioned and editable in CRM. Supplier and Sales read shared identity. Direct rendered rename and every historical consumer were not separately exercised. |
 | KUN-011 | Anrede | implemented | implemented | implemented | partial | The CRM-audience contact editor persists separate typed values. The contact-path safety regression passed; field-specific browser tests and optional Sales/Purchasing projections remain open. |
 | KUN-012 | Titel | implemented | implemented | implemented | partial | The CRM-audience contact editor persists separate typed values. The contact-path safety regression passed; field-specific browser tests and optional Sales/Purchasing projections remain open. |
 | KUN-013 | Vorname | verified | verified | implemented | partial | A scoped contact case persisted the given name, mobile and preferred channel. Browser contact edits and authorized consumer behavior remain open. |
@@ -39,7 +39,7 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | KUN-027 | Kontaktdaten des Ansprechpartners | implemented | implemented | implemented | partial | CRM maintains independent scoped, named contact rows with email, phone and mobile. Shared manufacturer boundaries were exercised; Sales/Purchasing projections remain open. |
 | KUN-070 | Lösch- und Sperrstatus | partial | partial | partial | partial | CRM blocking metadata and independent profile archival exist. ERP-wide privacy handling, blocking effects and erasure policy remain open. |
 | KUN-074 | Änderungshistorie | partial | partial | partial | partial | CRM records minimal scoped operation and field metadata. Authorized per-record activity history and comprehensive change coverage remain open. |
-| LIE-004 | Name | verified | verified | verified | partial | Canonical name is versioned and editable in CRM. Supplier and Sales read shared identity. Direct rendered rename and every historical consumer were not separately exercised. |
+| LIE-004 | Name | verified | verified | implemented | partial | Canonical name is versioned and editable in CRM. Supplier and Sales read shared identity. Direct rendered rename and every historical consumer were not separately exercised. |
 | LIE-006 | Adressen | partial | partial | partial | partial | CRM supports typed reusable addresses and atomic defaults; authorized purchasing and document address defaults remain open. |
 | LIE-008 | Ansprechpartner Vertrieb | partial | partial | partial | partial | CRM contacts carry explicit sales, inside-sales, accounting and support purposes. Supplier-audience dispatch/role projection remains open. |
 | LIE-009 | Ansprechpartner Innendienst | partial | partial | partial | partial | CRM contacts carry explicit sales, inside-sales, accounting and support purposes. Supplier-audience dispatch/role projection remains open. |
@@ -92,7 +92,7 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | LIE-018 | IBAN | missing | missing | missing | missing | Define protected supplier bank account relation, verified change workflow and audit, before collecting IBAN. |
 | LIE-019 | BIC | missing | missing | missing | missing | Add optional verified BIC with relevant country/instrument constraints if required. |
 | LIE-020 | Kontoinhaber | missing | missing | missing | missing | Persist account holder on verified supplier bank relation, restrict display and log only identifiers. |
-| STD-002 | Lieferantengruppen | verified | verified | verified | partial | The Purchasing profile supports its customer number at the supplier and scoped group assignment and archive. Differential browser coverage is recorded in the package report. |
+| STD-002 | Lieferantengruppen | verified | verified | implemented | partial | The Purchasing profile supports scoped group assignment and archive. API coverage includes authorization and historic references. Group UI has independent acceptance pending. |
 
 ## AP02.4 — Zahlungs-, Liefer- und Konditionsstammdaten
 

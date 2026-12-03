@@ -21,6 +21,13 @@ test("manages versioned project payment definitions on desktop and mobile", asyn
   await page.goto(`/manage/p/${projectId}/modules/finance/payment-conditions`);
   const panel = page.getByRole("region", { name: "Payment methods and terms" });
   await expect(panel).toBeVisible();
+  await panel.getByLabel("Definition type").selectOption("method");
+  await panel.getByRole("button", { name: "New definition" }).click();
+  await panel.getByLabel("Code", { exact: true }).fill(`${code}-METHOD`);
+  const methodName = `Synthetic bank transfer method ${code}`;
+  await panel.getByLabel("Name", { exact: true }).fill(methodName);
+  await panel.getByRole("button", { name: "Save definition" }).click();
+  await expect(panel.getByText(methodName, { exact: true })).toBeVisible();
   await panel.getByLabel("Definition type").selectOption("term");
   await panel.getByRole("button", { name: "New definition" }).click();
   await panel.getByLabel("Code", { exact: true }).fill(code);
