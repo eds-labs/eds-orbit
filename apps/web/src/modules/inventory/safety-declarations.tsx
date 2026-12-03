@@ -230,7 +230,7 @@ function DeclarationForm({
                 )
               : L("Interner Nachweis", "Internal evidence")}
           </Badge>
-          <Link
+          <a
             href={mediaBytes(
               mediaPath(base, viewing.ownerKind, viewing.ownerId),
               viewing.assignmentId,
@@ -240,7 +240,7 @@ function DeclarationForm({
             download
           >
             {L("Dateiversion herunterladen", "Download file version")}
-          </Link>
+          </a>
         </div>
       )}
       <div className={styles.fields}>
@@ -507,7 +507,7 @@ export function DeclarationsEditor({
                 </details>
                 <div className={styles.actions}>
                   {file && (
-                    <Link
+                    <a
                       href={mediaBytes(
                         mediaPath(base, file.ownerKind, file.ownerId),
                         row.assignmentId,
@@ -517,7 +517,7 @@ export function DeclarationsEditor({
                       download
                     >
                       {L("Dateiversion herunterladen", "Download file version")}
-                    </Link>
+                    </a>
                   )}
                   {row.ownerArticleId !== view.articleId && (
                     <Link href={articleHref(projectId, row.ownerArticleId)}>
