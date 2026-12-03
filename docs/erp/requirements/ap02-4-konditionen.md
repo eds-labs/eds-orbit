@@ -41,6 +41,6 @@ Project settings show the definitions under Finance → Payment methods and term
 | KUN-033, KUN-034, KUN-035 | AP03 must supply the actual list/discount/special-price contract and price authority. |
 | KUN-046 | Logistics/AP04 must publish an authorized shipping-method directory. |
 | KUN-047, KUN-048, LIE-029, STD-016 | Delivery/default/Incoterm definition and authorized approved-version code and named place are open. Supply the authoritative term contract and connect it to the relevant document. |
-| LIE-014, LIE-015, LIE-016 | Reusable definitions are available under Finance. Purchasing must attach scoped term/method references to the supplier profile, then freeze them into purchasing documents. |
+| LIE-014, LIE-015, LIE-016 | Finance owns the definitions. AP02.6 accepts an explicit payment term and freezes its authorized version in the purchase order. Supplier profile defaults, payment method and wider settlement behavior remain open. |
 | LIE-023, LIE-024, LIE-025, LIE-026, LIE-027, LIE-028, LIE-030, LIE-031, LIE-032 | Purchasing owns money/currency, timing, delivery country and dropshipping defaults. Its storage and calculation rules require the supplier-conditions and order draft contracts. |
 | LIE-051 | Needs a supplier agreement binding to an authorized released Contracts document/version. |

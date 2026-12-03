@@ -24,7 +24,7 @@ The Purchasing routes use narrow Inventory public contracts for article lookup, 
 | BEZ-005, BEZ-006, BEZ-016, BEZ-017 | Exact net, currency, as-of start and immutable history implemented for single prices. Explicit validity end dates and broader condition models remain open. |
 | BEZ-007, BEZ-008, BEZ-009, BEZ-011, LIE-021, LIE-022, LIE-050 | Quantity tiers, minimum/order-multiple rules, lead time and managed purchasing price lists require expanded Purchasing conditions and resolver. |
 | BEZ-010 | Prices can use an authorized AP01 purchase unit with a frozen ratio. Source-specific commercial packaging or order quantities remain open. |
-| BEZ-012, BEZ-013 | Separate external quantity and observation/freshness model. Current CSV work only validates/matches and does not apply data. |
+| BEZ-012, BEZ-013 | [AP02.7](ap02-7-lieferantendaten.md) applies authorized external observations with freshness and keeps them separate from on-hand Inventory. Live supplier adapters remain open. |
 | BEZ-014, BEZ-015 | Source-specific dropshipping policy and link validation and UI remain open. |
 | BEZ-018 | Compare on the same validated quantity/unit, effective date and currency. No ranking or FX conversion runs in this slice. |
 

@@ -2,6 +2,65 @@
 
 The local branch is `codex/orbit-erp-ap02`. The implementation baseline is `61a2e92982f4fe27347eab8d4c47479413c8332c`. The imported plan referenced AP01.4d `18a184d9`, which is an ancestor. This report records the local acceptance checkpoint. The [progress file](ap02-progress.md) links the individual package evidence, and the [four-layer matrix](ap02-status-matrix.md) records per-ID review.
 
+## AP02.9 acceptance on the corrected candidate
+
+- The locally frozen application and test candidate is `78cbb063035c804697bf6d41912ab9ca51583d64`. It includes the access correction `162554b1` and the manufacturer-to-partner browser regression. Re-fetched Main was still the AP01.7b baseline and is an ancestor.
+- The live-rendered local OpenAPI path map matches the tracked one. It has 902 paths and 1,111 method/path operations. All 826 existing path definitions and 1,013 inherited generated client operations are unchanged, with 76 paths and 97 operations added over AP01.7b. The versioned machine API is byte-identical.
+- The fresh upgrade database moved from 88 to 104 migrations. All names and checksums match tracked SQL. The preservation probe confirmed the manufacturer/partner/CRM chain, Inventory contact and address audiences, and historical Sales offer snapshot. Real application-role grants and RLS verification completed. An independent CP07 migration-profile rehearsal preserved its legacy data and verified forced RLS, activation and grants.
+- The review narrowed Purchasing Files downloads to the owning Purchasing price-read permission, shared by ordinary reads and the native scheduled worker. It keeps existing editor/owner workflows and gives successful sensitive responses a private, no-store cache policy. The CRM partner link type accepts only the native Work task, Support ticket and Collaboration session relations. Unresolved partner references are omitted from generic link reads. The focused run passed 54 tests across purchasing HTTP, shared files, the native supplier worker and the three partner-link sources.
+- The 23 distinct Chromium cases on the first candidate cover CRM, Sales, Finance, the stock-tracked Purchasing lifecycle, approved CSV/XML, stock, scheduling and simulated SFTP, and AP02.8 partner histories. The manufacturer specification first ran as a test-only working file on the initial application candidate and is tracked in the corrected candidate. It creates an Inventory manufacturer with an Inventory-only contact, selects its identity in both Sales and Purchasing, sees one CRM row and saves a distinct CRM billing address. It verifies both audience boundaries through the native APIs. [Manufacturer cross-flow](../../../apps/web/tests/ap02-manufacturer-partner.spec.ts) · [Billing address in CRM](../../evidence/ap02/ap02-manufacturer-crm-billing.png).
+- The first browser run reached 17 of 18 cases. The final supplier approval test initially stopped at sign-in because the Next development process lost workspace package resolution during a local dependency relink. It passed after restarting Next, alongside the additional supplier cases. Signed Purchasing authorization is verified by app integration tests. The browser-only synthetic entitlement supplies no production licensing evidence.
+
+### Corrected-candidate gates
+
+- Eleven affected Chromium cases passed in a single run on `78cbb063`, including the manufacturer, Purchasing, Support, Work and Calendar scopes, approved CSV/XML, stock, scheduling, and simulated SFTP.
+- The separate corrected-source regression passed 54 cases in the owning Files, Purchasing and link suites, plus 34 in the access and RLS matrices and queue dispatch. These targeted results are independent reproductions and should not be added to the all-shard test total.
+- Lint, TypeScript, optimized local build, Compose/PVE contract checks, framework/requirements/plan validators, CP07 migration-profile, dependency inventory and the bounded secret pattern scan passed. The Compose checks are structural and do not load release secrets. No provider connections, external procurement, publication or deployment were exercised.
+
+### Full Vitest regression
+
+Six parallel shards ran on application and test candidate `78cbb063`, each with a separate migrated PostgreSQL database and Redis logical database. The raw run covered 795 suites with 8,876 passed, nine skipped and one failed test. The failing assertion in `module-contributions.test.ts` still expected the pre-AP02.7 worker registry and omitted the existing `purchasing_supplier_feed` class. The test expectation now includes that class. The corrected registry, native supplier worker and queue dispatch ran together with 23 passed and zero failures. This verifies 8,877 distinct cases across the full run and targeted rerun. Application source remained unchanged after the full run.
+
+The nine skips comprise two opt-in Inventory benchmarks and seven Customer Context n8n integration cases requiring the dedicated n8n binary and local configuration. These skips supply no performance or n8n acceptance evidence. The repository-wide browser CI suite and release-dependent checks are separate from the scoped AP02 Chromium runs.
+
+| Shard | Passed | Skipped | Initial failures |
+| --- | ---: | ---: | ---: |
+| 1/6 | 1,932 | 1 | 0 |
+| 2/6 | 1,595 | 0 | 0 |
+| 3/6 | 1,344 | 0 | 1, corrected and passed on rerun |
+| 4/6 | 1,491 | 7 | 0 |
+| 5/6 | 1,369 | 1 | 0 |
+| 6/6 | 1,145 | 0 | 0 |
+
+Local logs are under `.runtime/ap02/ap029/`, including `fixed-1.log` through `fixed-6.log`, `queue-registry-retest.log`, and the patched browser run. The [handoff](ap02-9-gesamtabnahme.md) records the release boundaries and the domain prerequisites.
+
+### Requirement and package counts
+
+The current plan and catalog checks match all 157 AP02 IDs exactly once. The Markdown and JSON values match for all 628 layer cells. The 441 implementation-status records outside the AP02 IDs are unchanged from AP01.7b. Twenty-nine AP02 IDs are verified on all four layers and 61 remain missing on all four. Of the 121 P1 IDs, 19 are fully verified. Of the 36 P2 IDs, 10 are fully verified. The 57 IDs with only older AP00 evidence keep that evidence as historical.
+
+| Package | IDs | Verified on all four layers | Local scope |
+| --- | ---: | ---: | --- |
+| AP02.1 | 27 | 0 | Partial. Canonical partner identity, manufacturer audience preservation and CRM master editing are verified within the package's delivered slices. |
+| AP02.2 | 23 | 2 | Partial. Native Sales customer profiles and groups are available. Finance, assignment and Marketing handoffs remain open. |
+| AP02.3 | 11 | 0 | Partial. Purchasing license, supplier profiles and groups are available. Tax, banking and shared profiles need owning contracts. |
+| AP02.4 | 28 | 1 | Partial. Versioned Finance terms and Sales snapshots are exercised. Defaults and commercial policy remain open. |
+| AP02.5 | 22 | 2 | Partial. Scoped sources and exact historical prices are exercised. Quantity tiers and richer pricing rules remain open. |
+| AP02.6 | 7 | 7 | Verified for stock-tracked goods. Issuance, receipt replay, remainder cancellation, returns and replacement quantities were tested. Finance handoff and non-stock receipt contracts remain open. |
+| AP02.7 | 9 | 2 | Partial. Local imports, approvals, native worker processing and stock freshness were exercised. Real supplier interfaces require provider specs and authorization. |
+| AP02.8 | 30 | 15 | Partial. The available native histories are integrated. Remaining providers and typed metadata are tracked per ID. |
+| AP02.9 | 0 | — | `done_local`. The review covers all AP02 IDs, available workflows, verified remediation and explicit open dependencies. |
+
+### Files, rights and MCP coverage
+
+| Representative policy | Evidence |
+| --- | --- |
+| Owner/editor read an encrypted Purchasing fixture; viewer, sibling project and disabled module denied | [Purchasing HTTP integration](../../../apps/api/tests/purchasing.integration.test.ts), [generic Files behavior](../../../apps/api/tests/files.integration.test.ts), [native supplier worker](../../../apps/worker/tests/purchasing-supplier-feed.integration.test.ts). |
+| Work-only reads omit CRM partner metadata and only the permitted source relations are admitted | [Work and partner relation coverage](../../../apps/api/tests/work-partner-history.integration.test.ts), [Support association coverage](../../../apps/api/tests/support-partner-history.integration.test.ts), [calendar participant and organizer coverage](../../../apps/api/tests/calendar-partner-history.integration.test.ts). |
+| Access matrix, independent module entitlement and forced project RLS | [Access matrix](../../../apps/api/tests/access-matrix.integration.test.ts), [RLS matrix](../../../apps/api/tests/rls-matrix.integration.test.ts), [module enforcement](../../../apps/api/tests/module-enforcement.integration.test.ts). |
+| Existing ERP/Work MCP operations and approval behavior | [Finance MCP](../../../apps/api/tests/finance-mcp.integration.test.ts), [registry](../../../apps/api/tests/mcp-registry-tools.integration.test.ts), [Work MCP](../../../apps/api/tests/work-mcp.integration.test.ts), [proposal controls](../../../apps/api/tests/mcp-proposal-controls.integration.test.ts), [Work PM](../../../apps/api/tests/work-pm-mcp.integration.test.ts). |
+
+Purchasing adds HTTP and worker contributions without registering MCP tools. The pre-existing Work tool excludes sensitive linked titles. The authorized partner relation can still carry the scoped object UUID and type to a caller with both source permissions. Work PM excludes sensitive linked content from shared model input. The ERP MCP registry and versioned API stay within the existing local authorization, capability and approval paths.
+
 ## UI evidence
 
 All screenshots contain synthetic fixture data. The [browser fixture](ap02-browser-fixture.md) documents how to reproduce the flows.
@@ -41,9 +100,9 @@ All screenshots contain synthetic fixture data. The [browser fixture](ap02-brows
 | AP02.6 | Verified local order lifecycle for stock-tracked goods, including approval, partial receipts, outstanding-quantity cancellation, supplier returns, linked replacements and the filtered order workspace. | Approval and receipt `db522ebd`, cancellation `3fec859a`, returns and replacements `67086003`. Overview `ab140501`. |
 | AP02.7 | Scoped CSV/XML prices with owner approval and supplier availability with explicit freshness. The native worker runs simulated API/SFTP/EDI fixtures. Live integrations remain open. | Price workflow `a2cf43df`, external stock `3a937534`, XML contract `a6f72b3a` and XML UI `91e0b9a0`. See [AP02.7](ap02-7-lieferantendaten.md) for worker and UI evidence. |
 | AP02.8 | The partner record integrates native Sales, Finance, Logistics, Contracts, Support, Purchasing, Work and Collaboration with source authorization, plus redacted CRM master changes. Remaining provider-dependent scope is tracked per requirement. | See [AP02.8](ap02-8-partnerakte.md#closeout-source-and-rights-evidence) for reproducible source tests and prior commits in Git. |
-| AP02.9 | Catalog matrix, API surface, license checks, synthetic upgrade, browser and release handoff. | API fixture `f9a68970`. See local Git history for this report. |
+| AP02.9 | Exact-candidate acceptance, catalog reconciliation, source-rights corrections, fresh synthetic migration and handoff. | Rights `162554b1`, manufacturer cross-flow `78cbb063`. See the acceptance evidence above. |
 
-The matrix contains 157 rows. Twenty-nine rows have verification in all four layers, including seven AP02.6 requirements and fifteen AP02.8 requirements. The remaining rows include implemented, partially implemented and missing layers. The package reports record the distinct source contracts and remaining acceptance work. OpenAPI includes 76 added paths since the AP02 base. AP02.6 updated three existing Purchasing order contracts. AP02.7 added scoped import, stock and feed profile paths. AP02.8 added Finance, Logistics, Contracts and Support partner routes, followed by 12 closeout paths for CRM, Sales, Purchasing, Work and Collaboration. The versioned v1 API is unchanged.
+The matrix contains 157 rows. Twenty-nine rows have verification in all four layers, including seven AP02.6 requirements and fifteen AP02.8 requirements. The remaining rows include implemented, partially implemented and missing layers. The package reports record the distinct source contracts and remaining acceptance work. OpenAPI includes 76 added paths since the AP02 base. AP02.6 refined three Purchasing order contracts introduced earlier within the AP02 branch. AP02.7 added scoped import, stock and feed profile paths. AP02.8 added Finance, Logistics, Contracts and Support partner routes, followed by 12 closeout paths for CRM, Sales, Purchasing, Work and Collaboration. The versioned v1 API is unchanged.
 
 ## Authorization and licensing evidence
 
@@ -71,7 +130,7 @@ Tests use generated isolated credentials, including a signed Purchasing fixture 
 
 See [AP02.9](ap02-9-gesamtabnahme.md) for merge, deployment and rollback preparation. All changes are local commits. Production rollout requires separate approval.
 
-## Local quality gates
+## Historical quality gates before AP02.9
 
 | Gate | Result |
 | --- | --- |

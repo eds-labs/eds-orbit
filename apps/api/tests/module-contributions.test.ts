@@ -117,6 +117,7 @@ describe("module contributions", () => {
         "knowledge_site_sync",
         "postiz_draft",
         "publishing",
+        "purchasing_supplier_feed",
         "reconciliation",
         "reindex",
         "slack_notification",

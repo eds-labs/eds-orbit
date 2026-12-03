@@ -1,15 +1,42 @@
 # AP02.9 — Integration and local acceptance
 
-The [local acceptance report](ap02-final-review.md) records the current verification state. The [four-layer matrix](ap02-status-matrix.md) tracks all manifest IDs. The [progress file](ap02-progress.md) is the session handover entry point.
+The [local acceptance report](ap02-final-review.md) records the verified revisions, test runs and known gaps. The [four-layer matrix](ap02-status-matrix.md) is the source for requirement status. The [progress log](ap02-progress.md) records the sequence and local commits.
 
-The isolated AP01.7b upgrade covers representative manufacturer, partner, CRM and historical Sales references. AP02 does not yet have a complete supplier-order-to-receipt E2E scenario. This leaves acceptance of partial receipts, over-receipt races, supplier returns, replacements and accounting handoff open.
+**Status `done_local`.** The local acceptance and review handoff for AP02.9 are complete. AP02 implementation remains partial with 29 of 157 primary requirements verified in all four layers.
 
-ERP MCP tooling continues to use the registered module/auth and tool policy boundaries. AP02 changes are exposed through the owning HTTP/UI surfaces. No partner PII, price mutations, import execution or purchasing write capabilities were added to the tool registry. Existing contract, authorization and architecture checks are included in the repository gates.
+## Review and scope
 
-## Later integration and rollout
+The implementation baseline is AP01.7b at `61a2e92982f4fe27347eab8d4c47479413c8332c`. The first application candidate was `0d32cb8e7c5abc02ee53142228d802c2c134b3b5`. The corrected application and test candidate is `78cbb063035c804697bf6d41912ab9ca51583d64`. Acceptance applies to the explicitly tested workflows on the local branch `codex/orbit-erp-ap02`. Package statuses remain partial wherever an essential source contract or acceptance case is open.
 
-1. Recheck Main ancestry and migration checksums. Compare AP01 article, variant, unit and localized content contracts against the proposed revision.
-2. Review the four-layer matrix, source and right-denial tests, and regenerate API contracts at the candidate revision. Reproduce the synthetic upgrade and browser fixture. Release only the approved slice after open gates for that slice pass.
-3. Before any production-compatible deployment, obtain a separately approved backup and tested restore. Record the deployed schema and grants and coordinate application cutover. Use additive schema first with matching workers and API ready to start. Do not mix the legacy manufacturer writer with CRM-audience writes.
-4. Purchasing activation requires installation, separate entitlement, organization activation and selected project activation. Verify the intended role matrix and negative paths before enabling new writes.
-5. For recovery, disable the affected write surface and retain identity, condition snapshots, source rows and draft history. Prefer a forward fix. Restore the verified snapshot only under the approved recovery plan, including reconciliation of subsequent writes.
+Risk is high because the merge candidate includes additive schema, project-level roles and durable source records. Verification uses local PostgreSQL 17/pgvector, Redis and synthetic fixtures. Code can be rolled back independently of additive data only after validating the exact older binary and its grants against the upgraded schema. A data restore is a separate recovery decision.
+
+The 157-ID matrix and implementation-status JSON agree on all four layers. The 441 other catalog status entries match the AP01.7b baseline. Older AP00 links remain historical evidence. Read the matrix with the pending owner table below for the next action on unverified requirements.
+
+## Source and owner prerequisites
+
+| Priority / owner | Open dependency and next acceptance |
+| --- | --- |
+| P1, CRM and Finance | Resolve AP02.1–4 customer/supplier profile defaults, CRM master blocking and archival, debtor/creditor policy, tax, credit limits and authorized bank or SEPA projections. Establish audit, retention and field-specific permissions before exposing sensitive values. |
+| P1, Finance and Purchasing | Keep Purchasing receipts, returns and replacement movements under Inventory. Define authorized payable and supplier-credit inputs and their idempotent reconciliation before permitting a financial handoff. Non-stock receipts need their own posting contract. |
+| P1, Purchasing and Inventory | Extend source resolution for comparable units and prices, quantity tiers, explicit validity windows, packaging constraints and buying rules. Define cross-currency comparison policy before showing a ranked price. Existing stock-tracked issuance and individual price revisions remain verified within their documented scope. |
+| P1, AP03 pricing | Define precedence and historical snapshots for price groups, discounts and price-list assignments. |
+| P1, AP04 Logistics | Define customer and supplier dispatch defaults, delivery rules and service-level conditions against real Logistics sources. |
+| P1, AP05 with CRM/Purchasing | Supply typed partner metadata, field and tag assignments, permissions, retention and numbering format. ERP tag policy currently admits the existing article domain. CRM conversation and internal notes need a defined audience and lifecycle. |
+| P1, AP06 Commerce | Supply source/account/channel-to-partner mapping, exact external customer IDs, sales channels and shop order records. Native Sales and Purchasing orders already have source details. |
+| P1/P2, AP07 with Representatives, Service and Quality | Supply effective-dated representatives, repair and warranty records, and a supplier/receipt/item relationship for quality inspections with an approved scoring denominator. |
+| P2, Webmail, Marketing and Privacy | Provide stable authorized Webmail message references and exact open semantics, plus separately authorized consent and newsletter projections. |
+| P2, Purchasing integrations | Obtain actual partner transport specifications, endpoint and key policy, polling limits, authentication, retries and operational approval. Local fixture processors exercise CSV, XML and simulated API/SFTP/EDI. |
+
+## Local upgrade and recovery rehearsal
+
+A fresh dedicated loopback PostgreSQL database applied all 88 AP01.7b migrations, then the tracked AP02 preservation probe seeded one legacy partner with Inventory manufacturer, address, contact, CRM company and historical Sales offer. The candidate deployment applied 16 additive migrations and reached 104. Every applied migration matched its tracked name and SHA-256 checksum. The historical IDs, Inventory audience, CRM company reference and old offer snapshot survived. The repository deployment script also checked the actual application and auth roles after grants were applied.
+
+Prior staged rehearsals cover priced drafts, issued orders, posted receipt quantities and a prepared supplier price approval between individual AP02 migrations. The fresh AP01.7b-to-AP02 rehearsal exercises the overall forward path. No production restore duration, mixed-version deployment or live provider action was measured.
+
+## Handoff for a separately approved release
+
+1. Recheck ancestry and file hashes against the current Main and deployed schema. Review the approved slice, exact build, CI results and known prerequisites. Pin the deployment to the reviewed revision.
+2. Take a consistent backup and rehearse its restore in an isolated environment before cutover. Record the schema, role grants, object-store dependencies, Queue/Redis policy and restore duration. Coordinate a maintenance window when catalog locks or interrupted worker work could affect service.
+3. Deploy additive schema and grants first. Verify migration hashes and native module version compatibility before opening writes. Keep the Purchasing instance flag, signed organization entitlement, organization activation and project enablement explicitly controlled.
+4. Smoke-test authorized and denied roles, module deactivation, canonical partner identity and readback of source/stock history. Observe queue recovery and traceable file access with sanitized evidence.
+5. On trouble, pause Purchasing writes and supplier scheduling and retain receipt, return, price revision and import records. Use a forward fix and reconcile work from durable origin/request keys before retry. A rollback to a binary with weaker file or link authorization requires those affected surfaces to stay closed. Use any restored snapshot only with approval and subsequent-write reconciliation.

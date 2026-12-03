@@ -18,6 +18,6 @@ Status: partial. CRM manages shared legal identity and a CRM-audience address/co
 
 ## Open requirements
 
-- Legacy CRM role tags support views, but the canonical directory lacks a live, least-privilege unified projection of separate Sales customer, Purchasing supplier and Inventory manufacturer profiles. Cross-module write visibility and a manufacturer-to-commercial role migration remain explicit tasks.
+- Legacy CRM role tags support views, but the canonical directory lacks a live, least-privilege unified projection of separate Sales customer, Purchasing supplier and Inventory manufacturer profiles. The AP02.9 cross-flow verifies explicit native Sales and Purchasing profile attachment to a manufacturer’s existing partner ID. Automatic role conversion and unified cross-module profile editing remain open.
 - Address and contact operations cover CRM. Order/shipment snapshots, CRM or Finance consumers of defaults, audience delegation and full independent Purchasing customer/supplier address editing remain open.
-- There is no ERP-wide blocking/deletion workflow, contact-consent enforcement, or authorized audit timeline UI. CRM state and audit records are only corresponding partial evidence.
+- CRM owners can page redacted master-data operations in the [partner change history](ap02-8-partnerakte.md#crm-change-history). ERP-wide blocking/deletion, consent enforcement and comprehensive activity across other source modules remain open.
