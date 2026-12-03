@@ -3059,62 +3059,92 @@
     {
       "requirementId": "REL-006",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-6b-article-relations.md#verification",
+        "packages/db/prisma/migrations/202612030002_inventory_article_relations/migration.sql",
+        "apps/api/src/modules/inventory/relations.ts",
+        "apps/web/src/modules/inventory/relation-panel.tsx",
+        "apps/api/tests/inventory-article-relations.integration.test.ts",
+        "apps/web/tests/inventory-relations.spec.ts",
+        "scripts/test-inventory-article-relations-migration.ts",
+        "apps/api/src/modules/inventory/offer-relations.ts",
+        "apps/api/tests/sales-article-relations.integration.test.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#rel-006"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "Directed accessory links have their own type and reverse usage. Eligible group accessories are resolved dynamically with child-specific merge, replacement and exclusions.",
         "Observed — No option or relation ID connects an article to accessory items.",
         "Gap or follow-up — Add an ordered typed link and keep it out of stock consumption.",
         "Audit dependencies — REL-001"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T07:29:28Z"
     },
     {
       "requirementId": "REL-007",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-6b-article-relations.md#verification",
+        "packages/db/prisma/migrations/202612030002_inventory_article_relations/migration.sql",
+        "apps/api/src/modules/inventory/relations.ts",
+        "apps/web/src/modules/inventory/relation-panel.tsx",
+        "apps/api/tests/inventory-article-relations.integration.test.ts",
+        "apps/web/tests/inventory-relations.spec.ts",
+        "scripts/test-inventory-article-relations-migration.ts",
+        "apps/api/src/modules/inventory/offer-relations.ts",
+        "apps/api/tests/sales-article-relations.integration.test.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#rel-007"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "Spare parts are directed concrete-article links with reverse usage. The scoped relationship and Sales projection use the existing article identity and permissions.",
         "Observed — Logistics returns have origin records but no item-to-spare-part relationship.",
         "Gap or follow-up — Add typed replacement component/reference distinct from production consumption and warranty claim.",
         "Audit dependencies — HER-015, ARTX-001"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T07:29:28Z"
     },
     {
       "requirementId": "REL-008",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-6b-article-relations.md#verification",
+        "packages/db/prisma/migrations/202612030002_inventory_article_relations/migration.sql",
+        "apps/api/src/modules/inventory/relations.ts",
+        "apps/web/src/modules/inventory/relation-panel.tsx",
+        "apps/api/tests/inventory-article-relations.integration.test.ts",
+        "apps/web/tests/inventory-relations.spec.ts",
+        "scripts/test-inventory-article-relations-migration.ts",
+        "apps/api/src/modules/inventory/offer-relations.ts",
+        "apps/api/tests/sales-article-relations.integration.test.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#rel-008"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "An alternative is a directed relation. Reciprocal alternatives are explicit independent edges. Sales uses the normal offer editor for a deliberate replacement action.",
         "Observed — Position identity is explicit and has no substitute resolution.",
         "Gap or follow-up — Define directional or symmetric alternative edge and when Sales may propose it.",
         "Audit dependencies — ART-001"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T07:29:28Z"
     },
     {
       "requirementId": "REL-009",
@@ -3147,62 +3177,90 @@
     {
       "requirementId": "REL-010",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-6b-article-relations.md#verification",
+        "packages/db/prisma/migrations/202612030002_inventory_article_relations/migration.sql",
+        "apps/api/src/modules/inventory/relations.ts",
+        "apps/web/src/modules/inventory/relation-panel.tsx",
+        "apps/api/tests/inventory-article-relations.integration.test.ts",
+        "apps/web/tests/inventory-relations.spec.ts",
+        "scripts/test-inventory-article-relations-migration.ts",
+        "apps/api/src/modules/inventory/offer-relations.ts",
+        "apps/api/tests/sales-article-relations.integration.test.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#rel-010"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "Cross-sell can be linked directly or resolved from eligible group defaults. Sales presents deduplicated add-on candidates with their relation reasons.",
         "Observed — No product-to-product commercial recommendation path uses Inventory IDs.",
         "Gap or follow-up — Add an optional curated cross-sell relation with independent storefront projection.",
         "Audit dependencies — EC-001"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T07:29:28Z"
     },
     {
       "requirementId": "REL-011",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-6b-article-relations.md#verification",
+        "packages/db/prisma/migrations/202612030002_inventory_article_relations/migration.sql",
+        "apps/api/src/modules/inventory/relations.ts",
+        "apps/web/src/modules/inventory/relation-panel.tsx",
+        "apps/api/tests/inventory-article-relations.integration.test.ts",
+        "apps/web/tests/inventory-relations.spec.ts",
+        "scripts/test-inventory-article-relations-migration.ts",
+        "apps/api/src/modules/inventory/offer-relations.ts",
+        "apps/api/tests/sales-article-relations.integration.test.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#rel-011"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "Up-sell can be linked directly or resolved from eligible group defaults. Existing commercial validation applies when the user explicitly selects a candidate in the offer editor.",
         "Observed — No item-upgrade recommendation link or role is present in item coordinates.",
         "Gap or follow-up — Define explicit upgrade direction and visibility separate from cross-sell.",
         "Audit dependencies — REL-010"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T07:29:28Z"
     },
     {
       "requirementId": "REL-012",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-6b-article-relations.md#verification",
+        "packages/db/prisma/migrations/202612030002_inventory_article_relations/migration.sql",
+        "apps/api/src/modules/inventory/relations.ts",
+        "apps/web/src/modules/inventory/relation-panel.tsx",
+        "apps/api/tests/inventory-article-relations.integration.test.ts",
+        "apps/web/tests/inventory-relations.spec.ts",
+        "scripts/test-inventory-article-relations-migration.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#rel-012"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "Compatibility uses one canonical pair, is shown from both articles, and rejects duplicate or conflicting writes. The projection preserves explicit pairwise compatibility.",
         "Observed — No typed compatibility predicate or relation is applied to items.",
         "Gap or follow-up — Decide explicit paired compatibility versus a typed attribute rule.",
         "Audit dependencies — MER-003"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T07:29:28Z"
     },
     {
       "requirementId": "REL-013",
