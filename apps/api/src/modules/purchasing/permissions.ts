@@ -60,6 +60,14 @@ export const ORDER_RECEIVE = {
   ]),
   sensitive: true,
 };
+export const IMPORT_DECIDE = {
+  ...permission(
+    "purchasing.imports.decide",
+    "Approve or reject supplier price imports",
+    ["owner"],
+  ),
+  sensitive: true,
+};
 export const permissions = [
   READ,
   WRITE,
@@ -71,4 +79,5 @@ export const permissions = [
   ORDER_RETURN,
   ORDER_REPLACE,
   ORDER_RECEIVE,
+  IMPORT_DECIDE,
 ];

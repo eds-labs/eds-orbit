@@ -5260,6 +5260,7 @@ model PurchasingSupplierSource {
   version               Int     @default(1)
 
   @@unique([workspaceId, projectId, id])
+  @@unique([workspaceId, projectId, supplierId, id], map: "purchasing_source_supplier_scope_key")
   @@unique([projectId, supplierId, articleId], map: "purchasing_source_supplier_article_key")
   @@unique([projectId, supplierId, supplierSkuNormalized], map: "purchasing_source_supplier_sku_key")
   @@index([projectId, articleId, active], map: "purchasing_source_article_active_idx")
@@ -5500,4 +5501,59 @@ model PurchasingReplacementReceipt {
 
   @@unique([projectId, requestId])
   @@index([projectId, orderId, replacementId, receivedAt, id], map: "purchasing_replacement_receipt_idx")
+}
+
+model PurchasingImportBatch {
+  id             String   @id @db.Uuid
+  workspaceId    String   @db.Uuid
+  projectId      String   @db.Uuid
+  supplierId     String   @db.Uuid
+  requestId      String   @db.Uuid
+  requestHash    String
+  packageHash    String
+  fileHash       String
+  mapping        Json
+  preparedBy     String
+  preparedAt     DateTime @default(now()) @db.Timestamptz(3)
+  rowCount       Int
+  unchangedCount Int
+
+  @@unique([projectId, requestId])
+  @@unique([workspaceId, projectId, supplierId, id])
+  @@unique([workspaceId, projectId, supplierId, id, packageHash])
+  @@index([projectId, supplierId, preparedAt, id], map: "purchasing_import_batch_supplier_idx")
+}
+
+model PurchasingImportBatchRow {
+  workspaceId           String @db.Uuid
+  projectId             String @db.Uuid
+  supplierId            String @db.Uuid
+  batchId               String @db.Uuid
+  row                   Int
+  sourceId              String @db.Uuid
+  expectedSourceVersion Int
+  article               Json
+  previous              Json?
+  next                  Json
+
+  @@id([projectId, batchId, row])
+  @@unique([projectId, batchId, sourceId])
+}
+
+model PurchasingImportDecision {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  supplierId  String   @db.Uuid
+  batchId     String   @db.Uuid
+  packageHash String
+  requestId   String   @db.Uuid
+  requestHash String
+  decision    String
+  decidedBy   String
+  decidedAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([projectId, requestId])
+  @@unique([projectId, batchId])
+  @@unique([workspaceId, projectId, supplierId, batchId, packageHash, id, decision], map: "purchasing_import_decision_approval_key")
 }

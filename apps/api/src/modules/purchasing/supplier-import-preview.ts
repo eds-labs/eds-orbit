@@ -29,9 +29,9 @@ const failure = (
 ): Extract<Result, { status: "error" }> => ({ ...row, status: "error", issue });
 type ReadyRow = Row & { skuKey: string | null; gtinKey: string | null };
 
-function readRows(
-  input: z.output<typeof supplierCsvInput>,
-): (ReadyRow | Extract<Result, { status: "error" }>)[] {
+type CsvInput = z.output<typeof supplierCsvInput>;
+
+export function readSupplierCsv(input: CsvInput) {
   const bytes = Buffer.from(input.base64, "base64");
   if (bytes.length > supplierCsvByteLimit)
     throw new DomainError("SUPPLIER_CSV_TOO_LARGE", 413);
@@ -62,14 +62,22 @@ function readRows(
   ) {
     throw new DomainError("SUPPLIER_CSV_HEADER_INVALID", 422);
   }
-  function mapColumn(name?: string) {
-    if (!name) return -1;
-    const column = columns.indexOf(normalizedHeader(name));
-    if (column < 0) throw new DomainError("SUPPLIER_CSV_MAPPING_INVALID", 422);
-    return column;
-  }
-  const skuColumn = mapColumn(input.columns.supplierSku);
-  const gtinColumn = mapColumn(input.columns.gtin);
+  return { columns, data };
+}
+
+export function supplierCsvColumn(columns: string[], name?: string) {
+  if (!name) return -1;
+  const column = columns.indexOf(normalizedHeader(name));
+  if (column < 0) throw new DomainError("SUPPLIER_CSV_MAPPING_INVALID", 422);
+  return column;
+}
+
+function readRows(
+  input: CsvInput,
+  { columns, data }: ReturnType<typeof readSupplierCsv>,
+): (ReadyRow | Extract<Result, { status: "error" }>)[] {
+  const skuColumn = supplierCsvColumn(columns, input.columns.supplierSku);
+  const gtinColumn = supplierCsvColumn(columns, input.columns.gtin);
   if (skuColumn === gtinColumn)
     throw new DomainError("SUPPLIER_CSV_MAPPING_INVALID", 422);
   return data.map((record, index) => {
@@ -96,13 +104,11 @@ function readRows(
   });
 }
 
-/** Preview binds only existing identities and never writes an import, source, price or stock record. */
-export async function previewSupplierImport(
+export async function assertActiveImportSupplier(
   tx: DbTx,
   scope: Scope,
   supplierId: string,
-  raw: unknown,
-): Promise<SupplierImportPreview> {
+) {
   const tenant = { workspaceId: scope.workspaceId, projectId: scope.projectId };
   const supplier = await tx.purchasingSupplier.findFirst({
     where: { ...tenant, id: supplierId },
@@ -110,8 +116,18 @@ export async function previewSupplierImport(
   });
   if (!supplier) throw new DomainError("NOT_FOUND", 404);
   if (!supplier.active) throw new DomainError("SUPPLIER_ARCHIVED", 409);
-  const input = supplierCsvInput.parse(raw);
-  const parsed = readRows(input);
+}
+
+/** Match only persisted sources and the Inventory article identities accessible to the actor. */
+export async function matchSupplierImport(
+  tx: DbTx,
+  scope: Scope,
+  supplierId: string,
+  input: CsvInput,
+  csv: ReturnType<typeof readSupplierCsv>,
+): Promise<SupplierImportPreview> {
+  const tenant = { workspaceId: scope.workspaceId, projectId: scope.projectId };
+  const parsed = readRows(input, csv);
   const valid = parsed.filter((row): row is ReadyRow => "skuKey" in row);
   const sourceProjection = {
     id: true,
@@ -194,4 +210,22 @@ export async function previewSupplierImport(
         : row,
     ),
   };
+}
+
+/** Preview never writes an import, source, price or stock record. */
+export async function previewSupplierImport(
+  tx: DbTx,
+  scope: Scope,
+  supplierId: string,
+  raw: unknown,
+): Promise<SupplierImportPreview> {
+  await assertActiveImportSupplier(tx, scope, supplierId);
+  const input = supplierCsvInput.parse(raw);
+  return matchSupplierImport(
+    tx,
+    scope,
+    supplierId,
+    input,
+    readSupplierCsv(input),
+  );
 }

@@ -28,5 +28,8 @@ export const purchasingModule: ServerModule = {
     "PurchasingSupplierReturnLine",
     "PurchasingReplacement",
     "PurchasingReplacementReceipt",
+    "PurchasingImportBatch",
+    "PurchasingImportBatchRow",
+    "PurchasingImportDecision",
   ],
 };

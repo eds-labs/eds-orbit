@@ -3,7 +3,7 @@ import { articleReference } from "./purchasing.ts";
 
 export const supplierCsvByteLimit = 128 * 1024;
 export const supplierCsvRowLimit = 250;
-const header = z
+export const supplierCsvHeader = z
   .string()
   .trim()
   .min(1)
@@ -16,7 +16,10 @@ export const supplierCsvInput = z.strictObject({
     .max(4 * Math.ceil(supplierCsvByteLimit / 3)),
   delimiter: z.enum([",", ";", "\t"]).default(","),
   columns: z
-    .strictObject({ supplierSku: header.optional(), gtin: header.optional() })
+    .strictObject({
+      supplierSku: supplierCsvHeader.optional(),
+      gtin: supplierCsvHeader.optional(),
+    })
     .refine(
       (value) =>
         Boolean(value.supplierSku || value.gtin) &&
