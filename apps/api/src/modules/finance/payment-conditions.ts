@@ -12,7 +12,7 @@ import {
 import { z } from "zod";
 import { audit, DomainError } from "../../shared.ts";
 import { assertUpdated } from "./common.ts";
-import { requireFinance } from "./gate.ts";
+import { financeActive, requireFinance } from "./gate.ts";
 
 const pageSize = 25;
 const scopeWhere = (s: Scope) => ({
@@ -99,6 +99,66 @@ export async function listPaymentConditions(tx: DbTx, s: Scope, raw: unknown) {
   return {
     items,
     next: rows.length > pageSize ? items[pageSize - 1]!.code : null,
+  };
+}
+
+/**
+ * A Sales-authorized editor may choose a scoped commercial definition while
+ * Finance is active. The option list excludes ledger and payment-execution data.
+ */
+export async function listOfferPaymentConditionOptions(
+  tx: DbTx,
+  s: Scope,
+  {
+    kind,
+    q,
+    currentId,
+  }: {
+    kind: "method" | "term";
+    q: string;
+    currentId?: string;
+  },
+) {
+  if (!(await financeActive(tx, s))) return null;
+  const on = utcDate(new Date().toISOString().slice(0, 10))!;
+  const available = {
+    ...scopeWhere(s),
+    kind,
+    archivedAt: null,
+    AND: [
+      { OR: [{ validFrom: null }, { validFrom: { lte: on } }] },
+      { OR: [{ validUntil: null }, { validUntil: { gte: on } }] },
+    ],
+  } satisfies Prisma.FinancePaymentConditionWhereInput;
+  const labels = { id: true, code: true, name: true } as const;
+  const [matches, current] = await Promise.all([
+    tx.financePaymentCondition.findMany({
+      where: {
+        ...available,
+        ...(q
+          ? {
+              OR: [
+                { name: { contains: q, mode: "insensitive" } },
+                { code: { contains: q, mode: "insensitive" } },
+              ],
+            }
+          : {}),
+      },
+      orderBy: { code: "asc" },
+      select: labels,
+      take: 51,
+    }),
+    currentId
+      ? tx.financePaymentCondition.findFirst({
+          where: { ...available, id: currentId },
+          select: labels,
+        })
+      : null,
+  ]);
+  return {
+    items: matches.slice(0, 50),
+    current,
+    hasMore: matches.length > 50,
   };
 }
 

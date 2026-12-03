@@ -1,6 +1,6 @@
 # AP02.4 Payment and delivery conditions
 
-Status `partial`, local high-risk slice in the existing modular monolith. The Finance master data and explicit Sales document contract have isolated database, API and browser evidence. Customer and supplier defaults, logistics terms and downstream price integration remain open.
+Status `partial`, local high-risk slice in the existing modular monolith. The Finance master data and explicit Sales document contract have isolated database, API and browser evidence. Native customer payment and currency defaults and Purchasing standard lead time now have local evidence. Further supplier conditions, logistics terms and downstream price integration remain open.
 
 ## Ownership and behavior
 
@@ -36,11 +36,24 @@ Project settings show the definitions under Finance → Payment methods and term
 | --- | --- |
 | STD-006 | Local scoped definition management and explicit Sales reference verified. Payment processor mappings are Commerce/provider work. |
 | STD-007 | Local net payment and single-discount definition management and versioned Sales use. Installment schedules remain open. |
-| KUN-036, KUN-037, KUN-038 | Sales document use and immutable snapshot covered. Customer-profile relations, default selection in the native Sales UI, document output for method/discount and financial settlement of discounts remain open. |
-| KUN-039, LIE-017 | Sales retains explicitly selected transaction currency and Finance owns exact amount/currency behavior. Independent customer/supplier profile currency defaults and purchasing consumption remain open. |
+| KUN-036, KUN-037 | Scoped customer choices default on a new Sales offer and pin active Finance definitions. An explicit selection or an earlier revision retains its own versions. |
+| KUN-038 | The pinned term includes its discount days and exact basis points. Dedicated document display and early-payment accounting remain open. |
+| KUN-039 | Customer currency defaults the first offer revision when omitted. Explicit choice and recorded revisions retain the selected currency. |
+| LIE-017 | Supplier currency defaults and purchasing consumption remain open. |
 | KUN-033, KUN-034, KUN-035 | AP03 must supply the actual list/discount/special-price contract and price authority. |
 | KUN-046 | Logistics/AP04 must publish an authorized shipping-method directory. |
 | KUN-047, KUN-048, LIE-029, STD-016 | Delivery/default/Incoterm definition and authorized approved-version code and named place are open. Supply the authoritative term contract and connect it to the relevant document. |
 | LIE-014, LIE-015, LIE-016 | Finance owns the definitions. AP02.6 accepts an explicit payment term and freezes its authorized version in the purchase order. Supplier profile defaults, payment method and wider settlement behavior remain open. |
-| LIE-023, LIE-024, LIE-025, LIE-026, LIE-027, LIE-028, LIE-030, LIE-031, LIE-032 | Purchasing owns money/currency, timing, delivery country and dropshipping defaults. Its storage and calculation rules require the supplier-conditions and order draft contracts. |
+| LIE-027 | Purchasing stores an optional standard lead time in whole calendar days. A source override takes precedence for that concrete article. |
+| LIE-023, LIE-024, LIE-025, LIE-026, LIE-028, LIE-030, LIE-031, LIE-032 | Purchasing owns the commercial, calendar, country and dropshipping rules. Storage and order-time interpretation need the remaining conditioned procurement contracts. |
 | LIE-051 | Needs a supplier agreement binding to an authorized released Contracts document/version. |
+
+## Native follow-up
+
+Sales owns optional customer default currency and the two references to Finance-owned conditions. The composite database references prevent linking terms across projects. Fresh choices resolve through Finance scope, kind and validity. The selector presents currently available definition IDs, labels and codes to an authorized Sales editor. No Finance ledger capability or settlement details are included. Source disablement prevents a new resolution while already pinned Sales documents remain readable.
+
+A customer default applies only to a first offer revision using the exact canonical party behind the CRM company. Explicit currency overrides the customer value. An explicit payment selection replaces the default set and explicit null clears it. Omission on a revision retains the existing values. Historical offers, amendments, issued documents and immutable discount deadlines use pinned data. Currency conversion is outside the defaulting operation.
+
+The [Finance integration tests](../../../apps/api/tests/finance-payment-conditions.integration.test.ts) validate Finance-disabled issuance from pinned terms, granted Sales without Finance member access, scoped selects, replay, explicit overrides and versioned defaults. The [Chromium scenario](../../../apps/web/tests/ap02-sales-customer-conditions.spec.ts) creates and saves a CHF offer with scoped synthetic method and term definitions. [Customer defaults](../../evidence/ap02/sales-customer-defaults-1280.png).
+
+The Purchasing profile stores standard lead time as nullable whole calendar days. Zero is explicit, a source-specific value takes precedence, and missing values stay unknown. Both workspaces label supplier fallback. This estimate does not commit a delivery date. The [HTTP suite](../../../apps/api/tests/purchasing.integration.test.ts) and [supplier profile Chromium case](../../../apps/web/tests/ap02-supplier-profile.spec.ts) cover editing, ranges and grants.

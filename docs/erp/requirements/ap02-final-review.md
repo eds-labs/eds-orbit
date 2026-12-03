@@ -1,6 +1,6 @@
 # AP02 local acceptance report
 
-The local branch is `codex/orbit-erp-ap02`. The implementation baseline is `61a2e92982f4fe27347eab8d4c47479413c8332c`. The imported plan referenced AP01.4d `18a184d9`, which is an ancestor. This report records the local acceptance checkpoint. The [progress file](ap02-progress.md) links the individual package evidence, and the [four-layer matrix](ap02-status-matrix.md) records per-ID review.
+The local branch is `codex/orbit-erp-ap02`. The [native follow-up](#native-follow-up-on-the-extended-candidate) records the current candidate. The implementation baseline is `61a2e92982f4fe27347eab8d4c47479413c8332c`. The imported plan referenced AP01.4d `18a184d9`, which is an ancestor. This report records the local acceptance checkpoint. The [progress file](ap02-progress.md) links the individual package evidence, and the [four-layer matrix](ap02-status-matrix.md) records per-ID review.
 
 ## AP02.9 acceptance on the corrected candidate
 
@@ -36,7 +36,7 @@ Local logs are under `.runtime/ap02/ap029/`, including `fixed-1.log` through `fi
 
 ### Requirement and package counts
 
-The current plan and catalog checks match all 157 AP02 IDs exactly once. The Markdown and JSON values match for all 628 layer cells. The 441 implementation-status records outside the AP02 IDs are unchanged from AP01.7b. Twenty-nine AP02 IDs are verified on all four layers and 61 remain missing on all four. Of the 121 P1 IDs, 19 are fully verified. Of the 36 P2 IDs, 10 are fully verified. The 57 IDs with only older AP00 evidence keep that evidence as historical.
+The first accepted candidate matched all 157 AP02 IDs exactly once. The Markdown and JSON values match for all 628 layer cells. The 441 implementation-status records outside the AP02 IDs are unchanged from AP01.7b. Twenty-nine AP02 IDs are verified on all four layers and 61 remain missing on all four. Of the 121 P1 IDs, 19 are fully verified. Of the 36 P2 IDs, 10 are fully verified. The 57 IDs with only older AP00 evidence keep that evidence as historical.
 
 | Package | IDs | Verified on all four layers | Local scope |
 | --- | ---: | ---: | --- |
@@ -102,7 +102,7 @@ All screenshots contain synthetic fixture data. The [browser fixture](ap02-brows
 | AP02.8 | The partner record integrates native Sales, Finance, Logistics, Contracts, Support, Purchasing, Work and Collaboration with source authorization, plus redacted CRM master changes. Remaining provider-dependent scope is tracked per requirement. | See [AP02.8](ap02-8-partnerakte.md#closeout-source-and-rights-evidence) for reproducible source tests and prior commits in Git. |
 | AP02.9 | Exact-candidate acceptance, catalog reconciliation, source-rights corrections, fresh synthetic migration and handoff. | Rights `162554b1`, manufacturer cross-flow `78cbb063`. See the acceptance evidence above. |
 
-The matrix contains 157 rows. Twenty-nine rows have verification in all four layers, including seven AP02.6 requirements and fifteen AP02.8 requirements. The remaining rows include implemented, partially implemented and missing layers. The package reports record the distinct source contracts and remaining acceptance work. OpenAPI includes 76 added paths since the AP02 base. AP02.6 refined three Purchasing order contracts introduced earlier within the AP02 branch. AP02.7 added scoped import, stock and feed profile paths. AP02.8 added Finance, Logistics, Contracts and Support partner routes, followed by 12 closeout paths for CRM, Sales, Purchasing, Work and Collaboration. The versioned v1 API is unchanged.
+The prior matrix contained 157 rows. Twenty-nine had verification in all four layers, including seven AP02.6 requirements and fifteen AP02.8 requirements. The remaining rows include implemented, partially implemented and missing layers. The package reports record the distinct source contracts and remaining acceptance work. OpenAPI includes 76 added paths since the AP02 base. AP02.6 refined three Purchasing order contracts introduced earlier within the AP02 branch. AP02.7 added scoped import, stock and feed profile paths. AP02.8 added Finance, Logistics, Contracts and Support partner routes, followed by 12 closeout paths for CRM, Sales, Purchasing, Work and Collaboration. The versioned v1 API is unchanged.
 
 ## Authorization and licensing evidence
 
@@ -164,3 +164,22 @@ The AP02.8 turnover continuation verifies native booked net documents, separate 
 The Contracts and Support continuation verified reader-filtered contract revisions and explicit Support links under independent source permissions. The focused run passed 231 tests. The dedicated Support release, erasure and workspace checks passed separately. All seven combined Chromium scenarios passed, with a final isolated Support rerun also covering rejected non-decimal ticket input. The [AP02.8 package](ap02-8-partnerakte.md) links the tests and screenshots.
 
 The AP02.8 closeout passed 284 focused tests across 32 files and seven independent access-matrix tests. All ten Chromium scenarios passed together for the closeout layout. The subsequently expanded Purchasing browser case passed after a fixture date-filter correction and confirmed data is discarded on tab hide and refreshed after return. Native drilldowns, order reliability and prices, scoped tasks and appointments and redacted partner audit are documented in the [closeout evidence](ap02-8-partnerakte.md#closeout-source-and-rights-evidence).
+
+## Native follow-up on the extended candidate
+
+The continuation from `59c3b81f` closed 34 additional primary requirements across all four layers. The current matrix contains 63 fully verified, 38 mixed or intermediate and 56 missing primary requirements. All entries use the same 157-ID manifest. The 441 unrelated catalog entries match the prior worktree.
+
+| Package | Fully verified | Extended result |
+| --- | ---: | --- |
+| AP02.1 | 15 / 27 | Canonical rename across four modules and all listed CRM contact fields. CRM address defaults are exercised; document-address snapshots remain open. |
+| AP02.2 | 6 / 23 | Native Sales customer date, legal form, industry and website, alongside previously verified groups. |
+| AP02.3 | 4 / 11 | Supplier legal form, website, exact own-customer reference and validated group operation. |
+| AP02.4 | 5 / 28 | Scoped Sales method, term and currency defaults with immutable offer revisions. Purchasing standard lead time resolves through the supplier/source relationship. |
+| AP02.5 | 9 / 22 | Both authorized source workspaces, preference and exact SKU/label, source lead time and product URL. |
+| AP02.6 | 7 / 7 | Stock-tracked procurement lifecycle. Financial posting and non-stock receipt authority remain documented separately. |
+| AP02.7 | 2 / 9 | Approved local price application. Partner-specific mappings and real provider transports are pending. |
+| AP02.8 | 15 / 30 | Existing authorized partner histories. AP05 note ownership and lifecycle and the remaining native provider projections are open. |
+
+The populated upgrade from 104 to 108 migrations preserved old Sales/Purchasing profile IDs, versions, article preference, SKU and own-customer leading zeros and the historical offer JSON. Each new value stayed null on these legacy rows. All migration checksums and effective role grants passed. The generated API contains two more authenticated Sales paths and five additive Purchasing schema updates. The byte-identical versioned machine API and every other path were compared against `59c3b81f`.
+
+The database changes are additive. A compatible prior binary can leave the added data in place. Validate the exact rollback binary against the schema and grants first, and pause new offers/source writes if a binary cannot preserve their applied semantics. Preserve native documents, source versions and accounting history.

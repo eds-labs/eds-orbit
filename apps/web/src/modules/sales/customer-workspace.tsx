@@ -18,6 +18,8 @@ import {
 } from "@/platform/ui/record-workspace";
 import { useRecordTransition } from "@/platform/ui/record-transition";
 import { useFinanceAccess } from "./access";
+import { PaymentConditionChoice } from "./payment-condition-choice";
+import type { CustomerConditionOptions } from "../../../../../packages/schemas/src/sales-customer-conditions";
 
 type Customer = {
   id: string;
@@ -33,6 +35,9 @@ type Customer = {
   registryNumber: string | null;
   groupId: string | null;
   groupName: string | null;
+  defaultCurrency: string | null;
+  defaultPaymentMethodId: string | null;
+  defaultPaymentTermId: string | null;
 };
 type Group = {
   id: string;
@@ -49,7 +54,10 @@ type Draft = Record<
   | "industry"
   | "website"
   | "registryNumber"
-  | "groupId",
+  | "groupId"
+  | "defaultCurrency"
+  | "defaultPaymentMethodId"
+  | "defaultPaymentTermId",
   string
 > & { active: boolean; version: number };
 type Page<T> = { items: T[]; total: number; pageSize: number };
@@ -105,6 +113,9 @@ function ScopedCustomers() {
   const groups = useResource<Page<Group>>(
     base + "/customer-groups?pageSize=100&page=" + pageGroups,
   );
+  const conditionOptions = useResource<CustomerConditionOptions>(
+    draft && write ? base + "/customer-condition-options" : null,
+  );
   const partners = useResource<{ items: PartnerRef[] }>(
     creating && mode === "existing" && partnerQuery
       ? base + "/customer-partners?" + new URLSearchParams({ q: partnerQuery })
@@ -133,10 +144,18 @@ function ScopedCustomers() {
                 "Ein ähnlich benannter Partner existiert bereits.",
                 "A similarly named partner already exists.",
               )
-            : L(
-                "Speichern fehlgeschlagen. Prüfe die Eingaben.",
-                "Could not save. Check the fields.",
-              ),
+            : code === "PAYMENT_CONDITION_UNAVAILABLE" ||
+                code === "PAYMENT_CONDITION_KIND_MISMATCH" ||
+                code === "FINANCE_DISABLED" ||
+                code === "MODULE_ENTITLEMENT_REQUIRED"
+              ? L(
+                  "Die gewählte Zahlungskondition ist in Finance nicht verfügbar.",
+                  "The selected payment condition is unavailable in Finance.",
+                )
+              : L(
+                  "Speichern fehlgeschlagen. Prüfe die Eingaben.",
+                  "Could not save. Check the fields.",
+                ),
       );
       return false;
     } finally {
@@ -152,6 +171,9 @@ function ScopedCustomers() {
           version: draft.version,
           active: draft.active,
           groupId: draft.groupId || null,
+          defaultCurrency: draft.defaultCurrency || null,
+          defaultPaymentMethodId: draft.defaultPaymentMethodId || null,
+          defaultPaymentTermId: draft.defaultPaymentTermId || null,
           ...Object.fromEntries(
             inputs.map(([key]) => [key, draft[key].trim() || null]),
           ),
@@ -194,6 +216,9 @@ function ScopedCustomers() {
       registryNumber: selected.registryNumber ?? "",
       industry: selected.industry ?? "",
       website: selected.website ?? "",
+      defaultCurrency: selected.defaultCurrency ?? "",
+      defaultPaymentMethodId: selected.defaultPaymentMethodId ?? "",
+      defaultPaymentTermId: selected.defaultPaymentTermId ?? "",
     });
   }
 
@@ -302,6 +327,49 @@ function ScopedCustomers() {
                   ))}
               </select>
             </label>
+            <label className="grid gap-1">
+              {L("Standardwährung", "Default currency")}
+              <select
+                className={selectClass}
+                value={draft.defaultCurrency}
+                onChange={(event) =>
+                  setDraft({
+                    ...draft,
+                    defaultCurrency: event.currentTarget.value,
+                  })
+                }
+              >
+                <option value="">{L("Keine", "None")}</option>
+                {[
+                  ...new Set([
+                    ...(conditionOptions.data?.currencies ?? []),
+                    ...(draft.defaultCurrency ? [draft.defaultCurrency] : []),
+                  ]),
+                ].map((item) => (
+                  <option value={item} key={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <PaymentConditionChoice
+              projectId={project.id}
+              kind="method"
+              label={L("Standardzahlungsart", "Default payment method")}
+              value={draft.defaultPaymentMethodId}
+              change={(id) =>
+                setDraft({ ...draft, defaultPaymentMethodId: id })
+              }
+              L={L}
+            />
+            <PaymentConditionChoice
+              projectId={project.id}
+              kind="term"
+              label={L("Standardzahlungsbedingung", "Default payment term")}
+              value={draft.defaultPaymentTermId}
+              change={(id) => setDraft({ ...draft, defaultPaymentTermId: id })}
+              L={L}
+            />
             <label className="flex items-center gap-2">
               <input
                 type="checkbox"
@@ -346,6 +414,24 @@ function ScopedCustomers() {
                   : L("Archiviert", "Archived")}
               </dd>
             </div>
+            <div>
+              <dt>{L("Standardwährung", "Default currency")}</dt>
+              <dd>{selected.defaultCurrency ?? "—"}</dd>
+            </div>
+            <PaymentConditionChoice
+              projectId={project.id}
+              kind="method"
+              label={L("Standardzahlungsart", "Default payment method")}
+              value={selected.defaultPaymentMethodId ?? ""}
+              L={L}
+            />
+            <PaymentConditionChoice
+              projectId={project.id}
+              kind="term"
+              label={L("Standardzahlungsbedingung", "Default payment term")}
+              value={selected.defaultPaymentTermId ?? ""}
+              L={L}
+            />
             {inputs.map(([key, de, en]) => (
               <div key={key}>
                 <dt>{L(de, en)}</dt>

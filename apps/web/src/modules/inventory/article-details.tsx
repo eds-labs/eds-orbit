@@ -21,6 +21,10 @@ import { ArrowUpRight } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import type { CountryRestrictions } from "../../../../../packages/schemas/src/inventory-regulatory.ts";
 import { ApiError } from "@/lib/api";
+import { useDocumentVisible } from "@/lib/use-document-visible";
+import { useShell } from "@/platform/shell/shell-context";
+import { moduleUsable } from "@/platform/shell/routes";
+import { ArticleSources } from "./article-sources";
 import type { Locale } from "@/lib/i18n";
 import {
   RecordTabs,
@@ -1296,6 +1300,7 @@ const fullSections = [
   { id: "attributes", label: { de: "Attribute und Merkmale", en: "Attributes and characteristics" } },
   { id: "variants", label: { de: "Varianten", en: "Variants" } },
   { id: "relations", label: { de: "Beziehungen", en: "Relationships" } },
+  { id: "sources", label: { de: "Bezugsquellen", en: "Supplier sources" } },
   { id: "safety", label: { de: "Produktsicherheit", en: "Product safety" } },
 ] as const;
 type FullArticleSection =
@@ -1316,6 +1321,7 @@ type FullArticleSection =
   | "attributes"
   | "variants"
   | "relations"
+  | "sources"
   | "safety";
 
 function ArticleSections({
@@ -1324,17 +1330,19 @@ function ArticleSections({
   onChange,
   bundle,
   component,
+  showSources,
 }: {
   active: FullArticleSection;
   locale: Locale;
   bundle: boolean;
   component: boolean;
+  showSources: boolean;
   onChange: (section: FullArticleSection, moveFocus: boolean) => void;
 }) {
   const title = locale === "de" ? "Artikelbereiche" : "Article sections";
   const selector = useId();
   const sections = fullSections.filter((section) => (
-    !("id" in section) || (section.id !== "bom" || bundle) && (section.id !== "bomUsage" || component)
+    !("id" in section) || (section.id !== "bom" || bundle) && (section.id !== "bomUsage" || component) && (section.id !== "sources" || showSources)
   ));
   const positionsLabel = (label: string) => bundle
     ? locale === "de" ? "Setverfügbarkeit" : "Bundle availability"
@@ -1457,6 +1465,10 @@ export function ArticleDetails({
   const L: Localize = (de, en) => (locale === "de" ? de : en);
   const id = useId();
   const full = navigation?.kind === "full";
+  const purchasing = useShell().modules.find(({ id }) => id === "purchasing");
+  const showSources = Boolean(purchasing && purchasing.access && moduleUsable(purchasing));
+  const purchasingWrite = purchasing?.access === "owner" || purchasing?.access === "editor";
+  const visible = useDocumentVisible();
   const bundle = detail?.master.articleType === "bundle";
   const component = detail?.master.articleType === "stock" || detail?.master.articleType === "packaging";
   const heading = useRef<HTMLHeadingElement>(null);
@@ -1527,7 +1539,11 @@ export function ArticleDetails({
     draft.issue && "field" in draft.issue ? draft.issue.field : null;
   const masterField = draft.issue?.kind === "invalid-master" ? draft.issue.masterField : undefined;
   const shouldFocus = field && draft.issue !== handledIssue;
-  const active = shouldFocus ? tabForField(field, full, masterField) : selectedTab;
+  const active = shouldFocus
+    ? tabForField(field, full, masterField)
+    : selectedTab === "sources" && !showSources
+      ? full ? "master" : "overview"
+      : selectedTab;
   useEffect(() => {
     if (!articleId || !field || !shouldFocus) return;
     setTab({ articleId, tab: tabForField(field, full, masterField) });
@@ -1564,12 +1580,14 @@ export function ArticleDetails({
     { id: "attributes", label: L("Merkmale", "Attributes") },
     { id: "variants", label: L("Varianten", "Variants") },
     { id: "relations", label: L("Beziehungen", "Relationships") },
+    { id: "sources", label: L("Bezugsquellen", "Supplier sources") },
     { id: "safety", label: L("Produktsicherheit", "Product safety") },
   ];
   const visibleTabs = tabs.filter(({ id }) =>
     (id !== "booking" || !bundle) &&
     (id !== "bom" || bundle) &&
-    (id !== "bomUsage" || component)
+    (id !== "bomUsage" || component) &&
+    (id !== "sources" || showSources)
   );
   const showIdentifiers =
     active === "identifiers" || (!full && active === "master");
@@ -1678,6 +1696,15 @@ export function ArticleDetails({
           location={location}
           locations={locations}
           write={write && detail.master.lifecycle !== "archived"}
+        />
+      )}
+      {active === "sources" && visible && (
+        <ArticleSources
+          key={detail.id}
+          articleId={detail.id}
+          projectId={projectId}
+          locale={locale}
+          canWrite={purchasingWrite && !detail.master.eligibility.purchase}
         />
       )}
       {active === "safety" && (
@@ -1882,6 +1909,7 @@ export function ArticleDetails({
             locale={locale}
             bundle={bundle}
             component={component}
+            showSources={showSources}
             onChange={(next, moveFocus) => {
               setTab({ articleId: detail.id, tab: next });
               if (moveFocus)

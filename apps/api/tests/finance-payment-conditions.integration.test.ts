@@ -585,6 +585,318 @@ describe.skipIf(
     }
   });
 
+  it("uses scoped customer defaults and explicit overrides before freezing the accepted offer", async () => {
+    const tenant = { workspaceId, projectId: primary };
+    const { partner, company, issuer } = await scoped(
+      workspaceId,
+      primary,
+      async (tx) => {
+        await tx.projectModule.create({
+          data: {
+            ...tenant,
+            moduleId: "sales",
+            moduleVersion: "2.0.0",
+            enabled: true,
+          },
+        });
+        const partner = await tx.financeCounterparty.create({
+          data: {
+            ...tenant,
+            id: randomUUID(),
+            name: "Synthetic default customer",
+            normalizedName: "synthetic default customer",
+            roles: ["customer", "supplier"],
+          },
+        });
+        const company = await tx.crmCompany.create({
+          data: {
+            ...tenant,
+            id: randomUUID(),
+            externalKey: "synthetic-default-company",
+            name: partner.name,
+            counterpartyId: partner.id,
+          },
+        });
+        const issuer = await tx.financeIssuerRelease.create({
+          data: {
+            ...tenant,
+            id: randomUUID(),
+            profileVersion: 1,
+            snapshot: { legalName: "Synthetic default issuer" },
+            approvedBy: people.get("owner")!.id,
+          },
+        });
+        return { partner, company, issuer };
+      },
+    );
+    await authDb.projectMemberModuleRole.create({
+      data: {
+        ...tenant,
+        moduleId: "finance",
+        userId: people.get("editor")!.id,
+        role: "none",
+      },
+    });
+    const definedMethod = await request("owner", "POST", "", {
+      ...method,
+      code: "DEFAULTMETHOD",
+      name: "Customer default transfer",
+    });
+    const openTerm = {
+      ...term,
+      code: "DEFAULTTERMS",
+      validFrom: null,
+      validUntil: null,
+    };
+    const definedTerm = await request("owner", "POST", "", openTerm);
+    expect(definedMethod.statusCode).toBe(200);
+    expect(definedTerm.statusCode).toBe(200);
+    const methodId = definedMethod.json().id;
+    const termId = definedTerm.json().id;
+    const future = await request("owner", "POST", "", {
+      ...method,
+      code: "DEFAULTFUTURE",
+      validFrom: "2099-01-01",
+    });
+    expect(future.statusCode).toBe(200);
+    const ctx = (
+      httpMethod: "GET" | "POST" | "PATCH",
+      path: string,
+      payload?: object,
+      actor: Actor = "editor",
+    ) =>
+      app.inject({
+        method: httpMethod,
+        url: `/api/projects/${primary}/${path}`,
+        headers: {
+          origin: process.env.APP_ORIGIN!,
+          cookie: people.get(actor)!.cookie,
+        },
+        ...(payload ? { payload } : {}),
+      });
+    const sales = (suffix: string, payload: object) =>
+      ctx("POST", `finance/sales/${suffix}`, payload);
+    expect((await request("editor", "GET", "?kind=method")).statusCode).toBe(
+      404,
+    );
+    const options = await ctx(
+      "GET",
+      `sales/customer-condition-options?kind=method&q=DEFAULT&currentId=${foreignMethodId}`,
+    );
+    expect(options.statusCode).toBe(200);
+    expect(options.headers["cache-control"]).toBe("private, no-store");
+    expect(options.json()).toMatchObject({
+      currencies: expect.arrayContaining(["CHF"]),
+      payment: {
+        current: null,
+        items: [
+          {
+            id: methodId,
+            code: "DEFAULTMETHOD",
+            name: "Customer default transfer",
+          },
+        ],
+      },
+    });
+    expect(
+      (
+        await ctx(
+          "GET",
+          "sales/customer-condition-options?kind=method",
+          undefined,
+          "viewer",
+        )
+      ).statusCode,
+    ).toBe(403);
+    const created = await ctx("POST", "sales/customers", {
+      partnerId: partner.id,
+      defaultCurrency: "CHF",
+      defaultPaymentMethodId: methodId,
+      defaultPaymentTermId: termId,
+    });
+    expect(created.statusCode).toBe(200);
+    const customerId = created.json().id;
+    const update = (payload: object) =>
+      ctx("PATCH", `sales/customers/${customerId}`, payload);
+    const expectedDefaults = {
+      defaultCurrency: "CHF",
+      defaultPaymentMethodId: methodId,
+      defaultPaymentTermId: termId,
+    };
+    expect(created.json()).toMatchObject(expectedDefaults);
+    const defaults = await ctx(
+      "GET",
+      `sales/offer-defaults?companyId=${company.id}`,
+    );
+    expect(defaults.statusCode).toBe(200);
+    expect(defaults.json()).toEqual(expectedDefaults);
+    expect(
+      (await update({ version: 1, defaultPaymentMethodId: foreignMethodId }))
+        .statusCode,
+    ).toBe(404);
+    expect(
+      (await update({ version: 1, defaultPaymentTermId: methodId })).statusCode,
+    ).toBe(422);
+    const draftInput = {
+      companyId: company.id,
+      externalKey: "synthetic-profile-default-offer",
+      revision: 1,
+      snapshot: {
+        businessType: "B2B",
+        recipient: {
+          name: company.name,
+          address: "1 Example Road",
+          country: "DE",
+        },
+        lines: [
+          {
+            quantity: 1,
+            unitNet: "12.00",
+            description: "Synthetic service",
+            taxBasisPoints: 1900,
+          },
+        ],
+      },
+    };
+    const first = await sales("offers", draftInput);
+    expect(first.statusCode).toBe(200);
+    expect(first.json().snapshot).toMatchObject({
+      currency: "CHF",
+      paymentConditions: {
+        method: { id: methodId, version: 1 },
+        term: {
+          id: termId,
+          version: 1,
+          dueDays: 30,
+          discount: { days: 0, basisPoints: 150 },
+        },
+      },
+    });
+    const explicit = await sales("offers", {
+      ...draftInput,
+      externalKey: "synthetic-profile-override-offer",
+      snapshot: { ...draftInput.snapshot, currency: "USD" },
+      paymentConditions: { methodId },
+    });
+    expect(explicit.statusCode).toBe(200);
+    expect(explicit.json().snapshot).toMatchObject({
+      currency: "USD",
+      paymentConditions: { method: { id: methodId } },
+    });
+    expect(explicit.json().snapshot.paymentConditions).not.toHaveProperty(
+      "term",
+    );
+    expect(
+      (await update({ version: 1, defaultCurrency: "GBP" })).statusCode,
+    ).toBe(200);
+    const { code: _, ...fields } = openTerm;
+    expect(
+      (
+        await request("owner", "PATCH", `/${termId}`, {
+          ...fields,
+          version: 1,
+          dueDays: 5,
+        })
+      ).statusCode,
+    ).toBe(200);
+    const newOffer = await sales("offers", {
+      ...draftInput,
+      externalKey: "synthetic-profile-new-default-offer",
+    });
+    expect(newOffer.statusCode).toBe(200);
+    expect(newOffer.json().snapshot).toMatchObject({
+      currency: "GBP",
+      paymentConditions: { term: { id: termId, version: 2, dueDays: 5 } },
+    });
+    expect((await sales("offers", draftInput)).json().snapshot).toEqual(
+      first.json().snapshot,
+    );
+    expect(
+      (await request("owner", "POST", `/${termId}/archive`, { version: 2 }))
+        .statusCode,
+    ).toBe(200);
+    const archivedOptions = await ctx(
+      "GET",
+      `sales/customer-condition-options?kind=term&currentId=${termId}`,
+    );
+    expect(archivedOptions.statusCode).toBe(200);
+    expect(archivedOptions.json().payment.current).toBeNull();
+    expect(archivedOptions.json().payment.items).not.toContainEqual(
+      expect.objectContaining({ id: termId }),
+    );
+    expect(
+      (
+        await sales("offers", {
+          ...draftInput,
+          externalKey: "synthetic-profile-archived-condition",
+        })
+      ).statusCode,
+    ).toBe(409);
+
+    const changeFinance = (enabled: boolean) =>
+      scoped(workspaceId, primary, (tx) =>
+        tx.projectModule.updateMany({
+          where: { projectId: primary, moduleId: "finance" },
+          data: { enabled },
+        }),
+      );
+    await changeFinance(false);
+    try {
+      expect(
+        (await ctx("GET", "sales/customer-condition-options?kind=term")).json()
+          .payment,
+      ).toBeNull();
+      const revision = await sales("offers", { ...draftInput, revision: 2 });
+      expect(revision.statusCode).toBe(200);
+      expect(revision.json().snapshot).toEqual(first.json().snapshot);
+      const offerId = revision.json().id;
+      expect((await sales(`offers/${offerId}/accept`, {})).statusCode).toBe(
+        200,
+      );
+      const order = await sales(`offers/${offerId}/order`, {});
+      expect(order.statusCode).toBe(200);
+      const delivery = await sales(`orders/${order.json().id}/deliver`, {
+        externalKey: "default-offer-delivery",
+        deliveredOn: "2028-02-29",
+        lines: [{ lineId: order.json().lines[0].id, quantity: 1 }],
+      });
+      expect(delivery.statusCode).toBe(200);
+      const invoice = await sales(`deliveries/${delivery.json().id}/issue`, {
+        issuerReleaseId: issuer.id,
+        issueDate: "2028-02-29",
+        confirmed: true,
+      });
+      expect(invoice.statusCode).toBe(200);
+      expect(invoice.json().snapshot).toMatchObject({
+        currency: "CHF",
+        dueDate: "2028-03-30",
+        discountUntil: "2028-02-29",
+        paymentConditions: { term: { version: 1 }, method: { version: 1 } },
+      });
+      const noConditions = await sales("offers", {
+        ...draftInput,
+        externalKey: "synthetic-profile-clear-offer",
+        paymentConditions: null,
+      });
+      expect(noConditions.statusCode).toBe(200);
+      expect(noConditions.json().snapshot.currency).toBe("GBP");
+      expect(noConditions.json().snapshot).not.toHaveProperty(
+        "paymentConditions",
+      );
+      expect(
+        (
+          await update({
+            version: 2,
+            defaultPaymentMethodId: null,
+            defaultPaymentTermId: null,
+          })
+        ).statusCode,
+      ).toBe(200);
+    } finally {
+      await changeFinance(true);
+    }
+  });
+
   it("paginates ordered definitions after applying kind and scope", async () => {
     await scoped(workspaceId, sibling, (tx) =>
       tx.financePaymentCondition.createMany({

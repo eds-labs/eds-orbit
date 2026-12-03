@@ -31,6 +31,23 @@ const groupCode = z
   .toUpperCase()
   .regex(/^[A-Z0-9][A-Z0-9_-]{0,31}$/);
 
+export const supplierLegalForm = text(80).refine(
+  (value) => !/\p{Cc}/u.test(value),
+);
+export const supplierWebsite = z
+  .string()
+  .trim()
+  .max(2048)
+  .regex(/^https?:\/\/[^\s\x00-\x1f\x7f]+$/i)
+  .pipe(z.url({ protocol: /^https?$/ }))
+  .refine((value) => {
+    if (!URL.canParse(value)) return false;
+    const url = new URL(value);
+    return url.username === "" && url.password === "";
+  });
+
+export const leadTimeDays = z.int().min(0).max(2_147_483_647);
+
 export const supplier = z.strictObject({
   id: uuid,
   partnerId: uuid,
@@ -39,6 +56,9 @@ export const supplier = z.strictObject({
   groupId: uuid.nullable(),
   groupName: z.string().nullable(),
   ownCustomerNumber: z.string().nullable(),
+  legalForm: z.string().nullable(),
+  website: z.string().nullable(),
+  defaultLeadTimeDays: leadTimeDays.nullable(),
   active: z.boolean(),
   version,
 });
@@ -81,6 +101,9 @@ export const partnerPicker = z.strictObject({
 const supplierFields = {
   groupId: uuid.nullable().optional(),
   ownCustomerNumber: text(80).nullable().optional(),
+  legalForm: supplierLegalForm.nullable().optional(),
+  website: supplierWebsite.nullable().optional(),
+  defaultLeadTimeDays: leadTimeDays.nullable().optional(),
 };
 
 export const createSupplier = z.union([
@@ -128,18 +151,27 @@ export const articleReferenceQuery = z.strictObject({
   page,
   pageSize,
 });
+
 export const source = z.strictObject({
   id: uuid,
   supplierId: uuid,
   article: articleReference,
   supplierSku: z.string(),
   supplierLabel: z.string().nullable(),
+  leadTimeDays: leadTimeDays.nullable(),
+  productUrl: supplierWebsite.nullable(),
   active: z.boolean(),
   preferred: z.boolean(),
   version,
 });
 export const sourcePage = directoryPage(source);
-export const articleSourcingPage = sourcePage.extend({
+export const articleSourcingPage = directoryPage(
+  source.extend({
+    supplierName: z.string(),
+    supplierActive: z.boolean(),
+    supplierLeadTimeDays: leadTimeDays.nullable(),
+  }),
+).extend({
   preferredSourceId: uuid.nullable(),
 });
 export const sourceQuery = z.strictObject({ page, pageSize });
@@ -147,11 +179,15 @@ export const createSource = z.strictObject({
   articleId: uuid,
   supplierSku: text(160),
   supplierLabel: text(240).nullable().optional(),
+  leadTimeDays: leadTimeDays.nullable().optional(),
+  productUrl: supplierWebsite.nullable().optional(),
 });
 export const patchSource = z
   .strictObject({
     version,
     supplierLabel: text(240).nullable().optional(),
+    leadTimeDays: leadTimeDays.nullable().optional(),
+    productUrl: supplierWebsite.nullable().optional(),
     active: z.boolean().optional(),
     preference: z
       .discriminatedUnion("preferred", [
@@ -171,6 +207,7 @@ export const patchSource = z
       active !== false || preference?.preferred !== true,
   );
 export type SupplierSource = z.output<typeof source>;
+export type ArticleSourcingPage = z.output<typeof articleSourcingPage>;
 export type PurchasingArticle = z.output<typeof articleReference>;
 
 const unitCode = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/);

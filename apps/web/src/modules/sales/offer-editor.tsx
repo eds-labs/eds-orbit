@@ -3,6 +3,9 @@
 import { useState } from "react";
 import { useWorkspace } from "@/components/workspace-context";
 import { Button } from "@/components/ui/primitives";
+import { useResource } from "@/lib/api";
+import type { CustomerOfferDefaults } from "../../../../../packages/schemas/src/sales-customer-conditions";
+import { PaymentConditionChoice } from "./payment-condition-choice";
 import { ActionForm, formText as t } from "@/platform/ui/action-form";
 import { languageName } from "@/platform/project-settings/catalog";
 import type { Localize, SuggestedSelection } from "./offer-suggestions";
@@ -42,7 +45,7 @@ export function OfferEditor({
   offer?: Offer;
   save: (body: unknown) => Promise<void>;
 }) {
-  const { locale } = useWorkspace();
+  const { locale, project } = useWorkspace();
   const L: Localize = (de, en) => (locale === "de" ? de : en);
   const defaultLanguage =
     offer?.snapshot.contentLanguage ??
@@ -61,7 +64,30 @@ export function OfferEditor({
     line: DraftLine;
   } | null>(null);
   const start = offer?.snapshot;
-  const [currency, setCurrency] = useState(start?.currency ?? "EUR");
+  const companies = context?.companies ?? [];
+  const [pickedCompany, setPickedCompany] = useState("");
+  const companyId =
+    offer?.companyId ?? (pickedCompany || companies[0]?.id || "");
+  const defaultsPath =
+    !offer && companyId
+      ? `/projects/${project.id}/sales/offer-defaults?${new URLSearchParams({ companyId })}`
+      : null;
+  const defaults = useResource<CustomerOfferDefaults>(defaultsPath);
+  const currentDefaults =
+    defaults.path === defaultsPath && !defaults.error ? defaults.data : null;
+  const [currencyOverride, setCurrencyOverride] = useState("");
+  const inheritedCurrency =
+    start?.currency ?? currentDefaults?.defaultCurrency ?? "EUR";
+  const currency = currencyOverride || inheritedCurrency;
+  const [paymentMode, setPaymentMode] = useState<"default" | "custom" | "none">(
+    "default",
+  );
+  const [methodId, setMethodId] = useState(
+    start?.paymentConditions?.method?.id ?? "",
+  );
+  const [termId, setTermId] = useState(
+    start?.paymentConditions?.term?.id ?? "",
+  );
   const ctx = {
     base,
     language,
@@ -75,7 +101,6 @@ export function OfferEditor({
   const currencies = Array.from(
     new Set([...(context?.settings.currencies ?? ["EUR", "USD"]), currency]),
   );
-  const companies = context?.companies ?? [];
   const select = (selection: SuggestedSelection, key: string) => ({
     ...manual(key),
     source: selection.source,
@@ -96,14 +121,6 @@ export function OfferEditor({
         offer
           ? []
           : [
-              {
-                name: "companyId",
-                label: L("CRM-Kunde", "CRM customer"),
-                options: companies.map(({ id, name }) => ({
-                  value: id,
-                  label: name,
-                })),
-              },
               {
                 name: "name",
                 label: L("Empfängername", "Recipient name"),
@@ -134,9 +151,28 @@ export function OfferEditor({
               "Confirm or cancel the replacement first.",
             ),
           );
+        if (paymentMode === "custom" && !methodId && !termId)
+          throw new Error(
+            L(
+              "Wähle mindestens eine Zahlungskondition.",
+              "Select at least one payment condition.",
+            ),
+          );
+        if (defaultsPath !== null && !currencyOverride && !currentDefaults)
+          throw new Error(
+            L(
+              "Warte auf die Kundenvorgaben oder wähle eine Währung.",
+              "Wait for the customer defaults or choose a currency.",
+            ),
+          );
         const destination = destinationFromForm(form);
+        const paymentConditions =
+          paymentMode === "custom"
+            ? { methodId: methodId || undefined, termId: termId || undefined }
+            : null;
         return save({
-          companyId: offer?.companyId ?? t(form, "companyId"),
+          companyId,
+          ...(paymentMode === "default" ? {} : { paymentConditions }),
           externalKey: offer?.externalKey ?? requestKey,
           revision: offer ? offer.revision + 1 : 1,
           snapshot: {
@@ -156,19 +192,90 @@ export function OfferEditor({
     >
       {!offer && (
         <label>
-          {L("Währung", "Currency")}
+          {L("CRM-Kunde", "CRM customer")}
           <select
             className="input"
-            value={currency}
-            onChange={(event) => setCurrency(event.currentTarget.value)}
+            required
+            value={companyId}
+            onChange={(event) => setPickedCompany(event.currentTarget.value)}
           >
-            {currencies.map((value) => (
-              <option key={value} value={value}>
-                {value}
+            {companies.length === 0 && (
+              <option value="">
+                {L("Keine CRM-Kunden verfügbar", "No CRM customers available")}
+              </option>
+            )}
+            {companies.map(({ id, name }) => (
+              <option value={id} key={id}>
+                {name}
               </option>
             ))}
           </select>
         </label>
+      )}
+      <label>
+        {L("Währung", "Currency")}
+        <select
+          className="input"
+          value={currencyOverride}
+          onChange={(event) => setCurrencyOverride(event.currentTarget.value)}
+        >
+          <option value="">
+            {inheritedCurrency}
+            {" · "}
+            {offer
+              ? L("Vorherige Fassung", "Previous revision")
+              : currentDefaults?.defaultCurrency
+                ? L("Kundenvorgabe", "Customer default")
+                : L("Standard", "Default")}
+          </option>
+          {currencies.map((value) => (
+            <option key={value} value={value}>
+              {value}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        {L("Zahlungskonditionen", "Payment conditions")}
+        <select
+          className="input"
+          value={paymentMode}
+          onChange={(event) => {
+            const next = event.currentTarget.value;
+            if (next === "default" || next === "custom" || next === "none")
+              setPaymentMode(next);
+          }}
+        >
+          <option value="default">
+            {offer
+              ? L("Vorherige Fassung", "Previous revision")
+              : L("Kundenvorgabe", "Customer default")}
+          </option>
+          <option value="custom">
+            {L("Für diesen Beleg auswählen", "Choose for this document")}
+          </option>
+          <option value="none">{L("Keine", "None")}</option>
+        </select>
+      </label>
+      {paymentMode === "custom" && (
+        <>
+          <PaymentConditionChoice
+            projectId={project.id}
+            kind="method"
+            label={L("Zahlungsart", "Payment method")}
+            value={methodId}
+            change={setMethodId}
+            L={L}
+          />
+          <PaymentConditionChoice
+            projectId={project.id}
+            kind="term"
+            label={L("Zahlungsbedingung", "Payment term")}
+            value={termId}
+            change={setTermId}
+            L={L}
+          />
+        </>
       )}
       {sales.contentLanguages && (
         <label>

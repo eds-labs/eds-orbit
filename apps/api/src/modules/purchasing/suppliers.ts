@@ -39,7 +39,7 @@ const sorts = {
 function supplierProjection(s: Scope) {
   return Prisma.sql`
     SELECT s.id, s."partnerId", p.name, s.number, s."groupId", g.name AS "groupName",
-      s."ownCustomerNumber", s.active, s.version
+      s."ownCustomerNumber", s."legalForm", s.website, s."defaultLeadTimeDays", s.active, s.version
     FROM "PurchasingSupplier" s
     JOIN (${partnerIdentityProjection(s)}) p ON p.id = s."partnerId"
     LEFT JOIN "PurchasingSupplierGroup" g
@@ -106,7 +106,13 @@ export async function registerSupplier(
   s: Scope,
   input: z.output<typeof schemas.createSupplier>,
 ) {
-  const { groupId, ownCustomerNumber } = input;
+  const {
+    groupId,
+    ownCustomerNumber,
+    legalForm,
+    website,
+    defaultLeadTimeDays,
+  } = input;
   const { id: partnerId } =
     "partnerId" in input
       ? await requirePartnerIdentity(tx, s, input.partnerId)
@@ -140,6 +146,9 @@ export async function registerSupplier(
       number: counter.lastNumber,
       groupId,
       ownCustomerNumber,
+      legalForm,
+      website,
+      defaultLeadTimeDays,
     },
   });
   await audit(tx, s, "purchasing.supplier.created", id, { partnerId });

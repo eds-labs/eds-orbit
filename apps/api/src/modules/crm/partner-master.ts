@@ -39,33 +39,31 @@ const addressFields = z.strictObject({
   isDefault: z.boolean(),
 });
 
-const contactFields = z
-  .strictObject({
-    kind: z.enum([
-      "general",
-      "contact",
-      "sales",
-      "purchasing",
-      "accounting",
-      "inside_sales",
-      "support",
-    ]),
-    name: optionalText(160),
-    salutation: optionalText(40),
-    title: optionalText(60),
-    firstName: optionalText(80),
-    lastName: optionalText(100),
-    department: optionalText(100),
-    jobTitle: optionalText(100),
-    email: z.email().max(254).nullable().optional(),
-    phone: optionalText(50),
-    mobile: optionalText(50),
-    preferred: z.boolean(),
-    preferredChannel: z
-      .enum(["email", "phone", "mobile"])
-      .nullable()
-      .optional(),
-  })
+const contactFields = z.strictObject({
+  kind: z.enum([
+    "general",
+    "contact",
+    "sales",
+    "purchasing",
+    "accounting",
+    "inside_sales",
+    "support",
+  ]),
+  name: optionalText(160),
+  salutation: optionalText(40),
+  title: optionalText(60),
+  firstName: optionalText(80),
+  lastName: optionalText(100),
+  department: optionalText(100),
+  jobTitle: optionalText(100),
+  email: z.email().max(254).nullable().optional(),
+  phone: optionalText(50),
+  mobile: optionalText(50),
+  preferred: z.boolean(),
+  preferredChannel: z.enum(["email", "phone", "mobile"]).nullable().optional(),
+});
+
+const contactValue = contactFields
   .refine(
     (value) =>
       Boolean(
@@ -336,6 +334,18 @@ export async function changePartnerMaster(
     }
     case "save_contact": {
       const { contact } = change;
+      const existing = change.id
+        ? await tx.businessPartnerContact.findFirst({
+            where: { ...records, id: change.id },
+            select: contactSelect,
+          })
+        : null;
+      if (change.id && !existing)
+        throw new DomainError("PARTNER_CONTACT_NOT_FOUND", 404);
+      const { id: _contactId, ...existingFields } = existing ?? {
+        id: undefined,
+      };
+      contactValue.parse({ ...existingFields, ...contact });
       if (contact.preferred) {
         await tx.businessPartnerContact.updateMany({
           where: { ...records, preferred: true },
@@ -343,13 +353,6 @@ export async function changePartnerMaster(
         });
       }
       if (change.id) {
-        const existing = await tx.businessPartnerContact.findFirst({
-          where: { ...records, id: change.id },
-          select: contactSelect,
-        });
-        if (!existing) throw new DomainError("PARTNER_CONTACT_NOT_FOUND", 404);
-        const { id: _contactId, ...existingFields } = existing;
-        contactFields.parse({ ...existingFields, ...contact });
         requireAffected(
           (
             await tx.businessPartnerContact.updateMany({

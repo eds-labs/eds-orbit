@@ -8,6 +8,10 @@ import {
   partnerIdentityProjection,
   requirePartnerIdentity,
 } from "../crm/contract.ts";
+import {
+  currency,
+  selectOfferPaymentConditions,
+} from "./customer-conditions.ts";
 
 const version = z.number().int().positive();
 const optionalText = (limit: number) =>
@@ -40,6 +44,9 @@ const profileFields = {
     .optional(),
   registryNumber: optionalText(100),
   groupId: z.uuid().nullable().optional(),
+  defaultCurrency: currency.nullable().optional(),
+  defaultPaymentMethodId: z.uuid().nullable().optional(),
+  defaultPaymentTermId: z.uuid().nullable().optional(),
 };
 const addProfile = z.union([
   z.strictObject({ ...profileFields, partnerId: z.uuid() }),
@@ -86,7 +93,8 @@ function customerRows(
     WITH identities AS (${partnerIdentityProjection(s)})
     SELECT c.id, c."partnerId", p.name, c.number, c."customerSince",
       c."legalForm", c.industry, c.website, c."registryNumber", c."groupId",
-      g.name AS "groupName", c.active, c.version
+      g.name AS "groupName", c.active, c.version, c."defaultCurrency",
+      c."defaultPaymentMethodId", c."defaultPaymentTermId"
     FROM "SalesCustomerProfile" c
     JOIN identities p ON p.id = c."partnerId"
     LEFT JOIN "SalesCustomerGroup" g ON g.id = c."groupId"
@@ -168,6 +176,9 @@ export async function createCustomer(tx: DbTx, s: Scope, raw: unknown) {
     website,
     registryNumber,
     groupId,
+    defaultCurrency,
+    defaultPaymentMethodId,
+    defaultPaymentTermId,
   } = input;
   const data = {
     customerSince,
@@ -176,7 +187,15 @@ export async function createCustomer(tx: DbTx, s: Scope, raw: unknown) {
     website,
     registryNumber,
     groupId,
+    defaultCurrency,
+    defaultPaymentMethodId,
+    defaultPaymentTermId,
   };
+  if (defaultPaymentMethodId || defaultPaymentTermId)
+    await selectOfferPaymentConditions(tx, s, {
+      methodId: defaultPaymentMethodId ?? undefined,
+      termId: defaultPaymentTermId ?? undefined,
+    });
   await validateGroup(tx, s, input.groupId);
   const partner =
     "partnerId" in input
@@ -225,13 +244,28 @@ export async function updateCustomer(
   const where = { ...scopeFields(s), id };
   const existing = await tx.salesCustomerProfile.findFirst({
     where,
-    select: { version: true, groupId: true },
+    select: {
+      version: true,
+      groupId: true,
+      defaultPaymentMethodId: true,
+      defaultPaymentTermId: true,
+    },
   });
   if (!existing) throw new DomainError("NOT_FOUND", 404);
   if (existing.version !== version)
     throw new DomainError("VERSION_CONFLICT", 409);
   if (data.groupId !== existing.groupId)
     await validateGroup(tx, s, data.groupId);
+  const methodId =
+    data.defaultPaymentMethodId !== existing.defaultPaymentMethodId
+      ? (data.defaultPaymentMethodId ?? undefined)
+      : undefined;
+  const termId =
+    data.defaultPaymentTermId !== existing.defaultPaymentTermId
+      ? (data.defaultPaymentTermId ?? undefined)
+      : undefined;
+  if (methodId || termId)
+    await selectOfferPaymentConditions(tx, s, { methodId, termId });
   const updated = await tx.salesCustomerProfile.updateMany({
     where: { ...where, version },
     data: { ...data, version: { increment: 1 } },

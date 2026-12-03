@@ -21,3 +21,11 @@ Status: partial. CRM manages shared legal identity and a CRM-audience address/co
 - Legacy CRM role tags support views, but the canonical directory lacks a live, least-privilege unified projection of separate Sales customer, Purchasing supplier and Inventory manufacturer profiles. The AP02.9 cross-flow verifies explicit native Sales and Purchasing profile attachment to a manufacturer’s existing partner ID. Automatic role conversion and unified cross-module profile editing remain open.
 - Address and contact operations cover CRM. Order/shipment snapshots, CRM or Finance consumers of defaults, audience delegation and full independent Purchasing customer/supplier address editing remain open.
 - CRM owners can page redacted master-data operations in the [partner change history](ap02-8-partnerakte.md#crm-change-history). ERP-wide blocking/deletion, consent enforcement and comprehensive activity across other source modules remain open.
+
+## Native follow-up
+
+The [CRM browser cases](../../../apps/web/tests/ap02-crm-partner-fields.spec.ts) change a shared name and verify the same canonical ID in native CRM, Sales, Inventory and Purchasing views. Separate contact fields round-trip for four roles. A sparse contact update merges the scoped existing record before validating identity and channel. An invalid update leaves the original and the preferred row unchanged.
+
+Main addresses and multiple billing and shipping addresses have separate defaults. The browser verifies atomic switches across typed addresses with the same IDs and fixtures from Ireland, Canada and the United Kingdom. [CRM German at 390 px](../../evidence/ap02/crm-contact-fields-de-390.png) and [address defaults at 1280 px](../../evidence/ap02/crm-address-defaults-1280.png) use synthetic data.
+
+The [backend regression](../../../apps/api/tests/crm-partner-change-history.integration.test.ts) tests immediate CRM role downgrade and project denial. The two-file backend run passed 10 tests, including the independent Inventory manufacturer boundary. Scoped CRM fields and canonical names are verified. Supplier-audience dispatch, cross-domain document-address snapshots and ERP-wide lifecycle remain open.

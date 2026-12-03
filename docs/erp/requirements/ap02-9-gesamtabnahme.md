@@ -2,7 +2,7 @@
 
 The [local acceptance report](ap02-final-review.md) records the verified revisions, test runs and known gaps. The [four-layer matrix](ap02-status-matrix.md) is the source for requirement status. The [progress log](ap02-progress.md) records the sequence and local commits.
 
-**Status `done_local`.** The local acceptance and review handoff for AP02.9 are complete. AP02 implementation remains partial with 29 of 157 primary requirements verified in all four layers.
+**Status `done_local`.** The local acceptance and review handoff for AP02.9 are complete. AP02 implementation remains partial. The [native follow-up](ap02-final-review.md#native-follow-up-on-the-extended-candidate) brings four-layer verification to 63 of 157 primary requirements.
 
 ## Review and scope
 
@@ -16,7 +16,7 @@ The 157-ID matrix and implementation-status JSON agree on all four layers. The 4
 
 | Priority / owner | Open dependency and next acceptance |
 | --- | --- |
-| P1, CRM and Finance | Resolve AP02.1–4 customer/supplier profile defaults, CRM master blocking and archival, debtor/creditor policy, tax, credit limits and authorized bank or SEPA projections. Establish audit, retention and field-specific permissions before exposing sensitive values. |
+| P1, CRM and Finance | Resolve remaining supplier procurement defaults, CRM master blocking and archival, debtor/creditor policy, tax, credit limits and authorized bank or SEPA projections. Establish audit, retention and field-specific permissions before exposing sensitive values. |
 | P1, Finance and Purchasing | Keep Purchasing receipts, returns and replacement movements under Inventory. Define authorized payable and supplier-credit inputs and their idempotent reconciliation before permitting a financial handoff. Non-stock receipts need their own posting contract. |
 | P1, Purchasing and Inventory | Extend source resolution for comparable units and prices, quantity tiers, explicit validity windows, packaging constraints and buying rules. Define cross-currency comparison policy before showing a ranked price. Existing stock-tracked issuance and individual price revisions remain verified within their documented scope. |
 | P1, AP03 pricing | Define precedence and historical snapshots for price groups, discounts and price-list assignments. |
@@ -31,7 +31,7 @@ The 157-ID matrix and implementation-status JSON agree on all four layers. The 4
 
 A fresh dedicated loopback PostgreSQL database applied all 88 AP01.7b migrations, then the tracked AP02 preservation probe seeded one legacy partner with Inventory manufacturer, address, contact, CRM company and historical Sales offer. The candidate deployment applied 16 additive migrations and reached 104. Every applied migration matched its tracked name and SHA-256 checksum. The historical IDs, Inventory audience, CRM company reference and old offer snapshot survived. The repository deployment script also checked the actual application and auth roles after grants were applied.
 
-Prior staged rehearsals cover priced drafts, issued orders, posted receipt quantities and a prepared supplier price approval between individual AP02 migrations. The fresh AP01.7b-to-AP02 rehearsal exercises the overall forward path. No production restore duration, mixed-version deployment or live provider action was measured.
+A later local upgrade to 108 migrations verified existing Sales and Purchasing profiles, their references and the preferred source, historical Sales offer and all applied SQL checksums. The new settings start unset. Prior staged rehearsals cover priced drafts, issued orders, posted receipt quantities and a prepared supplier price approval between individual AP02 migrations. The fresh AP01.7b-to-AP02 rehearsal exercises the overall forward path. No production restore duration, mixed-version deployment or live provider action was measured.
 
 ## Handoff for a separately approved release
 

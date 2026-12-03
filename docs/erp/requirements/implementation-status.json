@@ -1486,12 +1486,13 @@
     {
       "requirementId": "BEZ-001",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-5-bezugsquellen.md#native-follow-up",
         "docs/erp/requirements/ap02-5-bezugsquellen.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-001"
       ],
@@ -1501,19 +1502,21 @@
         "Observed — InventoryArticle and FinanceCounterparty have stable project identities but no many-to-many link.",
         "Gap or follow-up — Define unique article/supplier sourcing edge, and preserve variant/stock-position separation.",
         "Audit dependencies — LIE-033",
-        "AP02 local review — Purchasing supports scoped supplier/article links, supplier SKU and label, concurrent preference changes and an authorized supplier view. Inventory article-workspace navigation and broader source policy remain open."
+        "AP02 local review — Purchasing supports scoped supplier/article links, supplier SKU and label, concurrent preference changes and an authorized supplier view. Inventory article-workspace navigation and broader source policy remain open.",
+        "AP02 native follow-up — Both native workspaces list the same scoped article/supplier source. Leading zeros, exact links, paged reads, concurrent preference, archival and independent roles are verified."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "BEZ-002",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-5-bezugsquellen.md#native-follow-up",
         "docs/erp/requirements/ap02-5-bezugsquellen.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-002"
       ],
@@ -1523,19 +1526,21 @@
         "Observed — No preferred supplier metadata or evaluation rule can choose among source relations.",
         "Gap or follow-up — Define one primary per item/scope or precedence across approved sources.",
         "Audit dependencies — BEZ-001, BEZ-018",
-        "AP02 local review — Purchasing supports scoped supplier/article links, supplier SKU and label, concurrent preference changes and an authorized supplier view. Inventory article-workspace navigation and broader source policy remain open."
+        "AP02 local review — Purchasing supports scoped supplier/article links, supplier SKU and label, concurrent preference changes and an authorized supplier view. Inventory article-workspace navigation and broader source policy remain open.",
+        "AP02 native follow-up — Both native workspaces list the same scoped article/supplier source. Leading zeros, exact links, paged reads, concurrent preference, archival and independent roles are verified."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "BEZ-003",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-5-bezugsquellen.md#native-follow-up",
         "docs/erp/requirements/ap02-5-bezugsquellen.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-003"
       ],
@@ -1545,19 +1550,21 @@
         "Observed — Inventory SKU/EAN identify our article. No supplier-scoped article key joins the same item.",
         "Gap or follow-up — Record source identifier as supplier association attribute with agreed uniqueness and normalization.",
         "Audit dependencies — BEZ-001, LIE-041",
-        "AP02 local review — Purchasing supports scoped supplier/article links, supplier SKU and label, concurrent preference changes and an authorized supplier view. Inventory article-workspace navigation and broader source policy remain open."
+        "AP02 local review — Purchasing supports scoped supplier/article links, supplier SKU and label, concurrent preference changes and an authorized supplier view. Inventory article-workspace navigation and broader source policy remain open.",
+        "AP02 native follow-up — Both native workspaces list the same scoped article/supplier source. Leading zeros, exact links, paged reads, concurrent preference, archival and independent roles are verified."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "BEZ-004",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-5-bezugsquellen.md#native-follow-up",
         "docs/erp/requirements/ap02-5-bezugsquellen.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-004"
       ],
@@ -1567,9 +1574,10 @@
         "Observed — Sales line description is captured for customers. No inbound supplier item name is retained for ordering.",
         "Gap or follow-up — Store supplier-facing description on source edge, freeze wording in purchase line when necessary.",
         "Audit dependencies — BEZ-003, BEZ-019",
-        "AP02 local review — Purchasing supports scoped supplier/article links, supplier SKU and label, concurrent preference changes and an authorized supplier view. Inventory article-workspace navigation and broader source policy remain open."
+        "AP02 local review — Purchasing supports scoped supplier/article links, supplier SKU and label, concurrent preference changes and an authorized supplier view. Inventory article-workspace navigation and broader source policy remain open.",
+        "AP02 native follow-up — Both native workspaces list the same scoped article/supplier source. Leading zeros, exact links, paged reads, concurrent preference, archival and independent roles are verified."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "BEZ-005",
@@ -1700,12 +1708,13 @@
     {
       "requirementId": "BEZ-011",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-5-bezugsquellen.md#native-follow-up",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-011"
       ],
       "relatedIssues": [],
@@ -1713,9 +1722,10 @@
       "notes": [
         "Observed — Shipment dates and planned Sales operations cannot express source-specific lead time.",
         "Gap or follow-up — Define item/vendor lead-time override and precedence against supplier default.",
-        "Audit dependencies — LIE-027"
+        "Audit dependencies — LIE-027",
+        "AP02 native follow-up — Optional calendar days apply to the individual source, with an explicit zero and a supplier-level fallback. Both source views use the same precedence."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "BEZ-012",
@@ -1784,12 +1794,13 @@
     {
       "requirementId": "BEZ-015",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-5-bezugsquellen.md#native-follow-up",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-015"
       ],
       "relatedIssues": [],
@@ -1797,9 +1808,10 @@
       "notes": [
         "Observed — No supplier item reference entity or stored product URL. Existing email domains are partner matching metadata.",
         "Gap or follow-up — Define validated supplier article link in source relation, handle disabled supplier visibility.",
-        "Audit dependencies — BEZ-001, BEZ-003"
+        "Audit dependencies — BEZ-001, BEZ-003",
+        "AP02 native follow-up — The owner maintains an optional HTTP(S) product URL with credential and scheme validation. Both native projections expose the exact safe link."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "BEZ-016",
@@ -5620,12 +5632,13 @@
     {
       "requirementId": "KUN-005",
       "status": {
-        "database": "implemented",
-        "backend": "implemented",
-        "frontend": "implemented",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-2-kundenverwaltung.md#native-follow-up",
         "docs/erp/requirements/ap02-2-kundenverwaltung.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-005"
       ],
@@ -5635,19 +5648,21 @@
         "Observed — FinanceCounterparty.createdAt describes when the shared identity was saved.",
         "Gap or follow-up — Business start date can precede import or differ from the supplier role. No customer-specific field or edit path.",
         "Audit dependencies — KUN-001",
-        "AP02 local review — Sales profiles persist and edit the field independently of the partner identity. Field-specific validation, output and consumer acceptance remain open."
+        "AP02 local review — Sales profiles persist and edit the field independently of the partner identity. Field-specific validation, output and consumer acceptance remain open.",
+        "AP02 native follow-up — Sales profile edits round-trip with scoped identity and authorization, including ISO leap-day dating, trimmed optional text and an HTTP(S) website."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "KUN-006",
       "status": {
         "database": "verified",
         "backend": "verified",
-        "frontend": "implemented",
-        "tests": "partial"
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-006"
       ],
@@ -5657,19 +5672,21 @@
         "Observed — Partner name is saved, normalized and listed. CRM company import maintains a matching company display name.",
         "Gap or follow-up — CRM create/display is present; editing and ownership of the duplicated company display name require resolution.",
         "Audit dependencies — KUN-001, crm",
-        "AP02 local review — Canonical name is versioned and editable in CRM. Supplier and Sales read shared identity. Direct rendered rename and every historical consumer were not separately exercised."
+        "AP02 local review — Canonical name is versioned and editable in CRM. Supplier and Sales read shared identity. Direct rendered rename and every historical consumer were not separately exercised.",
+        "AP02 native follow-up — The CRM rename retains the canonical partner ID and projects the new name in Sales, Purchasing and Inventory. Historical document values remain pinned."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "KUN-007",
       "status": {
-        "database": "implemented",
-        "backend": "implemented",
-        "frontend": "implemented",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-2-kundenverwaltung.md#native-follow-up",
         "docs/erp/requirements/ap02-2-kundenverwaltung.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-007"
       ],
@@ -5679,19 +5696,21 @@
         "Observed — Normalization strips known legal suffixes from names without retaining a legal-form field.",
         "Gap or follow-up — Separate authoritative legal form from display name; derive document wording only where agreed.",
         "Audit dependencies — KUN-006",
-        "AP02 local review — Sales profiles persist and edit the field independently of the partner identity. Field-specific validation, output and consumer acceptance remain open."
+        "AP02 local review — Sales profiles persist and edit the field independently of the partner identity. Field-specific validation, output and consumer acceptance remain open.",
+        "AP02 native follow-up — Sales profile edits round-trip with scoped identity and authorization, including ISO leap-day dating, trimmed optional text and an HTTP(S) website."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "KUN-008",
       "status": {
-        "database": "implemented",
-        "backend": "implemented",
-        "frontend": "implemented",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-2-kundenverwaltung.md#native-follow-up",
         "docs/erp/requirements/ap02-2-kundenverwaltung.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-008"
       ],
@@ -5701,19 +5720,21 @@
         "Observed — Finance category describes accounting, not business industry.",
         "Gap or follow-up — Industry taxonomy and CRM read/write/search are absent.",
         "Audit dependencies — crm",
-        "AP02 local review — Sales profiles persist and edit the field independently of the partner identity. Field-specific validation, output and consumer acceptance remain open."
+        "AP02 local review — Sales profiles persist and edit the field independently of the partner identity. Field-specific validation, output and consumer acceptance remain open.",
+        "AP02 native follow-up — Sales profile edits round-trip with scoped identity and authorization, including ISO leap-day dating, trimmed optional text and an HTTP(S) website."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "KUN-009",
       "status": {
-        "database": "implemented",
-        "backend": "implemented",
-        "frontend": "implemented",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-2-kundenverwaltung.md#native-follow-up",
         "docs/erp/requirements/ap02-2-kundenverwaltung.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-009"
       ],
@@ -5723,9 +5744,10 @@
         "Observed — Partner email-domain matching does not store a company website URL.",
         "Gap or follow-up — Add a separately validated URL and CRM affordance if needed.",
         "Audit dependencies — KUN-006",
-        "AP02 local review — Sales profiles persist and edit the field independently of the partner identity. Field-specific validation, output and consumer acceptance remain open."
+        "AP02 local review — Sales profiles persist and edit the field independently of the partner identity. Field-specific validation, output and consumer acceptance remain open.",
+        "AP02 native follow-up — Sales profile edits round-trip with scoped identity and authorization, including ISO leap-day dating, trimmed optional text and an HTTP(S) website."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "KUN-010",
@@ -5752,12 +5774,13 @@
     {
       "requirementId": "KUN-011",
       "status": {
-        "database": "implemented",
-        "backend": "implemented",
-        "frontend": "implemented",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-011"
       ],
@@ -5767,19 +5790,21 @@
         "Observed — Contact import has one name string and email, no salutation field.",
         "Gap or follow-up — Confirm salutation taxonomy and edit/import column.",
         "Audit dependencies — KUN-024",
-        "AP02 local review — The CRM-audience contact editor persists separate typed values. The contact-path safety regression passed; field-specific browser tests and optional Sales/Purchasing projections remain open."
+        "AP02 local review — The CRM-audience contact editor persists separate typed values. The contact-path safety regression passed; field-specific browser tests and optional Sales/Purchasing projections remain open.",
+        "AP02 native follow-up — Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "KUN-012",
       "status": {
-        "database": "implemented",
-        "backend": "implemented",
-        "frontend": "implemented",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-012"
       ],
@@ -5789,19 +5814,21 @@
         "Observed — Contact name can contain a title as unstructured text.",
         "Gap or follow-up — A separately searchable/editable honorific is missing.",
         "Audit dependencies — KUN-024",
-        "AP02 local review — The CRM-audience contact editor persists separate typed values. The contact-path safety regression passed; field-specific browser tests and optional Sales/Purchasing projections remain open."
+        "AP02 local review — The CRM-audience contact editor persists separate typed values. The contact-path safety regression passed; field-specific browser tests and optional Sales/Purchasing projections remain open.",
+        "AP02 native follow-up — Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "KUN-013",
       "status": {
         "database": "verified",
         "backend": "verified",
-        "frontend": "implemented",
-        "tests": "partial"
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-013"
       ],
@@ -5811,19 +5838,21 @@
         "Observed — CSV persists a full contact name that may contain a given name.",
         "Gap or follow-up — Separate given/family names with optional values and explicit migration; do not guess split for legacy records.",
         "Audit dependencies — KUN-014, KUN-024",
-        "AP02 local review — A scoped contact case persisted the given name, mobile and preferred channel. Browser contact edits and authorized consumer behavior remain open."
+        "AP02 local review — A scoped contact case persisted the given name, mobile and preferred channel. Browser contact edits and authorized consumer behavior remain open.",
+        "AP02 native follow-up — Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "KUN-014",
       "status": {
-        "database": "implemented",
-        "backend": "implemented",
-        "frontend": "implemented",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-014"
       ],
@@ -5833,9 +5862,10 @@
         "Observed — CSV persists a full contact name that may contain a family name.",
         "Gap or follow-up — Separate surname supported by normalization/reconciliation rules that preserve historical full name.",
         "Audit dependencies — KUN-013, KUN-024",
-        "AP02 local review — The CRM-audience contact editor persists separate typed values. The contact-path safety regression passed; field-specific browser tests and optional Sales/Purchasing projections remain open."
+        "AP02 local review — The CRM-audience contact editor persists separate typed values. The contact-path safety regression passed; field-specific browser tests and optional Sales/Purchasing projections remain open.",
+        "AP02 native follow-up — Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "KUN-015",
@@ -5860,12 +5890,13 @@
     {
       "requirementId": "KUN-016",
       "status": {
-        "database": "implemented",
-        "backend": "implemented",
-        "frontend": "implemented",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-016"
       ],
@@ -5875,19 +5906,21 @@
         "Observed — Company/contact view and import provide name/email; a channel claim does not add phone to CRM.",
         "Gap or follow-up — Typed CRM phone, format handling and display/edit are absent.",
         "Audit dependencies — KUN-027",
-        "AP02 local review — The CRM-audience contact editor persists separate typed values. The contact-path safety regression passed; field-specific browser tests and optional Sales/Purchasing projections remain open."
+        "AP02 local review — The CRM-audience contact editor persists separate typed values. The contact-path safety regression passed; field-specific browser tests and optional Sales/Purchasing projections remain open.",
+        "AP02 native follow-up — Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "KUN-017",
       "status": {
         "database": "verified",
         "backend": "verified",
-        "frontend": "implemented",
-        "tests": "partial"
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-017"
       ],
@@ -5897,19 +5930,21 @@
         "Observed — Neither contact CSV nor company controls provide a mobile number or consent.",
         "Gap or follow-up — Store mobile separately if agreed and review visibility/normalization.",
         "Audit dependencies — KUN-016, KUN-068",
-        "AP02 local review — A scoped contact case persisted the given name, mobile and preferred channel. Browser contact edits and authorized consumer behavior remain open."
+        "AP02 local review — A scoped contact case persisted the given name, mobile and preferred channel. Browser contact edits and authorized consumer behavior remain open.",
+        "AP02 native follow-up — Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "KUN-018",
       "status": {
-        "database": "implemented",
-        "backend": "implemented",
-        "frontend": "implemented",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-018"
       ],
@@ -5919,19 +5954,21 @@
         "Observed — CrmContact stores normalized unique company email; confirmation and list return it and the CRM renders it.",
         "Gap or follow-up — No individual email edit/merge; existing API test demonstrates import/replay, not browser edit.",
         "Audit dependencies — KUN-023",
-        "AP02 local review — CRM maintains independent scoped, named contact rows with email, phone and mobile. Shared manufacturer boundaries were exercised; Sales/Purchasing projections remain open."
+        "AP02 local review — CRM maintains independent scoped, named contact rows with email, phone and mobile. Shared manufacturer boundaries were exercised; Sales/Purchasing projections remain open.",
+        "AP02 native follow-up — Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "KUN-019",
       "status": {
         "database": "verified",
         "backend": "verified",
-        "frontend": "implemented",
-        "tests": "partial"
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-019"
       ],
@@ -5941,9 +5978,10 @@
         "Observed — Support intake channel and CRM email exist separately; no customer contact preference drives channels.",
         "Gap or follow-up — Define marketing/support/transaction purposes and preference enforcement without conflating consent.",
         "Audit dependencies — KUN-018, KUN-068",
-        "AP02 local review — A scoped contact case persisted the given name, mobile and preferred channel. Browser contact edits and authorized consumer behavior remain open."
+        "AP02 local review — A scoped contact case persisted the given name, mobile and preferred channel. Browser contact edits and authorized consumer behavior remain open.",
+        "AP02 native follow-up — Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "KUN-020",
@@ -5954,6 +5992,7 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-020"
       ],
@@ -5963,9 +6002,10 @@
         "Observed — Sales records one billing address value in offer and issued snapshot; Logistics separately records parcel contact.",
         "Gap or follow-up — No partner main address or address selection contract; retain issued values unchanged.",
         "Audit dependencies — KUN-021, KUN-022",
-        "AP02 local review — CRM supports typed reusable addresses and atomic defaults; authorized purchasing and document address defaults remain open."
+        "AP02 local review — CRM supports typed reusable addresses and atomic defaults; authorized purchasing and document address defaults remain open.",
+        "AP02 native follow-up — CRM supports typed international addresses, independent defaults and multiple billing/shipping records with stable IDs. Owning document delivery and billing snapshot contracts remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "KUN-021",
@@ -5976,6 +6016,7 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-021"
       ],
@@ -5985,9 +6026,10 @@
         "Observed — One manual billing address per offer is possible; no persistent per-partner collection is traversed.",
         "Gap or follow-up — Add typed billing addresses, selection and historical print snapshot semantics.",
         "Audit dependencies — KUN-020, sales",
-        "AP02 local review — CRM supports typed reusable addresses and atomic defaults; authorized purchasing and document address defaults remain open."
+        "AP02 local review — CRM supports typed reusable addresses and atomic defaults; authorized purchasing and document address defaults remain open.",
+        "AP02 native follow-up — CRM supports typed international addresses, independent defaults and multiple billing/shipping records with stable IDs. Owning document delivery and billing snapshot contracts remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "KUN-022",
@@ -5998,6 +6040,7 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-022"
       ],
@@ -6007,19 +6050,21 @@
         "Observed — Shipment input captures one recipient per parcel, not reusable customer delivery destinations.",
         "Gap or follow-up — Add address role and explicit authorized shipment selection while retaining historical labels.",
         "Audit dependencies — KUN-020, logistics",
-        "AP02 local review — Delivery address create/save was exercised through the quick and full CRM views. Logistics and Sales delivery address projections and snapshots remain open."
+        "AP02 local review — Delivery address create/save was exercised through the quick and full CRM views. Logistics and Sales delivery address projections and snapshots remain open.",
+        "AP02 native follow-up — CRM supports typed international addresses, independent defaults and multiple billing/shipping records with stable IDs. Owning document delivery and billing snapshot contracts remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "KUN-023",
       "status": {
-        "database": "implemented",
-        "backend": "implemented",
-        "frontend": "implemented",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-023"
       ],
@@ -6029,19 +6074,21 @@
         "Observed — CrmContact project/company/email key supports several contacts. Import loops through distinct emails; client list filters a contacts array.",
         "Gap or follow-up — No dedicated interactive contact editor. Found case checks one contact and replay, not multi-contact setup.",
         "Audit dependencies — KUN-024",
-        "AP02 local review — CRM maintains independent scoped, named contact rows with email, phone and mobile. Shared manufacturer boundaries were exercised; Sales/Purchasing projections remain open."
+        "AP02 local review — CRM maintains independent scoped, named contact rows with email, phone and mobile. Shared manufacturer boundaries were exercised; Sales/Purchasing projections remain open.",
+        "AP02 native follow-up — Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "KUN-024",
       "status": {
-        "database": "implemented",
-        "backend": "implemented",
-        "frontend": "implemented",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-024"
       ],
@@ -6051,19 +6098,21 @@
         "Observed — Full contact name is stored independently from company name and shown in CRM after CSV import.",
         "Gap or follow-up — No individual rename workflow. Work/CRM integration test covers exact import/readback rather than browser edit.",
         "Audit dependencies — KUN-013, KUN-014",
-        "AP02 local review — CRM maintains independent scoped, named contact rows with email, phone and mobile. Shared manufacturer boundaries were exercised; Sales/Purchasing projections remain open."
+        "AP02 local review — CRM maintains independent scoped, named contact rows with email, phone and mobile. Shared manufacturer boundaries were exercised; Sales/Purchasing projections remain open.",
+        "AP02 native follow-up — Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "KUN-025",
       "status": {
-        "database": "implemented",
-        "backend": "implemented",
-        "frontend": "implemented",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-025"
       ],
@@ -6073,19 +6122,21 @@
         "Observed — Contact schema has no organization department separate from company identity.",
         "Gap or follow-up — Determine person department vs affiliation role; add field on right entity.",
         "Audit dependencies — KUN-023",
-        "AP02 local review — The CRM-audience contact editor persists separate typed values. The contact-path safety regression passed; field-specific browser tests and optional Sales/Purchasing projections remain open."
+        "AP02 local review — The CRM-audience contact editor persists separate typed values. The contact-path safety regression passed; field-specific browser tests and optional Sales/Purchasing projections remain open.",
+        "AP02 native follow-up — Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "KUN-026",
       "status": {
-        "database": "implemented",
-        "backend": "implemented",
-        "frontend": "implemented",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-026"
       ],
@@ -6095,19 +6146,21 @@
         "Observed — Contact schema has no title/position at the company.",
         "Gap or follow-up — Add editable position with named or free-text policy distinct from salutation.",
         "Audit dependencies — KUN-025",
-        "AP02 local review — The CRM-audience contact editor persists separate typed values. The contact-path safety regression passed; field-specific browser tests and optional Sales/Purchasing projections remain open."
+        "AP02 local review — The CRM-audience contact editor persists separate typed values. The contact-path safety regression passed; field-specific browser tests and optional Sales/Purchasing projections remain open.",
+        "AP02 native follow-up — Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "KUN-027",
       "status": {
-        "database": "implemented",
-        "backend": "implemented",
-        "frontend": "implemented",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-027"
       ],
@@ -6117,9 +6170,10 @@
         "Observed — Contact name and email are separately validated and displayed; multiple entries are representable.",
         "Gap or follow-up — Phone/mobile and interactive editing are absent; exact CRM import test covers only name/email.",
         "Audit dependencies — KUN-016, KUN-017, KUN-018",
-        "AP02 local review — CRM maintains independent scoped, named contact rows with email, phone and mobile. Shared manufacturer boundaries were exercised; Sales/Purchasing projections remain open."
+        "AP02 local review — CRM maintains independent scoped, named contact rows with email, phone and mobile. Shared manufacturer boundaries were exercised; Sales/Purchasing projections remain open.",
+        "AP02 native follow-up — Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "KUN-028",
@@ -6286,12 +6340,13 @@
     {
       "requirementId": "KUN-036",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-4-konditionen.md#native-follow-up",
         "docs/erp/requirements/ap02-4-konditionen.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-036"
       ],
@@ -6301,19 +6356,21 @@
         "Observed — Payments reference an internal payment account, not the customer's default preferred payment method.",
         "Gap or follow-up — Define payment method and required mandate/terms controls separately from ledger account.",
         "Audit dependencies — KUN-044, KUN-045",
-        "AP02 local review — Explicit Sales acceptance and invoice snapshots consume versioned Finance conditions. Customer default ownership, Sales picker and settlement behavior remain open."
+        "AP02 local review — Explicit Sales acceptance and invoice snapshots consume versioned Finance conditions. Customer default ownership, Sales picker and settlement behavior remain open.",
+        "AP02 native follow-up — Sales can store a scoped Finance-owned method/term as the customer default. Offers pin effective versions, support explicit overrides and retain older selections through issuance."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "KUN-037",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-4-konditionen.md#native-follow-up",
         "docs/erp/requirements/ap02-4-konditionen.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-037"
       ],
@@ -6323,19 +6380,21 @@
         "Observed — Issued invoices retain explicit dueDate entered on delivery issuance and Finance aging consumes it.",
         "Gap or follow-up — No master term or grace/rate calculator to propose a due date for new customer documents.",
         "Audit dependencies — KUN-038, finance",
-        "AP02 local review — Explicit Sales acceptance and invoice snapshots consume versioned Finance conditions. Customer default ownership, Sales picker and settlement behavior remain open."
+        "AP02 local review — Explicit Sales acceptance and invoice snapshots consume versioned Finance conditions. Customer default ownership, Sales picker and settlement behavior remain open.",
+        "AP02 native follow-up — Sales can store a scoped Finance-owned method/term as the customer default. Offers pin effective versions, support explicit overrides and retain older selections through issuance."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "KUN-038",
       "status": {
-        "database": "partial",
-        "backend": "partial",
+        "database": "verified",
+        "backend": "verified",
         "frontend": "partial",
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-4-konditionen.md#native-follow-up",
         "docs/erp/requirements/ap02-4-konditionen.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-038"
       ],
@@ -6345,19 +6404,21 @@
         "Observed — Allocations and credit notes account for payment amounts but carry no early payment rate/window.",
         "Gap or follow-up — Define discount base, eligibility and tax/settlement treatment with Finance ownership.",
         "Audit dependencies — KUN-037",
-        "AP02 local review — Explicit Sales acceptance and invoice snapshots consume versioned Finance conditions. Customer default ownership, Sales picker and settlement behavior remain open."
+        "AP02 local review — Explicit Sales acceptance and invoice snapshots consume versioned Finance conditions. Customer default ownership, Sales picker and settlement behavior remain open.",
+        "AP02 native follow-up — The Finance term carries its signed-off discount schedule into immutable Sales and invoice snapshots. Dedicated discount output and early-payment accounting remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "KUN-039",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-4-konditionen.md#native-follow-up",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-039"
       ],
       "relatedIssues": [],
@@ -6365,9 +6426,10 @@
       "notes": [
         "Observed — Sales/Finance support document currency, with explicit offer choice and configured currency set.",
         "Gap or follow-up — No default currency stored and resolved per customer; document value remains historical.",
-        "Audit dependencies — PRE-016, PRE-023"
+        "Audit dependencies — PRE-016, PRE-023",
+        "AP02 native follow-up — A supported customer currency defaults only the first offer revision when omitted. Explicit choice and historical values persist without a conversion or inferred currency."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "KUN-040",
@@ -7217,9 +7279,10 @@
         "database": "verified",
         "backend": "verified",
         "frontend": "verified",
-        "tests": "partial"
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-3-lieferantenverwaltung.md#native-follow-up",
         "docs/erp/requirements/ap02-3-lieferantenverwaltung.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-003"
       ],
@@ -7229,19 +7292,21 @@
         "Observed — CrmCompany.externalKey is an inbound company identity, not our account number assigned by one supplier.",
         "Gap or follow-up — Use a scoped counterpart reference typed by issuer/role.",
         "Audit dependencies — LIE-001",
-        "AP02 local review — The Purchasing profile supports its customer number at the supplier and scoped group assignment and archive. Differential browser coverage is recorded in the package report."
+        "AP02 local review — The Purchasing profile supports its customer number at the supplier and scoped group assignment and archive. Differential browser coverage is recorded in the package report.",
+        "AP02 native follow-up — The native Purchasing profile preserves the exact own-customer reference with leading zeros across quick/full drafts and persisted reads."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "LIE-004",
       "status": {
         "database": "verified",
         "backend": "verified",
-        "frontend": "implemented",
-        "tests": "partial"
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-004"
       ],
@@ -7251,19 +7316,21 @@
         "Observed — Business partner name and supplier role are created/displayed in CRM. API also supports versioned rename.",
         "Gap or follow-up — UI is create/read-only and CRM company has a separate imported display name; align updates. Dual roles test does not assert rename.",
         "Audit dependencies — LIE-001, KUN-006",
-        "AP02 local review — Canonical name is versioned and editable in CRM. Supplier and Sales read shared identity. Direct rendered rename and every historical consumer were not separately exercised."
+        "AP02 local review — Canonical name is versioned and editable in CRM. Supplier and Sales read shared identity. Direct rendered rename and every historical consumer were not separately exercised.",
+        "AP02 native follow-up — The CRM rename retains the canonical partner ID and projects the new name in Sales, Purchasing and Inventory. Historical document values remain pinned."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "LIE-005",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-3-lieferantenverwaltung.md#native-follow-up",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-005"
       ],
       "relatedIssues": [],
@@ -7271,9 +7338,10 @@
       "notes": [
         "Observed — normalizeCounterpartyName removes selected legal suffixes for matching only.",
         "Gap or follow-up — Store independent optional legal form; leave current matching/full name stable.",
-        "Audit dependencies — LIE-004, KUN-007"
+        "Audit dependencies — LIE-004, KUN-007",
+        "AP02 native follow-up — Purchasing owns independent legal form and HTTP(S) website values, verified through native quick/full view, exact API reads, role and validation cases."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "LIE-006",
@@ -7284,6 +7352,7 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-006"
       ],
@@ -7293,19 +7362,21 @@
         "Observed — Shipment addresses are supplied per parcel. Partner and CRM company have no reusable supplier address collection.",
         "Gap or follow-up — Define billing/order/return address roles and purchase snapshots.",
         "Audit dependencies — KUN-020, BEZ-019",
-        "AP02 local review — CRM supports typed reusable addresses and atomic defaults; authorized purchasing and document address defaults remain open."
+        "AP02 local review — CRM supports typed reusable addresses and atomic defaults; authorized purchasing and document address defaults remain open.",
+        "AP02 native follow-up — CRM supports typed international addresses, independent defaults and multiple billing/shipping records with stable IDs. Owning document delivery and billing snapshot contracts remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "LIE-007",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-3-lieferantenverwaltung.md#native-follow-up",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-007"
       ],
       "relatedIssues": [],
@@ -7313,9 +7384,10 @@
       "notes": [
         "Observed — Partner array of emailDomains is for matching, not supplier web URLs.",
         "Gap or follow-up — Expose a separately validated supplier website in partner extension.",
-        "Audit dependencies — KUN-009"
+        "Audit dependencies — KUN-009",
+        "AP02 native follow-up — Purchasing owns independent legal form and HTTP(S) website values, verified through native quick/full view, exact API reads, role and validation cases."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "LIE-008",
@@ -7326,6 +7398,7 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-008"
       ],
@@ -7335,9 +7408,10 @@
         "Observed — Named contacts per company work via CSV; no sales relationship role or role lookup.",
         "Gap or follow-up — Add several role assignments per supplier contact and edit/view policy; do not make contact record copies.",
         "Audit dependencies — KUN-023, LIE-009",
-        "AP02 local review — CRM contacts carry explicit sales, inside-sales, accounting and support purposes. Supplier-audience dispatch/role projection remains open."
+        "AP02 local review — CRM contacts carry explicit sales, inside-sales, accounting and support purposes. Supplier-audience dispatch/role projection remains open.",
+        "AP02 native follow-up — Four typed contact purposes round-trip under the CRM audience. Supplier-audience dispatch, purchase document use and independent Purchasing visibility remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "LIE-009",
@@ -7348,6 +7422,7 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-009"
       ],
@@ -7357,9 +7432,10 @@
         "Observed — Company contact can be stored, but internal sales-office responsibility is unstated and unqueryable.",
         "Gap or follow-up — Add structured sales-office role, optional primary/default per role.",
         "Audit dependencies — LIE-008",
-        "AP02 local review — CRM contacts carry explicit sales, inside-sales, accounting and support purposes. Supplier-audience dispatch/role projection remains open."
+        "AP02 local review — CRM contacts carry explicit sales, inside-sales, accounting and support purposes. Supplier-audience dispatch/role projection remains open.",
+        "AP02 native follow-up — Four typed contact purposes round-trip under the CRM audience. Supplier-audience dispatch, purchase document use and independent Purchasing visibility remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "LIE-010",
@@ -7370,6 +7446,7 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-010"
       ],
@@ -7379,9 +7456,10 @@
         "Observed — Name/email relation could point at an accounting contact manually, but no typed Accounting role.",
         "Gap or follow-up — Define legal billing contact/role and permissions distinct from Finance merchant bank details.",
         "Audit dependencies — LIE-008, LIE-014",
-        "AP02 local review — CRM contacts carry explicit sales, inside-sales, accounting and support purposes. Supplier-audience dispatch/role projection remains open."
+        "AP02 local review — CRM contacts carry explicit sales, inside-sales, accounting and support purposes. Supplier-audience dispatch/role projection remains open.",
+        "AP02 native follow-up — Four typed contact purposes round-trip under the CRM audience. Supplier-audience dispatch, purchase document use and independent Purchasing visibility remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "LIE-011",
@@ -7392,6 +7470,7 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-011"
       ],
@@ -7401,9 +7480,10 @@
         "Observed — Named contacts render in CRM. No support-service role or support queue mapping exists on supplier contacts.",
         "Gap or follow-up — Add supplier-support role, with purpose-specific routing/notification optional.",
         "Audit dependencies — LIE-008, support",
-        "AP02 local review — CRM contacts carry explicit sales, inside-sales, accounting and support purposes. Supplier-audience dispatch/role projection remains open."
+        "AP02 local review — CRM contacts carry explicit sales, inside-sales, accounting and support purposes. Supplier-audience dispatch/role projection remains open.",
+        "AP02 native follow-up — Four typed contact purposes round-trip under the CRM audience. Supplier-audience dispatch, purchase document use and independent Purchasing visibility remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "LIE-012",
@@ -7708,12 +7788,13 @@
     {
       "requirementId": "LIE-027",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-4-konditionen.md#native-follow-up",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-027"
       ],
       "relatedIssues": [],
@@ -7721,9 +7802,10 @@
       "notes": [
         "Observed — Warehouse receipt and deliveredOn records are events. They do not predict supplier delivery lead times.",
         "Gap or follow-up — Set supplier default, units, exceptions and hierarchy against item-specific sourcing lead time.",
-        "Audit dependencies — BEZ-011, LIE-028"
+        "Audit dependencies — BEZ-011, LIE-028",
+        "AP02 native follow-up — Purchasing stores standard calendar days with explicit zero and unset. A source override takes precedence and both source workspaces identify supplier fallback."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "LIE-028",
@@ -7828,12 +7910,13 @@
     {
       "requirementId": "LIE-033",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-5-bezugsquellen.md#native-follow-up",
         "docs/erp/requirements/ap02-5-bezugsquellen.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-033"
       ],
@@ -7843,9 +7926,10 @@
         "Observed — Shared supplier and article IDs exist independently. No association joins supplier to item inventory.",
         "Gap or follow-up — Model same-project supplier-item sourcing relation without duplicate article masters.",
         "Audit dependencies — BEZ-001, LIE-001, inventory",
-        "AP02 local review — Purchasing supports scoped supplier/article links, supplier SKU and label, concurrent preference changes and an authorized supplier view. Inventory article-workspace navigation and broader source policy remain open."
+        "AP02 local review — Purchasing supports scoped supplier/article links, supplier SKU and label, concurrent preference changes and an authorized supplier view. Inventory article-workspace navigation and broader source policy remain open.",
+        "AP02 native follow-up — Both native workspaces list the same scoped article/supplier source. Leading zeros, exact links, paged reads, concurrent preference, archival and independent roles are verified."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "LIE-034",
@@ -10752,10 +10836,11 @@
       "status": {
         "database": "verified",
         "backend": "verified",
-        "frontend": "implemented",
-        "tests": "partial"
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-3-lieferantenverwaltung.md#native-follow-up",
         "docs/erp/requirements/ap02-3-lieferantenverwaltung.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#std-002"
       ],
@@ -10765,9 +10850,10 @@
         "Observed — The supplier role exists on shared party identity, with no business supplier group persisted or searchable.",
         "Gap or follow-up — Agree group semantics and its owning Procurement capability before wiring pricing and source selection.",
         "Audit dependencies — ARC-004, purchasing",
-        "AP02 local review — The Purchasing profile supports scoped group assignment and archive. API coverage includes authorization and historic references. Group UI has independent acceptance pending."
+        "AP02 local review — The Purchasing profile supports scoped group assignment and archive. API coverage includes authorization and historic references. Group UI has independent acceptance pending.",
+        "AP02 native follow-up — Buyer-side groups can be created, assigned, filtered and archived while keeping historical supplier assignments. Native quick/full browser and role tests passed."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T15:56:02Z"
     },
     {
       "requirementId": "STD-003",

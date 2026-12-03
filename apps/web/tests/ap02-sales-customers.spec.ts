@@ -16,6 +16,8 @@ test("registers a Sales customer using a CRM partner and retains archived group 
   const suffix = Date.now();
   const partnerName = `AP02 Synthetic Profile ${suffix}`;
   const groupName = `AP02 Synthetic Group ${suffix}`;
+  const customerSince = "2024-02-29";
+  const website = "https://example.invalid/synthetic-sales";
   await signIn(page);
   const origin = new URL(page.url()).origin;
   const crm = await page.request.post(
@@ -80,6 +82,10 @@ test("registers a Sales customer using a CRM partner and retains archived group 
   await page
     .getByRole("textbox", { name: "Industry", exact: true })
     .fill("Synthetic components");
+  await page.getByLabel("Customer since", { exact: true }).fill(customerSince);
+  await page
+    .getByRole("textbox", { name: "Website", exact: true })
+    .fill(website);
   await page
     .getByRole("combobox", { name: "Group", exact: true })
     .last()
@@ -88,11 +94,19 @@ test("registers a Sales customer using a CRM partner and retains archived group 
   await expect(
     page.getByRole("textbox", { name: "Legal form", exact: true }),
   ).toHaveValue("GmbH");
+  await expect(page.getByLabel("Customer since", { exact: true })).toHaveValue(
+    customerSince,
+  );
+  await expect(
+    page.getByRole("textbox", { name: "Website", exact: true }),
+  ).toHaveValue(website);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
     page.getByText("Synthetic components", { exact: true }),
   ).toBeVisible();
   await expect(page.getByText(groupName, { exact: true })).toBeVisible();
+  await expect(page.getByText(customerSince, { exact: true })).toBeVisible();
+  await expect(page.getByText(website, { exact: true })).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath("sales-customer-full-desktop.png"),
   });
@@ -116,7 +130,14 @@ test("registers a Sales customer using a CRM partner and retains archived group 
   );
   expect(result.status()).toBe(200);
   expect((await result.json()).items).toEqual([
-    expect.objectContaining({ partnerId, groupName, legalForm: "GmbH" }),
+    expect.objectContaining({
+      partnerId,
+      groupName,
+      legalForm: "GmbH",
+      industry: "Synthetic components",
+      customerSince: `${customerSince}T00:00:00.000Z`,
+      website,
+    }),
   ]);
   await filters
     .getByRole("button", { name: "Edit group", exact: true })

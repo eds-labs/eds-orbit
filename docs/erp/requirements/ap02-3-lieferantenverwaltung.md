@@ -1,6 +1,6 @@
 # AP02.3 Supplier management
 
-Status: partial. The supplier profile, groups and independent Purchasing lifecycle run locally. Shared legal, tax and financial fields still require source-owned supplier projections.
+Status: partial. The supplier profile, groups and independent Purchasing lifecycle run locally. Purchasing owns the supplier profile legal form and website. Tax and financial fields still require their source-owned contracts.
 
 ## Implemented
 
@@ -17,7 +17,8 @@ Status: partial. The supplier profile, groups and independent Purchasing lifecyc
 | LIE-003 | `PurchasingSupplier.ownCustomerNumber` is a string and preserves leading zeros. Versioned HTTP update and quick/full profile editor are implemented. |
 | STD-002 | `PurchasingSupplierGroup` with stable code, name, status and version. Owner routes create/modify; editors cannot configure groups. Archived references and directory filtering have HTTP coverage. |
 | LIE-002 | Finance owns creditor accounts. The current public Finance contract has no creditor-number projection for a supplier profile. The profile stores no duplicate accounting identifier. |
-| LIE-005, LIE-007, LIE-012, LIE-013 | Shared partner/Finance fields still need their authorized Purchasing-domain reference and validation rules. Sales customer profile fields are specific to Sales. The narrow CRM identity projection returns name and ID. |
+| LIE-005, LIE-007 | Optional supplier-specific legal form and HTTP(S) website are maintained in Purchasing. Different roles of the same legal partner may hold their own profile values. |
+| LIE-012, LIE-013 | VAT and tax category still need authorized identifiers, country validation and procurement/accounting snapshots. |
 | LIE-018, LIE-019, LIE-020 | There is no approved scoped Finance bank-detail provider for supplier records. Authorization separate from Purchasing profile access, masking, encryption, and finance-owned audit need a contract before implementation. |
 
 ## Validation and release boundary
@@ -25,3 +26,9 @@ Status: partial. The supplier profile, groups and independent Purchasing lifecyc
 Run `node --env-file=.runtime/ap02/local.env node_modules/vitest/vitest.mjs run apps/api/tests/purchasing.integration.test.ts apps/api/tests/module-availability-matrix.unit.test.ts apps/api/tests/module-registry.test.ts` on Node 24.18.0 against isolated PostgreSQL. Purchasing-only CRM-off roles, missing signed rights, explicit module activation, reactivation, sibling project denial, optimistic locking, scope-specific counts and member-specific preferences are covered. Signed synthetic rights exercise the real entitlement resolver. The focused run passed 38 tests, including six Purchasing HTTP integration tests. In Chromium, the synthetic supplier registered against its existing partner. Its unsaved customer reference survived the quick-to-full transition and saved successfully. Returning to the list restored focus to the selected supplier. [Mobile quick view at 390 px](../../evidence/ap02/purchasing-quick-390.png). See the [AP02 review](ap02-final-review.md) for cross-package evidence.
 
 Activation can be reversed by disabling Purchasing at the project, organization or installation layer. A prior binary can retain additive tables. A future release needs a reviewed license grant, migrated schema, authorization checks and production-owned evidence for actual activation.
+
+## Native follow-up
+
+The additive supplier columns preserve null for older records. Purchasing editors and owners can maintain the two fields in native quick and full views. The URL rejects credentials and non-HTTP(S) protocols. Audit records the field names, without the field values. Neither the narrow partner picker nor the canonical CRM identity includes the new Purchasing metadata. The [integration test](../../../apps/api/tests/purchasing.integration.test.ts) exercises field validation, scoped role and sibling denial, latest-version checks and null values.
+
+The [Chromium case](../../../apps/web/tests/ap02-supplier-profile.spec.ts) saves the exact supplier customer reference `000714` and profile metadata, moves the unsaved draft from quick to full view, checks invalid input retention, creates and filters a group, and retains the assignment after archive. It tests widths 320, 390, 760, 761 and 1440 px. [Mobile profile](../../evidence/ap02/purchasing-supplier-profile-fields-390.png).

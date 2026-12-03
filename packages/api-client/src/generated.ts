@@ -15569,6 +15569,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/sales/customer-condition-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/sales/customer-condition-options */
+        get: operations["GET__api_projects__projectId_sales_customer_condition_options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/sales/offer-defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/sales/offer-defaults */
+        get: operations["GET__api_projects__projectId_sales_offer_defaults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -157288,6 +157322,9 @@ export interface operations {
                             groupId: string | null;
                             groupName: null | string;
                             ownCustomerNumber: null | string;
+                            legalForm: null | string;
+                            website: null | string;
+                            defaultLeadTimeDays: number | null;
                             active: boolean;
                             version: number;
                         }[];
@@ -157314,6 +157351,9 @@ export interface operations {
                             groupId: string | null;
                             groupName: null | string;
                             ownCustomerNumber: null | string;
+                            legalForm: null | string;
+                            website: null | string;
+                            defaultLeadTimeDays: number | null;
                             active: boolean;
                             version: number;
                         }[];
@@ -157425,11 +157465,17 @@ export interface operations {
                     partnerId: string;
                     groupId?: string | null;
                     ownCustomerNumber?: string | null;
+                    legalForm?: string | null;
+                    website?: string | null;
+                    defaultLeadTimeDays?: number | null;
                 } | {
                     partnerName: string;
                     confirmDistinct?: boolean;
                     groupId?: string | null;
                     ownCustomerNumber?: string | null;
+                    legalForm?: string | null;
+                    website?: string | null;
+                    defaultLeadTimeDays?: number | null;
                 };
             };
         };
@@ -157450,6 +157496,9 @@ export interface operations {
                         groupId: string | null;
                         groupName: null | string;
                         ownCustomerNumber: null | string;
+                        legalForm: null | string;
+                        website: null | string;
+                        defaultLeadTimeDays: number | null;
                         active: boolean;
                         version: number;
                     };
@@ -157471,6 +157520,9 @@ export interface operations {
                         groupId: string | null;
                         groupName: null | string;
                         ownCustomerNumber: null | string;
+                        legalForm: null | string;
+                        website: null | string;
+                        defaultLeadTimeDays: number | null;
                         active: boolean;
                         version: number;
                     };
@@ -157590,6 +157642,9 @@ export interface operations {
                         groupId: string | null;
                         groupName: null | string;
                         ownCustomerNumber: null | string;
+                        legalForm: null | string;
+                        website: null | string;
+                        defaultLeadTimeDays: number | null;
                         active: boolean;
                         version: number;
                     };
@@ -157611,6 +157666,9 @@ export interface operations {
                         groupId: string | null;
                         groupName: null | string;
                         ownCustomerNumber: null | string;
+                        legalForm: null | string;
+                        website: null | string;
+                        defaultLeadTimeDays: number | null;
                         active: boolean;
                         version: number;
                     };
@@ -157718,6 +157776,9 @@ export interface operations {
                     version: number;
                     groupId?: string | null;
                     ownCustomerNumber?: string | null;
+                    legalForm?: string | null;
+                    website?: string | null;
+                    defaultLeadTimeDays?: number | null;
                     active?: boolean;
                 };
             };
@@ -157739,6 +157800,9 @@ export interface operations {
                         groupId: string | null;
                         groupName: null | string;
                         ownCustomerNumber: null | string;
+                        legalForm: null | string;
+                        website: null | string;
+                        defaultLeadTimeDays: number | null;
                         active: boolean;
                         version: number;
                     };
@@ -157760,6 +157824,9 @@ export interface operations {
                         groupId: string | null;
                         groupName: null | string;
                         ownCustomerNumber: null | string;
+                        legalForm: null | string;
+                        website: null | string;
+                        defaultLeadTimeDays: number | null;
                         active: boolean;
                         version: number;
                     };
@@ -158573,9 +158640,14 @@ export interface operations {
                             };
                             supplierSku: string;
                             supplierLabel: null | string;
+                            leadTimeDays: number | null;
+                            productUrl: string | null;
                             active: boolean;
                             preferred: boolean;
                             version: number;
+                            supplierName: string;
+                            supplierActive: boolean;
+                            supplierLeadTimeDays: number | null;
                         }[];
                         total: number;
                         page: number;
@@ -158605,9 +158677,14 @@ export interface operations {
                             };
                             supplierSku: string;
                             supplierLabel: null | string;
+                            leadTimeDays: number | null;
+                            productUrl: string | null;
                             active: boolean;
                             preferred: boolean;
                             version: number;
+                            supplierName: string;
+                            supplierActive: boolean;
+                            supplierLeadTimeDays: number | null;
                         }[];
                         total: number;
                         page: number;
@@ -158738,6 +158815,8 @@ export interface operations {
                             };
                             supplierSku: string;
                             supplierLabel: null | string;
+                            leadTimeDays: number | null;
+                            productUrl: string | null;
                             active: boolean;
                             preferred: boolean;
                             version: number;
@@ -158769,6 +158848,8 @@ export interface operations {
                             };
                             supplierSku: string;
                             supplierLabel: null | string;
+                            leadTimeDays: number | null;
+                            productUrl: string | null;
                             active: boolean;
                             preferred: boolean;
                             version: number;
@@ -158882,6 +158963,8 @@ export interface operations {
                     articleId: string;
                     supplierSku: string;
                     supplierLabel?: string | null;
+                    leadTimeDays?: number | null;
+                    productUrl?: string | null;
                 };
             };
         };
@@ -158906,6 +158989,8 @@ export interface operations {
                         };
                         supplierSku: string;
                         supplierLabel: null | string;
+                        leadTimeDays: number | null;
+                        productUrl: string | null;
                         active: boolean;
                         preferred: boolean;
                         version: number;
@@ -158932,6 +159017,8 @@ export interface operations {
                         };
                         supplierSku: string;
                         supplierLabel: null | string;
+                        leadTimeDays: number | null;
+                        productUrl: string | null;
                         active: boolean;
                         preferred: boolean;
                         version: number;
@@ -159040,6 +159127,8 @@ export interface operations {
                 "application/json": {
                     version: number;
                     supplierLabel?: string | null;
+                    leadTimeDays?: number | null;
+                    productUrl?: string | null;
                     active?: boolean;
                     preference?: {
                         /** @enum {boolean} */
@@ -159073,6 +159162,8 @@ export interface operations {
                         };
                         supplierSku: string;
                         supplierLabel: null | string;
+                        leadTimeDays: number | null;
+                        productUrl: string | null;
                         active: boolean;
                         preferred: boolean;
                         version: number;
@@ -159099,6 +159190,8 @@ export interface operations {
                         };
                         supplierSku: string;
                         supplierLabel: null | string;
+                        leadTimeDays: number | null;
+                        productUrl: string | null;
                         active: boolean;
                         preferred: boolean;
                         version: number;
@@ -171808,6 +171901,284 @@ export interface operations {
                         linkId: string;
                         /** @enum {boolean} */
                         removed: true;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_sales_customer_condition_options: {
+        parameters: {
+            query?: {
+                kind?: "method" | "term";
+                q?: string;
+                currentId?: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        currencies: string[];
+                        payment: {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                name: string;
+                            }[];
+                            current: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                name: string;
+                            } | null;
+                            hasMore: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        currencies: string[];
+                        payment: {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                name: string;
+                            }[];
+                            current: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                name: string;
+                            } | null;
+                            hasMore: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_sales_offer_defaults: {
+        parameters: {
+            query: {
+                companyId: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        defaultCurrency: null | string;
+                        defaultPaymentMethodId: string | null;
+                        defaultPaymentTermId: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        defaultCurrency: null | string;
+                        defaultPaymentMethodId: string | null;
+                        defaultPaymentTermId: string | null;
                     };
                 };
             };

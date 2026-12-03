@@ -27,9 +27,12 @@ import {
   type TableView,
 } from "@/platform/ui/record-workspace";
 import { useRecordTransition } from "@/platform/ui/record-transition";
-import type {
-  Supplier,
-  SupplierGroup,
+import {
+  leadTimeDays,
+  supplierLegalForm,
+  supplierWebsite,
+  type Supplier,
+  type SupplierGroup,
 } from "../../../../../packages/schemas/src/purchasing";
 import { SupplierImportPreview } from "./supplier-import-preview";
 import { SupplierSources } from "./supplier-sources";
@@ -52,8 +55,14 @@ import styles from "./supplier-workspace.module.css";
 type Section = "general" | "group" | "sources" | "stock" | "import";
 type Draft = Pick<
   Supplier,
-  "id" | "version" | "active" | "groupId" | "ownCustomerNumber"
->;
+  | "id"
+  | "version"
+  | "active"
+  | "groupId"
+  | "ownCustomerNumber"
+  | "legalForm"
+  | "website"
+> & { defaultLeadTimeDays: string | number | null };
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 export function SupplierWorkspace() {
@@ -93,7 +102,8 @@ function Workspace() {
   const [selected, setSelected] = useState<string | null>(null);
   const activeId = full ? requested : selected;
   const [selectedSection, setSection] = useState<Section>("general");
-  const section = priceRevision ? "sources" : selectedSection;
+  const linkedSources = full && searchParams?.get("section") === "sources";
+  const section = priceRevision || linkedSources ? "sources" : selectedSection;
   const sections: { id: Section; label: string }[] = [
     { id: "general", label: L("Allgemein", "General") },
     { id: "group", label: L("Gruppe", "Group") },
@@ -166,8 +176,27 @@ function Workspace() {
 
   function edit(changes: Partial<Draft>) {
     if (!values) return;
-    const { id, version, active, groupId, ownCustomerNumber } = values;
-    setDraft({ id, version, active, groupId, ownCustomerNumber, ...changes });
+    const {
+      id,
+      version,
+      active,
+      groupId,
+      ownCustomerNumber,
+      legalForm,
+      website,
+      defaultLeadTimeDays,
+    } = values;
+    setDraft({
+      id,
+      version,
+      active,
+      groupId,
+      ownCustomerNumber,
+      legalForm,
+      website,
+      defaultLeadTimeDays,
+      ...changes,
+    });
     setSaved(false);
   }
 
@@ -187,6 +216,39 @@ function Workspace() {
       !record
     )
       return false;
+    const legalForm = draft.legalForm?.trim() || null;
+    const website = draft.website?.trim() || null;
+    const rawLeadTime = String(draft.defaultLeadTimeDays ?? "").trim();
+    const defaultLeadTimeDays = rawLeadTime === "" ? null : Number(rawLeadTime);
+    const invalidLeadTime =
+      defaultLeadTimeDays !== null &&
+      (!/^\d+$/.test(rawLeadTime) ||
+        !leadTimeDays.safeParse(defaultLeadTimeDays).success);
+    const invalidLegalForm =
+      legalForm !== null && !supplierLegalForm.safeParse(legalForm).success;
+    const invalidWebsite =
+      website !== null && !supplierWebsite.safeParse(website).success;
+    if (invalidLegalForm || invalidWebsite || invalidLeadTime) {
+      selectSection("general");
+      setError(
+        invalidLegalForm
+          ? L(
+              "Gib eine Rechtsform mit höchstens 80 Zeichen ein.",
+              "Enter a legal form with at most 80 characters.",
+            )
+          : invalidWebsite
+            ? L(
+                "Gib eine HTTP- oder HTTPS-Adresse ohne Zugangsdaten ein.",
+                "Enter an HTTP or HTTPS address without credentials.",
+              )
+            : L(
+                "Gib eine ganze Anzahl Kalendertage zwischen 0 und 2147483647 ein.",
+                "Enter a whole number of calendar days between 0 and 2147483647.",
+              ),
+      );
+      requestAnimationFrame(() => errorSummary.current?.focus());
+      return false;
+    }
     saveLock.current = true;
     setSaving(true);
     setError(null);
@@ -196,6 +258,11 @@ function Workspace() {
         active: draft.active,
         groupId: draft.groupId,
         ownCustomerNumber: draft.ownCustomerNumber?.trim() || null,
+        ...(legalForm !== record.legalForm ? { legalForm } : {}),
+        ...(website !== record.website ? { website } : {}),
+        ...(defaultLeadTimeDays !== record.defaultLeadTimeDays
+          ? { defaultLeadTimeDays }
+          : {}),
       });
       setDraft(null);
       setSaved(true);
@@ -237,6 +304,7 @@ function Workspace() {
 
   function switchMode(next: string | null) {
     const url = new URL(window.location.href);
+    url.searchParams.delete("section");
     url.searchParams.delete("source");
     url.searchParams.delete("price");
     if (next) url.searchParams.set("supplier", next);
@@ -250,8 +318,9 @@ function Workspace() {
 
   function selectSection(next: Section) {
     setSection(next);
-    if (!priceRevision) return;
+    if (!priceRevision && !linkedSources) return;
     const url = new URL(window.location.href);
+    url.searchParams.delete("section");
     url.searchParams.delete("source");
     url.searchParams.delete("price");
     window.history.replaceState(null, "", url);
@@ -505,6 +574,50 @@ function Workspace() {
               maxLength={80}
               onChange={(event) =>
                 edit({ ownCustomerNumber: event.target.value })
+              }
+            />
+          </label>
+          <label className={styles.field}>
+            <span className="field-label">
+              {L("Rechtsform des Lieferanten", "Supplier legal form")}
+            </span>
+            <Input
+              readOnly={!canWrite}
+              disabled={isSaving}
+              value={values.legalForm ?? ""}
+              maxLength={80}
+              onChange={(event) => edit({ legalForm: event.target.value })}
+            />
+          </label>
+          <label className={styles.field}>
+            <span className="field-label">
+              {L("Website des Lieferanten", "Supplier website")}
+            </span>
+            <Input
+              type="url"
+              readOnly={!canWrite}
+              disabled={isSaving}
+              value={values.website ?? ""}
+              maxLength={2048}
+              onChange={(event) => edit({ website: event.target.value })}
+            />
+          </label>
+          <label className={styles.field}>
+            <span className="field-label">
+              {L(
+                "Standardlieferzeit (Kalendertage)",
+                "Standard lead time (calendar days)",
+              )}
+            </span>
+            <Input
+              inputMode="numeric"
+              readOnly={!canWrite}
+              disabled={isSaving}
+              value={values.defaultLeadTimeDays ?? ""}
+              placeholder={L("Nicht festgelegt", "Not set")}
+              maxLength={10}
+              onChange={(event) =>
+                edit({ defaultLeadTimeDays: event.target.value })
               }
             />
           </label>

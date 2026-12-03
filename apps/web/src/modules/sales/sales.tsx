@@ -185,6 +185,20 @@ const salePolicyErrors = new Map<string, readonly [string, string]>([
       "The PDF font cannot display one or more characters. Review the draft item texts and save a new offer revision.",
     ],
   ],
+  [
+    "PAYMENT_CONDITION_UNAVAILABLE",
+    [
+      "Die Zahlungskondition ist nicht mehr verfügbar. Wähle eine aktuelle Kondition für diesen Beleg.",
+      "The payment condition is unavailable. Choose a current condition for this document.",
+    ],
+  ],
+  [
+    "FINANCE_DISABLED",
+    [
+      "Finance ist für die gewählte Zahlungskondition nicht verfügbar.",
+      "Finance is unavailable for the selected payment condition.",
+    ],
+  ],
 ] as const);
 export function SalesView() {
   const { project, locale, isOwner, canEdit } = useWorkspace();
@@ -269,6 +283,18 @@ export function SalesView() {
                 {o.snapshot.recipient.name} · {o.snapshot.businessType} ·{" "}
                 {o.snapshot.currency}
               </h3>
+              {o.snapshot.paymentConditions?.method && (
+                <p>
+                  {L("Zahlungsart", "Payment method")}:{" "}
+                  {o.snapshot.paymentConditions.method.name}
+                </p>
+              )}
+              {o.snapshot.paymentConditions?.term && (
+                <p>
+                  {L("Zahlungsbedingung", "Payment term")}:{" "}
+                  {o.snapshot.paymentConditions.term.name}
+                </p>
+              )}
               <p>
                 {o.acceptedAt
                   ? L("Angenommen", "Accepted")

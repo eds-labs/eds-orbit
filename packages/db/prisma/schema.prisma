@@ -4118,6 +4118,9 @@ model PurchasingSupplier {
   partnerId         String   @db.Uuid
   number            Int
   ownCustomerNumber String?
+  legalForm         String?
+  website           String?
+  defaultLeadTimeDays Int?
   groupId           String?  @db.Uuid
   active            Boolean  @default(true)
   version           Int      @default(1)
@@ -5231,6 +5234,9 @@ model SalesCustomerProfile {
   industry        String?
   website         String?
   registryNumber  String?
+  defaultCurrency        String?
+  defaultPaymentMethodId String? @db.Uuid
+  defaultPaymentTermId    String? @db.Uuid
   groupId         String?   @db.Uuid
   active          Boolean   @default(true)
   version         Int       @default(1)
@@ -5255,6 +5261,8 @@ model PurchasingSupplierSource {
   supplierSku           String
   supplierSkuNormalized String
   supplierLabel         String?
+  leadTimeDays          Int?
+  productUrl            String?
   active                Boolean @default(true)
   preferred             Boolean @default(false)
   version               Int     @default(1)

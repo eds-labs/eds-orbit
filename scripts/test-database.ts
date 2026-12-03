@@ -119,6 +119,10 @@ const AP02_MIGRATIONS = [
   "202612030114_purchasing_import_application",
   "202612030115_purchasing_supplier_stock",
   "202612030116_purchasing_supplier_feed_profiles",
+  "202612030117_purchasing_supplier_profile",
+  "202612030118_purchasing_article_source_details",
+  "202612030119_sales_customer_conditions",
+  "202612030120_purchasing_supplier_lead_time",
 ] as const;
 
 export async function extendAp02GrantProbe(query: (statement: string) => Promise<unknown>) {

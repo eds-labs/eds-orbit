@@ -1,6 +1,13 @@
 import { z } from "zod";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
-import { searchPartnerIdentities } from "../crm/contract.ts";
+import { companyReference, searchPartnerIdentities } from "../crm/contract.ts";
+import { listOfferPaymentConditionOptions } from "../finance/contract.ts";
+import {
+  customerConditionOptionsQuery,
+  customerConditionOptionsView,
+  customerOfferDefaultsView,
+} from "../../../../../packages/schemas/src/sales-customer-conditions.ts";
+import { activeCustomerConditions, currency } from "./customer-conditions.ts";
 import { inModule } from "./http.ts";
 import { READ, WRITE } from "./permissions.ts";
 import * as customers from "./customer-master.ts";
@@ -8,6 +15,72 @@ import * as customers from "./customer-master.ts";
 export const customerMasterRoutes: RoutesContribution = ({ app, auth }) => {
   const base = "/api/projects/:projectId/sales";
   const id = (value: string | undefined) => z.uuid().parse(value);
+  const { $schema: _optionsQuery, ...optionsQuery } = z.toJSONSchema(
+    customerConditionOptionsQuery,
+    { target: "draft-7", io: "input" },
+  );
+  const { $schema: _optionsView, ...optionsView } = z.toJSONSchema(
+    customerConditionOptionsView,
+    { target: "draft-7" },
+  );
+  const { $schema: _offerDefaultsView, ...offerDefaultsView } = z.toJSONSchema(
+    customerOfferDefaultsView,
+    { target: "draft-7" },
+  );
+  const offerDefaultsQuery = z.strictObject({ companyId: z.uuid() });
+  const { $schema: _offerDefaultsQuery, ...offerDefaultsQuerySchema } =
+    z.toJSONSchema(offerDefaultsQuery, { target: "draft-7", io: "input" });
+  app.get(
+    base + "/customer-condition-options",
+    {
+      config: { openApiResponse: "declared" },
+      schema: { querystring: optionsQuery, response: { 200: optionsView } },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inModule(auth, req, WRITE, async (tx, s) => {
+        const { kind, q, currentId } = customerConditionOptionsQuery.parse(
+          req.query,
+        );
+        return {
+          currencies: currency.options,
+          payment: kind
+            ? await listOfferPaymentConditionOptions(tx, s, {
+                kind,
+                q,
+                currentId,
+              })
+            : null,
+        };
+      });
+    },
+  );
+  app.get(
+    base + "/offer-defaults",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        querystring: offerDefaultsQuerySchema,
+        response: { 200: offerDefaultsView },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inModule(auth, req, WRITE, async (tx, s) => {
+        const { companyId } = offerDefaultsQuery.parse(req.query);
+        const company = await companyReference(tx, s, companyId);
+        return (
+          (await activeCustomerConditions(tx, s, company.counterpartyId)) ?? {
+            defaultCurrency: null,
+            defaultPaymentMethodId: null,
+            defaultPaymentTermId: null,
+          }
+        );
+      });
+    },
+  );
   app.get(base + "/customers", (req) =>
     inModule(auth, req, READ, (tx, s) =>
       customers.listCustomers(tx, s, req.query),

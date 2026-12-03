@@ -7,10 +7,10 @@ AP00 status is historical evidence. The package reports record checks run in thi
 
 | Layer | Verified | Implemented | Partial | Missing |
 | --- | ---: | ---: | ---: | ---: |
-| Database | 36 | 14 | 46 | 61 |
-| Backend | 36 | 14 | 46 | 61 |
-| Frontend | 30 | 20 | 43 | 64 |
-| Tests | 29 | 0 | 64 | 64 |
+| Database | 64 | 0 | 37 | 56 |
+| Backend | 64 | 0 | 37 | 56 |
+| Frontend | 63 | 0 | 35 | 59 |
+| Tests | 63 | 0 | 35 | 59 |
 
 ## AP02.1 — Gemeinsamer Geschäftspartnerstamm
 
@@ -20,31 +20,31 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | --- | --- | --- | --- | --- | --- | --- |
 | KUN-003 | Kundentyp (B2B/B2C) | partial | partial | partial | partial | CRM company/person identity is editable. Sales profile classification defaults and explicit transaction behavior remain open. |
 | KUN-004 | Status | partial | partial | partial | partial | The Sales profile has an independent active state. New Sales order policy and legacy taxonomy integration remain open. |
-| KUN-006 | Firmenname | verified | verified | implemented | partial | Canonical name is versioned and editable in CRM. Supplier and Sales read shared identity. Direct rendered rename and every historical consumer were not separately exercised. |
-| KUN-011 | Anrede | implemented | implemented | implemented | partial | The CRM-audience contact editor persists separate typed values. The contact-path safety regression passed; field-specific browser tests and optional Sales/Purchasing projections remain open. |
-| KUN-012 | Titel | implemented | implemented | implemented | partial | The CRM-audience contact editor persists separate typed values. The contact-path safety regression passed; field-specific browser tests and optional Sales/Purchasing projections remain open. |
-| KUN-013 | Vorname | verified | verified | implemented | partial | A scoped contact case persisted the given name, mobile and preferred channel. Browser contact edits and authorized consumer behavior remain open. |
-| KUN-014 | Nachname | implemented | implemented | implemented | partial | The CRM-audience contact editor persists separate typed values. The contact-path safety regression passed; field-specific browser tests and optional Sales/Purchasing projections remain open. |
-| KUN-016 | Telefon | implemented | implemented | implemented | partial | The CRM-audience contact editor persists separate typed values. The contact-path safety regression passed; field-specific browser tests and optional Sales/Purchasing projections remain open. |
-| KUN-017 | Mobiltelefon | verified | verified | implemented | partial | A scoped contact case persisted the given name, mobile and preferred channel. Browser contact edits and authorized consumer behavior remain open. |
-| KUN-018 | E-Mail | implemented | implemented | implemented | partial | CRM maintains independent scoped, named contact rows with email, phone and mobile. Shared manufacturer boundaries were exercised; Sales/Purchasing projections remain open. |
-| KUN-019 | Bevorzugter Kontaktweg | verified | verified | implemented | partial | A scoped contact case persisted the given name, mobile and preferred channel. Browser contact edits and authorized consumer behavior remain open. |
-| KUN-020 | Hauptadresse | partial | partial | partial | partial | CRM supports typed reusable addresses and atomic defaults; authorized purchasing and document address defaults remain open. |
-| KUN-021 | Mehrere Rechnungsadressen | partial | partial | partial | partial | CRM supports typed reusable addresses and atomic defaults; authorized purchasing and document address defaults remain open. |
-| KUN-022 | Mehrere Lieferadressen | partial | partial | partial | partial | Delivery address create/save was exercised through the quick and full CRM views. Logistics and Sales delivery address projections and snapshots remain open. |
-| KUN-023 | Mehrere Ansprechpartner | implemented | implemented | implemented | partial | CRM maintains independent scoped, named contact rows with email, phone and mobile. Shared manufacturer boundaries were exercised; Sales/Purchasing projections remain open. |
-| KUN-024 | Name des Ansprechpartners | implemented | implemented | implemented | partial | CRM maintains independent scoped, named contact rows with email, phone and mobile. Shared manufacturer boundaries were exercised; Sales/Purchasing projections remain open. |
-| KUN-025 | Abteilung | implemented | implemented | implemented | partial | The CRM-audience contact editor persists separate typed values. The contact-path safety regression passed; field-specific browser tests and optional Sales/Purchasing projections remain open. |
-| KUN-026 | Position | implemented | implemented | implemented | partial | The CRM-audience contact editor persists separate typed values. The contact-path safety regression passed; field-specific browser tests and optional Sales/Purchasing projections remain open. |
-| KUN-027 | Kontaktdaten des Ansprechpartners | implemented | implemented | implemented | partial | CRM maintains independent scoped, named contact rows with email, phone and mobile. Shared manufacturer boundaries were exercised; Sales/Purchasing projections remain open. |
+| KUN-006 | Firmenname | verified | verified | verified | verified | The CRM rename retains the canonical partner ID and projects the new name in Sales, Purchasing and Inventory. Historical document values remain pinned. |
+| KUN-011 | Anrede | verified | verified | verified | verified | Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified. |
+| KUN-012 | Titel | verified | verified | verified | verified | Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified. |
+| KUN-013 | Vorname | verified | verified | verified | verified | Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified. |
+| KUN-014 | Nachname | verified | verified | verified | verified | Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified. |
+| KUN-016 | Telefon | verified | verified | verified | verified | Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified. |
+| KUN-017 | Mobiltelefon | verified | verified | verified | verified | Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified. |
+| KUN-018 | E-Mail | verified | verified | verified | verified | Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified. |
+| KUN-019 | Bevorzugter Kontaktweg | verified | verified | verified | verified | Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified. |
+| KUN-020 | Hauptadresse | partial | partial | partial | partial | CRM supports typed international addresses, independent defaults and multiple billing/shipping records with stable IDs. Owning document delivery and billing snapshot contracts remain open. |
+| KUN-021 | Mehrere Rechnungsadressen | partial | partial | partial | partial | CRM supports typed international addresses, independent defaults and multiple billing/shipping records with stable IDs. Owning document delivery and billing snapshot contracts remain open. |
+| KUN-022 | Mehrere Lieferadressen | partial | partial | partial | partial | CRM supports typed international addresses, independent defaults and multiple billing/shipping records with stable IDs. Owning document delivery and billing snapshot contracts remain open. |
+| KUN-023 | Mehrere Ansprechpartner | verified | verified | verified | verified | Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified. |
+| KUN-024 | Name des Ansprechpartners | verified | verified | verified | verified | Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified. |
+| KUN-025 | Abteilung | verified | verified | verified | verified | Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified. |
+| KUN-026 | Position | verified | verified | verified | verified | Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified. |
+| KUN-027 | Kontaktdaten des Ansprechpartners | verified | verified | verified | verified | Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified. |
 | KUN-070 | Lösch- und Sperrstatus | partial | partial | partial | partial | CRM blocking metadata and independent profile archival exist. ERP-wide privacy handling, blocking effects and erasure policy remain open. |
 | KUN-074 | Änderungshistorie | partial | partial | partial | partial | Current CRM owners can page redacted native identity, address and contact operations. Comprehensive Sales and other source changes remain separate. |
-| LIE-004 | Name | verified | verified | implemented | partial | Canonical name is versioned and editable in CRM. Supplier and Sales read shared identity. Direct rendered rename and every historical consumer were not separately exercised. |
-| LIE-006 | Adressen | partial | partial | partial | partial | CRM supports typed reusable addresses and atomic defaults; authorized purchasing and document address defaults remain open. |
-| LIE-008 | Ansprechpartner Vertrieb | partial | partial | partial | partial | CRM contacts carry explicit sales, inside-sales, accounting and support purposes. Supplier-audience dispatch/role projection remains open. |
-| LIE-009 | Ansprechpartner Innendienst | partial | partial | partial | partial | CRM contacts carry explicit sales, inside-sales, accounting and support purposes. Supplier-audience dispatch/role projection remains open. |
-| LIE-010 | Ansprechpartner Buchhaltung | partial | partial | partial | partial | CRM contacts carry explicit sales, inside-sales, accounting and support purposes. Supplier-audience dispatch/role projection remains open. |
-| LIE-011 | Ansprechpartner Support | partial | partial | partial | partial | CRM contacts carry explicit sales, inside-sales, accounting and support purposes. Supplier-audience dispatch/role projection remains open. |
+| LIE-004 | Name | verified | verified | verified | verified | The CRM rename retains the canonical partner ID and projects the new name in Sales, Purchasing and Inventory. Historical document values remain pinned. |
+| LIE-006 | Adressen | partial | partial | partial | partial | CRM supports typed international addresses, independent defaults and multiple billing/shipping records with stable IDs. Owning document delivery and billing snapshot contracts remain open. |
+| LIE-008 | Ansprechpartner Vertrieb | partial | partial | partial | partial | Four typed contact purposes round-trip under the CRM audience. Supplier-audience dispatch, purchase document use and independent Purchasing visibility remain open. |
+| LIE-009 | Ansprechpartner Innendienst | partial | partial | partial | partial | Four typed contact purposes round-trip under the CRM audience. Supplier-audience dispatch, purchase document use and independent Purchasing visibility remain open. |
+| LIE-010 | Ansprechpartner Buchhaltung | partial | partial | partial | partial | Four typed contact purposes round-trip under the CRM audience. Supplier-audience dispatch, purchase document use and independent Purchasing visibility remain open. |
+| LIE-011 | Ansprechpartner Support | partial | partial | partial | partial | Four typed contact purposes round-trip under the CRM audience. Supplier-audience dispatch, purchase document use and independent Purchasing visibility remain open. |
 
 ## AP02.2 — Kundenverwaltung
 
@@ -54,10 +54,10 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | --- | --- | --- | --- | --- | --- | --- |
 | KUN-001 | Kundennummer | partial | partial | partial | partial | Immutable project-local numbering works, including concurrent creation. Customer number import/backfill and configurable formatting remain open. |
 | KUN-002 | Debitorennummer | missing | missing | missing | missing | A customer-specific debtor account/number and migration from existing references are absent. |
-| KUN-005 | Kunde seit | implemented | implemented | implemented | partial | Sales profiles persist and edit the field independently of the partner identity. Field-specific validation, output and consumer acceptance remain open. |
-| KUN-007 | Rechtsform | implemented | implemented | implemented | partial | Sales profiles persist and edit the field independently of the partner identity. Field-specific validation, output and consumer acceptance remain open. |
-| KUN-008 | Branche | implemented | implemented | implemented | partial | Sales profiles persist and edit the field independently of the partner identity. Field-specific validation, output and consumer acceptance remain open. |
-| KUN-009 | Website | implemented | implemented | implemented | partial | Sales profiles persist and edit the field independently of the partner identity. Field-specific validation, output and consumer acceptance remain open. |
+| KUN-005 | Kunde seit | verified | verified | verified | verified | Sales profile edits round-trip with scoped identity and authorization, including ISO leap-day dating, trimmed optional text and an HTTP(S) website. |
+| KUN-007 | Rechtsform | verified | verified | verified | verified | Sales profile edits round-trip with scoped identity and authorization, including ISO leap-day dating, trimmed optional text and an HTTP(S) website. |
+| KUN-008 | Branche | verified | verified | verified | verified | Sales profile edits round-trip with scoped identity and authorization, including ISO leap-day dating, trimmed optional text and an HTTP(S) website. |
+| KUN-009 | Website | verified | verified | verified | verified | Sales profile edits round-trip with scoped identity and authorization, including ISO leap-day dating, trimmed optional text and an HTTP(S) website. |
 | KUN-010 | Handelsregisterdaten | partial | partial | partial | partial | Sales profiles store a registry number. Jurisdiction and typed register details remain open. |
 | KUN-015 | Geburtsdatum (optional, Zweck und Rechtsgrundlage prüfen) | missing | missing | missing | missing | Confirm need, purpose, access and retention before adding optional birth date. |
 | KUN-028 | USt-IdNr. | partial | partial | missing | missing | Distinguish VAT ID from national tax number, jurisdiction, verification and user entry; current CRM UI posts only name/roles. |
@@ -84,15 +84,15 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | --- | --- | --- | --- | --- | --- | --- |
 | LIE-001 | Lieferantennummer | partial | partial | partial | partial | Purchasing allocates immutable supplier numbers with concurrency protection; format configuration and conversion of legacy data remain open. |
 | LIE-002 | Kreditorennummer | missing | missing | missing | missing | Create supplier creditor identity if bookkeeping requires it, linked to shared party. |
-| LIE-003 | Eigene Kundennummer beim Lieferanten | verified | verified | verified | partial | The Purchasing profile supports its customer number at the supplier and scoped group assignment and archive. Differential browser coverage is recorded in the package report. |
-| LIE-005 | Rechtsform | missing | missing | missing | missing | Store independent optional legal form; leave current matching/full name stable. |
-| LIE-007 | Website | missing | missing | missing | missing | Expose a separately validated supplier website in partner extension. |
+| LIE-003 | Eigene Kundennummer beim Lieferanten | verified | verified | verified | verified | The native Purchasing profile preserves the exact own-customer reference with leading zeros across quick/full drafts and persisted reads. |
+| LIE-005 | Rechtsform | verified | verified | verified | verified | Purchasing owns independent legal form and HTTP(S) website values, verified through native quick/full view, exact API reads, role and validation cases. |
+| LIE-007 | Website | verified | verified | verified | verified | Purchasing owns independent legal form and HTTP(S) website values, verified through native quick/full view, exact API reads, role and validation cases. |
 | LIE-012 | USt-IdNr. | partial | partial | missing | missing | Validate VAT ID with country/type; supplier view/editor and exact evidence missing. |
 | LIE-013 | Steuerkategorie | missing | missing | missing | missing | Define supplier tax rules/defaults and freeze applied tax in procurement/finance documents. |
 | LIE-018 | IBAN | missing | missing | missing | missing | Define protected supplier bank account relation, verified change workflow and audit, before collecting IBAN. |
 | LIE-019 | BIC | missing | missing | missing | missing | Add optional verified BIC with relevant country/instrument constraints if required. |
 | LIE-020 | Kontoinhaber | missing | missing | missing | missing | Persist account holder on verified supplier bank relation, restrict display and log only identifiers. |
-| STD-002 | Lieferantengruppen | verified | verified | implemented | partial | The Purchasing profile supports scoped group assignment and archive. API coverage includes authorization and historic references. Group UI has independent acceptance pending. |
+| STD-002 | Lieferantengruppen | verified | verified | verified | verified | Buyer-side groups can be created, assigned, filtered and archived while keeping historical supplier assignments. Native quick/full browser and role tests passed. |
 
 ## AP02.4 — Zahlungs-, Liefer- und Konditionsstammdaten
 
@@ -103,10 +103,10 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | KUN-033 | Preisliste | missing | missing | missing | missing | Add scoped customer/list relation and precedence resolution in AP03. |
 | KUN-034 | Individueller Rabatt | missing | missing | missing | missing | Customer-specific discount rule, bounds, precedence, approval and snapshot are absent. |
 | KUN-035 | Sonderpreise | missing | missing | missing | missing | Persist negotiated rule scope and period, define override precedence and snapshot. |
-| KUN-036 | Zahlungsart | partial | partial | partial | partial | Explicit Sales acceptance and invoice snapshots consume versioned Finance conditions. Customer default ownership, Sales picker and settlement behavior remain open. |
-| KUN-037 | Zahlungsziel | partial | partial | partial | partial | Explicit Sales acceptance and invoice snapshots consume versioned Finance conditions. Customer default ownership, Sales picker and settlement behavior remain open. |
-| KUN-038 | Skonto | partial | partial | partial | partial | Explicit Sales acceptance and invoice snapshots consume versioned Finance conditions. Customer default ownership, Sales picker and settlement behavior remain open. |
-| KUN-039 | Währung | partial | partial | partial | partial | No default currency stored and resolved per customer; document value remains historical. |
+| KUN-036 | Zahlungsart | verified | verified | verified | verified | Sales can store a scoped Finance-owned method/term as the customer default. Offers pin effective versions, support explicit overrides and retain older selections through issuance. |
+| KUN-037 | Zahlungsziel | verified | verified | verified | verified | Sales can store a scoped Finance-owned method/term as the customer default. Offers pin effective versions, support explicit overrides and retain older selections through issuance. |
+| KUN-038 | Skonto | verified | verified | partial | partial | The Finance term carries its signed-off discount schedule into immutable Sales and invoice snapshots. Dedicated discount output and early-payment accounting remain open. |
+| KUN-039 | Währung | verified | verified | verified | verified | A supported customer currency defaults only the first offer revision when omitted. Explicit choice and historical values persist without a conversion or inferred currency. |
 | KUN-046 | Standardversandart | missing | missing | missing | missing | Bind an optional eligible service to the customer only after the logistics rule model is known. |
 | KUN-047 | Lieferbedingungen | missing | missing | missing | missing | Define default and per-order override; retain agreed terms on documents. |
 | KUN-048 | Versandhinweise | missing | missing | missing | missing | Define instructions with edit/view privacy and whether an order snapshots them. |
@@ -118,7 +118,7 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | LIE-024 | Mindermengenzuschlag | missing | missing | missing | missing | Define surcharge calculation from order context; snapshot selected terms on order and handoff. |
 | LIE-025 | Frachtkosten | missing | missing | missing | missing | Model supplier inbound freight rule and settlement mapping separately from outgoing label cost. |
 | LIE-026 | Versandkostenfreie Bestellgrenze | missing | missing | missing | missing | Define eligible spend/currency/override; test boundary and invoice discrepancy handling. |
-| LIE-027 | Standardlieferzeit | missing | missing | missing | missing | Set supplier default, units, exceptions and hierarchy against item-specific sourcing lead time. |
+| LIE-027 | Standardlieferzeit | verified | verified | verified | verified | Purchasing stores standard calendar days with explicit zero and unset. A source override takes precedence and both source workspaces identify supplier fallback. |
 | LIE-028 | Liefertage | missing | missing | missing | missing | Define calendar timezone, business-day semantics and exception source. |
 | LIE-029 | Lieferbedingungen | missing | missing | missing | missing | Create reusable supplier delivery conditions with order snapshot where applicable. |
 | LIE-030 | Dropshipping aktiv | missing | missing | missing | missing | Specify eligibility and the Sales→Purchasing→supplier handoff with routing and permission rules. |
@@ -135,27 +135,27 @@ AP00 status is historical evidence. The package reports record checks run in thi
 
 | ID | Requirement | Database | Backend | Frontend | Tests | Next work or evidence |
 | --- | --- | --- | --- | --- | --- | --- |
-| BEZ-001 | Mehrere Lieferanten pro Artikel | partial | partial | partial | partial | Purchasing supports scoped supplier/article links, supplier SKU and label, concurrent preference changes and an authorized supplier view. Inventory article-workspace navigation and broader source policy remain open. |
-| BEZ-002 | Bevorzugter Lieferant | partial | partial | partial | partial | Purchasing supports scoped supplier/article links, supplier SKU and label, concurrent preference changes and an authorized supplier view. Inventory article-workspace navigation and broader source policy remain open. |
-| BEZ-003 | Lieferantenartikelnummer | partial | partial | partial | partial | Purchasing supports scoped supplier/article links, supplier SKU and label, concurrent preference changes and an authorized supplier view. Inventory article-workspace navigation and broader source policy remain open. |
-| BEZ-004 | Artikelbezeichnung beim Lieferanten | partial | partial | partial | partial | Purchasing supports scoped supplier/article links, supplier SKU and label, concurrent preference changes and an authorized supplier view. Inventory article-workspace navigation and broader source policy remain open. |
+| BEZ-001 | Mehrere Lieferanten pro Artikel | verified | verified | verified | verified | Both native workspaces list the same scoped article/supplier source. Leading zeros, exact links, paged reads, concurrent preference, archival and independent roles are verified. |
+| BEZ-002 | Bevorzugter Lieferant | verified | verified | verified | verified | Both native workspaces list the same scoped article/supplier source. Leading zeros, exact links, paged reads, concurrent preference, archival and independent roles are verified. |
+| BEZ-003 | Lieferantenartikelnummer | verified | verified | verified | verified | Both native workspaces list the same scoped article/supplier source. Leading zeros, exact links, paged reads, concurrent preference, archival and independent roles are verified. |
+| BEZ-004 | Artikelbezeichnung beim Lieferanten | verified | verified | verified | verified | Both native workspaces list the same scoped article/supplier source. Leading zeros, exact links, paged reads, concurrent preference, archival and independent roles are verified. |
 | BEZ-005 | Einkaufspreis je Lieferant | partial | partial | partial | partial | Purchasing has immutable dated, exact net price revisions with currency and Inventory unit ratios. Stock-tracked orders now freeze the selected revision. Purchasing price comparison across units or currencies, full validity windows and tiers remain open. |
 | BEZ-006 | Einkaufswährung | partial | partial | partial | partial | Purchasing has immutable dated, exact net price revisions with currency and Inventory unit ratios. Stock-tracked orders now freeze the selected revision. Purchasing price comparison across units or currencies, full validity windows and tiers remain open. |
 | BEZ-007 | Einkaufsstaffelpreise | missing | missing | missing | missing | Represent boundary, unit, currency and rule validity; test overlaps. |
 | BEZ-008 | Mindestbestellmenge | missing | missing | missing | missing | Add positive supplier minimum and check proposed purchase line unit/quantity. |
 | BEZ-009 | Bestellintervall / Bestellvielfaches | missing | missing | missing | missing | Clarify minimum multiple versus calendar cadence and enforce with item unit conversion. |
 | BEZ-010 | Verpackungseinheit | missing | missing | missing | missing | Define units and exact conversion ratios for inbound ordering/receipt. |
-| BEZ-011 | Lieferzeit | missing | missing | missing | missing | Define item/vendor lead-time override and precedence against supplier default. |
+| BEZ-011 | Lieferzeit | verified | verified | verified | verified | Optional calendar days apply to the individual source, with an explicit zero and a supplier-level fallback. Both source views use the same precedence. |
 | BEZ-012 | Lieferantenbestand | verified | verified | verified | verified | Scoped supplier availability reports show exact quantities, including zero and missing, independently of internal Inventory. |
 | BEZ-013 | Letzte Bestandsaktualisierung | verified | verified | verified | verified | The supplier report time, acceptance time, age and owner-configured expiry are verified through HTTP and browser flows. |
 | BEZ-014 | Dropshipping möglich | missing | missing | missing | missing | Add per-source override of approved supplier policy, with handoff and traceability. |
-| BEZ-015 | Lieferanten-Produktlink | missing | missing | missing | missing | Define validated supplier article link in source relation, handle disabled supplier visibility. |
+| BEZ-015 | Lieferanten-Produktlink | verified | verified | verified | verified | The owner maintains an optional HTTP(S) product URL with credential and scheme validation. Both native projections expose the exact safe link. |
 | BEZ-016 | Gültigkeitszeitraum der Konditionen | partial | partial | partial | partial | Purchasing has immutable dated, exact net price revisions with currency and Inventory unit ratios. Stock-tracked orders now freeze the selected revision. Purchasing price comparison across units or currencies, full validity windows and tiers remain open. |
 | BEZ-017 | Historie der Einkaufspreise | partial | partial | partial | partial | Purchasing has immutable dated, exact net price revisions with currency and Inventory unit ratios. Stock-tracked orders now freeze the selected revision. Purchasing price comparison across units or currencies, full validity windows and tiers remain open. |
 | BEZ-018 | Automatischer Lieferantenpreisvergleich | missing | missing | missing | missing | Define ranking inputs, currency/date, minimum constraints and reason; avoid writing redundant price outputs. |
 | LIE-021 | Einkaufspreisliste | missing | missing | missing | missing | Model price list, scoped supplier/item identity, currency/version/effective dates; link supplier import preview. |
 | LIE-022 | Rabattstaffeln | missing | missing | missing | missing | Define tier thresholds, overlap/rounding and priority against item price schedules. |
-| LIE-033 | Zugeordnete Artikel | partial | partial | partial | partial | Purchasing supports scoped supplier/article links, supplier SKU and label, concurrent preference changes and an authorized supplier view. Inventory article-workspace navigation and broader source policy remain open. |
+| LIE-033 | Zugeordnete Artikel | verified | verified | verified | verified | Both native workspaces list the same scoped article/supplier source. Leading zeros, exact links, paged reads, concurrent preference, archival and independent roles are verified. |
 | LIE-050 | Preislisten | partial | partial | partial | partial | Design typed supplier-specific artifact references and relationship to executable price-list versions. |
 
 ## AP02.6 — Beschaffungsprozesse

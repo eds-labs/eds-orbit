@@ -46,17 +46,21 @@ import {
   invoiceDetail,
   assertIncomeCategory,
   paymentCalendarDeadline,
-  resolvePaymentCondition,
 } from "../finance/contract.ts";
 
 import {
   CURRENCY_DECIMALS,
-  type Currency,
   convert,
   formatMicros,
   parseAmount,
 } from "../finance/contract.ts";
 import { assertPdfLineText, invoicePdf } from "./pdf.ts";
+import {
+  activeCustomerConditions,
+  currency,
+  paymentConditionSelection,
+  selectOfferPaymentConditions,
+} from "./customer-conditions.ts";
 import {
   enableSetSalesWrites,
   fulfilmentPositions,
@@ -75,10 +79,7 @@ function readOfferSets(setSnapshots: unknown, lineCount: number) {
   if (sets.length !== lineCount) fail("SET_OFFER_SNAPSHOT_INVALID");
   return sets;
 }
-export const currency = z.enum(
-  Object.keys(CURRENCY_DECIMALS) as [Currency, ...Currency[]],
-);
-export { ids, json, day };
+export { currency, ids, json, day };
 const fail = (code: string): never => {
   throw new DomainError(code, 409);
 };
@@ -115,6 +116,7 @@ const oneSource = {
   message: "Choose an inventory position or an article",
 };
 const offerDraft = offerHeader.extend({
+  currency: currency.optional(),
   lines: z
     .array(
       offerLineFields
@@ -294,45 +296,6 @@ export async function releaseIssuer(tx: DbTx, s: Scope, raw: unknown) {
   });
   return row;
 }
-const paymentConditionSelection = z
-  .strictObject({
-    methodId: z.uuid().optional(),
-    termId: z.uuid().optional(),
-  })
-  .refine((choice) => Boolean(choice.methodId || choice.termId));
-
-async function selectOfferPaymentConditions(
-  tx: DbTx,
-  s: Scope,
-  choice: z.infer<typeof paymentConditionSelection>,
-) {
-  const on = new Date().toISOString().slice(0, 10);
-  const selected: z.infer<typeof selectedPaymentConditions> = {};
-  if (choice.methodId) {
-    const resolved = await resolvePaymentCondition(tx, s, {
-      id: choice.methodId,
-      kind: "method",
-      on,
-    });
-    if (resolved.kind === "method") {
-      const { dueOn, discountUntil, ...method } = resolved;
-      selected.method = method;
-    } else fail("PAYMENT_CONDITION_KIND_MISMATCH");
-  }
-  if (choice.termId) {
-    const resolved = await resolvePaymentCondition(tx, s, {
-      id: choice.termId,
-      kind: "term",
-      on,
-    });
-    if (resolved.kind === "term") {
-      const { dueOn, discountUntil, ...term } = resolved;
-      selected.term = term;
-    } else fail("PAYMENT_CONDITION_KIND_MISMATCH");
-  }
-  return selected;
-}
-
 export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
   await requireModule(tx, s);
   const i = z
@@ -345,7 +308,7 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
     })
     .strict()
     .parse(raw);
-  await companyReference(tx, s, i.companyId);
+  const company = await companyReference(tx, s, i.companyId);
   const previous = await tx.financeSaleOffer.findFirst({
     where: {
       projectId: s.projectId,
@@ -386,7 +349,9 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
   const articleTypes = await assertOfferReferences(tx, s, references, "new");
   const previousRevision =
     i.revision > 1 &&
-    (articleTypes.includes("bundle") || i.paymentConditions === undefined)
+    (articleTypes.includes("bundle") ||
+      i.paymentConditions === undefined ||
+      i.snapshot.currency === undefined)
       ? await tx.financeSaleOffer.findFirst({
           where: {
             projectId: s.projectId,
@@ -398,11 +363,24 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
           select: { setSnapshots: true, snapshot: true },
         })
       : null;
+  const previousSnapshot = previousRevision
+    ? offerSnapshot.parse(previousRevision.snapshot)
+    : null;
+  const customer =
+    !previousRevision &&
+    (i.snapshot.currency === undefined || i.paymentConditions === undefined)
+      ? await activeCustomerConditions(tx, s, company.counterpartyId)
+      : null;
+  const offerCurrency =
+    i.snapshot.currency ??
+    previousSnapshot?.currency ??
+    customer?.defaultCurrency;
+  if (!offerCurrency) throw new DomainError("OFFER_CURRENCY_REQUIRED", 422);
   const previousSets =
     articleTypes.includes("bundle") && previousRevision?.setSnapshots
       ? readOfferSets(
           previousRevision.setSnapshots,
-          offerSnapshot.parse(previousRevision.snapshot).lines.length,
+          previousSnapshot!.lines.length,
         )
       : null;
   const pinnedSets = new Map<string, SetSnapshot>();
@@ -443,8 +421,7 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
       sets.push(null);
     }
     if (line.categoryId) await assertIncomeCategory(tx, s, line.categoryId);
-    if (parseAmount(line.unitNet, i.snapshot.currency) <= 0n)
-      fail("PRICE_INVALID");
+    if (parseAmount(line.unitNet, offerCurrency) <= 0n) fail("PRICE_INVALID");
   }
   const defaults =
     references.length || i.snapshot.contentLanguage
@@ -455,14 +432,23 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
           i.snapshot.contentLanguage,
         )
       : null;
-  const conditions = i.paymentConditions
-    ? await selectOfferPaymentConditions(tx, s, i.paymentConditions)
-    : i.paymentConditions === undefined && previousRevision
-      ? offerSnapshot.parse(previousRevision.snapshot).paymentConditions
+  const selection =
+    i.paymentConditions === undefined &&
+    (customer?.defaultPaymentMethodId || customer?.defaultPaymentTermId)
+      ? {
+          methodId: customer.defaultPaymentMethodId ?? undefined,
+          termId: customer.defaultPaymentTermId ?? undefined,
+        }
+      : i.paymentConditions;
+  const conditions = selection
+    ? await selectOfferPaymentConditions(tx, s, selection)
+    : i.paymentConditions === undefined
+      ? previousSnapshot?.paymentConditions
       : undefined;
   let referenceIndex = 0;
   const snapshot = offerSnapshot.parse({
     ...i.snapshot,
+    currency: offerCurrency,
     ...(conditions ? { paymentConditions: conditions } : {}),
     ...(defaults ? { contentLanguage: defaults.language } : {}),
     lines: i.snapshot.lines.map((line) => {

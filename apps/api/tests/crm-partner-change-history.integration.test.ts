@@ -212,4 +212,57 @@ describe.skipIf(
     }
     expect((await history()).statusCode).toBe(200);
   });
+  it("rechecks the current CRM role before disclosing or changing partner contact data", async () => {
+    const directory = `/api/projects/${scope.projectId}/crm/partners`;
+    const detail = `${directory}/${partnerId}`;
+    const origin = process.env.APP_ORIGIN!;
+    const editorHeaders = { origin, cookie: cookies.get(editorId)! };
+    const getMaster = (url: string, headers = editorHeaders) =>
+      app.inject({ method: "GET", url, headers });
+
+    const current = await getMaster(detail);
+    expect(current.statusCode).toBe(200);
+    expect(current.json().contacts).toContainEqual(
+      expect.objectContaining({ email: privateValue }),
+    );
+    expect(
+      (await getMaster(`${directory}/${siblingPartnerId}`)).statusCode,
+    ).toBe(404);
+
+    const member = {
+      projectId: scope.projectId,
+      userId: editorId,
+      moduleId: "crm",
+    };
+    await authDb.projectMemberModuleRole.create({
+      data: { ...member, workspaceId: scope.workspaceId, role: "viewer" },
+    });
+    try {
+      const denied = await getMaster(detail);
+      expect(denied.statusCode).toBe(403);
+      expect(denied.body).not.toContain(privateValue);
+      expect((await getMaster(directory)).statusCode).toBe(403);
+      const write = await app.inject({
+        method: "PATCH",
+        url: detail,
+        headers: editorHeaders,
+        payload: {
+          version: current.json().version,
+          operation: "update_identity",
+          name: "Denied editor rename",
+        },
+      });
+      expect(write.statusCode).toBe(403);
+      const retained = await getMaster(detail, {
+        origin,
+        cookie: cookies.get(scope.userId)!,
+      });
+      expect(retained.statusCode).toBe(200);
+      expect(retained.json()).toEqual(current.json());
+    } finally {
+      await authDb.projectMemberModuleRole.delete({
+        where: { projectId_userId_moduleId: member },
+      });
+    }
+  });
 });

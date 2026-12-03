@@ -431,6 +431,210 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       vi.stubEnv("ORBIT_PURCHASING", "true");
     });
 
+    it("keeps supplier legal form and website versioned, scoped and out of shared partner projections", async () => {
+      const identity = await partner("Synthetic supplier profile details");
+      const website = "https://supplier-profile.example.invalid/terms";
+      const missing = await success<Supplier>(
+        purchasing("POST", "/suppliers", { partnerId: identity.id }),
+      );
+      expect(missing).toMatchObject({ legalForm: null, website: null });
+
+      const path = `/suppliers/${missing.id}`;
+      const changes = {
+        version: missing.version,
+        legalForm: "  GmbH  ",
+        website: `  ${website}  `,
+      };
+      await failure(
+        purchasing("PATCH", path, changes, "viewer"),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        purchasing("PATCH", path, changes, "owner", siblingId),
+        404,
+        "NOT_FOUND",
+      );
+      for (const invalid of [
+        "ftp://supplier-profile.example.invalid",
+        "https://username:password@supplier-profile.example.invalid",
+        "https://",
+      ]) {
+        await failure(
+          purchasing("PATCH", path, {
+            version: missing.version,
+            website: invalid,
+          }),
+          400,
+          "VALIDATION_FAILED",
+        );
+      }
+      await failure(
+        purchasing("PATCH", path, {
+          version: missing.version,
+          legalForm: "GmbH\tCo",
+        }),
+        400,
+        "VALIDATION_FAILED",
+      );
+
+      const updated = await success<Supplier>(
+        purchasing("PATCH", path, changes, "editor"),
+      );
+      expect(updated).toMatchObject({
+        legalForm: "GmbH",
+        website,
+        version: missing.version + 1,
+      });
+      expect(
+        await success<Supplier>(purchasing("GET", path, undefined, "viewer")),
+      ).toEqual(updated);
+      const list = await success<{ items: Supplier[] }>(
+        purchasing(
+          "GET",
+          "/suppliers?q=Synthetic%20supplier%20profile%20details",
+          undefined,
+          "viewer",
+        ),
+      );
+      expect(list.items).toEqual([updated]);
+      const picker = await success<{
+        items: Array<{ id: string; name: string }>;
+      }>(
+        purchasing(
+          "GET",
+          "/partners?q=Synthetic%20supplier%20profile%20details",
+        ),
+      );
+      expect(picker.items).toEqual([{ id: identity.id, name: identity.name }]);
+      await failure(
+        purchasing("PATCH", path, changes),
+        409,
+        "VERSION_CONFLICT",
+      );
+
+      const customer = await success<Supplier>(
+        purchasing("PATCH", path, {
+          version: updated.version,
+          ownCustomerNumber: "00714",
+        }),
+      );
+      expect(customer).toMatchObject({
+        ownCustomerNumber: "00714",
+        legalForm: "GmbH",
+        website,
+      });
+      const cleared = await success<Supplier>(
+        purchasing("PATCH", path, { version: customer.version, website: null }),
+      );
+      expect(cleared).toMatchObject({
+        legalForm: "GmbH",
+        ownCustomerNumber: "00714",
+        website: null,
+      });
+
+      const auditEvents = await scoped(workspaceId, projectId, (tx) =>
+        tx.auditEvent.findMany({
+          where: {
+            workspaceId,
+            projectId,
+            resourceId: missing.id,
+            action: "purchasing.supplier.updated",
+          },
+          select: { metadata: true },
+        }),
+      );
+      expect(auditEvents).toHaveLength(3);
+      expect(auditEvents).toEqual(
+        expect.arrayContaining([
+          { metadata: { fields: ["legalForm", "website"] } },
+          { metadata: { fields: ["ownCustomerNumber"] } },
+          { metadata: { fields: ["website"] } },
+        ]),
+      );
+
+      const registered = await success<Supplier>(
+        purchasing(
+          "POST",
+          "/suppliers",
+          {
+            partnerName: "Synthetic supplier initial legal details",
+            legalForm: "Limited",
+            website,
+          },
+          "editor",
+        ),
+      );
+      expect(registered).toMatchObject({
+        legalForm: "Limited",
+        website,
+        version: 1,
+      });
+    });
+
+    it("preserves zero as a supplier lead time and keeps an unset value distinct", async () => {
+      const current = await success<Supplier>(
+        purchasing(
+          "POST",
+          "/suppliers",
+          {
+            partnerName: "Synthetic supplier lead-time condition",
+            defaultLeadTimeDays: 0,
+          },
+          "editor",
+        ),
+      );
+      expect(current.defaultLeadTimeDays).toBe(0);
+      const path = `/suppliers/${current.id}`;
+      expect(
+        await success<Supplier>(purchasing("GET", path, undefined, "viewer")),
+      ).toMatchObject({ defaultLeadTimeDays: 0 });
+      await failure(
+        purchasing(
+          "PATCH",
+          path,
+          { version: current.version, defaultLeadTimeDays: 2 },
+          "viewer",
+        ),
+        403,
+        "FORBIDDEN",
+      );
+      for (const invalid of [-1, 0.5, 2_147_483_648]) {
+        await failure(
+          purchasing("PATCH", path, {
+            version: current.version,
+            defaultLeadTimeDays: invalid,
+          }),
+          400,
+          "VALIDATION_FAILED",
+        );
+      }
+      const updated = await success<Supplier>(
+        purchasing(
+          "PATCH",
+          path,
+          { version: current.version, defaultLeadTimeDays: 14 },
+          "editor",
+        ),
+      );
+      expect(updated).toMatchObject({
+        defaultLeadTimeDays: 14,
+        version: current.version + 1,
+      });
+      const cleared = await success<Supplier>(
+        purchasing(
+          "PATCH",
+          path,
+          { version: updated.version, defaultLeadTimeDays: null },
+          "editor",
+        ),
+      );
+      expect(cleared.defaultLeadTimeDays).toBeNull();
+      expect(
+        await success<Supplier>(purchasing("GET", path, undefined, "viewer")),
+      ).toMatchObject({ defaultLeadTimeDays: null });
+    });
+
     it("allocates project-local numbers concurrently and preserves archived groups and optimistic locking", async () => {
       const group = await success<SupplierGroup>(
         purchasing("POST", "/supplier-groups", {
@@ -614,17 +818,35 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         409,
         "ARTICLE_PURCHASE_DISABLED",
       );
+      for (const fields of [
+        { leadTimeDays: -1 },
+        { leadTimeDays: 2.5 },
+        { productUrl: "file:///etc/hosts" },
+        { productUrl: "https://synthetic:credential@example.invalid/item" },
+      ]) {
+        const response = await purchasing("POST", aPath, {
+          articleId: local.id,
+          supplierSku: "000-A/01",
+          ...fields,
+        });
+        expect(response.statusCode).toBe(400);
+      }
+      const productUrl = "https://example.invalid/item/000-A%2F01";
       const sourceA = await success<SupplierSource>(
         purchasing("POST", aPath, {
           articleId: local.id,
           supplierSku: "000-A/01",
           supplierLabel: "First source",
+          leadTimeDays: 0,
+          productUrl,
         }),
       );
       expect(sourceA).toMatchObject({
         supplierId: a.id,
         article: { id: local.id },
         supplierSku: "000-A/01",
+        leadTimeDays: 0,
+        productUrl,
         preferred: false,
       });
       await failure(
@@ -642,13 +864,46 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         }),
       );
 
+      expect(sourceB).toMatchObject({ leadTimeDays: null, productUrl: null });
+      const sourceAUpdate = await success<SupplierSource>(
+        purchasing("PATCH", `${aPath}/${sourceA.id}`, {
+          version: sourceA.version,
+          leadTimeDays: 3,
+          productUrl: null,
+        }),
+      );
+      expect(sourceAUpdate).toMatchObject({
+        leadTimeDays: 3,
+        productUrl: null,
+      });
+      const firstPage = await success<{
+        items: (SupplierSource & {
+          supplierName: string;
+          supplierActive: boolean;
+        })[];
+        total: number;
+      }>(purchasing("GET", `${articlePath}?pageSize=1`));
+      expect(firstPage).toMatchObject({
+        total: 2,
+        items: [
+          { ...sourceAUpdate, supplierName: left.name, supplierActive: true },
+        ],
+      });
+      const secondPage = await success<typeof firstPage>(
+        purchasing("GET", `${articlePath}?pageSize=1&page=2`),
+      );
+      expect(secondPage.items).toMatchObject([
+        { ...sourceB, supplierName: right.name },
+      ]);
+      expect(firstPage.items[0]).not.toHaveProperty("price");
+
       const setPreferred = (path: string, source: SupplierSource) =>
         purchasing("PATCH", `${path}/${source.id}`, {
           version: source.version,
           preference: { preferred: true, expectedPreferredId: null },
         });
       const attempts = await Promise.all([
-        setPreferred(aPath, sourceA),
+        setPreferred(aPath, sourceAUpdate),
         setPreferred(bPath, sourceB),
       ]);
       expect(attempts.map(({ statusCode }) => statusCode).sort()).toEqual([

@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
 import type { z } from "zod";
-import type { DbTx } from "../../../../../packages/db/src/index.ts";
+import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import type * as schemas from "../../../../../packages/schemas/src/purchasing.ts";
 import {
   purchasingArticleReferences,
   requirePurchasableArticle,
 } from "../inventory/contract.ts";
+import { partnerIdentityProjection } from "../crm/contract.ts";
 import { audit, DomainError } from "../../shared.ts";
 
 const scopeWhere = ({ workspaceId, projectId }: Scope) => ({
@@ -67,6 +68,8 @@ function projection(
     supplierId,
     supplierSku,
     supplierLabel,
+    leadTimeDays,
+    productUrl,
     active,
     preferred,
     version,
@@ -77,6 +80,8 @@ function projection(
     article,
     supplierSku,
     supplierLabel,
+    leadTimeDays,
+    productUrl,
     active,
     preferred,
     version,
@@ -99,10 +104,38 @@ export async function listArticleSources(
   articleId: string,
   query: z.output<typeof schemas.sourceQuery>,
 ) {
-  const [article] = await purchasingArticleReferences(tx, scope, [articleId]);
-  if (!article) throw new DomainError("NOT_FOUND", 404);
+  if (!(await purchasingArticleReferences(tx, scope, [articleId])).length)
+    throw new DomainError("NOT_FOUND", 404);
+  const page = await sourcesPage(tx, scope, { articleId }, query);
+  const supplierIds = [
+    ...new Set(page.items.map(({ supplierId }) => supplierId)),
+  ];
+  const suppliers = supplierIds.length
+    ? await tx.$queryRaw<
+        {
+          id: string;
+          supplierName: string;
+          supplierActive: boolean;
+          supplierLeadTimeDays: number | null;
+        }[]
+      >`
+        SELECT s.id, p.name AS "supplierName", s.active AS "supplierActive",
+          s."defaultLeadTimeDays" AS "supplierLeadTimeDays"
+        FROM "PurchasingSupplier" s
+        JOIN (${partnerIdentityProjection(scope)}) p ON p.id = s."partnerId"
+        WHERE s."workspaceId" = ${scope.workspaceId}::uuid
+          AND s."projectId" = ${scope.projectId}::uuid
+          AND s.id IN (${Prisma.join(supplierIds.map((id) => Prisma.sql`${id}::uuid`))})
+      `
+    : [];
+  const byId = new Map(suppliers.map(({ id, ...supplier }) => [id, supplier]));
   return {
-    ...(await sourcesPage(tx, scope, { articleId }, query)),
+    ...page,
+    items: page.items.map((row) => {
+      const supplier = byId.get(row.supplierId);
+      if (!supplier) throw new DomainError("NOT_FOUND", 404);
+      return { ...row, ...supplier };
+    }),
     preferredSourceId: await preferredId(tx, scope, articleId),
   };
 }

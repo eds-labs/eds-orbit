@@ -102,44 +102,66 @@ export function SupplierSources({
         <Empty title={L("Keine Bezugsquellen", "No supplier sources")} />
       )}
       <ul className={styles.sourceList}>
-        {list.data.items.map((row) => (
-          <li key={row.id} className={styles.sourceRow}>
-            <div className={styles.field}>
-              <Link href={`/p/${encodeURIComponent(project.id)}/inventory/articles/${row.article.id}`}>
-                {row.article.name}
-              </Link>
-              <span>
-                {row.article.sku} · {row.supplierSku}
-                {row.supplierLabel && ` · ${row.supplierLabel}`}
-              </span>
-            </div>
-            <div className={styles.actions}>
-              {row.preferred && (
-                <Badge tone="success">{L("Bevorzugt", "Preferred")}</Badge>
-              )}
-              {!row.active && <Badge>{L("Archiviert", "Archived")}</Badge>}
-              {canWrite && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setPrices(row)}
+        {list.data.items.map((row) => {
+          const leadTime = row.leadTimeDays ?? supplier.defaultLeadTimeDays;
+          return (
+            <li key={row.id} className={styles.sourceRow}>
+              <div className={styles.field}>
+                <Link
+                  href={`/p/${encodeURIComponent(project.id)}/inventory/articles/${row.article.id}`}
                 >
-                  {L("Preise", "Prices")}
-                </Button>
-              )}
-              {canWrite && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setEditor({ source: row })}
-                  aria-label={`${L("Bezugsquelle bearbeiten", "Edit source")} ${row.supplierSku}`}
-                >
-                  {L("Bearbeiten", "Edit")}
-                </Button>
-              )}
-            </div>
-          </li>
-        ))}
+                  {row.article.name}
+                </Link>
+                <span>
+                  {row.article.sku} · {row.supplierSku}
+                  {row.supplierLabel && ` · ${row.supplierLabel}`}
+                </span>
+                {leadTime !== null && (
+                  <span>
+                    {L("Lieferzeit", "Lead time")}: {leadTime}{" "}
+                    {L("Kalendertage", "calendar days")}
+                    {row.leadTimeDays === null &&
+                      L(" · Lieferantenstandard", " · Supplier default")}
+                  </span>
+                )}
+                {row.productUrl && (
+                  <a
+                    href={row.productUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {L("Produkt beim Lieferanten", "Supplier product page")}
+                  </a>
+                )}
+              </div>
+              <div className={styles.actions}>
+                {row.preferred && (
+                  <Badge tone="success">{L("Bevorzugt", "Preferred")}</Badge>
+                )}
+                {!row.active && <Badge>{L("Archiviert", "Archived")}</Badge>}
+                {canWrite && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setPrices(row)}
+                  >
+                    {L("Preise", "Prices")}
+                  </Button>
+                )}
+                {canWrite && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setEditor({ source: row })}
+                    aria-label={`${L("Bezugsquelle bearbeiten", "Edit source")} ${row.supplierSku}`}
+                  >
+                    {L("Bearbeiten", "Edit")}
+                  </Button>
+                )}
+              </div>
+            </li>
+          );
+        })}
       </ul>
       {(page > 1 || list.data.total > list.data.pageSize) && (
         <Pagination
@@ -180,6 +202,61 @@ export function SupplierSources({
   );
 }
 
+type SourceDetailsDraft = { leadTimeDays: string; productUrl: string };
+
+function sourceDetails(draft: SourceDetailsDraft) {
+  return {
+    leadTimeDays: draft.leadTimeDays === "" ? null : Number(draft.leadTimeDays),
+    productUrl: draft.productUrl.trim() || null,
+  };
+}
+
+function SourceDetailsFields({
+  draft,
+  onChange,
+  locale,
+  disabled,
+}: {
+  draft: SourceDetailsDraft;
+  onChange: (draft: SourceDetailsDraft) => void;
+  locale: Locale;
+  disabled: boolean;
+}) {
+  const L = label(locale);
+  return (
+    <>
+      <label className={styles.field}>
+        <span className="field-label">
+          {L("Lieferzeit in Kalendertagen", "Lead time in calendar days")}
+        </span>
+        <Input
+          type="number"
+          min={0}
+          max={2_147_483_647}
+          step={1}
+          value={draft.leadTimeDays}
+          disabled={disabled}
+          onChange={(event) =>
+            onChange({ ...draft, leadTimeDays: event.target.value })
+          }
+        />
+      </label>
+      <label className={styles.field}>
+        <span className="field-label">{L("Produktlink", "Product link")}</span>
+        <Input
+          type="url"
+          value={draft.productUrl}
+          maxLength={2048}
+          disabled={disabled}
+          onChange={(event) =>
+            onChange({ ...draft, productUrl: event.target.value })
+          }
+        />
+      </label>
+    </>
+  );
+}
+
 function CreateSourceDialog({
   base,
   path,
@@ -200,6 +277,10 @@ function CreateSourceDialog({
   const [articleId, setArticleId] = useState("");
   const [supplierSku, setSku] = useState("");
   const [supplierLabel, setLabel] = useState("");
+  const [details, setDetails] = useState<SourceDetailsDraft>({
+    leadTimeDays: "",
+    productUrl: "",
+  });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pathQuery = new URLSearchParams({ q, page: String(page) });
@@ -222,6 +303,7 @@ function CreateSourceDialog({
         articleId,
         supplierSku,
         supplierLabel: supplierLabel.trim() || null,
+        ...sourceDetails(details),
       });
       onSaved();
     } catch (reason) {
@@ -325,6 +407,12 @@ function CreateSourceDialog({
               onChange={(event) => setLabel(event.target.value)}
             />
           </label>
+          <SourceDetailsFields
+            draft={details}
+            onChange={setDetails}
+            locale={locale}
+            disabled={pending}
+          />
           {error && <Alert kind="error">{error}</Alert>}
           <div className={styles.actions}>
             <Button
@@ -367,6 +455,14 @@ function EditSourceDialog({
 }) {
   const L = label(locale);
   const [name, setName] = useState(source.supplierLabel ?? "");
+  const [details, setDetails] = useState<SourceDetailsDraft>({
+    leadTimeDays: source.leadTimeDays?.toString() ?? "",
+    productUrl: source.productUrl ?? "",
+  });
+  const detailValues = sourceDetails(details);
+  const detailsChanged =
+    detailValues.leadTimeDays !== source.leadTimeDays ||
+    detailValues.productUrl !== source.productUrl;
   const [active, setActive] = useState(source.active);
   const [preferred, setPreferred] = useState(source.preferred);
   const [pending, setPending] = useState(false);
@@ -376,6 +472,7 @@ function EditSourceDialog({
   );
   const dirty =
     name.trim() !== (source.supplierLabel ?? "") ||
+    detailsChanged ||
     active !== source.active ||
     preferred !== source.preferred;
   const needsPreference = preferred && !source.preferred;
@@ -388,6 +485,7 @@ function EditSourceDialog({
     try {
       await patch(`${path}/${source.id}`, {
         version: source.version,
+        ...(detailsChanged ? detailValues : {}),
         ...(active !== source.active ? { active } : {}),
         ...(name.trim() !== (source.supplierLabel ?? "")
           ? { supplierLabel: name.trim() || null }
@@ -430,6 +528,12 @@ function EditSourceDialog({
             onChange={(event) => setName(event.target.value)}
           />
         </label>
+        <SourceDetailsFields
+          draft={details}
+          onChange={setDetails}
+          locale={locale}
+          disabled={pending}
+        />
         <label>
           <input
             type="checkbox"

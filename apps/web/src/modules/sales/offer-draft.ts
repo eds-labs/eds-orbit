@@ -1,5 +1,7 @@
 import { parseAmount } from "../../../../../packages/money/src/index";
 import { formText as t } from "@/platform/ui/action-form";
+import type { selectedPaymentConditions } from "../../../../../packages/schemas/src/payment-conditions";
+import type { z } from "zod";
 import {
   offerReference,
   type Localize,
@@ -38,6 +40,7 @@ export type Offer = {
     destination?: Destination;
     currency: string;
     businessType: string;
+    paymentConditions?: z.infer<typeof selectedPaymentConditions>;
     contentLanguage?: string;
     lines: StoredLine[];
   };
