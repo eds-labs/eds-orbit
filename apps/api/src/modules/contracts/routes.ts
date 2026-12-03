@@ -7,6 +7,10 @@ import {
   CURRENCY_DECIMALS,
 } from "../finance/contract.ts";
 import { z } from "zod";
+import {
+  contractsPartnerHistoryQuery,
+  contractsPartnerHistoryView,
+} from "../../../../../packages/schemas/src/contracts-partner-history.ts";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
 import { scopeFor } from "../../platform/tenancy/auth.ts";
 import { PROJECT_OWN } from "../../platform/tenancy/permissions.ts";
@@ -16,7 +20,17 @@ import { requireModule as requireFinance } from "./gate.ts";
 import { inModule as inFinance } from "./http.ts";
 import { READ as FINANCE_READ, WRITE as FINANCE_WRITE } from "./permissions.ts";
 import * as contracts from "./service.ts";
+import { listContractsPartnerHistory } from "./partner-history.ts";
 import { reconcilePaymentNotice } from "./payment-notices.ts";
+const { $schema: _historyQueryDraft, ...historyQuery } = z.toJSONSchema(
+  contractsPartnerHistoryQuery,
+  { target: "draft-7", io: "input" },
+);
+const { $schema: _historyViewDraft, ...historyView } = z.toJSONSchema(
+  contractsPartnerHistoryView,
+  { target: "draft-7" },
+);
+
 export const routes: RoutesContribution = ({ app, auth }) => {
   const b = "/api/projects/:projectId/finance";
   const id = (p: { id?: string }) => z.uuid().parse(p.id);
@@ -33,11 +47,26 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       contracts.approveContractRevision(tx, s, id(p), req.body),
     ),
   );
-  app.get(b + "/contracts/:id", (req) =>
-    inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
-      contracts.contractView(tx, s, id(p)),
-    ),
+  app.get(
+    b + "/contracts/partners/:id/history",
+    {
+      config: { openApiResponse: "declared" },
+      schema: { querystring: historyQuery, response: { 200: historyView } },
+      validatorCompiler: () => (value: unknown) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+        listContractsPartnerHistory(tx, s, id(p), req.query),
+      );
+    },
   );
+  app.get(b + "/contracts/:id", (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+      contracts.contractView(tx, s, id(p)),
+    );
+  });
   app.post(b + "/subscriptions/:id/payment-notices", (req) =>
     inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
       reconcilePaymentNotice(tx, s, id(p), req.body),

@@ -25,10 +25,19 @@ const text = z.string().trim().min(1).max(500);
 const fail = (code: string): never => {
   throw new DomainError(code, 409);
 };
+/** Object visibility shared by the Contracts list, history and detail. */
+export function contractReaderScope(s: Scope) {
+  return {
+    workspaceId: s.workspaceId,
+    projectId: s.projectId,
+    readerIds: { has: s.userId },
+  };
+}
+
 export async function contractFor(tx: DbTx, s: Scope, id: string) {
   await requireModule(tx, s);
   const row = await tx.financeContract.findFirst({
-    where: { id, projectId: s.projectId, readerIds: { has: s.userId } },
+    where: { ...contractReaderScope(s), id },
   });
   if (!row) throw new DomainError("NOT_FOUND", 404);
   return row;
@@ -131,7 +140,11 @@ export async function contractView(tx: DbTx, s: Scope, id: string) {
   return {
     ...contract,
     revisions: await tx.financeContractRevision.findMany({
-      where: { projectId: s.projectId, contractId: id },
+      where: {
+        workspaceId: s.workspaceId,
+        projectId: s.projectId,
+        contractId: id,
+      },
       orderBy: { number: "desc" },
     }),
   };
@@ -291,7 +304,7 @@ export async function draftPeriod(
 export async function contractOverview(tx: DbTx, s: Scope) {
   await requireModule(tx, s);
   const contracts = await tx.financeContract.findMany({
-    where: { projectId: s.projectId, readerIds: { has: s.userId } },
+    where: contractReaderScope(s),
   });
   const contractIds = contracts.map((c) => c.id);
   return {
