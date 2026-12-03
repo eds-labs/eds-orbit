@@ -34,6 +34,26 @@ export function purchasingError(error: unknown, locale: Locale) {
   const L = label(locale);
   const code = error instanceof ApiError ? error.code : "";
   switch (code) {
+    case "PURCHASE_REPLACEMENT_LIMIT":
+      return L(
+        "Die Menge überschreitet die noch freigebbare Retourenmenge.",
+        "The quantity exceeds the amount available to approve for replacement.",
+      );
+    case "PURCHASE_REPLACEMENT_OVER_RECEIPT":
+      return L(
+        "Die Menge überschreitet die offene Ersatzmenge.",
+        "The quantity exceeds the remaining replacement amount.",
+      );
+    case "SUPPLIER_RETURN_EXCEEDS_RECEIPT":
+      return L(
+        "Die Menge überschreitet die rückgabefähige Menge.",
+        "The quantity exceeds the amount available to return.",
+      );
+    case "STOCK_UNAVAILABLE":
+      return L(
+        "Am ursprünglichen Lagerplatz ist nicht genug freier Bestand verfügbar.",
+        "There is insufficient unreserved stock at the original position.",
+      );
     case "PURCHASE_ORDER_NOT_OPEN":
       return L(
         "Die Bestellung hat keine offene Restmenge mehr.",
@@ -64,6 +84,7 @@ export function purchasingError(error: unknown, locale: Locale) {
         "Dieser Entwurf wurde bereits freigegeben.",
         "This draft has already been approved.",
       );
+    case "SUPPLIER_RETURN_COUNTRY_INVALID":
     case "PURCHASE_SHIP_TO_COUNTRY_INVALID":
       return L(
         "Verwende einen gültigen zweistelligen Ländercode.",

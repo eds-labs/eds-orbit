@@ -112,7 +112,39 @@ export async function postCommittedPurchaseReceipt(
   const resolve = registeredPurchaseReceiptOrigin();
   if (!resolve)
     throw new DomainError("PURCHASE_RECEIPT_ORIGIN_UNAVAILABLE", 409);
-  const origin = await resolve(tx, scope, id);
+  return appendCommittedPurchaseInbound(
+    tx,
+    scope,
+    id,
+    await resolve(tx, scope, id),
+    {
+      keyPrefix: purchaseReceiptKeyPrefix,
+      referenceKind: "purchase_receipt",
+      auditAction: "inventory.purchase.received",
+    },
+  );
+}
+
+/** Inventory-internal writer for a resolved, immutable Purchasing receipt origin. */
+export async function appendCommittedPurchaseInbound(
+  tx: DbTx,
+  scope: Scope,
+  id: string,
+  origin: {
+    orderId: string;
+    receiptId: string;
+    articleId: string;
+    stockPositionId: string;
+    stockQuantity: number;
+    baseUnitCode: string;
+    country: string;
+  },
+  operation: {
+    keyPrefix: string;
+    referenceKind: "purchase_receipt" | "purchase_replacement_receipt";
+    auditAction: string;
+  },
+) {
   const {
     orderId,
     receiptId,
@@ -128,7 +160,7 @@ export async function postCommittedPurchaseReceipt(
     stockQuantity > MAX_STOCK_QUANTITY
   )
     throw new DomainError("PURCHASE_QUANTITY_INCOMPATIBLE", 422);
-  const externalKey = purchaseReceiptKeyPrefix + id;
+  const externalKey = operation.keyPrefix + id;
   const requestHash = hash({
     id,
     orderId,
@@ -182,7 +214,7 @@ export async function postCommittedPurchaseReceipt(
       },
     ],
     destinationCountry: country,
-    reference: { kind: "purchase_receipt", id: receiptId },
+    reference: { kind: operation.referenceKind, id: receiptId },
   });
   return appendPhysicalStockMovement(
     tx,
@@ -196,6 +228,6 @@ export async function postCommittedPurchaseReceipt(
       delta: stockQuantity,
       reason: receiptId,
     },
-    "inventory.purchase.received",
+    operation.auditAction,
   );
 }

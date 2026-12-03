@@ -1,9 +1,28 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { authDb, scoped } from "../../../packages/db/src/index.ts";
 import type { output } from "zod";
-import type { PurchaseOrder as Order } from "../../../packages/schemas/src/purchasing-orders.ts";
+import type {
+  PurchaseOrder as Order,
+  PurchaseOrderPage,
+} from "../../../packages/schemas/src/purchasing-orders.ts";
 import type { purchaseReceipt } from "../../../packages/schemas/src/purchasing-receipts.ts";
+import type {
+  PurchaseReplacement,
+  PurchaseReplacementReceipt,
+} from "../../../packages/schemas/src/purchasing-replacements.ts";
+import type {
+  SupplierReturn,
+  SupplierReturnPage,
+} from "../../../packages/schemas/src/purchasing-returns.ts";
 import type { SourcePrice } from "../../../packages/schemas/src/purchasing.ts";
 import { makeAuth } from "../src/auth.ts";
 import {
@@ -49,7 +68,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     let project: string;
     let sibling: string;
     let inventoryLicensed = true;
+    let requestAddress = 0;
     const accounts = new Map<Actor, { id: string; cookie: string }>();
+
+    beforeEach(() => {
+      requestAddress += 1;
+    });
 
     function request(
       method: "GET" | "POST" | "PUT" | "PATCH",
@@ -60,6 +84,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     ) {
       return app.inject({
         method,
+        remoteAddress: `198.18.96.${requestAddress}`,
         url: `/api/projects/${projectId}${endpoint}`,
         headers: {
           origin: process.env.APP_ORIGIN!,
@@ -806,6 +831,771 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           { delta: 10, reservedDelta: 0 },
         ]);
       }
+    });
+
+    it("withdraws exact supplier returns from original stock after cancellation without reopening the order", async () => {
+      const cartons = await createArticle("AP02-SUPPLIER-RETURN-CARTONS");
+      const pieces = await createArticle("AP02-SUPPLIER-RETURN-PIECES");
+      await success(
+        request("POST", "/inventory/units", {
+          code: "return-carton",
+          label: "Return carton",
+          dimension: "package",
+        }),
+      );
+      await success(
+        request("PATCH", articlePath(cartons.id), {
+          version: cartons.version,
+          units: [
+            {
+              unitCode: "return-carton",
+              roles: ["purchase"],
+              numerator: "4",
+              denominator: "1",
+            },
+          ],
+        }),
+      );
+      const draft = await makeDraft("Returns supplier", [
+        { article: cartons, quantity: "3", unitCode: "return-carton" },
+        { article: pieces, quantity: "2" },
+      ]);
+      const order = await issue(draft.id);
+      const positions = [cartons.positions[0]!.id, pieces.positions[0]!.id];
+      const [cartonLine, pieceLine] = order.lines;
+      const receipt = await success<Receipt>(
+        request("POST", receipts(order), {
+          requestId: randomUUID(),
+          lines: [
+            receiptLine(cartonLine!, positions[0]!, "2.5"),
+            receiptLine(pieceLine!, positions[1]!, "2"),
+          ],
+        }),
+      );
+      const cancelled = await success<Order>(
+        request("POST", cancel(order), {
+          requestId: randomUUID(),
+          reason: "Synthetic cancellation of one remaining partial carton",
+        }),
+      );
+      expect(cancelled.status).toBe("cancelled");
+      const originalCartons = receipt.lines.find(
+        (line) => line.orderLineId === cartonLine!.id,
+      )!;
+      const originalPieces = receipt.lines.find(
+        (line) => line.orderLineId === pieceLine!.id,
+      )!;
+      const returns = `${orderPath(order)}/returns`;
+      const returnable = (sourceReceiptLineId: string) =>
+        `${orderPath(order)}/receipt-lines/${sourceReceiptLineId}/returnable`;
+      function returnBody(
+        quantity: string,
+        sourceReceiptLineId = originalCartons.id,
+      ) {
+        return {
+          requestId: randomUUID(),
+          reason: "Synthetic supplier correction",
+          destinationCountry: "AT",
+          lines: [{ sourceReceiptLineId, quantity }],
+        };
+      }
+      const unrelatedDraft = await makeDraft("Separate supplier order", [
+        { article: pieces, quantity: "1" },
+      ]);
+      const unrelatedOrder = await issue(unrelatedDraft.id);
+      const first = returnBody("0.50");
+      await failure(
+        request("POST", `${orderPath(unrelatedOrder)}/returns`, first),
+        404,
+        "NOT_FOUND",
+      );
+      await failure(
+        request("POST", returns, first, "editor"),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        request("POST", returns, first, "owner", sibling),
+        404,
+        "NOT_FOUND",
+      );
+      await failure(
+        request("GET", returnable(originalCartons.id), undefined, "viewer"),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        request(
+          "GET",
+          returnable(originalCartons.id),
+          undefined,
+          "owner",
+          sibling,
+        ),
+        404,
+        "NOT_FOUND",
+      );
+      await failure(
+        request("POST", returns, { ...first, destinationCountry: "XX" }),
+        422,
+        "SUPPLIER_RETURN_COUNTRY_INVALID",
+      );
+      await failure(
+        request("POST", returns, returnBody("0.1")),
+        422,
+        "PURCHASE_QUANTITY_INCOMPATIBLE",
+      );
+      await failure(
+        request("POST", `/inventory/items/${positions[0]}/movements`, {
+          externalKey: `purchase-return:${randomUUID()}`,
+          kind: "withdrawal",
+          delta: -1,
+          reason: "Synthetic reserved namespace check",
+        }),
+        409,
+        "STOCK_MOVEMENT_KEY_RESERVED",
+      );
+      inventoryLicensed = false;
+      try {
+        await failure(
+          request("POST", returns, first),
+          403,
+          "MODULE_ENTITLEMENT_REQUIRED",
+        );
+      } finally {
+        inventoryLicensed = true;
+      }
+
+      // IDs determine posting order. Reserve the second position so the first
+      // withdrawal takes place inside the transaction before the failure.
+      const last = [originalCartons, originalPieces].sort((a, b) =>
+        a.id.localeCompare(b.id),
+      )[1]!;
+      const reserveAt = last.stockPositionId;
+      await scoped(workspaceId, project, (tx) =>
+        tx.financeStockItem.update({
+          where: { id: reserveAt },
+          data: { reserved: last.stockQuantity },
+        }),
+      );
+      const before = await stock(positions);
+      const batch = {
+        ...returnBody("0.5"),
+        lines: [
+          { sourceReceiptLineId: originalCartons.id, quantity: "0.5" },
+          { sourceReceiptLineId: originalPieces.id, quantity: "1" },
+        ],
+      };
+      await failure(request("POST", returns, batch), 409, "STOCK_UNAVAILABLE");
+      await failure(
+        request("GET", `${returns}/${batch.requestId}`),
+        404,
+        "NOT_FOUND",
+      );
+      expect(await stock(positions)).toEqual(before);
+      expect(
+        await success(request("GET", returnable(originalCartons.id))),
+      ).toEqual({
+        quantity: "2.500000",
+        stockQuantity: 10,
+      });
+      await scoped(workspaceId, project, (tx) =>
+        tx.financeStockItem.update({
+          where: { id: reserveAt },
+          data: { reserved: 0 },
+        }),
+      );
+
+      const posted = await success<SupplierReturn>(
+        request("POST", returns, first),
+      );
+      expect(posted).toMatchObject({
+        orderId: order.id,
+        requestId: first.requestId,
+        destinationCountry: "AT",
+        lines: [
+          {
+            sourceReceiptLineId: originalCartons.id,
+            orderLineId: cartonLine!.id,
+            stockPositionId: positions[0],
+            quantity: "0.500000",
+            stockQuantity: 2,
+          },
+        ],
+      });
+      expect(posted.lines[0]!.movementId).toBe(posted.lines[0]!.id);
+      expect(
+        await success(
+          request("POST", returns, {
+            ...first,
+            lines: [{ ...first.lines[0], quantity: "0.500000" }],
+          }),
+        ),
+      ).toEqual(posted);
+      expect(
+        await success(
+          request("GET", `${returns}/${first.requestId}`, undefined, "editor"),
+        ),
+      ).toEqual(posted);
+      await failure(
+        request("POST", returns, { ...first, reason: "Changed retry" }),
+        409,
+        "RETRY_CONFLICT",
+      );
+      await failure(
+        request("POST", returns, returnBody("2.25")),
+        409,
+        "SUPPLIER_RETURN_EXCEEDS_RECEIPT",
+      );
+
+      const competing = [returnBody("1.5"), returnBody("1.5")];
+      const race = await Promise.all(
+        competing.map((body) => request("POST", returns, body)),
+      );
+      expect(race.map(({ statusCode }) => statusCode).sort()).toEqual([
+        200, 409,
+      ]);
+      const rejected = race.findIndex(({ statusCode }) => statusCode === 409);
+      expect(race[rejected]!.json()).toMatchObject({
+        error: { code: "SUPPLIER_RETURN_EXCEEDS_RECEIPT" },
+      });
+      await failure(
+        request("GET", `${returns}/${competing[rejected]!.requestId}`),
+        404,
+        "NOT_FOUND",
+      );
+
+      expect(
+        await success<SupplierReturnPage>(request("GET", returns)),
+      ).toMatchObject({ total: 2 });
+      expect(
+        await success(request("GET", returnable(originalCartons.id))),
+      ).toEqual({
+        quantity: "0.500000",
+        stockQuantity: 2,
+      });
+      expect(await read(order)).toMatchObject({
+        status: cancelled.status,
+        lines: cancelled.lines,
+      });
+      const final = await stock(positions);
+      expect(final.positions).toEqual(
+        expect.arrayContaining(
+          positions.map((id) =>
+            expect.objectContaining({ id, onHand: 2, reserved: 0 }),
+          ),
+        ),
+      );
+      expect(
+        final.movements.map(({ delta }) => delta).sort((a, b) => a - b),
+      ).toEqual([-6, -2, 2, 10]);
+      expect(final.movements).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            id: posted.lines[0]!.id,
+            delta: -2,
+            reservedDelta: 0,
+            externalKey: `purchase-return:${posted.lines[0]!.id}`,
+          }),
+        ]),
+      );
+      expect(final.invoices).toBe(before.invoices);
+    });
+
+    it("authorizes replacements against a posted return and receives parts without changing the order balance", async () => {
+      const cartons = await createArticle("AP02-REPLACEMENT-CARTONS");
+      const other = await createArticle("AP02-REPLACEMENT-WRONG-ITEM");
+      const position = cartons.positions[0]!.id;
+      await success(
+        request("POST", "/inventory/units", {
+          code: "replacement-carton",
+          label: "Replacement carton",
+          dimension: "package",
+        }),
+      );
+      await success(
+        request("PATCH", articlePath(cartons.id), {
+          version: cartons.version,
+          units: [
+            {
+              unitCode: "replacement-carton",
+              roles: ["purchase"],
+              numerator: "4",
+              denominator: "1",
+            },
+          ],
+        }),
+      );
+      const draft = await makeDraft("Replacement supplier", [
+        { article: cartons, quantity: "3", unitCode: "replacement-carton" },
+      ]);
+      const order = await issue(draft.id);
+      const orderLine = order.lines[0]!;
+      const original = await success<Receipt>(
+        request("POST", receipts(order), {
+          requestId: randomUUID(),
+          lines: [receiptLine(orderLine, position, "2.5")],
+        }),
+      );
+      const cancelled = await success<Order>(
+        request("POST", cancel(order), {
+          requestId: randomUUID(),
+          reason: "Synthetic cancellation before approved replacement",
+        }),
+      );
+      const returned = await success<SupplierReturn>(
+        request("POST", `${orderPath(order)}/returns`, {
+          requestId: randomUUID(),
+          reason: "Synthetic supplier correction",
+          destinationCountry: "AT",
+          lines: [
+            { sourceReceiptLineId: original.lines[0]!.id, quantity: "2.5" },
+          ],
+        }),
+      );
+      const returnLineId = returned.lines[0]!.id;
+      const replacements = `${orderPath(order)}/replacements`;
+      const availability = `${orderPath(order)}/replacement-availability/${returnLineId}`;
+      const approval = {
+        requestId: randomUUID(),
+        returnLineId,
+        quantity: "2.50",
+        supplierReference: "Synthetic vendor approval 81",
+      };
+      const rejectedStock = await stock([position]);
+      expect(rejectedStock.positions).toMatchObject([
+        { onHand: 0, reserved: 0 },
+      ]);
+      expect(await success(request("GET", availability))).toEqual({
+        quantity: "2.500000",
+        stockQuantity: 10,
+      });
+      await failure(
+        request("POST", replacements, approval, "editor"),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        request("POST", replacements, approval, "owner", sibling),
+        404,
+        "NOT_FOUND",
+      );
+      await failure(
+        request("GET", availability, undefined, "viewer"),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        request("POST", replacements, {
+          ...approval,
+          returnLineId: original.lines[0]!.id,
+        }),
+        404,
+        "NOT_FOUND",
+      );
+      await failure(
+        request("POST", replacements, { ...approval, quantity: "0.1" }),
+        422,
+        "PURCHASE_QUANTITY_INCOMPATIBLE",
+      );
+
+      const competing = [approval, { ...approval, requestId: randomUUID() }];
+      const approvals = await Promise.all(
+        competing.map((input) => request("POST", replacements, input)),
+      );
+      expect(approvals.map(({ statusCode }) => statusCode).sort()).toEqual([
+        200, 409,
+      ]);
+      const winner = approvals.findIndex(
+        ({ statusCode }) => statusCode === 200,
+      );
+      const applied = competing[winner]!;
+      const approved = approvals[winner]!.json<PurchaseReplacement>();
+      expect(approvals[1 - winner]!.json()).toMatchObject({
+        error: { code: "PURCHASE_REPLACEMENT_LIMIT" },
+      });
+      expect(approved).toMatchObject({
+        orderId: order.id,
+        orderLineId: orderLine.id,
+        articleId: cartons.id,
+        requestId: applied.requestId,
+        returnLineId,
+        unitCode: "replacement-carton",
+        supplierReference: approval.supplierReference,
+        status: "open",
+        approvedQuantity: "2.500000",
+        approvedBaseQuantity: 10,
+        remainingQuantity: "2.500000",
+        remainingBaseQuantity: 10,
+      });
+      expect(
+        await success(
+          request("GET", `${replacements}/by-request/${applied.requestId}`),
+        ),
+      ).toEqual(approved);
+      await failure(
+        request(
+          "GET",
+          `${replacements}/by-request/${competing[1 - winner]!.requestId}`,
+        ),
+        404,
+        "NOT_FOUND",
+      );
+      expect(
+        await success(
+          request("POST", replacements, { ...applied, quantity: "2.5000" }),
+        ),
+      ).toEqual(approved);
+      await failure(
+        request("POST", replacements, {
+          ...applied,
+          supplierReference: "Changed approval",
+        }),
+        409,
+        "RETRY_CONFLICT",
+      );
+      expect(await success(request("GET", availability))).toEqual({
+        quantity: "0.000000",
+        stockQuantity: 0,
+      });
+      expect(
+        await success(
+          request("GET", `${replacements}?returnLineId=${returnLineId}`),
+        ),
+      ).toMatchObject({
+        items: [approved],
+        total: 1,
+        page: 1,
+        pageSize: 10,
+      });
+      expect(await stock([position])).toEqual(rejectedStock);
+
+      const detail = `${replacements}/${approved.id}`;
+      const incoming = `${detail}/receipts`;
+      const first = {
+        requestId: randomUUID(),
+        stockPositionId: position,
+        quantity: "1",
+      };
+      const wrongPosition = {
+        ...first,
+        requestId: randomUUID(),
+        stockPositionId: other.positions[0]!.id,
+      };
+      await failure(
+        request("POST", incoming, first, "viewer"),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        request("POST", incoming, wrongPosition),
+        409,
+        "PURCHASE_POSITION_INCOMPATIBLE",
+      );
+      await failure(
+        request("GET", `${incoming}/${wrongPosition.requestId}`),
+        404,
+        "NOT_FOUND",
+      );
+      await failure(
+        request("POST", `/inventory/items/${position}/movements`, {
+          externalKey: `purchase-replacement:${randomUUID()}`,
+          kind: "receipt",
+          delta: 1,
+          reason: "Synthetic reserved namespace check",
+        }),
+        409,
+        "STOCK_MOVEMENT_KEY_RESERVED",
+      );
+      inventoryLicensed = false;
+      try {
+        await failure(
+          request("POST", incoming, first),
+          403,
+          "MODULE_ENTITLEMENT_REQUIRED",
+        );
+      } finally {
+        inventoryLicensed = true;
+      }
+      expect(await stock([position])).toEqual(rejectedStock);
+      const one = await success<PurchaseReplacementReceipt>(
+        request("POST", incoming, first, "editor"),
+      );
+      expect(one).toMatchObject({
+        replacementId: approved.id,
+        stockQuantity: 4,
+        quantity: "1.000000",
+        movementId: one.id,
+      });
+      expect(await success(request("GET", detail))).toMatchObject({
+        status: "partial",
+        remainingQuantity: "1.500000",
+        remainingBaseQuantity: 6,
+      });
+      const second = { ...first, requestId: randomUUID(), quantity: "1.5" };
+      const racedReceipts = [second, { ...second, requestId: randomUUID() }];
+      const incomingRace = await Promise.all(
+        racedReceipts.map((input) => request("POST", incoming, input)),
+      );
+      expect(incomingRace.map(({ statusCode }) => statusCode).sort()).toEqual([
+        200, 409,
+      ]);
+      const twoResult = incomingRace.find(
+        ({ statusCode }) => statusCode === 200,
+      )!;
+      const two = twoResult.json<PurchaseReplacementReceipt>();
+      expect(
+        incomingRace.find(({ statusCode }) => statusCode === 409)!.json(),
+      ).toMatchObject({
+        error: { code: "PURCHASE_REPLACEMENT_OVER_RECEIPT" },
+      });
+      expect(two).toMatchObject({
+        stockQuantity: 6,
+        quantity: "1.500000",
+        movementId: two.id,
+      });
+      expect(
+        await success(
+          request("POST", incoming, { ...first, quantity: "1.000000" }),
+        ),
+      ).toEqual(one);
+      expect(
+        await success(request("GET", `${incoming}/${first.requestId}`)),
+      ).toEqual(one);
+      await failure(
+        request("POST", incoming, { ...first, quantity: "1.25" }),
+        409,
+        "RETRY_CONFLICT",
+      );
+      expect(await success(request("GET", detail))).toMatchObject({
+        status: "completed",
+        receivedQuantity: "2.500000",
+        receivedBaseQuantity: 10,
+        remainingQuantity: "0.000000",
+        remainingBaseQuantity: 0,
+      });
+      expect(await success(request("GET", incoming))).toMatchObject({
+        total: 2,
+      });
+      expect(await read(order)).toEqual(cancelled);
+      const after = await stock([position]);
+      expect(after.positions).toMatchObject([{ onHand: 10, reserved: 0 }]);
+      expect(
+        after.movements.map(({ delta }) => delta).sort((a, b) => a - b),
+      ).toEqual([-10, 4, 6, 10]);
+      expect(after.movements).toEqual(
+        expect.arrayContaining(
+          [one, two].map(({ id, stockQuantity }) =>
+            expect.objectContaining({
+              id,
+              delta: stockQuantity,
+              externalKey: `purchase-replacement:${id}`,
+            }),
+          ),
+        ),
+      );
+      expect(after.invoices).toBe(rejectedStock.invoices);
+    });
+
+    it("filters and pages the scoped order overview using frozen names and normal outstanding stock", async () => {
+      const alpha = await createArticle("AP02-OVERVIEW-ALPHA");
+      const beta = await createArticle("AP02-OVERVIEW-BETA");
+      const partialDraft = await makeDraft("Overview fixture Zulu %", [
+        { article: alpha, quantity: "2" },
+        { article: beta, quantity: "1" },
+      ]);
+      const partial = await issue(partialDraft.id);
+      await success(
+        request("POST", receipts(partial), {
+          requestId: randomUUID(),
+          lines: [receiptLine(partial.lines[0]!, alpha.positions[0]!.id, "1")],
+        }),
+      );
+
+      const promisedDeliveryOn = "2028-08-03";
+      const cancelledDraft = await makeDraft("Overview fixture Alpha", [
+        { article: beta, quantity: "1" },
+      ]);
+      const cancelled = await issue(cancelledDraft.id, {
+        ...issueBody(),
+        promisedDeliveryOn,
+      });
+      await success(
+        request("POST", cancel(cancelled), {
+          requestId: randomUUID(),
+          reason: "Synthetic overview cancellation",
+        }),
+      );
+      const completedDraft = await makeDraft("Overview fixture Mid", [
+        { article: alpha, quantity: "1" },
+      ]);
+      const completed = await issue(completedDraft.id, {
+        ...issueBody(),
+        promisedDeliveryOn,
+      });
+      await success(
+        request("POST", receipts(completed), {
+          requestId: randomUUID(),
+          lines: [
+            receiptLine(completed.lines[0]!, alpha.positions[0]!.id, "1"),
+          ],
+        }),
+      );
+
+      const overview = (filters: Record<string, string> = {}) =>
+        `${path}?${new URLSearchParams({ supplierQuery: "overview fixture", ...filters })}`;
+      const list = (filters: Record<string, string> = {}) =>
+        success<PurchaseOrderPage>(request("GET", overview(filters)));
+      expect((await list()).items.map(({ id }) => id)).toEqual([
+        completed.id,
+        cancelled.id,
+        partial.id,
+      ]);
+      expect(
+        (await list({ sort: "supplierName", direction: "asc" })).items.map(
+          ({ id }) => id,
+        ),
+      ).toEqual([cancelled.id, completed.id, partial.id]);
+      expect(
+        await list({
+          sort: "promisedDeliveryOn",
+          direction: "asc",
+          pageSize: "1",
+          page: "2",
+        }),
+      ).toMatchObject({
+        items: [{ id: completed.id }],
+        page: 2,
+        pageSize: 1,
+        total: 3,
+      });
+      expect(await list({ hasOutstanding: "yes" })).toMatchObject({
+        items: [{ id: partial.id, status: "partial" }],
+        total: 1,
+      });
+      expect(
+        (await list({ hasOutstanding: "no" })).items.map(
+          ({ status }) => status,
+        ),
+      ).toEqual(["completed", "cancelled"]);
+      expect(
+        await list({ hasOutstanding: "yes", status: "cancelled" }),
+      ).toMatchObject({ items: [], total: 0 });
+      expect(
+        await list({ articleId: alpha.id, articleQuery: "BeTa" }),
+      ).toMatchObject({ items: [], total: 0 });
+      expect(
+        (await list({ articleId: alpha.id, articleQuery: "AlPhA" })).items.map(
+          ({ id }) => id,
+        ),
+      ).toEqual([completed.id, partial.id]);
+      expect(
+        await list({ supplierQuery: "%", articleId: alpha.id }),
+      ).toMatchObject({
+        items: [{ id: partial.id }],
+        total: 1,
+      });
+      const day = partial.issuedAt.slice(0, 10);
+      const previousDay = new Date(Date.parse(day) - 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+      expect(
+        await list({
+          issuedFrom: day,
+          issuedTo: day,
+          supplierId: partialDraft.supplierId,
+        }),
+      ).toMatchObject({ items: [{ id: partial.id }], total: 1 });
+      expect(
+        await list({
+          issuedTo: previousDay,
+          supplierId: partialDraft.supplierId,
+        }),
+      ).toMatchObject({ items: [], total: 0 });
+      await failure(
+        request("GET", overview({ issuedFrom: day, issuedTo: previousDay })),
+        400,
+      );
+      await failure(
+        request("GET", overview({ sort: "unexpectedColumn" })),
+        400,
+      );
+      await failure(
+        request("GET", overview(), undefined, "viewer"),
+        403,
+        "FORBIDDEN",
+      );
+      expect(
+        await success(
+          request(
+            "GET",
+            overview({ articleId: alpha.id }),
+            undefined,
+            "owner",
+            sibling,
+          ),
+        ),
+      ).toMatchObject({
+        items: [],
+        total: 0,
+      });
+    });
+
+    it("scopes the overview preference to the authorized user and project", async () => {
+      const preferencePath = "/purchasing/order-list-preference";
+      const first = {
+        preference: {
+          columns: [
+            { id: "status", visible: true, width: 120 },
+            { id: "supplierName", visible: false, width: 200 },
+          ],
+          sort: { id: "status", direction: "asc" },
+        },
+      };
+      const second = {
+        preference: {
+          columns: [{ id: "number", visible: true, width: 110 }],
+          sort: { id: "number", direction: "desc" },
+        },
+      };
+      expect(await success(request("GET", preferencePath))).toEqual({
+        preference: null,
+      });
+      expect(await success(request("PUT", preferencePath, first))).toEqual(
+        first,
+      );
+      expect(await success(request("GET", preferencePath))).toEqual(first);
+      expect(
+        await success(request("GET", preferencePath, undefined, "editor")),
+      ).toEqual({ preference: null });
+      expect(
+        await success(request("PUT", preferencePath, second, "editor")),
+      ).toEqual(second);
+      expect(
+        await success(request("GET", preferencePath, undefined, "editor")),
+      ).toEqual(second);
+      expect(await success(request("GET", preferencePath))).toEqual(first);
+      expect(
+        await success(
+          request("GET", preferencePath, undefined, "owner", sibling),
+        ),
+      ).toEqual({ preference: null });
+      await failure(
+        request("GET", preferencePath, undefined, "viewer"),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        request("PUT", preferencePath, first, "viewer"),
+        403,
+        "FORBIDDEN",
+      );
+      expect(
+        await success(request("PUT", preferencePath, { preference: null })),
+      ).toEqual({ preference: null });
+      expect(await success(request("GET", preferencePath))).toEqual({
+        preference: null,
+      });
     });
 
     it("enforces issue authority, live Inventory authority, tenant scope and receipt holds", async () => {

@@ -24,5 +24,9 @@ export const purchasingModule: ServerModule = {
     "PurchasingReceiptLine",
     "PurchasingOrderCancellation",
     "PurchasingOrderCancellationLine",
+    "PurchasingSupplierReturn",
+    "PurchasingSupplierReturnLine",
+    "PurchasingReplacement",
+    "PurchasingReplacementReceipt",
   ],
 };

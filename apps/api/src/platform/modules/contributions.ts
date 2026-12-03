@@ -117,6 +117,25 @@ export type ModuleContributions = {
     baseUnitCode: string;
     country: string;
   }>;
+  /** Resolves a persisted, separately approved supplier replacement receipt. */
+  purchaseReplacementReceiptOrigin?: ModuleContributions["purchaseReceiptOrigin"];
+  /** Resolves a Purchasing-owned return line and the original receipt it withdraws. */
+  supplierReturnOrigin?: (
+    tx: DbTx,
+    scope: Scope,
+    lineId: string,
+  ) => Promise<{
+    orderId: string;
+    returnId: string;
+    receiptId: string;
+    sourceReceiptLineId: string;
+    sourceStockQuantity: number;
+    articleId: string;
+    stockPositionId: string;
+    stockQuantity: number;
+    baseUnitCode: string;
+    destinationCountry: string;
+  }>;
   /** Optional privacy-preserving attendance reconciliation; never writes attendance. */
   timeAvailability?: (tx: DbTx, scope: Scope, input: { userId: string; startsAt: string; endsAt: string }) => Promise<{ availableMinutes: number | null }>;
 
@@ -1536,6 +1555,14 @@ export function registeredOrderProductReference(owner: string) {
 
 export function registeredPurchaseReceiptOrigin() {
   return current().byModule.get("purchasing")?.purchaseReceiptOrigin;
+}
+
+export function registeredPurchaseReplacementReceiptOrigin() {
+  return current().byModule.get("purchasing")?.purchaseReplacementReceiptOrigin;
+}
+
+export function registeredSupplierReturnOrigin() {
+  return current().byModule.get("purchasing")?.supplierReturnOrigin;
 }
 
 /** Providers retain their own object and personnel authorization. */

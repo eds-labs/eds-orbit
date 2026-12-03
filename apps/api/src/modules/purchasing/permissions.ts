@@ -43,6 +43,16 @@ export const ORDER_CANCEL = {
   ]),
   sensitive: true,
 };
+export const ORDER_RETURN = {
+  ...permission("purchasing.orders.return", "Post supplier returns", ["owner"]),
+  sensitive: true,
+};
+export const ORDER_REPLACE = {
+  ...permission("purchasing.orders.replace", "Approve supplier replacements", [
+    "owner",
+  ]),
+  sensitive: true,
+};
 export const ORDER_RECEIVE = {
   ...permission("purchasing.orders.receive", "Post purchase order receipts", [
     "owner",
@@ -58,5 +68,7 @@ export const permissions = [
   PRICE_WRITE,
   ORDER_ISSUE,
   ORDER_CANCEL,
+  ORDER_RETURN,
+  ORDER_REPLACE,
   ORDER_RECEIVE,
 ];

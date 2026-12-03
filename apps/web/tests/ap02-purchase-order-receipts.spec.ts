@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
+import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -8,15 +9,13 @@ test.skip(
   "requires the isolated AP02 owner fixture and Purchase receipts",
 );
 
-test("approves a scoped purchase order and receives four plus six pieces in the real UI", async ({
-  page,
-}, testInfo) => {
+async function prepareOrder(page: Page, scenario: "Receipt" | "Cancellation") {
   const { projectId } = JSON.parse(readFileSync(SEED, "utf8")) as {
     projectId: string;
   };
   const suffix = Date.now();
-  const supplierName = `AP02 Receipt Vendor ${suffix}`;
-  const articleName = `Synthetic receipt item ${suffix}`;
+  const supplierName = `AP02 ${scenario} Vendor ${suffix}`;
+  const articleName = `Synthetic ${scenario.toLowerCase()} item ${suffix}`;
   const location = "Receipt bay";
   await signIn(page);
   const origin = new URL(page.url()).origin;
@@ -44,7 +43,7 @@ test("approves a scoped purchase order and receives four plus six pieces in the 
     partnerId: partner.id,
   });
   const article = await create("/inventory/articles", {
-    sku: `DRAFT-RECEIPT-${suffix}`,
+    sku: `DRAFT-${scenario.toUpperCase()}-${suffix}`,
     name: articleName,
     baseUnitCode: "piece",
     location,
@@ -84,9 +83,11 @@ test("approves a scoped purchase order and receives four plus six pieces in the 
     exact: true,
   });
   async function openDraft() {
-    await page.goto(`/p/${projectId}/purchasing`);
-    await page.getByRole("button", { name: supplierName, exact: true }).click();
-    await page.getByRole("tab", { name: "Sources", exact: true }).click();
+    await page.goto(`/p/${projectId}/purchasing?supplier=${supplier.id}`);
+    await expect(
+      page.getByRole("heading", { name: supplierName }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Sources", exact: true }).click();
     await page.getByRole("button", { name: "Prices", exact: true }).click();
     await modal.getByText("Purchase order drafts", { exact: true }).click();
     await modal
@@ -132,6 +133,37 @@ test("approves a scoped purchase order and receives four plus six pieces in the 
     name: "Record receipt",
     exact: true,
   });
+  return {
+    api,
+    article,
+    articleName,
+    location,
+    modal,
+    openDraft,
+    path,
+    position,
+    quantity,
+    read,
+    receive,
+  };
+}
+
+test("approves a scoped purchase order and receives four plus six pieces in the real UI", async ({
+  page,
+}, testInfo) => {
+  const {
+    api,
+    article,
+    articleName,
+    location,
+    modal,
+    openDraft,
+    path,
+    position,
+    quantity,
+    read,
+    receive,
+  } = await prepareOrder(page, "Receipt");
   const firstPost = `**${api}${path}/receipts`;
   const retry = modal.getByRole("button", {
     name: "Retry receipt",
@@ -251,4 +283,334 @@ test("approves a scoped purchase order and receives four plus six pieces in the 
     await capture(`purchase-receipts-${width}.png`);
   }
   await expect(receive).not.toBeVisible();
+});
+
+test("cancels the balance, returns and replaces two pieces without reopening the order", async ({
+  page,
+}, testInfo) => {
+  const {
+    api,
+    article,
+    articleName,
+    location,
+    modal,
+    openDraft,
+    path,
+    position,
+    quantity,
+    read,
+    receive,
+  } = await prepareOrder(page, "Cancellation");
+  const posted = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      response.url().endsWith(`${path}/receipts`),
+  );
+  await position.selectOption({ label: location });
+  await quantity.fill("4");
+  await receive.click();
+  const receipt = await posted;
+  expect(receipt.status(), await receipt.text()).toBe(200);
+  await expect(
+    modal.getByText("Partially received", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    modal.getByText("Remaining 6 piece", { exact: true }),
+  ).toBeVisible();
+
+  await modal.getByText("Cancellation", { exact: true }).click();
+  const reason = "Supplier confirmed the remaining six pieces will not ship";
+  const cancel = modal.getByRole("button", {
+    name: "Cancel outstanding quantities",
+    exact: true,
+  });
+  await expect(cancel).toBeDisabled();
+  await modal
+    .getByRole("textbox", { name: "Cancellation reason" })
+    .fill(reason);
+  const cancelled = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      response.url().endsWith(`${path}/cancel`),
+  );
+  await cancel.click();
+  const cancellation = await cancelled;
+  expect(cancellation.status(), await cancellation.text()).toBe(200);
+  expect(await cancellation.json()).toMatchObject({
+    status: "cancelled",
+    cancellation: { reason },
+    lines: [
+      {
+        orderedBaseQuantity: 10,
+        receivedBaseQuantity: 4,
+        cancelledBaseQuantity: 6,
+        remainingBaseQuantity: 0,
+      },
+    ],
+  });
+
+  await openDraft();
+  const status = modal.getByText("Cancelled", { exact: true });
+  const retained = modal.getByText(`${articleName} · 4 piece`, { exact: true });
+  await expect(status).toBeVisible();
+  await expect(modal.getByText(reason, { exact: false })).toBeVisible();
+  await expect(
+    modal.getByText("Received 4 piece", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    modal.getByText("Cancelled 6 piece", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    modal.getByText("Remaining 0 piece", { exact: true }),
+  ).toBeVisible();
+  await expect(retained).toBeVisible();
+  await expect(receive).not.toBeVisible();
+  await expect(cancel).not.toBeVisible();
+  expect((await read(path)).status).toBe("cancelled");
+  expect((await read(`${path}/receipts`)).total).toBe(1);
+  expect(
+    (await read(`/inventory/articles/${article.id}`)).positions[0],
+  ).toMatchObject({
+    onHand: 4,
+    reserved: 0,
+  });
+
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+    await status.scrollIntoViewIfNeeded();
+    await expect(status).toBeInViewport();
+    await page.screenshot({
+      path: testInfo.outputPath(`purchase-cancellation-${width}.png`),
+    });
+  }
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const supplierReturn = modal.getByText("Create supplier return", {
+    exact: true,
+  });
+  const returnReason = "Two pieces visibly damaged in the original shipment";
+  await supplierReturn.click();
+  await expect(
+    modal.getByText("Returnable quantity 4 piece", { exact: true }),
+  ).toBeVisible();
+  await modal.getByRole("textbox", { name: /^Return quantity/ }).fill("2");
+  await modal
+    .getByRole("textbox", { name: "Return destination country code" })
+    .fill("DE");
+  await modal
+    .getByRole("textbox", { name: "Return reason" })
+    .fill(returnReason);
+
+  const returnPath = `${path}/returns`;
+  const routePattern = `**${api}${returnPath}`;
+  const lost: {
+    committed?: { payload: { requestId: string }; response: unknown };
+  } = {};
+  await page.route(routePattern, async (route) => {
+    if (route.request().method() !== "POST") {
+      await route.fallback();
+      return;
+    }
+    const response = await route.fetch();
+    expect(response.status(), await response.text()).toBe(200);
+    lost.committed = {
+      payload: route.request().postDataJSON() as { requestId: string },
+      response: await response.json(),
+    };
+    await route.abort("failed");
+  });
+  const retryReturn = modal.getByRole("button", {
+    name: "Retry request",
+    exact: true,
+  });
+  try {
+    await modal
+      .getByRole("button", { name: "Post supplier return", exact: true })
+      .click();
+    await expect(retryReturn).toBeVisible();
+    expect(lost.committed).toBeDefined();
+  } finally {
+    await page.unroute(routePattern);
+  }
+  expect((await read(returnPath)).total).toBe(1);
+  const retryResponse = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      response.url().endsWith(returnPath),
+  );
+  await retryReturn.click();
+  const replay = await retryResponse;
+  expect(replay.status(), await replay.text()).toBe(200);
+  expect(replay.request().postDataJSON()).toEqual(lost.committed!.payload);
+  const returned = await replay.json();
+  expect(returned).toEqual(lost.committed!.response);
+  expect(returned).toMatchObject({
+    reason: returnReason,
+    destinationCountry: "DE",
+    lines: [{ quantity: "2.000000", stockQuantity: 2 }],
+  });
+
+  await openDraft();
+  await expect(status).toBeVisible();
+  await expect(retained).toBeVisible();
+  await modal.getByText("Supplier returns", { exact: true }).click();
+  const returnedQuantity = modal.getByText(`${articleName} · 2 piece`, {
+    exact: true,
+  });
+  await expect(returnedQuantity).toBeVisible();
+  await expect(modal.getByText(returnReason, { exact: false })).toBeVisible();
+  expect(await read(path)).toMatchObject({
+    status: "cancelled",
+    lines: [
+      {
+        receivedBaseQuantity: 4,
+        cancelledBaseQuantity: 6,
+        remainingBaseQuantity: 0,
+      },
+    ],
+  });
+  expect((await read(returnPath)).total).toBe(1);
+  expect((await read(`${path}/receipts`)).total).toBe(1);
+  expect(
+    (await read(`/inventory/articles/${article.id}`)).positions[0],
+  ).toMatchObject({
+    onHand: 2,
+    reserved: 0,
+  });
+
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+    await returnedQuantity.scrollIntoViewIfNeeded();
+    await expect(returnedQuantity).toBeInViewport();
+    await page.screenshot({
+      path: testInfo.outputPath(`purchase-return-${width}.png`),
+    });
+  }
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await modal.getByText("Prepare replacement", { exact: true }).click();
+  await expect(
+    modal.getByText("Available to approve 2 piece", { exact: true }),
+  ).toBeVisible();
+  await modal.getByRole("textbox", { name: /^Replacement quantity/ }).fill("2");
+  await modal
+    .getByRole("textbox", { name: "Supplier reference" })
+    .fill("AP02-REPLACEMENT");
+  const approved = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      response.url().endsWith(`${path}/replacements`),
+  );
+  await modal
+    .getByRole("button", { name: "Approve replacement", exact: true })
+    .click();
+  const approval = await approved;
+  expect(approval.status(), await approval.text()).toBe(200);
+  const replacement = await approval.json();
+  expect(replacement).toMatchObject({
+    returnLineId: returned.lines[0].id,
+    approvedBaseQuantity: 2,
+    receivedBaseQuantity: 0,
+    remainingBaseQuantity: 2,
+    status: "open",
+  });
+  const replacementPath = `${path}/replacements/${replacement.id}`;
+  expect(
+    (await read(`/inventory/articles/${article.id}`)).positions[0].onHand,
+  ).toBe(2);
+
+  const historyDisclosure = modal.getByText("Replacements", { exact: true });
+  await historyDisclosure.click();
+  const outstanding = modal.getByText("Outstanding replacement 1 piece", {
+    exact: true,
+  });
+  const completed = modal.getByText("Outstanding replacement 0 piece", {
+    exact: true,
+  });
+  const receiptDisclosure = modal.getByText("Replacement receipts", {
+    exact: true,
+  });
+  await receiptDisclosure.click();
+  const replacementPosition = modal.getByRole("combobox", {
+    name: "Replacement stock position",
+  });
+  const replacementQuantity = modal.getByRole("textbox", {
+    name: /^Received replacement quantity/,
+  });
+  const postReplacement = modal.getByRole("button", {
+    name: "Post replacement receipt",
+    exact: true,
+  });
+  async function postOneReplacement() {
+    await replacementPosition.selectOption({ label: location });
+    await replacementQuantity.fill("1");
+    const posted = page.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        response.url().endsWith(`${replacementPath}/receipts`),
+    );
+    await postReplacement.click();
+    const response = await posted;
+    expect(response.status(), await response.text()).toBe(200);
+    expect(await response.json()).toMatchObject({
+      replacementId: replacement.id,
+      stockQuantity: 1,
+      stockPositionId: article.positions[0].id,
+    });
+  }
+  await postOneReplacement();
+  await expect(outstanding).toBeVisible();
+  expect(await read(replacementPath)).toMatchObject({
+    status: "partial",
+    receivedBaseQuantity: 1,
+    remainingBaseQuantity: 1,
+  });
+  await postOneReplacement();
+  await expect(completed).toBeVisible();
+  expect(await read(replacementPath)).toMatchObject({
+    status: "completed",
+    receivedBaseQuantity: 2,
+    remainingBaseQuantity: 0,
+  });
+  expect((await read(`${replacementPath}/receipts`)).total).toBe(2);
+  expect(await read(path)).toMatchObject({
+    status: "cancelled",
+    lines: [
+      {
+        receivedBaseQuantity: 4,
+        cancelledBaseQuantity: 6,
+        remainingBaseQuantity: 0,
+      },
+    ],
+  });
+  expect((await read(`${path}/receipts`)).total).toBe(1);
+  expect(
+    (await read(`/inventory/articles/${article.id}`)).positions[0],
+  ).toMatchObject({
+    onHand: 4,
+    reserved: 0,
+  });
+  await openDraft();
+  await historyDisclosure.click();
+  await expect(completed).toBeVisible();
+  await expect(
+    modal.getByText("AP02-REPLACEMENT", { exact: true }),
+  ).toBeVisible();
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await completed.scrollIntoViewIfNeeded();
+    await expect(completed).toBeInViewport();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+    await page.screenshot({
+      path: testInfo.outputPath(`purchase-replacement-${width}.png`),
+    });
+  }
 });

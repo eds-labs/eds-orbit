@@ -70,8 +70,15 @@ export async function listPurchaseOrders(
   {
     draftId,
     supplierId,
+    supplierQuery,
     articleId,
+    articleQuery,
     status,
+    issuedFrom,
+    issuedTo,
+    hasOutstanding,
+    sort,
+    direction,
     page,
     pageSize,
   }: PurchaseOrderQuery,
@@ -81,6 +88,45 @@ export async function listPurchaseOrders(
     WHEN NOT progress."anyReceived" THEN 'open'
     WHEN progress."allReceived" THEN 'completed'
     ELSE 'partial' END`;
+  const outstanding = Prisma.sql`(cancellation.id IS NULL AND progress."hasOutstanding")`;
+  const sortColumn = {
+    number: Prisma.sql`issued.number`,
+    supplierName: Prisma.sql`lower(draft."supplierName")`,
+    status: state,
+    issuedAt: Prisma.sql`issued."issuedAt"`,
+    promisedDeliveryOn: Prisma.sql`issued."promisedDeliveryOn"`,
+    currency: Prisma.sql`draft.currency`,
+  }[sort];
+  const sortDirection =
+    direction === "asc" ? Prisma.sql`ASC` : Prisma.sql`DESC`;
+  const orderNumberTie =
+    sort === "number" ? Prisma.empty : Prisma.sql`, issued.number ASC`;
+  const matchingArticle =
+    articleId || articleQuery
+      ? Prisma.sql`AND EXISTS (
+      SELECT 1 FROM "PurchasingOrderLine" line
+      ${
+        articleQuery
+          ? Prisma.sql`
+        JOIN "PurchasingOrderDraftLine" snapshot
+          ON (snapshot."workspaceId", snapshot."projectId", snapshot."draftId", snapshot.id)
+            = (line."workspaceId", line."projectId", issued."draftId", line."draftLineId")
+      `
+          : Prisma.empty
+      }
+      WHERE (line."workspaceId", line."projectId", line."orderId")
+        = (issued."workspaceId", issued."projectId", issued.id)
+      ${articleId ? Prisma.sql`AND line."articleId" = ${articleId}::uuid` : Prisma.empty}
+      ${
+        articleQuery
+          ? Prisma.sql`AND (
+        strpos(lower(snapshot."articleSku"), lower(${articleQuery})) > 0
+        OR strpos(lower(snapshot."articleName"), lower(${articleQuery})) > 0
+      )`
+          : Prisma.empty
+      }
+    )`
+      : Prisma.empty;
   const matching = Prisma.sql`
     FROM "PurchasingOrder" issued
     JOIN "PurchasingOrderDraft" draft ON
@@ -91,7 +137,8 @@ export async function listPurchaseOrders(
         = (issued."workspaceId", issued."projectId", issued.id)
     CROSS JOIN LATERAL (
       SELECT COALESCE(bool_or(received.quantity > 0), false) AS "anyReceived",
-        COALESCE(bool_and(received.quantity = line."orderedBaseQuantity"), false) AS "allReceived"
+        COALESCE(bool_and(received.quantity = line."orderedBaseQuantity"), false) AS "allReceived",
+        COALESCE(bool_or(received.quantity < line."orderedBaseQuantity"), false) AS "hasOutstanding"
       FROM "PurchasingOrderLine" line
       CROSS JOIN LATERAL (
         SELECT COALESCE(sum(posting."stockQuantity"), 0) AS quantity
@@ -106,16 +153,11 @@ export async function listPurchaseOrders(
       AND issued."projectId" = ${scope.projectId}::uuid
     ${draftId ? Prisma.sql`AND issued."draftId" = ${draftId}::uuid` : Prisma.empty}
     ${supplierId ? Prisma.sql`AND issued."supplierId" = ${supplierId}::uuid` : Prisma.empty}
-    ${
-      articleId
-        ? Prisma.sql`AND EXISTS (
-      SELECT 1 FROM "PurchasingOrderLine" line
-      WHERE (line."workspaceId", line."projectId", line."orderId")
-        = (issued."workspaceId", issued."projectId", issued.id)
-          AND line."articleId" = ${articleId}::uuid
-    )`
-        : Prisma.empty
-    }
+    ${supplierQuery ? Prisma.sql`AND strpos(lower(draft."supplierName"), lower(${supplierQuery})) > 0` : Prisma.empty}
+    ${matchingArticle}
+    ${issuedFrom ? Prisma.sql`AND issued."issuedAt" >= (${issuedFrom}::date::timestamp AT TIME ZONE 'UTC')` : Prisma.empty}
+    ${issuedTo ? Prisma.sql`AND issued."issuedAt" < ((${issuedTo}::date + 1)::timestamp AT TIME ZONE 'UTC')` : Prisma.empty}
+    ${hasOutstanding ? Prisma.sql`AND ${outstanding} = ${hasOutstanding === "yes"}` : Prisma.empty}
     ${status ? Prisma.sql`AND (${state}) = ${status}` : Prisma.empty}
   `;
   const [rows, count] = await Promise.all([
@@ -123,7 +165,7 @@ export async function listPurchaseOrders(
       SELECT issued.id, issued."draftId", issued.number, issued."supplierId", draft."supplierName",
         draft.currency, issued."issuedAt", issued."promisedDeliveryOn", (${state}) AS status
       ${matching}
-      ORDER BY issued.number DESC
+      ORDER BY ${sortColumn} ${sortDirection} NULLS LAST${orderNumberTie}, issued.id ASC
       LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
     `,
     tx.$queryRaw<

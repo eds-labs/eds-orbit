@@ -25,6 +25,11 @@ import {
   type purchaseReceiptPage,
   type purchaseReceiptPositions,
 } from "../../../../../packages/schemas/src/purchasing-receipts";
+import { PurchaseReplacementHistory } from "./purchase-replacement-actions";
+import {
+  SupplierReturnAction,
+  SupplierReturnHistory,
+} from "./purchase-supplier-returns";
 import { label, purchasingError, useScopedResource } from "./requests";
 import styles from "./supplier-workspace.module.css";
 
@@ -73,6 +78,7 @@ export function PurchaseOrderOperations({
           path={path}
           canReceive={purchasing.write && inventory.write}
           canCancel={purchasing.owner}
+          canReturn={purchasing.owner && inventory.write}
           onPending={onPending}
         />
       ) : orders.data && !orderId && purchasing.owner ? (
@@ -242,6 +248,7 @@ export function IssuedOrder({
   path,
   canReceive,
   canCancel,
+  canReturn,
   onPending,
   onChanged,
 }: {
@@ -249,6 +256,7 @@ export function IssuedOrder({
   path: string;
   canReceive: boolean;
   canCancel: boolean;
+  canReturn: boolean;
   onPending: PendingChange;
   onChanged?: () => void;
 }) {
@@ -264,6 +272,8 @@ export function IssuedOrder({
     onPending(pending);
   };
   const [page, setPage] = useState(1);
+  const [returnRevision, setReturnRevision] = useState(0);
+  const [replacementRevision, setReplacementRevision] = useState(0);
   const history = useScopedResource<ReceiptPage>(
     `${path}/receipts?page=${page}`,
   );
@@ -390,10 +400,25 @@ export function IssuedOrder({
                 {receipt.lines.map((line) => {
                   const ordered = orderLines.get(line.orderLineId);
                   return (
-                    <span key={line.id}>
-                      {ordered?.articleName} · {decimal(line.quantity, locale)}{" "}
-                      {ordered?.price.unitCode}
-                    </span>
+                    <div className={styles.receiptLine} key={line.id}>
+                      <span>
+                        {ordered?.articleName} ·{" "}
+                        {decimal(line.quantity, locale)}{" "}
+                        {ordered?.price.unitCode}
+                      </span>
+                      {canReturn && ordered && (
+                        <SupplierReturnAction
+                          path={path}
+                          receiptLineId={line.id}
+                          line={ordered}
+                          disabled={busy}
+                          onPending={setPending}
+                          onCommitted={() =>
+                            setReturnRevision((value) => value + 1)
+                          }
+                        />
+                      )}
+                    </div>
                   );
                 })}
               </li>
@@ -424,6 +449,25 @@ export function IssuedOrder({
           )}
         </details>
       )}
+      <SupplierReturnHistory
+        path={path}
+        lines={orderLines}
+        revision={returnRevision}
+        canApproveReplacement={canCancel}
+        disabled={busy}
+        onPending={setPending}
+        onApprovedReplacement={() =>
+          setReplacementRevision((value) => value + 1)
+        }
+      />
+      <PurchaseReplacementHistory
+        path={path}
+        orderLines={orderLines}
+        canReceive={canReceive}
+        disabled={busy}
+        revision={replacementRevision}
+        onPending={setPending}
+      />
     </div>
   );
 }

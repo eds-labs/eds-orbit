@@ -33,3 +33,9 @@ export {
   postCommittedPurchaseReceipt,
   purchaseStockQuantity,
 } from "./purchase-receipts.ts";
+export {
+  assertSupplierReturnAuthority,
+  postCommittedSupplierReturn,
+} from "./purchase-returns.ts";
+
+export { postCommittedReplacementReceipt } from "./purchase-replacements.ts";

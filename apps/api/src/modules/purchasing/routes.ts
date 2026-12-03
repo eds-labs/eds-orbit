@@ -6,6 +6,7 @@ import type {
 import { z } from "zod";
 import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import { purchaseOrderColumn } from "../../../../../packages/schemas/src/purchasing-orders.ts";
 import type { PermissionDef } from "../../../../../packages/module-contracts/src/index.ts";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
 import {
@@ -23,6 +24,8 @@ import * as prices from "./prices.ts";
 import { supplierImportPreviewRoutes } from "./supplier-import-routes.ts";
 import { purchaseOrderDraftRoutes } from "./order-draft-routes.ts";
 import { purchaseOrderRoutes } from "./order-routes.ts";
+import { purchaseReplacementRoutes } from "./order-replacement-routes.ts";
+import { purchaseSupplierReturnRoutes } from "./supplier-return-routes.ts";
 import {
   createPurchaseReceipt,
   purchaseReceipt,
@@ -75,6 +78,7 @@ function route(
 }
 
 const listId = "purchasing.suppliers";
+const orderListId = "purchasing.orders";
 export const routes: RoutesContribution = ({ app, auth }) => {
   const base = "/api/projects/:projectId/purchasing";
   const supplierPath = `${base}/suppliers`;
@@ -316,6 +320,8 @@ export const routes: RoutesContribution = ({ app, auth }) => {
   supplierImportPreviewRoutes({ app }, inPurchasing);
   purchaseOrderDraftRoutes({ app }, inPurchasing);
   purchaseOrderRoutes({ app }, inPurchasing);
+  purchaseSupplierReturnRoutes({ app }, inPurchasing);
+  purchaseReplacementRoutes({ app }, inPurchasing);
 
   const orderPath = `${base}/orders/:id`;
   const receiptsPath = `${orderPath}/receipts`;
@@ -394,6 +400,36 @@ export const routes: RoutesContribution = ({ app, auth }) => {
         READ,
         (tx, scope) =>
           writeListPreference(tx, scope, listId, supplierPreference, req.body),
+        true,
+      ),
+  );
+
+  const orderPreference = directoryPreferenceSchema(purchaseOrderColumn);
+  const orderPreferencePath = `${base}/order-list-preference`;
+  app.get(orderPreferencePath, route(orderPreference), (req) =>
+    inPurchasing(
+      req,
+      PRICE_READ,
+      (tx, scope) =>
+        readListPreference(tx, scope, orderListId, orderPreference),
+      true,
+    ),
+  );
+  app.put(
+    orderPreferencePath,
+    route(orderPreference, { body: orderPreference }),
+    (req) =>
+      inPurchasing(
+        req,
+        PRICE_READ,
+        (tx, scope) =>
+          writeListPreference(
+            tx,
+            scope,
+            orderListId,
+            orderPreference,
+            req.body,
+          ),
         true,
       ),
   );

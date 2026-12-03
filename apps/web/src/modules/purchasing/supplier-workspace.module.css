@@ -92,3 +92,10 @@
   border-block-end: 1px solid var(--border);
   overflow-wrap: anywhere;
 }
+
+.receiptLine {
+  display: grid;
+  gap: 6px;
+  min-inline-size: 0;
+  flex: 1 1 100%;
+}

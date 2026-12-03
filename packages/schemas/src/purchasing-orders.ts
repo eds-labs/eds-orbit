@@ -30,14 +30,44 @@ export const purchaseOrderStatus = z.enum([
   "completed",
   "cancelled",
 ]);
-export const purchaseOrderQuery = z.strictObject({
-  draftId: uuid.optional(),
-  supplierId: uuid.optional(),
-  articleId: uuid.optional(),
-  status: purchaseOrderStatus.optional(),
-  page: z.coerce.number().int().min(1).max(10_000).default(1),
-  pageSize: z.coerce.number().int().min(1).max(50).default(25),
-});
+export const purchaseOrderColumn = z.enum([
+  "number",
+  "supplierName",
+  "status",
+  "issuedAt",
+  "promisedDeliveryOn",
+  "currency",
+]);
+const orderSearch = z
+  .string()
+  .trim()
+  .min(1)
+  .max(160)
+  .refine((value) => !value.includes("\0"));
+export const purchaseOrderQuery = z
+  .strictObject({
+    draftId: uuid.optional(),
+    supplierId: uuid.optional(),
+    supplierQuery: orderSearch.optional(),
+    articleId: uuid.optional(),
+    articleQuery: orderSearch.optional(),
+    status: purchaseOrderStatus.optional(),
+    issuedFrom: date.optional(),
+    issuedTo: date.optional(),
+    hasOutstanding: z.enum(["yes", "no"]).optional(),
+    sort: purchaseOrderColumn.default("number"),
+    direction: z.enum(["asc", "desc"]).default("desc"),
+    page: z.coerce.number().int().min(1).max(10_000).default(1),
+    pageSize: z.coerce.number().int().min(1).max(50).default(25),
+  })
+  .refine(
+    ({ issuedFrom, issuedTo }) =>
+      !issuedFrom || !issuedTo || issuedFrom <= issuedTo,
+    {
+      path: ["issuedTo"],
+      message: "The end date must be on or after the start date",
+    },
+  );
 export const purchaseOrderSummary = z.strictObject({
   id: uuid,
   draftId: uuid,

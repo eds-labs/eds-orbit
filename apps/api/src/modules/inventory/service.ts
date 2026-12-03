@@ -86,6 +86,8 @@ export async function createStockItem(tx: DbTx, s: Scope, raw: unknown) {
 }
 export const MAX_STOCK_QUANTITY = 2_147_483_647;
 export const purchaseReceiptKeyPrefix = "purchase-receipt:";
+export const purchaseReplacementKeyPrefix = "purchase-replacement:";
+export const purchaseReturnKeyPrefix = "purchase-return:";
 const stockMovement = z.strictObject({
   externalKey: key,
   kind: z.enum(["receipt", "return", "withdrawal", "adjustment"]),
@@ -140,7 +142,9 @@ async function recordStockMovement(
   // Reserve the namespace for new writes while retaining legacy exact replays.
   if (
     purpose === "manual" &&
-    i.externalKey.startsWith(purchaseReceiptKeyPrefix)
+    (i.externalKey.startsWith(purchaseReceiptKeyPrefix) ||
+      i.externalKey.startsWith(purchaseReturnKeyPrefix) ||
+      i.externalKey.startsWith(purchaseReplacementKeyPrefix))
   )
     fail("STOCK_MOVEMENT_KEY_RESERVED");
   const item = found(
