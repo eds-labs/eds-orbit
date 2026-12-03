@@ -1614,5 +1614,220 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         ),
       ).toBe(0);
     });
+
+    it("keeps supplier stock scoped, explicit and ordered independently of Inventory", async () => {
+      const fixture = await preparePriceImportFixture(
+        "Synthetic stock supplier",
+      );
+      const [a, b, missing] = await Promise.all([
+        fixture.source("OBS-001"),
+        fixture.source("OBS-002"),
+        fixture.source("OBS-003"),
+      ]);
+      const root = `/suppliers/${fixture.supplier.id}`;
+      const observations = `${root}/stock-observations`;
+      const policy = `${root}/stock-policy`;
+      const source = (item: typeof a, quantity: string) => ({
+        sourceId: item.link.id,
+        quantity,
+        unitCode: "piece",
+      });
+      const recordedNow = Date.now();
+      const lastHour = new Date(recordedNow - 7_200_000).toISOString();
+      const nowish = new Date(recordedNow - 30_000).toISOString();
+      const older = new Date(recordedNow - 9_000_000).toISOString();
+      const stock = () =>
+        scoped(workspaceId, projectId, async (tx) => ({
+          items: await tx.financeStockItem.findMany({
+            where: {
+              workspaceId,
+              projectId,
+              articleId: {
+                in: [a.article.id, b.article.id, missing.article.id],
+              },
+            },
+            orderBy: { id: "asc" },
+          }),
+          movements: await tx.financeStockMovement.count({
+            where: { workspaceId, projectId },
+          }),
+        }));
+      const inventoryBefore = await stock();
+      expect(
+        await success(purchasing("GET", observations, undefined, "editor")),
+      ).toMatchObject({
+        total: 3,
+        maxAgeMinutes: 1440,
+        items: [
+          { sourceId: a.link.id, status: "missing", observation: null },
+          { sourceId: b.link.id, status: "missing", observation: null },
+          { sourceId: missing.link.id, status: "missing", observation: null },
+        ],
+      });
+      await failure(
+        purchasing("PUT", policy, { maxAgeMinutes: 60 }, "editor"),
+        403,
+        "FORBIDDEN",
+      );
+      expect(
+        await success(purchasing("PUT", policy, { maxAgeMinutes: 60 })),
+      ).toEqual({ maxAgeMinutes: 60 });
+      const reportA = {
+        requestId: randomUUID(),
+        observedAt: lastHour,
+        rows: [source(a, "12.345678")],
+      };
+      const receipt = await success<{
+        id: string;
+        rows: [{ observationId: string }];
+      }>(purchasing("POST", observations, reportA, "editor"));
+      expect(receipt).toMatchObject({
+        observedAt: lastHour,
+        rows: [{ sourceId: a.link.id, status: "recorded" }],
+      });
+      expect(
+        await success(
+          purchasing("GET", `${observations}/by-request/${reportA.requestId}`),
+        ),
+      ).toEqual(receipt);
+      expect(await success(purchasing("POST", observations, reportA))).toEqual(
+        receipt,
+      );
+      await failure(
+        purchasing("POST", observations, {
+          ...reportA,
+          rows: [source(a, "12.345679")],
+        }),
+        409,
+        "RETRY_CONFLICT",
+      );
+      const zero = {
+        requestId: randomUUID(),
+        observedAt: nowish,
+        rows: [source(b, "0")],
+      };
+      const zeroReports = await Promise.all([
+        success(purchasing("POST", observations, zero)),
+        success(purchasing("POST", observations, zero)),
+      ]);
+      expect(zeroReports[0]).toEqual(zeroReports[1]);
+      expect(zeroReports[0]).toMatchObject({
+        rows: [{ sourceId: b.link.id, status: "recorded" }],
+      });
+      expect(
+        await success(
+          purchasing("POST", observations, {
+            ...zero,
+            requestId: randomUUID(),
+            rows: [source(b, "0.000000")],
+          }),
+        ),
+      ).toMatchObject({ rows: [{ sourceId: b.link.id, status: "unchanged" }] });
+      expect(
+        await success(
+          purchasing("POST", observations, {
+            requestId: randomUUID(),
+            observedAt: older,
+            rows: [source(a, "999")],
+          }),
+        ),
+      ).toMatchObject({
+        rows: [
+          {
+            sourceId: a.link.id,
+            status: "outdated",
+            observationId: receipt.rows[0].observationId,
+          },
+        ],
+      });
+      const conflict = await purchasing("POST", observations, {
+        requestId: randomUUID(),
+        observedAt: nowish,
+        rows: [source(missing, "88"), source(b, "1")],
+      });
+      expect(conflict.statusCode, conflict.body).toBe(409);
+      const future = await purchasing("POST", observations, {
+        requestId: randomUUID(),
+        observedAt: new Date(recordedNow + 3_600_000).toISOString(),
+        rows: [source(a, "20")],
+      });
+      expect(future.statusCode, future.body).toBe(422);
+      const values = await success(purchasing("GET", observations));
+      expect(values).toMatchObject({
+        total: 3,
+        maxAgeMinutes: 60,
+        items: [
+          {
+            sourceId: a.link.id,
+            status: "stale",
+            observation: {
+              quantity: "12.345678",
+              observedAt: lastHour,
+              recordedAt: expect.any(String),
+              freshUntil: new Date(
+                Date.parse(lastHour) + 3_600_000,
+              ).toISOString(),
+            },
+          },
+          {
+            sourceId: b.link.id,
+            status: "fresh",
+            observation: { quantity: "0.000000", observedAt: nowish },
+          },
+          { sourceId: missing.link.id, status: "missing", observation: null },
+        ],
+      });
+      expect(
+        await success(purchasing("GET", `${observations}?page=2&pageSize=1`)),
+      ).toMatchObject({ total: 3, items: [{ sourceId: b.link.id }] });
+      const wrongSupplier = await preparePriceImportFixture(
+        "Unrelated stock supplier",
+      );
+      const foreign = await purchasing(
+        "POST",
+        `/suppliers/${wrongSupplier.supplier.id}/stock-observations`,
+        { ...reportA, requestId: randomUUID() },
+      );
+      expect(foreign.statusCode, foreign.body).toBe(404);
+      await failure(
+        purchasing("GET", observations, undefined, "viewer"),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        purchasing("POST", observations, zero, "viewer"),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        purchasing("GET", observations, undefined, "owner", siblingId),
+        404,
+        "NOT_FOUND",
+      );
+      await success(request("PUT", "/modules/inventory", { enabled: false }));
+      try {
+        expect(await success(purchasing("GET", observations))).toMatchObject({
+          total: 3,
+        });
+        await failure(
+          purchasing("POST", observations, {
+            ...zero,
+            requestId: randomUUID(),
+          }),
+          404,
+          "MODULE_DISABLED",
+        );
+      } finally {
+        await success(request("PUT", "/modules/inventory", { enabled: true }));
+      }
+      expect(await stock()).toEqual(inventoryBefore);
+      expect(
+        await scoped(workspaceId, projectId, (tx) =>
+          tx.purchasingStockObservation.count({
+            where: { workspaceId, projectId, supplierId: fixture.supplier.id },
+          }),
+        ),
+      ).toBe(2);
+    });
   },
 );

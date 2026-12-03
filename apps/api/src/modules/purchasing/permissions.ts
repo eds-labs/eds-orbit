@@ -68,6 +68,24 @@ export const IMPORT_DECIDE = {
   ),
   sensitive: true,
 };
+export const STOCK_READ = {
+  ...permission("purchasing.stock.read", "Read supplier stock reports", [
+    "owner",
+    "editor",
+  ]),
+  sensitive: true,
+};
+export const STOCK_WRITE = permission(
+  "purchasing.stock.write",
+  "Record supplier stock reports",
+  ["owner", "editor"],
+);
+export const STOCK_SETTINGS = permission(
+  "purchasing.stock.settings",
+  "Manage supplier stock policy",
+  ["owner"],
+);
+
 export const permissions = [
   READ,
   WRITE,
@@ -80,4 +98,7 @@ export const permissions = [
   ORDER_REPLACE,
   ORDER_RECEIVE,
   IMPORT_DECIDE,
+  STOCK_READ,
+  STOCK_WRITE,
+  STOCK_SETTINGS,
 ];

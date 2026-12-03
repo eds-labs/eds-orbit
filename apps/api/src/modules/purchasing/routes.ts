@@ -22,6 +22,7 @@ import { purchasingArticleSearch } from "../inventory/contract.ts";
 import * as sources from "./sources.ts";
 import * as prices from "./prices.ts";
 import { supplierImportPreviewRoutes } from "./supplier-import-routes.ts";
+import { supplierStockRoutes } from "./supplier-stock-routes.ts";
 import { supplierImportBatchRoutes } from "./supplier-import-batch-routes.ts";
 import { purchaseOrderDraftRoutes } from "./order-draft-routes.ts";
 import { purchaseOrderRoutes } from "./order-routes.ts";
@@ -319,6 +320,7 @@ export const routes: RoutesContribution = ({ app, auth }) => {
   );
 
   supplierImportPreviewRoutes({ app }, inPurchasing);
+  supplierStockRoutes({ app }, inPurchasing);
   supplierImportBatchRoutes({ app }, inPurchasing);
   purchaseOrderDraftRoutes({ app }, inPurchasing);
   purchaseOrderRoutes({ app }, inPurchasing);

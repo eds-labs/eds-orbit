@@ -5576,3 +5576,46 @@ model PurchasingImportApplication {
   @@unique([projectId, requestId])
   @@unique([projectId, batchId])
 }
+
+model PurchasingStockPolicy {
+  workspaceId   String @db.Uuid
+  projectId     String @db.Uuid
+  supplierId    String @db.Uuid
+  maxAgeMinutes Int
+
+  @@id([projectId, supplierId])
+}
+
+model PurchasingStockObservationBatch {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  supplierId  String   @db.Uuid
+  requestId   String   @db.Uuid
+  requestHash String
+  observedAt  DateTime @db.Timestamptz(3)
+  recordedAt  DateTime @default(now()) @db.Timestamptz(3)
+  recordedBy  String
+  result      Json
+
+  @@unique([projectId, requestId])
+  @@unique([workspaceId, projectId, supplierId, id, observedAt, recordedAt], map: "purchasing_stock_batch_time_key")
+}
+
+model PurchasingStockObservation {
+  id           String   @id @db.Uuid
+  workspaceId  String   @db.Uuid
+  projectId    String   @db.Uuid
+  supplierId   String   @db.Uuid
+  sourceId     String   @db.Uuid
+  batchId      String   @db.Uuid
+  observedAt   DateTime @db.Timestamptz(3)
+  recordedAt   DateTime @db.Timestamptz(3)
+  quantity     Decimal  @db.Decimal(18, 6)
+  unitCode     String
+  baseUnitCode String
+  numerator    String
+  denominator  String
+
+  @@unique([projectId, sourceId, observedAt], map: "purchasing_stock_source_time_key")
+}
