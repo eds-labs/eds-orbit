@@ -4,6 +4,7 @@ import { isErpCountryCode } from "../../../../../packages/module-contracts/src/c
 import type { PermissionDef } from "../../../../../packages/module-contracts/src/index.ts";
 import { decimalToMicros } from "../../../../../packages/money/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import type { PurchaseOrderReleasePreview } from "../../../../../packages/schemas/src/purchasing-order-minimum.ts";
 import {
   purchaseOrder,
   type IssuePurchaseOrder,
@@ -23,6 +24,12 @@ import {
   purchasingPriceUnits,
 } from "../inventory/contract.ts";
 import { orderDraftDetail } from "./order-drafts.ts";
+import {
+  requirePurchaseOrderMinimum,
+  reviewPurchaseOrderMinimum,
+  sumPurchaseGoodsNet,
+  supplierOrderMinimumSelect,
+} from "./order-minimum.ts";
 import { ORDER_ISSUE } from "./permissions.ts";
 import { effectivePrice } from "./prices.ts";
 
@@ -269,11 +276,45 @@ export async function purchaseOrderDetail(tx: DbTx, scope: Scope, id: string) {
     requestedDeliveryOn: draft.requestedDeliveryOn,
     contentLanguage: draft.contentLanguage,
     paymentTerm: draft.paymentTerm,
+    ...(row.commercialAmounts === null
+      ? {}
+      : { commercialAmounts: row.commercialAmounts }),
     cancellation: cancellation
       ? { ...cancellation, cancelledAt: cancellation.cancelledAt.toISOString() }
       : null,
     lines: received,
   });
+}
+
+async function reviewStockOrderAmounts(
+  tx: DbTx,
+  scope: Scope,
+  draft: Awaited<ReturnType<typeof orderDraftDetail>>,
+): Promise<PurchaseOrderReleasePreview> {
+  const supplier = await tx.purchasingSupplier.findFirst({
+    where: { ...scopeWhere(scope), id: draft.supplierId },
+    select: { ...supplierOrderMinimumSelect, active: true },
+  });
+  if (!supplier?.active) throw new DomainError("SUPPLIER_ARCHIVED", 409);
+  return reviewPurchaseOrderMinimum(
+    supplier,
+    draft.currency,
+    sumPurchaseGoodsNet(
+      draft.lines.map(({ quantity, price }) => ({ quantity, net: price.net })),
+    ),
+  );
+}
+
+export async function previewPurchaseOrderIssue(
+  tx: DbTx,
+  scope: Scope,
+  draftId: string,
+): Promise<PurchaseOrderReleasePreview> {
+  scope = await requirePurchaseOrderActor(tx, scope, ORDER_ISSUE);
+  const draft = await orderDraftDetail(tx, scope, draftId);
+  if (!draft.lines.length)
+    throw new DomainError("PURCHASE_ORDER_INCOMPLETE", 409);
+  return reviewStockOrderAmounts(tx, scope, draft);
 }
 
 export async function issuePurchaseOrder(
@@ -284,8 +325,16 @@ export async function issuePurchaseOrder(
 ) {
   scope = await requirePurchaseOrderActor(tx, scope, ORDER_ISSUE);
   const where = scopeWhere(scope);
-  const { requestId, shipTo, promisedDeliveryOn } = input;
-  const requestHash = hash({ draftId, shipTo, promisedDeliveryOn });
+  const { requestId, shipTo, promisedDeliveryOn, expectedSupplierVersion } =
+    input;
+  const requestHash = hash({
+    draftId,
+    shipTo,
+    promisedDeliveryOn,
+    ...(expectedSupplierVersion === undefined
+      ? {}
+      : { expectedSupplierVersion }),
+  });
   const previous = await tx.purchasingOrder.findFirst({
     where: { ...where, requestId },
     select: { id: true, requestHash: true },
@@ -308,11 +357,7 @@ export async function issuePurchaseOrder(
     throw new DomainError("ORDER_DRAFT_ISSUED", 409);
   if (!isErpCountryCode(shipTo.country))
     throw new DomainError("PURCHASE_SHIP_TO_COUNTRY_INVALID", 422);
-  const supplier = await tx.purchasingSupplier.findFirst({
-    where: { ...where, id: draft.supplierId },
-    select: { active: true },
-  });
-  if (!supplier?.active) throw new DomainError("SUPPLIER_ARCHIVED", 409);
+  const review = await reviewStockOrderAmounts(tx, scope, draft);
   if (draft.paymentTerm) {
     const term = await resolvePaymentCondition(tx, scope, {
       id: draft.paymentTerm.id,
@@ -398,6 +443,7 @@ export async function issuePurchaseOrder(
       };
     }),
   );
+  requirePurchaseOrderMinimum(review, expectedSupplierVersion);
   await assertProductOperation(tx, scope, {
     action: "order",
     items: draft.lines.map((line) => ({
@@ -426,6 +472,7 @@ export async function issuePurchaseOrder(
       requestHash,
       issuedBy: scope.userId,
       shipTo,
+      commercialAmounts: review.amounts,
       promisedDeliveryOn: promisedDeliveryOn
         ? new Date(`${promisedDeliveryOn}T00:00:00.000Z`)
         : null,

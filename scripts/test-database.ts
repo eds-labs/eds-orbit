@@ -130,6 +130,7 @@ const AP02_MIGRATIONS = [
   "202612030125_purchasing_dropshipping_policy",
   "202612030126_supplier_direct_fulfillment",
   "202612030127_purchasing_dropshipping_fee",
+  "202612030128_purchasing_order_minimum",
 ] as const;
 
 export async function extendAp02GrantProbe(query: (statement: string) => Promise<unknown>) {

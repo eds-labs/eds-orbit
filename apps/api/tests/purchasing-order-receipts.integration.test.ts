@@ -15,6 +15,10 @@ import type {
   PurchaseOrder as Order,
   PurchaseOrderPage,
 } from "../../../packages/schemas/src/purchasing-orders.ts";
+import type {
+  PurchaseOrderReleasePreview,
+  SupplierOrderMinimumView,
+} from "../../../packages/schemas/src/purchasing-order-minimum.ts";
 import type { purchaseReceipt } from "../../../packages/schemas/src/purchasing-receipts.ts";
 import type {
   PurchaseReplacement,
@@ -349,6 +353,177 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     async function read(order: Order) {
       return success<Order>(request("GET", orderPath(order)));
     }
+
+    it("holds the minimum, calculates the surcharge once and freezes the issued amounts", async () => {
+      const first = await createArticle("AP02-MINIMUM-ONE");
+      const second = await createArticle("AP02-MINIMUM-TWO");
+      const draft = await makeDraft("Threshold vendor", [
+        { article: first, quantity: "2" },
+        { article: second, quantity: "3" },
+      ]);
+      const endpoint = `/purchasing/suppliers/${draft.supplierId}/order-minimum`;
+      const previewPath = `${drafts}/${draft.id}/issue-amounts`;
+      const readTerms = () =>
+        success<SupplierOrderMinimumView>(request("GET", endpoint));
+      const change = async (
+        minimumOrder: SupplierOrderMinimumView["minimumOrder"],
+      ) => {
+        const { version } = await readTerms();
+        return success<SupplierOrderMinimumView>(
+          request("PUT", endpoint, { version, minimumOrder }),
+        );
+      };
+      const minimum = await change({
+        currency: "EUR",
+        minimumNet: "65",
+        surchargeNet: null,
+      });
+      await failure(
+        request("GET", endpoint, undefined, "viewer"),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        request(
+          "PUT",
+          endpoint,
+          { version: minimum.version, minimumOrder: null },
+          "editor",
+        ),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        request("GET", endpoint, undefined, "owner", sibling),
+        404,
+        "NOT_FOUND",
+      );
+      await failure(
+        request("GET", previewPath, undefined, "editor"),
+        403,
+        "FORBIDDEN",
+      );
+      expect(
+        await success<PurchaseOrderReleasePreview>(request("GET", previewPath)),
+      ).toMatchObject({
+        state: "minimum_blocked",
+        amounts: {
+          goodsNet: "61.725000",
+          totalNet: "61.725000",
+          minimumOrder: { minimumNet: "65.000000", appliedSurchargeNet: null },
+        },
+      });
+      const base = issueBody();
+      const approve = (version: number) =>
+        request("POST", `${drafts}/${draft.id}/issue`, {
+          ...base,
+          expectedSupplierVersion: version,
+        });
+      await failure(
+        approve(minimum.version),
+        409,
+        "PURCHASE_MINIMUM_ORDER_VALUE",
+      );
+      expect(
+        (
+          await success<PurchaseOrderPage>(
+            request("GET", `${path}?draftId=${draft.id}`),
+          )
+        ).items,
+      ).toHaveLength(0);
+
+      const otherCurrency = await change({
+        currency: "USD",
+        minimumNet: "65",
+        surchargeNet: "1.234567",
+      });
+      await failure(
+        approve(otherCurrency.version),
+        409,
+        "PURCHASE_MINIMUM_CURRENCY_MISMATCH",
+      );
+      const atFloor = await change({
+        currency: "EUR",
+        minimumNet: "61.725",
+        surchargeNet: "1.234567",
+      });
+      expect(
+        await success<PurchaseOrderReleasePreview>(request("GET", previewPath)),
+      ).toMatchObject({
+        supplierVersion: atFloor.version,
+        state: "ready",
+        amounts: {
+          totalNet: "61.725000",
+          minimumOrder: { appliedSurchargeNet: null },
+        },
+      });
+
+      const justBelow = await change({
+        currency: "EUR",
+        minimumNet: "61.725001",
+        surchargeNet: "1.234567",
+      });
+      await failure(
+        approve(atFloor.version),
+        409,
+        "PURCHASE_MINIMUM_VERSION_CONFLICT",
+      );
+      const [issued, replay] = await Promise.all([
+        success<Order>(approve(justBelow.version)),
+        success<Order>(approve(justBelow.version)),
+      ]);
+      expect(replay).toEqual(issued);
+      expect(issued.commercialAmounts).toEqual({
+        goodsNet: "61.725000",
+        totalNet: "62.959567",
+        minimumOrder: {
+          supplierVersion: justBelow.version,
+          currency: "EUR",
+          minimumNet: "61.725001",
+          surchargeNet: "1.234567",
+          appliedSurchargeNet: "1.234567",
+        },
+      });
+      expect(
+        issued.lines.map(({ orderedBaseQuantity }) => orderedBaseQuantity),
+      ).toEqual([2, 3]);
+
+      const waiver = await change({
+        currency: "EUR",
+        minimumNet: "65",
+        surchargeNet: "0",
+      });
+      expect(waiver.minimumOrder?.surchargeNet).toBe("0.000000");
+      expect((await read(issued)).commercialAmounts).toEqual(
+        issued.commercialAmounts,
+      );
+      expect(
+        (await success<Order>(approve(justBelow.version))).commercialAmounts,
+      ).toEqual(issued.commercialAmounts);
+
+      const above = await success<{ id: string }>(
+        request("POST", drafts, {
+          requestId: randomUUID(),
+          supplierId: draft.supplierId,
+          currency: "EUR",
+          priceOn: "2026-12-01",
+          language: "en",
+          lines: draft.references.map(({ line }) => ({
+            ...line,
+            quantity: "3",
+          })),
+        }),
+      );
+      const larger = await issue(above.id, {
+        ...issueBody(),
+        expectedSupplierVersion: waiver.version,
+      });
+      expect(larger.commercialAmounts).toMatchObject({
+        goodsNet: "74.070000",
+        totalNet: "74.070000",
+        minimumOrder: { appliedSurchargeNet: null },
+      });
+    });
 
     it("validates the supplier package and receives exact whole units from the frozen conversion", async () => {
       const article = await createArticle("AP02-SUPPLIER-PACKAGE");

@@ -7,6 +7,7 @@ import type {
   DirectSalesView,
 } from "../../../packages/schemas/src/direct-fulfillment";
 import type { SupplierDropshippingFeeView } from "../../../packages/schemas/src/purchasing-dropshipping-fee";
+import type { SupplierOrderMinimumView } from "../../../packages/schemas/src/purchasing-order-minimum";
 import { expect, test } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -23,7 +24,7 @@ async function success<T>(response: APIResponse | Response): Promise<T> {
   return JSON.parse(text) as T;
 }
 
-test("requests dropshipping in Sales, releases the supplier order in Purchasing, and records shipment and tracking after freezing the supplier fee", async ({
+test("requests dropshipping in Sales, releases the supplier order in Purchasing, and records shipment and tracking after freezing supplier order charges", async ({
   page,
 }, testInfo) => {
   test.setTimeout(120_000);
@@ -143,6 +144,18 @@ test("requests dropshipping in Sales, releases the supplier order in Purchasing,
     .click();
   await expect(feeDialog).toBeHidden();
   await expect(page.getByText("3.210009 EUR", { exact: true })).toBeVisible();
+  const minimumPath = `/purchasing/suppliers/${supplier.id}/order-minimum`;
+  const currentMinimum = await page.request
+    .get(api + minimumPath)
+    .then(success<SupplierOrderMinimumView>);
+  await mutate("PUT", minimumPath, {
+    version: currentMinimum.version,
+    minimumOrder: {
+      currency: "EUR",
+      minimumNet: "30",
+      surchargeNet: "1.345678",
+    },
+  });
   await page.setViewportSize({ width: 1440, height: 900 });
   const sources = `/purchasing/suppliers/${supplier.id}/sources`;
   const source = await mutate<{ id: string; version: number }>(
@@ -239,6 +252,17 @@ test("requests dropshipping in Sales, releases the supplier order in Purchasing,
   await expect(
     release.getByText("3.210009 EUR", { exact: true }),
   ).toBeVisible();
+  const amountPreview = release.getByRole("button", {
+    name: "Preview purchase amounts",
+    exact: true,
+  });
+  await expect(
+    release.getByRole("button", { name: "Release direct fulfillment" }),
+  ).toBeDisabled();
+  await amountPreview.click();
+  await expect(
+    release.getByText("29.245689 EUR", { exact: true }),
+  ).toBeVisible();
   const reviewed = await page.request
     .get(api + feePath)
     .then(success<SupplierDropshippingFeeView>);
@@ -260,10 +284,10 @@ test("requests dropshipping in Sales, releases the supplier order in Purchasing,
   ]);
   expect(stale.status()).toBe(409);
   expect(await stale.json()).toMatchObject({
-    error: { code: "DROPSHIPPING_FEE_VERSION_CONFLICT" },
+    error: { code: "PURCHASE_MINIMUM_VERSION_CONFLICT" },
   });
   await expect(releaseButton).toBeDisabled();
-  await release.getByRole("button", { name: "Reload supplier fee" }).click();
+  await release.getByRole("button", { name: "Reload supplier terms" }).click();
   await expect(
     release.getByText("4.210009 EUR", { exact: true }),
   ).toBeVisible();
@@ -273,6 +297,11 @@ test("requests dropshipping in Sales, releases the supplier order in Purchasing,
   await expect(
     release.getByRole("combobox", { name: "Source for line 1" }),
   ).toHaveValue(source.id);
+  await expect(releaseButton).toBeDisabled();
+  await amountPreview.click();
+  await expect(
+    release.getByText("30.245689 EUR", { exact: true }),
+  ).toBeVisible();
   const approved = await submit<DirectFulfillmentSummary>(
     `${workflow}/purchasing/${fulfillmentId}/release`,
     () =>
@@ -292,7 +321,13 @@ test("requests dropshipping in Sales, releases the supplier order in Purchasing,
       amounts: {
         goodsNet: "24.690002",
         fee: { net: "4.210009", currency: "EUR" },
-        totalNet: "28.900011",
+        minimumOrder: {
+          currency: "EUR",
+          minimumNet: "30.000000",
+          surchargeNet: "1.345678",
+          appliedSurchargeNet: "1.345678",
+        },
+        totalNet: "30.245689",
       },
       lines: [{ quantity: 2, sourceId: source.id }],
     },
@@ -302,24 +337,24 @@ test("requests dropshipping in Sales, releases the supplier order in Purchasing,
     fee: { currency: "USD", net: "99" },
   });
   await page.reload();
-  await expect(page.getByText("28.900011 EUR", { exact: true })).toBeVisible();
+  await expect(page.getByText("30.245689 EUR", { exact: true })).toBeVisible();
   await expect(page.getByText("4.210009 EUR", { exact: true })).toBeVisible();
   await page
-    .getByText("28.900011 EUR", { exact: true })
+    .getByText("30.245689 EUR", { exact: true })
     .scrollIntoViewIfNeeded();
   await page.screenshot({
-    path: testInfo.outputPath("ap02-dropshipping-fee-order-1440.png"),
+    path: testInfo.outputPath("ap02-order-minimum-direct-1440.png"),
   });
   await page.setViewportSize({ width: 390, height: 900 });
-  await expect(page.getByText("28.900011 EUR", { exact: true })).toBeVisible();
+  await expect(page.getByText("30.245689 EUR", { exact: true })).toBeVisible();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
   await page
-    .getByText("28.900011 EUR", { exact: true })
+    .getByText("30.245689 EUR", { exact: true })
     .scrollIntoViewIfNeeded();
   await page.screenshot({
-    path: testInfo.outputPath("ap02-dropshipping-fee-order-390.png"),
+    path: testInfo.outputPath("ap02-order-minimum-direct-390.png"),
   });
   await page.setViewportSize({ width: 1440, height: 900 });
   const releasedHeading = page.getByRole("heading", {

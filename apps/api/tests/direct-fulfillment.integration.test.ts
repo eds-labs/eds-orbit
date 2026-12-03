@@ -6,8 +6,10 @@ import type {
   DirectCandidates,
   DirectFulfillmentSummary,
   DirectPurchasingDetail,
+  DirectPurchaseReleasePreview,
   DirectSalesView,
 } from "../../../packages/schemas/src/direct-fulfillment.ts";
+import type { SupplierOrderMinimumView } from "../../../packages/schemas/src/purchasing-order-minimum.ts";
 import type { SupplierDropshippingFeeView as FeeView } from "../../../packages/schemas/src/purchasing-dropshipping-fee.ts";
 import { buildServer } from "../src/server.ts";
 import {
@@ -885,6 +887,156 @@ describe.skipIf(
         state: "dispatched",
       });
     } finally {
+      await setFee(null);
+    }
+  });
+
+  it("uses goods net alone for the threshold, binds the direct preview and freezes both charges", async () => {
+    await setFee({ currency: "EUR", net: "5" });
+    const minimumPath = `/purchasing/suppliers/${supplierId}/order-minimum`;
+    const setMinimum = async (
+      minimumOrder: SupplierOrderMinimumView["minimumOrder"],
+    ) => {
+      const { version } = await okay<SupplierOrderMinimumView>(
+        call("owner", "GET", minimumPath),
+      );
+      return okay<SupplierOrderMinimumView>(
+        call("owner", "PUT", minimumPath, { version, minimumOrder }),
+      );
+    };
+    try {
+      const minimum = await setMinimum({
+        currency: "EUR",
+        minimumNet: "16",
+        surchargeNet: null,
+      });
+      const o = await order();
+      const row = await submit(o);
+      const path = purchasing(row.id);
+      const choice = selection(row, o.lines);
+      const forVersion = (expectedSupplierVersion: number) => ({
+        ...choice,
+        expectedSupplierVersion,
+      });
+      const previewFor = (version: number) =>
+        okay<DirectPurchaseReleasePreview>(
+          call("owner", "POST", path + "/issue-amounts", forVersion(version)),
+        );
+      const blocked = await previewFor(minimum.version);
+      expect(blocked).toMatchObject({
+        state: "minimum_blocked",
+        amounts: {
+          goodsNet: "14.250002",
+          totalNet: "19.250002",
+          minimumOrder: { appliedSurchargeNet: null },
+        },
+        fee: { currency: "EUR", net: "5.000000" },
+      });
+      await denied(
+        call("owner", "POST", path + "/release", {
+          ...forVersion(minimum.version),
+          expectedPreviewToken: blocked.previewToken,
+        }),
+        409,
+        "PURCHASE_MINIMUM_ORDER_VALUE",
+      );
+      expect(
+        (await okay<DirectPurchasingDetail>(call("owner", "GET", path)))
+          .released,
+      ).toBeNull();
+
+      const withFee = await setMinimum({
+        currency: "EUR",
+        minimumNet: "16",
+        surchargeNet: "2.000009",
+      });
+      const review = await previewFor(withFee.version);
+      expect(review).toMatchObject({
+        state: "ready",
+        amounts: {
+          goodsNet: "14.250002",
+          totalNet: "21.250011",
+          minimumOrder: { appliedSurchargeNet: "2.000009" },
+        },
+      });
+      await denied(
+        call("owner", "POST", path + "/release", forVersion(withFee.version)),
+        409,
+        "PURCHASE_MINIMUM_PREVIEW_CHANGED",
+      );
+      await denied(
+        call("owner", "POST", path + "/release", {
+          ...forVersion(withFee.version),
+          expectedPreviewToken: blocked.previewToken,
+        }),
+        409,
+        "PURCHASE_MINIMUM_PREVIEW_CHANGED",
+      );
+      const source = await fixture.run((tx) =>
+        tx.purchasingSupplierSource.findUniqueOrThrow({
+          where: { id: sourceId },
+          select: { version: true },
+        }),
+      );
+      await okay(
+        call(
+          "owner",
+          "POST",
+          `/purchasing/suppliers/${supplierId}/sources/${sourceId}/prices`,
+          {
+            version: source.version,
+            unitCode: "piece",
+            currency: "EUR",
+            net: "7.125003",
+            validFrom: "2026-01-02",
+          },
+        ),
+      );
+      await denied(
+        call("owner", "POST", path + "/release", {
+          ...forVersion(withFee.version),
+          expectedPreviewToken: review.previewToken,
+        }),
+        409,
+        "PURCHASE_MINIMUM_PREVIEW_CHANGED",
+      );
+      const repriced = await previewFor(withFee.version);
+      expect(repriced).toMatchObject({
+        supplierVersion: withFee.version,
+        state: "ready",
+        amounts: { goodsNet: "14.250006", totalNet: "21.250015" },
+      });
+      const release = {
+        ...forVersion(withFee.version),
+        expectedPreviewToken: repriced.previewToken,
+      };
+      const issued = await okay<DirectFulfillmentSummary>(
+        call("owner", "POST", path + "/release", release),
+      );
+      await setMinimum({
+        currency: "USD",
+        minimumNet: "100",
+        surchargeNet: null,
+      });
+      expect(
+        await okay(call("owner", "POST", path + "/release", release)),
+      ).toEqual(issued);
+      expect(
+        (await okay<DirectPurchasingDetail>(call("owner", "GET", path)))
+          .released?.quote.amounts,
+      ).toEqual({ ...repriced.amounts, fee: repriced.fee });
+      expect(
+        await okay(
+          call(
+            "viewer",
+            "POST",
+            logistics(row.id) + "/dispatch",
+            dispatch(issued.version),
+          ),
+        ),
+      ).toMatchObject({ state: "dispatched" });
+    } finally {
+      await setMinimum(null);
       await setFee(null);
     }
   });

@@ -7,6 +7,11 @@ import {
 import { dropshippingCountry } from "./purchasing-dropshipping.ts";
 import { sourcePrice } from "./purchasing.ts";
 import { dropshippingFee } from "./purchasing-dropshipping-fee.ts";
+import {
+  purchaseOrderAmounts,
+  purchaseOrderReleasePreview,
+  supplierOrderMinimum,
+} from "./purchasing-order-minimum.ts";
 
 const uuid = z.uuid().toLowerCase();
 const version = z.int().positive();
@@ -19,6 +24,7 @@ const currency = z
   .toUpperCase()
   .regex(/^[A-Z]{3,4}$/);
 const positionedSource = z.strictObject({ lineId: uuid, sourceId: uuid });
+const previewToken = z.string().regex(/^[a-f0-9]{64}$/);
 
 export const directOrderLines = z
   .array(
@@ -40,6 +46,7 @@ const transition = z.strictObject({ expectedVersion: version });
 export const releaseDirectFulfillment = transition.extend({
   supplierId: uuid,
   expectedSupplierVersion: version.max(2_147_483_647).optional(),
+  expectedPreviewToken: previewToken.optional(),
   currency,
   lines: z
     .array(positionedSource)
@@ -75,13 +82,16 @@ export const directTrackingInput = trackingInput.extend({
   state: z.enum(["in_transit", "out_for_delivery", "delivered"]),
 });
 
-// Aggregate amounts can exceed the storage range for a single source price.
-const orderNet = z.string().regex(/^\d{1,21}(?:\.\d{1,6})?$/);
-export const directPurchaseAmounts = z.strictObject({
-  goodsNet: orderNet,
+export const directPurchaseAmounts = purchaseOrderAmounts.extend({
   fee: dropshippingFee.nullable(),
-  totalNet: orderNet,
 });
+export const directPurchaseReleasePreview = purchaseOrderReleasePreview.extend({
+  fee: dropshippingFee.nullable(),
+  previewToken,
+});
+export type DirectPurchaseReleasePreview = z.output<
+  typeof directPurchaseReleasePreview
+>;
 
 export const directQuote = z.strictObject({
   supplierId: uuid,
@@ -154,6 +164,7 @@ export const directCandidates = z.strictObject({
       supplierName: z.string(),
       supplierVersion: version,
       fee: dropshippingFee.nullable(),
+      minimumOrder: supplierOrderMinimum.nullable(),
       lines: z.array(
         z.strictObject({
           lineId: uuid,

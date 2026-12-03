@@ -6,6 +6,7 @@ import { useWorkspace } from "@/components/workspace-context";
 import type { Locale } from "@/lib/i18n";
 import { useShell } from "@/platform/shell/shell-context";
 import type { PurchaseOrder } from "../../../../../packages/schemas/src/purchasing-orders";
+import type { PurchaseOrderAmounts } from "../../../../../packages/schemas/src/purchasing-order-minimum";
 import { label } from "./requests";
 import { appliedSupplierDiscount } from "./supplier-prices-conditions";
 import styles from "./purchase-order-workspace.module.css";
@@ -54,6 +55,61 @@ function quantity(value: string, locale: Locale) {
   return locale === "de" ? result.replace(".", ",") : result;
 }
 
+export function PurchaseOrderAmountFields({
+  amounts,
+  currency,
+  locale,
+  showTotal = true,
+}: {
+  amounts: PurchaseOrderAmounts;
+  currency: string;
+  locale: Locale;
+  showTotal?: boolean;
+}) {
+  const L = label(locale);
+  const minimum = amounts.minimumOrder;
+  const money = (net: string, units = currency) =>
+    `${locale === "de" ? net.replace(".", ",") : net} ${units}`;
+  return (
+    <>
+      <div>
+        <dt>{L("Warenwert (netto)", "Goods subtotal (net)")}</dt>
+        <dd>{money(amounts.goodsNet)}</dd>
+      </div>
+      {minimum && (
+        <>
+          <div>
+            <dt>
+              {L("Mindestbestellwert (netto)", "Minimum order value (net)")}
+            </dt>
+            <dd>{money(minimum.minimumNet, minimum.currency)}</dd>
+          </div>
+          <div>
+            <dt>
+              {L("Mindermengenzuschlag (netto)", "Small-order surcharge (net)")}
+            </dt>
+            <dd>
+              {minimum.appliedSurchargeNet !== null
+                ? money(minimum.appliedSurchargeNet, minimum.currency)
+                : minimum.surchargeNet === null
+                  ? L("Nicht hinterlegt", "Not configured")
+                  : L("Fällt nicht an", "Not charged")}
+            </dd>
+          </div>
+        </>
+      )}
+      {showTotal && (
+        <div>
+          <dt>{L("Bestellsumme (netto)", "Order total (net)")}</dt>
+          <dd>
+            <strong>{money(amounts.totalNet)}</strong>
+          </dd>
+        </div>
+      )}
+    </>
+  );
+}
+
 export function PurchaseOrderOverview({ order }: { order: PurchaseOrder }) {
   const { project, locale } = useWorkspace();
   const L = label(locale);
@@ -97,6 +153,13 @@ export function PurchaseOrderOverview({ order }: { order: PurchaseOrder }) {
         <dt>{L("Zahlungskondition", "Payment term")}</dt>
         <dd>{order.paymentTerm?.name ?? "—"}</dd>
       </div>
+      {order.commercialAmounts && (
+        <PurchaseOrderAmountFields
+          amounts={order.commercialAmounts}
+          currency={order.currency}
+          locale={locale}
+        />
+      )}
       <div className={styles.address}>
         <dt>{L("Lieferadresse", "Ship to")}</dt>
         <dd>

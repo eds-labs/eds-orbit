@@ -18,6 +18,7 @@ import { audit, DomainError, hash } from "../../shared.ts";
 import { assertProductOperation } from "../inventory/contract.ts";
 import {
   listDirectPurchaseCandidates,
+  previewDirectPurchase,
   quoteDirectPurchase,
   recheckDirectPurchase,
 } from "../purchasing/contract.ts";
@@ -251,6 +252,49 @@ export async function purchaseCandidates(
   });
 }
 
+async function directPurchaseInput(
+  tx: DbTx,
+  scope: Scope,
+  row: Row,
+  input: z.output<typeof releaseDirectFulfillment>,
+) {
+  requireTransition(row, input.expectedVersion, ["requested"]);
+  await assertModuleEnabled(tx, scope, "logistics");
+  await assertModuleEnabled(tx, scope, "sales");
+  const lines = directOrderLines.parse(row.lines);
+  const byLine = new Map(
+    input.lines.map(({ lineId, sourceId }) => [lineId, sourceId]),
+  );
+  if (byLine.size !== lines.length)
+    throw new DomainError("DIRECT_LINES_MISMATCH", 409);
+  return {
+    country: row.country,
+    supplierId: input.supplierId,
+    currency: input.currency,
+    expectedSupplierVersion: input.expectedSupplierVersion,
+    expectedPreviewToken: input.expectedPreviewToken,
+    lines: lines.map((line) => {
+      const sourceId = byLine.get(line.lineId);
+      if (!sourceId) throw new DomainError("DIRECT_LINES_MISMATCH", 409);
+      return { ...line, sourceId };
+    }),
+  };
+}
+
+export async function previewDirectFulfillmentOrder(
+  tx: DbTx,
+  scope: Scope,
+  id: string,
+  input: z.output<typeof releaseDirectFulfillment>,
+) {
+  const row = await get(tx, scope, id);
+  return previewDirectPurchase(
+    tx,
+    scope,
+    await directPurchaseInput(tx, scope, row, input),
+  );
+}
+
 export async function releaseDirectFulfillmentOrder(
   tx: DbTx,
   scope: Scope,
@@ -266,26 +310,11 @@ export async function releaseDirectFulfillmentOrder(
     verifyReplay(row.releaseHash, releaseHash);
     return summary(tx, scope, row);
   }
-  requireTransition(row, input.expectedVersion, ["requested"]);
-  await assertModuleEnabled(tx, scope, "logistics");
-  await assertModuleEnabled(tx, scope, "sales");
-  const lines = directOrderLines.parse(row.lines);
-  const byLine = new Map(
-    input.lines.map(({ lineId, sourceId }) => [lineId, sourceId]),
+  const quote = await quoteDirectPurchase(
+    tx,
+    scope,
+    await directPurchaseInput(tx, scope, row, input),
   );
-  if (byLine.size !== lines.length)
-    throw new DomainError("DIRECT_LINES_MISMATCH", 409);
-  const quote = await quoteDirectPurchase(tx, scope, {
-    country: row.country,
-    supplierId: input.supplierId,
-    currency: input.currency,
-    expectedSupplierVersion: input.expectedSupplierVersion,
-    lines: lines.map((line) => {
-      const sourceId = byLine.get(line.lineId);
-      if (!sourceId) throw new DomainError("DIRECT_LINES_MISMATCH", 409);
-      return { ...line, sourceId };
-    }),
-  });
   await assertProductOperation(tx, scope, {
     action: "order",
     destinationCountry: row.country,

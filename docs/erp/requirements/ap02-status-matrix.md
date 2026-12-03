@@ -7,10 +7,10 @@ AP00 status is historical evidence. The package reports record checks run in thi
 
 | Layer | Verified | Implemented | Partial | Missing |
 | --- | ---: | ---: | ---: | ---: |
-| Database | 80 | 0 | 32 | 45 |
-| Backend | 80 | 0 | 32 | 45 |
-| Frontend | 79 | 0 | 30 | 48 |
-| Tests | 79 | 0 | 30 | 48 |
+| Database | 82 | 0 | 32 | 43 |
+| Backend | 82 | 0 | 32 | 43 |
+| Frontend | 81 | 0 | 30 | 46 |
+| Tests | 81 | 0 | 30 | 46 |
 
 ## AP02.1 — Gemeinsamer Geschäftspartnerstamm
 
@@ -114,8 +114,8 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | LIE-015 | Skonto | missing | missing | missing | missing | Add effective skonto schedules plus amount/tax/accounting policy. |
 | LIE-016 | Zahlungsart | missing | missing | missing | missing | Decide instrument/method, validity and who is allowed to see/change it. |
 | LIE-017 | Währung | partial | partial | partial | partial | Add supplier default and optional scope per source/price list with commercial history preserved. |
-| LIE-023 | Mindestbestellwert | missing | missing | missing | missing | Define amount/currency calculation, exceptions and hold at PO validation. |
-| LIE-024 | Mindermengenzuschlag | missing | missing | missing | missing | Define surcharge calculation from order context; snapshot selected terms on order and handoff. |
+| LIE-023 | Mindestbestellwert | verified | verified | verified | verified | The supplier profile sets the exact net minimum in a purchase currency. A server preview and both purchase release paths validate the discounted goods subtotal, the current supplier version and same-currency configuration. Below the threshold the order is held unless an explicit surcharge exception allows it. |
+| LIE-024 | Mindermengenzuschlag | verified | verified | verified | verified | A fixed supplier-level surcharge applies once below the net minimum on warehouse and direct purchases. Separate fees do not count toward the threshold. Issued purchases retain the supplier version, minimum, applied surcharge, merchandise subtotal and final total. |
 | LIE-025 | Frachtkosten | missing | missing | missing | missing | Model supplier inbound freight rule and settlement mapping separately from outgoing label cost. |
 | LIE-026 | Versandkostenfreie Bestellgrenze | missing | missing | missing | missing | Define eligible spend/currency/override; test boundary and invoice discrepancy handling. |
 | LIE-027 | Standardlieferzeit | verified | verified | verified | verified | Purchasing stores standard calendar days with explicit zero and unset. A source override takes precedence and both source workspaces identify supplier fallback. |

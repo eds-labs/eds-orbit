@@ -1,6 +1,6 @@
 # AP02 local acceptance report
 
-The local branch is `codex/orbit-erp-ap02`. The [AP02.4 supplier dropshipping fee checkpoint](#ap024-supplier-dropshipping-fee-checkpoint) records the latest local continuation. The implementation baseline is `61a2e92982f4fe27347eab8d4c47479413c8332c`. The imported plan referenced AP01.4d `18a184d9`, which is an ancestor. This report records the local acceptance checkpoint. The [progress file](ap02-progress.md) links the individual package evidence, and the [four-layer matrix](ap02-status-matrix.md) records per-ID review.
+The local branch is `codex/orbit-erp-ap02`. The [AP02.4 supplier minimum and surcharge checkpoint](#ap024-supplier-minimum-and-surcharge-checkpoint) records the latest local continuation. The implementation baseline is `61a2e92982f4fe27347eab8d4c47479413c8332c`. The imported plan referenced AP01.4d `18a184d9`, which is an ancestor. This report records the local acceptance checkpoint. The [progress file](ap02-progress.md) links the individual package evidence, and the [four-layer matrix](ap02-status-matrix.md) records per-ID review.
 
 ## AP02.9 acceptance on the corrected candidate
 
@@ -236,10 +236,20 @@ The corrected candidate passed lint, TypeScript, the optimized build and the com
 
 ## AP02.4 supplier dropshipping fee checkpoint
 
-The continuation from `05437bc9` verifies LIE-031 across all four layers. The [current matrix](ap02-status-matrix.md) records **79 fully verified**, 33 mixed or intermediate and 45 missing across 157 AP02 primary requirements. AP02.4 has eight of 28 primary requirements verified in all four layers. AP02.5 remains complete locally.
+The continuation from `05437bc9` verifies LIE-031 across all four layers. This historical checkpoint recorded **79 fully verified**, 33 mixed or intermediate and 45 missing across 157 AP02 primary requirements. AP02.4 had eight of 28 primary requirements verified in all four layers. AP02.5 remains complete locally.
 
 The [package record](ap02-4-konditionen.md#supplier-dropshipping-fees) records the exact same-currency purchase calculation, owner-only configuration, stale-version review, immutable release and migration evidence. The authenticated web contract adds two operations on one supplier fee path and extends three direct purchase paths. The versioned machine API is byte-identical.
 
 The focused Vitest run passed 75 cases across nine suites. The access and RLS matrices passed another 33 cases. Six Chromium scenarios covered the fee editor, stale review, exact released total, dispatch and tracking, and existing sourcing and warehouse receipts. The previous whole-repository run belongs to the direct fulfillment checkpoint above. The latest upgrade rehearsal preserved the existing source prices and supplier values, checked unset fee defaults and grants, and matched all 115 migration checksums.
+
+Lint, TypeScript, the optimized build, framework alignment, the AP02 plan and ERP catalog validation passed.
+
+## AP02.4 supplier minimum and surcharge checkpoint
+
+The continuation from `bb7b3c5b` verifies LIE-023 and LIE-024 across all four layers. The [current matrix](ap02-status-matrix.md) records **81 fully verified**, 33 mixed or intermediate and 43 missing across 157 AP02 primary requirements. AP02.4 has ten of 28 primary requirements verified in all four layers. AP02.5 remains complete locally.
+
+The [package record](ap02-4-konditionen.md#supplier-minimum-order-value-and-surcharge) documents the distinction between the goods subtotal and order charges, the configured exception below the minimum, the warehouse and direct purchase previews, and the frozen same-currency totals. The authenticated web contract adds four operations on three paths and extends six existing purchase paths. The versioned machine API is byte-identical.
+
+The focused Vitest run passed 110 cases across 12 suites. The access and RLS matrices passed another 33 cases. Seven Chromium scenarios passed together. They covered warehouse minimum holds, direct purchase previews, both frozen totals and existing source, receipt, cancellation and tracking flows. The direct HTTP case with mid-review source repricing passed as an additional focused rerun. The 115-to-116 upgrade retained its prior supplier and price data and verified the append-only warehouse order amount field.
 
 Lint, TypeScript, the optimized build, framework alignment, the AP02 plan and ERP catalog validation passed.

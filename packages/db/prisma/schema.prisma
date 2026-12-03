@@ -4128,6 +4128,9 @@ model PurchasingSupplier {
   dropshipCountries String[] @default([])
   dropshipFeeNetMicros BigInt?
   dropshipFeeCurrency String?
+  orderMinimumCurrency String?
+  minimumOrderNetMicros BigInt?
+  smallOrderSurchargeNetMicros BigInt?
 
   @@unique([workspaceId, projectId, id])
   @@unique([projectId, partnerId])
@@ -5425,6 +5428,7 @@ model PurchasingOrder {
   issuedBy           String
   issuedAt           DateTime @default(now()) @db.Timestamptz(3)
   shipTo             Json
+  commercialAmounts  Json?
   promisedDeliveryOn DateTime? @db.Date
 
   @@unique([workspaceId, projectId, id])

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { shippingAddress } from "./customer-shipping.ts";
 import { orderDraft } from "./purchasing-order-drafts.ts";
+import { purchaseOrderAmounts } from "./purchasing-order-minimum.ts";
 
 const uuid = z.uuid().toLowerCase();
 const date = z.iso.date().refine((value) => !value.startsWith("0000-"));
@@ -12,6 +13,7 @@ const shipTo = shippingAddress.refine((value) =>
 
 export const issuePurchaseOrderInput = z.strictObject({
   requestId: uuid,
+  expectedSupplierVersion: z.int().positive().max(2_147_483_647).optional(),
   shipTo,
   promisedDeliveryOn: date.optional(),
 });
@@ -91,6 +93,7 @@ const purchaseOrderLine = orderDraft.shape.lines.element.extend({
 });
 export const purchaseOrder = purchaseOrderSummary.extend({
   shipTo,
+  commercialAmounts: purchaseOrderAmounts.optional(),
   priceOn: orderDraft.shape.priceOn,
   requestedDeliveryOn: orderDraft.shape.requestedDeliveryOn,
   contentLanguage: orderDraft.shape.contentLanguage,

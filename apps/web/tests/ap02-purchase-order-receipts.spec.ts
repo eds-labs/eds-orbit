@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
+import type { SupplierOrderMinimumView } from "../../../packages/schemas/src/purchasing-order-minimum";
 import { expect, test } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -9,7 +10,10 @@ test.skip(
   "requires the isolated AP02 owner fixture and Purchase receipts",
 );
 
-async function prepareOrder(page: Page, scenario: "Receipt" | "Cancellation") {
+async function prepareOrder(
+  page: Page,
+  scenario: "Receipt" | "Cancellation" | "Minimum",
+) {
   const { projectId } = JSON.parse(readFileSync(SEED, "utf8")) as {
     projectId: string;
   };
@@ -42,6 +46,42 @@ async function prepareOrder(page: Page, scenario: "Receipt" | "Cancellation") {
   const supplier = await create("/purchasing/suppliers", {
     partnerId: partner.id,
   });
+  const minimumPath = `/purchasing/suppliers/${supplier.id}/order-minimum`;
+  async function setMinimum(
+    minimumOrder: SupplierOrderMinimumView["minimumOrder"],
+  ) {
+    const { version } = (await read(minimumPath)) as SupplierOrderMinimumView;
+    const response = await page.request.put(api + minimumPath, {
+      headers: { origin },
+      data: { version, minimumOrder },
+    });
+    expect(response.status(), await response.text()).toBe(200);
+  }
+  if (scenario === "Minimum") {
+    await page.goto(`/p/${projectId}/purchasing?supplier=${supplier.id}`);
+    const section = page.getByRole("navigation", { name: "Detail sections" });
+    await section
+      .getByRole("button", { name: "Order conditions", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "Edit order conditions", exact: true })
+      .click();
+    const conditions = page.getByRole("dialog", {
+      name: "Order conditions",
+      exact: true,
+    });
+    await conditions
+      .getByRole("checkbox", { name: "Set a minimum order value" })
+      .check();
+    await conditions
+      .getByLabel("Minimum order value (net)", { exact: true })
+      .fill("250");
+    await conditions.getByLabel("Currency code", { exact: true }).fill("EUR");
+    await conditions
+      .getByRole("button", { name: "Save order conditions", exact: true })
+      .click();
+    await expect(conditions).toBeHidden();
+  }
   const article = await create("/inventory/articles", {
     sku: `DRAFT-${scenario.toUpperCase()}-${suffix}`,
     name: articleName,
@@ -115,6 +155,29 @@ async function prepareOrder(page: Page, scenario: "Receipt" | "Cancellation") {
   await modal
     .getByRole("textbox", { name: "Country code", exact: true })
     .fill("DE");
+  if (scenario === "Minimum") {
+    await expect(
+      modal.getByText(
+        "The goods subtotal is below the supplier’s minimum order value.",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await expect(
+      modal.getByRole("button", { name: "Approve order", exact: true }),
+    ).toBeDisabled();
+    await setMinimum({
+      currency: "EUR",
+      minimumNet: "250",
+      surchargeNet: "1.234567",
+    });
+    await modal
+      .getByRole("button", { name: "Reload order terms", exact: true })
+      .click();
+    await expect(recipient).toHaveValue("Synthetic warehouse");
+    await expect(
+      modal.getByText("235.734577 EUR", { exact: true }),
+    ).toBeVisible();
+  }
   const approval = page.waitForResponse(
     (response) =>
       response.request().method() === "POST" &&
@@ -127,6 +190,27 @@ async function prepareOrder(page: Page, scenario: "Receipt" | "Cancellation") {
   expect(issueResponse.status(), await issueResponse.text()).toBe(200);
   const order = await issueResponse.json();
   const path = `/purchasing/orders/${order.id}`;
+  if (scenario === "Minimum") {
+    expect(order.commercialAmounts).toEqual({
+      goodsNet: "234.500010",
+      totalNet: "235.734577",
+      minimumOrder: {
+        supplierVersion: expect.any(Number),
+        currency: "EUR",
+        minimumNet: "250.000000",
+        surchargeNet: "1.234567",
+        appliedSurchargeNet: "1.234567",
+      },
+    });
+    await setMinimum({
+      currency: "EUR",
+      minimumNet: "400",
+      surchargeNet: null,
+    });
+    expect((await read(path)).commercialAmounts).toEqual(
+      order.commercialAmounts,
+    );
+  }
   const position = modal.getByRole("combobox", { name: /^Stock position/ });
   const quantity = modal.getByLabel(/^Received quantity/);
   const receive = modal.getByRole("button", {
@@ -147,6 +231,27 @@ async function prepareOrder(page: Page, scenario: "Receipt" | "Cancellation") {
     receive,
   };
 }
+
+test("blocks a warehouse purchase below the minimum until the approved surcharge is visible", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { modal } = await prepareOrder(page, "Minimum");
+  const total = modal.getByText("235.734577 EUR", { exact: true });
+  await expect(total).toBeVisible();
+  for (const width of [1440, 761, 760, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await total.scrollIntoViewIfNeeded();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    if (width === 390 || width === 1440) {
+      await page.screenshot({
+        path: testInfo.outputPath(`ap02-order-minimum-warehouse-${width}.png`),
+      });
+    }
+  }
+});
 
 test("approves a scoped purchase order and receives four plus six pieces in the real UI", async ({
   page,

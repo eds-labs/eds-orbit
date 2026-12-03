@@ -18,6 +18,7 @@ import type {
   PurchaseOrder,
   PurchaseOrderPage,
 } from "../../../../../packages/schemas/src/purchasing-orders";
+import type { PurchaseOrderReleasePreview } from "../../../../../packages/schemas/src/purchasing-order-minimum";
 import {
   createPurchaseReceipt,
   purchaseReceiptQuantity,
@@ -25,12 +26,14 @@ import {
   type purchaseReceiptPage,
   type purchaseReceiptPositions,
 } from "../../../../../packages/schemas/src/purchasing-receipts";
+import { PurchaseOrderAmountFields } from "./purchase-order-record";
 import { PurchaseReplacementHistory } from "./purchase-replacement-actions";
 import {
   SupplierReturnAction,
   SupplierReturnHistory,
 } from "./purchase-supplier-returns";
 import { label, purchasingError, useScopedResource } from "./requests";
+import orderStyles from "./purchase-order-workspace.module.css";
 import styles from "./supplier-workspace.module.css";
 
 type OrderLine = PurchaseOrder["lines"][number];
@@ -83,7 +86,8 @@ export function PurchaseOrderOperations({
         />
       ) : orders.data && !orderId && purchasing.owner ? (
         <ApproveOrder
-          path={`${base}/order-drafts/${draftId}/issue`}
+          key={draftId}
+          path={`${base}/order-drafts/${draftId}`}
           onApproved={setApproved}
           refresh={orders.refresh}
           onPending={onPending}
@@ -128,6 +132,29 @@ function ApproveOrder({
   const [attempt, setAttempt] = useState<IssuePurchaseOrder | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const initialTerms = useScopedResource<PurchaseOrderReleasePreview>(
+    `${path}/issue-amounts`,
+  );
+  const [updatedTerms, setUpdatedTerms] =
+    useState<PurchaseOrderReleasePreview | null>(null);
+  const [termsChanged, setTermsChanged] = useState(false);
+  const [reloadingTerms, setReloadingTerms] = useState(false);
+  const terms = updatedTerms ?? initialTerms.data;
+  const canApprove =
+    terms?.state === "ready" && !termsChanged && !reloadingTerms;
+  const termsState = termsChanged ? null : terms?.state;
+  const termsWarning =
+    termsState === "minimum_blocked"
+      ? L(
+          "Der Warenwert liegt unter dem Mindestbestellwert des Lieferanten.",
+          "The goods subtotal is below the supplier’s minimum order value.",
+        )
+      : termsState === "currency_mismatch"
+        ? L(
+            "Die Währung der Bestellung muss mit der Währung des Mindestbestellwerts übereinstimmen.",
+            "The order and the supplier’s minimum order value must use the same currency.",
+          )
+        : null;
   const fields = [
     { name: "name", label: L("Empfänger", "Recipient"), maxLength: 250 },
     { name: "street", label: L("Straße", "Street"), maxLength: 250 },
@@ -140,37 +167,72 @@ function ApproveOrder({
     { name: "country", label: L("Ländercode", "Country code"), maxLength: 2 },
   ];
 
+  async function reloadTerms() {
+    if (pending || reloadingTerms) return;
+    setReloadingTerms(true);
+    onPending(true);
+    setError("");
+    try {
+      setUpdatedTerms(
+        await api<PurchaseOrderReleasePreview>(`${path}/issue-amounts`),
+      );
+      setTermsChanged(false);
+    } catch (reason) {
+      setError(purchasingError(reason, locale));
+    } finally {
+      setReloadingTerms(false);
+      onPending(false);
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || (!attempt && (!canApprove || !terms))) return;
     const form = new FormData(event.currentTarget);
     const value = (name: string) => String(form.get(name) ?? "").trim();
-    const input = attempt ?? {
-      requestId: crypto.randomUUID(),
-      shipTo: {
-        name: value("name"),
-        street: value("street"),
-        postalCode: value("postalCode"),
-        city: value("city"),
-        country: value("country").toUpperCase(),
-      },
-      promisedDeliveryOn: value("promisedDeliveryOn") || undefined,
-    };
+    const input =
+      attempt ??
+      (terms && {
+        requestId: crypto.randomUUID(),
+        expectedSupplierVersion: terms.supplierVersion,
+        shipTo: {
+          name: value("name"),
+          street: value("street"),
+          postalCode: value("postalCode"),
+          city: value("city"),
+          country: value("country").toUpperCase(),
+        },
+        promisedDeliveryOn: value("promisedDeliveryOn") || undefined,
+      });
+    if (!input) return;
     setPending(true);
     onPending(true);
     setError("");
     try {
-      onApproved(await post<PurchaseOrder>(path, input));
+      onApproved(await post<PurchaseOrder>(`${path}/issue`, input));
     } catch (reason) {
       const retry = uncertain(reason);
+      const staleTerms =
+        reason instanceof ApiError &&
+        [
+          "PURCHASE_MINIMUM_VERSION_CONFLICT",
+          "PURCHASE_MINIMUM_CURRENCY_MISMATCH",
+          "PURCHASE_MINIMUM_ORDER_VALUE",
+        ].includes(reason.code);
+      if (staleTerms) setTermsChanged(true);
       setAttempt(retry ? input : null);
       setError(
-        retry
+        staleTerms
           ? L(
-              "Die Bestätigung steht aus. Wiederhole die Freigabe mit denselben Angaben.",
-              "Confirmation is pending. Retry approval with the same details.",
+              "Die Bestellkonditionen haben sich geändert. Lade sie neu und prüfe sie vor der Freigabe.",
+              "The order terms have changed. Reload and review them before approving.",
             )
-          : purchasingError(reason, locale),
+          : retry
+            ? L(
+                "Die Bestätigung steht aus. Wiederhole die Freigabe mit denselben Angaben.",
+                "Confirmation is pending. Retry approval with the same details.",
+              )
+            : purchasingError(reason, locale),
       );
       if (reason instanceof ApiError && reason.code === "ORDER_DRAFT_ISSUED")
         refresh();
@@ -206,9 +268,43 @@ function ApproveOrder({
           <Input name="promisedDeliveryOn" type="date" />
         </label>
       </fieldset>
+      {terms && !termsChanged && (
+        <dl className={orderStyles.fields} aria-live="polite">
+          <PurchaseOrderAmountFields
+            amounts={terms.amounts}
+            currency={terms.currency}
+            locale={locale}
+            showTotal={terms.state === "ready"}
+          />
+        </dl>
+      )}
+      {(initialTerms.loading || reloadingTerms) && (
+        <Loading
+          label={L(
+            "Bestellkonditionen werden geladen …",
+            "Loading order terms…",
+          )}
+        />
+      )}
+      {termsWarning && <Alert kind="warning">{termsWarning}</Alert>}
+      {!updatedTerms && initialTerms.error && !error && (
+        <Alert kind="error">
+          {purchasingError(initialTerms.error, locale)}
+        </Alert>
+      )}
       {error && <Alert kind="error">{error}</Alert>}
-      <div>
-        <Button type="submit" disabled={pending}>
+      <div className={styles.actions}>
+        {!attempt && (termsChanged || termsWarning || initialTerms.error) && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={pending || reloadingTerms}
+            onClick={reloadTerms}
+          >
+            {L("Bestellkonditionen neu laden", "Reload order terms")}
+          </Button>
+        )}
+        <Button type="submit" disabled={pending || (!attempt && !canApprove)}>
           {attempt
             ? L("Freigabe erneut prüfen", "Retry approval")
             : L("Bestellung freigeben", "Approve order")}
@@ -321,6 +417,15 @@ export function IssuedOrder({
           </span>
         )}
       </div>
+      {order.commercialAmounts && (
+        <dl className={orderStyles.fields}>
+          <PurchaseOrderAmountFields
+            amounts={order.commercialAmounts}
+            currency={order.currency}
+            locale={locale}
+          />
+        </dl>
+      )}
       <ul className={styles.sourceList}>
         {order.lines.map((line) => (
           <li className={styles.sourceRow} key={line.id}>

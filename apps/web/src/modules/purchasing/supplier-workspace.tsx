@@ -39,6 +39,7 @@ import { SupplierSources } from "./supplier-sources";
 import { SupplierPriceRevision } from "./supplier-price-revision";
 import { SupplierPriceLists } from "./supplier-price-lists";
 import { SupplierDropshipping } from "./supplier-dropshipping";
+import { SupplierOrderConditions } from "./supplier-order-conditions";
 import { SupplierStock } from "./supplier-stock";
 import {
   RegisterSupplierDialog,
@@ -59,6 +60,7 @@ type Section =
   | "group"
   | "sources"
   | "dropshipping"
+  | "order-conditions"
   | "stock"
   | "import"
   | "price-lists";
@@ -115,15 +117,25 @@ function Workspace() {
   const linkedSources = full && searchParams?.get("section") === "sources";
   const priceListsAllowed =
     canReadPurchasingDetails && Boolean(inventory && moduleUsable(inventory));
+  const canManageOrderConditions = purchasingAccess.owner;
   const section =
     priceRevision || linkedSources
       ? "sources"
-      : selectedSection === "price-lists" && !priceListsAllowed
+      : (selectedSection === "price-lists" && !priceListsAllowed) ||
+          (selectedSection === "order-conditions" && !canManageOrderConditions)
         ? "general"
         : selectedSection;
   const sections: { id: Section; label: string }[] = [
     { id: "general", label: L("Allgemein", "General") },
     { id: "group", label: L("Gruppe", "Group") },
+    ...(canManageOrderConditions
+      ? [
+          {
+            id: "order-conditions" as const,
+            label: L("Bestellkonditionen", "Order conditions"),
+          },
+        ]
+      : []),
     { id: "sources", label: L("Bezugsquellen", "Sources") },
     { id: "dropshipping", label: L("Direktversand", "Dropshipping") },
     ...(priceListsAllowed
@@ -558,6 +570,18 @@ function Workspace() {
         onClose={() => selectSection("sources")}
       />
     )
+  ) : section === "order-conditions" && canManageOrderConditions ? (
+    <SupplierOrderConditions
+      key={record.id}
+      base={base}
+      supplierId={record.id}
+      active={record.active}
+      visible={visible}
+      onSaved={() => {
+        detail.refresh();
+        list.refresh();
+      }}
+    />
   ) : section === "dropshipping" ? (
     <SupplierDropshipping
       key={record.id}

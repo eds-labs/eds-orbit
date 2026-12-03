@@ -361454,6 +361454,11 @@
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
+                  "expectedSupplierVersion": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 2147483647
+                  },
                   "shipTo": {
                     "type": "object",
                     "properties": {
@@ -361621,6 +361626,72 @@
                         "postalCode",
                         "city",
                         "country"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "commercialAmounts": {
+                      "type": "object",
+                      "properties": {
+                        "goodsNet": {
+                          "type": "string",
+                          "pattern": "^\\d{1,26}(?:\\.\\d{1,6})?$"
+                        },
+                        "minimumOrder": {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3,4}$"
+                            },
+                            "minimumNet": {
+                              "type": "string",
+                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                            },
+                            "surchargeNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "supplierVersion": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 2147483647
+                            },
+                            "appliedSurchargeNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "minimumNet",
+                            "surchargeNet",
+                            "supplierVersion",
+                            "appliedSurchargeNet"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "totalNet": {
+                          "type": "string",
+                          "pattern": "^\\d{1,26}(?:\\.\\d{1,6})?$"
+                        }
+                      },
+                      "required": [
+                        "goodsNet",
+                        "totalNet"
                       ],
                       "additionalProperties": false
                     },
@@ -362112,6 +362183,72 @@
                         "postalCode",
                         "city",
                         "country"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "commercialAmounts": {
+                      "type": "object",
+                      "properties": {
+                        "goodsNet": {
+                          "type": "string",
+                          "pattern": "^\\d{1,26}(?:\\.\\d{1,6})?$"
+                        },
+                        "minimumOrder": {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3,4}$"
+                            },
+                            "minimumNet": {
+                              "type": "string",
+                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                            },
+                            "surchargeNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "supplierVersion": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 2147483647
+                            },
+                            "appliedSurchargeNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "minimumNet",
+                            "surchargeNet",
+                            "supplierVersion",
+                            "appliedSurchargeNet"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "totalNet": {
+                          "type": "string",
+                          "pattern": "^\\d{1,26}(?:\\.\\d{1,6})?$"
+                        }
+                      },
+                      "required": [
+                        "goodsNet",
+                        "totalNet"
                       ],
                       "additionalProperties": false
                     },
@@ -363375,6 +363512,72 @@
                       ],
                       "additionalProperties": false
                     },
+                    "commercialAmounts": {
+                      "type": "object",
+                      "properties": {
+                        "goodsNet": {
+                          "type": "string",
+                          "pattern": "^\\d{1,26}(?:\\.\\d{1,6})?$"
+                        },
+                        "minimumOrder": {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3,4}$"
+                            },
+                            "minimumNet": {
+                              "type": "string",
+                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                            },
+                            "surchargeNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "supplierVersion": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 2147483647
+                            },
+                            "appliedSurchargeNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "minimumNet",
+                            "surchargeNet",
+                            "supplierVersion",
+                            "appliedSurchargeNet"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "totalNet": {
+                          "type": "string",
+                          "pattern": "^\\d{1,26}(?:\\.\\d{1,6})?$"
+                        }
+                      },
+                      "required": [
+                        "goodsNet",
+                        "totalNet"
+                      ],
+                      "additionalProperties": false
+                    },
                     "priceOn": {
                       "type": "string",
                       "format": "date",
@@ -363863,6 +364066,72 @@
                         "postalCode",
                         "city",
                         "country"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "commercialAmounts": {
+                      "type": "object",
+                      "properties": {
+                        "goodsNet": {
+                          "type": "string",
+                          "pattern": "^\\d{1,26}(?:\\.\\d{1,6})?$"
+                        },
+                        "minimumOrder": {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3,4}$"
+                            },
+                            "minimumNet": {
+                              "type": "string",
+                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                            },
+                            "surchargeNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "supplierVersion": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 2147483647
+                            },
+                            "appliedSurchargeNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "minimumNet",
+                            "surchargeNet",
+                            "supplierVersion",
+                            "appliedSurchargeNet"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "totalNet": {
+                          "type": "string",
+                          "pattern": "^\\d{1,26}(?:\\.\\d{1,6})?$"
+                        }
+                      },
+                      "required": [
+                        "goodsNet",
+                        "totalNet"
                       ],
                       "additionalProperties": false
                     },
@@ -366159,6 +366428,72 @@
                       ],
                       "additionalProperties": false
                     },
+                    "commercialAmounts": {
+                      "type": "object",
+                      "properties": {
+                        "goodsNet": {
+                          "type": "string",
+                          "pattern": "^\\d{1,26}(?:\\.\\d{1,6})?$"
+                        },
+                        "minimumOrder": {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3,4}$"
+                            },
+                            "minimumNet": {
+                              "type": "string",
+                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                            },
+                            "surchargeNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "supplierVersion": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 2147483647
+                            },
+                            "appliedSurchargeNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "minimumNet",
+                            "surchargeNet",
+                            "supplierVersion",
+                            "appliedSurchargeNet"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "totalNet": {
+                          "type": "string",
+                          "pattern": "^\\d{1,26}(?:\\.\\d{1,6})?$"
+                        }
+                      },
+                      "required": [
+                        "goodsNet",
+                        "totalNet"
+                      ],
+                      "additionalProperties": false
+                    },
                     "priceOn": {
                       "type": "string",
                       "format": "date",
@@ -366647,6 +366982,72 @@
                         "postalCode",
                         "city",
                         "country"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "commercialAmounts": {
+                      "type": "object",
+                      "properties": {
+                        "goodsNet": {
+                          "type": "string",
+                          "pattern": "^\\d{1,26}(?:\\.\\d{1,6})?$"
+                        },
+                        "minimumOrder": {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3,4}$"
+                            },
+                            "minimumNet": {
+                              "type": "string",
+                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                            },
+                            "surchargeNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "supplierVersion": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 2147483647
+                            },
+                            "appliedSurchargeNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "minimumNet",
+                            "surchargeNet",
+                            "supplierVersion",
+                            "appliedSurchargeNet"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "totalNet": {
+                          "type": "string",
+                          "pattern": "^\\d{1,26}(?:\\.\\d{1,6})?$"
+                        }
+                      },
+                      "required": [
+                        "goodsNet",
+                        "totalNet"
                       ],
                       "additionalProperties": false
                     },
@@ -398052,7 +398453,59 @@
                                   "properties": {
                                     "goodsNet": {
                                       "type": "string",
-                                      "pattern": "^\\d{1,21}(?:\\.\\d{1,6})?$"
+                                      "pattern": "^\\d{1,26}(?:\\.\\d{1,6})?$"
+                                    },
+                                    "minimumOrder": {
+                                      "type": "object",
+                                      "properties": {
+                                        "currency": {
+                                          "type": "string",
+                                          "pattern": "^[A-Z]{3,4}$"
+                                        },
+                                        "minimumNet": {
+                                          "type": "string",
+                                          "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                        },
+                                        "surchargeNet": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "supplierVersion": {
+                                          "type": "integer",
+                                          "exclusiveMinimum": 0,
+                                          "maximum": 2147483647
+                                        },
+                                        "appliedSurchargeNet": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "currency",
+                                        "minimumNet",
+                                        "surchargeNet",
+                                        "supplierVersion",
+                                        "appliedSurchargeNet"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "totalNet": {
+                                      "type": "string",
+                                      "pattern": "^\\d{1,26}(?:\\.\\d{1,6})?$"
                                     },
                                     "fee": {
                                       "anyOf": [
@@ -398078,16 +398531,12 @@
                                           "type": "null"
                                         }
                                       ]
-                                    },
-                                    "totalNet": {
-                                      "type": "string",
-                                      "pattern": "^\\d{1,21}(?:\\.\\d{1,6})?$"
                                     }
                                   },
                                   "required": [
                                     "goodsNet",
-                                    "fee",
-                                    "totalNet"
+                                    "totalNet",
+                                    "fee"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -398539,7 +398988,59 @@
                                   "properties": {
                                     "goodsNet": {
                                       "type": "string",
-                                      "pattern": "^\\d{1,21}(?:\\.\\d{1,6})?$"
+                                      "pattern": "^\\d{1,26}(?:\\.\\d{1,6})?$"
+                                    },
+                                    "minimumOrder": {
+                                      "type": "object",
+                                      "properties": {
+                                        "currency": {
+                                          "type": "string",
+                                          "pattern": "^[A-Z]{3,4}$"
+                                        },
+                                        "minimumNet": {
+                                          "type": "string",
+                                          "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                        },
+                                        "surchargeNet": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "supplierVersion": {
+                                          "type": "integer",
+                                          "exclusiveMinimum": 0,
+                                          "maximum": 2147483647
+                                        },
+                                        "appliedSurchargeNet": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "currency",
+                                        "minimumNet",
+                                        "surchargeNet",
+                                        "supplierVersion",
+                                        "appliedSurchargeNet"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "totalNet": {
+                                      "type": "string",
+                                      "pattern": "^\\d{1,26}(?:\\.\\d{1,6})?$"
                                     },
                                     "fee": {
                                       "anyOf": [
@@ -398565,16 +399066,12 @@
                                           "type": "null"
                                         }
                                       ]
-                                    },
-                                    "totalNet": {
-                                      "type": "string",
-                                      "pattern": "^\\d{1,21}(?:\\.\\d{1,6})?$"
                                     }
                                   },
                                   "required": [
                                     "goodsNet",
-                                    "fee",
-                                    "totalNet"
+                                    "totalNet",
+                                    "fee"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -399597,6 +400094,43 @@
                               }
                             ]
                           },
+                          "minimumOrder": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "currency": {
+                                    "type": "string",
+                                    "pattern": "^[A-Z]{3,4}$"
+                                  },
+                                  "minimumNet": {
+                                    "type": "string",
+                                    "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                  },
+                                  "surchargeNet": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "currency",
+                                  "minimumNet",
+                                  "surchargeNet"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "lines": {
                             "type": "array",
                             "items": {
@@ -399642,6 +400176,7 @@
                           "supplierName",
                           "supplierVersion",
                           "fee",
+                          "minimumOrder",
                           "lines"
                         ],
                         "additionalProperties": false
@@ -399719,6 +400254,43 @@
                               }
                             ]
                           },
+                          "minimumOrder": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "currency": {
+                                    "type": "string",
+                                    "pattern": "^[A-Z]{3,4}$"
+                                  },
+                                  "minimumNet": {
+                                    "type": "string",
+                                    "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                  },
+                                  "surchargeNet": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "currency",
+                                  "minimumNet",
+                                  "surchargeNet"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "lines": {
                             "type": "array",
                             "items": {
@@ -399764,6 +400336,7 @@
                           "supplierName",
                           "supplierVersion",
                           "fee",
+                          "minimumOrder",
                           "lines"
                         ],
                         "additionalProperties": false
@@ -399999,6 +400572,10 @@
                     "type": "integer",
                     "exclusiveMinimum": 0,
                     "maximum": 2147483647
+                  },
+                  "expectedPreviewToken": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
                   },
                   "currency": {
                     "type": "string",
@@ -401974,6 +402551,1668 @@
                   "required": [
                     "version",
                     "fee"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{projectId}/fulfillment/dropshipping/purchasing/{id}/issue-amounts": {
+      "post": {
+        "operationId": "POST__api_projects__projectId_fulfillment_dropshipping_purchasing__id_issue_amounts",
+        "summary": "/api/projects/:projectId/fulfillment/dropshipping/purchasing/:id/issue-amounts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedVersion": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "supplierId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "expectedSupplierVersion": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 2147483647
+                  },
+                  "expectedPreviewToken": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3,4}$"
+                  },
+                  "lines": {
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "lineId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "sourceId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        }
+                      },
+                      "required": [
+                        "lineId",
+                        "sourceId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "expectedVersion",
+                  "supplierId",
+                  "currency",
+                  "lines"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "projectId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "supplierVersion": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 2147483647
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3,4}$"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "ready",
+                        "minimum_blocked",
+                        "currency_mismatch"
+                      ]
+                    },
+                    "amounts": {
+                      "type": "object",
+                      "properties": {
+                        "goodsNet": {
+                          "type": "string",
+                          "pattern": "^\\d{1,26}(?:\\.\\d{1,6})?$"
+                        },
+                        "minimumOrder": {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3,4}$"
+                            },
+                            "minimumNet": {
+                              "type": "string",
+                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                            },
+                            "surchargeNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "supplierVersion": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 2147483647
+                            },
+                            "appliedSurchargeNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "minimumNet",
+                            "surchargeNet",
+                            "supplierVersion",
+                            "appliedSurchargeNet"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "totalNet": {
+                          "type": "string",
+                          "pattern": "^\\d{1,26}(?:\\.\\d{1,6})?$"
+                        }
+                      },
+                      "required": [
+                        "goodsNet",
+                        "totalNet"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "fee": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3,4}$"
+                            },
+                            "net": {
+                              "type": "string",
+                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "net"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "previewToken": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    }
+                  },
+                  "required": [
+                    "supplierVersion",
+                    "currency",
+                    "state",
+                    "amounts",
+                    "fee",
+                    "previewToken"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "supplierVersion": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 2147483647
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3,4}$"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "ready",
+                        "minimum_blocked",
+                        "currency_mismatch"
+                      ]
+                    },
+                    "amounts": {
+                      "type": "object",
+                      "properties": {
+                        "goodsNet": {
+                          "type": "string",
+                          "pattern": "^\\d{1,26}(?:\\.\\d{1,6})?$"
+                        },
+                        "minimumOrder": {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3,4}$"
+                            },
+                            "minimumNet": {
+                              "type": "string",
+                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                            },
+                            "surchargeNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "supplierVersion": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 2147483647
+                            },
+                            "appliedSurchargeNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "minimumNet",
+                            "surchargeNet",
+                            "supplierVersion",
+                            "appliedSurchargeNet"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "totalNet": {
+                          "type": "string",
+                          "pattern": "^\\d{1,26}(?:\\.\\d{1,6})?$"
+                        }
+                      },
+                      "required": [
+                        "goodsNet",
+                        "totalNet"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "fee": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3,4}$"
+                            },
+                            "net": {
+                              "type": "string",
+                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "net"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "previewToken": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    }
+                  },
+                  "required": [
+                    "supplierVersion",
+                    "currency",
+                    "state",
+                    "amounts",
+                    "fee",
+                    "previewToken"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{projectId}/purchasing/order-drafts/{id}/issue-amounts": {
+      "get": {
+        "operationId": "GET__api_projects__projectId_purchasing_order_drafts__id_issue_amounts",
+        "summary": "/api/projects/:projectId/purchasing/order-drafts/:id/issue-amounts",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "projectId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "supplierVersion": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 2147483647
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3,4}$"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "ready",
+                        "minimum_blocked",
+                        "currency_mismatch"
+                      ]
+                    },
+                    "amounts": {
+                      "type": "object",
+                      "properties": {
+                        "goodsNet": {
+                          "type": "string",
+                          "pattern": "^\\d{1,26}(?:\\.\\d{1,6})?$"
+                        },
+                        "minimumOrder": {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3,4}$"
+                            },
+                            "minimumNet": {
+                              "type": "string",
+                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                            },
+                            "surchargeNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "supplierVersion": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 2147483647
+                            },
+                            "appliedSurchargeNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "minimumNet",
+                            "surchargeNet",
+                            "supplierVersion",
+                            "appliedSurchargeNet"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "totalNet": {
+                          "type": "string",
+                          "pattern": "^\\d{1,26}(?:\\.\\d{1,6})?$"
+                        }
+                      },
+                      "required": [
+                        "goodsNet",
+                        "totalNet"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "supplierVersion",
+                    "currency",
+                    "state",
+                    "amounts"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "supplierVersion": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 2147483647
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3,4}$"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "ready",
+                        "minimum_blocked",
+                        "currency_mismatch"
+                      ]
+                    },
+                    "amounts": {
+                      "type": "object",
+                      "properties": {
+                        "goodsNet": {
+                          "type": "string",
+                          "pattern": "^\\d{1,26}(?:\\.\\d{1,6})?$"
+                        },
+                        "minimumOrder": {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3,4}$"
+                            },
+                            "minimumNet": {
+                              "type": "string",
+                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                            },
+                            "surchargeNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "supplierVersion": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 2147483647
+                            },
+                            "appliedSurchargeNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "minimumNet",
+                            "surchargeNet",
+                            "supplierVersion",
+                            "appliedSurchargeNet"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "totalNet": {
+                          "type": "string",
+                          "pattern": "^\\d{1,26}(?:\\.\\d{1,6})?$"
+                        }
+                      },
+                      "required": [
+                        "goodsNet",
+                        "totalNet"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "supplierVersion",
+                    "currency",
+                    "state",
+                    "amounts"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{projectId}/purchasing/suppliers/{id}/order-minimum": {
+      "get": {
+        "operationId": "GET__api_projects__projectId_purchasing_suppliers__id_order_minimum",
+        "summary": "/api/projects/:projectId/purchasing/suppliers/:id/order-minimum",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "projectId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 2147483647
+                    },
+                    "minimumOrder": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3,4}$"
+                            },
+                            "minimumNet": {
+                              "type": "string",
+                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                            },
+                            "surchargeNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "minimumNet",
+                            "surchargeNet"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "minimumOrder"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 2147483647
+                    },
+                    "minimumOrder": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3,4}$"
+                            },
+                            "minimumNet": {
+                              "type": "string",
+                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                            },
+                            "surchargeNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "minimumNet",
+                            "surchargeNet"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "minimumOrder"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "PUT__api_projects__projectId_purchasing_suppliers__id_order_minimum",
+        "summary": "/api/projects/:projectId/purchasing/suppliers/:id/order-minimum",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 2147483647
+                  },
+                  "minimumOrder": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "currency": {
+                            "type": "string",
+                            "pattern": "^[A-Z]{3,4}$"
+                          },
+                          "minimumNet": {
+                            "type": "string",
+                            "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                          },
+                          "surchargeNet": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "currency",
+                          "minimumNet",
+                          "surchargeNet"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "version",
+                  "minimumOrder"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "projectId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 2147483647
+                    },
+                    "minimumOrder": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3,4}$"
+                            },
+                            "minimumNet": {
+                              "type": "string",
+                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                            },
+                            "surchargeNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "minimumNet",
+                            "surchargeNet"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "minimumOrder"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 2147483647
+                    },
+                    "minimumOrder": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3,4}$"
+                            },
+                            "minimumNet": {
+                              "type": "string",
+                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                            },
+                            "surchargeNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "minimumNet",
+                            "surchargeNet"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "minimumOrder"
                   ],
                   "additionalProperties": false
                 }

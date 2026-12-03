@@ -10,10 +10,12 @@ import {
   purchaseOrderPage,
   purchaseOrderQuery,
 } from "../../../../../packages/schemas/src/purchasing-orders.ts";
+import { purchaseOrderReleasePreview } from "../../../../../packages/schemas/src/purchasing-order-minimum.ts";
 import type { RouteContext } from "../../platform/http/routes.ts";
 import {
   issuePurchaseOrder,
   listPurchaseOrders,
+  previewPurchaseOrderIssue,
   purchaseOrderDetail,
 } from "./orders.ts";
 import { cancelPurchaseOrder } from "./order-cancellation.ts";
@@ -61,6 +63,14 @@ export function purchaseOrderRoutes(
       .toLowerCase()
       .parse((req.params as { id: string }).id);
 
+  app.get(
+    `${root}/order-drafts/:id/issue-amounts`,
+    route(purchaseOrderReleasePreview),
+    (req) =>
+      inPurchasing(req, ORDER_ISSUE, (tx, scope) =>
+        previewPurchaseOrderIssue(tx, scope, parseId(req)),
+      ),
+  );
   app.post(
     `${root}/order-drafts/:id/issue`,
     {

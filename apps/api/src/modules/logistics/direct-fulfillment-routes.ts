@@ -8,6 +8,7 @@ import {
   directCandidates,
   directCandidateQuery,
   directLogisticsQueue,
+  directPurchaseReleasePreview,
   directPurchasingDetail,
   directPurchasingQueue,
   directQueueQuery,
@@ -35,6 +36,7 @@ import {
   directQueue,
   dispatchDirectFulfillmentOrder,
   dispatchedFulfillment,
+  previewDirectFulfillmentOrder,
   purchaseCandidates,
   purchaseDetail,
   releaseDirectFulfillmentOrder,
@@ -152,6 +154,23 @@ export const directFulfillmentRoutes: RoutesContribution = ({ app, auth }) => {
           scope,
           recordId(req),
           directCandidateQuery.parse(req.query).afterSupplierId,
+        ),
+      );
+    },
+  );
+  app.post(
+    purchasing + "/:id/issue-amounts",
+    declaration(directPurchaseReleasePreview, {
+      body: releaseDirectFulfillment,
+    }),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return run(req, "purchasing", ORDER_ISSUE, (tx, scope) =>
+        previewDirectFulfillmentOrder(
+          tx,
+          scope,
+          recordId(req),
+          releaseDirectFulfillment.parse(req.body),
         ),
       );
     },

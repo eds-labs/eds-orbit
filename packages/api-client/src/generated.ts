@@ -15862,6 +15862,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/fulfillment/dropshipping/purchasing/{id}/issue-amounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/fulfillment/dropshipping/purchasing/:id/issue-amounts */
+        post: operations["POST__api_projects__projectId_fulfillment_dropshipping_purchasing__id_issue_amounts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/purchasing/order-drafts/{id}/issue-amounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/purchasing/order-drafts/:id/issue-amounts */
+        get: operations["GET__api_projects__projectId_purchasing_order_drafts__id_issue_amounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/purchasing/suppliers/{id}/order-minimum": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/purchasing/suppliers/:id/order-minimum */
+        get: operations["GET__api_projects__projectId_purchasing_suppliers__id_order_minimum"];
+        /** /api/projects/:projectId/purchasing/suppliers/:id/order-minimum */
+        put: operations["PUT__api_projects__projectId_purchasing_suppliers__id_order_minimum"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -162700,6 +162752,7 @@ export interface operations {
                 "application/json": {
                     /** Format: uuid */
                     requestId: string;
+                    expectedSupplierVersion?: number;
                     shipTo: {
                         name: string;
                         street: string;
@@ -162740,6 +162793,17 @@ export interface operations {
                             postalCode: string;
                             city: string;
                             country: string;
+                        };
+                        commercialAmounts?: {
+                            goodsNet: string;
+                            minimumOrder?: {
+                                currency: string;
+                                minimumNet: string;
+                                surchargeNet: string | null;
+                                supplierVersion: number;
+                                appliedSurchargeNet: string | null;
+                            };
+                            totalNet: string;
                         };
                         /** Format: date */
                         priceOn: string;
@@ -162850,6 +162914,17 @@ export interface operations {
                             postalCode: string;
                             city: string;
                             country: string;
+                        };
+                        commercialAmounts?: {
+                            goodsNet: string;
+                            minimumOrder?: {
+                                currency: string;
+                                minimumNet: string;
+                                surchargeNet: string | null;
+                                supplierVersion: number;
+                                appliedSurchargeNet: string | null;
+                            };
+                            totalNet: string;
                         };
                         /** Format: date */
                         priceOn: string;
@@ -163228,6 +163303,17 @@ export interface operations {
                             city: string;
                             country: string;
                         };
+                        commercialAmounts?: {
+                            goodsNet: string;
+                            minimumOrder?: {
+                                currency: string;
+                                minimumNet: string;
+                                surchargeNet: string | null;
+                                supplierVersion: number;
+                                appliedSurchargeNet: string | null;
+                            };
+                            totalNet: string;
+                        };
                         /** Format: date */
                         priceOn: string;
                         requestedDeliveryOn: string | null;
@@ -163337,6 +163423,17 @@ export interface operations {
                             postalCode: string;
                             city: string;
                             country: string;
+                        };
+                        commercialAmounts?: {
+                            goodsNet: string;
+                            minimumOrder?: {
+                                currency: string;
+                                minimumNet: string;
+                                surchargeNet: string | null;
+                                supplierVersion: number;
+                                appliedSurchargeNet: string | null;
+                            };
+                            totalNet: string;
                         };
                         /** Format: date */
                         priceOn: string;
@@ -164186,6 +164283,17 @@ export interface operations {
                             city: string;
                             country: string;
                         };
+                        commercialAmounts?: {
+                            goodsNet: string;
+                            minimumOrder?: {
+                                currency: string;
+                                minimumNet: string;
+                                surchargeNet: string | null;
+                                supplierVersion: number;
+                                appliedSurchargeNet: string | null;
+                            };
+                            totalNet: string;
+                        };
                         /** Format: date */
                         priceOn: string;
                         requestedDeliveryOn: string | null;
@@ -164295,6 +164403,17 @@ export interface operations {
                             postalCode: string;
                             city: string;
                             country: string;
+                        };
+                        commercialAmounts?: {
+                            goodsNet: string;
+                            minimumOrder?: {
+                                currency: string;
+                                minimumNet: string;
+                                surchargeNet: string | null;
+                                supplierVersion: number;
+                                appliedSurchargeNet: string | null;
+                            };
+                            totalNet: string;
                         };
                         /** Format: date */
                         priceOn: string;
@@ -175152,11 +175271,18 @@ export interface operations {
                                 asOf: string;
                                 amounts?: {
                                     goodsNet: string;
+                                    minimumOrder?: {
+                                        currency: string;
+                                        minimumNet: string;
+                                        surchargeNet: string | null;
+                                        supplierVersion: number;
+                                        appliedSurchargeNet: string | null;
+                                    };
+                                    totalNet: string;
                                     fee: {
                                         currency: string;
                                         net: string;
                                     } | null;
-                                    totalNet: string;
                                 };
                                 lines: {
                                     /** Format: uuid */
@@ -175259,11 +175385,18 @@ export interface operations {
                                 asOf: string;
                                 amounts?: {
                                     goodsNet: string;
+                                    minimumOrder?: {
+                                        currency: string;
+                                        minimumNet: string;
+                                        surchargeNet: string | null;
+                                        supplierVersion: number;
+                                        appliedSurchargeNet: string | null;
+                                    };
+                                    totalNet: string;
                                     fee: {
                                         currency: string;
                                         net: string;
                                     } | null;
-                                    totalNet: string;
                                 };
                                 lines: {
                                     /** Format: uuid */
@@ -175599,6 +175732,11 @@ export interface operations {
                                 currency: string;
                                 net: string;
                             } | null;
+                            minimumOrder: {
+                                currency: string;
+                                minimumNet: string;
+                                surchargeNet: string | null;
+                            } | null;
                             lines: {
                                 /** Format: uuid */
                                 lineId: string;
@@ -175628,6 +175766,11 @@ export interface operations {
                             fee: {
                                 currency: string;
                                 net: string;
+                            } | null;
+                            minimumOrder: {
+                                currency: string;
+                                minimumNet: string;
+                                surchargeNet: string | null;
                             } | null;
                             lines: {
                                 /** Format: uuid */
@@ -175746,6 +175889,7 @@ export interface operations {
                     /** Format: uuid */
                     supplierId: string;
                     expectedSupplierVersion?: number;
+                    expectedPreviewToken?: string;
                     currency: string;
                     lines: {
                         /** Format: uuid */
@@ -176406,6 +176550,600 @@ export interface operations {
                         fee: {
                             currency: string;
                             net: string;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_fulfillment_dropshipping_purchasing__id_issue_amounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedVersion: number;
+                    /** Format: uuid */
+                    supplierId: string;
+                    expectedSupplierVersion?: number;
+                    expectedPreviewToken?: string;
+                    currency: string;
+                    lines: {
+                        /** Format: uuid */
+                        lineId: string;
+                        /** Format: uuid */
+                        sourceId: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        supplierVersion: number;
+                        currency: string;
+                        /** @enum {string} */
+                        state: "ready" | "minimum_blocked" | "currency_mismatch";
+                        amounts: {
+                            goodsNet: string;
+                            minimumOrder?: {
+                                currency: string;
+                                minimumNet: string;
+                                surchargeNet: string | null;
+                                supplierVersion: number;
+                                appliedSurchargeNet: string | null;
+                            };
+                            totalNet: string;
+                        };
+                        fee: {
+                            currency: string;
+                            net: string;
+                        } | null;
+                        previewToken: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        supplierVersion: number;
+                        currency: string;
+                        /** @enum {string} */
+                        state: "ready" | "minimum_blocked" | "currency_mismatch";
+                        amounts: {
+                            goodsNet: string;
+                            minimumOrder?: {
+                                currency: string;
+                                minimumNet: string;
+                                surchargeNet: string | null;
+                                supplierVersion: number;
+                                appliedSurchargeNet: string | null;
+                            };
+                            totalNet: string;
+                        };
+                        fee: {
+                            currency: string;
+                            net: string;
+                        } | null;
+                        previewToken: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_purchasing_order_drafts__id_issue_amounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        supplierVersion: number;
+                        currency: string;
+                        /** @enum {string} */
+                        state: "ready" | "minimum_blocked" | "currency_mismatch";
+                        amounts: {
+                            goodsNet: string;
+                            minimumOrder?: {
+                                currency: string;
+                                minimumNet: string;
+                                surchargeNet: string | null;
+                                supplierVersion: number;
+                                appliedSurchargeNet: string | null;
+                            };
+                            totalNet: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        supplierVersion: number;
+                        currency: string;
+                        /** @enum {string} */
+                        state: "ready" | "minimum_blocked" | "currency_mismatch";
+                        amounts: {
+                            goodsNet: string;
+                            minimumOrder?: {
+                                currency: string;
+                                minimumNet: string;
+                                surchargeNet: string | null;
+                                supplierVersion: number;
+                                appliedSurchargeNet: string | null;
+                            };
+                            totalNet: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_purchasing_suppliers__id_order_minimum: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        minimumOrder: {
+                            currency: string;
+                            minimumNet: string;
+                            surchargeNet: string | null;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        minimumOrder: {
+                            currency: string;
+                            minimumNet: string;
+                            surchargeNet: string | null;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_purchasing_suppliers__id_order_minimum: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    minimumOrder: {
+                        currency: string;
+                        minimumNet: string;
+                        surchargeNet: string | null;
+                    } | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        minimumOrder: {
+                            currency: string;
+                            minimumNet: string;
+                            surchargeNet: string | null;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        minimumOrder: {
+                            currency: string;
+                            minimumNet: string;
+                            surchargeNet: string | null;
                         } | null;
                     };
                 };
