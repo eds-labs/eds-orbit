@@ -8,6 +8,10 @@ import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { purchaseOrderColumn } from "../../../../../packages/schemas/src/purchasing-orders.ts";
 import {
+  supplierDeliveryDaysUpdate,
+  supplierDeliveryDaysView,
+} from "../../../../../packages/schemas/src/purchasing-delivery-days.ts";
+import {
   supplierDropshippingView,
   supplierDropshippingUpdate,
 } from "../../../../../packages/schemas/src/purchasing-dropshipping.ts";
@@ -27,6 +31,10 @@ import {
   readSupplierFreight,
   updateSupplierFreight,
 } from "./supplier-freight.ts";
+import {
+  readSupplierDeliveryDays,
+  updateSupplierDeliveryDays,
+} from "./supplier-delivery-days.ts";
 import {
   readSupplierOrderMinimum,
   updateSupplierOrderMinimum,
@@ -76,6 +84,7 @@ import {
   recordPurchaseReceipt,
 } from "./order-receipts.ts";
 import {
+  DELIVERY_DAYS_MANAGE,
   DROPSHIPPING_MANAGE,
   FREIGHT_MANAGE,
   ORDER_MINIMUM_MANAGE,
@@ -413,6 +422,27 @@ export const routes: RoutesContribution = ({ app, auth }) => {
           scope,
           id(req),
           supplierFreightUpdate.parse(req.body),
+        ),
+      ),
+  );
+  app.get(
+    `${supplierPath}/:id/delivery-days`,
+    route(supplierDeliveryDaysView),
+    (req) =>
+      inPurchasing(req, DELIVERY_DAYS_MANAGE, (tx, scope) =>
+        readSupplierDeliveryDays(tx, scope, id(req)),
+      ),
+  );
+  app.put(
+    `${supplierPath}/:id/delivery-days`,
+    route(supplierDeliveryDaysView, { body: supplierDeliveryDaysUpdate }),
+    (req) =>
+      inPurchasing(req, DELIVERY_DAYS_MANAGE, (tx, scope) =>
+        updateSupplierDeliveryDays(
+          tx,
+          scope,
+          id(req),
+          supplierDeliveryDaysUpdate.parse(req.body),
         ),
       ),
   );

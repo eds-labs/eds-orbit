@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import type { z } from "zod";
 import { useWorkspace } from "@/components/workspace-context";
 import {
@@ -12,13 +12,17 @@ import {
 } from "@/components/ui/primitives";
 import { ApiError, api, post } from "@/lib/api";
 import { useModuleAccess } from "@/platform/ui/module-access";
-import type {
-  CancelPurchaseOrder,
-  IssuePurchaseOrder,
-  PurchaseOrder,
-  PurchaseOrderPage,
+import {
+  issuePurchaseOrderInput,
+  type CancelPurchaseOrder,
+  type IssuePurchaseOrder,
+  type PurchaseOrder,
+  type PurchaseOrderPage,
 } from "../../../../../packages/schemas/src/purchasing-orders";
-import type { PurchaseOrderReleasePreview } from "../../../../../packages/schemas/src/purchasing-order-minimum";
+import {
+  isoWeekdayForDate,
+  type StockPurchaseOrderReleasePreview,
+} from "../../../../../packages/schemas/src/purchasing-delivery-days";
 import {
   createPurchaseReceipt,
   purchaseReceiptQuantity,
@@ -26,7 +30,10 @@ import {
   type purchaseReceiptPage,
   type purchaseReceiptPositions,
 } from "../../../../../packages/schemas/src/purchasing-receipts";
-import { PurchaseOrderAmountFields } from "./purchase-order-record";
+import {
+  PurchaseOrderAmountFields,
+  PurchaseOrderDeliveryDaysFields,
+} from "./purchase-order-record";
 import { PurchaseReplacementHistory } from "./purchase-replacement-actions";
 import {
   SupplierReturnAction,
@@ -132,16 +139,38 @@ function ApproveOrder({
   const [attempt, setAttempt] = useState<IssuePurchaseOrder | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const initialTerms = useScopedResource<PurchaseOrderReleasePreview>(
+  const initialTerms = useScopedResource<StockPurchaseOrderReleasePreview>(
     `${path}/issue-amounts`,
   );
   const [updatedTerms, setUpdatedTerms] =
-    useState<PurchaseOrderReleasePreview | null>(null);
+    useState<StockPurchaseOrderReleasePreview | null>(null);
   const [termsChanged, setTermsChanged] = useState(false);
   const [reloadingTerms, setReloadingTerms] = useState(false);
+  const [promisedDeliveryOn, setPromisedDeliveryOn] = useState("");
+  const [confirmedSupplierVersion, setConfirmedSupplierVersion] = useState<
+    number | null
+  >(null);
   const terms = updatedTerms ?? initialTerms.data;
+  const deliveryDate =
+    issuePurchaseOrderInput.shape.promisedDeliveryOn.safeParse(
+      promisedDeliveryOn || undefined,
+    );
+  const weekdays = terms?.deliveryWeekdays;
+  const deliveryDaysId = useId();
+  const outsideSchedule = Boolean(
+    weekdays &&
+    deliveryDate.success &&
+    deliveryDate.data &&
+    !weekdays.includes(isoWeekdayForDate(deliveryDate.data)),
+  );
+  const exceptionConfirmed =
+    outsideSchedule && confirmedSupplierVersion === terms?.supplierVersion;
   const canApprove =
-    terms?.state === "ready" && !termsChanged && !reloadingTerms;
+    terms?.state === "ready" &&
+    !termsChanged &&
+    !reloadingTerms &&
+    deliveryDate.success &&
+    (!outsideSchedule || exceptionConfirmed);
   const termsState = termsChanged ? null : terms?.state;
   const termsWarning =
     termsState &&
@@ -175,11 +204,12 @@ function ApproveOrder({
   async function reloadTerms() {
     if (pending || reloadingTerms) return;
     setReloadingTerms(true);
+    setConfirmedSupplierVersion(null);
     onPending(true);
     setError("");
     try {
       setUpdatedTerms(
-        await api<PurchaseOrderReleasePreview>(`${path}/issue-amounts`),
+        await api<StockPurchaseOrderReleasePreview>(`${path}/issue-amounts`),
       );
       setTermsChanged(false);
     } catch (reason) {
@@ -207,7 +237,8 @@ function ApproveOrder({
           city: value("city"),
           country: value("country").toUpperCase(),
         },
-        promisedDeliveryOn: value("promisedDeliveryOn") || undefined,
+        promisedDeliveryOn: deliveryDate.data,
+        ...(exceptionConfirmed && { confirmOffSchedule: true as const }),
       });
     if (!input) return;
     setPending(true);
@@ -217,32 +248,51 @@ function ApproveOrder({
       onApproved(await post<PurchaseOrder>(`${path}/issue`, input));
     } catch (reason) {
       const retry = uncertain(reason);
-      const staleTerms =
-        reason instanceof ApiError &&
-        [
-          "PURCHASE_MINIMUM_VERSION_CONFLICT",
-          "PURCHASE_MINIMUM_CURRENCY_MISMATCH",
-          "PURCHASE_MINIMUM_ORDER_VALUE",
-          "PURCHASE_FREIGHT_VERSION_CONFLICT",
-          "PURCHASE_FREIGHT_CURRENCY_MISMATCH",
-        ].includes(reason.code);
-      if (staleTerms) setTermsChanged(true);
+      const code = reason instanceof ApiError ? reason.code : "";
+      const staleTerms = [
+        "PURCHASE_MINIMUM_VERSION_CONFLICT",
+        "PURCHASE_MINIMUM_CURRENCY_MISMATCH",
+        "PURCHASE_MINIMUM_ORDER_VALUE",
+        "PURCHASE_FREIGHT_VERSION_CONFLICT",
+        "PURCHASE_FREIGHT_CURRENCY_MISMATCH",
+        "PURCHASE_DELIVERY_DAYS_VERSION_CONFLICT",
+      ].includes(code);
       setAttempt(retry ? input : null);
-      setError(
-        staleTerms
-          ? L(
-              "Die Bestellkonditionen haben sich geändert. Lade sie neu und prüfe sie vor der Freigabe.",
-              "The order terms have changed. Reload and review them before approving.",
-            )
-          : retry
-            ? L(
-                "Die Bestätigung steht aus. Wiederhole die Freigabe mit denselben Angaben.",
-                "Confirmation is pending. Retry approval with the same details.",
-              )
-            : purchasingError(reason, locale),
-      );
-      if (reason instanceof ApiError && reason.code === "ORDER_DRAFT_ISSUED")
-        refresh();
+      if (staleTerms) {
+        setTermsChanged(true);
+        setConfirmedSupplierVersion(null);
+        setError(
+          L(
+            "Die Bestellkonditionen haben sich geändert. Lade sie neu und prüfe sie vor der Freigabe.",
+            "The order terms have changed. Reload and review them before approving.",
+          ),
+        );
+      } else if (retry) {
+        setError(
+          L(
+            "Die Bestätigung steht aus. Wiederhole die Freigabe mit denselben Angaben.",
+            "Confirmation is pending. Retry approval with the same details.",
+          ),
+        );
+      } else if (code === "PURCHASE_DELIVERY_OUTSIDE_SCHEDULE") {
+        setError(
+          L(
+            "Bestätige die Abweichung vom regulären Liefertag.",
+            "Confirm the exception to the standard delivery days.",
+          ),
+        );
+      } else if (code === "PURCHASE_DELIVERY_EXCEPTION_NOT_APPLICABLE") {
+        setConfirmedSupplierVersion(null);
+        setError(
+          L(
+            "Für den gewählten Liefertermin ist keine Ausnahme nötig.",
+            "The selected delivery date does not require an exception.",
+          ),
+        );
+      } else {
+        setError(purchasingError(reason, locale));
+      }
+      if (code === "ORDER_DRAFT_ISSUED") refresh();
     } finally {
       setPending(false);
       onPending(false);
@@ -272,9 +322,54 @@ function ApproveOrder({
         ))}
         <label className={styles.field}>
           {L("Zugesagter Liefertermin", "Promised delivery date")}
-          <Input name="promisedDeliveryOn" type="date" />
+          <Input
+            name="promisedDeliveryOn"
+            type="date"
+            min="0001-01-01"
+            max="9999-12-31"
+            aria-describedby={
+              weekdays && !termsChanged ? deliveryDaysId : undefined
+            }
+            value={promisedDeliveryOn}
+            onChange={(event) => {
+              setPromisedDeliveryOn(event.target.value);
+              setConfirmedSupplierVersion(null);
+            }}
+          />
         </label>
       </fieldset>
+      {weekdays && !termsChanged && (
+        <dl
+          id={deliveryDaysId}
+          className={orderStyles.fields}
+          aria-live="polite"
+        >
+          <PurchaseOrderDeliveryDaysFields
+            deliveryWeekdays={weekdays}
+            locale={locale}
+          />
+        </dl>
+      )}
+      {terms && outsideSchedule && !termsChanged && (
+        <label className="switch-row switch-compact">
+          <input
+            type="checkbox"
+            checked={exceptionConfirmed}
+            disabled={pending || Boolean(attempt) || reloadingTerms}
+            onChange={(event) =>
+              setConfirmedSupplierVersion(
+                event.target.checked ? terms.supplierVersion : null,
+              )
+            }
+          />
+          <span>
+            {L(
+              "Liefertermin außerhalb der regulären Liefertage bestätigen",
+              "Confirm the delivery date outside the standard delivery days",
+            )}
+          </span>
+        </label>
+      )}
       {terms && !termsChanged && (
         <dl className={orderStyles.fields} aria-live="polite">
           <PurchaseOrderAmountFields
@@ -424,13 +519,22 @@ export function IssuedOrder({
           </span>
         )}
       </div>
-      {order.commercialAmounts && (
+      {(order.commercialAmounts || order.deliverySchedule) && (
         <dl className={orderStyles.fields}>
-          <PurchaseOrderAmountFields
-            amounts={order.commercialAmounts}
-            currency={order.currency}
-            locale={locale}
-          />
+          {order.deliverySchedule && (
+            <PurchaseOrderDeliveryDaysFields
+              deliveryWeekdays={order.deliverySchedule.deliveryWeekdays}
+              exceptionAccepted={order.deliverySchedule.exceptionAccepted}
+              locale={locale}
+            />
+          )}
+          {order.commercialAmounts && (
+            <PurchaseOrderAmountFields
+              amounts={order.commercialAmounts}
+              currency={order.currency}
+              locale={locale}
+            />
+          )}
         </dl>
       )}
       <ul className={styles.sourceList}>

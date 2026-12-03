@@ -5,8 +5,10 @@ import { Badge } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import type { Locale } from "@/lib/i18n";
 import { useShell } from "@/platform/shell/shell-context";
+import type { IsoWeekday } from "../../../../../packages/schemas/src/purchasing-delivery-days";
 import type { PurchaseOrder } from "../../../../../packages/schemas/src/purchasing-orders";
 import type { PurchaseOrderAmounts } from "../../../../../packages/schemas/src/purchasing-order-minimum";
+import { deliveryWeekdayList } from "./delivery-weekday-labels";
 import { label } from "./requests";
 import { appliedSupplierDiscount } from "./supplier-prices-conditions";
 import styles from "./purchase-order-workspace.module.css";
@@ -138,6 +140,37 @@ export function PurchaseOrderAmountFields({
   );
 }
 
+export function PurchaseOrderDeliveryDaysFields({
+  deliveryWeekdays,
+  exceptionAccepted,
+  locale,
+}: {
+  deliveryWeekdays: readonly IsoWeekday[];
+  exceptionAccepted?: boolean;
+  locale: Locale;
+}) {
+  const L = label(locale);
+  return (
+    <>
+      <div>
+        <dt>{L("Reguläre Liefertage", "Standard delivery days")}</dt>
+        <dd>{deliveryWeekdayList(deliveryWeekdays, locale)}</dd>
+      </div>
+      {exceptionAccepted && (
+        <div>
+          <dt>{L("Terminabweichung", "Delivery-date exception")}</dt>
+          <dd>
+            {L(
+              "Abweichender Liefertermin bestätigt",
+              "Delivery-date exception confirmed",
+            )}
+          </dd>
+        </div>
+      )}
+    </>
+  );
+}
+
 export function PurchaseOrderOverview({ order }: { order: PurchaseOrder }) {
   const { project, locale } = useWorkspace();
   const L = label(locale);
@@ -173,6 +206,13 @@ export function PurchaseOrderOverview({ order }: { order: PurchaseOrder }) {
         <dt>{L("Zugesagte Lieferung", "Promised delivery")}</dt>
         <dd>{orderDate(order.promisedDeliveryOn, locale)}</dd>
       </div>
+      {order.deliverySchedule && (
+        <PurchaseOrderDeliveryDaysFields
+          deliveryWeekdays={order.deliverySchedule.deliveryWeekdays}
+          exceptionAccepted={order.deliverySchedule.exceptionAccepted}
+          locale={locale}
+        />
+      )}
       <div>
         <dt>{L("Währung", "Currency")}</dt>
         <dd>{order.currency}</dd>

@@ -4,7 +4,10 @@ import { isErpCountryCode } from "../../../../../packages/module-contracts/src/c
 import type { PermissionDef } from "../../../../../packages/module-contracts/src/index.ts";
 import { decimalToMicros } from "../../../../../packages/money/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
-import type { PurchaseOrderReleasePreview } from "../../../../../packages/schemas/src/purchasing-order-minimum.ts";
+import {
+  isoWeekdayForDate,
+  type StockPurchaseOrderReleasePreview,
+} from "../../../../../packages/schemas/src/purchasing-delivery-days.ts";
 import {
   purchaseOrder,
   type IssuePurchaseOrder,
@@ -32,6 +35,7 @@ import { orderDraftDetail } from "./order-drafts.ts";
 import { sumPurchaseGoodsNet } from "./order-minimum.ts";
 import { ORDER_ISSUE } from "./permissions.ts";
 import { effectivePrice } from "./prices.ts";
+import { projectDeliveryWeekdays } from "./supplier-delivery-days.ts";
 
 const scopeWhere = ({ workspaceId, projectId }: Scope) => ({
   workspaceId,
@@ -279,6 +283,9 @@ export async function purchaseOrderDetail(tx: DbTx, scope: Scope, id: string) {
     ...(row.commercialAmounts === null
       ? {}
       : { commercialAmounts: row.commercialAmounts }),
+    ...(row.deliverySchedule === null
+      ? {}
+      : { deliverySchedule: row.deliverySchedule }),
     cancellation: cancellation
       ? { ...cancellation, cancelledAt: cancellation.cancelledAt.toISOString() }
       : null,
@@ -290,26 +297,36 @@ async function reviewStockOrderAmounts(
   tx: DbTx,
   scope: Scope,
   draft: Awaited<ReturnType<typeof orderDraftDetail>>,
-): Promise<PurchaseOrderReleasePreview> {
+): Promise<StockPurchaseOrderReleasePreview> {
   const supplier = await tx.purchasingSupplier.findFirst({
     where: { ...scopeWhere(scope), id: draft.supplierId },
-    select: { ...supplierOrderChargesSelect, active: true },
+    select: {
+      ...supplierOrderChargesSelect,
+      active: true,
+      deliveryWeekdayMask: true,
+    },
   });
   if (!supplier?.active) throw new DomainError("SUPPLIER_ARCHIVED", 409);
-  return reviewPurchaseOrderCharges(
-    supplier,
-    draft.currency,
-    sumPurchaseGoodsNet(
-      draft.lines.map(({ quantity, price }) => ({ quantity, net: price.net })),
+  return {
+    ...reviewPurchaseOrderCharges(
+      supplier,
+      draft.currency,
+      sumPurchaseGoodsNet(
+        draft.lines.map(({ quantity, price }) => ({
+          quantity,
+          net: price.net,
+        })),
+      ),
     ),
-  );
+    deliveryWeekdays: projectDeliveryWeekdays(supplier.deliveryWeekdayMask),
+  };
 }
 
 export async function previewPurchaseOrderIssue(
   tx: DbTx,
   scope: Scope,
   draftId: string,
-): Promise<PurchaseOrderReleasePreview> {
+): Promise<StockPurchaseOrderReleasePreview> {
   scope = await requirePurchaseOrderActor(tx, scope, ORDER_ISSUE);
   const draft = await orderDraftDetail(tx, scope, draftId);
   if (!draft.lines.length)
@@ -325,12 +342,18 @@ export async function issuePurchaseOrder(
 ) {
   scope = await requirePurchaseOrderActor(tx, scope, ORDER_ISSUE);
   const where = scopeWhere(scope);
-  const { requestId, shipTo, promisedDeliveryOn, expectedSupplierVersion } =
-    input;
+  const {
+    requestId,
+    shipTo,
+    promisedDeliveryOn,
+    expectedSupplierVersion,
+    confirmOffSchedule,
+  } = input;
   const requestHash = hash({
     draftId,
     shipTo,
     promisedDeliveryOn,
+    ...(confirmOffSchedule && { confirmOffSchedule }),
     ...(expectedSupplierVersion === undefined
       ? {}
       : { expectedSupplierVersion }),
@@ -443,7 +466,23 @@ export async function issuePurchaseOrder(
       };
     }),
   );
+  const { deliveryWeekdays, supplierVersion } = review;
+  if (
+    deliveryWeekdays &&
+    !review.amounts.minimumOrder &&
+    !review.amounts.freight &&
+    expectedSupplierVersion !== supplierVersion
+  )
+    throw new DomainError("PURCHASE_DELIVERY_DAYS_VERSION_CONFLICT", 409);
   requirePurchaseOrderCharges(review, expectedSupplierVersion);
+  const outsideSchedule =
+    deliveryWeekdays !== null &&
+    promisedDeliveryOn !== undefined &&
+    !deliveryWeekdays.includes(isoWeekdayForDate(promisedDeliveryOn));
+  if (outsideSchedule && !confirmOffSchedule)
+    throw new DomainError("PURCHASE_DELIVERY_OUTSIDE_SCHEDULE", 409);
+  if (!outsideSchedule && confirmOffSchedule)
+    throw new DomainError("PURCHASE_DELIVERY_EXCEPTION_NOT_APPLICABLE", 409);
   await assertProductOperation(tx, scope, {
     action: "order",
     items: draft.lines.map((line) => ({
@@ -473,6 +512,13 @@ export async function issuePurchaseOrder(
       issuedBy: scope.userId,
       shipTo,
       commercialAmounts: review.amounts,
+      ...(deliveryWeekdays && {
+        deliverySchedule: {
+          supplierVersion,
+          deliveryWeekdays,
+          exceptionAccepted: outsideSchedule,
+        },
+      }),
       promisedDeliveryOn: promisedDeliveryOn
         ? new Date(`${promisedDeliveryOn}T00:00:00.000Z`)
         : null,

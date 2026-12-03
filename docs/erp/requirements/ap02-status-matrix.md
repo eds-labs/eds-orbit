@@ -7,10 +7,10 @@ AP00 status is historical evidence. The package reports record checks run in thi
 
 | Layer | Verified | Implemented | Partial | Missing |
 | --- | ---: | ---: | ---: | ---: |
-| Database | 84 | 0 | 32 | 41 |
-| Backend | 84 | 0 | 32 | 41 |
-| Frontend | 83 | 0 | 30 | 44 |
-| Tests | 83 | 0 | 30 | 44 |
+| Database | 85 | 0 | 32 | 40 |
+| Backend | 85 | 0 | 32 | 40 |
+| Frontend | 84 | 0 | 30 | 43 |
+| Tests | 84 | 0 | 30 | 43 |
 
 ## AP02.1 — Gemeinsamer Geschäftspartnerstamm
 
@@ -119,7 +119,7 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | LIE-025 | Frachtkosten | verified | verified | verified | verified | Purchasing configures one optional fixed net freight charge per supplier and purchase currency. A same-currency charge applies once on warehouse or direct order release and is retained in the issued order. |
 | LIE-026 | Versandkostenfreie Bestellgrenze | verified | verified | verified | verified | Purchasing can waive freight from an exact discounted goods subtotal in the purchase currency. At the threshold or above, the order snapshot records the waiver and zero freight. Other charges do not contribute to eligible spend. |
 | LIE-027 | Standardlieferzeit | verified | verified | verified | verified | Purchasing stores standard calendar days with explicit zero and unset. A source override takes precedence and both source workspaces identify supplier fallback. |
-| LIE-028 | Liefertage | missing | missing | missing | missing | Define calendar timezone, business-day semantics and exception source. |
+| LIE-028 | Liefertage | verified | verified | verified | verified | Purchasing owners manage recurring ISO delivery weekdays. Warehouse approval checks an explicit promised date, allows an acknowledged exception and retains the reviewed weekdays and exception in the issued order. An omitted date remains unspecified. |
 | LIE-029 | Lieferbedingungen | missing | missing | missing | missing | Create reusable supplier delivery conditions with order snapshot where applicable. |
 | LIE-030 | Dropshipping aktiv | verified | verified | verified | verified | An authorized Sales order is handed to Purchasing, released with an exact supplier quote and completed by Logistics as a native Sales delivery and supplier-tracked shipment. Independent rights, order locks and replay protect the workflow without warehouse stock or receipts. |
 | LIE-031 | Dropshipping-Gebühren | verified | verified | verified | verified | Purchasing owners configure one exact net fee per supplier and direct order. The buyer reviews the fee, and the release pins the supplier version, fee, goods subtotal and same-currency net total. Retried or historical releases preserve their recorded terms. |

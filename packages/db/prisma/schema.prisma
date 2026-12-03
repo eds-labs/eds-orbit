@@ -4121,6 +4121,7 @@ model PurchasingSupplier {
   legalForm         String?
   website           String?
   defaultLeadTimeDays Int?
+  deliveryWeekdayMask Int?
   groupId           String?  @db.Uuid
   active            Boolean  @default(true)
   version           Int      @default(1)
@@ -5432,6 +5433,7 @@ model PurchasingOrder {
   issuedAt           DateTime @default(now()) @db.Timestamptz(3)
   shipTo             Json
   commercialAmounts  Json?
+  deliverySchedule   Json?
   promisedDeliveryOn DateTime? @db.Date
 
   @@unique([workspaceId, projectId, id])

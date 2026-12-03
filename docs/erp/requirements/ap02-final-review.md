@@ -1,6 +1,6 @@
 # AP02 local acceptance report
 
-The local branch is `codex/orbit-erp-ap02`. The [AP02.4 supplier freight checkpoint](#ap024-supplier-freight-checkpoint) records the latest local continuation. The implementation baseline is `61a2e92982f4fe27347eab8d4c47479413c8332c`. The imported plan referenced AP01.4d `18a184d9`, which is an ancestor. This report records the local acceptance checkpoint. The [progress file](ap02-progress.md) links the individual package evidence, and the [four-layer matrix](ap02-status-matrix.md) records per-ID review.
+The local branch is `codex/orbit-erp-ap02`. The [AP02.4 supplier delivery days checkpoint](#ap024-supplier-delivery-days-checkpoint) records the latest local continuation. The implementation baseline is `61a2e92982f4fe27347eab8d4c47479413c8332c`. The imported plan referenced AP01.4d `18a184d9`, which is an ancestor. This report records the local acceptance checkpoint. The [progress file](ap02-progress.md) links the individual package evidence, and the [four-layer matrix](ap02-status-matrix.md) records per-ID review.
 
 ## AP02.9 acceptance on the corrected candidate
 
@@ -256,10 +256,22 @@ Lint, TypeScript, the optimized build, framework alignment, the AP02 plan and ER
 
 ## AP02.4 supplier freight checkpoint
 
-The continuation from `69feb71b` verifies LIE-025 and LIE-026 across all four layers. The [current matrix](ap02-status-matrix.md) records **83 fully verified**, 33 mixed or intermediate and 41 missing across 157 AP02 primary requirements. AP02.4 has twelve of 28 primary requirements verified in all four layers. AP02.5 remains complete locally.
+The continuation from `69feb71b` verifies LIE-025 and LIE-026 across all four layers. This historical checkpoint recorded **83 fully verified**, 33 mixed or intermediate and 41 missing across 157 AP02 primary requirements. AP02.4 had twelve of 28 primary requirements verified in all four layers. AP02.5 remains complete locally.
 
 The [package record](ap02-4-konditionen.md#supplier-freight-and-free-freight-threshold) documents the fixed same-currency charge, inclusive discounted goods threshold, warehouse and direct approvals, rights and frozen snapshots. The local upgrade applied migration 117, retained the earlier supplier and pricing data and verified every migration checksum. The authenticated web contract adds two operations on one supplier path and extends seven existing paths. The versioned machine API is byte-identical.
 
 The scoped regression passed 118 tests across 13 files, and the access and RLS matrices passed 33. Eight Chromium scenarios passed in one run, with a ninth supplier-profile scenario in a separate run. The browser coverage includes the warehouse freight waiver at threshold, the frozen direct purchase amount, exact supplier edits, concurrent-change recovery and existing receipt, cancellation, dispatch and tracking flows. The whole-repository suite result belongs to the earlier direct fulfillment checkpoint. Current logs are under `.runtime/ap02/supplier-freight/`.
+
+Lint, TypeScript, the optimized build, framework alignment, the AP02 plan and ERP catalog validation passed.
+
+## AP02.4 supplier delivery days checkpoint
+
+The continuation from `5a3dc255` verifies LIE-028 across all four layers. The [current matrix](ap02-status-matrix.md) records **84 fully verified**, 33 mixed or intermediate and 40 missing across 157 AP02 primary requirements. AP02.4 has thirteen of 28 primary requirements verified in all four layers. AP02.5 remains complete locally.
+
+The [package record](ap02-4-konditionen.md#supplier-delivery-days) documents the weekday semantics, permissions, warehouse exceptions and frozen approval record. Both local upgrade checks matched all 118 migration checksums. The native web contract adds two operations on one supplier path and extends four existing warehouse purchase paths. The versioned machine API is byte-identical.
+
+The scoped regression passed 116 tests across 13 files, including Purchasing partner history and the existing direct workflow. The access and RLS matrices passed 33. The whole-repository suite result belongs to the earlier direct fulfillment checkpoint.
+
+All 11 Chromium cases passed in one run on the final candidate. They cover localized schedule editing, an explicit exception with concurrent supplier changes, immutable order readback and the existing purchase, source and direct shipment flows. Local logs and screenshots are retained under `.runtime/ap02/supplier-delivery-days/`.
 
 Lint, TypeScript, the optimized build, framework alignment, the AP02 plan and ERP catalog validation passed.

@@ -34,6 +34,14 @@ export const FREIGHT_MANAGE = {
   ]),
   sensitive: true,
 };
+export const DELIVERY_DAYS_MANAGE = {
+  ...permission(
+    "purchasing.delivery_days.manage",
+    "Manage supplier delivery days",
+    ["owner"],
+  ),
+  sensitive: true,
+};
 export const PRICE_READ = {
   ...permission("purchasing.prices.read", "Read supplier prices", [
     "owner",
@@ -112,6 +120,7 @@ export const permissions = [
   DROPSHIPPING_MANAGE,
   ORDER_MINIMUM_MANAGE,
   FREIGHT_MANAGE,
+  DELIVERY_DAYS_MANAGE,
   PRICE_READ,
   PRICE_WRITE,
   ORDER_ISSUE,

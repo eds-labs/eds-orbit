@@ -15932,6 +15932,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/purchasing/suppliers/{id}/delivery-days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/purchasing/suppliers/:id/delivery-days */
+        get: operations["GET__api_projects__projectId_purchasing_suppliers__id_delivery_days"];
+        /** /api/projects/:projectId/purchasing/suppliers/:id/delivery-days */
+        put: operations["PUT__api_projects__projectId_purchasing_suppliers__id_delivery_days"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -162780,6 +162798,8 @@ export interface operations {
                     };
                     /** Format: date */
                     promisedDeliveryOn?: string;
+                    /** @enum {boolean} */
+                    confirmOffSchedule?: true;
                 };
             };
         };
@@ -162830,6 +162850,11 @@ export interface operations {
                                 appliedFreightNet: string | null;
                             };
                             totalNet: string;
+                        };
+                        deliverySchedule?: {
+                            supplierVersion: number;
+                            deliveryWeekdays: (1 | 2 | 3 | 4 | 5 | 6 | 7)[];
+                            exceptionAccepted: boolean;
                         };
                         /** Format: date */
                         priceOn: string;
@@ -162959,6 +162984,11 @@ export interface operations {
                                 appliedFreightNet: string | null;
                             };
                             totalNet: string;
+                        };
+                        deliverySchedule?: {
+                            supplierVersion: number;
+                            deliveryWeekdays: (1 | 2 | 3 | 4 | 5 | 6 | 7)[];
+                            exceptionAccepted: boolean;
                         };
                         /** Format: date */
                         priceOn: string;
@@ -163356,6 +163386,11 @@ export interface operations {
                             };
                             totalNet: string;
                         };
+                        deliverySchedule?: {
+                            supplierVersion: number;
+                            deliveryWeekdays: (1 | 2 | 3 | 4 | 5 | 6 | 7)[];
+                            exceptionAccepted: boolean;
+                        };
                         /** Format: date */
                         priceOn: string;
                         requestedDeliveryOn: string | null;
@@ -163484,6 +163519,11 @@ export interface operations {
                                 appliedFreightNet: string | null;
                             };
                             totalNet: string;
+                        };
+                        deliverySchedule?: {
+                            supplierVersion: number;
+                            deliveryWeekdays: (1 | 2 | 3 | 4 | 5 | 6 | 7)[];
+                            exceptionAccepted: boolean;
                         };
                         /** Format: date */
                         priceOn: string;
@@ -164352,6 +164392,11 @@ export interface operations {
                             };
                             totalNet: string;
                         };
+                        deliverySchedule?: {
+                            supplierVersion: number;
+                            deliveryWeekdays: (1 | 2 | 3 | 4 | 5 | 6 | 7)[];
+                            exceptionAccepted: boolean;
+                        };
                         /** Format: date */
                         priceOn: string;
                         requestedDeliveryOn: string | null;
@@ -164480,6 +164525,11 @@ export interface operations {
                                 appliedFreightNet: string | null;
                             };
                             totalNet: string;
+                        };
+                        deliverySchedule?: {
+                            supplierVersion: number;
+                            deliveryWeekdays: (1 | 2 | 3 | 4 | 5 | 6 | 7)[];
+                            exceptionAccepted: boolean;
                         };
                         /** Format: date */
                         priceOn: string;
@@ -176965,6 +177015,7 @@ export interface operations {
                             };
                             totalNet: string;
                         };
+                        deliveryWeekdays: (1 | 2 | 3 | 4 | 5 | 6 | 7)[] | null;
                     };
                 };
             };
@@ -176998,6 +177049,7 @@ export interface operations {
                             };
                             totalNet: string;
                         };
+                        deliveryWeekdays: (1 | 2 | 3 | 4 | 5 | 6 | 7)[] | null;
                     };
                 };
             };
@@ -177540,6 +177592,257 @@ export interface operations {
                             net: string;
                             freeFromNet: string | null;
                         } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_purchasing_suppliers__id_delivery_days: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        deliveryWeekdays: (1 | 2 | 3 | 4 | 5 | 6 | 7)[] | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        deliveryWeekdays: (1 | 2 | 3 | 4 | 5 | 6 | 7)[] | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_purchasing_suppliers__id_delivery_days: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    deliveryWeekdays: (1 | 2 | 3 | 4 | 5 | 6 | 7)[] | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        deliveryWeekdays: (1 | 2 | 3 | 4 | 5 | 6 | 7)[] | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        deliveryWeekdays: (1 | 2 | 3 | 4 | 5 | 6 | 7)[] | null;
                     };
                 };
             };

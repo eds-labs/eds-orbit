@@ -15,8 +15,10 @@ import {
   supplierOrderMinimumUpdate,
   type SupplierOrderMinimumView,
 } from "../../../../../packages/schemas/src/purchasing-order-minimum";
+import type { SupplierDeliveryDaysView } from "../../../../../packages/schemas/src/purchasing-delivery-days";
 import type { SupplierFreightView } from "../../../../../packages/schemas/src/purchasing-freight";
 import { label, purchasingError, useScopedResource } from "./requests";
+import { SupplierDeliveryDays } from "./supplier-delivery-days";
 import { SupplierFreight } from "./supplier-freight";
 import styles from "./supplier-workspace.module.css";
 
@@ -89,11 +91,16 @@ export function SupplierOrderConditions({
   const freight = useScopedResource<SupplierFreightView>(
     visible ? freightPath : null,
   );
+  const deliveryDaysPath = `${base}/suppliers/${supplierId}/delivery-days`;
+  const deliveryDays = useScopedResource<SupplierDeliveryDaysView>(
+    visible ? deliveryDaysPath : null,
+  );
   const [editor, setEditor] = useState<SupplierOrderMinimumView | null>(null);
 
   function refreshConditions() {
     terms.refresh();
     freight.refresh();
+    deliveryDays.refresh();
     onSaved();
   }
 
@@ -140,6 +147,15 @@ export function SupplierOrderConditions({
         data={freight.data}
         loading={freight.loading}
         error={freight.error}
+        onSaved={refreshConditions}
+      />
+      <SupplierDeliveryDays
+        path={deliveryDaysPath}
+        active={active}
+        locale={locale}
+        data={deliveryDays.data}
+        loading={deliveryDays.loading}
+        error={deliveryDays.error}
         onSaved={refreshConditions}
       />
       {editor && (

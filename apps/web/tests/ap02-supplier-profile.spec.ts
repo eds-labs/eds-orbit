@@ -293,3 +293,164 @@ test("edits precise freight terms and preserves draft after shared version confl
   await expect(edit).toHaveCount(0);
   expect(await readFreight()).toEqual({ version: 5, freight: null });
 });
+
+test("edits localized supplier delivery days, preserves a stale draft and clears an archived schedule", async ({
+  page,
+}, testInfo) => {
+  const { projectId } = JSON.parse(readFileSync(SEED, "utf8")) as {
+    projectId: string;
+  };
+  await signIn(page);
+  const headers = { origin: new URL(page.url()).origin };
+  const path = `/api/projects/${projectId}/purchasing/suppliers`;
+  const created = await page.request.post(path, {
+    headers,
+    data: {
+      partnerName: `Synthetic delivery days ${randomUUID().slice(0, 8)}`,
+    },
+  });
+  expect(created.status()).toBe(200);
+  const { id } = (await created.json()) as { id: string };
+  const supplierPath = `${path}/${id}`;
+  const deliveryDaysPath = `${supplierPath}/delivery-days`;
+  const view = `/p/${projectId}/purchasing?supplier=${id}`;
+
+  async function readDays() {
+    const response = await page.request.get(deliveryDaysPath);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["cache-control"]).toContain("no-store");
+    return response.json();
+  }
+
+  async function openTerms() {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(view);
+    await page
+      .getByRole("button", { name: "Order conditions", exact: true })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Delivery days", exact: true }),
+    ).toBeVisible();
+  }
+
+  const empty = page.getByText("No delivery days configured", { exact: true });
+  const edit = page.getByRole("button", {
+    name: "Edit delivery days",
+    exact: true,
+  });
+  const dialog = page.getByRole("dialog", { name: "Delivery days" });
+  const enable = dialog.getByRole("checkbox", { name: "Set delivery days" });
+  const monday = dialog.getByRole("checkbox", { name: "Monday", exact: true });
+  const sunday = dialog.getByRole("checkbox", { name: "Sunday", exact: true });
+  const save = dialog.getByRole("button", {
+    name: "Save delivery days",
+    exact: true,
+  });
+
+  await openTerms();
+  await expect(empty).toBeVisible();
+  const initial = await readDays();
+  expect(initial.deliveryWeekdays).toBeNull();
+
+  await page.setViewportSize({ width: 390, height: 900 });
+  await edit.focus();
+  await edit.press("Enter");
+  await enable.check();
+  await save.click();
+  await expect(
+    dialog.getByText("Select at least one delivery day."),
+  ).toBeVisible();
+  await sunday.check();
+  await monday.check();
+
+  const competingChange = await page.request.put(deliveryDaysPath, {
+    headers,
+    data: { version: initial.version, deliveryWeekdays: [3] },
+  });
+  expect(competingChange.status()).toBe(200);
+  await save.click();
+  await expect(
+    dialog.getByText(
+      "The supplier profile changed. Load and review the current delivery days before saving.",
+    ),
+  ).toBeVisible();
+  await expect(save).toBeDisabled();
+  await dialog
+    .getByRole("button", { name: "Load current delivery days" })
+    .click();
+  await expect(
+    dialog.getByRole("heading", { name: "Currently saved delivery days" }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("paragraph").filter({ hasText: /^Wednesday$/ }),
+  ).toBeVisible();
+  await expect(monday).toBeChecked();
+  await expect(sunday).toBeChecked();
+  await save.click();
+  await expect(dialog).toBeHidden();
+  const summary = page.getByText("Monday and Sunday", { exact: true });
+  await expect(summary).toBeVisible();
+  const saved = await readDays();
+  expect(saved).toEqual({
+    version: initial.version + 2,
+    deliveryWeekdays: [1, 7],
+  });
+
+  await edit.click();
+  for (const width of [320, 390, 760, 761, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(monday).toBeChecked();
+    await expect(sunday).toBeChecked();
+    await expect(save).toBeInViewport();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+    expect(
+      await dialog.evaluate(
+        (element) => element.scrollWidth <= element.clientWidth,
+      ),
+    ).toBe(true);
+    if (width === 390)
+      await page.screenshot({
+        path: testInfo.outputPath(
+          "ap02-supplier-delivery-days-profile-390.png",
+        ),
+      });
+  }
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await page.getByRole("button", { name: "DE", exact: true }).click();
+  await expect(
+    page.getByText("Montag und Sonntag", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Liefertage bearbeiten" }).click();
+  const germanDialog = page.getByRole("dialog", { name: "Liefertage" });
+  await expect(
+    germanDialog.getByRole("checkbox", { name: "Montag", exact: true }),
+  ).toBeChecked();
+  await expect(
+    germanDialog.getByRole("checkbox", { name: "Sonntag", exact: true }),
+  ).toBeChecked();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "EN", exact: true }).click();
+
+  const archived = await page.request.patch(supplierPath, {
+    headers,
+    data: { version: saved.version, active: false },
+  });
+  expect(archived.status()).toBe(200);
+  await openTerms();
+  await expect(summary).toBeVisible();
+  await edit.click();
+  await expect(monday).toBeDisabled();
+  await expect(save).toBeDisabled();
+  await enable.uncheck();
+  await save.click();
+  await expect(dialog).toBeHidden();
+  await expect(empty).toBeVisible();
+  await expect(edit).toHaveCount(0);
+  expect(await readDays()).toEqual({
+    version: saved.version + 2,
+    deliveryWeekdays: null,
+  });
+});

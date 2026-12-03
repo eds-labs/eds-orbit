@@ -10,7 +10,7 @@ import {
   purchaseOrderPage,
   purchaseOrderQuery,
 } from "../../../../../packages/schemas/src/purchasing-orders.ts";
-import { purchaseOrderReleasePreview } from "../../../../../packages/schemas/src/purchasing-order-minimum.ts";
+import { stockPurchaseOrderReleasePreview } from "../../../../../packages/schemas/src/purchasing-delivery-days.ts";
 import type { RouteContext } from "../../platform/http/routes.ts";
 import {
   issuePurchaseOrder,
@@ -65,7 +65,7 @@ export function purchaseOrderRoutes(
 
   app.get(
     `${root}/order-drafts/:id/issue-amounts`,
-    route(purchaseOrderReleasePreview),
+    route(stockPurchaseOrderReleasePreview),
     (req) =>
       inPurchasing(req, ORDER_ISSUE, (tx, scope) =>
         previewPurchaseOrderIssue(tx, scope, parseId(req)),

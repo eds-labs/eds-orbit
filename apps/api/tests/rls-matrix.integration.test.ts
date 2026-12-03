@@ -2640,7 +2640,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       ],
       SalesCustomerGroup: ["active", "description", "name", "version"],
       SalesCustomerNumber: ["lastNumber"],
-      PurchasingSupplier: ["active", "defaultLeadTimeDays", "dropshipCountries", "dropshipEnabled", "dropshipFeeCurrency", "dropshipFeeNetMicros", "freeFreightMinimumNetMicros", "freightCurrency", "freightNetMicros", "groupId", "legalForm", "minimumOrderNetMicros", "orderMinimumCurrency", "ownCustomerNumber", "smallOrderSurchargeNetMicros", "version", "website"],
+      PurchasingSupplier: ["active", "defaultLeadTimeDays", "deliveryWeekdayMask", "dropshipCountries", "dropshipEnabled", "dropshipFeeCurrency", "dropshipFeeNetMicros", "freeFreightMinimumNetMicros", "freightCurrency", "freightNetMicros", "groupId", "legalForm", "minimumOrderNetMicros", "orderMinimumCurrency", "ownCustomerNumber", "smallOrderSurchargeNetMicros", "version", "website"],
       PurchasingSupplierGroup: ["active", "name", "version"],
       PurchasingSupplierNumber: ["lastNumber"],
       PurchasingSupplierSource: ["active", "dropshipCountries", "dropshipEnabled", "leadTimeDays", "packagingUnitCode", "preferred", "productUrl", "supplierLabel", "version"],

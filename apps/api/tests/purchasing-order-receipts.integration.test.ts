@@ -19,6 +19,10 @@ import type {
   PurchaseOrderReleasePreview,
   SupplierOrderMinimumView,
 } from "../../../packages/schemas/src/purchasing-order-minimum.ts";
+import type {
+  StockPurchaseOrderReleasePreview,
+  SupplierDeliveryDaysView,
+} from "../../../packages/schemas/src/purchasing-delivery-days.ts";
 import type { SupplierFreightView } from "../../../packages/schemas/src/purchasing-freight.ts";
 import type { purchaseReceipt } from "../../../packages/schemas/src/purchasing-receipts.ts";
 import type {
@@ -657,6 +661,209 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         (await success<Order>(request("POST", issuePath, confirmed)))
           .commercialAmounts,
       ).toEqual(preview.amounts);
+    });
+
+    it("restricts recurring supplier delivery days to scoped owners and clears archived schedules", async () => {
+      const article = await createArticle("AP02-DELIVERY-CONFIG");
+      const draft = await makeDraft("Delivery schedule configuration", [
+        { article, quantity: "1" },
+      ]);
+      const supplier = `/purchasing/suppliers/${draft.supplierId}`;
+      const endpoint = `${supplier}/delivery-days`;
+      const readDays = () =>
+        success<SupplierDeliveryDaysView>(request("GET", endpoint));
+
+      const empty = await readDays();
+      expect(empty.deliveryWeekdays).toBeNull();
+      const update = { version: empty.version, deliveryWeekdays: [7, 1] };
+      await failure(
+        request("GET", endpoint, undefined, "viewer"),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        request("PUT", endpoint, update, "editor"),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        request("GET", endpoint, undefined, "owner", sibling),
+        404,
+        "NOT_FOUND",
+      );
+      await failure(
+        request("PUT", endpoint, update, "owner", sibling),
+        404,
+        "NOT_FOUND",
+      );
+      for (const deliveryWeekdays of [[], [0], [8], [1, 1], ["1"]]) {
+        await failure(
+          request("PUT", endpoint, { ...update, deliveryWeekdays }),
+          400,
+          "VALIDATION_FAILED",
+        );
+      }
+
+      const configured = await success<SupplierDeliveryDaysView>(
+        request("PUT", endpoint, update),
+      );
+      expect(configured).toEqual({
+        version: empty.version + 1,
+        deliveryWeekdays: [1, 7],
+      });
+      expect(
+        await success(
+          request("PUT", endpoint, { ...update, version: configured.version }),
+        ),
+      ).toEqual(configured);
+      await failure(request("PUT", endpoint, update), 409, "VERSION_CONFLICT");
+      const profile = await success<{ version: number }>(
+        request("PATCH", supplier, {
+          version: configured.version,
+          active: false,
+        }),
+      );
+      expect(await readDays()).toEqual({
+        version: profile.version,
+        deliveryWeekdays: [1, 7],
+      });
+      await failure(
+        request("PUT", endpoint, {
+          version: profile.version,
+          deliveryWeekdays: [2],
+        }),
+        409,
+        "SUPPLIER_ARCHIVED",
+      );
+      expect(
+        await success(
+          request("PUT", endpoint, {
+            version: profile.version,
+            deliveryWeekdays: null,
+          }),
+        ),
+      ).toEqual({
+        version: profile.version + 1,
+        deliveryWeekdays: null,
+      });
+    });
+
+    it("checks ISO delivery weekdays at warehouse issue and pins explicitly accepted exceptions", async () => {
+      const article = await createArticle("AP02-DELIVERY-RELEASE");
+      const legacyDraft = await makeDraft("Delivery schedule vendor", [
+        { article, quantity: "1" },
+      ]);
+      const draftAgain = () =>
+        success<{ id: string }>(
+          request("POST", drafts, {
+            requestId: randomUUID(),
+            supplierId: legacyDraft.supplierId,
+            currency: "EUR",
+            priceOn: "2026-12-01",
+            language: "en",
+            lines: legacyDraft.references.map(({ line }) => line),
+          }),
+        );
+      const schedulePath = `/purchasing/suppliers/${legacyDraft.supplierId}/delivery-days`;
+      const preview = (id: string) =>
+        success<StockPurchaseOrderReleasePreview>(
+          request("GET", `${drafts}/${id}/issue-amounts`),
+        );
+      const legacy = { ...issueBody(), promisedDeliveryOn: "2027-03-30" };
+      expect((await preview(legacyDraft.id)).deliveryWeekdays).toBeNull();
+      const historical = await issue(legacyDraft.id, legacy);
+      expect(historical.deliverySchedule).toBeUndefined();
+
+      const empty = await success<SupplierDeliveryDaysView>(
+        request("GET", schedulePath),
+      );
+      const configured = await success<SupplierDeliveryDaysView>(
+        request("PUT", schedulePath, {
+          version: empty.version,
+          deliveryWeekdays: [1, 7],
+        }),
+      );
+      expect(await issue(legacyDraft.id, legacy)).toEqual(historical);
+      const draft = await draftAgain();
+      const endpoint = `${drafts}/${draft.id}/issue`;
+      const terms = await preview(draft.id);
+      expect(terms).toMatchObject({
+        supplierVersion: configured.version,
+        deliveryWeekdays: [1, 7],
+      });
+      const base = {
+        ...issueBody(),
+        expectedSupplierVersion: terms.supplierVersion,
+      };
+      const outside = { ...base, promisedDeliveryOn: "2027-03-30" };
+      const accepted = { ...outside, confirmOffSchedule: true as const };
+      await failure(
+        request("POST", endpoint, {
+          ...accepted,
+          expectedSupplierVersion: empty.version,
+        }),
+        409,
+        "PURCHASE_DELIVERY_DAYS_VERSION_CONFLICT",
+      );
+      await failure(
+        request("POST", endpoint, outside, "editor"),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        request("POST", endpoint, outside),
+        409,
+        "PURCHASE_DELIVERY_OUTSIDE_SCHEDULE",
+      );
+      await failure(
+        request("POST", endpoint, { ...base, confirmOffSchedule: true }),
+        409,
+        "PURCHASE_DELIVERY_EXCEPTION_NOT_APPLICABLE",
+      );
+      const [issued, duplicate] = await Promise.all([
+        issue(draft.id, accepted),
+        issue(draft.id, accepted),
+      ]);
+      expect(duplicate).toEqual(issued);
+      expect(issued).toMatchObject({
+        promisedDeliveryOn: outside.promisedDeliveryOn,
+        deliverySchedule: {
+          supplierVersion: configured.version,
+          deliveryWeekdays: [1, 7],
+          exceptionAccepted: true,
+        },
+      });
+      await failure(request("POST", endpoint, outside), 409, "RETRY_CONFLICT");
+
+      const sundayDraft = await draftAgain();
+      const sunday = await issue(sundayDraft.id, {
+        ...issueBody(),
+        expectedSupplierVersion: configured.version,
+        promisedDeliveryOn: "2027-03-28",
+      });
+      expect(sunday).toMatchObject({
+        promisedDeliveryOn: "2027-03-28",
+        deliverySchedule: { exceptionAccepted: false },
+      });
+      const undatedDraft = await draftAgain();
+      const undated = await issue(undatedDraft.id, {
+        ...issueBody(),
+        expectedSupplierVersion: configured.version,
+      });
+      expect(undated).toMatchObject({
+        promisedDeliveryOn: null,
+        deliverySchedule: { exceptionAccepted: false },
+      });
+
+      await success(
+        request("PUT", schedulePath, {
+          version: configured.version,
+          deliveryWeekdays: [2],
+        }),
+      );
+      expect(await read(issued)).toEqual(issued);
+      expect(await issue(draft.id, accepted)).toEqual(issued);
+      expect(await read(historical)).toEqual(historical);
     });
 
     it("validates the supplier package and receives exact whole units from the frozen conversion", async () => {

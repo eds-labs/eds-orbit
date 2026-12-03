@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import type { Locator, Page } from "@playwright/test";
+import type { SupplierDeliveryDaysView } from "../../../packages/schemas/src/purchasing-delivery-days";
 import type { SupplierFreightView } from "../../../packages/schemas/src/purchasing-freight";
 import type { SupplierOrderMinimumView } from "../../../packages/schemas/src/purchasing-order-minimum";
 import { expect, test } from "./fixtures";
@@ -13,10 +14,13 @@ test.skip(
 
 async function prepareOrder(
   page: Page,
-  scenario: "Receipt" | "Cancellation" | "Minimum" | "Freight",
+  scenario: "Receipt" | "Cancellation" | "Minimum" | "Freight" | "DeliveryDays",
   beforeApproval?: (context: {
     modal: Locator;
     setFreight: (freight: SupplierFreightView["freight"]) => Promise<void>;
+    setDeliveryDays: (
+      deliveryWeekdays: SupplierDeliveryDaysView["deliveryWeekdays"],
+    ) => Promise<void>;
   }) => Promise<void>,
 ) {
   const { projectId } = JSON.parse(readFileSync(SEED, "utf8")) as {
@@ -71,6 +75,20 @@ async function prepareOrder(
     });
     expect(response.status(), await response.text()).toBe(200);
   }
+  const deliveryDaysPath = `/purchasing/suppliers/${supplier.id}/delivery-days`;
+  async function setDeliveryDays(
+    deliveryWeekdays: SupplierDeliveryDaysView["deliveryWeekdays"],
+  ) {
+    const { version } = (await read(
+      deliveryDaysPath,
+    )) as SupplierDeliveryDaysView;
+    const response = await page.request.put(api + deliveryDaysPath, {
+      headers: { origin },
+      data: { version, deliveryWeekdays },
+    });
+    expect(response.status(), await response.text()).toBe(200);
+  }
+  if (scenario === "DeliveryDays") await setDeliveryDays([2, 5]);
   if (scenario === "Freight") {
     await setFreight({
       currency: "EUR",
@@ -148,7 +166,18 @@ async function prepareOrder(
     await expect(
       page.getByRole("heading", { name: supplierName }),
     ).toBeVisible();
-    await page.getByRole("button", { name: "Sources", exact: true }).click();
+    const sections = page.getByRole("navigation", { name: "Detail sections" });
+    const sectionPicker = sections.getByRole("combobox", {
+      name: "Section",
+      exact: true,
+    });
+    if (await sectionPicker.isVisible()) {
+      await sectionPicker.selectOption({ label: "Sources" });
+    } else {
+      await sections
+        .getByRole("button", { name: "Sources", exact: true })
+        .click();
+    }
     await page.getByRole("button", { name: "Prices", exact: true }).click();
     await modal.getByText("Purchase order drafts", { exact: true }).click();
     await modal
@@ -199,7 +228,7 @@ async function prepareOrder(
       modal.getByText("235.734577 EUR", { exact: true }),
     ).toBeVisible();
   }
-  await beforeApproval?.({ modal, setFreight });
+  await beforeApproval?.({ modal, setFreight, setDeliveryDays });
   const approval = page.waitForResponse(
     (response) =>
       response.request().method() === "POST" &&
@@ -249,9 +278,11 @@ async function prepareOrder(
     order,
     path,
     position,
+    projectId,
     quantity,
     read,
     receive,
+    setDeliveryDays,
     setFreight,
   };
 }
@@ -388,6 +419,123 @@ test("reviews warehouse freight, waives it at the exact threshold and keeps the 
     freightAmount(modal).getByText(waived, { exact: true }),
   ).toBeVisible();
   await expect(threshold(modal)).toHaveText("234.500010 EUR");
+});
+
+test("reviews supplier delivery days, confirms a date exception and keeps it on the issued order", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const promisedDate = "2026-12-03";
+  const { modal, openDraft, order, path, projectId, read, setDeliveryDays } =
+    await prepareOrder(
+      page,
+      "DeliveryDays",
+      async ({ modal, setDeliveryDays }) => {
+        const date = modal.getByLabel("Promised delivery date", {
+          exact: true,
+        });
+        const approve = modal.getByRole("button", {
+          name: "Approve order",
+          exact: true,
+        });
+        const exception = modal.getByRole("checkbox", {
+          name: "Confirm the delivery date outside the standard delivery days",
+          exact: true,
+        });
+        await expect(
+          modal.getByText("Tuesday and Friday", { exact: true }),
+        ).toBeVisible();
+        await expect(date).toHaveValue("");
+        await expect(approve).toBeEnabled();
+
+        await date.fill("2026-12-01");
+        await expect(exception).toHaveCount(0);
+        await expect(approve).toBeEnabled();
+
+        await date.fill("2026-12-02");
+        await expect(exception).not.toBeChecked();
+        await expect(approve).toBeDisabled();
+        await exception.check();
+        await expect(approve).toBeEnabled();
+
+        await date.fill(promisedDate);
+        await expect(exception).not.toBeChecked();
+        await expect(approve).toBeDisabled();
+        await exception.scrollIntoViewIfNeeded();
+        await expect(exception).toBeInViewport();
+        await page.screenshot({
+          path: testInfo.outputPath(
+            "ap02-supplier-delivery-days-order-1440.png",
+          ),
+        });
+        await exception.check();
+
+        await setDeliveryDays([1, 5]);
+        await approve.click();
+        await expect(
+          modal.getByText(
+            "The order terms have changed. Reload and review them before approving.",
+            { exact: true },
+          ),
+        ).toBeVisible();
+        await expect(approve).toBeDisabled();
+        await modal
+          .getByRole("button", { name: "Reload order terms", exact: true })
+          .click();
+        await expect(
+          modal.getByText("Monday and Friday", { exact: true }),
+        ).toBeVisible();
+        await expect(date).toHaveValue(promisedDate);
+        await expect(exception).not.toBeChecked();
+        await expect(approve).toBeDisabled();
+
+        for (const width of [761, 760, 320, 390]) {
+          await page.setViewportSize({ width, height: 900 });
+          await exception.scrollIntoViewIfNeeded();
+          await expect(exception).toBeInViewport();
+          expect(
+            await page.evaluate(() => document.documentElement.scrollWidth),
+          ).toBeLessThanOrEqual(width);
+        }
+        await exception.focus();
+        await exception.press("Space");
+        await expect(exception).toBeChecked();
+        await expect(approve).toBeEnabled();
+        await page.screenshot({
+          path: testInfo.outputPath(
+            "ap02-supplier-delivery-days-order-390.png",
+          ),
+        });
+      },
+    );
+
+  expect(order.promisedDeliveryOn).toBe(promisedDate);
+  expect(order.deliverySchedule).toEqual({
+    supplierVersion: expect.any(Number),
+    deliveryWeekdays: [1, 5],
+    exceptionAccepted: true,
+  });
+
+  await setDeliveryDays(null);
+  expect((await read(path)).deliverySchedule).toEqual(order.deliverySchedule);
+  await openDraft();
+  await expect(
+    modal.getByText(`Promised ${promisedDate}`, { exact: true }),
+  ).toBeVisible();
+  await expect(
+    modal.getByText("Monday and Friday", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    modal.getByText("Delivery-date exception confirmed", { exact: true }),
+  ).toBeVisible();
+
+  await page.goto(`/p/${projectId}/purchasing/orders?order=${order.id}`);
+  await expect(
+    page.getByText("Monday and Friday", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Delivery-date exception confirmed", { exact: true }),
+  ).toBeVisible();
 });
 
 test("approves a scoped purchase order and receives four plus six pieces in the real UI", async ({
