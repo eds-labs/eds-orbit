@@ -31,6 +31,7 @@ import type {
 } from "../../../../../packages/schemas/src/purchasing";
 import { SupplierImportPreview } from "./supplier-import-preview";
 import { SupplierSources } from "./supplier-sources";
+import { SupplierStock } from "./supplier-stock";
 import {
   RegisterSupplierDialog,
   SupplierGroupDialog,
@@ -45,7 +46,7 @@ import {
 } from "./requests";
 import styles from "./supplier-workspace.module.css";
 
-type Section = "general" | "group" | "sources" | "import";
+type Section = "general" | "group" | "sources" | "stock" | "import";
 type Draft = Pick<
   Supplier,
   "id" | "version" | "active" | "groupId" | "ownCustomerNumber"
@@ -61,7 +62,7 @@ function Workspace() {
   const { project, locale, canEdit, isOwner } = useWorkspace();
   const module = useShell().modules.find(({ id }) => id === "purchasing");
   const access = module?.access;
-  const canReadOrders = useModuleAccess("purchasing").write;
+  const canReadPurchasingDetails = useModuleAccess("purchasing").write;
   const canWrite =
     module?.enabled !== false &&
     (access ? ["owner", "editor"].includes(access) : canEdit);
@@ -79,6 +80,9 @@ function Workspace() {
     { id: "general", label: L("Allgemein", "General") },
     { id: "group", label: L("Gruppe", "Group") },
     { id: "sources", label: L("Bezugsquellen", "Sources") },
+    ...(canReadPurchasingDetails
+      ? [{ id: "stock" as const, label: L("Fremdbestände", "Supplier stock") }]
+      : []),
     ...(canWrite ? [{ id: "import" as const, label: "Import" }] : []),
   ];
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -130,7 +134,7 @@ function Workspace() {
     activeId ? `${base}/suppliers/${activeId}` : null,
   );
   const record = detail.data;
-  const supplierOrders = canReadOrders && record && (
+  const supplierOrders = canReadPurchasingDetails && record && (
     <Button asChild size="sm" variant="outline">
       <Link
         href={`${ordersHref}?${new URLSearchParams({ supplierId: record.id })}`}
@@ -413,6 +417,13 @@ function Workspace() {
       supplier={record}
       canWrite={canWrite}
     />
+  ) : section === "stock" && canReadPurchasingDetails ? (
+    <SupplierStock
+      key={record.id}
+      base={base}
+      supplier={record}
+      canWrite={canWrite}
+    />
   ) : section === "sources" ? (
     <SupplierSources
       key={record.id}
@@ -608,7 +619,7 @@ function Workspace() {
           <>
             <div ref={listHeading} tabIndex={-1}>
               <PageHead title={L("Lieferanten", "Suppliers")} description="">
-                {canReadOrders && (
+                {canReadPurchasingDetails && (
                   <Button asChild variant="outline">
                     <Link href={ordersHref}>
                       {L("Bestellungen", "Purchase orders")}

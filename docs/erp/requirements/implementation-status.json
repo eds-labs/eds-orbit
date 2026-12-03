@@ -1718,12 +1718,13 @@
     {
       "requirementId": "BEZ-012",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-7-lieferantendaten.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-012"
       ],
       "relatedIssues": [],
@@ -1731,19 +1732,21 @@
       "notes": [
         "Observed — Inventory onHand/reserved are internal quantities. No supplier feed projection/source timestamp.",
         "Gap or follow-up — Track external availability under supplier scope with explicit freshness and unavailable state.",
-        "Audit dependencies — BEZ-013, LIE-040"
+        "Audit dependencies — BEZ-013, LIE-040",
+        "AP02 local review — Scoped supplier availability reports show exact quantities, including zero and missing, independently of internal Inventory."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T13:19:17Z"
     },
     {
       "requirementId": "BEZ-013",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-7-lieferantendaten.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-013"
       ],
       "relatedIssues": [],
@@ -1751,9 +1754,10 @@
       "notes": [
         "Observed — FinanceStockItem.createdAt and movement event time are local, not supplier snapshot freshness.",
         "Gap or follow-up — Persist observedAt/import version for each feed-derived quantity and calculate staleness.",
-        "Audit dependencies — BEZ-012, LIE-040"
+        "Audit dependencies — BEZ-012, LIE-040",
+        "AP02 local review — The supplier report time, acceptance time, age and owner-configured expiry are verified through HTTP and browser flows."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T13:19:17Z"
     },
     {
       "requirementId": "BEZ-014",
@@ -7902,8 +7906,8 @@
       "status": {
         "database": "partial",
         "backend": "partial",
-        "frontend": "missing",
-        "tests": "missing"
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
         "docs/erp/requirements/ap02-7-lieferantendaten.md",
@@ -7915,19 +7919,20 @@
         "Observed — CRM CSV is manually confirmed company/contact setup, not automated ingestion of versioned supplier price lists.",
         "Gap or follow-up — Build a scoped job with source version, mapping, price-list candidate and reconciliation.",
         "Audit dependencies — LIE-021, LIE-034, LIE-041, LIE-042",
-        "AP02 local review — The native approved CSV application is available. The automated source fetch, scheduler, job reconciliation and operations UI remain open."
+        "AP02 local review — Native scoped scheduling and the worker prepare supplier price packages from encrypted local CSV fixtures. Owner approval and application stay separate. Live fetch remains open."
       ],
-      "lastReviewedAt": "2026-12-03T13:07:34Z"
+      "lastReviewedAt": "2026-12-03T13:19:17Z"
     },
     {
       "requirementId": "LIE-040",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-7-lieferantendaten.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-040"
       ],
       "relatedIssues": [],
@@ -7935,9 +7940,10 @@
       "notes": [
         "Observed — Inventory movements update internal stock. No supplier stock feed or item/vendor projection update.",
         "Gap or follow-up — Separate observed external availability, age and confidence from physical onHand.",
-        "Audit dependencies — BEZ-012, BEZ-013, LIE-034"
+        "Audit dependencies — BEZ-012, BEZ-013, LIE-034",
+        "AP02 local review — Scoped supplier stock observations, out-of-order protection, explicit freshness and automatic fixture ingestion are working locally. Live supplier connectivity remains open."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T13:19:17Z"
     },
     {
       "requirementId": "LIE-041",
@@ -7957,9 +7963,9 @@
         "Observed — InventoryArticle.ean provides one existing candidate identifier. No supplier-item number relation or source column map is present.",
         "Gap or follow-up — Define supplier number vs EAN precedence, ambiguity review and validated staging without overwriting canonical items.",
         "Audit dependencies — ART-003, BEZ-003, LIE-039",
-        "AP02 local review — Explicit per-file mapping and actual SKU/GTIN match to scoped sources, with validated price fields. Reusable versioned mapping profiles remain open."
+        "AP02 local review — Explicit CSV mapping and scoped SKU/GTIN match work in manual and versioned local feed profiles. Reusable provider mapping contracts remain open."
       ],
-      "lastReviewedAt": "2026-12-03T13:07:34Z"
+      "lastReviewedAt": "2026-12-03T13:19:17Z"
     },
     {
       "requirementId": "LIE-042",

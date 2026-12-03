@@ -7,10 +7,10 @@ AP00 status is historical evidence. The package reports record checks run in thi
 
 | Layer | Verified | Implemented | Partial | Missing |
 | --- | ---: | ---: | ---: | ---: |
-| Database | 19 | 23 | 44 | 71 |
-| Backend | 19 | 17 | 50 | 71 |
-| Frontend | 13 | 21 | 48 | 75 |
-| Tests | 13 | 0 | 69 | 75 |
+| Database | 21 | 23 | 45 | 68 |
+| Backend | 21 | 17 | 51 | 68 |
+| Frontend | 15 | 21 | 50 | 71 |
+| Tests | 15 | 0 | 71 | 71 |
 
 ## AP02.1 — Gemeinsamer Geschäftspartnerstamm
 
@@ -146,8 +146,8 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | BEZ-009 | Bestellintervall / Bestellvielfaches | missing | missing | missing | missing | Clarify minimum multiple versus calendar cadence and enforce with item unit conversion. |
 | BEZ-010 | Verpackungseinheit | missing | missing | missing | missing | Define units and exact conversion ratios for inbound ordering/receipt. |
 | BEZ-011 | Lieferzeit | missing | missing | missing | missing | Define item/vendor lead-time override and precedence against supplier default. |
-| BEZ-012 | Lieferantenbestand | missing | missing | missing | missing | Track external availability under supplier scope with explicit freshness and unavailable state. |
-| BEZ-013 | Letzte Bestandsaktualisierung | missing | missing | missing | missing | Persist observedAt/import version for each feed-derived quantity and calculate staleness. |
+| BEZ-012 | Lieferantenbestand | verified | verified | verified | verified | Scoped supplier availability reports show exact quantities, including zero and missing, independently of internal Inventory. |
+| BEZ-013 | Letzte Bestandsaktualisierung | verified | verified | verified | verified | The supplier report time, acceptance time, age and owner-configured expiry are verified through HTTP and browser flows. |
 | BEZ-014 | Dropshipping möglich | missing | missing | missing | missing | Add per-source override of approved supplier policy, with handoff and traceability. |
 | BEZ-015 | Lieferanten-Produktlink | missing | missing | missing | missing | Define validated supplier article link in source relation, handle disabled supplier visibility. |
 | BEZ-016 | Gültigkeitszeitraum der Konditionen | partial | partial | partial | partial | Purchasing has immutable dated, exact net price revisions with currency and Inventory unit ratios. Currency/unit comparison, complete validity rules, tiers and buying workflow remain open. |
@@ -183,9 +183,9 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | LIE-036 | XML-Import | missing | missing | missing | missing | Define versioned XML contract, parser limits and staging; use same supplier import policy. |
 | LIE-037 | FTP/SFTP | missing | missing | missing | missing | Choose approved transport, authentication and encrypted credential use before implementing transfers. |
 | LIE-038 | EDI | missing | missing | missing | missing | Decide partner message/format identity, versioning, retry and trace before integrating. |
-| LIE-039 | Automatischer Import von Lieferantenpreislisten | partial | partial | missing | missing | The native approved CSV application is available. The automated source fetch, scheduler, job reconciliation and operations UI remain open. |
-| LIE-040 | Automatische Bestandsaktualisierung | missing | missing | missing | missing | Separate observed external availability, age and confidence from physical onHand. |
-| LIE-041 | Feldzuordnung und Artikelabgleich nach EAN / Lieferantenartikelnummer | partial | partial | partial | partial | Explicit per-file mapping and actual SKU/GTIN match to scoped sources, with validated price fields. Reusable versioned mapping profiles remain open. |
+| LIE-039 | Automatischer Import von Lieferantenpreislisten | partial | partial | partial | partial | Native scoped scheduling and the worker prepare supplier price packages from encrypted local CSV fixtures. Owner approval and application stay separate. Live fetch remains open. |
+| LIE-040 | Automatische Bestandsaktualisierung | partial | partial | partial | partial | Scoped supplier stock observations, out-of-order protection, explicit freshness and automatic fixture ingestion are working locally. Live supplier connectivity remains open. |
+| LIE-041 | Feldzuordnung und Artikelabgleich nach EAN / Lieferantenartikelnummer | partial | partial | partial | partial | Explicit CSV mapping and scoped SKU/GTIN match work in manual and versioned local feed profiles. Reusable provider mapping contracts remain open. |
 | LIE-042 | Prüfung und Freigabe von Preisänderungen | verified | verified | verified | verified | An owner can approve or reject the exact staged price diff. The approved batch is applied once with stale-version checks, existing price-history writes and rollback on failure. |
 
 ## AP02.8 — Geschäftspartnerakte und Integrationen
