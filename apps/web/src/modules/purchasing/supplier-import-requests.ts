@@ -109,6 +109,30 @@ export function supplierImportError(problem: unknown, locale: Locale) {
       "Die ausgewählten Spalten fehlen in der Kopfzeile oder sind doppelt zugeordnet.",
       "The chosen columns are missing or mapped twice.",
     ),
+    SUPPLIER_XML_INVALID: L(
+      "Die XML-Datei lässt sich nicht lesen. Prüfe UTF-8 und die vorgegebene Struktur.",
+      "The XML file could not be read. Check UTF-8 and the required structure.",
+    ),
+    SUPPLIER_XML_TOO_LARGE: L(
+      "Die XML-Datei ist größer als 128 KiB.",
+      "The XML file exceeds 128 KiB.",
+    ),
+    SUPPLIER_XML_EMPTY: L(
+      "Die XML-Datei enthält keine Datensätze.",
+      "The XML file contains no records.",
+    ),
+    SUPPLIER_XML_TOO_MANY_ROWS: L(
+      "Die XML-Datei enthält mehr als 250 Datensätze.",
+      "The XML file contains more than 250 records.",
+    ),
+    SUPPLIER_XML_HEADER_INVALID: L(
+      "Prüfe die Namen und Anzahl der XML-Elemente.",
+      "Check the names and count of XML elements.",
+    ),
+    SUPPLIER_XML_MAPPING_INVALID: L(
+      "Die ausgewählten XML-Elemente fehlen oder sind doppelt zugeordnet.",
+      "The chosen XML elements are missing or mapped twice.",
+    ),
     SUPPLIER_IMPORT_ROWS_INVALID: L(
       "Prüfe die markierten Zeilen und bereite den Import erneut vor.",
       "Review the marked rows and prepare the import again.",

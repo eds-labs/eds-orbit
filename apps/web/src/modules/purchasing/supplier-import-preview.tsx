@@ -1,13 +1,13 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { Alert, Badge, Button, Input } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { ApiError, api, post } from "@/lib/api";
 import type { Supplier } from "../../../../../packages/schemas/src/purchasing";
 import {
   supplierCsvByteLimit,
-  supplierCsvInput,
+  supplierImportInput,
   type SupplierImportPreview as Preview,
 } from "../../../../../packages/schemas/src/supplier-import-preview";
 import {
@@ -50,6 +50,9 @@ export function SupplierImportPreview({
   const L = label(locale);
   const batchPath = `${base}/suppliers/${supplier.id}/import-batches`;
   const requestKey = `orbit.supplier-import:${identity.user.id}:${batchPath}`;
+  const [format, setFormat] = useState<"csv" | "xml">("csv");
+  const isXml = format === "xml";
+  const xmlStructureId = useId();
   const [file, setFile] = useState<File | null>(null);
   const [delimiter, setDelimiter] = useState<"," | ";" | "\t">(",");
   const [sku, setSku] = useState("supplierSku");
@@ -132,12 +135,21 @@ export function SupplierImportPreview({
       (action === "prepare" && checkNeeded)
     )
       return;
-    if (file.size === 0 || file.size > supplierCsvByteLimit) {
+    if (
+      file.size === 0 ||
+      file.size > supplierCsvByteLimit ||
+      (isXml && !file.name.toLowerCase().endsWith(".xml"))
+    ) {
       setError(
-        L(
-          "Wähle eine UTF-8-CSV-Datei mit maximal 128 KiB.",
-          "Choose a UTF-8 CSV file up to 128 KiB.",
-        ),
+        isXml
+          ? L(
+              "Wähle eine UTF-8-XML-Datei mit maximal 128 KiB.",
+              "Choose a UTF-8 XML file up to 128 KiB.",
+            )
+          : L(
+              "Wähle eine UTF-8-CSV-Datei mit maximal 128 KiB.",
+              "Choose a UTF-8 CSV file up to 128 KiB.",
+            ),
       );
       return;
     }
@@ -146,9 +158,9 @@ export function SupplierImportPreview({
     clear();
     let submittedId: string | null = null;
     try {
-      const input = supplierCsvInput.safeParse({
-        base64: await base64(file),
-        delimiter,
+      const document = await base64(file);
+      const input = supplierImportInput.safeParse({
+        ...(isXml ? { xml: document } : { base64: document, delimiter }),
         columns: {
           ...(sku.trim() ? { supplierSku: sku.trim() } : {}),
           ...(gtin.trim() ? { gtin: gtin.trim() } : {}),
@@ -156,10 +168,15 @@ export function SupplierImportPreview({
       });
       if (!input.success) {
         setError(
-          L(
-            "Gib mindestens einen eindeutigen Spaltennamen an.",
-            "Enter at least one unique column name.",
-          ),
+          isXml
+            ? L(
+                "Gib mindestens einen eindeutigen XML-Elementnamen an.",
+                "Enter at least one unique XML element name.",
+              )
+            : L(
+                "Gib mindestens einen eindeutigen Spaltennamen an.",
+                "Enter at least one unique column name.",
+              ),
         );
         return;
       }
@@ -179,10 +196,15 @@ export function SupplierImportPreview({
       });
       if (!stage.success) {
         setError(
-          L(
-            "Ordne jedes Preisfeld einer eigenen Spalte zu.",
-            "Map each price field to its own column.",
-          ),
+          isXml
+            ? L(
+                "Ordne jedes Preisfeld einem eigenen XML-Element zu.",
+                "Map each price field to its own XML element.",
+              )
+            : L(
+                "Ordne jedes Preisfeld einer eigenen Spalte zu.",
+                "Map each price field to its own column.",
+              ),
         );
         return;
       }
@@ -212,23 +234,36 @@ export function SupplierImportPreview({
     return (
       <Alert>
         {L(
-          "Die CSV-Vorschau ist für diesen Lieferanten nicht verfügbar.",
-          "CSV preview is unavailable for this supplier.",
+          "Die Importvorschau ist für diesen Lieferanten nicht verfügbar.",
+          "Import preview is unavailable for this supplier.",
         )}
       </Alert>
     );
-  const fieldLabels: Record<keyof typeof priceColumns, string> = {
-    net: L("Spaltenname für Nettopreis", "Net price column name"),
-    currency: L("Spaltenname für Währung", "Currency column name"),
-    unitCode: L(
-      "Spaltenname für Einkaufseinheit",
-      "Purchasing unit column name",
-    ),
-    validFrom: L(
-      "Spaltenname für Gültigkeitsbeginn",
-      "Effective date column name",
-    ),
-  };
+  const fieldLabels: Record<keyof typeof priceColumns, string> = isXml
+    ? {
+        net: L("XML-Element für Nettopreis", "Net price XML element"),
+        currency: L("XML-Element für Währung", "Currency XML element"),
+        unitCode: L(
+          "XML-Element für Einkaufseinheit",
+          "Purchasing unit XML element",
+        ),
+        validFrom: L(
+          "XML-Element für Gültigkeitsbeginn",
+          "Effective date XML element",
+        ),
+      }
+    : {
+        net: L("Spaltenname für Nettopreis", "Net price column name"),
+        currency: L("Spaltenname für Währung", "Currency column name"),
+        unitCode: L(
+          "Spaltenname für Einkaufseinheit",
+          "Purchasing unit column name",
+        ),
+        validFrom: L(
+          "Spaltenname für Gültigkeitsbeginn",
+          "Effective date column name",
+        ),
+      };
   const canSubmit = !pending && !!file && !!(sku.trim() || gtin.trim());
   return (
     <div className={styles.stack}>
@@ -237,8 +272,8 @@ export function SupplierImportPreview({
           <h3>{L("Lieferantendaten prüfen", "Preview supplier data")}</h3>
           <p>
             {L(
-              "Ordne CSV-Zeilen vorhandenen Bezugsquellen zu. Die Vorschau speichert keine Preise, Bestände oder Dateien.",
-              "Match CSV rows to existing supplier sources. Preview leaves prices, stock and files untouched.",
+              "Prüfe, welche Datensätze zu bestehenden Bezugsquellen passen. Preise lassen sich anschließend zur Freigabe vorbereiten.",
+              "Check which rows match existing supplier sources, then prepare any price changes for approval.",
             )}
           </p>
           <form
@@ -251,41 +286,81 @@ export function SupplierImportPreview({
             <fieldset className="field-group" disabled={Boolean(pending)}>
               <label className={styles.field}>
                 <span className="field-label">
-                  {L("UTF-8-CSV-Datei", "UTF-8 CSV file")}
+                  {L("Dateiformat", "File format")}
+                </span>
+                <select
+                  className="input"
+                  value={format}
+                  onChange={(event) => {
+                    const nextFormat =
+                      event.target.value === "xml" ? "xml" : "csv";
+                    if (nextFormat === format) return;
+                    setFormat(nextFormat);
+                    setFile(null);
+                    clear();
+                  }}
+                >
+                  <option value="csv">CSV</option>
+                  <option value="xml">XML</option>
+                </select>
+              </label>
+              <label className={styles.field}>
+                <span className="field-label">
+                  {isXml
+                    ? L("UTF-8-XML-Datei", "UTF-8 XML file")
+                    : L("UTF-8-CSV-Datei", "UTF-8 CSV file")}
                 </span>
                 <Input
+                  key={format}
                   required
                   type="file"
-                  accept=".csv,text/csv"
+                  accept={
+                    isXml ? ".xml,application/xml,text/xml" : ".csv,text/csv"
+                  }
+                  aria-describedby={isXml ? xmlStructureId : undefined}
                   onChange={(event) => {
                     setFile(event.target.files?.[0] ?? null);
                     clear();
                   }}
                 />
               </label>
-              <label className={styles.field}>
-                <span className="field-label">
-                  {L("Trennzeichen", "Delimiter")}
-                </span>
-                <select
-                  className="input"
-                  value={delimiter}
-                  onChange={(event) => {
-                    setDelimiter(event.target.value as typeof delimiter);
-                    clear();
-                  }}
-                >
-                  <option value=",">{L("Komma", "Comma")}</option>
-                  <option value=";">{L("Semikolon", "Semicolon")}</option>
-                  <option value={"\t"}>{L("Tabulator", "Tab")}</option>
-                </select>
-              </label>
-              <label className={styles.field}>
-                <span className="field-label">
+              {isXml ? (
+                <p id={xmlStructureId} className="field-hint">
                   {L(
-                    "Spaltenname für Lieferantenartikelnummer",
-                    "Supplier SKU column name",
+                    "Verwende ein Element <supplierData> mit einem <row> je Datensatz. Gib die Namen der enthaltenen Elemente genau wie in der Datei an.",
+                    "Use a <supplierData> element with one <row> per record. Enter the child element names exactly as they appear in the file.",
                   )}
+                </p>
+              ) : (
+                <label className={styles.field}>
+                  <span className="field-label">
+                    {L("Trennzeichen", "Delimiter")}
+                  </span>
+                  <select
+                    className="input"
+                    value={delimiter}
+                    onChange={(event) => {
+                      setDelimiter(event.target.value as typeof delimiter);
+                      clear();
+                    }}
+                  >
+                    <option value=",">{L("Komma", "Comma")}</option>
+                    <option value=";">{L("Semikolon", "Semicolon")}</option>
+                    <option value={"\t"}>{L("Tabulator", "Tab")}</option>
+                  </select>
+                </label>
+              )}
+              <label className={styles.field}>
+                <span className="field-label">
+                  {isXml
+                    ? L(
+                        "XML-Element für Lieferantenartikelnummer",
+                        "Supplier SKU XML element",
+                      )
+                    : L(
+                        "Spaltenname für Lieferantenartikelnummer",
+                        "Supplier SKU column name",
+                      )}
                 </span>
                 <Input
                   maxLength={128}
@@ -298,7 +373,9 @@ export function SupplierImportPreview({
               </label>
               <label className={styles.field}>
                 <span className="field-label">
-                  {L("Spaltenname für GTIN", "GTIN column name")}
+                  {isXml
+                    ? L("XML-Element für GTIN", "GTIN XML element")
+                    : L("Spaltenname für GTIN", "GTIN column name")}
                 </span>
                 <Input
                   maxLength={128}
@@ -314,7 +391,9 @@ export function SupplierImportPreview({
               <Button type="submit" disabled={!canSubmit}>
                 {pending === "preview"
                   ? L("Prüft …", "Checking…")
-                  : L("Vorschau erstellen", "Preview CSV")}
+                  : isXml
+                    ? L("XML-Vorschau erstellen", "Preview XML")
+                    : L("CSV-Vorschau erstellen", "Preview CSV")}
               </Button>
             </div>
             <details className={styles.stack}>
