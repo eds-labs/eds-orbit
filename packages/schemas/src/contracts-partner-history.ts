@@ -1,14 +1,18 @@
 import { z } from "zod";
 
+const timestamp = z.iso
+  .datetime()
+  .refine((value) => !value.startsWith("0000-"));
+
 const cursor = z.strictObject({
-  createdAt: z.iso.datetime(),
+  createdAt: timestamp,
   id: z.uuid(),
 });
 
 export const contractsPartnerHistoryQuery = z
   .strictObject({
     limit: z.coerce.number().int().min(1).max(100).default(25),
-    afterCreatedAt: z.iso.datetime().optional(),
+    afterCreatedAt: timestamp.optional(),
     afterId: z.uuid().optional(),
   })
   .refine(

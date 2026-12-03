@@ -7,10 +7,10 @@ AP00 status is historical evidence. The package reports record checks run in thi
 
 | Layer | Verified | Implemented | Partial | Missing |
 | --- | ---: | ---: | ---: | ---: |
-| Database | 26 | 19 | 48 | 64 |
-| Backend | 25 | 15 | 53 | 64 |
-| Frontend | 19 | 21 | 50 | 67 |
-| Tests | 19 | 0 | 71 | 67 |
+| Database | 28 | 18 | 47 | 64 |
+| Backend | 27 | 14 | 52 | 64 |
+| Frontend | 21 | 20 | 49 | 67 |
+| Tests | 20 | 0 | 70 | 67 |
 
 ## AP02.1 — Gemeinsamer Geschäftspartnerstamm
 
@@ -205,7 +205,7 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | KUN-058 | Rechnungen | implemented | partial | partial | partial | Sales-issued invoices keep their protected PDF route. Finance now shows posted partner invoices with correction-aware balances and native document links. These remain separate source projections. |
 | KUN-059 | Lieferscheine | implemented | partial | partial | partial | Authorized and paginated Sales history projects native documents. Direct offer, order and delivery details and Commerce order history remain open. |
 | KUN-060 | Gutschriften | verified | partial | partial | partial | Posted Finance credit notes are visible with their source invoice and current settlement state. A direct partner projection of standalone Sales issuance still needs its own contract. |
-| KUN-061 | Tickets | partial | partial | partial | partial | Add authorized CRM-to-ticket projection after identity, consent and inbox restrictions are settled. |
+| KUN-061 | Tickets | verified | verified | verified | verified | Explicit Support ticket associations use the native link service. Partner history and management enforce independent CRM and Support permissions. The exact Support detail rechecks access. |
 | KUN-062 | Reparaturen | missing | missing | missing | missing | Design repair order lifecycle, product/serial/partner relationships, and commercial outputs. |
 | KUN-063 | Garantiefälle | missing | missing | missing | missing | Define warranty policy snapshots and link repairs/returns and the originating order/item. |
 | KUN-064 | Retouren | verified | verified | verified | verified | Authorized native Logistics returns have scoped history, verified outbound origin, bounded tracking and a protected source detail route. |
@@ -217,7 +217,7 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | KUN-073 | Interne Hinweise | missing | missing | missing | missing | Add internal CRM note category and object rights with redaction/retention separation. |
 | KUN-075 | Umsätze | verified | verified | verified | verified | The partner record reports posted Finance net document turnover by inclusive booking period and native currency, with standalone and linked credits, date-specific reversals and zero-versus-empty handling. Native Sales handoff is counted once. |
 | KUN-076 | Zahlungshistorie | verified | verified | verified | verified | The native Finance view pages only this partner's posted and voided invoice allocations with exact currency and a protected invoice detail link. |
-| LIE-049 | Verträge | implemented | implemented | implemented | verified | Supplier contracts remain managed in Contracts; if a supplier CRM drill-down is wanted expose a bounded reader-filtered view. |
+| LIE-049 | Verträge | verified | verified | verified | verified | Native supplier and customer contracts appear through the scoped CRM company link. The Contracts reader predicate applies before pagination and is checked again by the exact source detail. |
 | LIE-052 | Lieferzuverlässigkeit | missing | missing | missing | missing | Define promised vs actual date, partial quantities and time window; derive view instead of duplicating receipts. |
 | LIE-053 | Qualität | missing | missing | missing | missing | Define accepted/failed provenance and versioned supplier scoring at the purchasing/quality boundary. |
 | LIE-054 | Preisentwicklung | partial | partial | partial | partial | Purchasing displays source price revision history. Supplier-level historical trends and comparable unit/currency summaries remain open. |

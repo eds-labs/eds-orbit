@@ -18,6 +18,7 @@ import { PartnerContractHistory } from "./partner-contract-history";
 import { PartnerFinanceHistory } from "./partner-finance-history";
 import { PartnerLogisticsHistory } from "./partner-logistics-history";
 import { PartnerSalesHistory } from "./partner-sales-history";
+import { PartnerSupportHistory } from "./partner-support-history";
 
 type Company = {
   id: string;
@@ -221,6 +222,7 @@ export function ClientRecords() {
           <PartnerFinanceHistory partnerId={c.counterpartyId} collapsible />
           <PartnerLogisticsHistory partnerId={c.counterpartyId} collapsible />
           <PartnerContractHistory partnerId={c.counterpartyId} collapsible />
+          <PartnerSupportHistory partnerId={c.counterpartyId} collapsible />
           {clients.contacts
             .filter((contact) => contact.companyId === c.id)
             .map((contact) => (

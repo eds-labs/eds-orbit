@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
+import { z } from "zod";
 import { useWorkspace } from "@/components/workspace-context";
 import {
   Alert,
@@ -25,6 +27,7 @@ import { useFinanceAccess } from "./access";
 import { PartnerContractHistory } from "./partner-contract-history";
 import { PartnerFinanceHistory } from "./partner-finance-history";
 import { PartnerLogisticsHistory } from "./partner-logistics-history";
+import { PartnerSupportHistory } from "./partner-support-history";
 import {
   childLabel,
   newPartnerDraft,
@@ -38,7 +41,8 @@ import {
 
 const columns = ["name", "kind", "roles", "blockedAt", "updatedAt"] as const;
 type Column = (typeof columns)[number];
-type PartnerSection = Section | "finance" | "logistics" | "contracts";
+type PartnerSection =
+  Section | "finance" | "logistics" | "contracts" | "support";
 type ScopeFilter = "all" | "customer" | "supplier" | "multiple" | "blocked";
 const defaults: TableView<Column> = {
   columns: columns.map((id) => ({
@@ -94,10 +98,21 @@ function usePartnerPreferences(path: string) {
 
 export function PartnerWorkspace() {
   const { project } = useWorkspace();
-  return <ScopedWorkspace key={project.id} />;
+  const parameter = z.uuid().safeParse(useSearchParams()?.get("partner"));
+  const partnerId = parameter.success ? parameter.data : null;
+  return (
+    <ScopedWorkspace
+      key={`${project.id}:${partnerId ?? ""}`}
+      initialPartnerId={partnerId}
+    />
+  );
 }
 
-function ScopedWorkspace() {
+function ScopedWorkspace({
+  initialPartnerId,
+}: {
+  initialPartnerId: string | null;
+}) {
   const { project, locale } = useWorkspace();
   const { write } = useFinanceAccess();
   const L = (de: string, en: string) => (locale === "de" ? de : en);
@@ -107,8 +122,8 @@ function ScopedWorkspace() {
   const [q, setQ] = useState("");
   const [view, setView] = useState<ScopeFilter>("all");
   const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [full, setFull] = useState(false);
+  const [selected, setSelected] = useState(initialPartnerId);
+  const [full, setFull] = useState(initialPartnerId !== null);
   const [section, setSection] = useState<PartnerSection>("identity");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [snapshot, setSnapshot] = useState<Partner | null>(null);
@@ -241,6 +256,7 @@ function ScopedWorkspace() {
     { id: "finance", label: L("Finanzhistorie", "Finance history") },
     { id: "logistics", label: L("Logistikhistorie", "Logistics history") },
     { id: "contracts", label: L("Vertragshistorie", "Contract history") },
+    { id: "support", label: L("Supporttickets", "Support tickets") },
   ];
   const contexts: { id: ScopeFilter; label: string }[] = [
     { id: "all", label: L("Alle Partner", "All partners") },
@@ -324,6 +340,8 @@ function ScopedWorkspace() {
         <PartnerLogisticsHistory partnerId={partner.id} />
       ) : section === "contracts" ? (
         <PartnerContractHistory partnerId={partner.id} />
+      ) : section === "support" ? (
+        <PartnerSupportHistory partnerId={partner.id} />
       ) : draft?.section === section && write ? (
         <PartnerEditor
           draft={draft}

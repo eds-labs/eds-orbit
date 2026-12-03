@@ -252,6 +252,21 @@ export async function requirePartnerIdentity(tx: DbTx, s: Scope, id: string) {
   return identity;
 }
 
+/** Require current CRM rights when another module exposes a partner history. */
+export async function requirePartnerHistoryAccess(
+  tx: DbTx,
+  s: Scope,
+  id: string,
+  write = false,
+) {
+  const actor = await actorScope(s.workspaceId, s.projectId, s.userId);
+  if (!actor) throw new DomainError("NOT_FOUND", 404);
+  const crm = moduleScope(actor, "crm");
+  authorize(crm, write ? WRITE : READ);
+  await requireModule(tx, crm);
+  return requirePartnerIdentity(tx, crm, id);
+}
+
 /** Project transactions serialize checks and creation with existing CRM/Finance writers. */
 export async function createPartnerIdentity(
   tx: DbTx,

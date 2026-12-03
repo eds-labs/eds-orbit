@@ -6800,12 +6800,13 @@
     {
       "requirementId": "KUN-061",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-061"
       ],
       "relatedIssues": [],
@@ -6813,9 +6814,10 @@
       "notes": [
         "Observed — Native Support ticket data and UI exist. SupportContact is separate from CrmContact and customer context reads an external verified subject.",
         "Gap or follow-up — Add authorized CRM-to-ticket projection after identity, consent and inbox restrictions are settled.",
-        "Audit dependencies — KUN-053, support"
+        "Audit dependencies — KUN-053, support",
+        "AP02 local review — Explicit Support ticket associations use the native link service. Partner history and management enforce independent CRM and Support permissions. The exact Support detail rechecks access."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T14:37:09Z"
     },
     {
       "requirementId": "KUN-062",
@@ -8142,12 +8144,13 @@
     {
       "requirementId": "LIE-049",
       "status": {
-        "database": "implemented",
-        "backend": "implemented",
-        "frontend": "implemented",
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-049",
         "AP00 executed verification — docs/erp/requirements/gap-analysis.md#execution"
       ],
@@ -8156,9 +8159,10 @@
       "notes": [
         "Observed — Contracts supports a supplier contract linked to CRM company, optional released evidence, approval, revisions and same-project readers. Existing Sales-operations cases actually exercised supplier contracts.",
         "Gap or follow-up — Supplier contracts remain managed in Contracts; if a supplier CRM drill-down is wanted expose a bounded reader-filtered view.",
-        "Audit dependencies — LIE-004, contracts"
+        "Audit dependencies — LIE-004, contracts",
+        "AP02 local review — Native supplier and customer contracts appear through the scoped CRM company link. The Contracts reader predicate applies before pagination and is checked again by the exact source detail."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T14:37:09Z"
     },
     {
       "requirementId": "LIE-050",

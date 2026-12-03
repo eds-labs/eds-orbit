@@ -1,6 +1,13 @@
 import { z } from "zod";
 import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import {
+  supportPartnerHistoryQuery,
+  supportPartnerHistoryView,
+  supportPartnerTicketLinkInput,
+  supportPartnerTicketLinkView,
+  supportPartnerTicketUnlinkView,
+} from "../../../../../packages/schemas/src/support-partner-history.ts";
 import type { PermissionDef } from "../../../../../packages/module-contracts/src/index.ts";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
 import type { Auth } from "../../platform/tenancy/auth.ts";
@@ -33,9 +40,18 @@ import {
   SUPPORT_TICKETS_REPLY,
 } from "./permissions.ts";
 import { supportAgents } from "./agents.ts";
+import {
+  linkSupportPartnerTicket,
+  listSupportPartnerHistory,
+  unlinkSupportPartnerTicket,
+} from "./partner-history.ts";
 import { statsCsv, supportStats } from "./stats.ts";
 import { eraseContact, exportContact } from "./privacy.ts";
-import { previewIssueReport, reportTicketAsIssue, ticketIssues } from "./issues-handoff.ts";
+import {
+  previewIssueReport,
+  reportTicketAsIssue,
+  ticketIssues,
+} from "./issues-handoff.ts";
 import { enableWidgetKey } from "./widget.ts";
 import {
   contactDetail,
@@ -60,6 +76,32 @@ const recordId = z.uuid();
 const settingsInput = z
   .object({ settings: z.unknown(), version: z.number().int().min(1) })
   .strict();
+
+const partnerHistoryId = z.uuid().toLowerCase();
+const partnerParams = z.object({ id: partnerHistoryId });
+const partnerLinkParams = partnerParams.extend({ linkId: partnerHistoryId });
+
+function partnerRouteOptions(
+  view: z.ZodType,
+  input?: { kind: "body" | "querystring"; schema: z.ZodType },
+) {
+  const { $schema: _viewDraft, ...response } = z.toJSONSchema(view, {
+    target: "draft-7",
+  });
+  const schema = { response: { 200: response } };
+  if (input) {
+    const { $schema: _inputDraft, ...inputSchema } = z.toJSONSchema(
+      input.schema,
+      { target: "draft-7", io: "input" },
+    );
+    Object.assign(schema, { [input.kind]: inputSchema });
+  }
+  return {
+    config: { openApiResponse: "declared" as const },
+    schema,
+    validatorCompiler: () => (value: unknown) => ({ value }),
+  };
+}
 
 type Params = {
   projectId: string;
@@ -90,16 +132,65 @@ async function inSupport<T>(
 export const supportRoutes: RoutesContribution = ({ app, auth }) => {
   const ticket = (p: Params) => recordId.parse(p.ticketId);
   const contact = (p: Params) => recordId.parse(p.contactId);
+  const partner = `${BASE}/partners/:id`;
+  app.get(
+    `${partner}/history`,
+    partnerRouteOptions(supportPartnerHistoryView, {
+      kind: "querystring",
+      schema: supportPartnerHistoryQuery,
+    }),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inSupport(auth, req, SUPPORT_TICKETS_READ, (tx, scope, p) =>
+        listSupportPartnerHistory(
+          tx,
+          scope,
+          partnerParams.parse(p).id,
+          req.query,
+        ),
+      );
+    },
+  );
+  app.post(
+    `${partner}/tickets`,
+    partnerRouteOptions(supportPartnerTicketLinkView, {
+      kind: "body",
+      schema: supportPartnerTicketLinkInput,
+    }),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inSupport(auth, req, SUPPORT_TICKETS_ASSIGN, (tx, scope, p) =>
+        linkSupportPartnerTicket(
+          tx,
+          scope,
+          partnerParams.parse(p).id,
+          req.body,
+        ),
+      );
+    },
+  );
+  app.delete(
+    `${partner}/tickets/:linkId`,
+    partnerRouteOptions(supportPartnerTicketUnlinkView),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inSupport(auth, req, SUPPORT_TICKETS_ASSIGN, (tx, scope, p) => {
+        const { id, linkId } = partnerLinkParams.parse(p);
+        return unlinkSupportPartnerTicket(tx, scope, id, linkId);
+      });
+    },
+  );
   app.get(`${BASE}/tickets`, (req) =>
     inSupport(auth, req, SUPPORT_TICKETS_READ, (tx, scope) =>
       listTickets(tx, scope, req.query ?? {}),
     ),
   );
-  app.get(`${BASE}/tickets/:ticketId`, (req) =>
-    inSupport(auth, req, SUPPORT_TICKETS_READ, (tx, scope, p) =>
+  app.get(`${BASE}/tickets/:ticketId`, (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inSupport(auth, req, SUPPORT_TICKETS_READ, (tx, scope, p) =>
       ticketDetail(tx, scope, ticket(p)),
-    ),
-  );
+    );
+  });
   // Live account facts of the ticket's verified customer (ADR 0011). The
   // provider call runs outside the project transaction; nothing is stored.
   app.get(
@@ -121,9 +212,12 @@ export const supportRoutes: RoutesContribution = ({ app, auth }) => {
       );
     },
   );
-  app.get(`${BASE}/tickets/:ticketId/reply-template`, req =>
+  app.get(`${BASE}/tickets/:ticketId/reply-template`, (req) =>
     inSupport(auth, req, SUPPORT_TICKETS_REPLY, (tx, scope, p) => {
-      const { language } = z.object({ language: z.enum(["en", "de"]) }).strict().parse(req.query);
+      const { language } = z
+        .object({ language: z.enum(["en", "de"]) })
+        .strict()
+        .parse(req.query);
       return ticketTemplate(tx, scope, ticket(p), language);
     }),
   );

@@ -1,3 +1,4 @@
+import { removeLinksFor } from "../../platform/links/links.ts";
 import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { connectionsOf } from "../../platform/connections/connections.ts";
@@ -174,6 +175,45 @@ async function deleteTickets(tx: DbTx, scope: Scope, ticketIds: string[]) {
     await tx.entity.deleteMany({
       where: { projectId: scope.projectId, id: { in: ids } },
     });
+  }
+  const links = await tx.objectLink.findMany({
+    where: {
+      workspaceId: scope.workspaceId,
+      projectId: scope.projectId,
+      removedAt: null,
+      OR: [
+        { sourceType: SUPPORT_TICKET_SUBJECT, sourceId: { in: ticketIds } },
+        { targetType: SUPPORT_TICKET_SUBJECT, targetId: { in: ticketIds } },
+      ],
+    },
+    select: {
+      sourceType: true,
+      sourceId: true,
+      targetType: true,
+      targetId: true,
+    },
+  });
+  const deletedIds = new Set(ticketIds);
+  const linkedTickets = new Set<string>();
+  for (const link of links) {
+    if (
+      link.sourceType === SUPPORT_TICKET_SUBJECT &&
+      deletedIds.has(link.sourceId)
+    )
+      linkedTickets.add(link.sourceId);
+    if (
+      link.targetType === SUPPORT_TICKET_SUBJECT &&
+      deletedIds.has(link.targetId)
+    )
+      linkedTickets.add(link.targetId);
+  }
+  const actor = { kind: "system", id: "support-privacy" } as const;
+  for (const id of linkedTickets) {
+    const ref = { type: SUPPORT_TICKET_SUBJECT, id };
+    // Object links are removed in bounded batches.
+    while (await removeLinksFor(tx, scope, ref, actor)) {
+      // Continue until the ticket has no active links.
+    }
   }
   await tx.supportTicket.deleteMany({ where: { id: { in: ticketIds } } });
   return {

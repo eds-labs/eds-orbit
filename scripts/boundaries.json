@@ -255,6 +255,9 @@
       "module:work"
     ],
     "module:crm": [],
+    "module:support": [
+      "module:crm"
+    ],
     "module:finance": [
       "module:crm"
     ],

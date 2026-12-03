@@ -470,7 +470,7 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
     "licensable": true,
     "entitlementKey": "module:support",
     "dependsOn": [],
-    "optionalIntegrations": [],
+    "optionalIntegrations": ["crm"],
     "status": "implemented",
     "projectScoped": true,
     "installationFlag": "ORBIT_SUPPORT"

@@ -22,6 +22,9 @@ import { applyFinanceTemplate } from "../apps/api/src/modules/finance/setup.ts";
 import { insertArticle } from "../apps/api/src/modules/inventory/articles.ts";
 import { storeGeneratedPdf } from "../apps/api/src/platform/files/files.ts";
 import { registerModules } from "../apps/api/src/modules/registry.ts";
+import { createInbox } from "../apps/api/src/modules/support/inboxes.ts";
+import { createTicket } from "../apps/api/src/modules/support/tickets.ts";
+import { createLink } from "../apps/api/src/platform/links/links.ts";
 import { buildServer } from "../apps/api/src/server.ts";
 import { authDb, scoped, closeDatabase } from "../packages/db/src/index.ts";
 import { isLocalTestDatabase } from "./test-database.ts";
@@ -67,6 +70,7 @@ Object.assign(process.env, {
   ORBIT_LOGISTICS: "true",
   ORBIT_CRM: "true",
   ORBIT_CONTRACTS: "true",
+  ORBIT_SUPPORT: "true",
   ORBIT_SALES: "true",
   ORBIT_INVENTORY: "true",
   ORBIT_PURCHASING: "true",
@@ -129,6 +133,7 @@ async function seed() {
       await ensureFinanceTurnover(existing);
       await ensureLogisticsHistory(existing);
       await ensureContractHistory(existing);
+      await ensureSupportHistory(existing);
       console.log("Preserved the existing isolated AP02 browser fixture");
       return;
     }
@@ -249,6 +254,7 @@ async function seed() {
   await ensureFinanceTurnover(historySeed);
   await ensureLogisticsHistory(historySeed);
   await ensureContractHistory(historySeed);
+  await ensureSupportHistory(historySeed);
   writeFileSync(
     seedFile,
     JSON.stringify({
@@ -679,6 +685,83 @@ async function ensureContractHistory({
         responsibleId: reader.id,
         readerIds: [reader.id],
       },
+    );
+  });
+}
+
+async function ensureSupportHistory({
+  workspaceId,
+  projectId,
+  userId,
+  partnerId,
+}: {
+  workspaceId: string;
+  projectId: string;
+  userId: string;
+  partnerId: string;
+}) {
+  await scoped(workspaceId, projectId, async (tx) => {
+    const tenant = { workspaceId, projectId };
+    const scope = { ...tenant, userId, role: "owner" as const };
+    const moduleId = "support";
+    await tx.projectModule.upsert({
+      where: { workspaceId_projectId_moduleId: { ...tenant, moduleId } },
+      create: { ...tenant, moduleId, moduleVersion: "1.0.0", enabled: true },
+      update: { enabled: true },
+    });
+
+    const subject = "AP02-ST-LINKED-01";
+    if (
+      await tx.supportTicket.findFirst({
+        where: { ...tenant, subject },
+        select: { id: true },
+      })
+    )
+      return;
+
+    const { inbox } = await createInbox(tx, scope, {
+      name: "Synthetic AP02 Support inbox",
+      channels: ["widget"],
+      allowedOrigins: ["https://ap02-fixture.example.invalid"],
+      aiMode: "off",
+    });
+    const contact = {
+      name: "AP02 Synthetic Customer",
+      email: "ap02-support-customer@example.invalid",
+      emailVerified: true,
+    };
+    const linked = await createTicket(tx, scope, {
+      inboxId: inbox.id,
+      channel: "widget",
+      inbound: {
+        externalId: "ap02-st-linked-01",
+        contact,
+        subject,
+        bodyText: "PRIVATE-AP02-ST-LINKED-CUSTOMER-MESSAGE",
+        attachments: [],
+      },
+    });
+    await createTicket(tx, scope, {
+      inboxId: inbox.id,
+      channel: "widget",
+      contactId: linked.contactId,
+      inbound: {
+        externalId: "ap02-st-unlinked-01",
+        contact,
+        subject: "AP02-ST-UNLINKED-01",
+        bodyText: "Synthetic second support ticket with the same contact.",
+        attachments: [],
+      },
+    });
+    await createLink(
+      tx,
+      scope,
+      {
+        source: { type: "support.ticket", id: linked.ticketId },
+        target: { type: "crm.partner", id: partnerId },
+        relation: "relates_to",
+      },
+      { kind: "user", id: userId },
     );
   });
 }
