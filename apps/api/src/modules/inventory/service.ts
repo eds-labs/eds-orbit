@@ -84,7 +84,8 @@ export async function createStockItem(tx: DbTx, s: Scope, raw: unknown) {
     omit: legacyStock,
   });
 }
-const MAX_STOCK_QUANTITY = 2_147_483_647;
+export const MAX_STOCK_QUANTITY = 2_147_483_647;
+export const purchaseReceiptKeyPrefix = "purchase-receipt:";
 const stockMovement = z.strictObject({
   externalKey: key,
   kind: z.enum(["receipt", "return", "withdrawal", "adjustment"]),
@@ -136,6 +137,12 @@ async function recordStockMovement(
     if (old.requestHash !== requestHash) fail("RETRY_CONFLICT");
     return old;
   }
+  // Reserve the namespace for new writes while retaining legacy exact replays.
+  if (
+    purpose === "manual" &&
+    i.externalKey.startsWith(purchaseReceiptKeyPrefix)
+  )
+    fail("STOCK_MOVEMENT_KEY_RESERVED");
   const item = found(
     await tx.financeStockItem.findFirst({
       where: { ...scopeWhere(s), id: itemId },
@@ -154,18 +161,42 @@ async function recordStockMovement(
     (i.kind === "withdrawal" && i.delta > 0)
   )
     fail("MOVEMENT_INVALID");
-  const onHand = item.onHand + i.delta;
+  return appendPhysicalStockMovement(tx, s, item, { ...i, requestHash });
+}
+
+/** Internal Inventory writer. Callers authorize the operation and reconcile its replay before appending. */
+export async function appendPhysicalStockMovement(
+  tx: DbTx,
+  scope: Scope,
+  item: { id: string; articleId: string; onHand: number; reserved: number },
+  movement: z.output<typeof stockMovement> & {
+    id?: string;
+    requestHash: string;
+  },
+  auditAction = "sales.stock.moved",
+) {
+  const onHand = item.onHand + movement.delta;
   if (onHand < item.reserved || onHand > MAX_STOCK_QUANTITY)
     fail("STOCK_UNAVAILABLE");
   await tx.financeStockItem.update({
-    where: { id: itemId },
-    data: { onHand: { increment: i.delta }, version: { increment: 1 } },
+    where: { id: item.id },
+    data: { onHand: { increment: movement.delta }, version: { increment: 1 } },
   });
+  const { id, ...fields } = movement;
   const row = await tx.financeStockMovement.create({
-    data: { ...ids(s), ...i, itemId, reservedDelta: 0, requestHash },
+    data: {
+      ...ids(scope),
+      ...fields,
+      ...(id ? { id } : {}),
+      itemId: item.id,
+      reservedDelta: 0,
+    },
   });
-  await audit(tx, s, "sales.stock.moved", row.id, { itemId, kind: i.kind });
-  await publishSetComponentStockChange(tx, s, {
+  await audit(tx, scope, auditAction, row.id, {
+    itemId: item.id,
+    kind: movement.kind,
+  });
+  await publishSetComponentStockChange(tx, scope, {
     articleId: item.articleId,
     stockItemId: item.id,
     movementId: row.id,

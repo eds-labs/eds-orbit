@@ -1,0 +1,347 @@
+import { randomUUID } from "node:crypto";
+import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
+import { isErpCountryCode } from "../../../../../packages/module-contracts/src/countries.ts";
+import type { PermissionDef } from "../../../../../packages/module-contracts/src/index.ts";
+import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import {
+  purchaseOrder,
+  type IssuePurchaseOrder,
+  type PurchaseOrderPage,
+  type PurchaseOrderQuery,
+} from "../../../../../packages/schemas/src/purchasing-orders.ts";
+import { assertModuleEnabled } from "../../platform/modules/enforcement.ts";
+import { actorScope } from "../../platform/tenancy/member-scope.ts";
+import { moduleScope } from "../../platform/tenancy/module-roles.ts";
+import { authorize } from "../../platform/tenancy/permissions.ts";
+import { audit, DomainError, hash } from "../../shared.ts";
+import { resolvePaymentCondition } from "../finance/contract.ts";
+import {
+  assertProductOperation,
+  assertPurchasingStockArticle,
+  purchaseStockQuantity,
+  purchasingPriceUnits,
+} from "../inventory/contract.ts";
+import { orderDraftDetail } from "./order-drafts.ts";
+import { ORDER_ISSUE } from "./permissions.ts";
+import { effectivePrice } from "./prices.ts";
+
+const scopeWhere = ({ workspaceId, projectId }: Scope) => ({
+  workspaceId,
+  projectId,
+});
+const formatDay = (value: Date | null) =>
+  value ? value.toISOString().slice(0, 10) : null;
+
+type OrderSummary = PurchaseOrderPage["items"][number];
+type OrderSummaryRow = Omit<OrderSummary, "issuedAt" | "promisedDeliveryOn"> & {
+  issuedAt: Date;
+  promisedDeliveryOn: Date | null;
+};
+
+function summarize(row: OrderSummaryRow): OrderSummary {
+  return {
+    ...row,
+    issuedAt: row.issuedAt.toISOString(),
+    promisedDeliveryOn: formatDay(row.promisedDeliveryOn),
+  };
+}
+
+/** Recheck the actor after entering the project transaction, before recording a new effect or replay. */
+export async function requirePurchaseOrderActor(
+  tx: DbTx,
+  scope: Scope,
+  permission: PermissionDef,
+) {
+  const actor = await actorScope(
+    scope.workspaceId,
+    scope.projectId,
+    scope.userId,
+  );
+  if (!actor) throw new DomainError("NOT_FOUND", 404);
+  const effective = moduleScope(actor, "purchasing");
+  authorize(effective, permission);
+  await assertModuleEnabled(tx, effective, "purchasing");
+  return effective;
+}
+
+export async function listPurchaseOrders(
+  tx: DbTx,
+  scope: Scope,
+  {
+    draftId,
+    supplierId,
+    articleId,
+    status,
+    page,
+    pageSize,
+  }: PurchaseOrderQuery,
+): Promise<PurchaseOrderPage> {
+  const state = Prisma.sql`CASE
+    WHEN NOT progress."anyReceived" THEN 'open'
+    WHEN progress."allReceived" THEN 'completed'
+    ELSE 'partial' END`;
+  const matching = Prisma.sql`
+    FROM "PurchasingOrder" issued
+    JOIN "PurchasingOrderDraft" draft ON
+      (draft."workspaceId", draft."projectId", draft.id)
+        = (issued."workspaceId", issued."projectId", issued."draftId")
+    CROSS JOIN LATERAL (
+      SELECT COALESCE(bool_or(received.quantity > 0), false) AS "anyReceived",
+        COALESCE(bool_and(received.quantity = line."orderedBaseQuantity"), false) AS "allReceived"
+      FROM "PurchasingOrderLine" line
+      CROSS JOIN LATERAL (
+        SELECT COALESCE(sum(posting."stockQuantity"), 0) AS quantity
+        FROM "PurchasingReceiptLine" posting
+        WHERE (posting."workspaceId", posting."projectId", posting."orderId", posting."orderLineId")
+          = (line."workspaceId", line."projectId", line."orderId", line.id)
+      ) received
+      WHERE (line."workspaceId", line."projectId", line."orderId")
+        = (issued."workspaceId", issued."projectId", issued.id)
+    ) progress
+    WHERE issued."workspaceId" = ${scope.workspaceId}::uuid
+      AND issued."projectId" = ${scope.projectId}::uuid
+    ${draftId ? Prisma.sql`AND issued."draftId" = ${draftId}::uuid` : Prisma.empty}
+    ${supplierId ? Prisma.sql`AND issued."supplierId" = ${supplierId}::uuid` : Prisma.empty}
+    ${
+      articleId
+        ? Prisma.sql`AND EXISTS (
+      SELECT 1 FROM "PurchasingOrderLine" line
+      WHERE (line."workspaceId", line."projectId", line."orderId")
+        = (issued."workspaceId", issued."projectId", issued.id)
+          AND line."articleId" = ${articleId}::uuid
+    )`
+        : Prisma.empty
+    }
+    ${status ? Prisma.sql`AND (${state}) = ${status}` : Prisma.empty}
+  `;
+  const [rows, count] = await Promise.all([
+    tx.$queryRaw<OrderSummaryRow[]>`
+      SELECT issued.id, issued."draftId", issued.number, issued."supplierId", draft."supplierName",
+        draft.currency, issued."issuedAt", issued."promisedDeliveryOn", (${state}) AS status
+      ${matching}
+      ORDER BY issued.number DESC
+      LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
+    `,
+    tx.$queryRaw<
+      { total: number }[]
+    >`SELECT count(*)::int AS total ${matching}`,
+  ]);
+  return {
+    items: rows.map(summarize),
+    total: count[0]?.total ?? 0,
+    page,
+    pageSize,
+  };
+}
+
+export async function purchaseOrderDetail(tx: DbTx, scope: Scope, id: string) {
+  const where = scopeWhere(scope);
+  const row = await tx.purchasingOrder.findFirst({ where: { ...where, id } });
+  if (!row) throw new DomainError("NOT_FOUND", 404);
+  const [draft, lines, totals] = await Promise.all([
+    orderDraftDetail(tx, scope, row.draftId),
+    tx.purchasingOrderLine.findMany({
+      where: { ...where, orderId: id },
+      orderBy: { position: "asc" },
+    }),
+    tx.purchasingReceiptLine.groupBy({
+      by: ["orderLineId"],
+      where: { ...where, orderId: id },
+      _sum: { quantity: true, stockQuantity: true },
+    }),
+  ]);
+  const draftById = new Map(draft.lines.map((line) => [line.id, line]));
+  const receivedByLine = new Map(
+    totals.map((line) => [line.orderLineId, line._sum]),
+  );
+  const received = lines.map((line) => {
+    const commercial = draftById.get(line.draftLineId);
+    if (!commercial) throw new DomainError("PURCHASE_ORDER_INCOMPLETE", 409);
+    const total = receivedByLine.get(line.id);
+    const receivedQuantity = total?.quantity ?? new Prisma.Decimal(0);
+    const receivedBaseQuantity = total?.stockQuantity ?? 0;
+    return {
+      ...commercial,
+      id: line.id,
+      draftLineId: line.draftLineId,
+      orderedBaseQuantity: line.orderedBaseQuantity,
+      receivedBaseQuantity,
+      remainingBaseQuantity: line.orderedBaseQuantity - receivedBaseQuantity,
+      receivedQuantity: receivedQuantity.toFixed(6),
+      remainingQuantity: new Prisma.Decimal(commercial.quantity)
+        .sub(receivedQuantity)
+        .toFixed(6),
+    };
+  });
+  const status = received.every((line) => line.remainingBaseQuantity === 0)
+    ? "completed"
+    : received.some((line) => line.receivedBaseQuantity > 0)
+      ? "partial"
+      : "open";
+  return purchaseOrder.parse({
+    ...summarize({
+      id,
+      draftId: draft.id,
+      supplierId: row.supplierId,
+      supplierName: draft.supplierName,
+      number: row.number,
+      status,
+      currency: draft.currency,
+      issuedAt: row.issuedAt,
+      promisedDeliveryOn: row.promisedDeliveryOn,
+    }),
+    shipTo: row.shipTo,
+    priceOn: draft.priceOn,
+    requestedDeliveryOn: draft.requestedDeliveryOn,
+    contentLanguage: draft.contentLanguage,
+    paymentTerm: draft.paymentTerm,
+    lines: received,
+  });
+}
+
+export async function issuePurchaseOrder(
+  tx: DbTx,
+  scope: Scope,
+  draftId: string,
+  input: IssuePurchaseOrder,
+) {
+  scope = await requirePurchaseOrderActor(tx, scope, ORDER_ISSUE);
+  const where = scopeWhere(scope);
+  const { requestId, shipTo, promisedDeliveryOn } = input;
+  const requestHash = hash({ draftId, shipTo, promisedDeliveryOn });
+  const previous = await tx.purchasingOrder.findFirst({
+    where: { ...where, requestId },
+    select: { id: true, requestHash: true },
+  });
+  if (previous) {
+    if (previous.requestHash !== requestHash)
+      throw new DomainError("RETRY_CONFLICT", 409);
+    return purchaseOrderDetail(tx, scope, previous.id);
+  }
+
+  const draft = await orderDraftDetail(tx, scope, draftId);
+  if (!draft.lines.length)
+    throw new DomainError("PURCHASE_ORDER_INCOMPLETE", 409);
+  if (
+    await tx.purchasingOrder.findFirst({
+      where: { ...where, draftId },
+      select: { id: true },
+    })
+  )
+    throw new DomainError("ORDER_DRAFT_ISSUED", 409);
+  if (!isErpCountryCode(shipTo.country))
+    throw new DomainError("PURCHASE_SHIP_TO_COUNTRY_INVALID", 422);
+  const supplier = await tx.purchasingSupplier.findFirst({
+    where: { ...where, id: draft.supplierId },
+    select: { active: true },
+  });
+  if (!supplier?.active) throw new DomainError("SUPPLIER_ARCHIVED", 409);
+  if (draft.paymentTerm) {
+    const term = await resolvePaymentCondition(tx, scope, {
+      id: draft.paymentTerm.id,
+      kind: "term",
+      on: draft.priceOn,
+    });
+    if (term.kind !== "term" || term.version !== draft.paymentTerm.version)
+      throw new DomainError("PAYMENT_CONDITION_CHANGED", 409);
+  }
+
+  const sourceRows = await tx.purchasingSupplierSource.findMany({
+    where: {
+      ...where,
+      supplierId: draft.supplierId,
+      id: { in: draft.lines.map(({ sourceId }) => sourceId) },
+    },
+    select: { id: true, articleId: true, active: true },
+  });
+  const sourceById = new Map(sourceRows.map((row) => [row.id, row]));
+  const id = randomUUID();
+  const lines = await Promise.all(
+    draft.lines.map(async (line) => {
+      const source = sourceById.get(line.sourceId);
+      if (!source?.active || source.articleId !== line.articleId)
+        throw new DomainError("SUPPLIER_SOURCE_INACTIVE", 409);
+      const { price } = await effectivePrice(
+        tx,
+        scope,
+        draft.supplierId,
+        line.sourceId,
+        {
+          currency: draft.currency,
+          unitCode: line.price.unitCode,
+          asOf: draft.priceOn,
+        },
+      );
+      if (price?.id !== line.price.id)
+        throw new DomainError("SOURCE_PRICE_CHANGED", 409);
+      const units = await purchasingPriceUnits(tx, scope, line.articleId);
+      if (
+        !units.some(
+          (unit) =>
+            unit.unitCode === price.unitCode &&
+            unit.baseUnitCode === price.baseUnitCode &&
+            unit.numerator === price.numerator &&
+            unit.denominator === price.denominator,
+        )
+      )
+        throw new DomainError("INVENTORY_UNIT_INCOMPATIBLE", 409);
+      await assertPurchasingStockArticle(
+        tx,
+        scope,
+        line.articleId,
+        price.baseUnitCode,
+      );
+
+      return {
+        ...where,
+        id: randomUUID(),
+        orderId: id,
+        draftLineId: line.id,
+        position: line.position,
+        articleId: line.articleId,
+        orderedBaseQuantity: purchaseStockQuantity(line.quantity, price),
+      };
+    }),
+  );
+  await assertProductOperation(tx, scope, {
+    action: "order",
+    items: draft.lines.map((line) => ({
+      articleId: line.articleId,
+      quantity: line.quantity,
+      unit: line.price.unitCode,
+    })),
+    destinationCountry: shipTo.country,
+    reference: { kind: "purchase_order", id },
+  });
+
+  const counter = await tx.purchasingOrderNumber.upsert({
+    where: { projectId: scope.projectId },
+    create: { ...where, lastNumber: 1 },
+    update: { lastNumber: { increment: 1 } },
+    select: { lastNumber: true },
+  });
+  await tx.purchasingOrder.create({
+    data: {
+      ...where,
+      id,
+      draftId,
+      supplierId: draft.supplierId,
+      number: counter.lastNumber,
+      requestId,
+      requestHash,
+      issuedBy: scope.userId,
+      shipTo,
+      promisedDeliveryOn: promisedDeliveryOn
+        ? new Date(`${promisedDeliveryOn}T00:00:00.000Z`)
+        : null,
+    },
+  });
+  await tx.purchasingOrderLine.createMany({ data: lines });
+  await audit(tx, scope, "purchasing.order.issued", id, {
+    draftId,
+    supplierId: draft.supplierId,
+    number: counter.lastNumber,
+    lines: lines.length,
+  });
+  return purchaseOrderDetail(tx, scope, id);
+}

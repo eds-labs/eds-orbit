@@ -29,4 +29,27 @@ export const PRICE_WRITE = {
   ]),
   sensitive: true,
 };
-export const permissions = [READ, WRITE, SETTINGS, PRICE_READ, PRICE_WRITE];
+export const ORDER_ISSUE = {
+  ...permission(
+    "purchasing.orders.issue",
+    "Approve and issue purchase orders",
+    ["owner"],
+  ),
+  sensitive: true,
+};
+export const ORDER_RECEIVE = {
+  ...permission("purchasing.orders.receive", "Post purchase order receipts", [
+    "owner",
+    "editor",
+  ]),
+  sensitive: true,
+};
+export const permissions = [
+  READ,
+  WRITE,
+  SETTINGS,
+  PRICE_READ,
+  PRICE_WRITE,
+  ORDER_ISSUE,
+  ORDER_RECEIVE,
+];

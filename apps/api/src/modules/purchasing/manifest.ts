@@ -17,5 +17,10 @@ export const purchasingModule: ServerModule = {
     "PurchasingSourcePrice",
     "PurchasingOrderDraft",
     "PurchasingOrderDraftLine",
+    "PurchasingOrderNumber",
+    "PurchasingOrder",
+    "PurchasingOrderLine",
+    "PurchasingReceipt",
+    "PurchasingReceiptLine",
   ],
 };

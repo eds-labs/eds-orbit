@@ -1,0 +1,655 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import type { z } from "zod";
+import { useWorkspace } from "@/components/workspace-context";
+import { Alert, Button, Input, Loading } from "@/components/ui/primitives";
+import { ApiError, api, post } from "@/lib/api";
+import { useModuleAccess } from "@/platform/ui/module-access";
+import type {
+  IssuePurchaseOrder,
+  PurchaseOrder,
+  PurchaseOrderPage,
+} from "../../../../../packages/schemas/src/purchasing-orders";
+import {
+  createPurchaseReceipt,
+  purchaseReceiptQuantity,
+  type purchaseReceipt,
+  type purchaseReceiptPage,
+  type purchaseReceiptPositions,
+} from "../../../../../packages/schemas/src/purchasing-receipts";
+import { label, purchasingError, useScopedResource } from "./requests";
+import styles from "./supplier-workspace.module.css";
+
+type OrderLine = PurchaseOrder["lines"][number];
+type Receipt = z.output<typeof purchaseReceipt>;
+type ReceiptPage = z.output<typeof purchaseReceiptPage>;
+type ReceiptInput = z.output<typeof createPurchaseReceipt>;
+type Positions = z.output<typeof purchaseReceiptPositions>;
+type PendingChange = (pending: boolean) => void;
+
+function uncertain(error: unknown) {
+  return !(error instanceof ApiError) || !error.status || error.status >= 500;
+}
+
+export function PurchaseOrderOperations({
+  draftId,
+  onPending,
+}: {
+  draftId: string;
+  onPending: PendingChange;
+}) {
+  const { project, locale } = useWorkspace();
+  const L = label(locale);
+  const purchasing = useModuleAccess("purchasing");
+  const inventory = useModuleAccess("inventory");
+  const base = `/projects/${project.id}/purchasing`;
+  const orders = useScopedResource<PurchaseOrderPage>(
+    `${base}/orders?draftId=${encodeURIComponent(draftId)}`,
+  );
+  const [approved, setApproved] = useState<PurchaseOrder | null>(null);
+  const orderId = approved?.id ?? orders.data?.items[0]?.id;
+  const path = orderId ? `${base}/orders/${orderId}` : null;
+  const order = useScopedResource<PurchaseOrder>(path);
+
+  const visibleOrder = order.data ?? approved;
+
+  return (
+    <section
+      className={styles.stack}
+      aria-label={L("Bestellung", "Purchase order")}
+    >
+      {visibleOrder && path ? (
+        <IssuedOrder
+          key={visibleOrder.id}
+          initialOrder={visibleOrder}
+          path={path}
+          canReceive={purchasing.write && inventory.write}
+          onPending={onPending}
+        />
+      ) : orders.data && !orderId && purchasing.owner ? (
+        <ApproveOrder
+          path={`${base}/order-drafts/${draftId}/issue`}
+          onApproved={setApproved}
+          refresh={orders.refresh}
+          onPending={onPending}
+        />
+      ) : null}
+      {(orders.loading || order.loading) && (
+        <Loading label={L("Lädt …", "Loading…")} />
+      )}
+      {(orders.error || order.error) && (
+        <div className={styles.stack}>
+          <Alert kind="error">
+            {purchasingError(order.error ?? orders.error, locale)}
+          </Alert>
+          <div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={orderId ? order.refresh : orders.refresh}
+            >
+              {L("Bestellung neu laden", "Reload order")}
+            </Button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ApproveOrder({
+  path,
+  onApproved,
+  refresh,
+  onPending,
+}: {
+  path: string;
+  onApproved: (order: PurchaseOrder) => void;
+  refresh: () => void;
+  onPending: PendingChange;
+}) {
+  const { locale } = useWorkspace();
+  const L = label(locale);
+  const [attempt, setAttempt] = useState<IssuePurchaseOrder | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const fields = [
+    { name: "name", label: L("Empfänger", "Recipient"), maxLength: 250 },
+    { name: "street", label: L("Straße", "Street"), maxLength: 250 },
+    {
+      name: "postalCode",
+      label: L("Postleitzahl", "Postal code"),
+      maxLength: 250,
+    },
+    { name: "city", label: L("Ort", "City"), maxLength: 250 },
+    { name: "country", label: L("Ländercode", "Country code"), maxLength: 2 },
+  ];
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const form = new FormData(event.currentTarget);
+    const value = (name: string) => String(form.get(name) ?? "").trim();
+    const input = attempt ?? {
+      requestId: crypto.randomUUID(),
+      shipTo: {
+        name: value("name"),
+        street: value("street"),
+        postalCode: value("postalCode"),
+        city: value("city"),
+        country: value("country").toUpperCase(),
+      },
+      promisedDeliveryOn: value("promisedDeliveryOn") || undefined,
+    };
+    setPending(true);
+    onPending(true);
+    setError("");
+    try {
+      onApproved(await post<PurchaseOrder>(path, input));
+    } catch (reason) {
+      const retry = uncertain(reason);
+      setAttempt(retry ? input : null);
+      setError(
+        retry
+          ? L(
+              "Die Bestätigung steht aus. Wiederhole die Freigabe mit denselben Angaben.",
+              "Confirmation is pending. Retry approval with the same details.",
+            )
+          : purchasingError(reason, locale),
+      );
+      if (reason instanceof ApiError && reason.code === "ORDER_DRAFT_ISSUED")
+        refresh();
+    } finally {
+      setPending(false);
+      onPending(false);
+    }
+  }
+
+  return (
+    <form
+      className={styles.stack}
+      onSubmit={submit}
+      aria-label={L("Bestellfreigabe", "Order approval")}
+    >
+      <fieldset
+        className={styles.formGrid}
+        disabled={pending || Boolean(attempt)}
+      >
+        {fields.map((field) => (
+          <label key={field.name} className={styles.field}>
+            {field.label}
+            <Input
+              required
+              name={field.name}
+              maxLength={field.maxLength}
+              pattern={field.name === "country" ? "[A-Za-z]{2}" : undefined}
+            />
+          </label>
+        ))}
+        <label className={styles.field}>
+          {L("Zugesagter Liefertermin", "Promised delivery date")}
+          <Input name="promisedDeliveryOn" type="date" />
+        </label>
+      </fieldset>
+      {error && <Alert kind="error">{error}</Alert>}
+      <div>
+        <Button type="submit" disabled={pending}>
+          {attempt
+            ? L("Freigabe erneut prüfen", "Retry approval")
+            : L("Bestellung freigeben", "Approve order")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function decimal(text: string, locale: string) {
+  const amount = text.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
+  return locale === "de" ? amount.replace(".", ",") : amount;
+}
+
+function readRequestId(key: string) {
+  try {
+    const id = sessionStorage.getItem(key);
+    return id && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)
+      ? id
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function persistRequestId(key: string, requestId: string | null) {
+  try {
+    if (requestId) sessionStorage.setItem(key, requestId);
+    else sessionStorage.removeItem(key);
+  } catch {
+    // The mounted form can still retry with the same request ID.
+  }
+}
+
+function IssuedOrder({
+  initialOrder,
+  path,
+  canReceive,
+  onPending,
+}: {
+  initialOrder: PurchaseOrder;
+  path: string;
+  canReceive: boolean;
+  onPending: PendingChange;
+}) {
+  const { locale } = useWorkspace();
+  const L = label(locale);
+  const [current, setCurrent] = useState<PurchaseOrder | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState("");
+  const order = current ?? initialOrder;
+  const [page, setPage] = useState(1);
+  const history = useScopedResource<ReceiptPage>(
+    `${path}/receipts?page=${page}`,
+  );
+  const status = {
+    open: L("Offen", "Open"),
+    partial: L("Teilweise erhalten", "Partially received"),
+    completed: L("Vollständig erhalten", "Completed"),
+  }[order.status];
+  const orderLines = new Map(order.lines.map((line) => [line.id, line]));
+
+  async function refreshOrder() {
+    setRefreshing(true);
+    setRefreshError("");
+    try {
+      setCurrent(await api<PurchaseOrder>(path));
+    } catch (reason) {
+      setRefreshError(purchasingError(reason, locale));
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
+  return (
+    <div className={styles.stack}>
+      <div className={styles.sourceRow}>
+        <strong>
+          {L("Bestellung", "Order")} {order.number}
+        </strong>
+        <span role="status">{status}</span>
+        {order.promisedDeliveryOn && (
+          <span>
+            {L("Zugesagt", "Promised")} {order.promisedDeliveryOn}
+          </span>
+        )}
+      </div>
+      <ul className={styles.sourceList}>
+        {order.lines.map((line) => (
+          <li className={styles.sourceRow} key={line.id}>
+            <strong>{line.articleName}</strong>
+            <span>
+              {L("Bestellt", "Ordered")} {decimal(line.quantity, locale)}{" "}
+              {line.price.unitCode}
+            </span>
+            <span>
+              {L("Erhalten", "Received")}{" "}
+              {decimal(line.receivedQuantity, locale)} {line.price.unitCode}
+            </span>
+            <span>
+              {L("Restmenge", "Remaining")}{" "}
+              {decimal(line.remainingQuantity, locale)} {line.price.unitCode}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {refreshError && (
+        <div className={styles.stack}>
+          <Alert kind="error">{refreshError}</Alert>
+          <div>
+            <Button type="button" variant="outline" onClick={refreshOrder}>
+              {L("Restmengen neu laden", "Reload remaining quantities")}
+            </Button>
+          </div>
+        </div>
+      )}
+      {canReceive && (
+        <ReceiptForm
+          path={path}
+          lines={order.lines}
+          refreshing={refreshing || Boolean(refreshError)}
+          onPending={onPending}
+          onReceipt={() => {
+            refreshOrder();
+            history.refresh();
+            setPage(1);
+          }}
+        />
+      )}
+      {history.error && (
+        <Alert kind="error">{purchasingError(history.error, locale)}</Alert>
+      )}
+      {Boolean(history.data?.items.length) && (
+        <details open>
+          <summary>{L("Wareneingänge", "Goods receipts")}</summary>
+          <ul className={styles.sourceList}>
+            {history.data?.items.map((receipt) => (
+              <li key={receipt.id} className={styles.sourceRow}>
+                <time dateTime={receipt.receivedAt}>
+                  {new Date(receipt.receivedAt).toLocaleString(locale, {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  })}
+                </time>
+                {receipt.lines.map((line) => {
+                  const ordered = orderLines.get(line.orderLineId);
+                  return (
+                    <span key={line.id}>
+                      {ordered?.articleName} · {decimal(line.quantity, locale)}{" "}
+                      {ordered?.price.unitCode}
+                    </span>
+                  );
+                })}
+              </li>
+            ))}
+          </ul>
+          {(history.data?.total ?? 0) > (history.data?.pageSize ?? 10) && (
+            <div className={styles.actions}>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={page === 1}
+                onClick={() => setPage(page - 1)}
+              >
+                {L("Zurück", "Previous")}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={
+                  !history.data ||
+                  page * history.data.pageSize >= history.data.total
+                }
+                onClick={() => setPage(page + 1)}
+              >
+                {L("Weiter", "Next")}
+              </Button>
+            </div>
+          )}
+        </details>
+      )}
+    </div>
+  );
+}
+
+function ReceiptForm({
+  path,
+  lines,
+  refreshing,
+  onPending,
+  onReceipt,
+}: {
+  path: string;
+  lines: OrderLine[];
+  refreshing: boolean;
+  onPending: PendingChange;
+  onReceipt: () => void;
+}) {
+  const { identity, locale } = useWorkspace();
+  const L = label(locale);
+  const storageKey = `orbit.purchase-receipt:${identity.user.id}:${path}`;
+  const [requestId, setRequestId] = useState(() => readRequestId(storageKey));
+  const [lookupRequired, setLookupRequired] = useState(Boolean(requestId));
+  const [attempt, setAttempt] = useState<ReceiptInput | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+  const available = lines.filter((line) => line.remainingBaseQuantity > 0);
+  const eligible = attempt
+    ? lines.filter((line) =>
+        attempt.lines.some((item) => item.orderLineId === line.id),
+      )
+    : available;
+  if (!eligible.length && !lookupRequired) return null;
+
+  function markConfirmed() {
+    persistRequestId(storageKey, null);
+    setRequestId(null);
+    setAttempt(null);
+    setLookupRequired(false);
+    setSaved(true);
+    onReceipt();
+  }
+
+  async function recover() {
+    if (pending || !requestId) return;
+    setError("");
+    setPending(true);
+    onPending(true);
+    try {
+      await api<Receipt>(`${path}/receipts/${requestId}`);
+      markConfirmed();
+    } catch (reason) {
+      if (reason instanceof ApiError && reason.status === 404) {
+        setLookupRequired(false);
+        if (!eligible.length) {
+          persistRequestId(storageKey, null);
+          setRequestId(null);
+        }
+      } else setError(purchasingError(reason, locale));
+    } finally {
+      setPending(false);
+      onPending(false);
+    }
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending || refreshing || lookupRequired) return;
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const entered = eligible
+      .map(({ id }) => ({
+        orderLineId: id,
+        stockPositionId: String(data.get(`position-${id}`) ?? ""),
+        quantity: String(data.get(`quantity-${id}`) ?? "")
+          .trim()
+          .replace(",", "."),
+      }))
+      .filter(({ quantity }) => quantity);
+    const parsed = createPurchaseReceipt.safeParse(
+      attempt ?? {
+        requestId: requestId ?? crypto.randomUUID(),
+        lines: entered,
+      },
+    );
+    if (!parsed.success) {
+      setError(
+        L(
+          "Gib für mindestens eine Position eine gültige Menge und einen Lagerplatz an.",
+          "Enter a valid quantity and stock position for at least one line.",
+        ),
+      );
+      return;
+    }
+    const input = parsed.data;
+    setError("");
+    setSaved(false);
+    setPending(true);
+    onPending(true);
+    persistRequestId(storageKey, input.requestId);
+    try {
+      await post<Receipt>(`${path}/receipts`, input);
+      form.reset();
+      markConfirmed();
+    } catch (reason) {
+      const retry =
+        uncertain(reason) ||
+        Boolean(
+          attempt &&
+          reason instanceof ApiError &&
+          [401, 403, 429].includes(reason.status),
+        );
+      const conflict =
+        reason instanceof ApiError && reason.code === "RETRY_CONFLICT";
+      if (retry || conflict) {
+        setRequestId(input.requestId);
+        setLookupRequired(conflict);
+      } else {
+        persistRequestId(storageKey, null);
+        setRequestId(null);
+        onReceipt();
+      }
+      setAttempt(retry && !conflict ? input : null);
+      setError(
+        retry
+          ? L(
+              "Die Bestätigung steht aus. Prüfe dieselbe Buchung erneut.",
+              "Confirmation is pending. Retry the same receipt.",
+            )
+          : purchasingError(reason, locale),
+      );
+    } finally {
+      setPending(false);
+      onPending(false);
+    }
+  }
+
+  if (lookupRequired) {
+    return (
+      <div className={styles.stack}>
+        <Alert kind="warning">
+          {L(
+            "Eine Buchung wartet auf Bestätigung.",
+            "A receipt is awaiting confirmation.",
+          )}
+        </Alert>
+        {error && <Alert kind="error">{error}</Alert>}
+        <div>
+          <Button type="button" disabled={pending} onClick={recover}>
+            {L("Buchungsstatus prüfen", "Check receipt status")}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <form
+      className={styles.stack}
+      aria-label={L("Wareneingang", "Goods receipt")}
+      onSubmit={submit}
+    >
+      <fieldset
+        className={styles.stack}
+        disabled={pending || Boolean(attempt) || refreshing}
+      >
+        {eligible.map((line) => (
+          <ReceiptLineFields
+            key={line.id}
+            path={path}
+            line={line}
+            attempted={attempt?.lines.find(
+              (entry) => entry.orderLineId === line.id,
+            )}
+          />
+        ))}
+      </fieldset>
+      {requestId && !attempt && !pending && !error && (
+        <Alert kind="info">
+          {L(
+            "Gib die Mengen der offenen Anfrage erneut ein.",
+            "Re-enter the quantities for the pending request.",
+          )}
+        </Alert>
+      )}
+      {error && <Alert kind="error">{error}</Alert>}
+      {saved && (
+        <Alert kind="success">
+          {L("Wareneingang gebucht.", "Goods receipt recorded.")}
+        </Alert>
+      )}
+      <div>
+        <Button type="submit" disabled={pending || refreshing}>
+          {attempt
+            ? L("Buchung erneut prüfen", "Retry receipt")
+            : L("Wareneingang buchen", "Record receipt")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function ReceiptLineFields({
+  path,
+  line,
+  attempted,
+}: {
+  path: string;
+  line: OrderLine;
+  attempted?: ReceiptInput["lines"][number];
+}) {
+  const { locale } = useWorkspace();
+  const L = label(locale);
+  const positions = useScopedResource<Positions>(
+    `${path}/lines/${line.id}/positions`,
+  );
+  const choices = positions.data?.items ?? [];
+  const name = `${line.position}. ${line.articleName}`;
+  return (
+    <div className={styles.formGrid}>
+      <label className={styles.field}>
+        {L("Lagerplatz", "Stock position")} · {name}
+        <select
+          className="input"
+          name={`position-${line.id}`}
+          defaultValue={attempted?.stockPositionId ?? ""}
+          disabled={!choices.length}
+        >
+          <option value="">{L("Auswählen", "Select")}</option>
+          {choices.map((choice) => (
+            <option key={choice.id} value={choice.id}>
+              {choice.location}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className={styles.field}>
+        {L("Erhaltene Menge", "Received quantity")} · {name} (
+        {line.price.unitCode})
+        <Input
+          name={`quantity-${line.id}`}
+          type="text"
+          inputMode="decimal"
+          maxLength={19}
+          disabled={!choices.length}
+          defaultValue={attempted ? decimal(attempted.quantity, locale) : ""}
+          onInput={(event) => {
+            const field = event.currentTarget;
+            const value = field.value.trim().replace(",", ".");
+            field.setCustomValidity(
+              !value || purchaseReceiptQuantity.safeParse(value).success
+                ? ""
+                : L(
+                    "Gib eine positive Menge mit bis zu sechs Nachkommastellen ein.",
+                    "Enter a positive quantity with up to six decimal places.",
+                  ),
+            );
+          }}
+        />
+      </label>
+      {positions.loading && (
+        <Loading label={L("Lagerplätze laden …", "Loading stock positions…")} />
+      )}
+      {positions.error && (
+        <Alert kind="error">{purchasingError(positions.error, locale)}</Alert>
+      )}
+      {positions.data && choices.length === 0 && (
+        <Alert kind="warning">
+          {L(
+            "Für diesen Artikel ist kein passender Lagerplatz verfügbar.",
+            "No compatible stock position is available for this item.",
+          )}
+        </Alert>
+      )}
+    </div>
+  );
+}

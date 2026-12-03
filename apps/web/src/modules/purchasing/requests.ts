@@ -34,6 +34,43 @@ export function purchasingError(error: unknown, locale: Locale) {
   const L = label(locale);
   const code = error instanceof ApiError ? error.code : "";
   switch (code) {
+    case "PURCHASE_OVER_RECEIPT":
+      return L(
+        "Die Menge überschreitet die offene Restmenge.",
+        "The quantity exceeds the remaining amount.",
+      );
+    case "PURCHASE_QUANTITY_INCOMPATIBLE":
+      return L(
+        "Die Menge lässt sich nicht in ganze Lagereinheiten umrechnen.",
+        "The quantity does not convert to whole stock units.",
+      );
+    case "PURCHASE_POSITION_INCOMPATIBLE":
+      return L(
+        "Der Lagerplatz gehört nicht zum bestellten Artikel.",
+        "The stock position does not belong to the ordered item.",
+      );
+    case "ORDER_DRAFT_ISSUED":
+      return L(
+        "Dieser Entwurf wurde bereits freigegeben.",
+        "This draft has already been approved.",
+      );
+    case "PURCHASE_SHIP_TO_COUNTRY_INVALID":
+      return L(
+        "Verwende einen gültigen zweistelligen Ländercode.",
+        "Use a valid two-letter country code.",
+      );
+    case "SOURCE_PRICE_CHANGED":
+    case "PAYMENT_CONDITION_CHANGED":
+    case "SUPPLIER_SOURCE_INACTIVE":
+      return L(
+        "Die Beschaffungsgrundlage hat sich geändert. Prüfe Quelle, Preis und Konditionen vor einer erneuten Freigabe.",
+        "The purchasing data has changed. Check the source, price and payment terms before approving another draft.",
+      );
+    case "RETRY_CONFLICT":
+      return L(
+        "Diese Anfrage wurde bereits mit anderen Angaben verarbeitet. Prüfe die vorhandene Bestellung oder den Wareneingang.",
+        "This request was already processed with different details. Check the existing order or receipt.",
+      );
     case "VERSION_CONFLICT":
       return L(
         "Die gespeicherte Version hat sich geändert. Prüfe deinen Entwurf und lade den Datensatz bei Bedarf neu.",

@@ -22,6 +22,7 @@ import type {
 } from "../../../../../packages/schemas/src/purchasing";
 import { label, purchasingError, useScopedResource } from "./requests";
 import styles from "./supplier-workspace.module.css";
+import { PurchaseOrderOperations } from "./purchase-order-operations";
 
 type Draft = z.output<typeof orderDraft>;
 type DraftPage = z.output<typeof orderDraftPage>;
@@ -69,6 +70,11 @@ function DraftPanel({
   const [quantity, setQuantity] = useState("1");
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [operationsPending, setOperationsPending] = useState(false);
+  const orderPending = (active: boolean) => {
+    setOperationsPending(active);
+    onPending(active);
+  };
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -96,7 +102,14 @@ function DraftPanel({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (pending || !effective || !sourceVersion || !quantityValid) return;
+    if (
+      pending ||
+      operationsPending ||
+      !effective ||
+      !sourceVersion ||
+      !quantityValid
+    )
+      return;
     const draft = {
       supplierId: source.supplierId,
       currency,
@@ -156,7 +169,10 @@ function DraftPanel({
           className={styles.stack}
           onSubmit={submit}
         >
-          <fieldset className={styles.formGrid} disabled={pending}>
+          <fieldset
+            className={styles.formGrid}
+            disabled={pending || operationsPending}
+          >
             <label className={styles.field}>
               {L("Währung", "Currency")}
               <select
@@ -224,7 +240,11 @@ function DraftPanel({
             <Button
               type="submit"
               disabled={
-                pending || !effective || price.loading || !quantityValid
+                pending ||
+                operationsPending ||
+                !effective ||
+                price.loading ||
+                !quantityValid
               }
             >
               {L("Bestellentwurf speichern", "Save order draft")}
@@ -259,6 +279,7 @@ function DraftPanel({
               <Button
                 type="button"
                 variant="outline"
+                disabled={pending || operationsPending}
                 aria-pressed={selectedId === row.id}
                 onClick={() => {
                   setSelectedId(row.id);
@@ -315,6 +336,11 @@ function DraftPanel({
               </li>
             ))}
           </ul>
+          <PurchaseOrderOperations
+            key={selected.data.id}
+            draftId={selected.data.id}
+            onPending={orderPending}
+          />
         </div>
       )}
     </div>

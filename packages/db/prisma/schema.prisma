@@ -5321,6 +5321,82 @@ model PurchasingOrderDraftLine {
   quantity           Decimal @db.Decimal(18, 6)
   priceSnapshot      Json
 
+  @@unique([workspaceId, projectId, id, articleId, position], map: "purchasing_draft_line_scope_key")
   @@unique([projectId, draftId, position], map: "purchasing_draft_line_position_key")
   @@index([projectId, articleId, draftId], map: "purchasing_draft_line_article_idx")
+}
+
+model PurchasingOrderNumber {
+  projectId   String @id @db.Uuid
+  workspaceId String @db.Uuid
+  lastNumber  Int
+}
+
+model PurchasingOrder {
+  id                 String   @id @db.Uuid
+  workspaceId        String   @db.Uuid
+  projectId          String   @db.Uuid
+  draftId            String   @db.Uuid
+  supplierId         String   @db.Uuid
+  number             Int
+  requestId          String   @db.Uuid
+  requestHash        String
+  issuedBy           String
+  issuedAt           DateTime @default(now()) @db.Timestamptz(3)
+  shipTo             Json
+  promisedDeliveryOn DateTime? @db.Date
+
+  @@unique([workspaceId, projectId, id])
+  @@unique([projectId, draftId])
+  @@unique([projectId, number])
+  @@unique([projectId, requestId])
+  @@index([projectId, supplierId, issuedAt, id], map: "purchasing_order_supplier_idx")
+  @@index([projectId, issuedAt, id], map: "purchasing_order_page_idx")
+}
+
+model PurchasingOrderLine {
+  id                  String @id @db.Uuid
+  workspaceId         String @db.Uuid
+  projectId           String @db.Uuid
+  orderId             String @db.Uuid
+  draftLineId         String @db.Uuid
+  position            Int
+  articleId           String @db.Uuid
+  orderedBaseQuantity Int
+
+  @@unique([workspaceId, projectId, orderId, id])
+  @@unique([projectId, orderId, position])
+  @@unique([projectId, draftLineId])
+  @@index([projectId, articleId, orderId], map: "purchasing_order_line_article_idx")
+}
+
+model PurchasingReceipt {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  orderId     String   @db.Uuid
+  requestId   String   @db.Uuid
+  requestHash String
+  receivedBy  String
+  receivedAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, orderId, id])
+  @@unique([projectId, requestId])
+  @@index([projectId, orderId, receivedAt, id], map: "purchasing_receipt_order_idx")
+}
+
+model PurchasingReceiptLine {
+  /// The Inventory movement must use this same immutable ID.
+  id              String  @id @db.Uuid
+  workspaceId     String  @db.Uuid
+  projectId       String  @db.Uuid
+  orderId         String  @db.Uuid
+  receiptId       String  @db.Uuid
+  orderLineId     String  @db.Uuid
+  stockPositionId String  @db.Uuid
+  quantity        Decimal @db.Decimal(18, 6)
+  stockQuantity   Int
+
+  @@unique([projectId, receiptId, orderLineId])
+  @@index([projectId, orderId, orderLineId], map: "purchasing_receipt_line_order_idx")
 }

@@ -103,6 +103,20 @@ export type ModuleContributions = {
     articleId: string | null;
     set: { versionId: string; version: number; componentIds: string[] } | null;
   }>;
+  /** Resolves a Purchasing-owned receipt line for the Inventory stock writer. */
+  purchaseReceiptOrigin?: (
+    tx: DbTx,
+    scope: Scope,
+    lineId: string,
+  ) => Promise<{
+    orderId: string;
+    receiptId: string;
+    articleId: string;
+    stockPositionId: string;
+    stockQuantity: number;
+    baseUnitCode: string;
+    country: string;
+  }>;
   /** Optional privacy-preserving attendance reconciliation; never writes attendance. */
   timeAvailability?: (tx: DbTx, scope: Scope, input: { userId: string; startsAt: string; endsAt: string }) => Promise<{ availableMinutes: number | null }>;
 
@@ -1518,6 +1532,10 @@ export function registeredProductRecallTrace(owner: string) {
 
 export function registeredOrderProductReference(owner: string) {
   return current().byModule.get(owner)?.orderProductReference;
+}
+
+export function registeredPurchaseReceiptOrigin() {
+  return current().byModule.get("purchasing")?.purchaseReceiptOrigin;
 }
 
 /** Providers retain their own object and personnel authorization. */

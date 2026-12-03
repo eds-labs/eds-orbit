@@ -22,7 +22,22 @@ import * as sources from "./sources.ts";
 import * as prices from "./prices.ts";
 import { supplierImportPreviewRoutes } from "./supplier-import-routes.ts";
 import { purchaseOrderDraftRoutes } from "./order-draft-routes.ts";
+import { purchaseOrderRoutes } from "./order-routes.ts";
 import {
+  createPurchaseReceipt,
+  purchaseReceipt,
+  purchaseReceiptPage,
+  purchaseReceiptPositions,
+  purchaseReceiptQuery,
+} from "../../../../../packages/schemas/src/purchasing-receipts.ts";
+import {
+  listPurchaseReceipts,
+  purchaseReceiptPositionOptions,
+  readPurchaseReceipt,
+  recordPurchaseReceipt,
+} from "./order-receipts.ts";
+import {
+  ORDER_RECEIVE,
   PRICE_READ,
   PRICE_WRITE,
   READ,
@@ -300,6 +315,66 @@ export const routes: RoutesContribution = ({ app, auth }) => {
 
   supplierImportPreviewRoutes({ app }, inPurchasing);
   purchaseOrderDraftRoutes({ app }, inPurchasing);
+  purchaseOrderRoutes({ app }, inPurchasing);
+
+  const orderPath = `${base}/orders/:id`;
+  const receiptsPath = `${orderPath}/receipts`;
+  const receiptParam = (request: FastifyRequest, name: string) =>
+    schemas.uuid
+      .toLowerCase()
+      .parse((request.params as Record<string, string>)[name]);
+  app.get(
+    receiptsPath,
+    route(purchaseReceiptPage, { querystring: purchaseReceiptQuery }),
+    (req) =>
+      inPurchasing(req, PRICE_READ, (tx, scope) =>
+        listPurchaseReceipts(
+          tx,
+          scope,
+          receiptParam(req, "id"),
+          purchaseReceiptQuery.parse(req.query).page,
+        ),
+      ),
+  );
+  app.get(`${receiptsPath}/:requestId`, route(purchaseReceipt), (req) =>
+    inPurchasing(req, PRICE_READ, (tx, scope) =>
+      readPurchaseReceipt(
+        tx,
+        scope,
+        receiptParam(req, "id"),
+        receiptParam(req, "requestId"),
+      ),
+    ),
+  );
+  app.post(
+    receiptsPath,
+    {
+      ...route(purchaseReceipt, { body: createPurchaseReceipt }),
+      bodyLimit: 16_384,
+    },
+    (req) =>
+      inPurchasing(req, ORDER_RECEIVE, (tx, scope) =>
+        recordPurchaseReceipt(
+          tx,
+          scope,
+          receiptParam(req, "id"),
+          createPurchaseReceipt.parse(req.body),
+        ),
+      ),
+  );
+  app.get(
+    `${orderPath}/lines/:lineId/positions`,
+    route(purchaseReceiptPositions),
+    (req) =>
+      inPurchasing(req, ORDER_RECEIVE, (tx, scope) =>
+        purchaseReceiptPositionOptions(
+          tx,
+          scope,
+          receiptParam(req, "id"),
+          receiptParam(req, "lineId"),
+        ),
+      ),
+  );
 
   const supplierPreference = directoryPreferenceSchema(schemas.supplierColumn);
   app.get(preferencePath, route(supplierPreference), (req) =>

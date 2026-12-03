@@ -1,0 +1,201 @@
+import { z } from "zod";
+import type { DbTx } from "../../../../../packages/db/src/index.ts";
+import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import { registeredPurchaseReceiptOrigin } from "../../platform/modules/contributions.ts";
+import { DomainError, hash } from "../../shared.ts";
+import { articleOperations, canTrackStock } from "./article-policy.ts";
+import { assertProductOperation } from "./regulatory-operations.ts";
+import {
+  MAX_STOCK_QUANTITY,
+  appendPhysicalStockMovement,
+  purchaseReceiptKeyPrefix,
+  requireInventoryAccess,
+} from "./service.ts";
+import { effectiveBaseUnit } from "./units.ts";
+
+const decimalQuantity = /^\d{1,12}(?:\.\d{1,6})?$/;
+const ratioPart = /^[1-9]\d{0,17}$/;
+const receiptLineId = z.uuid().toLowerCase();
+const scopedTo = ({ workspaceId, projectId }: Scope) => ({
+  workspaceId,
+  projectId,
+});
+
+/** Convert a quantity using the issued order's frozen order-to-stock ratio. */
+export function purchaseStockQuantity(
+  quantity: string,
+  { numerator, denominator }: { numerator: string; denominator: string },
+): number {
+  if (
+    !decimalQuantity.test(quantity) ||
+    !ratioPart.test(numerator) ||
+    !ratioPart.test(denominator)
+  ) {
+    throw new DomainError("PURCHASE_QUANTITY_INCOMPATIBLE", 422);
+  }
+  const [whole, fraction = ""] = quantity.split(".");
+  const units = BigInt(whole + fraction) * BigInt(numerator);
+  const factor = 10n ** BigInt(fraction.length) * BigInt(denominator);
+  const result = units / factor;
+  if (
+    units % factor !== 0n ||
+    result < 1n ||
+    result > BigInt(MAX_STOCK_QUANTITY)
+  ) {
+    throw new DomainError("PURCHASE_QUANTITY_INCOMPATIBLE", 422);
+  }
+  return Number(result);
+}
+
+async function purchaseArticle(tx: DbTx, scope: Scope, articleId: string) {
+  const article = await tx.inventoryArticle.findFirst({
+    where: { ...scopedTo(scope), id: articleId },
+    select: {
+      id: true,
+      unit: true,
+      baseUnitCode: true,
+      articleType: true,
+      lifecycle: true,
+      salesEnabled: true,
+      purchasingEnabled: true,
+      stockMode: true,
+    },
+  });
+  if (!article) throw new DomainError("NOT_FOUND", 404);
+  const blocked = articleOperations(article).purchase;
+  if (blocked) throw new DomainError(blocked, 409);
+  if (!canTrackStock(article))
+    throw new DomainError("ARTICLE_STOCK_DISABLED", 409);
+  const baseUnitCode = effectiveBaseUnit(article);
+  if (!baseUnitCode) throw new DomainError("INVENTORY_UNIT_INCOMPATIBLE", 409);
+  return { id: article.id, unit: article.unit, baseUnitCode };
+}
+
+export async function assertPurchasingStockArticle(
+  tx: DbTx,
+  scope: Scope,
+  articleId: string,
+  baseUnitCode: string,
+) {
+  await requireInventoryAccess(tx, scope);
+  const article = await purchaseArticle(tx, scope, articleId);
+  if (article.baseUnitCode !== baseUnitCode)
+    throw new DomainError("INVENTORY_UNIT_INCOMPATIBLE", 409);
+}
+
+export function assertPurchaseReceiptAuthority(tx: DbTx, scope: Scope) {
+  return requireInventoryAccess(tx, scope, true);
+}
+
+export async function listPurchaseStockPositions(
+  tx: DbTx,
+  scope: Scope,
+  articleId: string,
+) {
+  await assertPurchaseReceiptAuthority(tx, scope);
+  const article = await purchaseArticle(tx, scope, articleId);
+  return tx.financeStockItem.findMany({
+    where: { ...scopedTo(scope), articleId: article.id, unit: article.unit },
+    select: { id: true, location: true, unit: true },
+    orderBy: [{ location: "asc" }, { id: "asc" }],
+  });
+}
+
+/** The Purchasing owner supplies a persisted receipt line in this same project transaction. */
+export async function postCommittedPurchaseReceipt(
+  tx: DbTx,
+  scope: Scope,
+  lineId: string,
+) {
+  await assertPurchaseReceiptAuthority(tx, scope);
+  const id = receiptLineId.parse(lineId);
+  const resolve = registeredPurchaseReceiptOrigin();
+  if (!resolve)
+    throw new DomainError("PURCHASE_RECEIPT_ORIGIN_UNAVAILABLE", 409);
+  const origin = await resolve(tx, scope, id);
+  const {
+    orderId,
+    receiptId,
+    articleId,
+    stockPositionId,
+    stockQuantity,
+    baseUnitCode,
+    country,
+  } = origin;
+  if (
+    !Number.isInteger(stockQuantity) ||
+    stockQuantity < 1 ||
+    stockQuantity > MAX_STOCK_QUANTITY
+  )
+    throw new DomainError("PURCHASE_QUANTITY_INCOMPATIBLE", 422);
+  const externalKey = purchaseReceiptKeyPrefix + id;
+  const requestHash = hash({
+    id,
+    orderId,
+    receiptId,
+    articleId,
+    stockPositionId,
+    stockQuantity,
+    baseUnitCode,
+    country,
+  });
+  const where = scopedTo(scope);
+  const prior = await tx.financeStockMovement.findFirst({
+    where: { ...where, externalKey },
+  });
+  if (prior) {
+    if (
+      prior.id !== id ||
+      prior.itemId !== stockPositionId ||
+      prior.kind !== "receipt" ||
+      prior.delta !== stockQuantity ||
+      prior.reservedDelta !== 0 ||
+      prior.reason !== receiptId ||
+      prior.requestHash !== requestHash
+    )
+      throw new DomainError("RETRY_CONFLICT", 409);
+    return prior;
+  }
+  const position = await tx.financeStockItem.findFirst({
+    where: { ...where, id: stockPositionId },
+    select: {
+      id: true,
+      articleId: true,
+      unit: true,
+      onHand: true,
+      reserved: true,
+    },
+  });
+  if (!position) throw new DomainError("NOT_FOUND", 404);
+  if (position.articleId !== articleId)
+    throw new DomainError("PURCHASE_POSITION_INCOMPATIBLE", 409);
+  const article = await purchaseArticle(tx, scope, articleId);
+  if (article.baseUnitCode !== baseUnitCode || position.unit !== article.unit)
+    throw new DomainError("INVENTORY_UNIT_INCOMPATIBLE", 409);
+  await assertProductOperation(tx, scope, {
+    action: "order",
+    items: [
+      {
+        articleId: article.id,
+        quantity: String(stockQuantity),
+        unit: article.baseUnitCode,
+      },
+    ],
+    destinationCountry: country,
+    reference: { kind: "purchase_receipt", id: receiptId },
+  });
+  return appendPhysicalStockMovement(
+    tx,
+    scope,
+    position,
+    {
+      id,
+      externalKey,
+      requestHash,
+      kind: "receipt",
+      delta: stockQuantity,
+      reason: receiptId,
+    },
+    "inventory.purchase.received",
+  );
+}
