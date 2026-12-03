@@ -50,6 +50,16 @@ const PROJECT_TABLES = [
   "InventoryArticleRelation",
   "InventoryArticleRelationPolicy",
   "InventoryArticleRelationExclusion",
+  "InventoryWeeeRegistration",
+  "InventoryWeeeRegistrationRevision",
+  "InventoryEnergyScheme",
+  "InventoryRegulatoryArticleRevision",
+  "InventoryRegulatoryWeeeCoverage",
+  "InventoryRegulatoryTechnicalEvidence",
+  "InventoryCountryRuleRevision",
+  "InventoryRecallRevision",
+  "InventoryRecallArticle",
+  "InventoryProductOperationCheck",
   "InventoryProductSafety",
   "InventoryProductSafetyRevision",
   "InventorySafetyWarningRevision",
@@ -310,6 +320,16 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     InventoryArticleRelation: [true, true, false, false],
     InventoryArticleRelationPolicy: [true, true, false, false],
     InventoryArticleRelationExclusion: [true, true, false, true],
+    InventoryWeeeRegistration: [true, true, false, false],
+    InventoryWeeeRegistrationRevision: [true, true, false, false],
+    InventoryEnergyScheme: [true, true, false, false],
+    InventoryRegulatoryArticleRevision: [true, true, false, false],
+    InventoryRegulatoryWeeeCoverage: [true, true, false, false],
+    InventoryRegulatoryTechnicalEvidence: [true, true, false, false],
+    InventoryCountryRuleRevision: [true, true, false, false],
+    InventoryRecallRevision: [true, true, false, false],
+    InventoryRecallArticle: [true, true, false, false],
+    InventoryProductOperationCheck: [true, true, false, false],
     InventoryProductSafety: [true, true, false, false],
     InventoryProductSafetyRevision: [true, true, false, false],
     InventorySafetyWarningRevision: [true, true, false, false],
@@ -1133,7 +1153,44 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       await tx.inventoryArticleRelationPolicy.create({ data: { ...projectScope, articleId: article.id, replaceKinds: ["up_sell"] } });
       await tx.inventoryArticleRelationExclusion.create({ data: { ...projectScope, articleId: article.id, kind: "cross_sell", targetArticleId: set.id } });
       const parentDefaults = { ...projectScope, groupId: variantGroup.id };
+      const technicalHolder = await tx.financeCounterparty.create({
+        data: { ...attributeRow(), name: "Synthetic Registry Partner", normalizedName: "synthetic registry partner" },
+      });
+      const technicalRegistration = await tx.inventoryWeeeRegistration.create({
+        data: { ...attributeRow(), holderId: technicalHolder.id, market: "DE", system: "de_ear", numberKey: "DE12345678" },
+      });
+      await tx.inventoryWeeeRegistrationRevision.create({
+        data: { ...attributeRow(), registrationId: technicalRegistration.id, revision: 1, data: { number: "DE12345678" }, recordedBy: s.userId },
+      });
+      const technicalScheme = await tx.inventoryEnergyScheme.create({
+        data: { ...attributeRow(), productGroup: "Synthetic appliances", scale: "A–G", ruleVersion: "Fixture 1", classes: ["A", "B", "C", "D", "E", "F", "G"] },
+      });
+      const technicalRevision = await tx.inventoryRegulatoryArticleRevision.create({
+        data: { ...attributeRow(), articleId: article.id, articleVersion: 1, energySchemeId: technicalScheme.id, data: {}, recordedBy: s.userId },
+      });
+      await tx.inventoryRegulatoryWeeeCoverage.create({
+        data: { ...projectScope, articleRevisionId: technicalRevision.id, registrationId: technicalRegistration.id, ordinal: 0,
+          market: "DE", holderId: technicalHolder.id, role: "producer", brand: "Synthetic", equipment: "Fixture" },
+      });
+      await tx.inventoryRegulatoryTechnicalEvidence.create({
+        data: { ...projectScope, articleRevisionId: technicalRevision.id, assignmentId: groupImage.id, assetId: imageAsset.id, fileVersionId: imageVersion.id },
+      });
       const childPolicy = { ...projectScope, articleId: article.id };
+      await tx.inventoryCountryRuleRevision.create({
+        data: { ...attributeRow(), articleId: article.id, ruleId: randomUUID(), revision: 1,
+          mode: "deny", countries: ["DE"], actions: ["dispatch"], reason: "Synthetic policy", recordedBy: s.userId },
+      });
+      const recall = await tx.inventoryRecallRevision.create({
+        data: { ...attributeRow(), recallId: randomUUID(), revision: 1, title: "Access trace", reason: "Fixture",
+          effectiveAt: new Date(), status: "draft", hold: false, ownerId: s.userId, recordedBy: s.userId },
+      });
+      await tx.inventoryRecallArticle.create({
+        data: { ...childPolicy, revisionId: recall.id },
+      });
+      await tx.inventoryProductOperationCheck.create({
+        data: { ...attributeRow(), referenceKind: "order", referenceId: randomUUID(), action: "order",
+          assessment: { decision: "allowed" }, recordedBy: s.userId, evaluatedAt: new Date() },
+      });
       await tx.inventoryProductSafety.create({
         data: { ...childPolicy, updatedBy: s.userId },
       });
@@ -2414,6 +2471,16 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       InventoryArticleRelation: ["active", "note", "sortOrder", "updatedAt", "updatedBy", "version"],
       InventoryArticleRelationPolicy: ["replaceKinds"],
       InventoryArticleRelationExclusion: [],
+      InventoryWeeeRegistration: [],
+      InventoryWeeeRegistrationRevision: [],
+      InventoryEnergyScheme: [],
+      InventoryRegulatoryArticleRevision: [],
+      InventoryRegulatoryWeeeCoverage: [],
+      InventoryRegulatoryTechnicalEvidence: [],
+      InventoryCountryRuleRevision: [],
+      InventoryRecallRevision: [],
+      InventoryRecallArticle: [],
+      InventoryProductOperationCheck: [],
       InventoryProductSafety: ["addressId", "ceMarking", "ceReason", "ceState", "contactId", "model", "partnerId", "responsibleFrom", "responsibleReason", "responsibleRole", "responsibleUntil", "updatedAt", "updatedBy", "warningReason", "warningState"],
       InventoryProductSafetyRevision: [],
       InventorySafetyWarningRevision: [],

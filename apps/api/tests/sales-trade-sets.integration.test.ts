@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   authDb,
   closeDatabase,
@@ -11,6 +11,7 @@ import {
 } from "../../../packages/db/src/index.ts";
 import type { Scope } from "../../../packages/schemas/src/index.ts";
 import { emptyCompanyProfile } from "../../../packages/schemas/src/project-company-data.ts";
+import { emptyTechnicalData } from "../../../packages/schemas/src/inventory-regulatory-technical.ts";
 import { saveCompanyData } from "../src/platform/management/company-data.ts";
 import {
   activateNewArticle,
@@ -27,10 +28,17 @@ import {
 } from "../src/modules/inventory/bundles.ts";
 import { moveStock } from "../src/modules/inventory/contract.ts";
 import { assessProductSafety } from "../src/modules/inventory/product-safety-check.ts";
+import { saveTechnicalSafety } from "../src/modules/inventory/regulatory-technical-data.ts";
 import {
   createSafetyProfile,
   writeProductSafety,
 } from "../src/modules/inventory/product-safety.ts";
+import {
+  createProductRecall,
+  saveCountryRestrictions,
+  transitionProductRecall,
+} from "../src/modules/inventory/regulatory-rules.ts";
+import { changeOrderDestination } from "../src/modules/sales/service.ts";
 import * as sales from "../src/modules/sales/contract.ts";
 import * as shipping from "../src/modules/logistics/service.ts";
 import { setShippingCarrierForTests } from "../src/modules/logistics/carrier.ts";
@@ -774,6 +782,469 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         [10, 0],
         [12, 0],
       ]);
+    });
+
+    it("uses the distinct actual destination and checks address amendments and each dispatch", async () => {
+      const fixtureState = await fixture.run(async (tx, scope) => {
+        const part = await component(tx, scope, 1, 6);
+        const first = offerInput({ itemId: part.itemId }, 2);
+        const approved = await sales.createOffer(tx, scope, {
+          ...first,
+          snapshot: {
+            ...first.snapshot,
+            destination: { kind: "delivery", country: "NL" },
+          },
+        });
+        await sales.acceptOffer(tx, scope, approved.id);
+        const purchase = await sales.createOrder(tx, scope, approved.id);
+        const current = await tx.inventoryArticle.findUniqueOrThrow({
+          where: { id: part.articleId },
+        });
+        await saveCountryRestrictions(tx, scope, part.articleId, {
+          version: current.version,
+          rules: [
+            {
+              mode: "deny",
+              countries: ["FR"],
+              actions: ["accept", "reserve", "dispatch"],
+              startAt: null,
+              endAt: null,
+              reason: "Synthetic French market restriction",
+              source: null,
+            },
+          ],
+        });
+        const different = offerInput({ itemId: part.itemId });
+        const refused = await sales.createOffer(tx, scope, {
+          ...different,
+          snapshot: {
+            ...different.snapshot,
+            destination: { kind: "delivery", country: "FR" },
+          },
+        });
+        const unknown = await sales.createOffer(
+          tx,
+          scope,
+          offerInput({ itemId: part.itemId }),
+        );
+        return { part, purchase, approved, refused, unknown };
+      });
+      const { part, purchase, approved, refused, unknown } = fixtureState;
+      expect(
+        (approved.snapshot as { recipient: { country: string } }).recipient
+          .country,
+      ).toBe("DE");
+      await expect(
+        fixture.run((tx, scope) => sales.acceptOffer(tx, scope, refused.id)),
+      ).rejects.toThrow("PRODUCT_OPERATION_BLOCKED");
+      await expect(
+        fixture.run((tx, scope) => sales.acceptOffer(tx, scope, unknown.id)),
+      ).rejects.toThrow("PRODUCT_OPERATION_INCOMPLETE");
+      const amended = await fixture.run((tx, scope) =>
+        changeOrderDestination(tx, scope, purchase.id, {
+          expectedVersion: purchase.version,
+          destination: { kind: "delivery", country: "FR" },
+        }),
+      );
+      await expect(book(purchase, 1)).rejects.toThrow(
+        "PRODUCT_OPERATION_BLOCKED",
+      );
+      expect(await balances([part.itemId])).toEqual([[6, 0]]);
+      await expect(
+        fixture.run((tx, scope) =>
+          changeOrderDestination(tx, scope, purchase.id, {
+            expectedVersion: purchase.version,
+            destination: { kind: "delivery", country: "NL" },
+          }),
+        ),
+      ).rejects.toThrow("ORDER_VERSION_CONFLICT");
+      await fixture.run((tx, scope) =>
+        changeOrderDestination(tx, scope, purchase.id, {
+          expectedVersion: amended.version,
+          destination: { kind: "delivery", country: "NL" },
+        }),
+      );
+      const reservationKey = randomUUID();
+      await book(purchase, 2, reservationKey);
+      await book(purchase, 2, reservationKey);
+      const positions = [{ lineId: purchase.lines[0]!.id, quantity: 1 }];
+      const delivery = {
+        externalKey: randomUUID(),
+        deliveredOn: "2026-11-29",
+        lines: positions,
+      };
+      await expect(
+        fixture.run((tx, scope) =>
+          sales.deliver(tx, scope, purchase.id, {
+            ...delivery,
+            destination: { kind: "delivery", country: "FR" },
+          }),
+        ),
+      ).rejects.toThrow("PRODUCT_OPERATION_BLOCKED");
+      expect(await balances([part.itemId])).toEqual([[6, 2]]);
+      const recorded = await fixture.run((tx, scope) =>
+        sales.deliver(tx, scope, purchase.id, {
+          ...delivery,
+          destination: { kind: "delivery", country: "NL" },
+        }),
+      );
+      expect(recorded.destination).toEqual({ kind: "delivery", country: "NL" });
+      expect(await balances([part.itemId])).toEqual([[5, 1]]);
+      expect(
+        await fixture.run((tx) =>
+          tx.financeSaleOffer.findUniqueOrThrow({
+            where: { id: approved.id },
+            select: { snapshot: true },
+          }),
+        ),
+      ).toEqual({ snapshot: approved.snapshot });
+    });
+
+    it("orders recall activation before a competing reservation against the frozen set", async () => {
+      const { oldPart, newPart, purchase, recall } = await fixture.run(
+        async (tx, scope) => {
+          const oldPart = await component(tx, scope, 2, 10);
+          const newPart = await component(tx, scope, 1, 10);
+          const articleId = await bundle(tx, scope, [oldPart]);
+          const purchase = await order(
+            tx,
+            scope,
+            { articleId, setLocation: warehouse },
+            2,
+          );
+          await sales.reserve(tx, scope, purchase.id, {
+            externalKey: randomUUID(),
+            lines: [{ lineId: purchase.lines[0]!.id, quantity: 1 }],
+          });
+          await publishBom(tx, scope, articleId, [newPart]);
+          const recall = await createProductRecall(tx, scope, {
+            title: "Synthetic old component hold",
+            reason: "Fixture facts",
+            source: null,
+            effectiveAt: new Date(Date.now() - 1000).toISOString(),
+            articleIds: [oldPart.articleId],
+          });
+          return { oldPart, newPart, purchase, recall };
+        },
+      );
+      let onHeld!: () => void;
+      const held = new Promise<void>((resolve) => {
+        onHeld = resolve;
+      });
+      const activation = fixture.run(async (tx, scope) => {
+        await transitionProductRecall(tx, scope, recall.id, "activate", {
+          revision: recall.revision,
+          reason: "Fixture inspection",
+        });
+        onHeld();
+        let waiting = false;
+        for (let attempt = 0; attempt < 75 && !waiting; attempt++) {
+          const [locks] = await tx.$queryRaw<[{ waiting: boolean }]>`
+            SELECT EXISTS (
+              SELECT FROM pg_locks holder
+              JOIN pg_locks contender USING (locktype, database, classid, objid, objsubid)
+              WHERE holder.locktype = 'advisory'
+                AND holder.pid = pg_backend_pid()
+                AND holder.granted
+                AND NOT contender.granted
+            ) AS waiting
+          `;
+          waiting = locks.waiting;
+          if (!waiting) await delay(10);
+        }
+        expect(waiting).toBe(true);
+      });
+      const reservation = held.then(() => book(purchase));
+      expect(await Promise.allSettled([activation, reservation])).toMatchObject(
+        [
+          { status: "fulfilled" },
+          { status: "rejected", reason: { code: "PRODUCT_OPERATION_BLOCKED" } },
+        ],
+      );
+      await expect(
+        fixture.run((tx, scope) =>
+          sales.deliver(tx, scope, purchase.id, {
+            externalKey: randomUUID(),
+            deliveredOn: "2026-11-29",
+            lines: [{ lineId: purchase.lines[0]!.id, quantity: 1 }],
+          }),
+        ),
+      ).rejects.toMatchObject({
+        code: "PRODUCT_OPERATION_BLOCKED",
+        detail: {
+          assessment: {
+            issues: [
+              {
+                code: "PRODUCT_RECALL_HOLD",
+                articleId: oldPart.articleId,
+                sourceId: recall.id,
+              },
+            ],
+          },
+        },
+      });
+      expect(await balances([oldPart.itemId, newPart.itemId])).toEqual([
+        [10, 2],
+        [10, 0],
+      ]);
+      await target(purchase, 0, 1);
+      const closed = await fixture.run((tx, scope) =>
+        sales.cancelRemainder(tx, scope, purchase.id),
+      );
+      expect(closed.status).toBe("closed");
+      expect(closed.lines[0]!.setSnapshot).toEqual(
+        purchase.lines[0]!.setSnapshot,
+      );
+      expect(await balances([oldPart.itemId, newPart.itemId])).toEqual([
+        [10, 0],
+        [10, 0],
+      ]);
+    });
+
+    it("rechecks the carrier handoff after lookup and blocks a previously produced outbound label", async () => {
+      const { part, outbound, alreadyBooked, recall } = await fixture.run(
+        async (tx, scope) => {
+          const part = await component(tx, scope, 1, 6);
+          const purchase = await order(tx, scope, { itemId: part.itemId }, 2);
+          const lines = [{ lineId: purchase.lines[0]!.id, quantity: 2 }];
+          await sales.reserve(tx, scope, purchase.id, {
+            externalKey: randomUUID(),
+            lines,
+          });
+          const recorded = await sales.deliver(tx, scope, purchase.id, {
+            externalKey: randomUUID(),
+            deliveredOn: "2026-11-29",
+            lines,
+          });
+          const parcel = {
+            deliveryId: recorded.id,
+            carrier: carrier.id,
+            service: "test-parcel",
+            parcel: fixture.parcel,
+            lines: [{ lineId: purchase.lines[0]!.id, quantity: 1 }],
+          };
+          const outbound = await shipping.createShipment(tx, scope, {
+            ...parcel,
+            externalKey: randomUUID(),
+          });
+          const alreadyBooked = await shipping.createShipment(tx, scope, {
+            ...parcel,
+            externalKey: randomUUID(),
+          });
+          const recall = await createProductRecall(tx, scope, {
+            title: "Synthetic hold during provider lookup",
+            reason: "Fixture transport hold",
+            source: null,
+            effectiveAt: new Date(Date.now() - 1000).toISOString(),
+            articleIds: [part.articleId],
+          });
+          return { part, outbound, alreadyBooked, recall };
+        },
+      );
+      const ready = await shipping.bookShipment(
+        fixture.scope(),
+        alreadyBooked.id,
+      );
+      expect(ready).toMatchObject({
+        bookingState: "booked",
+        status: "label_created",
+      });
+      const attemptsBefore = carrier.data().attempts;
+      const lookup = carrier.lookup.bind(carrier);
+      const simulatedGap = vi
+        .spyOn(carrier, "lookup")
+        .mockImplementationOnce(async (reference) => {
+          await fixture.run((tx, scope) =>
+            transitionProductRecall(tx, scope, recall.id, "activate", {
+              revision: recall.revision,
+              reason: "Activate before provider write",
+            }),
+          );
+          return lookup(reference);
+        });
+      try {
+        await expect(
+          shipping.bookShipment(fixture.scope(), outbound.id),
+        ).rejects.toThrow("PRODUCT_OPERATION_BLOCKED");
+      } finally {
+        simulatedGap.mockRestore();
+      }
+      expect(carrier.data().attempts).toBe(attemptsBefore);
+      expect(
+        await fixture.run((tx, scope) =>
+          shipping.shipment(tx, scope, outbound.id),
+        ),
+      ).toMatchObject({ bookingState: "pending", bookingId: null });
+      await expect(
+        fixture.run((tx, scope) => shipping.shipmentLabel(tx, scope, ready.id)),
+      ).rejects.toThrow("PRODUCT_OPERATION_BLOCKED");
+      expect(
+        await fixture.run((tx, scope) =>
+          shipping.shipment(tx, scope, ready.id),
+        ),
+      ).toMatchObject({ labelFileId: ready.labelFileId });
+      const returned = await fixture.run((tx, scope) =>
+        shipping.createReturn(tx, scope, ready.id, {
+          externalKey: randomUUID(),
+          reason: "Fixture recall",
+          customerMessage: "Synthetic return",
+          returnTransport: {
+            carrier: carrier.id,
+            service: "separate-return",
+            mode: "road",
+            packaging: "Return crate",
+            condition: "damaged",
+            weightGrams: 720,
+            lengthMm: 210,
+            widthMm: 110,
+            heightMm: 110,
+          },
+        }),
+      );
+      const returnReview = await fixture.run((tx, scope) =>
+        shipping.previewShipmentOperation(tx, scope, returned.shipmentId),
+      );
+      expect(returnReview).toMatchObject({
+        action: "return_transport",
+        decision: "allowed",
+        shipment: {
+          service: "separate-return",
+          condition: "damaged",
+          weightGrams: 720,
+        },
+      });
+      await fixture.run((tx, scope) =>
+        shipping.receiveReturn(tx, scope, returned.id),
+      );
+      await fixture.run((tx, scope) =>
+        shipping.receiveReturn(tx, scope, returned.id),
+      );
+      expect(await balances([part.itemId])).toEqual([[5, 0]]);
+      const recipient = await fixture.run((tx, scope) =>
+        sales.createOffer(tx, scope, offerInput({ itemId: part.itemId })),
+      );
+      await expect(
+        fixture.run((tx, scope) => sales.acceptOffer(tx, scope, recipient.id)),
+      ).rejects.toThrow("PRODUCT_OPERATION_BLOCKED");
+    });
+
+    it("refuses a delivery without actual transport details and an air label with only a road declaration", async () => {
+      const state = await fixture.run(async (tx, scope) => {
+        const part = await component(tx, scope, 1, 6);
+        const first = offerInput({ itemId: part.itemId }, 2);
+        const offer = await sales.createOffer(tx, scope, {
+          ...first,
+          snapshot: {
+            ...first.snapshot,
+            destination: { kind: "delivery", country: "DE" },
+          },
+        });
+        await sales.acceptOffer(tx, scope, offer.id);
+        const purchase = await sales.createOrder(tx, scope, offer.id);
+        const lineId = purchase.lines[0]!.id;
+        await sales.reserve(tx, scope, purchase.id, {
+          externalKey: randomUUID(),
+          lines: [{ lineId, quantity: 2 }],
+        });
+        const delivered = await sales.deliver(tx, scope, purchase.id, {
+          externalKey: randomUUID(),
+          deliveredOn: "2026-11-29",
+          lines: [{ lineId, quantity: 1 }],
+        });
+        const article = await tx.inventoryArticle.findUniqueOrThrow({
+          where: { id: part.articleId },
+        });
+        await saveTechnicalSafety(tx, scope, part.articleId, {
+          version: article.version,
+          data: {
+            ...emptyTechnicalData,
+            transport: {
+              state: "applicable",
+              reason: "Synthetic review",
+              requireForDispatch: true,
+              declarations: [
+                {
+                  mode: "road",
+                  rulebook: "Synthetic declared rulebook",
+                  ruleVersion: "Fixture 1",
+                  status: "ready",
+                  unNumber: "UN3481",
+                  shippingName: "Synthetic battery-containing item",
+                  hazardClass: "9",
+                  subsidiaryRisk: null,
+                  packingGroup: "not_applicable",
+                  packingGroupReason:
+                    "No packing group on the declared fixture entry",
+                  basis: { value: "500", unit: "g" },
+                  source: "Synthetic classification entry",
+                  evidence: null,
+                },
+              ],
+            },
+          },
+        });
+        const shipment = await shipping.createShipment(tx, scope, {
+          externalKey: randomUUID(),
+          deliveryId: delivered.id,
+          carrier: carrier.id,
+          service: "test air",
+          parcel: {
+            ...fixture.parcel,
+            transport: {
+              mode: "air",
+              packaging: "Declared carton",
+              condition: "normal",
+            },
+          },
+          lines: [{ lineId, quantity: 1 }],
+        });
+        return { part, purchase, lineId, shipment };
+      });
+      const { part, purchase, lineId, shipment } = state;
+      await expect(
+        fixture.run((tx, scope) =>
+          sales.deliver(tx, scope, purchase.id, {
+            externalKey: randomUUID(),
+            deliveredOn: "2026-11-29",
+            lines: [{ lineId, quantity: 1 }],
+          }),
+        ),
+      ).rejects.toMatchObject({
+        code: "PRODUCT_OPERATION_INCOMPLETE",
+        detail: {
+          assessment: {
+            issues: [
+              { code: "TRANSPORT_CONTEXT_REQUIRED", articleId: part.articleId },
+            ],
+          },
+        },
+      });
+      const preview = await fixture.run((tx, scope) =>
+        shipping.previewShipmentOperation(tx, scope, shipment.id),
+      );
+      expect(preview).toMatchObject({
+        action: "label",
+        decision: "incomplete",
+        items: [{ articleId: part.articleId, quantity: "1" }],
+        shipment: {
+          mode: "air",
+          service: "test air",
+          weightGrams: 500,
+          lengthMm: 200,
+        },
+        issues: [
+          {
+            code: "TRANSPORT_MODE_DECLARATION_REQUIRED",
+            articleId: part.articleId,
+          },
+        ],
+      });
+      const attemptsBefore = carrier.data().attempts;
+      await expect(
+        shipping.bookShipment(fixture.scope(), shipment.id),
+      ).rejects.toThrow("PRODUCT_OPERATION_INCOMPLETE");
+      expect(carrier.data().attempts).toBe(attemptsBefore);
+      expect(await balances([part.itemId])).toEqual([[5, 1]]);
     });
 
     it("requires a shared location, an eligible matching tax class and authorized physical stock", async () => {

@@ -19,13 +19,20 @@ import {
   ids,
   json,
 } from "../../../../../packages/module-contracts/src/domain-values.ts";
-import { receiveCommittedReturn } from "../inventory/contract.ts";
+import {
+  assessProductOperation,
+  assertProductOperation,
+  requireProductOperationAllowed,
+  receiveCommittedReturn,
+} from "../inventory/contract.ts";
 import {
   fulfilmentReference,
   saleLineReference,
   fulfilmentPositions,
   listFulfilments,
   listReservedBundlePicks,
+  shipmentRegulatoryItems,
+  saleDestination,
 } from "../sales/contract.ts";
 import {
   availableCarriers,
@@ -52,7 +59,10 @@ export async function shipment(tx: DbTx, s: Scope, id: string) {
 }
 
 const positions = z.array(
-  z.object({ lineId: z.uuid(), quantity: z.number().int().positive() }),
+  z.object({
+    lineId: z.uuid().transform((id) => id.toLowerCase()),
+    quantity: z.number().int().positive(),
+  }),
 );
 export async function createShipment(tx: DbTx, s: Scope, raw: unknown) {
   await requireModule(tx, s);
@@ -80,6 +90,13 @@ async function insertShipment(
   );
   const delivered = positions.parse(delivery.lines);
   if (!originShipmentId) {
+    const destination = saleDestination.nullish().parse(delivery.destination);
+    if (
+      destination &&
+      (destination.kind !== "delivery" ||
+        destination.country !== i.parcel.recipient.country)
+    )
+      conflict("SHIPMENT_DESTINATION_MISMATCH");
     const packages = await tx.financeShipment.findMany({
       where: {
         projectId: s.projectId,
@@ -129,6 +146,65 @@ async function insertShipment(
   });
   return row;
 }
+type BookingRecord = Awaited<ReturnType<typeof shipmentRecord>>;
+
+async function shipmentOperation(tx: DbTx, s: Scope, row: BookingRecord) {
+  const parcel = shipmentInput.shape.parcel.parse(row.parcel);
+  const { items, destination: recorded } = await shipmentRegulatoryItems(
+    tx,
+    s,
+    row.deliveryId,
+    positions.parse(row.lines),
+  );
+  const destination = saleDestination.nullish().parse(recorded);
+  if (
+    !row.originShipmentId &&
+    destination &&
+    (destination.kind !== "delivery" ||
+      destination.country !== parcel.recipient.country)
+  )
+    conflict("SHIPMENT_DESTINATION_MISMATCH");
+  return {
+    action: row.originShipmentId
+      ? ("return_transport" as const)
+      : ("label" as const),
+    items,
+    destinationCountry: parcel.recipient.country,
+    shipment: parcel.transport
+      ? {
+          ...parcel.transport,
+          carrier: row.carrier,
+          service: row.service,
+          weightGrams: parcel.weightGrams,
+          lengthMm: parcel.lengthMm,
+          widthMm: parcel.widthMm,
+          heightMm: parcel.heightMm,
+        }
+      : null,
+    reference: { kind: "shipment", id: row.id },
+  };
+}
+
+export async function previewShipmentOperation(tx: DbTx, s: Scope, id: string) {
+  return assessProductOperation(
+    tx,
+    s,
+    await shipmentOperation(tx, s, await shipment(tx, s, id)),
+  );
+}
+
+export async function shipmentLabel(tx: DbTx, s: Scope, id: string) {
+  const row = await shipment(tx, s, id);
+  if (!row.labelFileId) return row;
+  // A label in use or delivered remains a historical document. A prepared
+  // label for a yet-to-be-dispatched parcel requires a fresh decision.
+  if (row.status === "label_created")
+    requireProductOperationAllowed(
+      await assessProductOperation(tx, s, await shipmentOperation(tx, s, row)),
+    );
+  return row;
+}
+
 function validBooking(b: CarrierBooking, reference: string) {
   if (
     b.reference !== reference ||
@@ -182,19 +258,25 @@ export async function bookShipment(s: Scope, id: string) {
     const lookup = await carrier.lookup(row.providerReference);
     if (lookup.status === "unknown")
       conflict("CARRIER_RECONCILIATION_REQUIRED");
-    const booking = validBooking(
+    const booked =
       lookup.status === "found"
         ? lookup.booking
-        : await carrier.book(row.providerReference, {
-            service: row.service,
-            parcel: shipmentInput.shape.parcel.parse(row.parcel),
-          }),
-      row.providerReference,
-    );
+        : await beginBooking(run, s, row, token, carrier);
+    if (!booked) return run((tx) => shipmentRecord(tx, s, id));
+    const booking = validBooking(booked, row.providerReference);
     return await run((tx) =>
       settleBooking(tx, s, id, token, booking, lookup.status === "found"),
     );
-  } catch {
+  } catch (error) {
+    if (error instanceof BookingRefused) {
+      await run(async (tx) => {
+        await tx.financeShipment.updateMany({
+          where: { id, projectId: s.projectId, leaseToken: token },
+          data: { bookingState: "pending", leaseUntil: null, leaseToken: null },
+        });
+      });
+      throw error.cause;
+    }
     // Provider details can contain addresses or secrets. Persist only the state;
     // never roll back an already transmitted intent or retry blindly here.
     return run(async (tx) => {
@@ -209,6 +291,56 @@ export async function bookShipment(s: Scope, id: string) {
     });
   }
 }
+class BookingRefused extends Error {
+  constructor(public override readonly cause: unknown) {
+    super("The checked shipment was not sent to the carrier", { cause });
+  }
+}
+
+async function beginBooking(
+  run: <T>(fn: (tx: DbTx) => Promise<T>) => Promise<T>,
+  scope: Scope,
+  row: BookingRecord,
+  token: string,
+  carrier: NonNullable<ReturnType<typeof shippingCarrier>>,
+) {
+  const prepared = await run(async (tx) => {
+    const current = await shipmentRecord(tx, scope, row.id);
+    if (current.leaseToken !== token || current.bookingState === "booked")
+      return null;
+    try {
+      await requireFinance(tx, scope);
+      await assertProductOperation(
+        tx,
+        scope,
+        await shipmentOperation(tx, scope, current),
+      );
+    } catch (error) {
+      throw new BookingRefused(error);
+    }
+    const { transport: _privateTransport, ...parcel } =
+      shipmentInput.shape.parcel.parse(current.parcel);
+    // The durable intent already exists. Invoke the carrier while the scope
+    // lock still orders this handoff against new rules. Settle the external
+    // response separately so a database rollback never retries provider IO.
+    return {
+      response: carrier
+        .book(current.providerReference, {
+          service: current.service,
+          parcel,
+        })
+        .then(
+          (value) => ({ value }),
+          (error) => ({ error }),
+        ),
+    };
+  });
+  if (!prepared) return null;
+  const response = await prepared.response;
+  if ("error" in response) throw response.error;
+  return response.value;
+}
+
 const rank: Record<string, number> = {
   pending: 0,
   label_created: 1,
@@ -307,24 +439,43 @@ export async function createReturn(
     })
   )
     conflict("RETURN_ALREADY_EXISTS");
-  const parcel = shipmentInput.shape.parcel.parse(origin.parcel);
+  const { transport: _outboundContext, ...parcel } =
+    shipmentInput.shape.parcel.parse(origin.parcel);
+  const { returnTransport, ...request } = i;
   const returned = await insertShipment(
     tx,
     s,
     {
       externalKey: `return:${i.externalKey}`,
       deliveryId: origin.deliveryId,
-      carrier: origin.carrier,
-      service: origin.service,
+      carrier: returnTransport?.carrier ?? origin.carrier,
+      service: returnTransport?.service ?? origin.service,
       lines: positions.parse(origin.lines),
-      parcel: { ...parcel, sender: parcel.recipient, recipient: parcel.sender },
+      parcel: {
+        ...parcel,
+        sender: parcel.recipient,
+        recipient: parcel.sender,
+        ...(returnTransport
+          ? {
+              weightGrams: returnTransport.weightGrams,
+              lengthMm: returnTransport.lengthMm,
+              widthMm: returnTransport.widthMm,
+              heightMm: returnTransport.heightMm,
+              transport: {
+                mode: returnTransport.mode,
+                packaging: returnTransport.packaging,
+                condition: returnTransport.condition,
+              },
+            }
+          : {}),
+      },
     },
     originId,
   );
   const result = await tx.financeReturnCase.create({
     data: {
       ...ids(s),
-      ...i,
+      ...request,
       requestHash,
       companyId: origin.companyId,
       originShipmentId: originId,

@@ -30,7 +30,7 @@ const emptyDeclaration: DeclarationEdit = {
   reviewOn: null,
 };
 
-function CoveragePicker({
+export function CoveragePicker({
   base,
   locale,
   chosen,

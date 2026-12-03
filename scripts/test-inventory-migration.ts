@@ -1,3 +1,4 @@
+import { extendInventoryGrantProbe } from "./test-database.ts";
 /** Rehearse the historical backfill and old-binary insert against synthetic local data. */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -336,6 +337,8 @@ try {
   await migrator.query(
     sql("202612030003_inventory_product_safety"),
   );
+
+  await extendInventoryGrantProbe((statement) => migrator.query(statement));
 
   const grants = spawnSync(
     process.execPath,

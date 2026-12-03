@@ -46,11 +46,18 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       await ship.syncTracking(s, id(req.params as { id: string })),
     );
   });
+  app.get(b + "/shipping/:id/operation", (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+      ship.previewShipmentOperation(tx, s, id(p)),
+    );
+  });
   app.get(b + "/shipping/:id/label", async (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
     const s = await scopeFor(auth, req, projectId(req), FINANCE_READ);
     const row = await scoped(s.workspaceId, s.projectId, async (tx) => {
       await requireFinance(tx, s);
-      return ship.shipment(tx, s, id(req.params as { id: string }));
+      return ship.shipmentLabel(tx, s, id(req.params as { id: string }));
     });
     if (!row.labelFileId) throw new DomainError("NOT_FOUND", 404);
     const file = await readFile(s, row.labelFileId);

@@ -10,6 +10,8 @@ import {
   applyStockDelta,
   resolveSetForOffer,
   validateSetOfferSnapshot,
+  assertProductOperation,
+  assessProductOperation,
 } from "../inventory/contract.ts";
 import { active as inventoryActive } from "../inventory/contract.ts";
 import {
@@ -29,6 +31,12 @@ import {
 } from "../../../../../packages/schemas/src/inventory-bundles.ts";
 import { languageCode } from "../../../../../packages/schemas/src/project-settings.ts";
 import { offerRelationSuggestionsView } from "../../../../../packages/schemas/src/inventory-relations.ts";
+import { saleTransportContext } from "../../../../../packages/schemas/src/customer-shipping.ts";
+import {
+  orderDestination,
+  regulatoryItems,
+  saleDestination,
+} from "./operations-context.ts";
 import { readCompanyData } from "../../platform/management/company-data.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
 import {
@@ -88,6 +96,7 @@ const offerHeader = z.object({
   businessType: z.enum(["B2B", "B2C"]),
   currency,
   contentLanguage: languageCode.optional(),
+  destination: saleDestination.optional(),
   recipient: z.object({
     name: text,
     address: text,
@@ -458,7 +467,7 @@ export async function acceptOffer(tx: DbTx, s: Scope, id: string) {
   if (newer) fail("OFFER_SUPERSEDED");
   // Acceptance converts an offer draft into a commitment. The portal already
   // authorized its exact offer for external buyers without Inventory roles.
-  const { lines } = offerSnapshot.parse(offer.snapshot);
+  const { lines, destination } = offerSnapshot.parse(offer.snapshot);
   const articleTypes = await assertOfferReferences(
     tx,
     s,
@@ -491,6 +500,7 @@ export async function acceptOffer(tx: DbTx, s: Scope, id: string) {
   } catch {
     throw new DomainError("OFFER_TEXT_PDF_UNSUPPORTED", 422);
   }
+  await assertOfferedRegulations(tx, s, "accept", id, lines, sets, destination);
   if (sets?.some(Boolean)) await enableSetSalesWrites(tx);
   const accepted = await tx.financeSaleOffer.update({
     where: { id },
@@ -500,6 +510,32 @@ export async function acceptOffer(tx: DbTx, s: Scope, id: string) {
   await audit(tx, s, "sales.offer.accepted", id, { revision: offer.revision });
   return accepted;
 }
+async function assertOfferedRegulations(
+  tx: DbTx,
+  s: Scope,
+  action: "accept" | "order",
+  offerId: string,
+  lines: z.infer<typeof offerSnapshot>["lines"],
+  sets: Array<SetSnapshot | null> | null,
+  destination?: z.infer<typeof saleDestination>,
+) {
+  const items = await regulatoryItems(
+    tx,
+    s,
+    lines.map((line, position) => ({
+      quantity: line.quantity,
+      line: { ...line, id: offerId, setSnapshot: sets?.[position] ?? null },
+    })),
+  );
+  if (!items.length) return;
+  await assertProductOperation(tx, s, {
+    action,
+    items,
+    destinationCountry: destination?.country ?? null,
+    reference: { kind: "offer", id: offerId },
+  });
+}
+
 export async function createOrder(tx: DbTx, s: Scope, offerId: string) {
   await requireModule(tx, s);
   const offer = found(
@@ -514,9 +550,25 @@ export async function createOrder(tx: DbTx, s: Scope, offerId: string) {
   if (existing) return orderView(tx, s, existing.id);
   const snapshot = offerSnapshot.parse(offer.snapshot);
   const sets = readOfferSets(offer.setSnapshots, snapshot.lines.length);
+  await assertOfferedRegulations(
+    tx,
+    s,
+    "order",
+    offerId,
+    snapshot.lines,
+    sets,
+    snapshot.destination,
+  );
   if (sets?.some(Boolean)) await enableSetSalesWrites(tx);
   const order = await tx.financeSaleOrder.create({
-    data: { ...ids(s), offerId, externalKey: offer.externalKey },
+    data: {
+      ...ids(s),
+      offerId,
+      externalKey: offer.externalKey,
+      ...(snapshot.destination
+        ? { destination: json(snapshot.destination) }
+        : {}),
+    },
   });
   await tx.financeSaleLine.createMany({
     data: snapshot.lines.map(
@@ -560,6 +612,7 @@ export async function orderView(tx: DbTx, s: Scope, id: string) {
   });
   return {
     ...order,
+    destination: await orderDestination(tx, s, order),
     lines: lines.map((l) => ({
       ...l,
       outstanding: l.quantity - l.delivered - l.canceled,
@@ -568,6 +621,67 @@ export async function orderView(tx: DbTx, s: Scope, id: string) {
     invoices,
   };
 }
+export async function changeOrderDestination(
+  tx: DbTx,
+  s: Scope,
+  id: string,
+  raw: unknown,
+) {
+  const order = await orderView(tx, s, id);
+  const input = z
+    .strictObject({
+      expectedVersion: z.number().int().positive(),
+      destination: saleDestination,
+    })
+    .parse(raw);
+  if (order.version !== input.expectedVersion) fail("ORDER_VERSION_CONFLICT");
+  if (
+    order.status === "closed" ||
+    !order.lines.some((line) => line.outstanding > 0)
+  )
+    fail("ORDER_DESTINATION_CLOSED");
+  if (
+    order.destination?.country === input.destination.country &&
+    order.destination.kind === input.destination.kind
+  )
+    return order;
+  await tx.financeSaleOrder.update({
+    where: { id },
+    data: { version: { increment: 1 }, destination: json(input.destination) },
+  });
+  await audit(tx, s, "sales.order.destination_updated", id, {
+    country: input.destination.country,
+    fulfilment: input.destination.kind,
+    previousCountry: order.destination?.country ?? null,
+  });
+  return orderView(tx, s, id);
+}
+
+export async function previewOrderOperations(tx: DbTx, s: Scope, id: string) {
+  const order = await orderView(tx, s, id);
+  const open = order.lines.filter((line) => line.outstanding > 0);
+  const items = await regulatoryItems(
+    tx,
+    s,
+    open.map((line) => ({
+      line,
+      quantity: line.outstanding,
+    })),
+  );
+  if (!items.length) return { assessments: [] };
+  const shared = {
+    items,
+    destinationCountry: order.destination?.country ?? null,
+    reference: { kind: "order", id },
+  };
+  return {
+    assessments: await Promise.all([
+      assessProductOperation(tx, s, { ...shared, action: "reserve" }),
+      assessProductOperation(tx, s, { ...shared, action: "dispatch" }),
+    ]),
+  };
+}
+
 function uniqueLines(lines: Array<{ lineId: string }>) {
   return (
     new Set(lines.map(({ lineId }) => lineId.toLowerCase())).size ===
@@ -626,6 +740,20 @@ export async function reserve(
     if (delta > line.outstanding - line.reserved) fail("STOCK_UNAVAILABLE");
     return { line, delta, components: fulfilmentPositions(line, delta) };
   });
+  const items = await regulatoryItems(
+    tx,
+    s,
+    changes
+      .filter(({ delta }) => delta > 0)
+      .map(({ line, delta }) => ({ line, quantity: delta })),
+  );
+  if (items.length)
+    await assertProductOperation(tx, s, {
+      action: "reserve",
+      items,
+      destinationCountry: order.destination?.country ?? null,
+      reference: { kind: "order", id: orderId },
+    });
   if (changes.some(({ line }) => line.setSnapshot))
     await enableSetSalesWrites(tx);
   // Release first so an amendment can move units between lines of the same
@@ -663,7 +791,13 @@ export async function deliver(
 ) {
   await requireModule(tx, s);
   const i = z
-    .object({ externalKey: key, deliveredOn: day, lines: positions })
+    .object({
+      externalKey: key,
+      deliveredOn: day,
+      lines: positions,
+      destination: saleDestination.optional(),
+      transport: saleTransportContext.optional(),
+    })
     .strict()
     .parse(raw);
   const requestHash = hash({ orderId, ...i });
@@ -674,21 +808,28 @@ export async function deliver(
     if (old.requestHash !== requestHash) fail("RETRY_CONFLICT");
     return old;
   }
-  await orderView(tx, s, orderId);
-  for (const p of i.lines) {
+  const order = await orderView(tx, s, orderId);
+  const destination = i.destination ?? order.destination;
+  const deliveryId = randomUUID();
+  const selected = i.lines.map((p) => {
     const line = found(
-      await tx.financeSaleLine.findFirst({
-        where: { id: p.lineId, orderId, projectId: s.projectId },
-      }),
+      order.lines.find(({ id }) => id === p.lineId.toLowerCase()) ?? null,
     );
     const isPhysical = physicalLine(line);
-    if (
-      p.quantity >
-      (isPhysical
-        ? line.reserved
-        : line.quantity - line.delivered - line.canceled)
-    )
+    if (p.quantity > (isPhysical ? line.reserved : line.outstanding))
       fail("QUANTITY_NOT_RESERVED");
+    return { p, line, isPhysical, quantity: p.quantity };
+  });
+  const items = await regulatoryItems(tx, s, selected);
+  if (items.length)
+    await assertProductOperation(tx, s, {
+      action: "dispatch",
+      items,
+      destinationCountry: destination?.country ?? null,
+      shipment: i.transport ?? null,
+      reference: { kind: "delivery", id: deliveryId },
+    });
+  for (const { p, line, isPhysical } of selected) {
     for (const component of fulfilmentPositions(line, p.quantity)) {
       await applyStockDelta(tx, s, {
         itemId: component.itemId,
@@ -712,10 +853,12 @@ export async function deliver(
   const row = await tx.financeDelivery.create({
     data: {
       ...ids(s),
+      id: deliveryId,
       orderId,
       externalKey: i.externalKey,
       requestHash,
       deliveredOn: new Date(i.deliveredOn),
+      ...(destination ? { destination: json(destination) } : {}),
       lines: json(
         i.lines.map(({ lineId, quantity }) => ({
           lineId: lineId.toLowerCase(),

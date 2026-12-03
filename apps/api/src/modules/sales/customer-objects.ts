@@ -61,5 +61,19 @@ export const offerProvider: CustomerObjectProvider = {
       title: `${o.externalKey} · V${o.revision}`,
     }));
   },
-  accept: acceptOffer,
+  async accept(tx, scope, id) {
+    try {
+      return await acceptOffer(tx, scope, id);
+    } catch (error) {
+      // Buyers get the refusal without the project's internal source references.
+      if (
+        error instanceof DomainError &&
+        ["PRODUCT_OPERATION_BLOCKED", "PRODUCT_OPERATION_INCOMPLETE"].includes(
+          error.code,
+        )
+      )
+        throw new DomainError(error.code, error.status);
+      throw error;
+    }
+  },
 };

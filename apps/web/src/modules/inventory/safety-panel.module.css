@@ -63,3 +63,36 @@
   border-radius: 9px;
   padding: 12px;
 }
+
+.choiceGroup {
+  margin: 0;
+  padding: 8px 0 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.choiceGroup legend {
+  margin: 0;
+  padding: 0;
+  font-weight: 600;
+}
+
+.checkLabel {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 6px;
+  padding-inline-end: 8px;
+}
+
+@media (max-width: 760px) {
+  .checkLabel {
+    min-height: 44px;
+  }
+}
+
+.references {
+  display: grid;
+  gap: 4px;
+  padding-inline-start: 20px;
+}

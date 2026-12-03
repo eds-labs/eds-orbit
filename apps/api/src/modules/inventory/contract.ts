@@ -23,3 +23,4 @@ export {
   validateSetOfferSnapshot,
 } from "./bundles.ts";
 export { offerRelationSuggestions } from "./offer-relations.ts";
+export { assertProductOperation, assessProductOperation, requireProductOperationAllowed } from "./regulatory-operations.ts";

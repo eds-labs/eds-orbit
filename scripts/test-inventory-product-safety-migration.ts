@@ -10,7 +10,7 @@ import {
   encryptFile,
   FILE_ENCRYPTION,
 } from "../apps/api/src/platform/files/crypto.ts";
-import { loadWorktreeTestEnv } from "./test-database.ts";
+import { AP01_7B_MIGRATIONS, loadWorktreeTestEnv } from "./test-database.ts";
 
 assert(
   loadWorktreeTestEnv()?.startsWith("orbit_test_"),
@@ -243,6 +243,125 @@ async function verifyPlaintext() {
   );
 }
 
+async function verifyRegulatoryHistory() {
+  const identities = [id(31), id(32), id(33)];
+  const company = id(34);
+  await database.query(
+    `INSERT INTO "CrmCompany" ("workspaceId","projectId",id,"counterpartyId","externalKey",name)
+    VALUES ($1,$2,$3,$4,'history-company','Synthetic historic customer')`,
+    [...scope, company, makerParty],
+  );
+  await database.query(
+    `INSERT INTO "FinanceSaleOffer" ("workspaceId","projectId",id,"companyId",revision,"externalKey",snapshot)
+    VALUES ($1,$2,$3,$4,1,'legacy-regulatory-offer','{"immutable":true}'::jsonb)`,
+    [...scope, identities[0], company],
+  );
+  await database.query(
+    `INSERT INTO "FinanceSaleOrder" ("workspaceId","projectId",id,"offerId","externalKey")
+    VALUES ($1,$2,$3,$4,'legacy-regulatory-order')`,
+    [...scope, identities[1], identities[0]],
+  );
+  await database.query(
+    `INSERT INTO "FinanceDelivery" ("workspaceId","projectId",id,"orderId","externalKey","requestHash","deliveredOn",lines)
+    VALUES ($1,$2,$3,$4,'legacy-regulatory-delivery','fixture','2026-12-01','[]'::jsonb)`,
+    [...scope, identities[2], identities[1]],
+  );
+  const snapshot = () =>
+    database.query(
+      `
+    SELECT (SELECT snapshot FROM "FinanceSaleOffer" WHERE id=$1) AS offer,
+      (SELECT to_jsonb(o)-'destination' FROM "FinanceSaleOrder" o WHERE id=$2) AS "order",
+      (SELECT to_jsonb(d)-'destination' FROM "FinanceDelivery" d WHERE id=$3) AS delivery`,
+      identities,
+    );
+  const old = (await snapshot()).rows;
+  const legacy = await legacySnapshot();
+  const measured = [];
+  for (const [index, name] of AP01_7B_MIGRATIONS.entries()) {
+    const sql = readMigration(name);
+    let contentionMilliseconds: number | null = null;
+    if (index === 1) {
+      await blocker.query(
+        'BEGIN; LOCK TABLE "FinanceSaleOrder" IN ACCESS SHARE MODE;',
+      );
+      const started = performance.now();
+      await assert.rejects(
+        database.query(
+          sql.replace(
+            "SET LOCAL lock_timeout = '10s';",
+            "SET LOCAL lock_timeout = '125ms';",
+          ),
+        ),
+        { code: "55P03" },
+      );
+      contentionMilliseconds = performance.now() - started;
+      await database.query("ROLLBACK");
+      await blocker.query("ROLLBACK");
+      assert.deepEqual((await snapshot()).rows, old);
+      assert.equal(
+        (
+          await database.query(
+            `SELECT to_regclass('"InventoryRecallRevision"') AS rel`,
+          )
+        ).rows[0].rel,
+        null,
+      );
+    }
+    const start = performance.now();
+    const unfinished = sql.replace(/\bCOMMIT;\s*$/, "");
+    await database.query(unfinished);
+    const migrationMilliseconds = performance.now() - start;
+    const { rows: locks } = await database.query(`
+      SELECT c.relname AS relation, l.mode FROM pg_locks l JOIN pg_class c ON c.oid=l.relation
+      WHERE l.pid=pg_backend_pid() AND l.granted AND c.relname IN ('FinanceSaleOrder','FinanceDelivery','InventoryArticle','InventorySafetyProfile','InventoryMediaVersion')
+      ORDER BY c.relname,l.mode`);
+    await database.query("ROLLBACK");
+    assert.deepEqual((await snapshot()).rows, old);
+    await database.query(sql);
+    assert.deepEqual((await snapshot()).rows, old);
+    assert.deepEqual(await legacySnapshot(), legacy);
+    measured.push({
+      name,
+      migrationMilliseconds,
+      contentionMilliseconds,
+      locks,
+    });
+  }
+  for (const [name, id] of [
+    ["FinanceSaleOrder", identities[1]],
+    ["FinanceDelivery", identities[2]],
+  ]) {
+    const { rows } = await database.query(
+      `SELECT destination FROM "${name}" WHERE id=$1`,
+      [id],
+    );
+    assert.deepEqual(rows, [{ destination: null }]);
+  }
+  const regulated = [
+    "InventoryWeeeRegistration",
+    "InventoryWeeeRegistrationRevision",
+    "InventoryEnergyScheme",
+    "InventoryRegulatoryArticleRevision",
+    "InventoryRegulatoryWeeeCoverage",
+    "InventoryRegulatoryTechnicalEvidence",
+    "InventoryCountryRuleRevision",
+    "InventoryRecallRevision",
+    "InventoryRecallArticle",
+    "InventoryProductOperationCheck",
+  ];
+  for (const name of regulated) {
+    const { rows } = await database.query(
+      `SELECT relrowsecurity,relforcerowsecurity FROM pg_class WHERE relname=$1`,
+      [name],
+    );
+    assert.deepEqual(rows, [
+      { relrowsecurity: true, relforcerowsecurity: true },
+    ]);
+    assert.equal((await database.query(`SELECT * FROM "${name}"`)).rowCount, 0);
+  }
+  return measured;
+}
+
 async function verifyRoles() {
   const grants = spawnSync(
     process.execPath,
@@ -431,6 +550,7 @@ try {
     before,
     "Business, article, relation and media history must survive",
   );
+  const regulatory = await verifyRegulatoryHistory();
   await verifyRoles();
   await verifyPlaintext();
   console.log(
@@ -440,6 +560,7 @@ try {
         migrationMilliseconds,
         contentionMilliseconds,
         locks,
+        regulatory,
       },
       null,
       2,

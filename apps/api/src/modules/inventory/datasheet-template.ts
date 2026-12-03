@@ -251,6 +251,45 @@ function contactText(contact: SafetyProduct["manufacturer"]) {
     .join("\n");
 }
 
+const regulatoryLabels = {
+  en: {
+    weee: "WEEE registration",
+    battery: "Battery configuration",
+    transport: "Transport declaration",
+    energy: "Energy performance",
+  },
+  de: {
+    weee: "WEEE-Registrierung",
+    battery: "Batteriekonfiguration",
+    transport: "Transportdeklaration",
+    energy: "Energiekennzeichnung",
+  },
+  fr: {
+    weee: "Enregistrement DEEE",
+    battery: "Configuration de la batterie",
+    transport: "Déclaration de transport",
+    energy: "Performance énergétique",
+  },
+  pl: {
+    weee: "Rejestracja ZSEE",
+    battery: "Konfiguracja baterii",
+    transport: "Deklaracja transportowa",
+    energy: "Efektywność energetyczna",
+  },
+  el: {
+    weee: "Καταχώριση ΑΗΗΕ",
+    battery: "Διαμόρφωση μπαταρίας",
+    transport: "Δήλωση μεταφοράς",
+    energy: "Ενεργειακή απόδοση",
+  },
+  ru: {
+    weee: "Регистрация WEEE",
+    battery: "Конфигурация батареи",
+    transport: "Транспортная декларация",
+    energy: "Энергоэффективность",
+  },
+};
+
 function safetySections(snapshot: DatasheetSnapshot) {
   const { safety, language } = snapshot;
   if (!safety) return [];
@@ -317,6 +356,12 @@ function safetySections(snapshot: DatasheetSnapshot) {
       ...(product.warningApplicability === "not_applicable"
         ? [{ label: t.warning, value: t.noWarning }]
         : []),
+      ...(["weee", "battery", "transport", "energy"] as const).flatMap((key) =>
+        (product.regulatory?.[key] ?? []).map((value) => ({
+          label: regulatoryLabels[templateLanguage(language)][key],
+          value,
+        })),
+      ),
       ...declarations.map((declaration) => ({
         label: t.declaration,
         value: [

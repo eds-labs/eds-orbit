@@ -30,6 +30,12 @@ export const safetyRules = z.enum([
   "declaration",
   "released_image",
   "released_declaration",
+  "weee",
+  "battery",
+  "transport",
+  "energy",
+  "country_restrictions",
+  "recalls",
 ]);
 export const safetyRoles = z.enum([
   "manufacturer",
@@ -213,6 +219,14 @@ export const safetyAssessmentIssue = z.strictObject({
 });
 const safetyAssessmentProduct = z.strictObject({
   identity: safetyIdentity,
+  regulatory: z
+    .strictObject({
+      weee: z.array(z.string()).optional(),
+      battery: z.array(z.string()).optional(),
+      transport: z.array(z.string()).optional(),
+      energy: z.array(z.string()).optional(),
+    })
+    .optional(),
   manufacturer: safetyContact.nullable(),
   responsible: safetyContact.nullable(),
   ce: z.strictObject({

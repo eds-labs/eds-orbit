@@ -1,3 +1,4 @@
+import { extendInventoryGrantProbe } from "./test-database.ts";
 /** AP01.6b migration and grants over existing variant, successor and trade-set history. */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -218,6 +219,8 @@ async function fingerprints() {
 async function verifyRolesAndRelations() {
   // The earlier relation snapshots have been checked. Current grants need the safety schema.
   await database.query(readMigration("202612030003_inventory_product_safety"));
+  await extendInventoryGrantProbe((sql) => database.query(sql));
+
   const grants = spawnSync(
     process.execPath,
     ["--import", "tsx", "scripts/db-deploy.ts", "--grants-only"],

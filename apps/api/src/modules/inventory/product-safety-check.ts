@@ -26,6 +26,8 @@ import {
   warningView,
 } from "./product-safety-data.ts";
 import { requireInventoryAccess } from "./service.ts";
+import { assessTechnicalSafety } from "./regulatory-technical.ts";
+import { evaluateRestrictions } from "./regulatory-rules.ts";
 
 type Source = Awaited<ReturnType<typeof safetySource>>;
 type Issue = ProductSafetyAssessment["issues"][number];
@@ -395,8 +397,57 @@ export async function assessProductSafety(
       safetySource(tx, scope, id, profile.language, config.defaultLanguage),
     ),
   );
-  const [checked, ...components] = sources.map((source) =>
-    evaluate(source, profile, config.languages, period),
+  const at = new Date(evaluatedAt);
+  const subjectIds = sources.map(({ identity }) => identity.articleId);
+  const policy = profile.rules.some(
+    (rule) => rule === "recalls" || rule === "country_restrictions",
+  )
+    ? await evaluateRestrictions(
+        tx,
+        scope,
+        subjectIds,
+        "accept",
+        profile.market,
+        at,
+      )
+    : null;
+  const [checked, ...components] = await Promise.all(
+    sources.map(async (source) => {
+      const checked = evaluate(source, profile, config.languages, period);
+      const id = source.identity.articleId;
+      const technical = await assessTechnicalSafety(tx, scope, id, {
+        ...profile,
+        at,
+      });
+      checked.issues.push(...technical.issues);
+      const country = profile.rules.includes("country_restrictions");
+      const recalls = profile.rules.includes("recalls");
+      if (country && policy && !policy.required.has(id))
+        checked.issues.push({
+          code: "PRODUCT_COUNTRY_RULE_NOT_CONFIGURED",
+          articleId: id,
+          field: "country_restrictions",
+        });
+      for (const issue of policy?.issues ?? []) {
+        if (issue.articleId !== id) continue;
+        const isRecall = issue.code === "PRODUCT_RECALL_HOLD";
+        if ((isRecall && recalls) || (!isRecall && country))
+          checked.issues.push({
+            ...issue,
+            field: isRecall ? "recalls" : "country_restrictions",
+          });
+      }
+      return {
+        ...checked,
+        product: {
+          ...checked.product,
+          ...(Object.keys(technical.projection).length
+            ? { regulatory: technical.projection }
+            : {}),
+        },
+        sources: { ...checked.sources, technical: technical.revision },
+      };
+    }),
   );
   if (profile.includeComponents && isBundle && !set)
     issues.push({ code: "SET_VERSION_MISSING", articleId, field: "set" });
@@ -415,6 +466,12 @@ export async function assessProductSafety(
       product: checked!.product,
       items: components.map((component) => component.product),
     },
-    [checked!.sources, ...components.map((component) => component.sources)],
+    {
+      subjects: [
+        checked!.sources,
+        ...components.map((component) => component.sources),
+      ],
+      policy: policy?.revisions,
+    },
   );
 }

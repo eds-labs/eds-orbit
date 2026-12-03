@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { transportMode } from "./inventory-regulatory-technical.ts";
 const text = z.string().trim().min(1).max(250);
 export const shippingAddress = z
   .object({
@@ -9,21 +10,33 @@ export const shippingAddress = z
     country: z.string().regex(/^[A-Z]{2}$/),
   })
   .strict();
-export const parcelInput = z
-  .object({
-    sender: shippingAddress,
-    recipient: shippingAddress,
-    weightGrams: z.number().int().min(1).max(70000),
-    lengthMm: z.number().int().min(1).max(3000),
-    widthMm: z.number().int().min(1).max(3000),
-    heightMm: z.number().int().min(1).max(3000),
-  })
-  .strict();
+const carrier = z.string().regex(/^[a-z0-9_-]{1,50}$/);
+const parcelMeasures = z.strictObject({
+  weightGrams: z.number().int().min(1).max(70000),
+  lengthMm: z.number().int().min(1).max(3000),
+  widthMm: z.number().int().min(1).max(3000),
+  heightMm: z.number().int().min(1).max(3000),
+});
+export const shipmentMaterialContext = z.strictObject({
+  mode: transportMode,
+  packaging: text,
+  condition: z.enum(["normal", "damaged", "defective"]),
+});
+export const saleTransportContext = shipmentMaterialContext.extend({
+  carrier,
+  service: text,
+  ...parcelMeasures.shape,
+});
+export const parcelInput = parcelMeasures.extend({
+  sender: shippingAddress,
+  recipient: shippingAddress,
+  transport: shipmentMaterialContext.optional(),
+});
 export const shipmentInput = z
   .object({
     externalKey: z.string().trim().min(1).max(120),
     deliveryId: z.uuid(),
-    carrier: z.string().regex(/^[a-z0-9_-]{1,50}$/),
+    carrier,
     service: text,
     parcel: parcelInput,
     lines: z
@@ -61,6 +74,7 @@ export const returnInput = z
     externalKey: z.string().trim().min(1).max(120),
     reason: text,
     customerMessage: text,
+    returnTransport: saleTransportContext.optional(),
   })
   .strict();
 export const portalInviteInput = z

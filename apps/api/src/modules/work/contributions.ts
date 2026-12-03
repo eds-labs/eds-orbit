@@ -1,3 +1,4 @@
+import { productRecallTask } from "./regulatory-recall-task.ts";
 import { workTeamSource } from "./team-source.ts";
 import type { ModuleContributions } from "../../platform/modules/contributions.ts";
 import { workAttention, workDueScan, workOverview } from "./attention.ts";
@@ -58,6 +59,7 @@ export const WORK_EVENTS = [
 
 /** What the project management module plugs into the platform. */
 export const workContributions: ModuleContributions = {
+  productRecallTask,
   teamSource: workTeamSource,
   available: workSwitchedOn,
   unavailableCode: "WORK_DISABLED",

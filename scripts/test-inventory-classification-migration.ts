@@ -1,3 +1,4 @@
+import { extendInventoryGrantProbe } from "./test-database.ts";
 /** Rehearse AP01.4 on a disposable local database with AP01.3 history. */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -310,6 +311,8 @@ try {
   await migrator.query(
     sql("202612030003_inventory_product_safety"),
   );
+
+  await extendInventoryGrantProbe((sql) => migrator.query(sql));
 
   const grants = spawnSync(
     process.execPath,

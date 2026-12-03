@@ -6,6 +6,7 @@ import type { TeamSource } from "../analytics/team-report.ts";
 import type { ZodObject } from "zod";
 import type { AnalyticsSummaryContribution } from "../analytics/summary.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import type { RecallTrace } from "../../../../../packages/schemas/src/inventory-regulatory.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { FetchLike } from "../../../../../packages/connectors/src/index.ts";
 import type { UserNotificationKind } from "../notifications/members.ts";
@@ -93,6 +94,8 @@ export type WebhookEventDef = {
  * register every module's contributions once at startup.
  */
 export type ModuleContributions = {
+  productRecallTask?: (tx: DbTx, scope: Scope, originPath: string) => Promise<{ id: string }>;
+  productRecallTrace?: (tx: DbTx, scope: Scope, articleIds: string[]) => Promise<RecallTrace>;
   businessPartnerExtension?: BusinessPartnerExtension;
   customerObjects?: readonly CustomerObjectProvider[];
   /** Identifies an ordered product and its frozen component identities after commercial read authorization. */
@@ -1503,6 +1506,14 @@ export function registeredTeamSources(): Array<[string, TeamSource]> {
 /** A registered document owner retains activation and permission checks. */
 export function registeredDocumentReference(owner: string) {
   return current().byModule.get(owner)?.releasedDocumentReference;
+}
+
+export function registeredProductRecallTask() {
+  return current().byModule.get("work")?.productRecallTask;
+}
+
+export function registeredProductRecallTrace(owner: string) {
+  return current().byModule.get(owner)?.productRecallTrace;
 }
 
 export function registeredOrderProductReference(owner: string) {

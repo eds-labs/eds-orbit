@@ -7,6 +7,7 @@ import { ActionForm, formText as t } from "@/platform/ui/action-form";
 import { languageName } from "@/platform/project-settings/catalog";
 import type { Localize, SuggestedSelection } from "./offer-suggestions";
 import { OfferPosition } from "./offer-line-editor";
+import { DestinationFields, destinationFromForm } from "./operation-fields";
 import {
   catalogChoices,
   manual,
@@ -133,6 +134,7 @@ export function OfferEditor({
               "Confirm or cancel the replacement first.",
             ),
           );
+        const destination = destinationFromForm(form);
         return save({
           companyId: offer?.companyId ?? t(form, "companyId"),
           externalKey: offer?.externalKey ?? requestKey,
@@ -140,6 +142,7 @@ export function OfferEditor({
           snapshot: {
             businessType: start?.businessType ?? t(form, "businessType"),
             currency,
+            ...(destination ? { destination } : {}),
             ...(language ? { contentLanguage: language } : {}),
             recipient: start?.recipient ?? {
               name: t(form, "name"),
@@ -183,6 +186,7 @@ export function OfferEditor({
           </select>
         </label>
       )}
+      <DestinationFields L={L} initial={start?.destination} />
       <div className={styles.lines}>
         {lines.map((line, index) => (
           <OfferPosition

@@ -1,5 +1,6 @@
 import { registerRelationRoutes } from "./relation-routes.ts";
 import { registerProductSafetyRoutes } from "./product-safety-routes.ts";
+import { registerTechnicalSafetyRoutes } from "./regulatory-technical-routes.ts";
 import {
   bomActivation,
   bomDraft,
@@ -17,6 +18,7 @@ import { registerInventoryContentAiRoutes } from "./content-ai-routes.ts";
 import { registerVariantMasterRoutes } from "./variant-master.ts";
 import { registerVariantContentRoutes } from "./variant-content.ts";
 import { registerInventoryDatasheetRoutes } from "./datasheet-routes.ts";
+import { registerRegulatoryRoutes } from "./regulatory-routes.ts";
 import type { RouteShorthandOptions } from "fastify";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
 import { inModule } from "./http.ts";
@@ -123,6 +125,8 @@ export const routes: RoutesContribution = (context) => {
   registerVariantRoutes(context, base, routeContract);
   registerRelationRoutes(context, base, routeContract);
   registerProductSafetyRoutes(context, base, routeContract);
+  registerTechnicalSafetyRoutes(context, base, routeContract);
+  registerRegulatoryRoutes(context, base, routeContract);
   registerVariantContentRoutes(context, base, routeContract);
   registerVariantMasterRoutes(context, base, routeContract);
   registerInventoryContentAiRoutes(context, base);

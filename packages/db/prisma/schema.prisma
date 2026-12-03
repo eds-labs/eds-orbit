@@ -4391,6 +4391,7 @@ version Int @default(1)
 }
 
 model FinanceSaleOrder {
+destination Json?
 id String @id @db.Uuid
 workspaceId String @db.Uuid
 projectId String @db.Uuid
@@ -4447,6 +4448,7 @@ requestHash String
 }
 
 model FinanceDelivery {
+destination Json?
 id String @id @db.Uuid
 workspaceId String @db.Uuid
 projectId String @db.Uuid
@@ -4879,6 +4881,91 @@ model FinanceDocumentHandoff {
 }
 
 /// Explicit safety decisions for one concrete article.
+model InventoryWeeeRegistration {
+  id          String @id @db.Uuid
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  holderId    String @db.Uuid
+  market      String
+  system      String
+  numberKey   String
+
+  @@unique([workspaceId, projectId, id])
+  @@unique([projectId, holderId, market, system, numberKey])
+  @@index([projectId, market], map: "inventory_regulatory_registration_market_idx")
+}
+
+model InventoryWeeeRegistrationRevision {
+  id                   String   @id @db.Uuid
+  workspaceId          String   @db.Uuid
+  projectId            String   @db.Uuid
+  registrationId       String   @db.Uuid
+  revision             Int
+  data                 Json
+  evidenceAssignmentId String?  @db.Uuid
+  evidenceAssetId      String?  @db.Uuid
+  evidenceVersionId    String?  @db.Uuid
+  recordedAt           DateTime @default(now()) @db.Timestamptz(3)
+  recordedBy           String
+
+  @@unique([projectId, registrationId, revision])
+}
+
+model InventoryEnergyScheme {
+  id          String @id @db.Uuid
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  productGroup String
+  scale       String
+  ruleVersion String
+  classes     String[]
+
+  @@unique([workspaceId, projectId, id])
+  @@unique([projectId, productGroup, scale, ruleVersion])
+}
+
+model InventoryRegulatoryArticleRevision {
+  id             String   @id @db.Uuid
+  workspaceId    String   @db.Uuid
+  projectId      String   @db.Uuid
+  articleId      String   @db.Uuid
+  articleVersion Int
+  energySchemeId String?  @db.Uuid
+  data           Json
+  recordedAt     DateTime @default(now()) @db.Timestamptz(3)
+  recordedBy     String
+
+  @@unique([workspaceId, projectId, id])
+  @@unique([projectId, articleId, articleVersion])
+}
+
+model InventoryRegulatoryWeeeCoverage {
+  workspaceId       String @db.Uuid
+  projectId         String @db.Uuid
+  articleRevisionId String @db.Uuid
+  registrationId    String @db.Uuid
+  ordinal           Int
+  market            String
+  holderId          String @db.Uuid
+  role              String
+  brand             String
+  equipment         String
+
+  @@id([projectId, articleRevisionId, ordinal])
+  @@index([projectId, registrationId], map: "inventory_regulatory_weee_coverage_idx")
+}
+
+model InventoryRegulatoryTechnicalEvidence {
+  workspaceId       String @db.Uuid
+  projectId         String @db.Uuid
+  articleRevisionId String @db.Uuid
+  assignmentId      String @db.Uuid
+  assetId           String @db.Uuid
+  fileVersionId     String @db.Uuid
+
+  @@id([projectId, articleRevisionId, assignmentId, fileVersionId])
+}
+
 model InventoryProductSafety {
   workspaceId       String    @db.Uuid
   projectId         String    @db.Uuid
@@ -4986,4 +5073,66 @@ model InventorySafetyProfile {
   recordedBy        String
 
   @@unique([projectId, key, version])
+}
+
+model InventoryCountryRuleRevision {
+  id         String    @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId  String    @db.Uuid
+  ruleId     String    @db.Uuid
+  articleId  String    @db.Uuid
+  revision   Int
+  mode       String
+  countries  String[]
+  actions    String[]
+  startAt    DateTime? @db.Timestamptz(3)
+  endAt      DateTime? @db.Timestamptz(3)
+  reason     String
+  source     String?
+  deleted    Boolean   @default(false)
+  recordedBy String
+  recordedAt DateTime @default(now()) @db.Timestamptz(3)
+  @@unique([projectId, articleId, ruleId, revision])
+}
+
+model InventoryRecallRevision {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  recallId    String   @db.Uuid
+  revision    Int
+  title       String
+  reason      String
+  source      String?
+  effectiveAt DateTime @db.Timestamptz(3)
+  status      String
+  hold        Boolean
+  ownerId     String
+  actionReason String?
+  recordedBy  String
+  recordedAt  DateTime @default(now()) @db.Timestamptz(3)
+  @@unique([projectId, recallId, revision])
+  @@unique([workspaceId, projectId, id])
+}
+
+model InventoryRecallArticle {
+  workspaceId String @db.Uuid
+  projectId String @db.Uuid
+  revisionId String @db.Uuid
+  articleId String @db.Uuid
+  @@id([projectId, revisionId, articleId])
+  @@index([projectId, articleId, revisionId], map: "inventory_recall_article_idx")
+}
+
+model InventoryProductOperationCheck {
+  id          String @id @db.Uuid
+  workspaceId String @db.Uuid
+  projectId String @db.Uuid
+  referenceKind String
+  referenceId String @db.Uuid
+  action String
+  assessment Json
+  recordedBy String
+  evaluatedAt DateTime @db.Timestamptz(3)
+  @@index([projectId, referenceKind, referenceId, evaluatedAt], map: "inventory_operation_check_reference_idx")
 }

@@ -14,6 +14,19 @@ export function safetyPath(base: string, articleId: string) {
   return `${base}/articles/${encodeURIComponent(articleId)}/safety`;
 }
 
+export type SafetyPane =
+  | "identity"
+  | "responsible"
+  | "warnings"
+  | "declarations"
+  | "registrations"
+  | "batteries"
+  | "transport"
+  | "energy"
+  | "restrictions"
+  | "recalls"
+  | "check";
+
 export type WarningEdit = Omit<z.output<typeof safetyWarningEdit>, "version">;
 export type DeclarationEdit = Omit<
   z.input<typeof safetyDeclarationEdit>,
@@ -33,6 +46,15 @@ type Edit = (
       labels?: Record<string, string>;
     }
   | { kind: "archive"; id: string }
+  | {
+      kind: "external";
+      pane: SafetyPane;
+      path: string;
+      method: "PUT" | "POST";
+      revision: "article" | "number" | "independent";
+      value: unknown;
+      body: (version: number) => object | null;
+    }
 ) & { key: string };
 type DraftState = {
   version: number;
@@ -81,6 +103,7 @@ export function safetyDraftError(error: DraftState["error"], locale: Locale) {
 
 function payload(edit: Edit, version: number) {
   if (edit.kind === "archive") return { version };
+  if (edit.kind === "external") return edit.body(version);
   const schema =
     edit.kind === "settings"
       ? safetySettingsEdit
@@ -172,21 +195,36 @@ export function useSafetyDraft({
       for (const edit of existing.edits) {
         const previous = version;
         const body = payload(edit, previous);
-        const destination =
-          edit.kind === "warning"
-            ? `${path}/warnings`
-            : edit.kind === "declaration"
-              ? `${path}/declarations`
-              : edit.kind === "archive"
-                ? `${path}/declarations/${encodeURIComponent(edit.id)}/archive`
-                : path;
-        const result = await (
-          edit.kind === "settings" ? put : post
-        )<SafetyArticle>(destination, body);
-        version = result.version;
+        if (edit.kind === "external") {
+          const request = edit.method === "PUT" ? put : post;
+          if (edit.revision === "article") {
+            const result = await request<SafetyArticle>(edit.path, body);
+            version = result.version;
+            onConfirmed?.(result);
+          } else if (edit.revision === "number") {
+            const result = await request<{ version: number }>(edit.path, body);
+            version = result.version;
+          } else {
+            await request<unknown>(edit.path, body);
+          }
+          if (version !== previous) onChanged(previous, version);
+        } else {
+          const destination =
+            edit.kind === "warning"
+              ? `${path}/warnings`
+              : edit.kind === "declaration"
+                ? `${path}/declarations`
+                : edit.kind === "archive"
+                  ? `${path}/declarations/${encodeURIComponent(edit.id)}/archive`
+                  : path;
+          const result = await (
+            edit.kind === "settings" ? put : post
+          )<SafetyArticle>(destination, body);
+          version = result.version;
+          onConfirmed?.(result);
+          onChanged(previous, version);
+        }
         pending = pending.slice(1);
-        onConfirmed?.(result);
-        onChanged(previous, version);
       }
       publish(key, null);
       return true;

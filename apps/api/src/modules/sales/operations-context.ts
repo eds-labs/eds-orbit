@@ -1,0 +1,137 @@
+import { z } from "zod";
+import type { DbTx } from "../../../../../packages/db/src/index.ts";
+import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import { isErpCountryCode } from "../../../../../packages/module-contracts/src/countries.ts";
+import type { SetSnapshot } from "../../../../../packages/schemas/src/inventory-bundles.ts";
+import { DomainError } from "../../shared.ts";
+import { fulfilmentPositions, storedSetSnapshot } from "./set-fulfilment.ts";
+
+export const saleDestination = z.strictObject({
+  kind: z.enum(["delivery", "pickup", "service"]),
+  country: z
+    .string()
+    .regex(/^[A-Z]{2}$/)
+    .refine(isErpCountryCode),
+});
+export type SaleDestination = z.infer<typeof saleDestination>;
+const offeredDestination = z.object({
+  destination: saleDestination.optional(),
+});
+
+export async function orderDestination(
+  tx: DbTx,
+  s: Scope,
+  order: { offerId: string; destination: unknown },
+): Promise<SaleDestination | null> {
+  if (order.destination !== null && order.destination !== undefined)
+    return saleDestination.parse(order.destination);
+  const offer = await tx.financeSaleOffer.findFirst({
+    where: {
+      workspaceId: s.workspaceId,
+      projectId: s.projectId,
+      id: order.offerId,
+    },
+    select: { snapshot: true },
+  });
+  if (!offer) throw new DomainError("NOT_FOUND", 404);
+  return offeredDestination.parse(offer.snapshot).destination ?? null;
+}
+
+type RegulatoryLine = {
+  id: string;
+  articleId?: string | null;
+  itemId?: string | null;
+  setVersionId?: string | null;
+  setSnapshot: unknown;
+};
+
+type RegulatoryItem = {
+  articleId: string;
+  quantity: string;
+  unit?: string;
+  setVersionId?: string;
+};
+
+function frozenSet(line: RegulatoryLine): SetSnapshot | null {
+  const snapshot = storedSetSnapshot({ ...line, itemId: line.itemId ?? null });
+  if (
+    (line.setVersionId && snapshot?.versionId !== line.setVersionId) ||
+    (snapshot && line.articleId?.toLowerCase() !== snapshot.articleId)
+  )
+    throw new DomainError("SET_OFFER_SNAPSHOT_INVALID", 409);
+  return snapshot;
+}
+
+/** Preserve every genuine selected quantity and both levels of a committed set. */
+export async function regulatoryItems(
+  tx: DbTx,
+  s: Scope,
+  positions: Array<{ line: RegulatoryLine; quantity: number }>,
+): Promise<RegulatoryItem[]> {
+  const where = { workspaceId: s.workspaceId, projectId: s.projectId };
+  const stockIds = [
+    ...new Set(
+      positions.flatMap(({ line }) =>
+        line.itemId ? [line.itemId.toLowerCase()] : [],
+      ),
+    ),
+  ];
+  const articleIds = [
+    ...new Set(
+      positions.flatMap(({ line }) =>
+        line.articleId ? [line.articleId.toLowerCase()] : [],
+      ),
+    ),
+  ];
+  const [stock, articles] = await Promise.all([
+    stockIds.length
+      ? tx.financeStockItem.findMany({
+          where: { ...where, id: { in: stockIds } },
+          select: { id: true, articleId: true, unit: true },
+        })
+      : [],
+    articleIds.length
+      ? tx.inventoryArticle.findMany({
+          where: { ...where, id: { in: articleIds } },
+          select: { id: true, unit: true, baseUnitCode: true },
+        })
+      : [],
+  ]);
+  const stockById = new Map(stock.map((row) => [row.id, row]));
+  const articlesById = new Map(articles.map((row) => [row.id, row]));
+  return positions.flatMap(({ line, quantity }) => {
+    const set = frozenSet(line);
+    if (line.itemId && !stockById.has(line.itemId.toLowerCase()))
+      throw new DomainError("NOT_FOUND", 404);
+    const stockItem = line.itemId
+      ? stockById.get(line.itemId.toLowerCase())
+      : undefined;
+    const articleId =
+      set?.articleId ?? stockItem?.articleId ?? line.articleId?.toLowerCase();
+    if (!articleId) return [];
+    const article = articlesById.get(articleId);
+    const unit = stockItem?.unit ?? article?.baseUnitCode ?? article?.unit;
+    const parent: RegulatoryItem = {
+      articleId,
+      quantity: String(quantity),
+      ...(unit ? { unit } : {}),
+      ...(set ? { setVersionId: set.versionId } : {}),
+    };
+    if (!set) return [parent];
+    // Reuse the stock fulfilment arithmetic and maximum representable quantity.
+    const committed = new Map(
+      fulfilmentPositions({ ...line, itemId: null }, quantity).map(
+        (position) => [position.itemId, position.quantity],
+      ),
+    );
+    return [
+      parent,
+      ...set.components.map((component) => ({
+        articleId: component.articleId,
+        quantity: String(committed.get(component.itemId)!),
+        unit: component.baseUnitCode,
+        setVersionId: set.versionId,
+      })),
+    ];
+  });
+}

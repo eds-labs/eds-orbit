@@ -29,7 +29,9 @@ import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { authorize } from "../../platform/tenancy/permissions.ts";
 import { READ } from "./permissions.ts";
 import { storedSetSnapshot } from "./set-fulfilment.ts";
+import { regulatoryItems } from "./operations-context.ts";
 export { fulfilmentPositions } from "./set-fulfilment.ts";
+export { regulatoryItems, saleDestination } from "./operations-context.ts";
 async function readReference(tx: DbTx, s: Scope) {
   await requireModule(tx, s);
   const actor = await actorScope(s.workspaceId, s.projectId, s.userId);
@@ -117,6 +119,54 @@ export async function fulfilmentReference(tx: DbTx, s: Scope, id: string) {
   const [physical] = await physicalPositions(tx, s, [delivery]);
   return { delivery, order, offer, ...physical! };
 }
+/** An authorized Logistics action needs item identity, not access to Sales records. */
+export async function shipmentRegulatoryItems(
+  tx: DbTx,
+  s: Scope,
+  deliveryId: string,
+  positions: Array<{ lineId: string; quantity: number }>,
+) {
+  const tenant = { workspaceId: s.workspaceId, projectId: s.projectId };
+  const delivery = await tx.financeDelivery.findFirst({
+    where: { ...tenant, id: deliveryId },
+    select: { orderId: true, lines: true, destination: true },
+  });
+  if (!delivery) throw new DomainError("NOT_FOUND", 404);
+  const known = new Map(
+    recordedPositions
+      .parse(delivery.lines)
+      .map(({ lineId, quantity }) => [lineId, quantity]),
+  );
+  const lines = await tx.financeSaleLine.findMany({
+    where: {
+      ...tenant,
+      orderId: delivery.orderId,
+      id: { in: positions.map((row) => row.lineId) },
+    },
+    select: {
+      id: true,
+      articleId: true,
+      itemId: true,
+      setSnapshot: true,
+      setVersionId: true,
+    },
+  });
+  const selected = positions.map(({ lineId, quantity }) => {
+    const line = lines.find(({ id }) => id === lineId);
+    if (
+      !line ||
+      quantity > (known.get(lineId) ?? 0) ||
+      (!line.itemId && !line.setSnapshot)
+    )
+      throw new DomainError("SHIPMENT_LINE_NOT_PHYSICAL", 409);
+    return { line, quantity };
+  });
+  return {
+    items: await regulatoryItems(tx, s, selected),
+    destination: delivery.destination,
+  };
+}
+
 export async function saleLineReference(tx: DbTx, s: Scope, id: string) {
   await readReference(tx, s);
   const line = await tx.financeSaleLine.findFirst({

@@ -86,3 +86,16 @@ export function loadWorktreeTestEnv(file = worktreeTestEnvFile) {
   process.env.QUEUE_NAMESPACE = namespace;
   return database;
 }
+
+
+export const AP01_7B_MIGRATIONS = [
+  "202612030004_inventory_regulatory_data",
+  "202612030005_inventory_operational_product_safety",
+] as const;
+
+/** Historical fixtures reach the current schema only after their original checks,
+ * immediately before exercising the current least-privilege grants. */
+export async function extendInventoryGrantProbe(query: (statement: string) => Promise<unknown>) {
+  for (const migration of AP01_7B_MIGRATIONS)
+    await query(readFileSync(`packages/db/prisma/migrations/${migration}/migration.sql`, "utf8"));
+}

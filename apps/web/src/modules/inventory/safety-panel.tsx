@@ -8,10 +8,18 @@ import type {
 } from "../../../../../packages/schemas/src/inventory-safety.ts";
 import type { ArticleDetail } from "./api";
 import { InventoryRequestError } from "./inventory-request-error";
-import { AssessmentPanel, type SafetyPane } from "./safety-assessment";
+import { AssessmentPanel } from "./safety-assessment";
 import { IdentityAndManufacturer, ResponsibleEditor } from "./safety-contacts";
 import { DeclarationsEditor } from "./safety-declarations";
-import { safetyDraftError, safetyPath, type SafetyDraft } from "./safety-draft";
+import {
+  safetyDraftError,
+  safetyPath,
+  type SafetyDraft,
+  type SafetyPane,
+} from "./safety-draft";
+import { CountryRestrictions } from "./safety-restrictions";
+import { RecallPanel } from "./safety-recalls";
+import { TechnicalSafetyPanel } from "./safety-technical";
 import { safetyCopy } from "./safety-fields";
 import { ApplicabilityValue, WarningEditor } from "./safety-warnings";
 import { useInventoryQuery } from "./use-inventory-query";
@@ -34,6 +42,10 @@ export function SafetyPanel({
   profileWrite,
   draft,
   orderLineId,
+  requestedPane,
+  recallId,
+  recallWrite,
+  onRecallChanged,
   onShowArticleSection,
 }: {
   article: ArticleDetail;
@@ -44,17 +56,26 @@ export function SafetyPanel({
   profileWrite: boolean;
   draft: SafetyDraft;
   orderLineId: string | null;
+  requestedPane?: "restrictions" | "recalls" | "transport";
+  recallId: string | null;
+  recallWrite: boolean;
+  onRecallChanged: () => void;
   onShowArticleSection: (section: "master" | "documents" | "media") => void;
 }) {
   const L = safetyCopy(locale);
   const initialEdit = draft.local?.edits[0];
-  const [pane, setPane] = useState<SafetyPane>(() =>
-    orderLineId
-      ? "check"
-      : initialEdit?.kind === "settings"
-        ? initialEdit.pane
-        : (editPane(initialEdit?.key) ?? "identity"),
+  const [pane, setPane] = useState<SafetyPane>(
+    () =>
+      requestedPane ??
+      (orderLineId
+        ? "check"
+        : initialEdit?.kind === "settings" || initialEdit?.kind === "external"
+          ? initialEdit.pane
+          : (editPane(initialEdit?.key) ?? "identity")),
   );
+  useEffect(() => {
+    if (requestedPane) setPane(requestedPane);
+  }, [requestedPane, recallId]);
   const [saved, setSaved] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const result = useInventoryQuery<SafetyArticle>(safetyPath(base, article.id));
@@ -87,15 +108,34 @@ export function SafetyPanel({
   const hasConflict =
     Boolean(draft.local && draft.local.version < view.version) ||
     draft.local?.error === "conflict";
-  const error = safetyDraftError(
-    hasConflict ? "conflict" : (draft.local?.error ?? null),
-    locale,
+  const failedEdit = draft.local?.edits.find(
+    ({ key }) => key === draft.local?.failedEdit,
   );
+  const recallConflict =
+    draft.local?.error === "conflict" &&
+    failedEdit?.kind === "external" &&
+    failedEdit.pane === "recalls";
+  const error = recallConflict
+    ? L(
+        "Der Rückruf wurde inzwischen geändert. Dein Entwurf ist erhalten. Prüfe den aktuellen Vorgang.",
+        "The recall changed in the meantime. Your draft is still here. Review the current case.",
+      )
+    : safetyDraftError(
+        hasConflict ? "conflict" : (draft.local?.error ?? null),
+        locale,
+      );
   function stage(
     patch: Partial<SafetySettings>,
     newContact = settingsEdit?.contact,
   ) {
-    if (!view || pane === "check") return;
+    if (
+      !view ||
+      (pane !== "identity" &&
+        pane !== "responsible" &&
+        pane !== "warnings" &&
+        pane !== "declarations")
+    )
+      return;
     setSaved(false);
     draft.update(view.version, {
       kind: "settings",
@@ -124,7 +164,9 @@ export function SafetyPanel({
     const target =
       failure === "settings" && settingsEdit
         ? settingsEdit.pane
-        : editPane(failure);
+        : failedEdit?.kind === "external"
+          ? failedEdit.pane
+          : editPane(failure);
     if (target) openPane(target);
   }
 
@@ -177,6 +219,21 @@ export function SafetyPanel({
             id: "declarations",
             label: L("CE und Konformitätsnachweise", "CE and declarations"),
           },
+          { id: "registrations", label: L("Registrierungen", "Registrations") },
+          { id: "batteries", label: L("Batterien", "Batteries") },
+          {
+            id: "transport",
+            label: L(
+              "Gefahrgut und Transport",
+              "Dangerous goods and transport",
+            ),
+          },
+          {
+            id: "energy",
+            label: L("Energiekennzeichnung", "Energy labelling"),
+          },
+          { id: "restrictions", label: L("Länderregeln", "Country rules") },
+          { id: "recalls", label: L("Rückrufe", "Recalls") },
           { id: "check", label: L("Prüfstatus", "Assessment status") },
         ]}
       >
@@ -261,6 +318,44 @@ export function SafetyPanel({
               onShowDocuments={() => onShowArticleSection("documents")}
             />
           )}
+          {(pane === "registrations" ||
+            pane === "batteries" ||
+            pane === "transport" ||
+            pane === "energy") && (
+            <TechnicalSafetyPanel
+              pane={pane}
+              view={view}
+              base={base}
+              locale={locale}
+              write={write}
+              draft={draft}
+            />
+          )}
+          {pane === "restrictions" && (
+            <CountryRestrictions
+              articleId={article.id}
+              articleVersion={view.version}
+              base={base}
+              locale={locale}
+              write={write && profileWrite}
+              draft={draft}
+            />
+          )}
+          {pane === "recalls" && (
+            <RecallPanel
+              key={recallId ?? "overview"}
+              base={base}
+              article={article}
+              articleVersion={view.version}
+              projectId={projectId}
+              locale={locale}
+              write={recallWrite}
+              canTransition={profileWrite}
+              draft={draft}
+              initialId={recallId}
+              onChanged={onRecallChanged}
+            />
+          )}
           {pane === "check" && (
             <AssessmentPanel
               view={view}
@@ -277,7 +372,7 @@ export function SafetyPanel({
           )}
         </fieldset>
       </RecordTabs>
-      {write && draft.dirty && (
+      {(write || recallWrite) && draft.dirty && (
         <div className={styles.actions}>
           <Button
             type="button"

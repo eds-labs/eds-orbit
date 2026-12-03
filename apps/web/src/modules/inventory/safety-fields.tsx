@@ -52,7 +52,7 @@ export function TextField({
   value: string;
   onChange: (value: string) => void;
   maxLength?: number;
-  type?: "text" | "date" | "search";
+  type?: "text" | "date" | "datetime-local" | "search";
   multiline?: boolean;
 }) {
   const id = useId();

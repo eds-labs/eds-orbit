@@ -99,6 +99,17 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       sales.orderView(tx, s, id(p)),
     ),
   );
+  app.put(b + "/sales/orders/:id/destination", (req) =>
+    inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+      sales.changeOrderDestination(tx, s, id(p), req.body),
+    ),
+  );
+  app.get(b + "/sales/orders/:id/operations", (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+      sales.previewOrderOperations(tx, s, id(p)),
+    );
+  });
   app.post(b + "/sales/orders/:id/reserve", (req) =>
     inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
       sales.reserve(tx, s, id(p), req.body),

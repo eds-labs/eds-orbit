@@ -326,6 +326,8 @@ try {
   await migrator.query('GRANT SELECT,INSERT ON "InventoryProductSafety","InventoryProductSafetyRevision","InventorySafetyWarningRevision","InventoryProductDeclaration","InventoryProductDeclarationArticle","InventorySafetyProfile" TO orbit_app');
   await migrator.query('GRANT UPDATE (model,"partnerId","addressId","contactId","responsibleRole","responsibleReason","responsibleFrom","responsibleUntil","warningState","warningReason","ceState","ceReason","ceMarking","updatedAt","updatedBy") ON "InventoryProductSafety" TO orbit_app');
   await migrator.query('GRANT UPDATE ("archivedAt","archivedBy") ON "InventoryProductDeclaration" TO orbit_app');
+  await migrator.query('GRANT SELECT,INSERT ON "InventoryWeeeRegistration","InventoryWeeeRegistrationRevision","InventoryEnergyScheme","InventoryRegulatoryArticleRevision","InventoryRegulatoryWeeeCoverage","InventoryRegulatoryTechnicalEvidence" TO orbit_app');
+  await migrator.query('GRANT SELECT,INSERT ON "InventoryCountryRuleRevision","InventoryRecallRevision","InventoryRecallArticle","InventoryProductOperationCheck" TO orbit_app');
   // Media versions are append-only and their scoped references are permanent.
   await migrator.query(
     'GRANT SELECT,INSERT ON "InventoryMediaAsset","InventoryMediaVersion","InventoryMediaAssignment","InventoryMediaRelease" TO orbit_app',

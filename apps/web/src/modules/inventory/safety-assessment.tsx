@@ -22,7 +22,7 @@ import {
 } from "../../../../../packages/schemas/src/inventory-safety.ts";
 import { articleHref } from "./article-navigation";
 import { InventoryRequestError } from "./inventory-request-error";
-import { safetyPath } from "./safety-draft";
+import { safetyPath, type SafetyPane } from "./safety-draft";
 import { Choice, ContactDetails, safetyCopy, TextField } from "./safety-fields";
 import { useInventoryQuery } from "./use-inventory-query";
 import styles from "./safety-panel.module.css";
@@ -32,8 +32,6 @@ type Issue = z.infer<typeof safetyAssessmentIssue>;
 type Product = NonNullable<z.infer<typeof productSafetyAssessment>["product"]>;
 type Profile = z.infer<typeof safetyProfile>;
 type ProfileEdit = z.input<typeof safetyProfileEdit>;
-export type SafetyPane =
-  "identity" | "responsible" | "warnings" | "declarations" | "check";
 
 const scopes = {
   internal: ["Interne Prüfung", "Internal assessment"],
@@ -52,6 +50,12 @@ const ruleLabels = {
     "Freigegebene Konformitätserklärung",
     "Released declaration of conformity",
   ],
+  weee: ["WEEE-Registrierung", "WEEE registration"],
+  battery: ["Batterieinformationen", "Battery information"],
+  transport: ["Gefahrgutangaben", "Declared dangerous goods"],
+  energy: ["Energiekennzeichnung", "Energy labelling"],
+  country_restrictions: ["Länderregeln", "Country rules"],
+  recalls: ["Rückrufe", "Recalls"],
 } satisfies Record<z.infer<typeof safetyRules>, [string, string]>;
 
 const messages: Record<string, [string, string]> = {
@@ -139,6 +143,54 @@ const messages: Record<string, [string, string]> = {
     "Der für die Prüfung benötigte Stücklistenstand fehlt.",
     "The bill of materials required by the assessment is missing.",
   ],
+  REGULATORY_APPLICABILITY_UNKNOWN: [
+    "Die Anwendbarkeit ist für diesen Bereich ungeklärt.",
+    "Applicability for this area needs assessment.",
+  ],
+  WEEE_MARKET_COVERAGE_REQUIRED: [
+    "Für den Zielmarkt fehlt eine ausdrücklich zugeordnete WEEE-Registrierung.",
+    "An explicit WEEE registration for the target market is missing.",
+  ],
+  WEEE_DESIGNATION_MISMATCH: [
+    "WEEE-Zuordnung und Geltungsbereich der Registrierung stimmen nicht überein.",
+    "The WEEE designation conflicts with the registration scope.",
+  ],
+  WEEE_OUTSIDE_VALIDITY: [
+    "Die zugeordnete WEEE-Registrierung liegt außerhalb ihrer Gültigkeit.",
+    "The linked WEEE registration is outside its validity period.",
+  ],
+  WEEE_EVIDENCE_UNAVAILABLE: [
+    "Der WEEE-Nachweis steht für die gewählte Ausgabe nicht zur Verfügung.",
+    "The WEEE evidence is unavailable for the selected output.",
+  ],
+  BATTERY_CONFIGURATION_REQUIRED: [
+    "Ergänze die geprüfte Batteriekonfiguration und ihren Nachweis.",
+    "Complete the reviewed battery configuration and its evidence.",
+  ],
+  TRANSPORT_DECLARATION_REQUIRED: [
+    "Ergänze die Transportdeklaration und ihren Nachweis.",
+    "Complete the transport declaration and its evidence.",
+  ],
+  ENERGY_SCHEME_OR_PROOF_REQUIRED: [
+    "Ergänze die Energieklassifikation samt Label und Produktdatenblatt.",
+    "Complete the energy classification with its label and product information sheet.",
+  ],
+  PRODUCT_COUNTRY_RULE_NOT_CONFIGURED: [
+    "Für den Artikel fehlt eine ausdrückliche Länderregel im Prüfkontext.",
+    "The article lacks an explicit country rule for this assessment.",
+  ],
+  PRODUCT_COUNTRY_RESTRICTED: [
+    "Eine wirksame Länderregel beschränkt den Zielmarkt.",
+    "An effective country rule restricts the target market.",
+  ],
+  PRODUCT_DESTINATION_REQUIRED: [
+    "Das erforderliche Bestimmungsland fehlt.",
+    "The required destination country is missing.",
+  ],
+  PRODUCT_RECALL_HOLD: [
+    "Ein Rückruf sperrt den Ausgang des betroffenen Artikels.",
+    "A recall places an outbound hold on the affected article.",
+  ],
 };
 
 const fieldLabels: Record<string, [string, string]> = {
@@ -206,6 +258,12 @@ const findingPanes: Record<string, SafetyPane> = {
   warnings: "warnings",
   ce: "declarations",
   declarations: "declarations",
+  weee: "registrations",
+  battery: "batteries",
+  transport: "transport",
+  energy: "energy",
+  country_restrictions: "restrictions",
+  recalls: "recalls",
 };
 
 function ScopeOptions({ locale }: { locale: Locale }) {
@@ -522,6 +580,28 @@ function ProductSources({
             </li>
           ))}
         </ul>
+      )}
+      {product.regulatory && (
+        <dl className={styles.facts}>
+          {(["weee", "battery", "transport", "energy"] as const).map(
+            (field) => {
+              const values = product.regulatory?.[field];
+              if (!values?.length) return null;
+              return (
+                <div key={field}>
+                  <dt>{ruleLabels[field][locale === "de" ? 0 : 1]}</dt>
+                  <dd>
+                    <ul className={styles.references}>
+                      {values.map((text, index) => (
+                        <li key={index}>{text}</li>
+                      ))}
+                    </ul>
+                  </dd>
+                </div>
+              );
+            },
+          )}
+        </dl>
       )}
       {product.declarations.length > 0 && (
         <ul>

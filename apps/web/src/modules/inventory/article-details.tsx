@@ -18,6 +18,8 @@ import {
   Textarea,
 } from "@/components/ui/primitives";
 import { ArrowUpRight } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import type { CountryRestrictions } from "../../../../../packages/schemas/src/inventory-regulatory.ts";
 import { ApiError } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import {
@@ -34,7 +36,7 @@ import {
 } from "./api";
 import { ArticleIdentifiers, ArticleUnits } from "./article-identifiers-units";
 import { InventoryRequestError } from "./inventory-request-error";
-import type { useInventoryQuery } from "./use-inventory-query";
+import { useInventoryQuery } from "./use-inventory-query";
 import {
   bookingKinds,
   bookingQuantity,
@@ -52,6 +54,7 @@ import type { BundleDraft } from "./bundle-draft";
 import type { RelationDraft } from "./relation-draft";
 import { RelationPanel } from "./relation-panel";
 import { SafetyPanel } from "./safety-panel";
+import { restrictionsPath } from "./safety-restrictions";
 import type { SafetyDraft } from "./safety-draft";
 import { unitLabel } from "./unit-label";
 import styles from "./article-details.module.css";
@@ -1465,11 +1468,32 @@ export function ArticleDetails({
   const [savedId, setSavedId] = useState<string | null>(null);
   const [handledIssue, setHandledIssue] = useState<ArticleDraft["issue"]>(null);
   const articleId = detail?.id;
+  const params = useSearchParams();
+  const sectionParam = params.get("safetyPane");
+  const sectionFromLink =
+    sectionParam === "restrictions" || sectionParam === "recalls" || sectionParam === "transport"
+      ? sectionParam : undefined;
+  const recallParam = params.get("recall");
+  const recallFromLink = recallParam && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(recallParam) ? recallParam : null;
+  const [regulatoryNavigation, setRegulatoryNavigation] = useState<{
+    articleId: string;
+    pane: "restrictions" | "recalls";
+    recallId: string | null;
+    sequence: number;
+  } | null>(null);
+  const localRegulatory = regulatoryNavigation?.articleId === articleId ? regulatoryNavigation : null;
+  const restrictions = useInventoryQuery<CountryRestrictions>(articleId ? restrictionsPath(base, articleId) : null);
+  const restrictionsVersion = useRef(detail?.version);
+  useEffect(() => {
+    if (restrictionsVersion.current === detail?.version) return;
+    restrictionsVersion.current = detail?.version;
+    restrictions.refresh();
+  }, [detail?.version, restrictions]);
   const relationError = relationDraft.local?.error;
   const selectedTab =
     tab?.articleId === articleId && tab?.tab
       ? tab.tab
-      : safetyDraft.dirty || safetyOrderLineId
+      : safetyDraft.dirty || safetyOrderLineId || sectionFromLink
         ? "safety"
         : relationDraft.dirty
         ? "relations"
@@ -1478,10 +1502,14 @@ export function ArticleDetails({
           : full ? "master" : "overview";
   useEffect(() => {
     if (!articleId || tab?.articleId === articleId) return;
-    if (safetyDraft.dirty || safetyOrderLineId) setTab({ articleId, tab: "safety" });
+    if (safetyDraft.dirty || safetyOrderLineId || sectionFromLink) setTab({ articleId, tab: "safety" });
     else if (relationDraft.dirty) setTab({ articleId, tab: "relations" });
     else if (bundleDraft.dirty) setTab({ articleId, tab: "bom" });
-  }, [articleId, relationDraft.dirty, bundleDraft.dirty, safetyDraft.dirty, safetyOrderLineId, tab?.articleId]);
+  }, [articleId, relationDraft.dirty, bundleDraft.dirty, safetyDraft.dirty, safetyOrderLineId, sectionFromLink, tab?.articleId]);
+  useEffect(() => {
+    setRegulatoryNavigation(null);
+    if (articleId && sectionFromLink) setTab({ articleId, tab: "safety" });
+  }, [articleId, sectionFromLink, recallFromLink]);
   useEffect(() => {
     if (articleId && relationError) setTab({ articleId, tab: "relations" });
   }, [articleId, relationError]);
@@ -1569,8 +1597,31 @@ export function ArticleDetails({
   if (!detail) return feedback;
   const stockRestriction = detail.master.eligibility.stock;
   const showMaster = active === "master" || active === "release" || active === "commercial" || active === "internal";
+  function openRegulatory(pane: "restrictions" | "recalls", recallId: string | null) {
+    if (!articleId) return;
+    setRegulatoryNavigation((previous) => ({ articleId, pane, recallId, sequence: (previous?.sequence ?? 0) + 1 }));
+    setTab({ articleId, tab: "safety" });
+  }
+  const activeCountries = restrictions.data?.rules.some(
+    ({ id: ruleId, mode }) => mode !== "unrestricted" && restrictions.data?.activeRuleIds.includes(ruleId),
+  );
+  const activeRecalls = restrictions.data?.activeRecalls ?? [];
   const body = (
     <>
+      {(activeCountries || activeRecalls.length > 0) && (
+        <Alert kind="warning">
+          {activeCountries && (
+            <Button type="button" size="sm" variant="ghost" onClick={() => openRegulatory("restrictions", null)}>
+              {L("Aktive Länderregeln prüfen", "Review active country rules")}
+            </Button>
+          )}
+          {activeRecalls.map((recall) => (
+            <Button key={recall.id} type="button" size="sm" variant="ghost" onClick={() => openRegulatory("recalls", recall.id)}>
+              {L("Ausgangssperre", "Outbound hold")} · {recall.title}
+            </Button>
+          ))}
+        </Alert>
+      )}
       {draft.issue && (
         <DraftFeedback draft={draft} id={id} categories={categoryMap} L={L} />
       )}
@@ -1630,9 +1681,12 @@ export function ArticleDetails({
         />
       )}
       {active === "safety" && (
-        <SafetyPanel key={detail.id} article={detail} base={base} projectId={projectId} locale={locale}
+        <SafetyPanel key={`${detail.id}:${localRegulatory?.sequence ?? 0}`} article={detail} base={base} projectId={projectId} locale={locale}
           draft={safetyDraft} write={write && detail.master.lifecycle !== "archived"}
           profileWrite={safetyProfileWrite} orderLineId={safetyOrderLineId}
+          requestedPane={localRegulatory?.pane ?? sectionFromLink}
+          recallId={localRegulatory ? localRegulatory.recallId : recallFromLink}
+          recallWrite={write} onRecallChanged={restrictions.refresh}
           onShowArticleSection={(section) => {
             setTab({ articleId: detail.id, tab: section === "documents" && !full ? "media" : section });
             if (full) requestAnimationFrame(() => sectionHeading.current?.focus());

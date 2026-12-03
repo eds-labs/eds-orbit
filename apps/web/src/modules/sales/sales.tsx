@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useWorkspace } from "@/components/workspace-context";
 import { Alert, Button, Empty, Loading } from "@/components/ui/primitives";
-import { api, ApiError, post, useResource } from "@/lib/api";
+import { api, ApiError, post, put, useResource } from "@/lib/api";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
 import {
   ActionForm,
@@ -24,9 +24,20 @@ import {
   type OfferCatalog,
   type OfferContext,
 } from "./offer-editor";
+import type { Destination } from "./offer-draft";
+import {
+  DestinationFields,
+  destinationFromForm,
+  OrderOperationPreview,
+  SaleTransportFields,
+  saleTransportFromForm,
+} from "./operation-fields";
 type Order = {
   id: string;
   offerId: string;
+  version: number;
+  status: string;
+  destination: Destination | null;
   lines: Array<
     LineText & {
       id: string;
@@ -69,6 +80,27 @@ function isPhysicalLine(line: Order["lines"][number]) {
 }
 const today = () => new Date().toISOString().slice(0, 10);
 const salePolicyErrors = new Map<string, readonly [string, string]>([
+  [
+    "PRODUCT_OPERATION_BLOCKED",
+    [
+      "Eine aktuelle Länder- oder Rückrufregel sperrt diesen Schritt. Öffne Regeln und Sperren für die betroffenen Artikel.",
+      "A current country rule or recall blocks this action. Open the rule and hold review for affected articles.",
+    ],
+  ],
+  [
+    "PRODUCT_OPERATION_INCOMPLETE",
+    [
+      "Für diesen Schritt fehlen erforderliche Angaben oder Transportnachweise.",
+      "This action requires additional destination information or transport evidence.",
+    ],
+  ],
+  [
+    "ORDER_VERSION_CONFLICT",
+    [
+      "Der Erfüllungsort wurde inzwischen geändert. Lade den Auftrag erneut.",
+      "The destination has changed. Reload the order.",
+    ],
+  ],
   [
     "ARTICLE_NOT_OPERATIONAL",
     [
@@ -170,9 +202,10 @@ export function SalesView() {
   const context = useResource<OfferContext>(base + "/context");
   const data = useResource<Sales>(base);
   const [selectedInvoice, setSelectedInvoice] = useState<string | null>(null);
-  const act = async (path: string, body: unknown = {}) => {
+  const act = async (path: string, body: unknown = {}, method = "POST") => {
     try {
-      await post(base + path, body);
+      if (method === "PUT") await put(base + path, body);
+      else await post(base + path, body);
       data.refresh();
     } catch (error) {
       const message =
@@ -303,6 +336,55 @@ export function SalesView() {
             {L("Auftrag", "Order")} ·{" "}
             {offersById.get(o.offerId)?.recipient.name}
           </h2>
+          <p>
+            {L("Bestimmungsland", "Destination country")} ·{" "}
+            {o.destination?.country ?? L("Noch offen", "Not yet specified")}
+          </p>
+          {o.lines.some((line) => line.outstanding > 0) && (
+            <>
+              <OrderOperationPreview
+                key={o.version}
+                url={`${base}/orders/${o.id}/operations`}
+                articleHref={
+                  inventoryReadable
+                    ? shell.hrefOf("inventory-article")
+                    : undefined
+                }
+                L={L}
+              />
+              {write && o.status !== "closed" && (
+                <details>
+                  <summary>
+                    {L("Erfüllungsort ändern", "Change fulfilment destination")}
+                  </summary>
+                  <ActionForm
+                    key={o.version}
+                    title={L(
+                      "Erfüllungsort ändern",
+                      "Change fulfilment destination",
+                    )}
+                    fields={[]}
+                    submit={L(
+                      "Erfüllungsort speichern",
+                      "Save fulfilment destination",
+                    )}
+                    onSubmit={(form) =>
+                      act(
+                        `/orders/${o.id}/destination`,
+                        {
+                          destination: destinationFromForm(form),
+                          expectedVersion: o.version,
+                        },
+                        "PUT",
+                      )
+                    }
+                  >
+                    <DestinationFields L={L} initial={o.destination} required />
+                  </ActionForm>
+                </details>
+              )}
+            </>
+          )}
           {write &&
             o.lines.some(
               (line) => line.setSnapshot && line.outstanding > 0,
@@ -434,11 +516,26 @@ export function SalesView() {
                         externalKey: requestKey,
                         lines: [{ lineId: l.id, quantity: n(f, "quantity") }],
                         ...(t(f, "action") === "deliver"
-                          ? { deliveredOn: t(f, "date") }
+                          ? {
+                              deliveredOn: t(f, "date"),
+                              destination: destinationFromForm(f),
+                              transport: saleTransportFromForm(f),
+                            }
                           : {}),
                       })
                     }
-                  />
+                  >
+                    <details>
+                      <summary>
+                        {L(
+                          "Abweichender Erfüllungsort dieser Lieferung",
+                          "Different destination for this delivery",
+                        )}
+                      </summary>
+                      <DestinationFields L={L} />
+                    </details>
+                    {isPhysicalLine(l) && <SaleTransportFields L={L} />}
+                  </ActionForm>
                 )}
               {write && l.setSnapshot && l.outstanding > 0 && (
                 <details>

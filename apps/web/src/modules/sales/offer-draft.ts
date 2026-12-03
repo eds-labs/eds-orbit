@@ -22,6 +22,11 @@ type StoredLine = LineText & {
   categoryId?: string | null;
 };
 
+export type Destination = {
+  kind: "delivery" | "pickup" | "service";
+  country: string;
+};
+
 export type Offer = {
   id: string;
   companyId: string;
@@ -30,6 +35,7 @@ export type Offer = {
   acceptedAt: string | null;
   snapshot: {
     recipient: { name: string; address: string; country: string };
+    destination?: Destination;
     currency: string;
     businessType: string;
     contentLanguage?: string;

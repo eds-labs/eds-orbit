@@ -2,7 +2,10 @@
 import { useState } from "react";
 import { useWorkspace } from "@/components/workspace-context";
 import { Alert, Button, Empty, Loading } from "@/components/ui/primitives";
-import { post, useResource } from "@/lib/api";
+import { ApiError, post, useResource } from "@/lib/api";
+import Link from "next/link";
+import { useShell } from "@/platform/shell/shell-context";
+import type { ProductOperationAssessment } from "../../../../../packages/schemas/src/inventory-regulatory";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
 import {
   ActionForm,
@@ -57,15 +60,51 @@ type BundlePick = {
   }>;
 };
 export function ShippingView() {
-  const { project, locale } = useWorkspace(),
+  const { project, locale, canEdit } = useWorkspace(),
     { write } = useFinanceAccess(),
+    shell = useShell(),
+    inventory = shell.modules.find(({ id }) => id === "inventory"),
+    inventoryHref =
+      inventory?.enabled &&
+      (inventory.access
+        ? ["owner", "editor"].includes(inventory.access)
+        : canEdit)
+        ? shell.hrefOf("inventory-article")
+        : undefined,
     de = locale === "de",
     L = (a: string, b: string) => (de ? a : b);
   const base = financePath(project.id),
     data = useResource<Shipping>(base + "/shipping");
   const act = async (path: string, body: unknown = {}) => {
-    await post(base + path, body);
-    data.refresh();
+    try {
+      await post(base + path, body);
+      data.refresh();
+    } catch (error) {
+      if (error instanceof ApiError) {
+        if (error.code === "PRODUCT_OPERATION_BLOCKED")
+          throw new Error(
+            L(
+              "Eine aktuelle Länder- oder Rückrufregel sperrt die Sendung.",
+              "A current country rule or recall blocks the shipment.",
+            ),
+          );
+        if (error.code === "PRODUCT_OPERATION_INCOMPLETE")
+          throw new Error(
+            L(
+              "Versanddaten oder Transportnachweise sind unvollständig.",
+              "Shipment information or transport evidence is incomplete.",
+            ),
+          );
+        if (error.code === "SHIPMENT_DESTINATION_MISMATCH")
+          throw new Error(
+            L(
+              "Das Empfängerland passt nicht zum dokumentierten Lieferziel.",
+              "The recipient country differs from the recorded delivery destination.",
+            ),
+          );
+      }
+      throw error;
+    }
   };
   if (data.loading) return <Loading />;
   if (data.error)
@@ -160,6 +199,7 @@ export function ShippingView() {
               },
               ...addressFields("sender", L("Absender", "Sender")),
               ...addressFields("recipient", L("Empfänger", "Recipient")),
+              ...transportFields(L),
               {
                 name: "weightGrams",
                 label: L("Gewicht (g)", "Weight (g)"),
@@ -192,6 +232,7 @@ export function ShippingView() {
                 parcel: {
                   sender: address(f, "sender"),
                   recipient: address(f, "recipient"),
+                  transport: transportFromForm(f),
                   weightGrams: n(f, "weightGrams"),
                   lengthMm: n(f, "lengthMm"),
                   widthMm: n(f, "widthMm"),
@@ -236,6 +277,14 @@ export function ShippingView() {
               {(p.costMinor / 100).toFixed(2)} {p.currency}
             </p>
           )}
+          <ShipmentOperationPreview
+            path={`${base}/shipping/${p.id}/operation`}
+            articleHref={inventoryHref}
+            labelAwaitingDispatch={Boolean(
+              p.labelFileId && p.status === "label_created",
+            )}
+            L={L}
+          />
           {p.labelFileId && (
             <a
               className="text-link"
@@ -284,14 +333,95 @@ export function ShippingView() {
                       name: "customerMessage",
                       label: L("Nachricht für den Kunden", "Customer message"),
                     },
+                    ...transportFields(L),
+                    {
+                      name: "returnCarrier",
+                      required: false,
+                      label: L(
+                        "Rücktransport · Dienstleister",
+                        "Return transport · Carrier",
+                      ),
+                      options: [
+                        {
+                          value: "",
+                          label: L("Noch offen", "Not yet specified"),
+                        },
+                        ...d.carriers.map((carrier) => ({
+                          value: carrier.id,
+                          label: carrier.name,
+                        })),
+                      ],
+                    },
+                    {
+                      name: "returnService",
+                      required: false,
+                      label: L(
+                        "Rücktransport · Service",
+                        "Return transport · Service",
+                      ),
+                    },
+                    {
+                      name: "returnWeight",
+                      type: "number",
+                      min: 1,
+                      required: false,
+                      label: L(
+                        "Rückpaketmasse in g",
+                        "Return parcel weight in g",
+                      ),
+                    },
+                    {
+                      name: "returnLength",
+                      type: "number",
+                      min: 1,
+                      required: false,
+                      label: L(
+                        "Rückpaketlänge in mm",
+                        "Return parcel length in mm",
+                      ),
+                    },
+                    {
+                      name: "returnWidth",
+                      type: "number",
+                      min: 1,
+                      required: false,
+                      label: L(
+                        "Rückpaketbreite in mm",
+                        "Return parcel width in mm",
+                      ),
+                    },
+                    {
+                      name: "returnHeight",
+                      type: "number",
+                      min: 1,
+                      required: false,
+                      label: L(
+                        "Rückpakethöhe in mm",
+                        "Return parcel height in mm",
+                      ),
+                    },
                   ]}
-                  onSubmit={(f, key) =>
-                    act(`/shipping/${p.id}/returns`, {
+                  onSubmit={(f, key) => {
+                    const transport = transportFromForm(f);
+                    return act(`/shipping/${p.id}/returns`, {
                       externalKey: key,
                       reason: t(f, "reason"),
                       customerMessage: t(f, "customerMessage"),
-                    })
-                  }
+                      ...(transport
+                        ? {
+                            returnTransport: {
+                              ...transport,
+                              carrier: t(f, "returnCarrier"),
+                              service: t(f, "returnService"),
+                              weightGrams: n(f, "returnWeight"),
+                              lengthMm: n(f, "returnLength"),
+                              widthMm: n(f, "returnWidth"),
+                              heightMm: n(f, "returnHeight"),
+                            },
+                          }
+                        : {}),
+                    });
+                  }}
                 />
               </details>
             )}
@@ -323,6 +453,159 @@ export function ShippingView() {
         </article>
       ))}
     </div>
+  );
+}
+
+type Localize = (de: string, en: string) => string;
+
+function transportFields(L: Localize): ActionField[] {
+  return [
+    {
+      name: "transportMode",
+      required: false,
+      label: L("Verkehrsträger", "Transport mode"),
+      options: [
+        { value: "", label: L("Noch offen", "Not yet specified") },
+        { value: "road", label: L("Straße", "Road") },
+        { value: "rail", label: L("Schiene", "Rail") },
+        { value: "air", label: L("Luft", "Air") },
+        { value: "sea", label: L("See", "Sea") },
+        {
+          value: "inland_waterway",
+          label: L("Binnenwasserstraße", "Inland waterways"),
+        },
+      ],
+    },
+    {
+      name: "transportPackaging",
+      required: false,
+      label: L("Verpackung", "Packaging"),
+    },
+    {
+      name: "transportCondition",
+      required: false,
+      label: L("Zustand", "Condition"),
+      options: [
+        { value: "", label: L("Noch offen", "Not yet specified") },
+        { value: "normal", label: L("Unbeschädigt", "Undamaged") },
+        { value: "damaged", label: L("Beschädigt", "Damaged") },
+        { value: "defective", label: L("Defekt", "Defective") },
+      ],
+    },
+  ];
+}
+
+function transportFromForm(form: FormData) {
+  const mode = t(form, "transportMode");
+  const packaging = t(form, "transportPackaging");
+  const condition = t(form, "transportCondition");
+  return mode || packaging || condition
+    ? { mode, packaging, condition }
+    : undefined;
+}
+
+function ShipmentOperationPreview({
+  path,
+  L,
+  articleHref,
+  labelAwaitingDispatch,
+}: {
+  path: string;
+  L: Localize;
+  articleHref?: string;
+  labelAwaitingDispatch: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const review = useResource<ProductOperationAssessment>(open ? path : null);
+  const assessment = review.data;
+  return (
+    <details onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>
+        {L("Sendungsprüfung und Sperren", "Shipment assessment and holds")}
+      </summary>
+      {review.loading && <Loading />}
+      {review.error && (
+        <Alert kind="error">
+          {L(
+            "Die Sendungsprüfung konnte nicht geladen werden.",
+            "The shipment assessment could not be loaded.",
+          )}
+        </Alert>
+      )}
+      {assessment && (
+        <div className="work-stack">
+          <p>
+            {assessment.decision === "blocked"
+              ? L("Gesperrt", "Blocked")
+              : assessment.decision === "incomplete"
+                ? L("Offene Angaben", "Missing information")
+                : assessment.configured
+                  ? L(
+                      "Nach den ausgewerteten Regeln zulässig",
+                      "Allowed under the evaluated rules",
+                    )
+                  : L(
+                      "Keine einschlägige Regel konfiguriert",
+                      "No applicable rule configured",
+                    )}
+            {" · "}
+            {assessment.destinationCountry ??
+              L("Zielland offen", "Missing destination country")}
+          </p>
+          {labelAwaitingDispatch && assessment.decision !== "allowed" && (
+            <Alert kind="error">
+              {L(
+                "Übergabe gesperrt. Kläre die vorhandene Etikettbuchung mit dem Versanddienstleister.",
+                "Handoff is blocked. Resolve the existing label booking with the carrier.",
+              )}
+            </Alert>
+          )}
+          {assessment.issues.length > 0 && (
+            <ul>
+              {assessment.issues.map((issue, index) => {
+                const recall = issue.code.includes("RECALL");
+                const country = issue.code.includes("COUNTRY");
+                const pane = recall
+                  ? "recalls"
+                  : country
+                    ? "restrictions"
+                    : "transport";
+                const link = articleHref
+                  ? `${articleHref}/${encodeURIComponent(issue.articleId)}?safetyPane=${pane}${recall && issue.sourceId ? "&recall=" + encodeURIComponent(issue.sourceId) : ""}`
+                  : undefined;
+                return (
+                  <li key={index}>
+                    {recall
+                      ? L("Aktive Rückrufsperre.", "Active recall hold.")
+                      : country
+                        ? L(
+                            "Bestimmungsland prüfen.",
+                            "Review destination country.",
+                          )
+                        : L(
+                            "Transportangaben oder Nachweise prüfen.",
+                            "Review transport details or evidence.",
+                          )}
+                    {link && (
+                      <>
+                        {" "}
+                        ·{" "}
+                        <Link href={link}>
+                          {L(
+                            "Betroffenen Artikel öffnen",
+                            "Open affected article",
+                          )}
+                        </Link>
+                      </>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+    </details>
   );
 }
 
