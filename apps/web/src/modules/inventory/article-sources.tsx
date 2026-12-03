@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/primitives";
 import { patch } from "@/lib/api";
 import { packagingConversion } from "@/lib/purchasing-unit";
+import { sourceDropshippingSummary } from "@/lib/purchasing-dropshipping";
 import type { Locale } from "@/lib/i18n";
 import type { ArticleSourcingPage } from "../../../../../packages/schemas/src/purchasing";
 import { ArticlePriceComparison } from "./article-price-comparison";
@@ -105,6 +106,10 @@ export function ArticleSources({
       <ul className={styles.sourcingList}>
         {data.items.map((row) => {
           const leadTime = row.leadTimeDays ?? row.supplierLeadTimeDays;
+          const dropshipping = sourceDropshippingSummary(
+            row.dropshipping,
+            locale,
+          );
           const query = new URLSearchParams({
             supplier: row.supplierId,
             section: "sources",
@@ -134,6 +139,7 @@ export function ArticleSources({
                       : `${row.packagingUnitCode} · ${de ? "Nicht verfügbar" : "Unavailable"}`}
                   </span>
                 )}
+                {dropshipping && <span>{dropshipping}</span>}
                 {row.productUrl && (
                   <a
                     href={row.productUrl}

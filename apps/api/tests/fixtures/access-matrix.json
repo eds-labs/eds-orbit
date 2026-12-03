@@ -3440,6 +3440,14 @@
     "sysadmin": "not_found",
     "owner": "not_found:MODULE_DISABLED"
   },
+  "GET /api/projects/{projectId}/purchasing/suppliers/{id}/dropshipping": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
   "GET /api/projects/{projectId}/purchasing/suppliers/{id}/feed-profiles": {
     "anonymous": "unauthenticated",
     "outsider": "not_found",
@@ -10198,6 +10206,14 @@
     "owner": "not_found:MODULE_DISABLED"
   },
   "PUT /api/projects/{projectId}/purchasing/supplier-list-preference": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "PUT /api/projects/{projectId}/purchasing/suppliers/{id}/dropshipping": {
     "anonymous": "unauthenticated",
     "outsider": "not_found",
     "viewer": "not_found:MODULE_DISABLED",

@@ -7,10 +7,10 @@ AP00 status is historical evidence. The package reports record checks run in thi
 
 | Layer | Verified | Implemented | Partial | Missing |
 | --- | ---: | ---: | ---: | ---: |
-| Database | 76 | 0 | 32 | 49 |
-| Backend | 76 | 0 | 32 | 49 |
-| Frontend | 75 | 0 | 30 | 52 |
-| Tests | 75 | 0 | 30 | 52 |
+| Database | 77 | 0 | 34 | 46 |
+| Backend | 77 | 0 | 34 | 46 |
+| Frontend | 76 | 0 | 32 | 49 |
+| Tests | 76 | 0 | 32 | 49 |
 
 ## AP02.1 — Gemeinsamer Geschäftspartnerstamm
 
@@ -121,9 +121,9 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | LIE-027 | Standardlieferzeit | verified | verified | verified | verified | Purchasing stores standard calendar days with explicit zero and unset. A source override takes precedence and both source workspaces identify supplier fallback. |
 | LIE-028 | Liefertage | missing | missing | missing | missing | Define calendar timezone, business-day semantics and exception source. |
 | LIE-029 | Lieferbedingungen | missing | missing | missing | missing | Create reusable supplier delivery conditions with order snapshot where applicable. |
-| LIE-030 | Dropshipping aktiv | missing | missing | missing | missing | Specify eligibility and the Sales→Purchasing→supplier handoff with routing and permission rules. |
+| LIE-030 | Dropshipping aktiv | partial | partial | partial | partial | Verified local sourcing prerequisite: approve each supplier and source for destination-specific selection. The Sales-to-procurement handoff, supplier direct dispatch and shipment tracking remain open. |
 | LIE-031 | Dropshipping-Gebühren | missing | missing | missing | missing | Define fee rules and snapshot on outsourced fulfillment/settlement. |
-| LIE-032 | Erlaubte Lieferländer | missing | missing | missing | missing | Define regional allowlist and enforce it when choosing supplier fulfillment. |
+| LIE-032 | Erlaubte Lieferländer | partial | partial | partial | partial | Verified local sourcing prerequisite: supplier and source allowlists and Inventory destination restrictions govern offer eligibility. Carrier and fulfillment selection and export checks in the dispatch workflow remain open. |
 | LIE-051 | Konditionsvereinbarungen | partial | partial | partial | partial | Decide when a document is sufficient and when terms must be represented by enforceable rules linked to its approved revision. |
 | STD-006 | Zahlungsarten | verified | verified | verified | verified | Finance condition definitions, explicit Sales snapshots, scoped permissions and browser editing passed isolated verification. |
 | STD-007 | Zahlungsbedingungen | partial | partial | partial | partial | Net terms and one early-discount schedule are implemented and tested. Installment schedules remain open. |
@@ -148,7 +148,7 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | BEZ-011 | Lieferzeit | verified | verified | verified | verified | Optional calendar days apply to the individual source, with an explicit zero and a supplier-level fallback. Both source views use the same precedence. |
 | BEZ-012 | Lieferantenbestand | verified | verified | verified | verified | Scoped supplier availability reports show exact quantities, including zero and missing, independently of internal Inventory. |
 | BEZ-013 | Letzte Bestandsaktualisierung | verified | verified | verified | verified | The supplier report time, acceptance time, age and owner-configured expiry are verified through HTTP and browser flows. |
-| BEZ-014 | Dropshipping möglich | missing | missing | missing | missing | Add per-source override of approved supplier policy, with handoff and traceability. |
+| BEZ-014 | Dropshipping möglich | verified | verified | verified | verified | An owner approves supplier destinations. An explicitly enabled source inherits or narrows those destinations. Authorized dropshipping price comparison rechecks scope, current approval and destination restrictions and identifies the approval versions. |
 | BEZ-015 | Lieferanten-Produktlink | verified | verified | verified | verified | The owner maintains an optional HTTP(S) product URL with credential and scheme validation. Both native projections expose the exact safe link. |
 | BEZ-016 | Gültigkeitszeitraum der Konditionen | verified | verified | verified | verified | Inclusive UTC start and optional end apply to one source, currency and purchase unit. Same-day revisions are ordered by version. Expiry never reactivates a superseded revision. |
 | BEZ-017 | Historie der Einkaufspreise | verified | verified | verified | verified | Immutable price history stores the base net, dates, each tier and quantity limits. The browser reopens the exact revision and issued order snapshots retain their applied price. |

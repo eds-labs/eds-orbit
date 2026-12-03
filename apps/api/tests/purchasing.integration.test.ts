@@ -948,6 +948,176 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       );
     });
 
+    it("only lets a source narrow active supplier dropshipping approval", async () => {
+      const fixture = await preparePriceImportFixture(
+        "Direct delivery policy supplier",
+      );
+      const { article, link } = await fixture.source("DIRECT/01");
+      const policyPath = `/suppliers/${fixture.supplier.id}/dropshipping`;
+      const sourcesPath = `/suppliers/${fixture.supplier.id}/sources`;
+      const sourcePath = `${sourcesPath}/${link.id}`;
+      type Policy = { version: number; enabled: boolean; countries: string[] };
+      type Page = { items: SupplierSource[] };
+
+      expect(link).not.toHaveProperty("dropshipping");
+      const enable = {
+        version: link.version,
+        dropshipping: { enabled: true, countries: ["DE"] },
+      };
+      await failure(
+        purchasing("PATCH", sourcePath, enable, "editor"),
+        409,
+        "SUPPLIER_DROPSHIPPING_NOT_APPROVED",
+      );
+      const approval = await success<Policy>(
+        purchasing("PUT", policyPath, {
+          version: fixture.supplier.version,
+          enabled: true,
+          countries: ["DE", "FR"],
+        }),
+      );
+      const notOptedIn = await success<Page>(purchasing("GET", sourcesPath));
+      expect(notOptedIn.items[0]).not.toHaveProperty("dropshipping");
+      await failure(
+        purchasing("PATCH", sourcePath, enable, "viewer"),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        purchasing("PATCH", sourcePath, enable, "owner", siblingId),
+        404,
+        "NOT_FOUND",
+      );
+      const badCountry = await purchasing("PATCH", sourcePath, {
+        ...enable,
+        dropshipping: { enabled: true, countries: ["ZZ"] },
+      });
+      expect(badCountry.statusCode, badCountry.body).toBe(400);
+      await failure(
+        purchasing("PATCH", sourcePath, {
+          ...enable,
+          dropshipping: { enabled: true, countries: ["US"] },
+        }),
+        422,
+        "SUPPLIER_DROPSHIPPING_COUNTRY_NOT_APPROVED",
+      );
+      const restricted = await success<SupplierSource>(
+        purchasing("PATCH", sourcePath, enable, "editor"),
+      );
+      const restriction = {
+        enabled: true,
+        countries: ["DE"],
+        effectiveCountries: ["DE"],
+        supplierVersion: approval.version,
+      };
+      expect(restricted).toMatchObject({
+        version: link.version + 1,
+        dropshipping: restriction,
+      });
+      await failure(
+        purchasing("PATCH", sourcePath, enable),
+        409,
+        "VERSION_CONFLICT",
+      );
+      const articleSources = await success<Page>(
+        purchasing("GET", `/articles/${article.id}/sources`),
+      );
+      expect(articleSources.items[0]?.dropshipping).toEqual(restriction);
+
+      const next = await success<{ id: string }>(
+        request("POST", "/inventory/articles", {
+          sku: `DIRECT-${randomUUID()}`,
+          name: "Synthetic approved direct source",
+          baseUnitCode: "piece",
+          activate: true,
+        }),
+      );
+      const inherited = await success<SupplierSource>(
+        purchasing("POST", sourcesPath, {
+          articleId: next.id,
+          supplierSku: "DIRECT/02",
+          dropshipping: { enabled: true, countries: [] },
+        }),
+      );
+      expect(inherited.dropshipping).toEqual({
+        enabled: true,
+        countries: [],
+        effectiveCountries: ["DE", "FR"],
+        supplierVersion: approval.version,
+      });
+      const narrowed = await success<Policy>(
+        purchasing("PUT", policyPath, {
+          version: approval.version,
+          enabled: true,
+          countries: ["FR"],
+        }),
+      );
+      let listed = await success<Page>(purchasing("GET", sourcesPath));
+      expect(listed.items.map(({ dropshipping }) => dropshipping)).toEqual([
+        {
+          ...restriction,
+          effectiveCountries: [],
+          supplierVersion: narrowed.version,
+        },
+        {
+          ...inherited.dropshipping,
+          effectiveCountries: ["FR"],
+          supplierVersion: narrowed.version,
+        },
+      ]);
+      const revoked = await success<Policy>(
+        purchasing("PUT", policyPath, {
+          version: narrowed.version,
+          enabled: false,
+          countries: ["FR"],
+        }),
+      );
+      listed = await success<Page>(purchasing("GET", sourcesPath));
+      expect(
+        listed.items.map(
+          ({ dropshipping }) => dropshipping?.effectiveCountries,
+        ),
+      ).toEqual([[], []]);
+      const relabeled = await success<SupplierSource>(
+        purchasing("PATCH", sourcePath, {
+          version: restricted.version,
+          supplierLabel: "Edited after revocation",
+        }),
+      );
+      expect(relabeled.dropshipping).toEqual({
+        ...restriction,
+        effectiveCountries: [],
+        supplierVersion: revoked.version,
+      });
+      const cleared = await success<SupplierSource>(
+        purchasing("PATCH", sourcePath, {
+          version: relabeled.version,
+          dropshipping: { enabled: false, countries: [] },
+        }),
+      );
+      expect(cleared).not.toHaveProperty("dropshipping");
+
+      const audits = await scoped(workspaceId, projectId, (tx) =>
+        tx.auditEvent.findMany({
+          where: {
+            workspaceId,
+            projectId,
+            action: "purchasing.source.updated",
+            resourceId: link.id,
+          },
+          select: { metadata: true },
+        }),
+      );
+      expect(audits).toHaveLength(3);
+      expect(
+        audits.filter(
+          ({ metadata }) =>
+            JSON.stringify(metadata) ===
+            JSON.stringify({ fields: ["dropshipping"] }),
+        ),
+      ).toHaveLength(2);
+    });
+
     it("previews an actual supplier CSV against scoped article links without storing file, price or stock data", async () => {
       if (process.env.ORBIT_INVENTORY !== "true") {
         vi.stubEnv("ORBIT_INVENTORY", "true");
@@ -1157,6 +1327,197 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       } finally {
         await success(request("PUT", "/modules/inventory", { enabled: true }));
       }
+    });
+
+    it("filters destination-approved dropshipping quotes before ranking and rechecks country restrictions without booking", async () => {
+      if (process.env.ORBIT_INVENTORY !== "true") {
+        vi.stubEnv("ORBIT_INVENTORY", "true");
+        const actor = await installGrant(2, ["purchasing", "inventory"]);
+        await setOrganizationModuleEnabled(
+          actor,
+          moduleRegistry(),
+          "inventory",
+          true,
+        );
+        await success(request("PUT", "/modules/inventory", { enabled: true }));
+      }
+      const article = await scoped(workspaceId, projectId, (tx) =>
+        tx.inventoryArticle.create({
+          data: {
+            id: randomUUID(),
+            workspaceId,
+            projectId,
+            sku: "AP02-DIRECT-COMPARE",
+            name: "Synthetic direct comparison article",
+            unit: "piece",
+            lifecycle: "active",
+          },
+        }),
+      );
+      async function offer(name: string, net: string, countries?: string[]) {
+        const profile = await success<Supplier>(
+          purchasing("POST", "/suppliers", {
+            partnerId: (await partner(name)).id,
+          }),
+        );
+        const base = `/suppliers/${profile.id}`;
+        const policy = countries
+          ? await success<{ version: number }>(
+              purchasing("PUT", `${base}/dropshipping`, {
+                version: profile.version,
+                enabled: true,
+                countries: ["DE", "AT"],
+              }),
+            )
+          : null;
+        const source = await success<SupplierSource>(
+          purchasing("POST", `${base}/sources`, {
+            articleId: article.id,
+            supplierSku: "000-A",
+            ...(countries && { dropshipping: { enabled: true, countries } }),
+          }),
+        );
+        const price = await success<SourcePrice>(
+          purchasing("POST", `${base}/sources/${source.id}/prices`, {
+            version: source.version,
+            unitCode: "piece",
+            currency: "EUR",
+            net,
+            validFrom: "2026-01-01",
+          }),
+        );
+        return { base, profile, source, price, policy };
+      }
+      const ordinary = await offer("Standard comparison", "1");
+      const restricted = await offer("DE comparison", "7", ["DE"]);
+      const inherited = await offer("DE and AT comparison", "8", []);
+      const base = `/articles/${article.id}/price-comparison?quantity=2&currency=EUR&asOf=2026-01-31`;
+      const view = (country: string, page = "") =>
+        `${base}&dropshipCountry=${country}${page}`;
+      const counts = () =>
+        scoped(workspaceId, projectId, async (tx) => ({
+          orders: await tx.purchasingOrder.count(),
+          movements: await tx.financeStockMovement.count(),
+          shipments: await tx.financeShipment.count(),
+          regulatoryAudits: await tx.inventoryProductOperationCheck.count(),
+        }));
+      const before = await counts();
+
+      const stock = await success<PriceComparisonView>(purchasing("GET", base));
+      expect(stock.total).toBe(3);
+      expect(stock.items[0]?.sourceId).toBe(ordinary.source.id);
+      expect(stock).not.toHaveProperty("dropshipCountry");
+      expect(stock.items[0]).not.toHaveProperty("dropshippingApproval");
+
+      const direct = await success<PriceComparisonView>(
+        purchasing("GET", view("de", "&pageSize=1"), undefined, "editor"),
+      );
+      expect(direct).toMatchObject({
+        dropshipCountry: "DE",
+        total: 2,
+        items: [
+          {
+            sourceId: restricted.source.id,
+            quote: { priceId: restricted.price.id, totalNet: "14" },
+            dropshippingApproval: {
+              sourceVersion: restricted.price.sourceVersion,
+              supplierVersion: restricted.policy!.version,
+            },
+          },
+        ],
+      });
+      const next = await success<PriceComparisonView>(
+        purchasing("GET", view("DE", "&pageSize=1&page=2")),
+      );
+      expect(next).toMatchObject({
+        total: 2,
+        items: [{ sourceId: inherited.source.id }],
+      });
+      const austria = await success<PriceComparisonView>(
+        purchasing("GET", view("AT")),
+      );
+      expect(austria).toMatchObject({
+        dropshipCountry: "AT",
+        total: 1,
+        items: [{ sourceId: inherited.source.id }],
+      });
+      expect(
+        (await success<PriceComparisonView>(purchasing("GET", view("US"))))
+          .total,
+      ).toBe(0);
+      expect((await purchasing("GET", view("ZZ"))).statusCode).toBe(400);
+      await failure(
+        purchasing("GET", view("DE"), undefined, "viewer"),
+        403,
+        "FORBIDDEN",
+      );
+      expect(
+        (await purchasing("GET", view("DE"), undefined, "owner", siblingId))
+          .statusCode,
+      ).toBe(404);
+
+      await success(
+        purchasing("PUT", `${restricted.base}/dropshipping`, {
+          version: restricted.policy!.version,
+          enabled: false,
+          countries: ["DE", "AT"],
+        }),
+      );
+      const afterRevoke = await success<PriceComparisonView>(
+        purchasing("GET", view("DE")),
+      );
+      expect(afterRevoke).toMatchObject({
+        total: 1,
+        items: [{ sourceId: inherited.source.id }],
+      });
+
+      await success(
+        request("PUT", `/inventory/articles/${article.id}/restrictions`, {
+          version: article.version,
+          rules: [
+            {
+              mode: "deny",
+              countries: ["DE"],
+              actions: ["order"],
+              startAt: null,
+              endAt: null,
+              reason: "Synthetic direct-delivery restriction",
+              source: null,
+            },
+          ],
+        }),
+      );
+      await failure(
+        purchasing("GET", view("DE")),
+        409,
+        "DROPSHIPPING_DESTINATION_BLOCKED",
+      );
+      expect(
+        (await success<PriceComparisonView>(purchasing("GET", view("AT"))))
+          .total,
+      ).toBe(1);
+
+      await success(
+        purchasing("PATCH", inherited.base, {
+          version: inherited.policy!.version,
+          active: false,
+        }),
+      );
+      expect(
+        (await success<PriceComparisonView>(purchasing("GET", view("AT"))))
+          .total,
+      ).toBe(0);
+      expect(
+        (await success<PriceComparisonView>(purchasing("GET", base))).total,
+      ).toBe(2);
+
+      await success(request("PUT", "/modules/inventory", { enabled: false }));
+      try {
+        expect((await purchasing("GET", view("AT"))).statusCode).toBe(404);
+      } finally {
+        await success(request("PUT", "/modules/inventory", { enabled: true }));
+      }
+      expect(await counts()).toEqual(before);
     });
 
     it("ranks only exact same-currency quotes for the requested base quantity and reports external stock separately", async () => {

@@ -15,7 +15,11 @@ import type {
 import { supplierStockDefaultMaxAgeMinutes } from "../../../../../packages/schemas/src/supplier-stock.ts";
 import { DomainError } from "../../shared.ts";
 import { partnerIdentityProjection } from "../crm/contract.ts";
-import { purchasingPriceUnits } from "../inventory/contract.ts";
+import {
+  assessProductOperation,
+  purchasingPriceUnits,
+} from "../inventory/contract.ts";
+import { effectiveDropshippingCountries } from "./dropshipping-policy.ts";
 import {
   knownCurrency,
   projectSourcePrice,
@@ -26,8 +30,23 @@ import { supplierStockFreshUntil } from "./supplier-stock.ts";
 type Item = PriceComparisonView["items"][number];
 type Source = Pick<
   Item,
-  "sourceId" | "supplierId" | "supplierName" | "supplierSku"
+  | "sourceId"
+  | "supplierId"
+  | "supplierName"
+  | "supplierSku"
+  | "dropshippingApproval"
 >;
+type SourceApprovalRow = Pick<
+  Source,
+  "sourceId" | "supplierId" | "supplierName" | "supplierSku"
+> & {
+  sourceVersion: number;
+  supplierVersion: number;
+  sourceEnabled: boolean;
+  supplierEnabled: boolean;
+  sourceCountries: string[];
+  supplierCountries: string[];
+};
 type PriceRow = Parameters<typeof projectSourcePrice>[0] & { sourceId: string };
 type Stock = {
   sourceId: string;
@@ -42,10 +61,18 @@ type Stock = {
 
 const utcDay = (day: string) => new Date(`${day}T00:00:00.000Z`);
 
-function liveSources(tx: DbTx, scope: Scope, articleId: string) {
-  return tx.$queryRaw<Source[]>`
+async function liveSources(
+  tx: DbTx,
+  scope: Scope,
+  articleId: string,
+  dropshipCountry?: string,
+): Promise<Source[]> {
+  const rows = await tx.$queryRaw<SourceApprovalRow[]>`
     SELECT source.id AS "sourceId", supplier.id AS "supplierId",
-      partner.name AS "supplierName", source."supplierSku"
+      partner.name AS "supplierName", source."supplierSku",
+      source.version AS "sourceVersion", supplier.version AS "supplierVersion",
+      source."dropshipEnabled" AS "sourceEnabled", supplier."dropshipEnabled" AS "supplierEnabled",
+      source."dropshipCountries" AS "sourceCountries", supplier."dropshipCountries" AS "supplierCountries"
     FROM "PurchasingSupplierSource" source
     JOIN "PurchasingSupplier" supplier
       ON (supplier."workspaceId", supplier."projectId", supplier.id)
@@ -57,6 +84,40 @@ function liveSources(tx: DbTx, scope: Scope, articleId: string) {
       AND source.active AND supplier.active
     ORDER BY source.id
   `;
+  return rows.flatMap((row) => {
+    const {
+      sourceId,
+      supplierId,
+      supplierName,
+      supplierSku,
+      sourceVersion,
+      supplierVersion,
+    } = row;
+    const source = { sourceId, supplierId, supplierName, supplierSku };
+    if (!dropshipCountry) return [source];
+
+    // The SQL query only admits active sources and suppliers.
+    const approved = effectiveDropshippingCountries(
+      {
+        active: true,
+        dropshipEnabled: row.sourceEnabled,
+        dropshipCountries: row.sourceCountries,
+      },
+      {
+        active: true,
+        dropshipEnabled: row.supplierEnabled,
+        dropshipCountries: row.supplierCountries,
+      },
+    );
+    return approved.includes(dropshipCountry)
+      ? [
+          {
+            ...source,
+            dropshippingApproval: { sourceVersion, supplierVersion },
+          },
+        ]
+      : [];
+  });
 }
 
 function currentPrices(
@@ -221,13 +282,30 @@ export async function compareArticlePrices(
   tx: DbTx,
   scope: Scope,
   articleId: string,
-  { currency, quantity, asOf, page, pageSize }: PriceComparisonQuery,
+  {
+    currency,
+    quantity,
+    asOf,
+    page,
+    pageSize,
+    dropshipCountry,
+  }: PriceComparisonQuery,
 ): Promise<PriceComparisonView> {
   const units = await purchasingPriceUnits(tx, scope, articleId);
   knownCurrency(currency);
   const baseUnitCode = units[0]!.baseUnitCode;
   const unitsByCode = new Map(units.map((unit) => [unit.unitCode, unit]));
-  const sources = await liveSources(tx, scope, articleId);
+  if (dropshipCountry) {
+    const assessment = await assessProductOperation(tx, scope, {
+      action: "order",
+      destinationCountry: dropshipCountry,
+      reference: { kind: "purchasing_source_selection", id: articleId },
+      items: [{ articleId }],
+    });
+    if (assessment.decision !== "allowed")
+      throw new DomainError("DROPSHIPPING_DESTINATION_BLOCKED", 409);
+  }
+  const sources = await liveSources(tx, scope, articleId, dropshipCountry);
   const on = utcDay(asOf);
   const priceRows = await currentPrices(tx, scope, sources, currency, on);
   const pricesBySource = new Map<string, PriceRow[]>();
@@ -263,6 +341,7 @@ export async function compareArticlePrices(
     quantity,
     asOf,
     stockCheckedAt: now.toISOString(),
+    ...(dropshipCountry && { dropshipCountry }),
     page,
     pageSize,
     total: ranked.length,

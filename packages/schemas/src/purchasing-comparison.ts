@@ -7,6 +7,11 @@ import {
   uuid,
 } from "./purchasing.ts";
 
+import {
+  dropshippingApprovalReference,
+  dropshippingCountry,
+} from "./purchasing-dropshipping.ts";
+
 const unitCode = effectivePriceQuery.shape.unitCode;
 const decimal = z.string().regex(/^\d+(?:\.\d{1,12})?$/);
 
@@ -14,6 +19,7 @@ export const priceComparisonQuery = sourceQuery.extend({
   quantity: purchaseQuantity,
   currency: effectivePriceQuery.shape.currency,
   asOf: effectivePriceQuery.shape.asOf,
+  dropshipCountry: dropshippingCountry.optional(),
 });
 
 export const comparisonFailure = z.enum([
@@ -57,6 +63,7 @@ export const priceComparisonView = z.strictObject({
   quantity: purchaseQuantity,
   currency: effectivePriceQuery.shape.currency,
   asOf: effectivePriceQuery.shape.asOf,
+  dropshipCountry: dropshippingCountry.optional(),
   stockCheckedAt: z.iso.datetime(),
   page: z.int().positive(),
   pageSize: z.int().positive(),
@@ -67,6 +74,7 @@ export const priceComparisonView = z.strictObject({
       supplierId: uuid,
       supplierName: z.string(),
       supplierSku: z.string(),
+      dropshippingApproval: dropshippingApprovalReference.optional(),
       quote: quote.nullable(),
       unavailable: z.array(comparisonFailure),
       stock,

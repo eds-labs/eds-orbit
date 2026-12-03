@@ -7,6 +7,14 @@ import { z } from "zod";
 import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { purchaseOrderColumn } from "../../../../../packages/schemas/src/purchasing-orders.ts";
+import {
+  supplierDropshippingView,
+  supplierDropshippingUpdate,
+} from "../../../../../packages/schemas/src/purchasing-dropshipping.ts";
+import {
+  readSupplierDropshipping,
+  updateSupplierDropshipping,
+} from "./dropshipping-policy.ts";
 import type { PermissionDef } from "../../../../../packages/module-contracts/src/index.ts";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
 import {
@@ -44,6 +52,7 @@ import {
   recordPurchaseReceipt,
 } from "./order-receipts.ts";
 import {
+  DROPSHIPPING_MANAGE,
   ORDER_RECEIVE,
   PRICE_READ,
   PRICE_WRITE,
@@ -297,6 +306,27 @@ export const routes: RoutesContribution = ({ app, auth }) => {
           scope,
           id(req),
           schemas.sourceQuery.parse(req.query),
+        ),
+      ),
+  );
+  app.get(
+    `${supplierPath}/:id/dropshipping`,
+    route(supplierDropshippingView),
+    (req) =>
+      inPurchasing(req, READ, (tx, scope) =>
+        readSupplierDropshipping(tx, scope, id(req)),
+      ),
+  );
+  app.put(
+    `${supplierPath}/:id/dropshipping`,
+    route(supplierDropshippingView, { body: supplierDropshippingUpdate }),
+    (req) =>
+      inPurchasing(req, DROPSHIPPING_MANAGE, (tx, scope) =>
+        updateSupplierDropshipping(
+          tx,
+          scope,
+          id(req),
+          supplierDropshippingUpdate.parse(req.body),
         ),
       ),
   );

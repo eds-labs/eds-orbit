@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/primitives";
 import { patch, post } from "@/lib/api";
 import { packagingConversion } from "@/lib/purchasing-unit";
+import { sourceDropshippingSummary } from "@/lib/purchasing-dropshipping";
 import type { Locale } from "@/lib/i18n";
 import type {
   PurchasingArticle,
@@ -28,6 +29,11 @@ import {
   type Page,
 } from "./requests";
 import { SupplierPricesDialog } from "./supplier-prices";
+import {
+  SourceDropshippingFields,
+  sourceDropshippingError,
+  useSourceDropshippingEditor,
+} from "./supplier-source-dropshipping";
 import styles from "./supplier-workspace.module.css";
 
 function Pagination({
@@ -106,6 +112,10 @@ export function SupplierSources({
       <ul className={styles.sourceList}>
         {list.data.items.map((row) => {
           const leadTime = row.leadTimeDays ?? supplier.defaultLeadTimeDays;
+          const dropshipping = sourceDropshippingSummary(
+            row.dropshipping,
+            locale,
+          );
           return (
             <li key={row.id} className={styles.sourceRow}>
               <div className={styles.field}>
@@ -134,6 +144,7 @@ export function SupplierSources({
                       : `${row.packagingUnitCode} · ${L("Nicht verfügbar", "Unavailable")}`}
                   </span>
                 )}
+                {dropshipping && <span>{dropshipping}</span>}
                 {row.productUrl && (
                   <a
                     href={row.productUrl}
@@ -204,7 +215,7 @@ export function SupplierSources({
       )}
       {editor && !editor.source && (
         <CreateSourceDialog
-          {...{ base, path, locale, onSaved }}
+          {...{ base, path, locale, supplier, onSaved }}
           onClose={() => setEditor(null)}
         />
       )}
@@ -336,12 +347,14 @@ function PackagingPicker({
 function CreateSourceDialog({
   base,
   path,
+  supplier,
   locale,
   onClose,
   onSaved,
 }: {
   base: string;
   path: string;
+  supplier: Supplier;
   locale: Locale;
   onClose: () => void;
   onSaved: () => void;
@@ -360,6 +373,10 @@ function CreateSourceDialog({
   });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dropshipping = useSourceDropshippingEditor({
+    path: `${base}/suppliers/${supplier.id}/dropshipping`,
+    active: supplier.active && Boolean(articleId),
+  });
   const pathQuery = new URLSearchParams({ q, page: String(page) });
   const articles = useScopedResource<Page<PurchasingArticle>>(
     `${base}/articles?${pathQuery}`,
@@ -368,6 +385,7 @@ function CreateSourceDialog({
   function selectArticle(id: string) {
     setArticleId(id);
     setPackagingUnitCode("");
+    dropshipping.reset();
   }
 
   function changePage(next: number) {
@@ -377,7 +395,8 @@ function CreateSourceDialog({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (pending || !articleId || !supplierSku.trim()) return;
+    if (pending || !articleId || !supplierSku.trim() || !dropshipping.canSave)
+      return;
     setPending(true);
     setError(null);
     try {
@@ -386,11 +405,13 @@ function CreateSourceDialog({
         supplierSku,
         supplierLabel: supplierLabel.trim() || null,
         ...(packagingUnitCode && { packagingUnitCode }),
+        ...(dropshipping.changes && { dropshipping: dropshipping.changes }),
         ...sourceDetails(details),
       });
       onSaved();
     } catch (reason) {
-      setError(purchasingError(reason, locale));
+      dropshipping.recheckAfter(reason);
+      setError(sourceDropshippingError(reason, locale));
     } finally {
       setPending(false);
     }
@@ -502,11 +523,21 @@ function CreateSourceDialog({
             locale={locale}
             disabled={pending}
           />
+          <SourceDropshippingFields
+            editor={dropshipping}
+            disabled={pending}
+            locale={locale}
+          />
           {error && <Alert kind="error">{error}</Alert>}
           <div className={styles.actions}>
             <Button
               type="submit"
-              disabled={pending || !articleId || !supplierSku.trim()}
+              disabled={
+                pending ||
+                !articleId ||
+                !supplierSku.trim() ||
+                !dropshipping.canSave
+              }
             >
               {L("Anlegen", "Create")}
             </Button>
@@ -561,6 +592,11 @@ function EditSourceDialog({
   const [preferred, setPreferred] = useState(source.preferred);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dropshipping = useSourceDropshippingEditor({
+    path: `${base}/suppliers/${supplier.id}/dropshipping`,
+    active: active && supplier.active,
+    initial: source.dropshipping,
+  });
   const current = useScopedResource<{ preferredSourceId: string | null }>(
     `${base}/articles/${source.article.id}/sources?pageSize=1`,
   );
@@ -568,13 +604,20 @@ function EditSourceDialog({
     name.trim() !== (source.supplierLabel ?? "") ||
     detailsChanged ||
     packagingChanged ||
+    Boolean(dropshipping.changes) ||
     active !== source.active ||
     preferred !== source.preferred;
   const needsPreference = preferred && !source.preferred;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (pending || !dirty || (needsPreference && !current.data)) return;
+    if (
+      pending ||
+      !dirty ||
+      !dropshipping.canSave ||
+      (needsPreference && !current.data)
+    )
+      return;
     setError(null);
     setPending(true);
     try {
@@ -585,6 +628,7 @@ function EditSourceDialog({
           ? { packagingUnitCode: packagingUnitCode || null }
           : {}),
         ...(active !== source.active ? { active } : {}),
+        ...(dropshipping.changes && { dropshipping: dropshipping.changes }),
         ...(name.trim() !== (source.supplierLabel ?? "")
           ? { supplierLabel: name.trim() || null }
           : {}),
@@ -601,7 +645,8 @@ function EditSourceDialog({
       });
       onSaved();
     } catch (reason) {
-      setError(purchasingError(reason, locale));
+      dropshipping.recheckAfter(reason);
+      setError(sourceDropshippingError(reason, locale));
     } finally {
       setPending(false);
     }
@@ -663,6 +708,11 @@ function EditSourceDialog({
           />{" "}
           {L("Bevorzugte Bezugsquelle", "Preferred source")}
         </label>
+        <SourceDropshippingFields
+          editor={dropshipping}
+          disabled={pending}
+          locale={locale}
+        />
         {needsPreference && current.data?.preferredSourceId && (
           <Alert>
             {L(
@@ -678,7 +728,12 @@ function EditSourceDialog({
         <div className={styles.actions}>
           <Button
             type="submit"
-            disabled={pending || !dirty || (needsPreference && !current.data)}
+            disabled={
+              pending ||
+              !dirty ||
+              !dropshipping.canSave ||
+              (needsPreference && !current.data)
+            }
           >
             {L("Speichern", "Save")}
           </Button>

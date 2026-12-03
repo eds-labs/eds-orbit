@@ -15,6 +15,11 @@ export const SETTINGS = permission(
   "Manage supplier groups",
   ["owner"],
 );
+export const DROPSHIPPING_MANAGE = permission(
+  "purchasing.dropshipping.manage",
+  "Approve supplier dropshipping destinations",
+  ["owner"],
+);
 export const PRICE_READ = {
   ...permission("purchasing.prices.read", "Read supplier prices", [
     "owner",
@@ -90,6 +95,7 @@ export const permissions = [
   READ,
   WRITE,
   SETTINGS,
+  DROPSHIPPING_MANAGE,
   PRICE_READ,
   PRICE_WRITE,
   ORDER_ISSUE,

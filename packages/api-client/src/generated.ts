@@ -15672,6 +15672,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/purchasing/suppliers/{id}/dropshipping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/purchasing/suppliers/:id/dropshipping */
+        get: operations["GET__api_projects__projectId_purchasing_suppliers__id_dropshipping"];
+        /** /api/projects/:projectId/purchasing/suppliers/:id/dropshipping */
+        put: operations["PUT__api_projects__projectId_purchasing_suppliers__id_dropshipping"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -158719,6 +158737,12 @@ export interface operations {
                                 denominator: string;
                                 label: string;
                             } | null;
+                            dropshipping?: {
+                                enabled: boolean;
+                                countries: string[];
+                                effectiveCountries: string[];
+                                supplierVersion: number;
+                            };
                             active: boolean;
                             preferred: boolean;
                             version: number;
@@ -158764,6 +158788,12 @@ export interface operations {
                                 denominator: string;
                                 label: string;
                             } | null;
+                            dropshipping?: {
+                                enabled: boolean;
+                                countries: string[];
+                                effectiveCountries: string[];
+                                supplierVersion: number;
+                            };
                             active: boolean;
                             preferred: boolean;
                             version: number;
@@ -158910,6 +158940,12 @@ export interface operations {
                                 denominator: string;
                                 label: string;
                             } | null;
+                            dropshipping?: {
+                                enabled: boolean;
+                                countries: string[];
+                                effectiveCountries: string[];
+                                supplierVersion: number;
+                            };
                             active: boolean;
                             preferred: boolean;
                             version: number;
@@ -158951,6 +158987,12 @@ export interface operations {
                                 denominator: string;
                                 label: string;
                             } | null;
+                            dropshipping?: {
+                                enabled: boolean;
+                                countries: string[];
+                                effectiveCountries: string[];
+                                supplierVersion: number;
+                            };
                             active: boolean;
                             preferred: boolean;
                             version: number;
@@ -159067,6 +159109,10 @@ export interface operations {
                     leadTimeDays?: number | null;
                     productUrl?: string | null;
                     packagingUnitCode?: string | null;
+                    dropshipping?: {
+                        enabled: boolean;
+                        countries: string[];
+                    };
                 };
             };
         };
@@ -159101,6 +159147,12 @@ export interface operations {
                             denominator: string;
                             label: string;
                         } | null;
+                        dropshipping?: {
+                            enabled: boolean;
+                            countries: string[];
+                            effectiveCountries: string[];
+                            supplierVersion: number;
+                        };
                         active: boolean;
                         preferred: boolean;
                         version: number;
@@ -159137,6 +159189,12 @@ export interface operations {
                             denominator: string;
                             label: string;
                         } | null;
+                        dropshipping?: {
+                            enabled: boolean;
+                            countries: string[];
+                            effectiveCountries: string[];
+                            supplierVersion: number;
+                        };
                         active: boolean;
                         preferred: boolean;
                         version: number;
@@ -159248,6 +159306,10 @@ export interface operations {
                     leadTimeDays?: number | null;
                     productUrl?: string | null;
                     packagingUnitCode?: string | null;
+                    dropshipping?: {
+                        enabled: boolean;
+                        countries: string[];
+                    };
                     active?: boolean;
                     preference?: {
                         /** @enum {boolean} */
@@ -159291,6 +159353,12 @@ export interface operations {
                             denominator: string;
                             label: string;
                         } | null;
+                        dropshipping?: {
+                            enabled: boolean;
+                            countries: string[];
+                            effectiveCountries: string[];
+                            supplierVersion: number;
+                        };
                         active: boolean;
                         preferred: boolean;
                         version: number;
@@ -159327,6 +159395,12 @@ export interface operations {
                             denominator: string;
                             label: string;
                         } | null;
+                        dropshipping?: {
+                            enabled: boolean;
+                            countries: string[];
+                            effectiveCountries: string[];
+                            supplierVersion: number;
+                        };
                         active: boolean;
                         preferred: boolean;
                         version: number;
@@ -172902,6 +172976,7 @@ export interface operations {
                 quantity: string;
                 currency: string;
                 asOf: string;
+                dropshipCountry?: string;
             };
             header?: never;
             path: {
@@ -172924,6 +172999,7 @@ export interface operations {
                         currency: string;
                         /** Format: date */
                         asOf: string;
+                        dropshipCountry?: string;
                         /** Format: date-time */
                         stockCheckedAt: string;
                         page: number;
@@ -172936,6 +173012,10 @@ export interface operations {
                             supplierId: string;
                             supplierName: string;
                             supplierSku: string;
+                            dropshippingApproval?: {
+                                sourceVersion: number;
+                                supplierVersion: number;
+                            };
                             quote: {
                                 /** Format: uuid */
                                 priceId: string;
@@ -172988,6 +173068,7 @@ export interface operations {
                         currency: string;
                         /** Format: date */
                         asOf: string;
+                        dropshipCountry?: string;
                         /** Format: date-time */
                         stockCheckedAt: string;
                         page: number;
@@ -173000,6 +173081,10 @@ export interface operations {
                             supplierId: string;
                             supplierName: string;
                             supplierSku: string;
+                            dropshippingApproval?: {
+                                sourceVersion: number;
+                                supplierVersion: number;
+                            };
                             quote: {
                                 /** Format: uuid */
                                 priceId: string;
@@ -173816,6 +173901,262 @@ export interface operations {
                                 createdAt: string;
                             };
                         }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_purchasing_suppliers__id_dropshipping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        countries: string[];
+                        version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        countries: string[];
+                        version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_purchasing_suppliers__id_dropshipping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    countries: string[];
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        countries: string[];
+                        version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        countries: string[];
+                        version: number;
                     };
                 };
             };

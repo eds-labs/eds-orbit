@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  sourceDropshippingPolicy,
+  sourceDropshippingView,
+} from "./purchasing-dropshipping.ts";
 
 export const uuid = z.uuid();
 const version = z.int().positive();
@@ -176,6 +180,7 @@ export const source = z.strictObject({
   productUrl: supplierWebsite.nullable(),
   packagingUnitCode: unitCode.optional(),
   packagingUnit: sourcePackagingUnit.nullable().optional(),
+  dropshipping: sourceDropshippingView.optional(),
   active: z.boolean(),
   preferred: z.boolean(),
   version,
@@ -198,6 +203,7 @@ export const createSource = z.strictObject({
   leadTimeDays: leadTimeDays.nullable().optional(),
   productUrl: supplierWebsite.nullable().optional(),
   packagingUnitCode: unitCode.nullable().optional(),
+  dropshipping: sourceDropshippingPolicy.optional(),
 });
 export const patchSource = z
   .strictObject({
@@ -206,6 +212,7 @@ export const patchSource = z
     leadTimeDays: leadTimeDays.nullable().optional(),
     productUrl: supplierWebsite.nullable().optional(),
     packagingUnitCode: unitCode.nullable().optional(),
+    dropshipping: sourceDropshippingPolicy.optional(),
     active: z.boolean().optional(),
     preference: z
       .discriminatedUnion("preferred", [

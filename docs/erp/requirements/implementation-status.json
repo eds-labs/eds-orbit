@@ -1786,12 +1786,13 @@
     {
       "requirementId": "BEZ-014",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-5-bezugsquellen.md#dropshipping-source-eligibility",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-014"
       ],
       "relatedIssues": [],
@@ -1799,9 +1800,10 @@
       "notes": [
         "Observed — No source-specific dropshipping policy; existing Logistics flow requires a native Sales-linked delivery.",
         "Gap or follow-up — Add per-source override of approved supplier policy, with handoff and traceability.",
-        "Audit dependencies — LIE-030"
+        "Audit dependencies — LIE-030",
+        "AP02.5 dropshipping follow-up — An owner approves supplier destinations. An explicitly enabled source inherits or narrows those destinations. Authorized dropshipping price comparison rechecks scope, current approval and destination restrictions and identifies the approval versions."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T17:33:42Z"
     },
     {
       "requirementId": "BEZ-015",
@@ -7874,12 +7876,13 @@
     {
       "requirementId": "LIE-030",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-5-bezugsquellen.md#dropshipping-source-eligibility",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-030"
       ],
       "relatedIssues": [],
@@ -7887,9 +7890,10 @@
       "notes": [
         "Observed — No supplier dropship policy/fulfilment mode. EOP #44 remains roadmap, Logistics fulfils native Sales deliveries.",
         "Gap or follow-up — Specify eligibility and the Sales→Purchasing→supplier handoff with routing and permission rules.",
-        "Audit dependencies — BEZ-014, LIE-031, LIE-032"
+        "Audit dependencies — BEZ-014, LIE-031, LIE-032",
+        "AP02.5 dropshipping follow-up — Verified local sourcing prerequisite: approve each supplier and source for destination-specific selection. The Sales-to-procurement handoff, supplier direct dispatch and shipment tracking remain open."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T17:33:42Z"
     },
     {
       "requirementId": "LIE-031",
@@ -7914,12 +7918,13 @@
     {
       "requirementId": "LIE-032",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-5-bezugsquellen.md#dropshipping-source-eligibility",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-032"
       ],
       "relatedIssues": [],
@@ -7927,9 +7932,10 @@
       "notes": [
         "Observed — Sales/parcel country is a recorded destination; supplier allowed destinations are missing.",
         "Gap or follow-up — Define regional allowlist and enforce it when choosing supplier fulfillment.",
-        "Audit dependencies — LIE-030"
+        "Audit dependencies — LIE-030",
+        "AP02.5 dropshipping follow-up — Verified local sourcing prerequisite: supplier and source allowlists and Inventory destination restrictions govern offer eligibility. Carrier and fulfillment selection and export checks in the dispatch workflow remain open."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T17:33:42Z"
     },
     {
       "requirementId": "LIE-033",

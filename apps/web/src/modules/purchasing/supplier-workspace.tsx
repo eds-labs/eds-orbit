@@ -38,6 +38,7 @@ import { SupplierImportPreview } from "./supplier-import-preview";
 import { SupplierSources } from "./supplier-sources";
 import { SupplierPriceRevision } from "./supplier-price-revision";
 import { SupplierPriceLists } from "./supplier-price-lists";
+import { SupplierDropshipping } from "./supplier-dropshipping";
 import { SupplierStock } from "./supplier-stock";
 import {
   RegisterSupplierDialog,
@@ -54,7 +55,13 @@ import {
 import styles from "./supplier-workspace.module.css";
 
 type Section =
-  "general" | "group" | "sources" | "stock" | "import" | "price-lists";
+  | "general"
+  | "group"
+  | "sources"
+  | "dropshipping"
+  | "stock"
+  | "import"
+  | "price-lists";
 type Draft = Pick<
   Supplier,
   | "id"
@@ -79,7 +86,8 @@ function Workspace() {
   const module = shellModules.find(({ id }) => id === "purchasing");
   const inventory = shellModules.find(({ id }) => id === "inventory");
   const access = module?.access;
-  const canReadPurchasingDetails = useModuleAccess("purchasing").write;
+  const purchasingAccess = useModuleAccess("purchasing");
+  const canReadPurchasingDetails = purchasingAccess.write;
   const canWrite =
     module?.enabled !== false &&
     (access ? ["owner", "editor"].includes(access) : canEdit);
@@ -117,6 +125,7 @@ function Workspace() {
     { id: "general", label: L("Allgemein", "General") },
     { id: "group", label: L("Gruppe", "Group") },
     { id: "sources", label: L("Bezugsquellen", "Sources") },
+    { id: "dropshipping", label: L("Direktversand", "Dropshipping") },
     ...(priceListsAllowed
       ? [{ id: "price-lists" as const, label: L("Preislisten", "Price lists") }]
       : []),
@@ -549,6 +558,15 @@ function Workspace() {
         onClose={() => selectSection("sources")}
       />
     )
+  ) : section === "dropshipping" ? (
+    <SupplierDropshipping
+      key={record.id}
+      base={base}
+      supplierId={record.id}
+      active={record.active}
+      canManage={purchasingAccess.owner}
+      visible={visible}
+    />
   ) : section === "price-lists" && priceListsAllowed ? (
     <SupplierPriceLists
       key={record.id}

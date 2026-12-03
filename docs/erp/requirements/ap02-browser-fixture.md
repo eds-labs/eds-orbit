@@ -83,3 +83,15 @@ E2E_AP02=1 E2E_SEED=.runtime/ap02/browser-user.json PLAYWRIGHT_BASE_URL=http://l
   apps/web/tests/ap02-article-sourcing.spec.ts \
   --workers=1 --output .runtime/ap02/packaging-lists/browser-final
 ```
+
+## Dropshipping source eligibility
+
+Apply the 113-migration candidate and use the same isolated seed. Run the six scenarios together from the repository root. The fixture uses synthetic suppliers, source prices, and destination policies.
+
+```sh
+E2E_AP02=1 E2E_SEED=.runtime/ap02/browser-user.json PLAYWRIGHT_BASE_URL=http://localhost:4320 \
+  pnpm exec playwright test apps/web/tests/ap02-source-dropshipping.spec.ts \
+  apps/web/tests/ap02-dropshipping-comparison.spec.ts apps/web/tests/ap02-article-sourcing.spec.ts \
+  apps/web/tests/ap02-purchase-price-comparison.spec.ts apps/web/tests/ap02-supplier-profile.spec.ts \
+  apps/web/tests/ap02-supplier-packaging.spec.ts --workers=1 --output .runtime/ap02/dropshipping/browser
+```
