@@ -3,6 +3,10 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { makeAuth } from "../apps/api/src/auth.ts";
 import {
+  approveContractRevision,
+  createContract,
+} from "../apps/api/src/modules/contracts/service.ts";
+import {
   defaultEntitlements,
   setEntitlementsResolver,
 } from "../apps/api/src/platform/entitlements/entitlements.ts";
@@ -62,6 +66,7 @@ Object.assign(process.env, {
   ORBIT_FINANCE: "true",
   ORBIT_LOGISTICS: "true",
   ORBIT_CRM: "true",
+  ORBIT_CONTRACTS: "true",
   ORBIT_SALES: "true",
   ORBIT_INVENTORY: "true",
   ORBIT_PURCHASING: "true",
@@ -123,6 +128,7 @@ async function seed() {
       await ensureFinanceHistory(existing);
       await ensureFinanceTurnover(existing);
       await ensureLogisticsHistory(existing);
+      await ensureContractHistory(existing);
       console.log("Preserved the existing isolated AP02 browser fixture");
       return;
     }
@@ -242,6 +248,7 @@ async function seed() {
   await ensureFinanceHistory(historySeed);
   await ensureFinanceTurnover(historySeed);
   await ensureLogisticsHistory(historySeed);
+  await ensureContractHistory(historySeed);
   writeFileSync(
     seedFile,
     JSON.stringify({
@@ -561,6 +568,118 @@ async function ensureLogisticsHistory({
         notified: false,
       })),
     });
+  });
+}
+
+async function ensureContractHistory({
+  workspaceId,
+  projectId,
+  userId,
+  partnerId,
+}: {
+  workspaceId: string;
+  projectId: string;
+  userId: string;
+  partnerId: string;
+}) {
+  const tenant = { workspaceId, projectId };
+  const moduleId = "contracts";
+  const supplierTitle = "AP02-CH-SUPPLIER-01";
+  const company = await scoped(workspaceId, projectId, async (tx) => {
+    await tx.projectModule.upsert({
+      where: { workspaceId_projectId_moduleId: { ...tenant, moduleId } },
+      create: { ...tenant, moduleId, moduleVersion: "1.0.0", enabled: true },
+      update: { enabled: true },
+    });
+    const target = await tx.crmCompany.findFirstOrThrow({
+      where: { ...tenant, counterpartyId: partnerId },
+      select: { id: true },
+    });
+    const existing = await tx.financeContract.findFirst({
+      where: { ...tenant, companyId: target.id, title: supplierTitle },
+      select: { id: true },
+    });
+    return existing ? null : target;
+  });
+  if (!company) return;
+
+  const email = `ap02-contract-reader-${projectId}@example.invalid`;
+  const priorReader = await authDb.user.findUnique({
+    where: { email },
+    select: { id: true },
+  });
+  const reader =
+    priorReader ??
+    (
+      await makeAuth().api.signUpEmail({
+        body: {
+          email,
+          password: randomBytes(24).toString("base64url"),
+          name: "Synthetic contract reader",
+        },
+      })
+    ).user;
+  await authDb.workspaceMember.upsert({
+    where: { workspaceId_userId: { workspaceId, userId: reader.id } },
+    create: { workspaceId, userId: reader.id, role: "editor" },
+    update: {},
+  });
+  await authDb.projectMember.upsert({
+    where: { projectId_userId: { projectId, userId: reader.id } },
+    create: { ...tenant, userId: reader.id, role: "editor" },
+    update: {},
+  });
+
+  await scoped(workspaceId, projectId, async (tx) => {
+    const ownerScope = { ...tenant, userId, role: "owner" as const };
+    for (let index = 1; index <= 9; index++) {
+      await createContract(tx, ownerScope, {
+        companyId: company.id,
+        kind: "customer",
+        title: `AP02-CH-PAGE-${String(index).padStart(2, "0")}`,
+        responsibleId: userId,
+        readerIds: [userId],
+      });
+    }
+    await createContract(tx, ownerScope, {
+      companyId: company.id,
+      kind: "customer",
+      title: "AP02-CH-CUSTOMER-01",
+      responsibleId: userId,
+      readerIds: [userId],
+    });
+    const supplier = await createContract(tx, ownerScope, {
+      companyId: company.id,
+      kind: "supplier",
+      title: supplierTitle,
+      responsibleId: userId,
+      readerIds: [userId],
+    });
+    await approveContractRevision(tx, ownerScope, supplier.id, {
+      version: 1,
+      wording: "Synthetic original contract wording.",
+      deadlineLocal: "2027-01-15T12:00",
+      timeZone: "UTC",
+      confirmed: true,
+    });
+    await approveContractRevision(tx, ownerScope, supplier.id, {
+      version: 2,
+      wording: "Synthetic current contract wording.",
+      deadlineLocal: "2027-02-20T12:00",
+      timeZone: "UTC",
+      confirmed: true,
+    });
+    await createContract(
+      tx,
+      { ...tenant, userId: reader.id, role: "editor" },
+      {
+        companyId: company.id,
+        kind: "supplier",
+        title: "PRIVATE-AP02-CH",
+        responsibleId: reader.id,
+        readerIds: [reader.id],
+      },
+    );
   });
 }
 

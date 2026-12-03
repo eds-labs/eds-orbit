@@ -14,6 +14,7 @@ import {
 import { api, post, put, useMutation, useResource } from "@/lib/api";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
 import { financePath } from "./api";
+import { PartnerContractHistory } from "./partner-contract-history";
 import { PartnerFinanceHistory } from "./partner-finance-history";
 import { PartnerLogisticsHistory } from "./partner-logistics-history";
 import { PartnerSalesHistory } from "./partner-sales-history";
@@ -219,6 +220,7 @@ export function ClientRecords() {
           <PartnerSalesHistory partnerId={c.counterpartyId} />
           <PartnerFinanceHistory partnerId={c.counterpartyId} collapsible />
           <PartnerLogisticsHistory partnerId={c.counterpartyId} collapsible />
+          <PartnerContractHistory partnerId={c.counterpartyId} collapsible />
           {clients.contacts
             .filter((contact) => contact.companyId === c.id)
             .map((contact) => (

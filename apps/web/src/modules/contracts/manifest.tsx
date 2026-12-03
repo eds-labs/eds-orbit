@@ -1,5 +1,6 @@
 import { Repeat } from "lucide-react";
 import type { WebModule } from "@/platform/shell/types";
+import { ContractRecordView } from "./contract-record";
 import { ContractsView } from "./contracts";
 export const contractsWeb: WebModule = {
   id: "contracts",
@@ -19,6 +20,13 @@ export const contractsWeb: WebModule = {
         icon: Repeat,
         order: 0,
       },
+    },
+    {
+      key: "contracts-record",
+      path: "record",
+      component: ContractRecordView,
+      navKey: "contracts",
+      title: { en: "Contract details", de: "Vertragsdetails" },
     },
   ],
 };
