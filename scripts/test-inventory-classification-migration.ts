@@ -110,10 +110,10 @@ async function history() {
   const values = [];
   for (const table of historicalTables) {
     const { rows } = await migrator.query(
-      'SELECT to_jsonb(history) - $1::text AS record FROM "' +
+      'SELECT to_jsonb(history) - $1::text[] AS record FROM "' +
         table +
         '" history ORDER BY record',
-      ["itemGroupId"],
+      [["FinanceSaleOrder", "FinanceDelivery"].includes(table) ? ["itemGroupId", "destination"] : ["itemGroupId"]],
     );
     assert(rows.length > 0, "Synthetic history must exercise " + table);
     values.push(rows);

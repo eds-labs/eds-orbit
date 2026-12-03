@@ -209,7 +209,8 @@ async function fingerprints() {
   const values = [];
   for (const table of legacyTables) {
     const { rows } = await database.query(
-      'SELECT to_jsonb(t) AS record FROM "' + table + '" t ORDER BY record',
+      'SELECT to_jsonb(t) - $1::text[] AS record FROM "' + table + '" t ORDER BY record',
+      [["FinanceSaleOrder", "FinanceDelivery"].includes(table) ? ["destination"] : []],
     );
     values.push(rows);
   }

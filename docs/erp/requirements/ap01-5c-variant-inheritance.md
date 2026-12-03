@@ -19,6 +19,7 @@ This slice extends the Inventory variant group introduced in AP01.5b and the med
 | Images | Direct child, matching scoped options and generic group sources. Stable assignment exclusions, group replacement and main-image policy are independent controls. |
 | Documents and videos | Child and group assignments, with per-use exclusions. Versions remain owned by the original assignment. |
 | Product Safety decisions, warning revisions and declaration coverage | AP01.7a keeps these records with the concrete article. A scoped check can use the effective manufacturer's contacts and eligible media under their existing rules. The record's own warning locale, responsible-party choice, CE decision and explicit evidence coverage govern the result. See [Product Safety](ap01-7a-product-safety-evidence.md). |
+| AP01.7b registrations, battery, transport, energy, restrictions and recalls | Concrete variant identities and explicit article coverage. Existing set fulfilment checks the frozen component IDs. [Regulatory data and holds](ap01-7b-registrations-restrictions-recalls.md). |
 | Stock, locations, reservations, movements, type, lifecycle, condition, approvals, price, currency, selected tax class, units, successors, internal operational note | Individually owned. Tax and pricing remain governed by their commercial and accounting contracts. |
 
 ## Resolution, revisions and data quality

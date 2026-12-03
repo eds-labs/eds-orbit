@@ -4201,122 +4201,194 @@
     {
       "requirementId": "CMP-008",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-7b-registrations-restrictions-recalls.md#verifikation-und-katalog",
+        "packages/db/prisma/migrations/202612030004_inventory_regulatory_data/migration.sql",
+        "packages/schemas/src/inventory-regulatory-technical.ts",
+        "apps/api/src/modules/inventory/regulatory-technical-data.ts",
+        "apps/api/src/modules/inventory/regulatory-technical.ts",
+        "apps/web/src/modules/inventory/safety-technical.tsx",
+        "apps/api/tests/inventory-regulatory-technical.integration.test.ts",
+        "apps/web/tests/inventory-regulatory-technical.spec.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#cmp-008"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "Gemeinsame versionierte Registrierung mit konkreter Inhaber-, Markt- und Sachzuordnung. Die deutsche Formatprüfung ist von dokumentierten Registerabfragen getrennt. Versions- und Fremdprojektprüfung decken den nativen Pflege- und Profilablauf ab.",
         "Observed — No scoped registration number or producer role exists in the Inventory article contract.",
         "Gap or follow-up — Model applicable registration, issuer/jurisdiction and date plus validation at the correct organizational level.",
         "Audit dependencies — CMP-001, CMP-005, CMP-014"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T08:52:15Z"
     },
     {
       "requirementId": "CMP-009",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-7b-registrations-restrictions-recalls.md#verifikation-und-katalog",
+        "packages/db/prisma/migrations/202612030004_inventory_regulatory_data/migration.sql",
+        "packages/schemas/src/inventory-regulatory-technical.ts",
+        "apps/api/src/modules/inventory/regulatory-technical-data.ts",
+        "apps/api/src/modules/inventory/regulatory-technical.ts",
+        "apps/web/src/modules/inventory/safety-technical.tsx",
+        "apps/api/tests/inventory-regulatory-technical.integration.test.ts",
+        "apps/web/tests/inventory-regulatory-technical.spec.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#cmp-009"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "Mehrere deklarierte Konfigurationen, eigene Größen und Einheiten sowie ausdrückliche Batterieabwesenheit. Unbekannt, nicht anwendbar, numerisch null und nicht vorhanden sind getrennt. Die effektive Artikelabdeckung ist ausdrücklich.",
         "Observed — Article and stock positions contain no battery classification or declared composition.",
         "Gap or follow-up — Define typed battery attributes and boundaries with packaging/transport requirements.",
         "Audit dependencies — CMP-005, CMP-010"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T08:52:15Z"
     },
     {
       "requirementId": "CMP-010",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-7b-registrations-restrictions-recalls.md#verifikation-und-katalog",
+        "packages/db/prisma/migrations/202612030004_inventory_regulatory_data/migration.sql",
+        "packages/schemas/src/inventory-regulatory-technical.ts",
+        "apps/api/src/modules/inventory/regulatory-technical-data.ts",
+        "apps/api/src/modules/inventory/regulatory-technical.ts",
+        "apps/web/src/modules/inventory/safety-technical.tsx",
+        "apps/api/tests/inventory-regulatory-technical.integration.test.ts",
+        "apps/web/tests/inventory-regulatory-technical.spec.ts",
+        "packages/db/prisma/migrations/202612030005_inventory_operational_product_safety/migration.sql",
+        "apps/api/src/modules/inventory/regulatory-rules.ts",
+        "apps/api/src/modules/inventory/regulatory-operations.ts",
+        "apps/api/src/modules/sales/operations-context.ts",
+        "apps/api/src/modules/logistics/service.ts",
+        "apps/api/tests/inventory-operational-safety.integration.test.ts",
+        "apps/api/tests/sales-trade-sets.integration.test.ts",
+        "apps/web/tests/inventory-regulatory.spec.ts",
+        "apps/web/tests/product-operations.spec.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#cmp-010"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "Verkehrsträgerspezifische Daten und konkrete Prüfung in Lieferbuchung, Carrier-Buchung und Retourentransport. Für erforderliche Gefahrguttransporte bleibt der produktive fachliche Freigabe- und Carriervertrag offen.",
         "Observed — Logistics accepts carrier and parcel; there is no product dangerous-goods metadata exported to the shipment validator.",
         "Gap or follow-up — Define product hazard classification, shipment derivation and operator confirmation.",
         "Audit dependencies — CMP-005, CMP-009, logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T08:52:15Z"
     },
     {
       "requirementId": "CMP-011",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-7b-registrations-restrictions-recalls.md#verifikation-und-katalog",
+        "packages/db/prisma/migrations/202612030004_inventory_regulatory_data/migration.sql",
+        "packages/schemas/src/inventory-regulatory-technical.ts",
+        "apps/api/src/modules/inventory/regulatory-technical-data.ts",
+        "apps/api/src/modules/inventory/regulatory-technical.ts",
+        "apps/web/src/modules/inventory/safety-technical.tsx",
+        "apps/api/tests/inventory-regulatory-technical.integration.test.ts",
+        "apps/web/tests/inventory-regulatory-technical.spec.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#cmp-011"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "Konkrete Klassifikation gegen eine unveränderliche Produktgruppen-Skala und Regelversion. Label und Produktdatenblatt referenzieren fest gebundene Medienversionen. EPREL-Referenzen bleiben getrennt von belegten externen Prüfungen.",
         "Observed — No energy category, classification regime or valid scale lives on InventoryArticle.",
         "Gap or follow-up — Design a typed classification with scheme/version and applicable scope, referencing media evidence if necessary.",
         "Audit dependencies — CMP-005, CMP-014"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T08:52:15Z"
     },
     {
       "requirementId": "CMP-012",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-7b-registrations-restrictions-recalls.md#verifikation-und-katalog",
+        "packages/db/prisma/migrations/202612030005_inventory_operational_product_safety/migration.sql",
+        "apps/api/src/modules/inventory/regulatory-rules.ts",
+        "apps/api/src/modules/inventory/regulatory-operations.ts",
+        "apps/api/src/modules/sales/operations-context.ts",
+        "apps/api/src/modules/logistics/service.ts",
+        "apps/api/tests/inventory-operational-safety.integration.test.ts",
+        "apps/api/tests/sales-trade-sets.integration.test.ts",
+        "apps/web/tests/inventory-regulatory.spec.ts",
+        "apps/web/tests/product-operations.spec.ts",
+        "apps/web/src/modules/inventory/safety-restrictions.tsx",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#cmp-012"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "Zeitgültige artikelbezogene Länderregeln werden bei den vorhandenen verbindlichen Verkaufs-, Reservierungs- und Ausführungsschritten anhand des wirklichen Erfüllungsziels durchgesetzt. Sperren und mehrere Freigabelisten werden gemeinsam ausgewertet.",
         "Observed — Sales/Inventory have no territorial eligibility policy on a sellable article or channel.",
         "Gap or follow-up — Link geography, effective dates and rule evaluation to the authoritative sellable identity and ensure checkout and publish agree.",
         "Audit dependencies — CMP-005, CMP-014, EC-001"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T08:52:15Z"
     },
     {
       "requirementId": "CMP-013",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-7b-registrations-restrictions-recalls.md#verifikation-und-katalog",
+        "packages/db/prisma/migrations/202612030005_inventory_operational_product_safety/migration.sql",
+        "apps/api/src/modules/inventory/regulatory-rules.ts",
+        "apps/api/src/modules/inventory/regulatory-operations.ts",
+        "apps/api/src/modules/sales/operations-context.ts",
+        "apps/api/src/modules/logistics/service.ts",
+        "apps/api/tests/inventory-operational-safety.integration.test.ts",
+        "apps/api/tests/sales-trade-sets.integration.test.ts",
+        "apps/web/tests/inventory-regulatory.spec.ts",
+        "apps/web/tests/product-operations.spec.ts",
+        "apps/api/src/modules/sales/regulatory-recall-trace.ts",
+        "apps/api/src/modules/logistics/regulatory-recall-trace.ts",
+        "apps/web/src/modules/inventory/safety-recalls.tsx",
+        "apps/api/src/modules/work/regulatory-recall-task.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#cmp-013"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "Versionierter artikelweiter beziehungsweise variantenspezifischer Rückruf mit separater Sperraufhebung, historischer Set-Betroffenheit, berechtigten Belegmengen und idempotenter Work-Folgeaufgabe. Die gepflegte Sperre wirkt bis zur autorisierten Aufhebung. Chargen, Serien und eigenständige WMS-Quarantäne bleiben begrenzt.",
         "Observed — InventoryArticle has no lifecycle/recall state. Disabling a module is an access control.",
         "Gap or follow-up — Design versioned recall, effective time and downstream handling for stock, sales references and publication.",
         "Audit dependencies — CMP-005, ARC-010, EC-007"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T08:52:15Z"
     },
     {
       "requirementId": "CMP-014",
@@ -4327,9 +4399,27 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-7b-registrations-restrictions-recalls.md#verifikation-und-katalog",
+        "packages/db/prisma/migrations/202612030004_inventory_regulatory_data/migration.sql",
+        "packages/schemas/src/inventory-regulatory-technical.ts",
+        "apps/api/src/modules/inventory/regulatory-technical-data.ts",
+        "apps/api/src/modules/inventory/regulatory-technical.ts",
+        "apps/web/src/modules/inventory/safety-technical.tsx",
+        "apps/api/tests/inventory-regulatory-technical.integration.test.ts",
+        "apps/web/tests/inventory-regulatory-technical.spec.ts",
+        "packages/db/prisma/migrations/202612030005_inventory_operational_product_safety/migration.sql",
+        "apps/api/src/modules/inventory/regulatory-rules.ts",
+        "apps/api/src/modules/inventory/regulatory-operations.ts",
+        "apps/api/src/modules/sales/operations-context.ts",
+        "apps/api/src/modules/logistics/service.ts",
+        "apps/api/tests/inventory-operational-safety.integration.test.ts",
+        "apps/api/tests/sales-trade-sets.integration.test.ts",
+        "apps/web/tests/inventory-regulatory.spec.ts",
+        "apps/web/tests/product-operations.spec.ts",
+        "apps/api/src/modules/inventory/product-safety-check.ts",
+        "apps/api/src/modules/inventory/datasheet-template.ts",
         "docs/erp/requirements/ap01-7a-product-safety-evidence.md#verification",
         "packages/db/prisma/migrations/202612030003_inventory_product_safety/migration.sql",
-        "apps/api/src/modules/inventory/product-safety-check.ts",
         "apps/api/src/modules/inventory/datasheet.ts",
         "apps/web/src/modules/inventory/media-datasheet.tsx",
         "apps/api/tests/inventory-datasheet.integration.test.ts",
@@ -4339,12 +4429,13 @@
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "Die technische Prüfbasis und die geregelte Datenblattausgabe verwenden die AP01.7b-Bereiche. Die operative Prüfung ist an Sales und Logistics angebunden. Ein vollständiger Commerce-Publikationsweg bleibt offen.",
         "The profile-controlled Inventory assessment and regulated data-sheet preflight are verified. The Commerce publisher, its final gate and channel-specific end-to-end publication remain open.",
         "Observed — Article create/patch validates fixed native data. There is no product publish action or requirement completeness validator.",
         "Gap or follow-up — Define scope-specific validation using the approved field/marking catalog before AP06 channel publication.",
         "Audit dependencies — CMP-003, CMP-006, CMP-007, CMP-012, EC-007, CF-017"
       ],
-      "lastReviewedAt": "2026-12-03T08:15:03Z"
+      "lastReviewedAt": "2026-12-03T08:52:15Z"
     },
     {
       "requirementId": "AST-001",
