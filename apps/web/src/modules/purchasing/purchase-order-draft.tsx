@@ -23,6 +23,7 @@ import type {
 import { label, purchasingError, useScopedResource } from "./requests";
 import styles from "./supplier-workspace.module.css";
 import { PurchaseOrderOperations } from "./purchase-order-operations";
+import { appliedSupplierDiscount } from "./supplier-prices-conditions";
 
 type Draft = z.output<typeof orderDraft>;
 type DraftPage = z.output<typeof orderDraftPage>;
@@ -65,7 +66,11 @@ function DraftPanel({
   const L = label(locale);
   const base = `/projects/${project.id}/purchasing/order-drafts`;
   const [currency, setCurrency] = useState("");
-  const [unitCode, setUnit] = useState("");
+  const [unitOverride, setUnit] = useState<string | null>(null);
+  const preferredPackage = options?.units.find(
+    (unit) => unit.unitCode === source.packagingUnit?.unitCode,
+  );
+  const unitCode = unitOverride ?? preferredPackage?.unitCode ?? "";
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [quantity, setQuantity] = useState("1");
   const [page, setPage] = useState(1);
@@ -242,6 +247,9 @@ function DraftPanel({
                         {effective.appliedTierMinimum} {effective.unitCode}
                       </>
                     )}
+                    {effective.appliedDiscountBasisPoints && (
+                      <>{" · "}{appliedSupplierDiscount(effective, locale)}</>
+                    )}
                   </>
                 ) : price.loading || !price.data ? (
                   L("Preis wird ermittelt …", "Checking price…")
@@ -355,6 +363,9 @@ function DraftPanel({
                     {L("Staffel ab", "Tier from")}{" "}
                     {line.price.appliedTierMinimum} {line.price.unitCode}
                   </span>
+                )}
+                {line.price.appliedDiscountBasisPoints && (
+                  <span>{appliedSupplierDiscount(line.price, locale)}</span>
                 )}
                 {line.description && <span>{line.description}</span>}
               </li>

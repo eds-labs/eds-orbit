@@ -24,7 +24,13 @@ export {
 } from "./bundles.ts";
 export { offerRelationSuggestions } from "./offer-relations.ts";
 export { assertProductOperation, assessProductOperation, requireProductOperationAllowed } from "./regulatory-operations.ts";
-export { purchasingArticleReferences, purchasingArticleSearch, purchasingPriceUnits, requirePurchasableArticle } from "./purchasing-references.ts";
+export {
+  purchasingArticleReferences,
+  purchasingArticleSearch,
+  purchasingPackagingUnits,
+  purchasingPriceUnits,
+  requirePurchasableArticle,
+} from "./purchasing-references.ts";
 export { purchasingImportArticles } from "./purchasing-import-references.ts";
 export {
   assertPurchaseReceiptAuthority,

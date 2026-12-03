@@ -7,6 +7,7 @@ import type { Locale } from "@/lib/i18n";
 import { useShell } from "@/platform/shell/shell-context";
 import type { PurchaseOrder } from "../../../../../packages/schemas/src/purchasing-orders";
 import { label } from "./requests";
+import { appliedSupplierDiscount } from "./supplier-prices-conditions";
 import styles from "./purchase-order-workspace.module.css";
 import supplierStyles from "./supplier-workspace.module.css";
 
@@ -178,6 +179,12 @@ export function PurchaseOrderLines({ order }: { order: PurchaseOrder }) {
                   {unit}
                 </dd>
               </div>
+              {line.price.appliedDiscountBasisPoints && (
+                <div>
+                  <dt>{L("Preiskondition", "Price condition")}</dt>
+                  <dd>{appliedSupplierDiscount(line.price, locale)}</dd>
+                </div>
+              )}
             </dl>
           </li>
         );

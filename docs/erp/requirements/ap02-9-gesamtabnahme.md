@@ -2,7 +2,7 @@
 
 The [local acceptance report](ap02-final-review.md) records the verified revisions, test runs and known gaps. The [four-layer matrix](ap02-status-matrix.md) is the source for requirement status. The [progress log](ap02-progress.md) records the sequence and local commits.
 
-**Status `done_local`.** The local acceptance and review handoff for AP02.9 are complete. AP02 implementation remains partial. The [pricing follow-up](ap02-final-review.md#ap025-tier-pricing-and-comparison-checkpoint) brings four-layer verification to 71 of 157 primary requirements.
+**Status `done_local`.** The local acceptance and review handoff for AP02.9 are complete. AP02 implementation remains partial. The [packaging and price list follow-up](ap02-final-review.md#ap025-packaging-and-price-list-checkpoint) brings four-layer verification to 75 of 157 primary requirements.
 
 ## Review and scope
 
@@ -18,7 +18,7 @@ The 157-ID matrix and implementation-status JSON agree on all four layers. The 4
 | --- | --- |
 | P1, CRM and Finance | Resolve remaining supplier procurement defaults, CRM master blocking and archival, debtor/creditor policy, tax, credit limits and authorized bank or SEPA projections. Establish audit, retention and field-specific permissions before exposing sensitive values. |
 | P1, Finance and Purchasing | Keep Purchasing receipts, returns and replacement movements under Inventory. Define authorized payable and supplier-credit inputs and their idempotent reconciliation before permitting a financial handoff. Non-stock receipts need their own posting contract. |
-| P1, Purchasing and Inventory | Exact same-currency price comparison, quantity tiers, minimums, multiples and price validity are verified. Extend source-specific packaging and managed price list and rebate contracts. Cross-currency ranking requires an authorized FX source. Existing stock-tracked issuance and individual price revisions remain verified within their documented scope. |
+| P1, Purchasing and Inventory | Exact same-currency price comparison, quantity tiers, minimums, multiples and price validity are verified. Source-specific packaging, managed native price lists and quantity rebate schedules are verified. Dropshipping requires an approved eligibility and fulfillment contract. Cross-currency ranking requires an authorized FX source. Existing stock-tracked issuance and individual price revisions remain verified within their documented scope. |
 | P1, AP03 pricing | Define precedence and historical snapshots for price groups, discounts and price-list assignments. |
 | P1, AP04 Logistics | Define customer and supplier dispatch defaults, delivery rules and service-level conditions against real Logistics sources. |
 | P1, AP05 with CRM/Purchasing | Supply typed partner metadata, field and tag assignments, permissions, retention and numbering format. ERP tag policy currently admits the existing article domain. CRM conversation and internal notes need a defined audience and lifecycle. |

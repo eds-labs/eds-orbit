@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   effectivePriceQuery,
   purchaseQuantity,
+  sourcePrice,
   sourceQuery,
   uuid,
 } from "./purchasing.ts";
@@ -31,7 +32,9 @@ const quote = z.strictObject({
   totalNet: decimal,
   validFrom: effectivePriceQuery.shape.asOf,
   validUntil: effectivePriceQuery.shape.asOf.optional(),
-  appliedTierMinimum: purchaseQuantity.optional(),
+  appliedTierMinimum: sourcePrice.shape.appliedTierMinimum,
+  appliedDiscountBasisPoints: sourcePrice.shape.appliedDiscountBasisPoints,
+  appliedDiscountMinimum: sourcePrice.shape.appliedDiscountMinimum,
 });
 
 const observation = z.strictObject({

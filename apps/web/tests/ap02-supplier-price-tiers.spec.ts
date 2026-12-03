@@ -9,7 +9,7 @@ test.skip(
   "requires the isolated AP02 owner and purchasable article fixture",
 );
 
-test("appends and reopens exact supplier price tiers and order conditions", async ({
+test("appends and reopens exact supplier price and discount tiers and order conditions", async ({
   page,
 }, testInfo) => {
   const { projectId } = JSON.parse(readFileSync(SEED, "utf8")) as {
@@ -98,6 +98,24 @@ test("appends and reopens exact supplier price tiers and order conditions", asyn
     .click();
   await expect(secondThreshold).toBeFocused();
 
+  await dialog
+    .getByRole("button", { name: "Add discount tier", exact: true })
+    .click();
+  const discountThreshold = dialog.getByLabel("Discount from quantity 1", {
+    exact: true,
+  });
+  await expect(discountThreshold).toBeFocused();
+  await discountThreshold.fill("4");
+  const percentage = dialog.getByLabel("Discount percentage 1", {
+    exact: true,
+  });
+  await percentage.fill("100.01");
+  await append.click();
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "Discount tiers require increasing quantities above zero and a discount from 0.01 to 100 percent.",
+  );
+  await percentage.fill("12,5");
+
   const recorded = page.waitForResponse(
     (response) =>
       response.request().method() === "POST" && response.url().endsWith(prices),
@@ -116,6 +134,7 @@ test("appends and reopens exact supplier price tiers and order conditions", asyn
         { minQuantity: "10.000000", net: "8.500000" },
         { minQuantity: "20.000000", net: "8.123456" },
       ],
+      discountTiers: [{ minQuantity: "4.000000", basisPoints: 1250 }],
     },
   });
   expect(revision.id).not.toBe(original.id);
@@ -137,6 +156,13 @@ test("appends and reopens exact supplier price tiers and order conditions", asyn
   });
   await expect(
     historyTiers.getByText("8.123456 EUR / piece", { exact: true }),
+  ).toBeVisible();
+  const historyDiscounts = revisions.getByRole("list", {
+    name: "Discount tiers",
+    exact: true,
+  });
+  await expect(
+    historyDiscounts.getByText("12.5%", { exact: true }),
   ).toBeVisible();
   for (const width of [1440, 761, 760, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
@@ -164,11 +190,23 @@ test("appends and reopens exact supplier price tiers and order conditions", asyn
   }
   const atThreshold = await quote("2026-03-31", "20");
   expect(atThreshold.status()).toBe(200);
-  expect(await atThreshold.json()).toMatchObject({
+  const tierResult = await atThreshold.json();
+  expect(tierResult).toMatchObject({
     price: {
       id: revision.id,
       net: "8.123456",
       appliedTierMinimum: "20.000000",
+    },
+  });
+  expect(tierResult.price).not.toHaveProperty("appliedDiscountBasisPoints");
+  const discounted = await quote("2026-03-31", "8");
+  expect(discounted.status()).toBe(200);
+  expect(await discounted.json()).toMatchObject({
+    price: {
+      id: revision.id,
+      net: "8.750000",
+      appliedDiscountMinimum: "4.000000",
+      appliedDiscountBasisPoints: 1250,
     },
   });
   const belowMinimum = await quote("2026-03-31", "2");
@@ -199,5 +237,10 @@ test("appends and reopens exact supplier price tiers and order conditions", asyn
   ).toBeVisible();
   await expect(
     native.getByText("8.123456 EUR / piece", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    native
+      .getByRole("list", { name: "Discount tiers", exact: true })
+      .getByText("12.5%", { exact: true }),
   ).toBeVisible();
 });

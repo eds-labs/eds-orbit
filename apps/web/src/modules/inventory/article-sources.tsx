@@ -11,6 +11,7 @@ import {
   Modal,
 } from "@/components/ui/primitives";
 import { patch } from "@/lib/api";
+import { packagingConversion } from "@/lib/purchasing-unit";
 import type { Locale } from "@/lib/i18n";
 import type { ArticleSourcingPage } from "../../../../../packages/schemas/src/purchasing";
 import { ArticlePriceComparison } from "./article-price-comparison";
@@ -123,6 +124,14 @@ export function ArticleSources({
                     {de ? "Kalendertage" : "calendar days"}
                     {row.leadTimeDays === null &&
                       (de ? " · Lieferantenstandard" : " · Supplier default")}
+                  </span>
+                )}
+                {row.packagingUnitCode && (
+                  <span>
+                    {de ? "Verpackungseinheit" : "Packaging unit"}:{" "}
+                    {row.packagingUnit
+                      ? `${row.packagingUnit.label} · ${packagingConversion(row.packagingUnit)}`
+                      : `${row.packagingUnitCode} · ${de ? "Nicht verfügbar" : "Unavailable"}`}
                   </span>
                 )}
                 {row.productUrl && (

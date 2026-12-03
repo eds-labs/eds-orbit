@@ -13,9 +13,11 @@ import {
   Modal,
 } from "@/components/ui/primitives";
 import { patch, post } from "@/lib/api";
+import { packagingConversion } from "@/lib/purchasing-unit";
 import type { Locale } from "@/lib/i18n";
 import type {
   PurchasingArticle,
+  SourcePackagingUnit,
   Supplier,
   SupplierSource,
 } from "../../../../../packages/schemas/src/purchasing";
@@ -122,6 +124,14 @@ export function SupplierSources({
                     {L("Kalendertage", "calendar days")}
                     {row.leadTimeDays === null &&
                       L(" · Lieferantenstandard", " · Supplier default")}
+                  </span>
+                )}
+                {row.packagingUnitCode && (
+                  <span>
+                    {L("Verpackungseinheit", "Packaging unit")}:{" "}
+                    {row.packagingUnit
+                      ? `${row.packagingUnit.label} · ${packagingConversion(row.packagingUnit)}`
+                      : `${row.packagingUnitCode} · ${L("Nicht verfügbar", "Unavailable")}`}
                   </span>
                 )}
                 {row.productUrl && (
@@ -257,6 +267,72 @@ function SourceDetailsFields({
   );
 }
 
+function PackagingPicker({
+  base,
+  articleId,
+  value,
+  onChange,
+  disabled,
+  locale,
+}: {
+  base: string;
+  articleId: string;
+  value: string;
+  onChange: (value: string) => void;
+  disabled: boolean;
+  locale: Locale;
+}) {
+  const L = label(locale);
+  const options = useScopedResource<{ items: SourcePackagingUnit[] }>(
+    articleId ? `${base}/articles/${articleId}/packaging-options` : null,
+  );
+  const items = options.data?.items ?? [];
+  const selected = items.find(({ unitCode }) => unitCode === value);
+  return (
+    <div className={styles.field}>
+      <label className={styles.field}>
+        <span className="field-label">
+          {L("Verpackungseinheit", "Packaging unit")}
+        </span>
+        <select
+          className="input"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          disabled={disabled || !articleId || (options.loading && !value)}
+        >
+          <option value="">
+            {L(
+              "Keine bevorzugte Verpackungseinheit",
+              "No preferred packaging unit",
+            )}
+          </option>
+          {value && !selected && (
+            <option value={value} disabled>
+              {value} ·{" "}
+              {options.loading
+                ? L("Lädt …", "Loading…")
+                : L("Nicht verfügbar", "Unavailable")}
+            </option>
+          )}
+          {items.map((item) => (
+            <option key={item.unitCode} value={item.unitCode}>
+              {item.label} · {packagingConversion(item)}
+            </option>
+          ))}
+        </select>
+      </label>
+      {options.error && !value && (
+        <span>
+          {L(
+            "Verpackungseinheiten sind für diesen Artikel nicht verfügbar.",
+            "Packaging units are unavailable for this item.",
+          )}
+        </span>
+      )}
+    </div>
+  );
+}
+
 function CreateSourceDialog({
   base,
   path,
@@ -275,6 +351,7 @@ function CreateSourceDialog({
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const [articleId, setArticleId] = useState("");
+  const [packagingUnitCode, setPackagingUnitCode] = useState("");
   const [supplierSku, setSku] = useState("");
   const [supplierLabel, setLabel] = useState("");
   const [details, setDetails] = useState<SourceDetailsDraft>({
@@ -288,8 +365,13 @@ function CreateSourceDialog({
     `${base}/articles?${pathQuery}`,
   );
 
+  function selectArticle(id: string) {
+    setArticleId(id);
+    setPackagingUnitCode("");
+  }
+
   function changePage(next: number) {
-    setArticleId("");
+    selectArticle("");
     setPage(next);
   }
 
@@ -303,6 +385,7 @@ function CreateSourceDialog({
         articleId,
         supplierSku,
         supplierLabel: supplierLabel.trim() || null,
+        ...(packagingUnitCode && { packagingUnitCode }),
         ...sourceDetails(details),
       });
       onSaved();
@@ -363,7 +446,7 @@ function CreateSourceDialog({
               disabled={pending || articles.loading}
               value={articleId}
               required
-              onChange={(event) => setArticleId(event.target.value)}
+              onChange={(event) => selectArticle(event.target.value)}
             >
               <option value="">
                 {L("Artikel auswählen", "Select an item")}
@@ -407,6 +490,12 @@ function CreateSourceDialog({
               onChange={(event) => setLabel(event.target.value)}
             />
           </label>
+          <PackagingPicker
+            {...{ base, articleId, locale }}
+            value={packagingUnitCode}
+            onChange={setPackagingUnitCode}
+            disabled={pending}
+          />
           <SourceDetailsFields
             draft={details}
             onChange={setDetails}
@@ -455,6 +544,11 @@ function EditSourceDialog({
 }) {
   const L = label(locale);
   const [name, setName] = useState(source.supplierLabel ?? "");
+  const [packagingUnitCode, setPackagingUnitCode] = useState(
+    source.packagingUnitCode ?? "",
+  );
+  const packagingChanged =
+    packagingUnitCode !== (source.packagingUnitCode ?? "");
   const [details, setDetails] = useState<SourceDetailsDraft>({
     leadTimeDays: source.leadTimeDays?.toString() ?? "",
     productUrl: source.productUrl ?? "",
@@ -473,6 +567,7 @@ function EditSourceDialog({
   const dirty =
     name.trim() !== (source.supplierLabel ?? "") ||
     detailsChanged ||
+    packagingChanged ||
     active !== source.active ||
     preferred !== source.preferred;
   const needsPreference = preferred && !source.preferred;
@@ -486,6 +581,9 @@ function EditSourceDialog({
       await patch(`${path}/${source.id}`, {
         version: source.version,
         ...(detailsChanged ? detailValues : {}),
+        ...(packagingChanged
+          ? { packagingUnitCode: packagingUnitCode || null }
+          : {}),
         ...(active !== source.active ? { active } : {}),
         ...(name.trim() !== (source.supplierLabel ?? "")
           ? { supplierLabel: name.trim() || null }
@@ -528,6 +626,13 @@ function EditSourceDialog({
             onChange={(event) => setName(event.target.value)}
           />
         </label>
+        <PackagingPicker
+          {...{ base, locale }}
+          articleId={source.article.id}
+          value={packagingUnitCode}
+          onChange={setPackagingUnitCode}
+          disabled={pending}
+        />
         <SourceDetailsFields
           draft={details}
           onChange={setDetails}

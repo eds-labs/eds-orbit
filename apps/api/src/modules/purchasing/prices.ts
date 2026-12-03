@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import {
+  convert,
   decimalToMicros,
   formatMicros,
 } from "../../../../../packages/money/src/index.ts";
@@ -34,6 +35,8 @@ export function projectSourcePrice(
     | "validUntil"
     | "conditions"
     | "appliedTierMinimum"
+    | "appliedDiscountBasisPoints"
+    | "appliedDiscountMinimum"
     | "createdAt"
   > & {
     netMicros: bigint;
@@ -83,6 +86,7 @@ function normalizedConditions({
   minOrderQuantity,
   orderMultiple,
   tiers,
+  discountTiers,
 }: z.output<typeof schemas.sourcePriceConditions>) {
   return {
     ...(minOrderQuantity && {
@@ -95,6 +99,12 @@ function normalizedConditions({
         net: normalizedDecimal(net),
       })),
     }),
+    ...(discountTiers && {
+      discountTiers: discountTiers.map(({ minQuantity, basisPoints }) => ({
+        minQuantity: normalizedDecimal(minQuantity),
+        basisPoints,
+      })),
+    }),
   };
 }
 
@@ -105,7 +115,8 @@ export function resolvePriceQuantity(
 ): schemas.SourcePrice {
   if (!price.conditions) return price;
   const amount = decimalToMicros(quantity);
-  const { minOrderQuantity, orderMultiple, tiers } = price.conditions;
+  const { minOrderQuantity, orderMultiple, tiers, discountTiers } =
+    price.conditions;
   if (minOrderQuantity && amount < decimalToMicros(minOrderQuantity))
     throw Object.assign(new DomainError("PURCHASE_MINIMUM_QUANTITY", 422), {
       detail: { minOrderQuantity },
@@ -117,9 +128,24 @@ export function resolvePriceQuantity(
   const tier = tiers?.findLast(
     ({ minQuantity }) => decimalToMicros(minQuantity) <= amount,
   );
-  return tier
-    ? { ...price, net: tier.net, appliedTierMinimum: tier.minQuantity }
-    : price;
+  if (tier)
+    return { ...price, net: tier.net, appliedTierMinimum: tier.minQuantity };
+
+  const discount = discountTiers?.findLast(
+    ({ minQuantity }) => decimalToMicros(minQuantity) <= amount,
+  );
+  if (!discount) return price;
+  // Express the retained share as a decimal before one half-even rounding.
+  const retainedRate = formatMicros(
+    (10_000n - BigInt(discount.basisPoints)) * 100n,
+    6,
+  );
+  return {
+    ...price,
+    net: formatMicros(convert(decimalToMicros(price.net), retainedRate, 6), 6),
+    appliedDiscountBasisPoints: discount.basisPoints,
+    appliedDiscountMinimum: discount.minQuantity,
+  };
 }
 
 async function sourceReference(

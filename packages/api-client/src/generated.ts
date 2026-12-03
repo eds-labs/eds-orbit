@@ -15620,6 +15620,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/purchasing/articles/{id}/packaging-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/purchasing/articles/:id/packaging-options */
+        get: operations["GET__api_projects__projectId_purchasing_articles__id_packaging_options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/purchasing/suppliers/{id}/price-lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/purchasing/suppliers/:id/price-lists */
+        get: operations["GET__api_projects__projectId_purchasing_suppliers__id_price_lists"];
+        put?: never;
+        /** /api/projects/:projectId/purchasing/suppliers/:id/price-lists */
+        post: operations["POST__api_projects__projectId_purchasing_suppliers__id_price_lists"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/purchasing/suppliers/{id}/price-lists/{editionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/purchasing/suppliers/:id/price-lists/:editionId */
+        get: operations["GET__api_projects__projectId_purchasing_suppliers__id_price_lists__editionId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -158659,6 +158711,14 @@ export interface operations {
                             supplierLabel: null | string;
                             leadTimeDays: number | null;
                             productUrl: string | null;
+                            packagingUnitCode?: string;
+                            packagingUnit?: {
+                                unitCode: string;
+                                baseUnitCode: string;
+                                numerator: string;
+                                denominator: string;
+                                label: string;
+                            } | null;
                             active: boolean;
                             preferred: boolean;
                             version: number;
@@ -158696,6 +158756,14 @@ export interface operations {
                             supplierLabel: null | string;
                             leadTimeDays: number | null;
                             productUrl: string | null;
+                            packagingUnitCode?: string;
+                            packagingUnit?: {
+                                unitCode: string;
+                                baseUnitCode: string;
+                                numerator: string;
+                                denominator: string;
+                                label: string;
+                            } | null;
                             active: boolean;
                             preferred: boolean;
                             version: number;
@@ -158834,6 +158902,14 @@ export interface operations {
                             supplierLabel: null | string;
                             leadTimeDays: number | null;
                             productUrl: string | null;
+                            packagingUnitCode?: string;
+                            packagingUnit?: {
+                                unitCode: string;
+                                baseUnitCode: string;
+                                numerator: string;
+                                denominator: string;
+                                label: string;
+                            } | null;
                             active: boolean;
                             preferred: boolean;
                             version: number;
@@ -158867,6 +158943,14 @@ export interface operations {
                             supplierLabel: null | string;
                             leadTimeDays: number | null;
                             productUrl: string | null;
+                            packagingUnitCode?: string;
+                            packagingUnit?: {
+                                unitCode: string;
+                                baseUnitCode: string;
+                                numerator: string;
+                                denominator: string;
+                                label: string;
+                            } | null;
                             active: boolean;
                             preferred: boolean;
                             version: number;
@@ -158982,6 +159066,7 @@ export interface operations {
                     supplierLabel?: string | null;
                     leadTimeDays?: number | null;
                     productUrl?: string | null;
+                    packagingUnitCode?: string | null;
                 };
             };
         };
@@ -159008,6 +159093,14 @@ export interface operations {
                         supplierLabel: null | string;
                         leadTimeDays: number | null;
                         productUrl: string | null;
+                        packagingUnitCode?: string;
+                        packagingUnit?: {
+                            unitCode: string;
+                            baseUnitCode: string;
+                            numerator: string;
+                            denominator: string;
+                            label: string;
+                        } | null;
                         active: boolean;
                         preferred: boolean;
                         version: number;
@@ -159036,6 +159129,14 @@ export interface operations {
                         supplierLabel: null | string;
                         leadTimeDays: number | null;
                         productUrl: string | null;
+                        packagingUnitCode?: string;
+                        packagingUnit?: {
+                            unitCode: string;
+                            baseUnitCode: string;
+                            numerator: string;
+                            denominator: string;
+                            label: string;
+                        } | null;
                         active: boolean;
                         preferred: boolean;
                         version: number;
@@ -159146,6 +159247,7 @@ export interface operations {
                     supplierLabel?: string | null;
                     leadTimeDays?: number | null;
                     productUrl?: string | null;
+                    packagingUnitCode?: string | null;
                     active?: boolean;
                     preference?: {
                         /** @enum {boolean} */
@@ -159181,6 +159283,14 @@ export interface operations {
                         supplierLabel: null | string;
                         leadTimeDays: number | null;
                         productUrl: string | null;
+                        packagingUnitCode?: string;
+                        packagingUnit?: {
+                            unitCode: string;
+                            baseUnitCode: string;
+                            numerator: string;
+                            denominator: string;
+                            label: string;
+                        } | null;
                         active: boolean;
                         preferred: boolean;
                         version: number;
@@ -159209,6 +159319,14 @@ export interface operations {
                         supplierLabel: null | string;
                         leadTimeDays: number | null;
                         productUrl: string | null;
+                        packagingUnitCode?: string;
+                        packagingUnit?: {
+                            unitCode: string;
+                            baseUnitCode: string;
+                            numerator: string;
+                            denominator: string;
+                            label: string;
+                        } | null;
                         active: boolean;
                         preferred: boolean;
                         version: number;
@@ -159478,8 +159596,14 @@ export interface operations {
                                     minQuantity: string;
                                     net: string;
                                 }[];
+                                discountTiers?: {
+                                    minQuantity: string;
+                                    basisPoints: number;
+                                }[];
                             };
                             appliedTierMinimum?: string;
+                            appliedDiscountBasisPoints?: number;
+                            appliedDiscountMinimum?: string;
                             /** Format: date-time */
                             createdAt: string;
                         }[];
@@ -159518,8 +159642,14 @@ export interface operations {
                                     minQuantity: string;
                                     net: string;
                                 }[];
+                                discountTiers?: {
+                                    minQuantity: string;
+                                    basisPoints: number;
+                                }[];
                             };
                             appliedTierMinimum?: string;
+                            appliedDiscountBasisPoints?: number;
+                            appliedDiscountMinimum?: string;
                             /** Format: date-time */
                             createdAt: string;
                         }[];
@@ -159645,6 +159775,10 @@ export interface operations {
                             minQuantity: string;
                             net: string;
                         }[];
+                        discountTiers?: {
+                            minQuantity: string;
+                            basisPoints: number;
+                        }[];
                     };
                 };
             };
@@ -159677,8 +159811,14 @@ export interface operations {
                                 minQuantity: string;
                                 net: string;
                             }[];
+                            discountTiers?: {
+                                minQuantity: string;
+                                basisPoints: number;
+                            }[];
                         };
                         appliedTierMinimum?: string;
+                        appliedDiscountBasisPoints?: number;
+                        appliedDiscountMinimum?: string;
                         /** Format: date-time */
                         createdAt: string;
                     };
@@ -159711,8 +159851,14 @@ export interface operations {
                                 minQuantity: string;
                                 net: string;
                             }[];
+                            discountTiers?: {
+                                minQuantity: string;
+                                basisPoints: number;
+                            }[];
                         };
                         appliedTierMinimum?: string;
+                        appliedDiscountBasisPoints?: number;
+                        appliedDiscountMinimum?: string;
                         /** Format: date-time */
                         createdAt: string;
                     };
@@ -159850,8 +159996,14 @@ export interface operations {
                                     minQuantity: string;
                                     net: string;
                                 }[];
+                                discountTiers?: {
+                                    minQuantity: string;
+                                    basisPoints: number;
+                                }[];
                             };
                             appliedTierMinimum?: string;
+                            appliedDiscountBasisPoints?: number;
+                            appliedDiscountMinimum?: string;
                             /** Format: date-time */
                             createdAt: string;
                         } | null;
@@ -159886,8 +160038,14 @@ export interface operations {
                                     minQuantity: string;
                                     net: string;
                                 }[];
+                                discountTiers?: {
+                                    minQuantity: string;
+                                    basisPoints: number;
+                                }[];
                             };
                             appliedTierMinimum?: string;
+                            appliedDiscountBasisPoints?: number;
+                            appliedDiscountMinimum?: string;
                             /** Format: date-time */
                             createdAt: string;
                         } | null;
@@ -160428,8 +160586,14 @@ export interface operations {
                                         minQuantity: string;
                                         net: string;
                                     }[];
+                                    discountTiers?: {
+                                        minQuantity: string;
+                                        basisPoints: number;
+                                    }[];
                                 };
                                 appliedTierMinimum?: string;
+                                appliedDiscountBasisPoints?: number;
+                                appliedDiscountMinimum?: string;
                                 /** Format: date-time */
                                 createdAt: string;
                             };
@@ -160501,8 +160665,14 @@ export interface operations {
                                         minQuantity: string;
                                         net: string;
                                     }[];
+                                    discountTiers?: {
+                                        minQuantity: string;
+                                        basisPoints: number;
+                                    }[];
                                 };
                                 appliedTierMinimum?: string;
+                                appliedDiscountBasisPoints?: number;
+                                appliedDiscountMinimum?: string;
                                 /** Format: date-time */
                                 createdAt: string;
                             };
@@ -160672,8 +160842,14 @@ export interface operations {
                                         minQuantity: string;
                                         net: string;
                                     }[];
+                                    discountTiers?: {
+                                        minQuantity: string;
+                                        basisPoints: number;
+                                    }[];
                                 };
                                 appliedTierMinimum?: string;
+                                appliedDiscountBasisPoints?: number;
+                                appliedDiscountMinimum?: string;
                                 /** Format: date-time */
                                 createdAt: string;
                             };
@@ -160745,8 +160921,14 @@ export interface operations {
                                         minQuantity: string;
                                         net: string;
                                     }[];
+                                    discountTiers?: {
+                                        minQuantity: string;
+                                        basisPoints: number;
+                                    }[];
                                 };
                                 appliedTierMinimum?: string;
+                                appliedDiscountBasisPoints?: number;
+                                appliedDiscountMinimum?: string;
                                 /** Format: date-time */
                                 createdAt: string;
                             };
@@ -162371,8 +162553,14 @@ export interface operations {
                                         minQuantity: string;
                                         net: string;
                                     }[];
+                                    discountTiers?: {
+                                        minQuantity: string;
+                                        basisPoints: number;
+                                    }[];
                                 };
                                 appliedTierMinimum?: string;
+                                appliedDiscountBasisPoints?: number;
+                                appliedDiscountMinimum?: string;
                                 /** Format: date-time */
                                 createdAt: string;
                             };
@@ -162475,8 +162663,14 @@ export interface operations {
                                         minQuantity: string;
                                         net: string;
                                     }[];
+                                    discountTiers?: {
+                                        minQuantity: string;
+                                        basisPoints: number;
+                                    }[];
                                 };
                                 appliedTierMinimum?: string;
+                                appliedDiscountBasisPoints?: number;
+                                appliedDiscountMinimum?: string;
                                 /** Format: date-time */
                                 createdAt: string;
                             };
@@ -162846,8 +163040,14 @@ export interface operations {
                                         minQuantity: string;
                                         net: string;
                                     }[];
+                                    discountTiers?: {
+                                        minQuantity: string;
+                                        basisPoints: number;
+                                    }[];
                                 };
                                 appliedTierMinimum?: string;
+                                appliedDiscountBasisPoints?: number;
+                                appliedDiscountMinimum?: string;
                                 /** Format: date-time */
                                 createdAt: string;
                             };
@@ -162950,8 +163150,14 @@ export interface operations {
                                         minQuantity: string;
                                         net: string;
                                     }[];
+                                    discountTiers?: {
+                                        minQuantity: string;
+                                        basisPoints: number;
+                                    }[];
                                 };
                                 appliedTierMinimum?: string;
+                                appliedDiscountBasisPoints?: number;
+                                appliedDiscountMinimum?: string;
                                 /** Format: date-time */
                                 createdAt: string;
                             };
@@ -163792,8 +163998,14 @@ export interface operations {
                                         minQuantity: string;
                                         net: string;
                                     }[];
+                                    discountTiers?: {
+                                        minQuantity: string;
+                                        basisPoints: number;
+                                    }[];
                                 };
                                 appliedTierMinimum?: string;
+                                appliedDiscountBasisPoints?: number;
+                                appliedDiscountMinimum?: string;
                                 /** Format: date-time */
                                 createdAt: string;
                             };
@@ -163896,8 +164108,14 @@ export interface operations {
                                         minQuantity: string;
                                         net: string;
                                     }[];
+                                    discountTiers?: {
+                                        minQuantity: string;
+                                        basisPoints: number;
+                                    }[];
                                 };
                                 appliedTierMinimum?: string;
+                                appliedDiscountBasisPoints?: number;
+                                appliedDiscountMinimum?: string;
                                 /** Format: date-time */
                                 createdAt: string;
                             };
@@ -166503,8 +166721,14 @@ export interface operations {
                                         minQuantity: string;
                                         net: string;
                                     }[];
+                                    discountTiers?: {
+                                        minQuantity: string;
+                                        basisPoints: number;
+                                    }[];
                                 };
                                 appliedTierMinimum?: string;
+                                appliedDiscountBasisPoints?: number;
+                                appliedDiscountMinimum?: string;
                                 /** Format: date-time */
                                 createdAt: string;
                             } | null;
@@ -166601,8 +166825,14 @@ export interface operations {
                                         minQuantity: string;
                                         net: string;
                                     }[];
+                                    discountTiers?: {
+                                        minQuantity: string;
+                                        basisPoints: number;
+                                    }[];
                                 };
                                 appliedTierMinimum?: string;
+                                appliedDiscountBasisPoints?: number;
+                                appliedDiscountMinimum?: string;
                                 /** Format: date-time */
                                 createdAt: string;
                             } | null;
@@ -166798,8 +167028,14 @@ export interface operations {
                                         minQuantity: string;
                                         net: string;
                                     }[];
+                                    discountTiers?: {
+                                        minQuantity: string;
+                                        basisPoints: number;
+                                    }[];
                                 };
                                 appliedTierMinimum?: string;
+                                appliedDiscountBasisPoints?: number;
+                                appliedDiscountMinimum?: string;
                                 /** Format: date-time */
                                 createdAt: string;
                             } | null;
@@ -166896,8 +167132,14 @@ export interface operations {
                                         minQuantity: string;
                                         net: string;
                                     }[];
+                                    discountTiers?: {
+                                        minQuantity: string;
+                                        basisPoints: number;
+                                    }[];
                                 };
                                 appliedTierMinimum?: string;
+                                appliedDiscountBasisPoints?: number;
+                                appliedDiscountMinimum?: string;
                                 /** Format: date-time */
                                 createdAt: string;
                             } | null;
@@ -167093,8 +167335,14 @@ export interface operations {
                                         minQuantity: string;
                                         net: string;
                                     }[];
+                                    discountTiers?: {
+                                        minQuantity: string;
+                                        basisPoints: number;
+                                    }[];
                                 };
                                 appliedTierMinimum?: string;
+                                appliedDiscountBasisPoints?: number;
+                                appliedDiscountMinimum?: string;
                                 /** Format: date-time */
                                 createdAt: string;
                             } | null;
@@ -167191,8 +167439,14 @@ export interface operations {
                                         minQuantity: string;
                                         net: string;
                                     }[];
+                                    discountTiers?: {
+                                        minQuantity: string;
+                                        basisPoints: number;
+                                    }[];
                                 };
                                 appliedTierMinimum?: string;
+                                appliedDiscountBasisPoints?: number;
+                                appliedDiscountMinimum?: string;
                                 /** Format: date-time */
                                 createdAt: string;
                             } | null;
@@ -167553,8 +167807,14 @@ export interface operations {
                                         minQuantity: string;
                                         net: string;
                                     }[];
+                                    discountTiers?: {
+                                        minQuantity: string;
+                                        basisPoints: number;
+                                    }[];
                                 };
                                 appliedTierMinimum?: string;
+                                appliedDiscountBasisPoints?: number;
+                                appliedDiscountMinimum?: string;
                                 /** Format: date-time */
                                 createdAt: string;
                             } | null;
@@ -167651,8 +167911,14 @@ export interface operations {
                                         minQuantity: string;
                                         net: string;
                                     }[];
+                                    discountTiers?: {
+                                        minQuantity: string;
+                                        basisPoints: number;
+                                    }[];
                                 };
                                 appliedTierMinimum?: string;
+                                appliedDiscountBasisPoints?: number;
+                                appliedDiscountMinimum?: string;
                                 /** Format: date-time */
                                 createdAt: string;
                             } | null;
@@ -171235,8 +171501,14 @@ export interface operations {
                                     minQuantity: string;
                                     net: string;
                                 }[];
+                                discountTiers?: {
+                                    minQuantity: string;
+                                    basisPoints: number;
+                                }[];
                             };
                             appliedTierMinimum?: string;
+                            appliedDiscountBasisPoints?: number;
+                            appliedDiscountMinimum?: string;
                             /** Format: date-time */
                             createdAt: string;
                             /** Format: uuid */
@@ -171284,8 +171556,14 @@ export interface operations {
                                     minQuantity: string;
                                     net: string;
                                 }[];
+                                discountTiers?: {
+                                    minQuantity: string;
+                                    basisPoints: number;
+                                }[];
                             };
                             appliedTierMinimum?: string;
+                            appliedDiscountBasisPoints?: number;
+                            appliedDiscountMinimum?: string;
                             /** Format: date-time */
                             createdAt: string;
                             /** Format: uuid */
@@ -171577,8 +171855,14 @@ export interface operations {
                                 minQuantity: string;
                                 net: string;
                             }[];
+                            discountTiers?: {
+                                minQuantity: string;
+                                basisPoints: number;
+                            }[];
                         };
                         appliedTierMinimum?: string;
+                        appliedDiscountBasisPoints?: number;
+                        appliedDiscountMinimum?: string;
                         /** Format: date-time */
                         createdAt: string;
                         /** Format: uuid */
@@ -171618,8 +171902,14 @@ export interface operations {
                                 minQuantity: string;
                                 net: string;
                             }[];
+                            discountTiers?: {
+                                minQuantity: string;
+                                basisPoints: number;
+                            }[];
                         };
                         appliedTierMinimum?: string;
+                        appliedDiscountBasisPoints?: number;
+                        appliedDiscountMinimum?: string;
                         /** Format: date-time */
                         createdAt: string;
                         /** Format: uuid */
@@ -172658,6 +172948,8 @@ export interface operations {
                                 /** Format: date */
                                 validUntil?: string;
                                 appliedTierMinimum?: string;
+                                appliedDiscountBasisPoints?: number;
+                                appliedDiscountMinimum?: string;
                             } | null;
                             unavailable: ("no_current_price" | "unit_incompatible" | "quantity_unrepresentable" | "minimum_order_quantity" | "order_multiple")[];
                             stock: {
@@ -172720,6 +173012,8 @@ export interface operations {
                                 /** Format: date */
                                 validUntil?: string;
                                 appliedTierMinimum?: string;
+                                appliedDiscountBasisPoints?: number;
+                                appliedDiscountMinimum?: string;
                             } | null;
                             unavailable: ("no_current_price" | "unit_incompatible" | "quantity_unrepresentable" | "minimum_order_quantity" | "order_multiple")[];
                             stock: {
@@ -172741,6 +173035,785 @@ export interface operations {
                                 status: "fresh";
                                 /** @enum {string} */
                                 coverage: "sufficient" | "insufficient" | "unknown";
+                            };
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_purchasing_articles__id_packaging_options: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            unitCode: string;
+                            baseUnitCode: string;
+                            numerator: string;
+                            denominator: string;
+                            label: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            unitCode: string;
+                            baseUnitCode: string;
+                            numerator: string;
+                            denominator: string;
+                            label: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_purchasing_suppliers__id_price_lists: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                code?: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            supplierId: string;
+                            code: string;
+                            name: string;
+                            revision: number;
+                            currency: string;
+                            /** Format: date */
+                            validFrom: string;
+                            validUntil: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            entryCount: number;
+                        }[];
+                        total: number;
+                        page: number;
+                        pageSize: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            supplierId: string;
+                            code: string;
+                            name: string;
+                            revision: number;
+                            currency: string;
+                            /** Format: date */
+                            validFrom: string;
+                            validUntil: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            entryCount: number;
+                        }[];
+                        total: number;
+                        page: number;
+                        pageSize: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_purchasing_suppliers__id_price_lists: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
+                    code: string;
+                    name: string;
+                    expectedRevision: number | null;
+                    currency: string;
+                    /** Format: date */
+                    validFrom: string;
+                    /** Format: date */
+                    validUntil?: string;
+                    entries: {
+                        /** Format: uuid */
+                        sourceId: string;
+                        expectedSourceVersion: number;
+                        unitCode: string;
+                        net: string;
+                        conditions?: {
+                            minOrderQuantity?: string;
+                            orderMultiple?: string;
+                            tiers?: {
+                                minQuantity: string;
+                                net: string;
+                            }[];
+                            discountTiers?: {
+                                minQuantity: string;
+                                basisPoints: number;
+                            }[];
+                        };
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        supplierId: string;
+                        code: string;
+                        name: string;
+                        revision: number;
+                        currency: string;
+                        /** Format: date */
+                        validFrom: string;
+                        validUntil: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        entryCount: number;
+                        entries: {
+                            /** Format: uuid */
+                            sourceId: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            supplierSku: string;
+                            position: number;
+                            price: {
+                                unitCode: string;
+                                baseUnitCode: string;
+                                numerator: string;
+                                denominator: string;
+                                /** Format: uuid */
+                                id: string;
+                                sourceVersion: number;
+                                currency: string;
+                                net: string;
+                                /** Format: date */
+                                validFrom: string;
+                                /** Format: date */
+                                validUntil?: string;
+                                conditions?: {
+                                    minOrderQuantity?: string;
+                                    orderMultiple?: string;
+                                    tiers?: {
+                                        minQuantity: string;
+                                        net: string;
+                                    }[];
+                                    discountTiers?: {
+                                        minQuantity: string;
+                                        basisPoints: number;
+                                    }[];
+                                };
+                                appliedTierMinimum?: string;
+                                appliedDiscountBasisPoints?: number;
+                                appliedDiscountMinimum?: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                            };
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        supplierId: string;
+                        code: string;
+                        name: string;
+                        revision: number;
+                        currency: string;
+                        /** Format: date */
+                        validFrom: string;
+                        validUntil: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        entryCount: number;
+                        entries: {
+                            /** Format: uuid */
+                            sourceId: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            supplierSku: string;
+                            position: number;
+                            price: {
+                                unitCode: string;
+                                baseUnitCode: string;
+                                numerator: string;
+                                denominator: string;
+                                /** Format: uuid */
+                                id: string;
+                                sourceVersion: number;
+                                currency: string;
+                                net: string;
+                                /** Format: date */
+                                validFrom: string;
+                                /** Format: date */
+                                validUntil?: string;
+                                conditions?: {
+                                    minOrderQuantity?: string;
+                                    orderMultiple?: string;
+                                    tiers?: {
+                                        minQuantity: string;
+                                        net: string;
+                                    }[];
+                                    discountTiers?: {
+                                        minQuantity: string;
+                                        basisPoints: number;
+                                    }[];
+                                };
+                                appliedTierMinimum?: string;
+                                appliedDiscountBasisPoints?: number;
+                                appliedDiscountMinimum?: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                            };
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_purchasing_suppliers__id_price_lists__editionId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+                editionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        supplierId: string;
+                        code: string;
+                        name: string;
+                        revision: number;
+                        currency: string;
+                        /** Format: date */
+                        validFrom: string;
+                        validUntil: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        entryCount: number;
+                        entries: {
+                            /** Format: uuid */
+                            sourceId: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            supplierSku: string;
+                            position: number;
+                            price: {
+                                unitCode: string;
+                                baseUnitCode: string;
+                                numerator: string;
+                                denominator: string;
+                                /** Format: uuid */
+                                id: string;
+                                sourceVersion: number;
+                                currency: string;
+                                net: string;
+                                /** Format: date */
+                                validFrom: string;
+                                /** Format: date */
+                                validUntil?: string;
+                                conditions?: {
+                                    minOrderQuantity?: string;
+                                    orderMultiple?: string;
+                                    tiers?: {
+                                        minQuantity: string;
+                                        net: string;
+                                    }[];
+                                    discountTiers?: {
+                                        minQuantity: string;
+                                        basisPoints: number;
+                                    }[];
+                                };
+                                appliedTierMinimum?: string;
+                                appliedDiscountBasisPoints?: number;
+                                appliedDiscountMinimum?: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                            };
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        supplierId: string;
+                        code: string;
+                        name: string;
+                        revision: number;
+                        currency: string;
+                        /** Format: date */
+                        validFrom: string;
+                        validUntil: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        entryCount: number;
+                        entries: {
+                            /** Format: uuid */
+                            sourceId: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            supplierSku: string;
+                            position: number;
+                            price: {
+                                unitCode: string;
+                                baseUnitCode: string;
+                                numerator: string;
+                                denominator: string;
+                                /** Format: uuid */
+                                id: string;
+                                sourceVersion: number;
+                                currency: string;
+                                net: string;
+                                /** Format: date */
+                                validFrom: string;
+                                /** Format: date */
+                                validUntil?: string;
+                                conditions?: {
+                                    minOrderQuantity?: string;
+                                    orderMultiple?: string;
+                                    tiers?: {
+                                        minQuantity: string;
+                                        net: string;
+                                    }[];
+                                    discountTiers?: {
+                                        minQuantity: string;
+                                        basisPoints: number;
+                                    }[];
+                                };
+                                appliedTierMinimum?: string;
+                                appliedDiscountBasisPoints?: number;
+                                appliedDiscountMinimum?: string;
+                                /** Format: date-time */
+                                createdAt: string;
                             };
                         }[];
                     };

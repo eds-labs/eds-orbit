@@ -1698,12 +1698,13 @@
     {
       "requirementId": "BEZ-010",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-5-bezugsquellen.md#packaging-price-lists-and-rebates",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#bez-010"
       ],
       "relatedIssues": [],
@@ -1711,9 +1712,10 @@
       "notes": [
         "Observed — Article.unit and stock.unit are inventory unit strings, not supplier pack conversion.",
         "Gap or follow-up — Define units and exact conversion ratios for inbound ordering/receipt.",
-        "Audit dependencies — BEZ-008, inventory"
+        "Audit dependencies — BEZ-008, inventory",
+        "AP02.5 packaging and list follow-up — An optional supplier-source packaging preference uses the current article's purchase-role Inventory unit and exact ratio. Authorized price and draft forms prefer it. Issuance and receipts use the frozen ratio, with exact partial receipts and replay."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T17:20:42Z"
     },
     {
       "requirementId": "BEZ-011",
@@ -7684,12 +7686,13 @@
     {
       "requirementId": "LIE-021",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-5-bezugsquellen.md#packaging-price-lists-and-rebates",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-021"
       ],
       "relatedIssues": [],
@@ -7697,19 +7700,21 @@
       "notes": [
         "Observed — No typed supplier buying price list or price-tier entity; Contracts document/terms and Sales transaction snapshots are unrelated.",
         "Gap or follow-up — Model price list, scoped supplier/item identity, currency/version/effective dates; link supplier import preview.",
-        "Audit dependencies — BEZ-005, LIE-039, PRE-009"
+        "Audit dependencies — BEZ-005, LIE-039, PRE-009",
+        "AP02.5 packaging and list follow-up — Supplier-specific price list editions publish atomic sets of scoped native price revisions. Prior editions link their exact price records. A new edition retains other source schedules, with same-currency edition history and optimistic publishing."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T17:20:42Z"
     },
     {
       "requirementId": "LIE-022",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-5-bezugsquellen.md#packaging-price-lists-and-rebates",
         "docs/erp/requirements/ap02-5-bezugsquellen.md#tier-prices-and-comparison",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-022"
       ],
@@ -7719,9 +7724,10 @@
         "Observed — No supplier quantity/amount discount bands, nor application of bands in purchase pricing.",
         "Gap or follow-up — Define tier thresholds, overlap/rounding and priority against item price schedules.",
         "Audit dependencies — LIE-021, BEZ-007",
-        "AP02.5 pricing follow-up — Quantity-dependent net prices are authoritative and tested. An independently configured percentage or rebate schedule and its precedence remain open."
+        "AP02.5 pricing follow-up — Quantity-dependent net prices are authoritative and tested. An independently configured percentage or rebate schedule and its precedence remain open.",
+        "AP02.5 packaging and list follow-up — An exact percentage quantity schedule applies to the revision's base net. A qualifying absolute net tier takes precedence. Quotes, comparisons and issued snapshots share one tested calculation with no stacking."
       ],
-      "lastReviewedAt": "2026-12-03T16:53:35Z"
+      "lastReviewedAt": "2026-12-03T17:20:42Z"
     },
     {
       "requirementId": "LIE-023",
@@ -8305,12 +8311,13 @@
     {
       "requirementId": "LIE-050",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-5-bezugsquellen.md#packaging-price-lists-and-rebates",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-050"
       ],
       "relatedIssues": [],
@@ -8318,9 +8325,10 @@
       "notes": [
         "Observed — A generic file can be uploaded/versioned and attached to approved supplier Contracts. It is not typed as a price-list document.",
         "Gap or follow-up — Design typed supplier-specific artifact references and relationship to executable price-list versions.",
-        "Audit dependencies — LIE-021, LIE-049"
+        "Audit dependencies — LIE-021, LIE-049",
+        "AP02.5 packaging and list follow-up — Supplier-specific price list editions publish atomic sets of scoped native price revisions. Prior editions link their exact price records. A new edition retains other source schedules, with same-currency edition history and optimistic publishing."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T17:20:42Z"
     },
     {
       "requirementId": "LIE-051",

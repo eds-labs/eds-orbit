@@ -5,6 +5,7 @@ import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import type * as schemas from "../../../../../packages/schemas/src/purchasing.ts";
 import {
   purchasingArticleReferences,
+  purchasingPackagingUnits,
   requirePurchasableArticle,
 } from "../inventory/contract.ts";
 import { partnerIdentityProjection } from "../crm/contract.ts";
@@ -47,11 +48,18 @@ async function sourcesPage(
     ...new Set(rows.map(({ articleId }) => articleId)),
   ]);
   const byId = new Map(articles.map((article) => [article.id, article]));
+  const packaging = await purchasingPackagingUnits(
+    tx,
+    scope,
+    rows
+      .filter(({ packagingUnitCode }) => packagingUnitCode)
+      .map(({ articleId }) => articleId),
+  );
   return {
     items: rows.map((row) => {
       const article = byId.get(row.articleId);
       if (!article) throw new DomainError("NOT_FOUND", 404);
-      return projection(row, article);
+      return projection(row, article, packaging.get(article.id));
     }),
     total: await tx.purchasingSupplierSource.count({ where }),
     page,
@@ -60,8 +68,14 @@ async function sourcesPage(
 }
 
 function projection(
-  row: Omit<schemas.SupplierSource, "article">,
+  row: Omit<
+    schemas.SupplierSource,
+    "article" | "packagingUnitCode" | "packagingUnit"
+  > & {
+    packagingUnitCode: string | null;
+  },
   article: schemas.PurchasingArticle,
+  packages: readonly schemas.SourcePackagingUnit[] = [],
 ): schemas.SupplierSource {
   const {
     id,
@@ -70,6 +84,7 @@ function projection(
     supplierLabel,
     leadTimeDays,
     productUrl,
+    packagingUnitCode,
     active,
     preferred,
     version,
@@ -82,10 +97,41 @@ function projection(
     supplierLabel,
     leadTimeDays,
     productUrl,
+    ...(packagingUnitCode && {
+      packagingUnitCode,
+      packagingUnit:
+        packages.find(({ unitCode }) => unitCode === packagingUnitCode) ?? null,
+    }),
     active,
     preferred,
     version,
   };
+}
+
+export async function getArticlePackagingOptions(
+  tx: DbTx,
+  scope: Scope,
+  articleId: string,
+) {
+  await requirePurchasableArticle(tx, scope, articleId);
+  const packages = await purchasingPackagingUnits(tx, scope, [articleId]);
+  return { items: packages.get(articleId) ?? [] };
+}
+
+async function sourcePackaging(
+  tx: DbTx,
+  scope: Scope,
+  articleId: string,
+  code: string | null | undefined,
+  mustResolve: boolean,
+) {
+  if (!code) return [];
+  const packages =
+    (await purchasingPackagingUnits(tx, scope, [articleId])).get(articleId) ??
+    [];
+  if (mustResolve && !packages.some(({ unitCode }) => unitCode === code))
+    throw new DomainError("SUPPLIER_PACKAGING_UNIT_UNAVAILABLE", 422);
+  return packages;
 }
 
 export async function listSupplierSources(
@@ -176,6 +222,13 @@ export async function registerSource(
     })
   )
     throw new DomainError("SUPPLIER_SKU_CONFLICT", 409);
+  const packaging = await sourcePackaging(
+    tx,
+    scope,
+    article.id,
+    input.packagingUnitCode,
+    true,
+  );
   const row = await tx.purchasingSupplierSource.create({
     data: { id: randomUUID(), ...where, ...input, supplierSkuNormalized },
   });
@@ -183,7 +236,7 @@ export async function registerSource(
     supplierId,
     articleId: article.id,
   });
-  return projection(row, article);
+  return projection(row, article, packaging);
 }
 
 export async function updateSource(
@@ -204,7 +257,14 @@ export async function updateSource(
   if (row.version !== version) throw new DomainError("VERSION_CONFLICT", 409);
   const nextActive = changes.active ?? row.active;
   const nextPreferred = nextActive && (preference?.preferred ?? row.preferred);
-  if ((changes.active && !row.active) || preference?.preferred) {
+  const settingPackaging = Boolean(changes.packagingUnitCode);
+  if (settingPackaging && !nextActive)
+    throw new DomainError("SUPPLIER_SOURCE_INACTIVE", 409);
+  if (
+    (changes.active && !row.active) ||
+    preference?.preferred ||
+    settingPackaging
+  ) {
     await supplier(tx, scope, supplierId, true);
     await requirePurchasableArticle(tx, scope, article.id);
   }
@@ -232,6 +292,15 @@ export async function updateSource(
       );
     }
   }
+  const packaging = await sourcePackaging(
+    tx,
+    scope,
+    article.id,
+    changes.packagingUnitCode === undefined
+      ? row.packagingUnitCode
+      : changes.packagingUnitCode,
+    settingPackaging,
+  );
   const result = await tx.purchasingSupplierSource.updateMany({
     where: { ...where, version },
     data: { ...changes, preferred: nextPreferred, version: { increment: 1 } },
@@ -252,5 +321,6 @@ export async function updateSource(
       version: row.version + 1,
     },
     article,
+    packaging,
   );
 }

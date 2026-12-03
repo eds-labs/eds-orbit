@@ -5263,6 +5263,7 @@ model PurchasingSupplierSource {
   supplierLabel         String?
   leadTimeDays          Int?
   productUrl            String?
+  packagingUnitCode     String?
   active                Boolean @default(true)
   preferred             Boolean @default(false)
   version               Int     @default(1)
@@ -5291,10 +5292,45 @@ model PurchasingSourcePrice {
   conditions    Json?
   createdAt     DateTime @default(now()) @db.Timestamptz(3)
 
+  @@unique([workspaceId, projectId, sourceId, id], map: "purchasing_source_price_reference_key")
   @@unique([projectId, sourceId, sourceVersion], map: "purchasing_price_source_version_key")
   @@index([projectId, sourceId, currency, unitCode, validFrom, sourceVersion], map: "purchasing_price_effective_idx")
 }
 
+
+model PurchasingPriceListEdition {
+  id          String    @id @db.Uuid
+  workspaceId String    @db.Uuid
+  projectId   String    @db.Uuid
+  supplierId  String    @db.Uuid
+  code        String
+  name        String
+  revision    Int
+  currency    String
+  validFrom   DateTime  @db.Date
+  validUntil  DateTime? @db.Date
+  requestId   String    @db.Uuid
+  requestHash String
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, supplierId, id], map: "purchasing_price_list_edition_scope_key")
+  @@unique([projectId, supplierId, code, revision], map: "purchasing_price_list_revision_key")
+  @@unique([projectId, requestId], map: "purchasing_price_list_request_key")
+  @@index([projectId, supplierId, createdAt, id], map: "purchasing_price_list_directory_idx")
+}
+
+model PurchasingPriceListEntry {
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  supplierId  String @db.Uuid
+  editionId   String @db.Uuid
+  sourceId    String @db.Uuid
+  priceId     String @unique(map: "purchasing_price_list_price_key") @db.Uuid
+  position    Int
+
+  @@id([editionId, position], map: "purchasing_price_list_entry_pk")
+  @@unique([editionId, sourceId], map: "purchasing_price_list_entry_source_key")
+}
 
 model PurchasingOrderDraft {
   id                  String   @id @db.Uuid

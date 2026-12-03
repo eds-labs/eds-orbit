@@ -23,6 +23,7 @@ import * as sources from "./sources.ts";
 import * as prices from "./prices.ts";
 import { supplierImportPreviewRoutes } from "./supplier-import-routes.ts";
 import { supplierStockRoutes } from "./supplier-stock-routes.ts";
+import { supplierPriceListRoutes } from "./price-list-routes.ts";
 import { supplierFeedProfileRoutes } from "./supplier-feed-profile-routes.ts";
 import { supplierImportBatchRoutes } from "./supplier-import-batch-routes.ts";
 import { purchaseOrderDraftRoutes } from "./order-draft-routes.ts";
@@ -265,6 +266,14 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       ),
   );
   app.get(
+    `${base}/articles/:id/packaging-options`,
+    route(schemas.sourcePackagingOptions),
+    (req) =>
+      inPurchasing(req, WRITE, (tx, scope) =>
+        sources.getArticlePackagingOptions(tx, scope, id(req)),
+      ),
+  );
+  app.get(
     `${base}/articles/:id/price-comparison`,
     route(priceComparisonView, { querystring: priceComparisonQuery }),
     (req) =>
@@ -401,6 +410,7 @@ export const routes: RoutesContribution = ({ app, auth }) => {
 
   supplierImportPreviewRoutes({ app }, inPurchasing);
   supplierStockRoutes({ app }, inPurchasing);
+  supplierPriceListRoutes({ app }, inPurchasing);
   supplierFeedProfileRoutes({ app }, inPurchasing);
   supplierImportBatchRoutes({ app }, inPurchasing);
   purchaseOrderDraftRoutes({ app }, inPurchasing);

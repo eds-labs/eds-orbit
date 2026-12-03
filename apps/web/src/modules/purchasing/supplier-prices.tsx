@@ -10,7 +10,6 @@ import {
 } from "@/components/ui/primitives";
 import { post } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
-import { decimalToMicros } from "../../../../../packages/money/src/index";
 import type {
   PurchasePriceUnit,
   SourcePrice,
@@ -26,6 +25,7 @@ import { PurchaseOrderDraftPanel } from "./purchase-order-draft";
 import {
   emptyPriceConditions,
   priceDecimalPattern,
+  serializePriceConditions,
   SupplierPriceConditions,
   SupplierPriceConditionsEditor,
 } from "./supplier-prices-conditions";
@@ -49,7 +49,7 @@ export function SupplierPricesDialog({
 }) {
   const L = label(locale);
   const [page, setPage] = useState(1);
-  const [unitCode, setUnit] = useState("");
+  const [unitOverride, setUnit] = useState<string | null>(null);
   const [currency, setCurrency] = useState("");
   const [net, setNet] = useState("");
   const [validFrom, setValidFrom] = useState("");
@@ -67,6 +67,10 @@ export function SupplierPricesDialog({
     currencies: string[];
     units: PurchasePriceUnit[];
   }>(writeAvailable ? `${path}/price-options` : null);
+  const preferredPackage = options.data?.units.find(
+    (unit) => unit.unitCode === source.packagingUnit?.unitCode,
+  );
+  const unitCode = unitOverride ?? preferredPackage?.unitCode ?? "";
   const selectedUnit = options.data?.units.find(
     (unit) => unit.unitCode === unitCode,
   );
@@ -77,38 +81,10 @@ export function SupplierPricesDialog({
       return;
     setError(null);
     setSaved(false);
-    const minimum = decimal(conditions.minOrderQuantity);
-    const multiple = decimal(conditions.orderMultiple);
-    const priceTiers = conditions.tiers.map(({ minQuantity, net }) => ({
-      minQuantity: decimal(minQuantity),
-      net: decimal(net),
-    }));
-    if (
-      [minimum, multiple].some(
-        (value) => value && decimalToMicros(value) === 0n,
-      )
-    ) {
-      setError(
-        L(
-          "Mindestbestellmenge und Bestellvielfaches müssen größer als null sein.",
-          "Minimum order quantity and order multiple must be greater than zero.",
-        ),
-      );
+    const parsedConditions = serializePriceConditions(conditions, locale);
+    if (parsedConditions.error) {
+      setError(parsedConditions.error);
       return;
-    }
-    let previousMinimum = 0n;
-    for (const tier of priceTiers) {
-      const currentMinimum = decimalToMicros(tier.minQuantity);
-      if (currentMinimum <= previousMinimum) {
-        setError(
-          L(
-            "Staffelmengen müssen größer als null sein und aufsteigend eingegeben werden.",
-            "Tier quantities must be positive and in increasing order.",
-          ),
-        );
-        return;
-      }
-      previousMinimum = currentMinimum;
     }
     setPending(true);
     try {
@@ -119,13 +95,7 @@ export function SupplierPricesDialog({
         net: decimal(net),
         validFrom,
         ...(validUntil && { validUntil }),
-        ...((minimum || multiple || priceTiers.length) && {
-          conditions: {
-            ...(minimum && { minOrderQuantity: minimum }),
-            ...(multiple && { orderMultiple: multiple }),
-            ...(priceTiers.length && { tiers: priceTiers }),
-          },
-        }),
+        ...(parsedConditions.conditions && { conditions: parsedConditions.conditions }),
       });
       setNet("");
       setValidUntil("");

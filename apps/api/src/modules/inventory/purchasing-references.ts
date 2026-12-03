@@ -1,5 +1,6 @@
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import type { SourcePackagingUnit } from "../../../../../packages/schemas/src/purchasing.ts";
 import { DomainError } from "../../shared.ts";
 import { articleOperations } from "./article-policy.ts";
 import { requireInventoryAccess } from "./service.ts";
@@ -113,4 +114,79 @@ export async function purchasingPriceUnits(
         denominator,
       })),
   ];
+}
+
+/** Current article-specific purchase packages and their exact Inventory ratios. */
+export async function purchasingPackagingUnits(
+  tx: DbTx,
+  scope: Scope,
+  articleIds: readonly string[],
+): Promise<Map<string, SourcePackagingUnit[]>> {
+  if (articleIds.length === 0) return new Map();
+  await requireInventoryAccess(tx, scope);
+  const where = whereScope(scope);
+  const ids = [...new Set(articleIds)];
+  const [articles, assigned] = await Promise.all([
+    tx.inventoryArticle.findMany({
+      where: { ...where, id: { in: ids } },
+      select: {
+        id: true,
+        unit: true,
+        baseUnitCode: true,
+        articleType: true,
+        lifecycle: true,
+        purchasingEnabled: true,
+        salesEnabled: true,
+        stockMode: true,
+      },
+    }),
+    tx.inventoryArticleUnit.findMany({
+      where: { ...where, articleId: { in: ids }, roles: { has: "purchase" } },
+      orderBy: { unitCode: "asc" },
+      select: {
+        articleId: true,
+        unitCode: true,
+        numerator: true,
+        denominator: true,
+      },
+    }),
+  ]);
+  const bases = new Map(
+    articles
+      .filter((article) => !articleOperations(article).purchase)
+      .map((article) => [article.id, effectiveBaseUnit(article)]),
+  );
+  const codeSet = new Set(assigned.map(({ unitCode }) => unitCode));
+  for (const base of bases.values()) if (base) codeSet.add(base);
+  if (codeSet.size === 0) return new Map();
+  const packages = await tx.inventoryUnit.findMany({
+    where: { ...where, dimension: "package", code: { in: [...codeSet] } },
+    orderBy: { code: "asc" },
+    select: { code: true, label: true },
+  });
+  const labels = new Map(packages.map(({ code, label }) => [code, label]));
+  const result = new Map<string, SourcePackagingUnit[]>();
+  for (const [articleId, baseUnitCode] of bases) {
+    if (!baseUnitCode) continue;
+    const label = labels.get(baseUnitCode);
+    if (label)
+      result.set(articleId, [
+        {
+          unitCode: baseUnitCode,
+          baseUnitCode,
+          numerator: "1",
+          denominator: "1",
+          label,
+        },
+      ]);
+  }
+  for (const { articleId, unitCode, numerator, denominator } of assigned) {
+    const baseUnitCode = bases.get(articleId);
+    const label = labels.get(unitCode);
+    if (!baseUnitCode || !label) continue;
+    const items = result.get(articleId) ?? [];
+    items.push({ unitCode, baseUnitCode, numerator, denominator, label });
+    result.set(articleId, items);
+  }
+  return result;
 }

@@ -152,6 +152,20 @@ export const articleReferenceQuery = z.strictObject({
   pageSize,
 });
 
+const unitCode = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/);
+const ratioPart = z.string().regex(/^[1-9][0-9]{0,17}$/);
+const sourcePackagingUnit = z.strictObject({
+  unitCode: unitCode,
+  baseUnitCode: unitCode,
+  numerator: ratioPart,
+  denominator: ratioPart,
+  label: z.string(),
+});
+export const sourcePackagingOptions = z.strictObject({
+  items: z.array(sourcePackagingUnit),
+});
+export type SourcePackagingUnit = z.output<typeof sourcePackagingUnit>;
+
 export const source = z.strictObject({
   id: uuid,
   supplierId: uuid,
@@ -160,6 +174,8 @@ export const source = z.strictObject({
   supplierLabel: z.string().nullable(),
   leadTimeDays: leadTimeDays.nullable(),
   productUrl: supplierWebsite.nullable(),
+  packagingUnitCode: unitCode.optional(),
+  packagingUnit: sourcePackagingUnit.nullable().optional(),
   active: z.boolean(),
   preferred: z.boolean(),
   version,
@@ -181,6 +197,7 @@ export const createSource = z.strictObject({
   supplierLabel: text(240).nullable().optional(),
   leadTimeDays: leadTimeDays.nullable().optional(),
   productUrl: supplierWebsite.nullable().optional(),
+  packagingUnitCode: unitCode.nullable().optional(),
 });
 export const patchSource = z
   .strictObject({
@@ -188,6 +205,7 @@ export const patchSource = z
     supplierLabel: text(240).nullable().optional(),
     leadTimeDays: leadTimeDays.nullable().optional(),
     productUrl: supplierWebsite.nullable().optional(),
+    packagingUnitCode: unitCode.nullable().optional(),
     active: z.boolean().optional(),
     preference: z
       .discriminatedUnion("preferred", [
@@ -210,13 +228,11 @@ export type SupplierSource = z.output<typeof source>;
 export type ArticleSourcingPage = z.output<typeof articleSourcingPage>;
 export type PurchasingArticle = z.output<typeof articleReference>;
 
-const unitCode = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/);
 const currencyCode = z
   .string()
   .trim()
   .toUpperCase()
   .regex(/^[A-Z]{3,4}$/);
-const ratioPart = z.string().regex(/^[1-9][0-9]{0,17}$/);
 const priceDate = z.iso.date().refine((value) => !value.startsWith("0000-"));
 const netDecimal = z
   .string()
@@ -233,6 +249,15 @@ function quantityKey(value: string) {
   return whole.padStart(12, "0") + fraction.padEnd(6, "0");
 }
 
+const orderedTierThresholds = (tiers: { minQuantity: string }[]) =>
+  tiers.every(
+    ({ minQuantity }, index) =>
+      index === 0 ||
+      quantityKey(tiers[index - 1]!.minQuantity) < quantityKey(minQuantity),
+  );
+
+const discountBasisPoints = z.int().min(1).max(10_000);
+
 export const sourcePriceConditions = z
   .strictObject({
     minOrderQuantity: purchaseQuantity.optional(),
@@ -241,21 +266,26 @@ export const sourcePriceConditions = z
       .array(z.strictObject({ minQuantity: purchaseQuantity, net: netDecimal }))
       .min(1)
       .max(20)
+      .refine(orderedTierThresholds, "Tier thresholds must be strictly increasing")
+      .optional(),
+    discountTiers: z
+      .array(
+        z.strictObject({
+          minQuantity: purchaseQuantity,
+          basisPoints: discountBasisPoints,
+        }),
+      )
+      .min(1)
+      .max(20)
       .refine(
-        (tiers) =>
-          tiers.every(
-            ({ minQuantity }, index) =>
-              index === 0 ||
-              quantityKey(tiers[index - 1]!.minQuantity) <
-                quantityKey(minQuantity),
-          ),
-        "Tier thresholds must be strictly increasing",
+        orderedTierThresholds,
+        "Discount tier thresholds must be strictly increasing",
       )
       .optional(),
   })
   .refine(
-    ({ minOrderQuantity, orderMultiple, tiers }) =>
-      Boolean(minOrderQuantity || orderMultiple || tiers),
+    ({ minOrderQuantity, orderMultiple, tiers, discountTiers }) =>
+      Boolean(minOrderQuantity || orderMultiple || tiers || discountTiers),
     "Enter at least one price condition",
   );
 export const purchasePriceUnit = z.strictObject({
@@ -277,6 +307,8 @@ export const sourcePrice = purchasePriceUnit.extend({
   validUntil: priceDate.optional(),
   conditions: sourcePriceConditions.optional(),
   appliedTierMinimum: purchaseQuantity.optional(),
+  appliedDiscountBasisPoints: discountBasisPoints.optional(),
+  appliedDiscountMinimum: purchaseQuantity.optional(),
   createdAt: z.iso.datetime(),
 });
 export const sourcePricePage = directoryPage(sourcePrice).extend({

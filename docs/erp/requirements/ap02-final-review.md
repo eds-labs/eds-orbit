@@ -194,10 +194,20 @@ The nine opt-in skips cover two Inventory benchmarks and seven Customer Context 
 
 ## AP02.5 tier pricing and comparison checkpoint
 
-The continuation from `32c0e396` verifies eight more primary requirements, including BEZ-007, BEZ-008, BEZ-009 and BEZ-018. AP02.5 now has 17 of 22 requirements verified in all four layers. The [current matrix](ap02-status-matrix.md) records 71 fully verified, 35 mixed or intermediate and 51 missing across AP02. The 441 unrelated catalog rows remain unchanged.
+The continuation from `32c0e396` verifies eight more primary requirements, including BEZ-007, BEZ-008, BEZ-009 and BEZ-018. AP02.5 now has 17 of 22 requirements verified in all four layers. That checkpoint recorded 71 fully verified, 35 mixed or intermediate and 51 missing across AP02. The 441 unrelated catalog rows remain unchanged.
 
 The same Purchasing resolver drives immutable supplier tier prices, quantities, dated quotes and purchase drafts. The Inventory article compares active supplier sources by exact net total for the same base quantity and selected currency. It retains independent supplier stock authority and observation freshness. See the [package evidence](ap02-5-bezugsquellen.md#tier-prices-and-comparison) for the application, comparison and rollback contracts.
 
 The populated local fixture upgraded from 108 to 109 migrations. It preserved the former exact flat price and source version, initialized the optional fields as null and passed app grants, forced RLS and all migration checksum checks. The generated OpenAPI and client add one Purchasing GET path and extend thirteen existing scoped path schemas. The versioned machine API is byte-identical.
 
 The focused Vitest run passed 71 in seven suites covering price and stock workflows, order drafts, receipts and immutable snapshots, partner prices, supplier feeds and both access matrices. Five Chromium scenarios passed against the optimized local build. Lint, TypeScript, build, plan, ERP catalog and framework checks passed. Logs and browser screenshots are under `.runtime/ap02/tier-pricing/`. The relevant screenshot evidence is linked from the package record.
+
+## AP02.5 packaging and price list checkpoint
+
+The continuation from `f90905d8` verifies BEZ-010, LIE-021, LIE-022 and LIE-050. AP02.5 now has 21 of 22 primary requirements verified in all four layers. The [current matrix](ap02-status-matrix.md) records 75 fully verified, 33 mixed or intermediate and 49 missing across AP02. Supplier dropshipping eligibility remains open. The 441 unrelated catalog rows retain their prior status records.
+
+Supplier-specific packaging uses exact Inventory ratios through price selection, order issue and receipts. Supplier price lists publish immutable editions through the native price ledger, and percentage discounts use the shared quote resolver. The [package report](ap02-5-bezugsquellen.md#packaging-price-lists-and-rebates) records precedence, rights, rollback and browser evidence.
+
+The populated local fixture upgraded from 109 to 112 migrations, preserving the existing flat price, version and preferred-source relationship. Existing packaging remained unset, the new list tables were empty, and their app access is append-only under forced RLS. All migration checksums passed. Generated contracts add three authenticated Purchasing paths and extend seventeen Purchasing path schemas. The versioned machine API is byte-identical.
+
+The focused Vitest run passed 101 cases across ten files, including Pricing, Packaging, Purchase drafts and receipts, Supplier feeds and both access matrices. Six Chromium scenarios ran together. They exercise source packaging defaults and exact ratios, successive price list editions, percentage tier input, order drafts, price comparison and existing source links. Lint, TypeScript, optimized local build, framework, ERP catalog and plan validation passed. Logs are retained under `.runtime/ap02/packaging-lists/`.

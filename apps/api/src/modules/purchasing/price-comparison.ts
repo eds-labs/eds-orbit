@@ -183,6 +183,12 @@ function candidate(
         ...(price.appliedTierMinimum
           ? { appliedTierMinimum: price.appliedTierMinimum }
           : {}),
+        ...(price.appliedDiscountBasisPoints && price.appliedDiscountMinimum
+          ? {
+              appliedDiscountBasisPoints: price.appliedDiscountBasisPoints,
+              appliedDiscountMinimum: price.appliedDiscountMinimum,
+            }
+          : {}),
       },
     };
   } catch (reason) {

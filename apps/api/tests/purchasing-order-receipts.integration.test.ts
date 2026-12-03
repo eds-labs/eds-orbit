@@ -24,7 +24,10 @@ import type {
   SupplierReturn,
   SupplierReturnPage,
 } from "../../../packages/schemas/src/purchasing-returns.ts";
-import type { SourcePrice } from "../../../packages/schemas/src/purchasing.ts";
+import type {
+  SourcePrice,
+  SupplierSource,
+} from "../../../packages/schemas/src/purchasing.ts";
 import { makeAuth } from "../src/auth.ts";
 import {
   defaultEntitlements,
@@ -346,6 +349,218 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     async function read(order: Order) {
       return success<Order>(request("GET", orderPath(order)));
     }
+
+    it("validates the supplier package and receives exact whole units from the frozen conversion", async () => {
+      const article = await createArticle("AP02-SUPPLIER-PACKAGE");
+      const foreign = await createArticle("AP02-FOREIGN-PACKAGE", sibling);
+      const unitCode = "exact-supplier-carton";
+      const otherPackage = "unused-supplier-carton";
+      const saleOnlyPackage = "sale-only-supplier-carton";
+      for (const code of [unitCode, otherPackage, saleOnlyPackage]) {
+        await success(
+          request("POST", "/inventory/units", {
+            code,
+            label: code,
+            dimension: "package",
+          }),
+        );
+      }
+      const configured = await success<Article>(
+        request("PATCH", articlePath(article.id), {
+          version: article.version,
+          units: [
+            { unitCode, roles: ["purchase"], numerator: "5", denominator: "2" },
+          ],
+        }),
+      );
+      const packageOptions = (id: string) =>
+        `/purchasing/articles/${id}/packaging-options`;
+      const packageUnit = {
+        unitCode,
+        baseUnitCode: "piece",
+        numerator: "5",
+        denominator: "2",
+        label: unitCode,
+      };
+      expect(await success(request("GET", packageOptions(article.id)))).toEqual(
+        { items: [packageUnit] },
+      );
+      await failure(
+        request("GET", packageOptions(article.id), undefined, "viewer"),
+        403,
+      );
+      await failure(request("GET", packageOptions(foreign.id)), 404);
+
+      const partner = await scoped(workspaceId, project, (tx) =>
+        tx.financeCounterparty.create({
+          data: {
+            id: randomUUID(),
+            workspaceId,
+            projectId: project,
+            name: "Synthetic package supplier",
+            normalizedName: "synthetic package supplier",
+          },
+        }),
+      );
+      const supplier = await success<{ id: string }>(
+        request("POST", "/purchasing/suppliers", { partnerId: partner.id }),
+      );
+      const sourceBase = `/purchasing/suppliers/${supplier.id}/sources`;
+      const payload = { articleId: article.id, supplierSku: "PACKAGE-5-2" };
+      for (const invalid of ["piece", otherPackage, saleOnlyPackage]) {
+        await failure(
+          request("POST", sourceBase, {
+            ...payload,
+            packagingUnitCode: invalid,
+          }),
+          422,
+          "SUPPLIER_PACKAGING_UNIT_UNAVAILABLE",
+        );
+      }
+      const source = await success<SupplierSource>(
+        request("POST", sourceBase, {
+          ...payload,
+          packagingUnitCode: unitCode,
+        }),
+      );
+      expect(source).toMatchObject({
+        packagingUnitCode: unitCode,
+        packagingUnit: packageUnit,
+      });
+      const sourcePath = `${sourceBase}/${source.id}`;
+      const articleSources = `/purchasing/articles/${article.id}/sources`;
+      expect(await success(request("GET", articleSources))).toMatchObject({
+        items: [{ id: source.id, packagingUnit: packageUnit }],
+      });
+      await failure(
+        request(
+          "PATCH",
+          sourcePath,
+          { version: source.version, packagingUnitCode: null },
+          "viewer",
+        ),
+        403,
+      );
+      await failure(
+        request("PATCH", sourcePath, {
+          version: source.version + 1,
+          packagingUnitCode: null,
+        }),
+        409,
+        "VERSION_CONFLICT",
+      );
+
+      // Packaging is a preferred choice; legitimate base-unit prices remain possible.
+      const piece = await success<SourcePrice>(
+        request("POST", `${sourcePath}/prices`, {
+          version: source.version,
+          currency: "EUR",
+          unitCode: "piece",
+          net: "6",
+          validFrom: priceDate,
+        }),
+      );
+      const price = await success<SourcePrice>(
+        request("POST", `${sourcePath}/prices`, {
+          version: piece.sourceVersion,
+          currency: "EUR",
+          unitCode,
+          net: "12.5",
+          validFrom: priceDate,
+        }),
+      );
+      expect(price).toMatchObject({
+        unitCode,
+        numerator: "5",
+        denominator: "2",
+      });
+      const draft = await success<{ id: string }>(
+        request("POST", drafts, {
+          requestId: randomUUID(),
+          supplierId: supplier.id,
+          currency: "EUR",
+          priceOn: priceDate,
+          lines: [
+            {
+              sourceId: source.id,
+              expectedSourceVersion: price.sourceVersion,
+              expectedPriceId: price.id,
+              unitCode,
+              quantity: "2",
+            },
+          ],
+        }),
+      );
+      const order = await issue(draft.id);
+      expect(order.lines).toMatchObject([
+        { orderedBaseQuantity: 5, quantity: "2.000000" },
+      ]);
+
+      await success(
+        request("PATCH", articlePath(article.id), {
+          version: configured.version,
+          units: [],
+        }),
+      );
+      expect(await success(request("GET", articleSources))).toMatchObject({
+        items: [
+          { id: source.id, packagingUnitCode: unitCode, packagingUnit: null },
+        ],
+      });
+      await failure(
+        request("PATCH", sourcePath, {
+          version: price.sourceVersion,
+          packagingUnitCode: unitCode,
+        }),
+        422,
+        "SUPPLIER_PACKAGING_UNIT_UNAVAILABLE",
+      );
+      const cleared = await success<SupplierSource>(
+        request("PATCH", sourcePath, {
+          version: price.sourceVersion,
+          packagingUnitCode: null,
+        }),
+      );
+      expect(cleared).not.toHaveProperty("packagingUnitCode");
+
+      const line = order.lines[0]!;
+      const position = article.positions[0]!;
+      await failure(
+        request("POST", receipts(order), {
+          requestId: randomUUID(),
+          lines: [receiptLine(line, position.id, "0.2")],
+        }),
+        422,
+        "PURCHASE_QUANTITY_INCOMPATIBLE",
+      );
+      const exact = {
+        requestId: randomUUID(),
+        lines: [receiptLine(line, position.id, "0.4")],
+      };
+      const receipt = await success<Receipt>(
+        request("POST", receipts(order), exact),
+      );
+      expect(await success(request("POST", receipts(order), exact))).toEqual(
+        receipt,
+      );
+      expect(await read(order)).toMatchObject({
+        status: "partial",
+        lines: [{ receivedBaseQuantity: 1, remainingBaseQuantity: 4 }],
+      });
+      await success(
+        request("POST", receipts(order), {
+          requestId: randomUUID(),
+          lines: [receiptLine(line, position.id, "1.6")],
+        }),
+      );
+      expect(await read(order)).toMatchObject({
+        status: "completed",
+        lines: [{ receivedBaseQuantity: 5, remainingBaseQuantity: 0 }],
+      });
+      expect((await stock([position.id])).positions).toMatchObject([
+        { onHand: 5 },
+      ]);
+    });
 
     it("locks commercial facts and books two exact partial deliveries once", async () => {
       const article = await createArticle("AP02-RECEIPT-EXACT");

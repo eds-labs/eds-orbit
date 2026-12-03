@@ -70,3 +70,16 @@ E2E_AP02=1 E2E_SEED=.runtime/ap02/browser-user.json PLAYWRIGHT_BASE_URL=http://l
   apps/web/tests/ap02-article-sourcing.spec.ts apps/web/tests/ap02-purchase-order-overview.spec.ts \
   --workers=1 --output .runtime/ap02/tier-pricing/browser-final
 ```
+
+## Supplier packaging, price lists and volume rebates
+
+Use the 112-migration candidate and the same isolated seed. Run the six packaging, publication and pricing regression scenarios from the repository root.
+
+```sh
+E2E_AP02=1 E2E_SEED=.runtime/ap02/browser-user.json PLAYWRIGHT_BASE_URL=http://localhost:4320 \
+  pnpm exec playwright test apps/web/tests/ap02-supplier-packaging.spec.ts \
+  apps/web/tests/ap02-supplier-price-lists.spec.ts apps/web/tests/ap02-supplier-price-tiers.spec.ts \
+  apps/web/tests/ap02-purchase-order-drafts.spec.ts apps/web/tests/ap02-purchase-price-comparison.spec.ts \
+  apps/web/tests/ap02-article-sourcing.spec.ts \
+  --workers=1 --output .runtime/ap02/packaging-lists/browser-final
+```

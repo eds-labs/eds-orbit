@@ -37,6 +37,7 @@ import {
 import { SupplierImportPreview } from "./supplier-import-preview";
 import { SupplierSources } from "./supplier-sources";
 import { SupplierPriceRevision } from "./supplier-price-revision";
+import { SupplierPriceLists } from "./supplier-price-lists";
 import { SupplierStock } from "./supplier-stock";
 import {
   RegisterSupplierDialog,
@@ -52,7 +53,8 @@ import {
 } from "./requests";
 import styles from "./supplier-workspace.module.css";
 
-type Section = "general" | "group" | "sources" | "stock" | "import";
+type Section =
+  "general" | "group" | "sources" | "stock" | "import" | "price-lists";
 type Draft = Pick<
   Supplier,
   | "id"
@@ -103,11 +105,21 @@ function Workspace() {
   const activeId = full ? requested : selected;
   const [selectedSection, setSection] = useState<Section>("general");
   const linkedSources = full && searchParams?.get("section") === "sources";
-  const section = priceRevision || linkedSources ? "sources" : selectedSection;
+  const priceListsAllowed =
+    canReadPurchasingDetails && Boolean(inventory && moduleUsable(inventory));
+  const section =
+    priceRevision || linkedSources
+      ? "sources"
+      : selectedSection === "price-lists" && !priceListsAllowed
+        ? "general"
+        : selectedSection;
   const sections: { id: Section; label: string }[] = [
     { id: "general", label: L("Allgemein", "General") },
     { id: "group", label: L("Gruppe", "Group") },
     { id: "sources", label: L("Bezugsquellen", "Sources") },
+    ...(priceListsAllowed
+      ? [{ id: "price-lists" as const, label: L("Preislisten", "Price lists") }]
+      : []),
     ...(canReadPurchasingDetails
       ? [{ id: "stock" as const, label: L("Fremdbestände", "Supplier stock") }]
       : []),
@@ -537,6 +549,14 @@ function Workspace() {
         onClose={() => selectSection("sources")}
       />
     )
+  ) : section === "price-lists" && priceListsAllowed ? (
+    <SupplierPriceLists
+      key={record.id}
+      base={base}
+      supplierId={record.id}
+      canPublish={canWrite && record.active}
+      visible={visible}
+    />
   ) : section === "sources" ? (
     <SupplierSources
       key={record.id}

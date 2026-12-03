@@ -284,6 +284,21 @@ export function ArticlePriceComparison({
                                   {quote.appliedTierMinimum}
                                 </span>
                               )}
+                              {quote.appliedDiscountBasisPoints &&
+                                quote.appliedDiscountMinimum && (
+                                  <span>
+                                    {de ? "Rabatt" : "Discount"}{" "}
+                                    {new Intl.NumberFormat(de ? "de" : "en", {
+                                      style: "percent",
+                                      maximumFractionDigits: 2,
+                                    }).format(
+                                      quote.appliedDiscountBasisPoints / 10_000,
+                                    )}{" "}
+                                    {de ? "ab" : "from"}{" "}
+                                    {quote.appliedDiscountMinimum}{" "}
+                                    {quote.unitCode}
+                                  </span>
+                                )}
                               <span>
                                 {quote.validFrom}
                                 {quote.validUntil && ` – ${quote.validUntil}`}

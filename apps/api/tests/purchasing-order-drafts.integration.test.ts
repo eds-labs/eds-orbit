@@ -312,7 +312,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(sideEffects).toEqual({ stock: 0, invoices: 0, drafts: 1 });
     });
 
-    it("enforces order quantities, freezes the selected tier and rejects a superseded draft", async () => {
+    it("enforces order quantities, compares and freezes discounts and tier prices and rejects a superseded draft", async () => {
       const identity = await scoped(workspaceId, projectId, (tx) =>
         tx.financeCounterparty.create({
           data: {
@@ -376,6 +376,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             { minQuantity: "2.5", net: "11.200001" },
             { minQuantity: "5", net: "9.000009" },
           ],
+          discountTiers: [
+            { minQuantity: "1.5", basisPoints: 500 },
+            { minQuantity: "2", basisPoints: 1250 },
+          ],
         },
       };
       const price = await success<SourcePrice>(
@@ -427,8 +431,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       const boundary = await success<Draft>(
         request("POST", path, boundaryInput),
       );
+      const discountInput = draftInput("2");
+      const discounted = await success<Draft>(
+        request("POST", path, discountInput),
+      );
       const stale = await success<Draft>(
-        request("POST", path, draftInput("2")),
+        request("POST", path, draftInput("1.5")),
       );
       expect(boundary.lines).toMatchObject([
         {
@@ -445,8 +453,39 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           },
         },
       ]);
-      expect(stale.lines[0]!.price.net).toBe("17.123456");
-      expect(stale.lines[0]!.price.appliedTierMinimum).toBeUndefined();
+      expect(
+        boundary.lines[0]!.price.appliedDiscountBasisPoints,
+      ).toBeUndefined();
+      expect(discounted.lines[0]!.price).toMatchObject({
+        net: "14.983024",
+        appliedDiscountMinimum: "2.000000",
+        appliedDiscountBasisPoints: 1250,
+      });
+      expect(stale.lines[0]!.price).toMatchObject({
+        appliedDiscountMinimum: "1.500000",
+        appliedDiscountBasisPoints: 500,
+      });
+      const compared = await success(
+        request(
+          "GET",
+          `/purchasing/articles/${article.id}/price-comparison?quantity=12&currency=EUR&asOf=2026-12-01`,
+        ),
+      );
+      expect(compared).toMatchObject({
+        items: [
+          {
+            sourceId,
+            quote: {
+              unitCode,
+              orderQuantity: "2.000000",
+              unitNet: "14.983024",
+              totalNet: "29.966048",
+              appliedDiscountMinimum: "2.000000",
+              appliedDiscountBasisPoints: 1250,
+            },
+          },
+        ],
+      });
 
       const approval = {
         requestId: randomUUID(),
@@ -466,6 +505,18 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         {
           orderedBaseQuantity: 15,
           price: boundary.lines[0]!.price,
+        },
+      ]);
+
+      const discountIssue = `${path}/${discounted.id}/issue`;
+      const discountApproval = { ...approval, requestId: randomUUID() };
+      const discountOrder = await success<PurchaseOrder>(
+        request("POST", discountIssue, discountApproval),
+      );
+      expect(discountOrder.lines).toMatchObject([
+        {
+          orderedBaseQuantity: 12,
+          price: discounted.lines[0]!.price,
         },
       ]);
 
@@ -489,6 +540,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       );
       expect(await success(request("POST", issue, approval))).toEqual(order);
       expect(
+        await success(request("POST", discountIssue, discountApproval)),
+      ).toEqual(discountOrder);
+      expect(
+        await success(request("GET", `/purchasing/orders/${discountOrder.id}`)),
+      ).toEqual(discountOrder);
+      expect(
         await success(request("GET", `/purchasing/orders/${order.id}`)),
       ).toEqual(order);
       expect(await success(request("GET", `${path}/${stale.id}`))).toEqual(
@@ -498,7 +555,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         drafts: await tx.purchasingOrderDraft.count({ where: { supplierId } }),
         orders: await tx.purchasingOrder.count({ where: { supplierId } }),
       }));
-      expect(persisted).toEqual({ drafts: 2, orders: 1 });
+      expect(persisted).toEqual({ drafts: 3, orders: 2 });
     });
   },
 );

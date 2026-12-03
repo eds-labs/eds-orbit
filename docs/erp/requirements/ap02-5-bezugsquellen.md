@@ -1,6 +1,6 @@
 # AP02.5 Supplier sources and exact price revisions
 
-Status: partial. The local scope covers the article/supplier link, selected preferred source, and append-only exact price revisions, quantity conditions and a same-currency comparison using Inventory-owned units.
+Status: partial. The local scope covers the article/supplier link, selected preferred source, and append-only exact price revisions, supplier packaging, volume rebates, managed supplier price lists and a same-currency comparison using Inventory-owned units.
 
 ## Data ownership and contracts
 
@@ -23,8 +23,9 @@ The Purchasing routes use narrow Inventory public contracts for article lookup, 
 | BEZ-001, BEZ-002, BEZ-003, BEZ-004, LIE-033 | Scoped source schema, supplier and article projections, supplier source editor and HTTP matrix. Concurrency selects only one preferred source. Historical links survive archival. |
 | BEZ-005, BEZ-006, BEZ-016, BEZ-017 | Exact net and currency, inclusive validity and immutable native history for flat and tiered prices. |
 | BEZ-007, BEZ-008, BEZ-009 | The common resolver checks quantity tiers, minimum quantity and exact multiples through quotes, order drafts, issuance and comparison. |
-| LIE-021, LIE-022, LIE-050 | Negotiated quantity-based prices are available. Managed price lists and separate percentage or rebate schedules and precedence remain open. |
-| BEZ-010 | Prices can use an authorized AP01 purchase unit with a frozen ratio. Source-specific commercial packaging or order quantities remain open. |
+| LIE-021, LIE-050 | Immutable, supplier-specific price list editions publish their entries through the canonical price ledger and link exact revision IDs. |
+| LIE-022 | Quantity-triggered percentage rebates and their ordering relative to absolute net tiers share the native resolver. |
+| BEZ-010 | A source can choose an article-specific Inventory package as its preferred purchase unit. Orders and receipts use the frozen exact price ratio. |
 | BEZ-012, BEZ-013 | [AP02.7](ap02-7-lieferantendaten.md) applies authorized external observations with freshness and keeps them separate from on-hand Inventory. Live supplier adapters remain open. |
 | BEZ-011, BEZ-015 | Source lead time and HTTP(S) product link round-trip in Purchasing and render in both authorized workspaces. |
 | BEZ-014 | Source-specific dropshipping rules require an approved eligibility and fulfillment contract. |
@@ -67,3 +68,31 @@ The [Purchasing HTTP tests](../../../apps/api/tests/purchasing.integration.test.
 [Synthetic tier history](../../evidence/ap02/purchasing-price-tiers-1440.png) · [tier editing at 390 px](../../evidence/ap02/purchasing-price-tiers-390.png) · [article comparison at 1440 px](../../evidence/ap02/purchase-price-comparison-1440.png) · [article comparison at 390 px](../../evidence/ap02/purchase-price-comparison-390.png).
 
 Apply the migration before a compatible application. A code rollback retains the new revisions. Pause affected Purchasing pricing, import and order writes before serving an older code version that could ignore quantity conditions. Resume with a compatible forward fix and reconcile native request IDs and draft snapshots.
+
+## Packaging, price lists and rebates
+
+### Source packaging and stock conversion
+
+A Purchasing source can select an existing Inventory packaging unit for the exact article, including a concrete variant. The unit must be assigned to that article for purchasing. Inventory remains the owner of the exact rational conversion. Both source workspaces show the conversion to the base unit. The price and draft editors preselect the package while it is a valid purchase choice. Other explicitly priced units remain selectable. Removing the assignment in Inventory leaves a detectable stale selection that Purchasing can clear. Source reads and writes remain project-scoped and versioned.
+
+A native price and issued order line retain the applicable unit ratio. The HTTP case verifies `2 × 5/2 = 5` base stock units. A receipt of 0.2 cartons is rejected because the result is below one whole stock unit. Partial receipts of 0.4 and 1.6 post exactly one and four units. An exact replay does not post again. Removing the live carton assignment after issuance leaves the issued ratio intact.
+
+### Published price lists
+
+The supplier workspace publishes immutable editions with a stable vendor code and currency, an edition name, dates in UTC and up to 50 distinct source entries. Each entry supplies the actual purchase unit, base net and optional quantity conditions. A new edition publishes the selected changes. Other source schedules retain their dates and precedence. Selecting a source used in the prior edition preloads its price and rules with the current source version.
+
+The API under `/api/projects/:projectId/purchasing/suppliers/:id/price-lists` pages prior editions and opens each exact published record. Posting requires the expected prior revision and an idempotency key. A publication calls the existing append-price operation for every entry inside one scoped transaction. A failure on any line rolls back the edition and every price write. List entries link exact existing price IDs. Historical editions remain readable after manual price changes. Native draft, issuance and comparison still read the same authoritative ledger and date precedence. Generic document attachments and adoption of already applied external batches are separate provenance integrations.
+
+### Discount precedence and precision
+
+Percentage thresholds are positive purchase-unit quantities with exact discounts from 0.01 to 100 percent stored as integer basis points. The greatest qualifying discount threshold reduces the revision's base net. A qualifying absolute tier price takes precedence. Exactly one rule provides the net result. The percentage calculation rounds once to six places, half to even. Quotes, comparisons and draft and issue snapshots retain applied thresholds and discount rates. Old records without rebates retain their existing calculation.
+
+### Migration review and evidence
+
+Migrations 122–124 add the nullable package preference, immutable price list editions and exact entry references. Scoped composite constraints connect each entry to its supplier, edition, source and native price. A unique index supports that reference. Edition and entry tables have forced RLS and read/insert grants. The supplier-source grant adds only the new mutable column. Reference checks are deferred through scoped project teardown. PostgreSQL still enforces the relationships at transaction commit. The live Inventory unit assignment remains independently editable and historical ratios stay frozen.
+
+The 109-to-112 upgrade rehearsal preserved the prior price UUID, micros, version and source preference. Existing sources start with an unset package, and the added list tables start empty. All 112 checksums and effective role grants passed. No backfill is required. Apply schema before application code. A compatible forward fix retains the new records. Pause pricing, imports and order writes when reverting to a binary that cannot apply the configured discounts.
+
+The [packaging and receipt HTTP suite](../../../apps/api/tests/purchasing-order-receipts.integration.test.ts) tests allowed and foreign sources, exact quantities, removed assignments and replay. The [edition HTTP suite](../../../apps/api/tests/purchasing-price-lists.integration.test.ts) covers concurrent revision requests, exact replay, foreign supplier/project rows, role and license gates, scoped cleanup and transactional rollback. [Discount tests](../../../apps/api/src/modules/purchasing/price-discounts.test.ts) and native [order and comparison tests](../../../apps/api/tests/purchasing-order-drafts.integration.test.ts) verify arithmetic, precedence and issued prices. Chromium exercises [packaging selection](../../../apps/web/tests/ap02-supplier-packaging.spec.ts), [published price lists](../../../apps/web/tests/ap02-supplier-price-lists.spec.ts) and [percentage inputs](../../../apps/web/tests/ap02-supplier-price-tiers.spec.ts).
+
+[Packaging at 390 px](../../evidence/ap02/supplier-packaging-390.png) · [Supplier price list at 390 px](../../evidence/ap02/supplier-price-list-390.png) · [Supplier price list at 1440 px](../../evidence/ap02/supplier-price-list-1440.png).

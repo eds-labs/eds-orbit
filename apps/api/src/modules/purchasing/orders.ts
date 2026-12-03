@@ -363,7 +363,10 @@ export async function issuePurchaseOrder(
       if (
         price?.id !== line.price.id ||
         decimalToMicros(price.net) !== decimalToMicros(line.price.net) ||
-        price.appliedTierMinimum !== line.price.appliedTierMinimum
+        price.appliedTierMinimum !== line.price.appliedTierMinimum ||
+        price.appliedDiscountBasisPoints !==
+          line.price.appliedDiscountBasisPoints ||
+        price.appliedDiscountMinimum !== line.price.appliedDiscountMinimum
       )
         throw new DomainError("SOURCE_PRICE_CHANGED", 409);
       const units = await purchasingPriceUnits(tx, scope, line.articleId);

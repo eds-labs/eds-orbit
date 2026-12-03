@@ -149,6 +149,11 @@ export function purchasingError(error: unknown, locale: Locale) {
         "Die gewählte Einkaufseinheit ist für diesen Artikel nicht verfügbar.",
         "The purchasing unit is unavailable for this item.",
       );
+    case "SUPPLIER_PACKAGING_UNIT_UNAVAILABLE":
+      return L(
+        "Die Verpackungseinheit ist für diesen Artikel nicht zum Einkauf zugelassen.",
+        "The packaging unit is not available for purchasing this item.",
+      );
     case "CURRENCY_UNSUPPORTED":
       return L(
         "Diese Währung wird nicht unterstützt.",
