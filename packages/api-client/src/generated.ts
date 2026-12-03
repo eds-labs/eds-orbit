@@ -15246,6 +15246,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/finance/shipping/partners/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/shipping/partners/:id/history */
+        get: operations["GET__api_projects__projectId_finance_shipping_partners__id_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/partners/{id}/history/{recordId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/shipping/partners/:id/history/:recordId */
+        get: operations["GET__api_projects__projectId_finance_shipping_partners__id_history__recordId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -168528,6 +168562,408 @@ export interface operations {
                             /** Format: uuid */
                             id: string;
                         } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_shipping_partners__id_history: {
+        parameters: {
+            query: {
+                kind: "shipment" | "return";
+                limit?: number;
+                afterCreatedAt?: string;
+                afterId?: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: ({
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                            /** @enum {string} */
+                            kind: "shipment";
+                            /** @enum {string} */
+                            state: "pending" | "label_created" | "in_transit" | "out_for_delivery" | "delivered";
+                            /** @enum {string} */
+                            bookingState: "pending" | "booking" | "uncertain" | "booked";
+                            lastEventAt: string | null;
+                        } | {
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                            /** @enum {string} */
+                            kind: "return";
+                            /** @enum {string} */
+                            state: "requested" | "received";
+                            receivedAt: string | null;
+                        })[];
+                        next: {
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: uuid */
+                            id: string;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: ({
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                            /** @enum {string} */
+                            kind: "shipment";
+                            /** @enum {string} */
+                            state: "pending" | "label_created" | "in_transit" | "out_for_delivery" | "delivered";
+                            /** @enum {string} */
+                            bookingState: "pending" | "booking" | "uncertain" | "booked";
+                            lastEventAt: string | null;
+                        } | {
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                            /** @enum {string} */
+                            kind: "return";
+                            /** @enum {string} */
+                            state: "requested" | "received";
+                            receivedAt: string | null;
+                        })[];
+                        next: {
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: uuid */
+                            id: string;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_shipping_partners__id_history__recordId: {
+        parameters: {
+            query: {
+                kind: "shipment" | "return";
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+                recordId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        record: {
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                            /** @enum {string} */
+                            kind: "shipment";
+                            /** @enum {string} */
+                            state: "pending" | "label_created" | "in_transit" | "out_for_delivery" | "delivered";
+                            /** @enum {string} */
+                            bookingState: "pending" | "booking" | "uncertain" | "booked";
+                            lastEventAt: string | null;
+                        } | {
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                            /** @enum {string} */
+                            kind: "return";
+                            /** @enum {string} */
+                            state: "requested" | "received";
+                            receivedAt: string | null;
+                        };
+                        origin: {
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                            /** @enum {string} */
+                            kind: "shipment";
+                            /** @enum {string} */
+                            state: "pending" | "label_created" | "in_transit" | "out_for_delivery" | "delivered";
+                            /** @enum {string} */
+                            bookingState: "pending" | "booking" | "uncertain" | "booked";
+                            lastEventAt: string | null;
+                        } | null;
+                        tracking: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            state: "label_created" | "in_transit" | "out_for_delivery" | "delivered";
+                            /** Format: date-time */
+                            occurredAt: string;
+                        }[];
+                        hasEarlierTracking: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        record: {
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                            /** @enum {string} */
+                            kind: "shipment";
+                            /** @enum {string} */
+                            state: "pending" | "label_created" | "in_transit" | "out_for_delivery" | "delivered";
+                            /** @enum {string} */
+                            bookingState: "pending" | "booking" | "uncertain" | "booked";
+                            lastEventAt: string | null;
+                        } | {
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                            /** @enum {string} */
+                            kind: "return";
+                            /** @enum {string} */
+                            state: "requested" | "received";
+                            receivedAt: string | null;
+                        };
+                        origin: {
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                            /** @enum {string} */
+                            kind: "shipment";
+                            /** @enum {string} */
+                            state: "pending" | "label_created" | "in_transit" | "out_for_delivery" | "delivered";
+                            /** @enum {string} */
+                            bookingState: "pending" | "booking" | "uncertain" | "booked";
+                            lastEventAt: string | null;
+                        } | null;
+                        tracking: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            state: "label_created" | "in_transit" | "out_for_delivery" | "delivered";
+                            /** Format: date-time */
+                            occurredAt: string;
+                        }[];
+                        hasEarlierTracking: boolean;
                     };
                 };
             };

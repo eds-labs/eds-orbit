@@ -7,6 +7,12 @@ import {
   type DbTx,
 } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import {
+  logisticsPartnerHistoryDetailQuery,
+  logisticsPartnerHistoryDetailView,
+  logisticsPartnerHistoryQuery,
+  logisticsPartnerHistoryView,
+} from "../../../../../packages/schemas/src/logistics-partner-history.ts";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
 import {
   scopeFor,
@@ -19,7 +25,28 @@ import { DomainError } from "../../shared.ts";
 import { requireModule as requireFinance } from "./gate.ts";
 import { inModule as inFinance } from "./http.ts";
 import { READ as FINANCE_READ, WRITE as FINANCE_WRITE } from "./permissions.ts";
+import {
+  getLogisticsPartnerHistoryDetail,
+  listLogisticsPartnerHistory,
+} from "./partner-history.ts";
 import * as ship from "./service.ts";
+
+const historyDetailParams = z.object({ id: z.uuid(), recordId: z.uuid() });
+
+function historyOptions(query: z.ZodType, view: z.ZodType) {
+  const { $schema: _queryDraft, ...querystring } = z.toJSONSchema(query, {
+    target: "draft-7",
+    io: "input",
+  });
+  const { $schema: _viewDraft, ...response } = z.toJSONSchema(view, {
+    target: "draft-7",
+  });
+  return {
+    config: { openApiResponse: "declared" as const },
+    schema: { querystring, response: { 200: response } },
+    validatorCompiler: () => (value: unknown) => ({ value }),
+  };
+}
 
 export const routes: RoutesContribution = ({ app, auth }) => {
   const b = "/api/projects/:projectId/finance";
@@ -28,6 +55,31 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     z.uuid().parse((req.params as { projectId: string }).projectId);
   app.get(b + "/shipping", (req) =>
     inFinance(auth, req, FINANCE_READ, ship.shippingOverview),
+  );
+  const partnerHistory = b + "/shipping/partners/:id/history";
+  app.get(
+    partnerHistory,
+    historyOptions(logisticsPartnerHistoryQuery, logisticsPartnerHistoryView),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+        listLogisticsPartnerHistory(tx, s, id(p), req.query),
+      );
+    },
+  );
+  app.get(
+    partnerHistory + "/:recordId",
+    historyOptions(
+      logisticsPartnerHistoryDetailQuery,
+      logisticsPartnerHistoryDetailView,
+    ),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s) => {
+        const { id, recordId } = historyDetailParams.parse(req.params);
+        return getLogisticsPartnerHistoryDetail(tx, s, id, recordId, req.query);
+      });
+    },
   );
   app.post(b + "/shipping", (req) =>
     inFinance(auth, req, FINANCE_WRITE, (tx, s) =>

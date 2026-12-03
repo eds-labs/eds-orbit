@@ -13,6 +13,7 @@ import {
 } from "../apps/api/src/modules/finance/payments.ts";
 import { applyFinanceTemplate } from "../apps/api/src/modules/finance/setup.ts";
 import { insertArticle } from "../apps/api/src/modules/inventory/articles.ts";
+import { storeGeneratedPdf } from "../apps/api/src/platform/files/files.ts";
 import { registerModules } from "../apps/api/src/modules/registry.ts";
 import { buildServer } from "../apps/api/src/server.ts";
 import { authDb, scoped, closeDatabase } from "../packages/db/src/index.ts";
@@ -56,6 +57,7 @@ Object.assign(process.env, {
   ORBIT_MODULES: "true",
   ORBIT_MODULE_ROLES: "true",
   ORBIT_FINANCE: "true",
+  ORBIT_LOGISTICS: "true",
   ORBIT_CRM: "true",
   ORBIT_SALES: "true",
   ORBIT_INVENTORY: "true",
@@ -66,6 +68,7 @@ Object.assign(process.env, {
   LOG_LEVEL: "silent",
 });
 
+configureLocalFiles();
 if (mode === "seed") {
   try {
     await seed();
@@ -74,6 +77,23 @@ if (mode === "seed") {
   }
 } else {
   await serve();
+}
+
+function configureLocalFiles() {
+  if (process.env.FILES_BACKEND && process.env.FILES_BACKEND !== "database")
+    throw new Error("Use encrypted database Files for the local AP02 fixture");
+  if (!process.env.FILES_ENCRYPTION_KEY) {
+    mkdirSync(".runtime/ap02", { recursive: true });
+    const keyFile = ".runtime/ap02/browser-files-key";
+    if (!existsSync(keyFile))
+      writeFileSync(keyFile, randomBytes(32).toString("hex"), {
+        mode: 0o600,
+        flag: "wx",
+      });
+    process.env.FILES_ENCRYPTION_KEY = readFileSync(keyFile, "utf8").trim();
+  }
+  process.env.FILES_BACKEND = "database";
+  process.env.ORBIT_FILES = "true";
 }
 
 async function seed() {
@@ -98,6 +118,7 @@ async function seed() {
         existing.userId,
       );
       await ensureFinanceHistory(existing);
+      await ensureLogisticsHistory(existing);
       console.log("Preserved the existing isolated AP02 browser fixture");
       return;
     }
@@ -208,12 +229,14 @@ async function seed() {
     return partner;
   });
   await ensurePurchasingArticle(workspace.id, project.id, user.id);
-  await ensureFinanceHistory({
+  const historySeed = {
     workspaceId: workspace.id,
     projectId: project.id,
     userId: user.id,
     partnerId: partner.id,
-  });
+  };
+  await ensureFinanceHistory(historySeed);
+  await ensureLogisticsHistory(historySeed);
   writeFileSync(
     seedFile,
     JSON.stringify({
@@ -339,6 +362,148 @@ async function ensureFinanceHistory({
     const corrected = await payment("2025-01-15", 5_000_000n);
     await voidPayment(tx, scope, corrected.paymentId, {
       reason: "Synthetic partner history correction",
+    });
+  });
+}
+
+async function ensureLogisticsHistory({
+  workspaceId,
+  projectId,
+  userId,
+  partnerId,
+}: {
+  workspaceId: string;
+  projectId: string;
+  userId: string;
+  partnerId: string;
+}) {
+  await scoped(workspaceId, projectId, async (tx) => {
+    const tenant = { workspaceId, projectId };
+    const moduleId = "logistics";
+    await tx.projectModule.upsert({
+      where: {
+        workspaceId_projectId_moduleId: { ...tenant, moduleId },
+      },
+      create: { ...tenant, moduleId, moduleVersion: "1.0.0", enabled: true },
+      update: { enabled: true },
+    });
+
+    const company = await tx.crmCompany.findFirstOrThrow({
+      where: { ...tenant, counterpartyId: partnerId },
+      select: { id: true },
+    });
+    const delivery = await tx.financeDelivery.findFirstOrThrow({
+      where: { ...tenant, externalKey: "AP02-DELIVERY-01" },
+      select: { id: true },
+    });
+    const outboundKey = "AP02-LH-OUTBOUND-01";
+    if (
+      await tx.financeShipment.findFirst({
+        where: { ...tenant, companyId: company.id, externalKey: outboundKey },
+        select: { id: true },
+      })
+    )
+      return;
+
+    const firstId = randomUUID();
+    const inboundId = randomUUID();
+    const fileScope = { ...tenant, userId, role: "owner" as const };
+    const labelBytes = readFileSync(
+      "apps/api/tests/fixtures/finance/invoice.pdf",
+    );
+    const outboundLabel = await storeGeneratedPdf(tx, fileScope, {
+      moduleId,
+      bytes: labelBytes,
+      name: "ap02-logistics-test-outbound.pdf",
+    });
+    const inboundLabel = await storeGeneratedPdf(tx, fileScope, {
+      moduleId,
+      bytes: labelBytes,
+      name: "ap02-logistics-test-inbound.pdf",
+    });
+    const returnedAt = new Date("2025-01-23T12:00:00.000Z");
+    const deliveredAt = new Date("2025-01-20T14:00:00.000Z");
+    const shipmentCommon = {
+      ...tenant,
+      companyId: company.id,
+      deliveryId: delivery.id,
+      carrier: "synthetic-carrier",
+      service: "synthetic-service",
+      requestHash: "ap02-logistics-history-fixture",
+      parcel: { recipient: "PRIVATE-SYNTHETIC-SHIPPING-ADDRESS" },
+      lines: [],
+    };
+
+    // Historical fixtures use the native records directly. No carrier action is started.
+    await tx.financeShipment.createMany({
+      data: Array.from({ length: 11 }, (_, i) => {
+        const id = i === 0 ? firstId : randomUUID();
+        const externalKey = `AP02-LH-OUTBOUND-${String(i + 1).padStart(2, "0")}`;
+        return {
+          ...shipmentCommon,
+          id,
+          externalKey,
+          providerReference: `ap02-logistics:${id}`,
+          createdAt: new Date(Date.UTC(2025, 0, 20 - i, 12)),
+          bookingState: i === 0 ? "booked" : "pending",
+          status: i === 0 ? "delivered" : "pending",
+          lastEventAt: i === 0 ? deliveredAt : null,
+          ...(i === 0
+            ? {
+                labelFileId: outboundLabel.id,
+                trackingNumber: "PRIVATE-SYNTHETIC-OUTBOUND-TRACKING",
+                bookingId: "PRIVATE-SYNTHETIC-OUTBOUND-BOOKING",
+              }
+            : {}),
+        };
+      }),
+    });
+    await tx.financeShipment.create({
+      data: {
+        ...shipmentCommon,
+        id: inboundId,
+        externalKey: "AP02-LH-INBOUND-01",
+        providerReference: `ap02-logistics:${inboundId}`,
+        createdAt: new Date("2025-01-21T11:00:00.000Z"),
+        bookingState: "booked",
+        status: "delivered",
+        lastEventAt: returnedAt,
+        labelFileId: inboundLabel.id,
+        trackingNumber: "PRIVATE-SYNTHETIC-INBOUND-TRACKING",
+        bookingId: "PRIVATE-SYNTHETIC-INBOUND-BOOKING",
+        originShipmentId: firstId,
+      },
+    });
+    await tx.financeReturnCase.create({
+      data: {
+        ...tenant,
+        id: randomUUID(),
+        externalKey: "AP02-LH-RETURN-01",
+        requestHash: "ap02-logistics-history-fixture",
+        companyId: company.id,
+        originShipmentId: firstId,
+        shipmentId: inboundId,
+        state: "received",
+        createdAt: new Date("2025-01-21T10:00:00.000Z"),
+        receivedAt: returnedAt,
+        reason: "PRIVATE-SYNTHETIC-RETURN-REASON",
+        customerMessage: "PRIVATE-SYNTHETIC-CUSTOMER-MESSAGE",
+        createdBy: userId,
+      },
+    });
+    await tx.financeTrackingEvent.createMany({
+      data: [
+        { shipmentId: firstId, occurredAt: deliveredAt },
+        { shipmentId: inboundId, occurredAt: returnedAt },
+      ].map(({ shipmentId, occurredAt }) => ({
+        ...tenant,
+        id: randomUUID(),
+        shipmentId,
+        externalKey: "ap02-fixture-delivery",
+        state: "delivered",
+        occurredAt,
+        notified: false,
+      })),
     });
   });
 }

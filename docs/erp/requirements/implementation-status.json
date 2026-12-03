@@ -6368,12 +6368,13 @@
     {
       "requirementId": "KUN-040",
       "status": {
-        "database": "implemented",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-040"
       ],
       "relatedIssues": [],
@@ -6381,9 +6382,10 @@
       "notes": [
         "Observed — Partner-linked invoices, allocations and credits supply recalculable receivable balances; Finance shows open items by counterparty name.",
         "Gap or follow-up — Missing customer-scoped API and CRM drill-down aggregation; existing test covers invoice math, not per-customer query.",
-        "Audit dependencies — KUN-041, KUN-076"
+        "Audit dependencies — KUN-041, KUN-076",
+        "AP02 local review — The partner record exposes native Finance open documents and exact current balances, separated by currency with credit and void handling. Portfolio totals and historical balance cutoffs remain open."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T14:11:40Z"
     },
     {
       "requirementId": "KUN-041",
@@ -6747,9 +6749,9 @@
         "Observed — Issued invoice relates to delivery and originating company via offer. Finance stores partner-linked receivable after permitted handoff.",
         "Gap or follow-up — CRM record has no invoice timeline; preserve independent Sales-issued and Finance ledger permissions.",
         "Audit dependencies — KUN-057, KUN-059, finance",
-        "AP02 local review — Authorized and paginated Sales history projects native documents. Direct offer, order and delivery details and Commerce order history remain open."
+        "AP02 local review — Sales-issued invoices keep their protected PDF route. Finance now shows posted partner invoices with correction-aware balances and native document links. These remain separate source projections."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T14:11:40Z"
     },
     {
       "requirementId": "KUN-059",
@@ -6776,12 +6778,13 @@
     {
       "requirementId": "KUN-060",
       "status": {
-        "database": "implemented",
-        "backend": "implemented",
+        "database": "verified",
+        "backend": "partial",
         "frontend": "partial",
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-060"
       ],
       "relatedIssues": [],
@@ -6789,9 +6792,10 @@
       "notes": [
         "Observed — Finance credit notes retain receivable partner/origin and reduce the invoice balance; Finance lists credit documents. Accounting replay is tested.",
         "Gap or follow-up — CRM-facing link and native Sales credit issuance are absent; define legal source over accounting record.",
-        "Audit dependencies — KUN-058, finance"
+        "Audit dependencies — KUN-058, finance",
+        "AP02 local review — Posted Finance credit notes are visible with their source invoice and current settlement state. A direct partner projection of standalone Sales issuance still needs its own contract."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T14:11:40Z"
     },
     {
       "requirementId": "KUN-061",
@@ -6856,12 +6860,13 @@
     {
       "requirementId": "KUN-064",
       "status": {
-        "database": "implemented",
-        "backend": "implemented",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-064"
       ],
       "relatedIssues": [],
@@ -6869,9 +6874,10 @@
       "notes": [
         "Observed — Customer returns reference an original shipment and CRM company and resolve through Logistics return workflows.",
         "Gap or follow-up — CRM customer history link remains absent; existing tests verify origin and receipt in Logistics, not CRM.",
-        "Audit dependencies — KUN-059, KUN-061, logistics"
+        "Audit dependencies — KUN-059, KUN-061, logistics",
+        "AP02 local review — Authorized native Logistics returns have scoped history, verified outbound origin, bounded tracking and a protected source detail route."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T14:11:40Z"
     },
     {
       "requirementId": "KUN-065",
@@ -7090,6 +7096,7 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-075"
       ],
       "relatedIssues": [],
@@ -7097,19 +7104,21 @@
       "notes": [
         "Observed — Finance posted totals and partner-linked receivables can feed turnover; existing reports aggregate by period/category.",
         "Gap or follow-up — Define customer turnover measure (tax, currencies, credits, voids) and query authorized underlying history; no duplicate balance store.",
-        "Audit dependencies — KUN-040, finance"
+        "Audit dependencies — KUN-040, finance",
+        "AP02 local review — Native Finance history now exposes the underlying documents and corrections by currency. Partner turnover totals still need a signed period, accounting basis and source-coverage contract."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T14:11:40Z"
     },
     {
       "requirementId": "KUN-076",
       "status": {
-        "database": "implemented",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-076"
       ],
       "relatedIssues": [],
@@ -7117,9 +7126,10 @@
       "notes": [
         "Observed — FinancePayment and Allocation support durable per-invoice payments with void handling and customer via invoices.",
         "Gap or follow-up — Customer drill-down and partner-scoped feed absent; test covers per-invoice payment updates only.",
-        "Audit dependencies — KUN-040, finance"
+        "Audit dependencies — KUN-040, finance",
+        "AP02 local review — The native Finance view pages only this partner's posted and voided invoice allocations with exact currency and a protected invoice detail link."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T14:11:40Z"
     },
     {
       "requirementId": "LIE-001",

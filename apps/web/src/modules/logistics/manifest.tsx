@@ -1,6 +1,7 @@
 import { Truck } from "lucide-react";
 import type { WebModule } from "@/platform/shell/types";
 import { ShippingView } from "./shipping";
+import { LogisticsPartnerHistoryDetailView } from "./partner-history-detail";
 export const logisticsWeb: WebModule = {
   id: "logistics",
   optIn: true,
@@ -19,6 +20,13 @@ export const logisticsWeb: WebModule = {
         icon: Truck,
         order: 0,
       },
+    },
+    {
+      key: "logistics-record",
+      path: "record",
+      component: LogisticsPartnerHistoryDetailView,
+      navKey: "logistics",
+      title: { en: "Logistics details", de: "Logistikdetails" },
     },
   ],
 };

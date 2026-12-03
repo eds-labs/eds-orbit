@@ -23,6 +23,7 @@ import {
 import { useRecordTransition } from "@/platform/ui/record-transition";
 import { useFinanceAccess } from "./access";
 import { PartnerFinanceHistory } from "./partner-finance-history";
+import { PartnerLogisticsHistory } from "./partner-logistics-history";
 import {
   childLabel,
   newPartnerDraft,
@@ -36,7 +37,7 @@ import {
 
 const columns = ["name", "kind", "roles", "blockedAt", "updatedAt"] as const;
 type Column = (typeof columns)[number];
-type PartnerSection = Section | "finance";
+type PartnerSection = Section | "finance" | "logistics";
 type ScopeFilter = "all" | "customer" | "supplier" | "multiple" | "blocked";
 const defaults: TableView<Column> = {
   columns: columns.map((id) => ({
@@ -237,6 +238,7 @@ function ScopedWorkspace() {
     { id: "addresses", label: L("Adressen", "Addresses") },
     { id: "contacts", label: L("Ansprechpartner", "Contacts") },
     { id: "finance", label: L("Finanzhistorie", "Finance history") },
+    { id: "logistics", label: L("Logistikhistorie", "Logistics history") },
   ];
   const contexts: { id: ScopeFilter; label: string }[] = [
     { id: "all", label: L("Alle Partner", "All partners") },
@@ -316,6 +318,8 @@ function ScopedWorkspace() {
       {!creating && !removing && feedback}
       {section === "finance" ? (
         <PartnerFinanceHistory partnerId={partner.id} />
+      ) : section === "logistics" ? (
+        <PartnerLogisticsHistory partnerId={partner.id} />
       ) : draft?.section === section && write ? (
         <PartnerEditor
           draft={draft}
