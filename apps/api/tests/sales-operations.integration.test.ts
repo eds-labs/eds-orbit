@@ -1692,6 +1692,7 @@ describe.skipIf(!enabled)(
         id: article.id,
         sku: article.sku,
         name: article.name,
+        unit: article.unit,
       });
       const created = await run(async (tx, s) => {
         const offer = await sales.createOffer(tx, s, source);

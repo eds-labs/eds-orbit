@@ -60,6 +60,7 @@ function SuggestionRow({
   item,
   added,
   disabled,
+  addDisabled,
   add,
   replace,
   L,
@@ -67,6 +68,7 @@ function SuggestionRow({
   item: Suggestion;
   added: (selection: SuggestedSelection) => boolean;
   disabled: boolean;
+  addDisabled: boolean;
   add: (selection: SuggestedSelection) => void;
   replace: (selection: SuggestedSelection) => void;
   L: Localize;
@@ -135,7 +137,9 @@ function SuggestionRow({
                 type="button"
                 variant="outline"
                 aria-label={L(`${item.name} hinzufügen`, `Add ${item.name}`)}
-                disabled={disabled || !selection || Boolean(alreadyAdded)}
+                disabled={
+                  disabled || addDisabled || !selection || Boolean(alreadyAdded)
+                }
                 onClick={() => selection && add(selection)}
               >
                 {alreadyAdded
@@ -175,6 +179,7 @@ export function OfferSuggestions({
   reference,
   language,
   disabled,
+  addDisabled,
   added,
   add,
   replace,
@@ -184,6 +189,7 @@ export function OfferSuggestions({
   reference: OfferReference;
   language: string;
   disabled: boolean;
+  addDisabled: boolean;
   added: (selection: SuggestedSelection) => boolean;
   add: (selection: SuggestedSelection) => void;
   replace: (selection: SuggestedSelection) => void;
@@ -209,7 +215,7 @@ export function OfferSuggestions({
               {current.items.map((item) => (
                 <SuggestionRow
                   key={`${path}:${item.articleId}:${item.options.map(({ itemId, location }) => `${itemId}:${location}`).join(",")}`}
-                  {...{ item, added, disabled, add, replace, L }}
+                  {...{ item, added, disabled, addDisabled, add, replace, L }}
                 />
               ))}
             </ul>

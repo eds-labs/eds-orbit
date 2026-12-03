@@ -20,11 +20,18 @@ async function write<T>(
   url: string,
   data: object,
 ): Promise<T> {
-  const response = await page.request.fetch(url, {
-    method,
-    data,
-    headers: { origin: new URL(page.url()).origin },
-  });
+  const request = () =>
+    page.request.fetch(url, {
+      method,
+      data,
+      headers: { origin: new URL(page.url()).origin },
+    });
+  let response = await request();
+  if (response.status() === 429) {
+    const retrySeconds = Number(response.headers()["retry-after"]) || 11;
+    await page.waitForTimeout(Math.min(60, Math.max(1, retrySeconds)) * 1000);
+    response = await request();
+  }
   expect(
     response.status(),
     method + " " + url + " " + (await response.text()),
@@ -35,6 +42,7 @@ async function write<T>(
 test("explicitly adds a related set once and reviews replacement values before revising the offer", async ({
   page,
 }) => {
+  test.setTimeout(150_000);
   const { projectId } = JSON.parse(readFileSync(SEED, "utf8")) as {
     projectId: string;
   };
@@ -208,6 +216,9 @@ test("explicitly adds a related set once and reviews replacement values before r
   await expect(
     setLine.getByRole("combobox", { name: "Bundle location", exact: true }),
   ).toHaveValue(warehouse);
+  await expect(
+    setLine.getByLabel("Item name on document", { exact: true }),
+  ).toHaveValue(names.bundle);
   await setLine.getByLabel("Quantity", { exact: true }).fill("2");
   await setLine.getByLabel("Net unit price", { exact: true }).fill("25.00");
   await setLine.getByLabel("Tax rate (%)", { exact: true }).fill("19");
@@ -289,14 +300,18 @@ test("explicitly adds a related set once and reviews replacement values before r
   await expect(customerOffer).toHaveCount(2);
   const originalOffer = customerOffer.filter({ hasText: "Superseded" });
   await expect(
-    originalOffer.getByText(`2 × ${names.source}`, { exact: true }),
+    originalOffer
+      .getByRole("listitem")
+      .filter({ hasText: `2 × ${names.source}` }),
   ).toBeVisible();
   await expect(
     originalOffer.getByText("Originally agreed description", { exact: true }),
   ).toBeVisible();
   const newOffer = customerOffer.filter({ hasText: names.replacement });
   await expect(
-    newOffer.getByText(`3 × ${names.replacement}`, { exact: true }),
+    newOffer
+      .getByRole("listitem")
+      .filter({ hasText: `3 × ${names.replacement}` }),
   ).toBeVisible();
   await expect(newOffer.getByText(newText, { exact: true })).toBeVisible();
   await expect(
@@ -309,10 +324,16 @@ test("explicitly adds a related set once and reviews replacement values before r
       snapshot: { recipient: { name: string }; lines: object[] };
     }>;
   };
-  expect(
-    offers.offers
-      .filter(({ snapshot }) => snapshot.recipient.name === names.customer)
-      .sort((a, b) => a.revision - b.revision)
-      .map(({ snapshot }) => snapshot.lines.length),
-  ).toEqual([2, 2]);
+  const revisions = offers.offers
+    .filter(({ snapshot }) => snapshot.recipient.name === names.customer)
+    .sort((a, b) => a.revision - b.revision);
+  expect(revisions.map(({ snapshot }) => snapshot.lines.length)).toEqual([
+    2, 2,
+  ]);
+  expect(revisions[1]!.snapshot.lines[0]).toMatchObject({
+    itemId: alternative.positions[0]!.id,
+    quantity: 3,
+    unitNet: "99.00",
+    taxBasisPoints: 700,
+  });
 });
