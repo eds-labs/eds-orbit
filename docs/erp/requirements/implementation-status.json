@@ -3982,12 +3982,18 @@
     {
       "requirementId": "CMP-001",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-7a-product-safety-evidence.md#verification",
+        "apps/api/src/modules/inventory/product-safety-data.ts",
+        "apps/api/src/modules/inventory/product-safety-check.ts",
+        "apps/web/src/modules/inventory/safety-contacts.tsx",
+        "apps/api/tests/inventory-product-safety.integration.test.ts",
+        "apps/web/tests/inventory-product-safety.spec.ts",
         "docs/erp/requirements/ap01-3-manufacturers-brands.md#evidence-by-requirement",
         "packages/db/prisma/migrations/202612020003_inventory_manufacturers_brands/migration.sql — nullable scoped manufacturer foreign key on InventoryArticle.",
         "apps/api/src/modules/inventory/article-manufacturer.ts and apps/api/src/modules/inventory/article-list.ts — versioned links, inactive-state validation and scoped manufacturer filtering.",
@@ -4012,80 +4018,111 @@
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "The effective Inventory manufacturer uses the scoped business party with eligible postal and electronic contacts. The assessed contact projection is purpose-limited.",
         "AP01.3 adds the canonical product-to-manufacturer link and reusable contact sources. The product compliance workflow still needs applicability, mandatory contact completeness, evidence and publication checks.",
         "Audit dependencies — HER-001, ARC-004"
       ],
-      "lastReviewedAt": "2026-12-02T13:15:29Z"
+      "lastReviewedAt": "2026-12-03T08:15:03Z"
     },
     {
       "requirementId": "CMP-002",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-7a-product-safety-evidence.md#verification",
+        "packages/db/prisma/migrations/202612030003_inventory_product_safety/migration.sql",
+        "apps/api/src/modules/inventory/product-safety.ts",
+        "apps/web/src/modules/inventory/safety-contacts.tsx",
+        "apps/api/tests/inventory-product-safety.integration.test.ts",
+        "apps/web/tests/inventory-product-safety.spec.ts",
+        "scripts/test-inventory-product-safety-migration.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#cmp-002"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "The article explicitly designates a scoped EU business party, address, contact and role with reasoning and an optional validity period. HER-009 remains the manufacturer’s internal staff role.",
         "Observed — No responsible-party role binds an article to a named contact or jurisdiction.",
         "Gap or follow-up — Define time-valid contact/jurisdiction, privacy and reuse of the minimal party model.",
         "Audit dependencies — CMP-001, ARC-004"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T08:15:03Z"
     },
     {
       "requirementId": "CMP-003",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-7a-product-safety-evidence.md#verification",
+        "packages/db/prisma/migrations/202612030003_inventory_product_safety/migration.sql",
+        "apps/api/src/modules/inventory/product-safety.ts",
+        "apps/web/src/modules/inventory/safety-warnings.tsx",
+        "apps/api/tests/inventory-product-safety.integration.test.ts",
+        "apps/web/tests/inventory-product-safety.spec.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#cmp-003"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "Warnings support a structured body, recorded applicability, review state and history. A reasoned decision that a warning is unnecessary is distinct from an unresolved decision.",
         "Observed — Article master only exposes name, SKU, unit and optional EAN and has no warning content.",
         "Gap or follow-up — Add reportable/versioned warnings linked to the sellable identity and approval basis.",
         "Audit dependencies — CMP-005, CMP-014"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T08:15:03Z"
     },
     {
       "requirementId": "CMP-004",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-7a-product-safety-evidence.md#verification",
+        "packages/db/prisma/migrations/202612030003_inventory_product_safety/migration.sql",
+        "apps/api/src/modules/inventory/product-safety-check.ts",
+        "apps/web/src/modules/inventory/safety-warnings.tsx",
+        "apps/api/tests/inventory-product-safety.integration.test.ts",
+        "apps/api/tests/inventory-datasheet.integration.test.ts",
+        "apps/web/tests/inventory-media.spec.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#cmp-004"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "The chosen language and each profile-required warning language are checked literally. A blank or draft revision remains incomplete. Source reuse requires an explicit recorded choice.",
         "Observed — There is no localized product warning relation in Inventory. CMS locale content is editorially owned.",
         "Gap or follow-up — Add per-language safety content and explicit fallback/read validation for each output locale.",
         "Audit dependencies — CMP-003, CMP-014"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T08:15:03Z"
     },
     {
       "requirementId": "CMP-005",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-7a-product-safety-evidence.md#verification",
+        "apps/api/src/modules/inventory/product-safety-data.ts",
+        "apps/api/src/modules/inventory/product-safety-check.ts",
+        "apps/web/src/modules/inventory/safety-assessment.tsx",
+        "apps/api/tests/inventory-product-safety.integration.test.ts",
+        "apps/web/tests/inventory-product-safety.spec.ts",
+        "apps/api/tests/sales-trade-sets.integration.test.ts",
         "docs/erp/requirements/ap01-3-manufacturers-brands.md#evidence-by-requirement",
         "packages/db/prisma/migrations/202612020003_inventory_manufacturers_brands/migration.sql — a single optional text MPN and manufacturer-scoped lookup index. Repeated text values are valid.",
         "apps/api/src/modules/inventory/article-schemas.ts and apps/api/src/modules/inventory/article-list.ts — bounded text, ordinary substring search and exact case-insensitive MPN with optional scopes and ambiguity.",
@@ -4098,50 +4135,68 @@
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "The assessment identifies the concrete article UUID and SKU, optional GTIN, model or type, variant combination and approved image where required. Historic set reassessment uses the committed identities.",
         "AP01.3 adds an optional textual manufacturer part number and scoped exact search. Product compliance still needs a complete identification rule for the marketed product, including variants and published evidence.",
         "Audit dependencies — ART-001, ART-003, CMP-001"
       ],
-      "lastReviewedAt": "2026-12-02T13:15:29Z"
+      "lastReviewedAt": "2026-12-03T08:15:03Z"
     },
     {
       "requirementId": "CMP-006",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-7a-product-safety-evidence.md#verification",
+        "packages/db/prisma/migrations/202612030003_inventory_product_safety/migration.sql",
+        "apps/api/src/modules/inventory/product-safety.ts",
+        "apps/api/src/modules/inventory/product-safety-check.ts",
+        "apps/web/src/modules/inventory/safety-fields.tsx",
+        "apps/api/tests/inventory-product-safety.integration.test.ts",
+        "apps/api/tests/inventory-datasheet.integration.test.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#cmp-006"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "The article records undecided, applicable or not applicable with reasoning and marking information. A profile identifies unresolved or incomplete decisions and the configured evidence requirement.",
         "Observed — The article schema has no applicability, marking or linked evidence for CE.",
         "Gap or follow-up — Decide applicability conditions and provenance, and add typed values instead of an undifferentiated boolean.",
         "Audit dependencies — CMP-005, CMP-007, CMP-014"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T08:15:03Z"
     },
     {
       "requirementId": "CMP-007",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-7a-product-safety-evidence.md#verification",
+        "packages/db/prisma/migrations/202612030003_inventory_product_safety/migration.sql",
+        "apps/api/src/modules/inventory/product-safety-data.ts",
+        "apps/api/src/modules/inventory/product-safety.ts",
+        "apps/web/src/modules/inventory/safety-declarations.tsx",
+        "apps/api/tests/inventory-product-safety.integration.test.ts",
+        "apps/web/tests/inventory-product-safety.spec.ts",
+        "scripts/test-inventory-product-safety-migration.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#cmp-007"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "Declarations point to a fixed Inventory media version with explicit concrete article coverage. Existing releases control external evidence, and later media versions or new variants keep the original coverage intact.",
         "Observed — Platform Files and CRM versions exist, without a product conformity declaration owner or article relation.",
         "Gap or follow-up — Define versioned article documents, release rights, type, effective date and historical evidence.",
         "Audit dependencies — CMP-006, UX-014, CMP-014"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T08:15:03Z"
     },
     {
       "requirementId": "CMP-008",
@@ -4266,22 +4321,30 @@
     {
       "requirementId": "CMP-014",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-7a-product-safety-evidence.md#verification",
+        "packages/db/prisma/migrations/202612030003_inventory_product_safety/migration.sql",
+        "apps/api/src/modules/inventory/product-safety-check.ts",
+        "apps/api/src/modules/inventory/datasheet.ts",
+        "apps/web/src/modules/inventory/media-datasheet.tsx",
+        "apps/api/tests/inventory-datasheet.integration.test.ts",
+        "apps/web/tests/inventory-media.spec.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#cmp-014"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "The profile-controlled Inventory assessment and regulated data-sheet preflight are verified. The Commerce publisher, its final gate and channel-specific end-to-end publication remain open.",
         "Observed — Article create/patch validates fixed native data. There is no product publish action or requirement completeness validator.",
         "Gap or follow-up — Define scope-specific validation using the approved field/marking catalog before AP06 channel publication.",
         "Audit dependencies — CMP-003, CMP-006, CMP-007, CMP-012, EC-007, CF-017"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T08:15:03Z"
     },
     {
       "requirementId": "AST-001",

@@ -63,6 +63,8 @@ AP01 includes 98 P1, 50 P2 and 0 P3 requirements. The table names each ID once a
 
 ## F. Product compliance metadata
 
+[AP01.7a product safety and evidence](ap01-7a-product-safety-evidence.md) records the scoped product safety profile, evidence and regulated data-sheet preflight slice.
+
 - **Data model and migration.** Define applicable/inapplicable/unknown state by product/market policy, effective date and evidence attachment version. Record manufacturer/responsible contact and item identification as scoped references rather than duplicate names. Preserve unknown as unknown in backfills. Model recall rather than reusing article enablement.
 - **Backend and API.** Explicitly resolve immutable evidence, policy checks, valid source links and publication preflight response. Inventory owns canonical record and status. General counsel/product owner selects applicability rules and release requirements. Logistics supplies shipment constraints. AP06 enforces the agreed Commerce release gate.
 - **Frontend.** Add separate, access-checked fields and evidence views with applicability and completeness exposed. Allow editing only where capability and rights exist. Present publication blockers with the missing evidence and no false green state.
