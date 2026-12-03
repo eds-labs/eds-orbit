@@ -30,3 +30,9 @@
 ## Continuation
 
 Read the [start task](orbit-erp-ap02/START-TASK.md), the [implementation plan](ap02-plan.md), and the [local acceptance report](ap02-final-review.md). The next dependency is AP02.6 binding purchase-order issuance. Hold physical posting until the Inventory-owned receipt/return port, project position eligibility, exact quantity policy and recovery/replay behavior are implemented and tested. Available slices can be exercised using the [synthetic browser fixture](ap02-browser-fixture.md). Re-run the manifest validator and recheck Main before the next migration.
+
+### AP02.6 continuation checkpoint — 2026-12-03
+
+The complete regression gate ran first on unchanged application source at `98e5e017` using Node 24.18.0, isolated PostgreSQL and Redis and all four standard Vitest shards. Across 781 files, 8,757 tests passed, nine were skipped and none failed. Each shard exited 0. Logs and revision are in `.runtime/ap02/ap026-baseline/`. The suite wrote a generated evaluation report, which was restored after the run. The previously recorded interrupted implementation-era regression is historical.
+
+Implementation is in progress. This local high-risk slice uses the existing fullstack SaaS stack, project transaction lock, FORCE RLS, and separate Purchasing and Inventory authority. Approve an immutable draft into a numbered order with a frozen destination. Persist physical receipt lines and Inventory movements atomically. Derive remaining quantity from durable events in the pinned purchase unit and validate the integral physical conversion. Persist a scoped request UUID and payload hash so retries cannot book twice. Cover archival, permission and scope changes, concurrency, over-receipt, rollback, conversion and browser behavior. Use an additive migration and retain posted records and their Inventory movements on application rollback.
