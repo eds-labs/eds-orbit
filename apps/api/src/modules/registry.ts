@@ -5,6 +5,8 @@ import { salesModule } from "./sales/manifest.ts";
 import { salesContributions } from "./sales/contributions.ts";
 import { inventoryModule } from "./inventory/manifest.ts";
 import { inventoryContributions } from "./inventory/contributions.ts";
+import { purchasingModule } from "./purchasing/manifest.ts";
+import { purchasingContributions } from "./purchasing/contributions.ts";
 import { logisticsModule } from "./logistics/manifest.ts";
 import { logisticsContributions } from "./logistics/contributions.ts";
 import { contractsModule } from "./contracts/manifest.ts";
@@ -61,6 +63,7 @@ const implementations: readonly ServerModule[] = [
   crmModule,
   salesModule,
   inventoryModule,
+  purchasingModule,
   logisticsModule,
   contractsModule,
   customer_portalModule,
@@ -127,6 +130,7 @@ export function registerModules(): ValidatedRegistry {
     "crm": crmContributions,
     "sales": salesContributions,
     "inventory": inventoryContributions,
+    "purchasing": purchasingContributions,
     "logistics": logisticsContributions,
     "contracts": contractsContributions,
     "customer-portal": customer_portalContributions,

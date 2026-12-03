@@ -1,0 +1,322 @@
+"use client";
+
+import { useRef, useState, type FormEvent } from "react";
+import type { z } from "zod";
+import { useWorkspace } from "@/components/workspace-context";
+import {
+  Alert,
+  Button,
+  Empty,
+  Input,
+  Loading,
+} from "@/components/ui/primitives";
+import { ApiError, post } from "@/lib/api";
+import type {
+  orderDraft,
+  orderDraftPage,
+} from "../../../../../packages/schemas/src/purchasing-order-drafts";
+import type {
+  PurchasePriceUnit,
+  SourcePrice,
+  SupplierSource,
+} from "../../../../../packages/schemas/src/purchasing";
+import { label, purchasingError, useScopedResource } from "./requests";
+import styles from "./supplier-workspace.module.css";
+
+type Draft = z.output<typeof orderDraft>;
+type DraftPage = z.output<typeof orderDraftPage>;
+type Options = { currencies: string[]; units: PurchasePriceUnit[] };
+
+type Props = {
+  source: SupplierSource;
+  path: string;
+  sourceVersion: number | null;
+  options: Options | null;
+  refreshSource: () => void;
+  onPending: (pending: boolean) => void;
+};
+
+export function PurchaseOrderDraftPanel(props: Props) {
+  const { locale } = useWorkspace();
+  const L = label(locale);
+  const [mounted, setMounted] = useState(false);
+  return (
+    <details
+      onToggle={(event) => {
+        if (event.currentTarget.open) setMounted(true);
+      }}
+    >
+      <summary>{L("Bestellentwürfe", "Purchase order drafts")}</summary>
+      {mounted && <DraftPanel {...props} />}
+    </details>
+  );
+}
+
+function DraftPanel({
+  source,
+  path,
+  sourceVersion,
+  options,
+  refreshSource,
+  onPending,
+}: Props) {
+  const { locale, project } = useWorkspace();
+  const L = label(locale);
+  const base = `/projects/${project.id}/purchasing/order-drafts`;
+  const [currency, setCurrency] = useState("");
+  const [unitCode, setUnit] = useState("");
+  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [quantity, setQuantity] = useState("1");
+  const [page, setPage] = useState(1);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+  const attempt = useRef<{ key: string; requestId: string } | null>(null);
+  const price = useScopedResource<{ price: SourcePrice | null }>(
+    options && currency && unitCode && date
+      ? `${path}/prices/effective?${new URLSearchParams({ currency, unitCode, asOf: date })}`
+      : null,
+  );
+  const list = useScopedResource<DraftPage>(
+    `${base}?${new URLSearchParams({
+      supplierId: source.supplierId,
+      articleId: source.article.id,
+      page: String(page),
+      pageSize: "5",
+    })}`,
+  );
+  const selected = useScopedResource<Draft>(
+    selectedId ? `${base}/${selectedId}` : null,
+  );
+  const effective = price.data?.price;
+  const quantityText = quantity.trim().replace(",", ".");
+  const quantityValid =
+    /^\d{1,12}(?:\.\d{1,6})?$/.test(quantityText) && /[1-9]/.test(quantityText);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (pending || !effective || !sourceVersion || !quantityValid) return;
+    const draft = {
+      supplierId: source.supplierId,
+      currency,
+      priceOn: date,
+      lines: [
+        {
+          sourceId: source.id,
+          expectedSourceVersion: sourceVersion,
+          expectedPriceId: effective.id,
+          unitCode,
+          quantity: quantityText,
+        },
+      ],
+    };
+    const key = JSON.stringify(draft);
+    const requestId =
+      attempt.current?.key === key
+        ? attempt.current.requestId
+        : crypto.randomUUID();
+    attempt.current = { key, requestId };
+    setError("");
+    setSaved(false);
+    setPending(true);
+    onPending(true);
+    try {
+      const created = await post<Draft>(base, { ...draft, requestId });
+      attempt.current = null;
+      setSelectedId(created.id);
+      setSaved(true);
+      setPage(1);
+      list.refresh();
+    } catch (reason) {
+      if (
+        reason instanceof ApiError &&
+        ["SOURCE_PRICE_CHANGED", "VERSION_CONFLICT"].includes(reason.code)
+      ) {
+        price.refresh();
+        refreshSource();
+        setError(
+          L(
+            "Der Preis oder die Quelle wurde geändert. Prüfe die aktualisierten Angaben.",
+            "The price or source changed. Check the refreshed details.",
+          ),
+        );
+      } else setError(purchasingError(reason, locale));
+    } finally {
+      setPending(false);
+      onPending(false);
+    }
+  }
+
+  return (
+    <div className={styles.stack}>
+      {options && sourceVersion && (
+        <form
+          aria-label={L("Bestellentwurf", "Purchase order draft")}
+          className={styles.stack}
+          onSubmit={submit}
+        >
+          <fieldset className={styles.formGrid} disabled={pending}>
+            <label className={styles.field}>
+              {L("Währung", "Currency")}
+              <select
+                className="input"
+                required
+                value={currency}
+                onChange={(event) => setCurrency(event.target.value)}
+              >
+                <option value="">{L("Auswählen", "Select")}</option>
+                {options.currencies.map((code) => (
+                  <option key={code}>{code}</option>
+                ))}
+              </select>
+            </label>
+            <label className={styles.field}>
+              {L("Einkaufseinheit", "Purchasing unit")}
+              <select
+                className="input"
+                required
+                value={unitCode}
+                onChange={(event) => setUnit(event.target.value)}
+              >
+                <option value="">{L("Auswählen", "Select")}</option>
+                {options.units.map((unit) => (
+                  <option key={unit.unitCode}>{unit.unitCode}</option>
+                ))}
+              </select>
+            </label>
+            <label className={styles.field}>
+              {L("Preisdatum", "Price date")}
+              <Input
+                type="date"
+                required
+                value={date}
+                onChange={(event) => setDate(event.target.value)}
+              />
+            </label>
+            <label className={styles.field}>
+              {L("Menge", "Quantity")}
+              <Input
+                type="text"
+                inputMode="decimal"
+                maxLength={19}
+                required
+                value={quantity}
+                onChange={(event) => setQuantity(event.target.value)}
+              />
+            </label>
+          </fieldset>
+          {price.error && (
+            <Alert kind="error">{purchasingError(price.error, locale)}</Alert>
+          )}
+          {price.data && (
+            <p>
+              {effective
+                ? `${effective.net} ${effective.currency} / ${effective.unitCode}`
+                : L(
+                    "Kein gültiger Preis verfügbar",
+                    "No effective price available",
+                  )}
+            </p>
+          )}
+          {error && <Alert kind="error">{error}</Alert>}
+          <div>
+            <Button
+              type="submit"
+              disabled={
+                pending || !effective || price.loading || !quantityValid
+              }
+            >
+              {L("Bestellentwurf speichern", "Save order draft")}
+            </Button>
+          </div>
+        </form>
+      )}
+      {saved && (
+        <Alert kind="success">
+          {L("Bestellentwurf gespeichert", "Order draft saved")}
+        </Alert>
+      )}
+      {list.error && (
+        <Alert kind="error">{purchasingError(list.error, locale)}</Alert>
+      )}
+      {list.loading && <Loading label={L("Lädt …", "Loading…")} />}
+      {list.data?.items.length === 0 && (
+        <Empty
+          title={L(
+            "Keine Entwürfe zu diesem Artikel",
+            "No drafts for this item",
+          )}
+        />
+      )}
+      {!!list.data?.items.length && (
+        <ul className={styles.sourceList}>
+          {list.data.items.map((row) => (
+            <li className={styles.sourceRow} key={row.id}>
+              <span>
+                {row.priceOn} · {row.currency}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                aria-pressed={selectedId === row.id}
+                onClick={() => {
+                  setSelectedId(row.id);
+                  setSaved(false);
+                }}
+              >
+                {L("Entwurf", "Draft")} {row.id.slice(0, 8)}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {(page > 1 || (list.data?.total ?? 0) > 5) && (
+        <div className={styles.actions}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={page === 1}
+            onClick={() => setPage(page - 1)}
+          >
+            {L("Zurück", "Previous")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={(list.data?.total ?? 0) <= page * 5}
+            onClick={() => setPage(page + 1)}
+          >
+            {L("Weiter", "Next")}
+          </Button>
+        </div>
+      )}
+      {selected.error && (
+        <Alert kind="error">{purchasingError(selected.error, locale)}</Alert>
+      )}
+      {selectedId && selected.loading && (
+        <Loading label={L("Lädt …", "Loading…")} />
+      )}
+      {selected.data && (
+        <div className={styles.stack}>
+          <strong>
+            {L("Entwurf", "Draft")} {selected.data.id.slice(0, 8)}
+          </strong>
+          <ul className={styles.sourceList}>
+            {selected.data.lines.map((line) => (
+              <li className={styles.sourceRow} key={line.id}>
+                <span>
+                  {line.articleName} · {line.quantity} {line.price.unitCode}
+                </span>
+                <span>
+                  {line.price.net} {line.price.currency} / {line.price.unitCode}
+                </span>
+                {line.description && <span>{line.description}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}

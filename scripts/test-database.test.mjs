@@ -43,6 +43,8 @@ describe("worktree test databases", () => {
 
   it("accepts only local test databases", () => {
     expect(isLocalTestDatabase(local("orbit_test"))).toBe(true);
+    expect(isLocalTestDatabase(new URL("postgresql://orbit_app:x@127.0.0.1:55442/orbit_ap02"))).toBe(true);
+    expect(isLocalTestDatabase(new URL("postgresql://orbit_app:x@127.0.0.1:55442/orbit"))).toBe(false);
     expect(isLocalTestDatabase(local("orbit"))).toBe(false);
     expect(isLocalTestDatabase(local("orbit_restore_test"))).toBe(false);
     expect(isLocalTestDatabase(local("orbit_test_"))).toBe(false);

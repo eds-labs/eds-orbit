@@ -18,6 +18,8 @@ not a registered production module. Representatives will not depend on Inventory
 | Caller | Public provider contract | Missing provider behavior |
 | --- | --- | --- |
 | Sales | CRM partner references; Inventory stock/reservation; Finance issued-document posting | service sales without stock; accounting handoff pending without Finance; no invented posting |
+| Purchasing | CRM minimum partner identity; Inventory concrete articles and purchase units; shared Finance currency definitions | supplier profiles remain usable independently; sources and prices need Inventory access; definitions alone do not enable Finance |
+| Purchasing | CRM minimum identity, Inventory article eligibility and unit versions | Supplier profiles remain available with Purchasing alone. Article sourcing and new sourced drafts require the relevant Inventory read access. |
 | Finance | CRM partner references; registered partner-integrity extension | existing financial records remain readable, no duplicate partner master |
 | Logistics | Sales fulfilment positions; Inventory returned stock | current pilot accepts Sales-linked shipping only; unavailable new integration actions explicitly denied |
 | Contracts | CRM released versions/audience; Finance reconciliation | business contract/managed seats distinct from posting and Orbit licensing |
@@ -49,7 +51,12 @@ flowchart LR
   Sales --> CRM
   Sales --> Inventory
   Sales --> Finance
+  Purchasing --> CRM
+  Purchasing --> Inventory
+  Purchasing --> Finance
   Finance --> CRM
+  Purchasing --> CRM
+  Purchasing --> Inventory
   Contracts --> CRM
   Contracts --> Finance
   Logistics --> Sales
@@ -68,3 +75,9 @@ reconciliation is orchestrated by Contracts through the Finance public contract.
 Logistics currently supports Sales-linked shipments only; deactivation of Sales preserves
 history/lookup reconciliation but denies new unsupported fulfilment. This bounded pilot
 restriction is explicit and does not create an automatic Sales purchase or activation.
+
+AP02 adds independently entitled Purchasing (ADR 0031). Installation is opt-in and
+existing internal license grants are preserved. Supplier profiles, sourcing, source
+price revisions and purchasing drafts keep their own scopes. Inventory remains the
+authority for quantities and holds, and Finance remains the accounting authority.
+The existing Logistics return port does not authorize supplier receipts or returns.

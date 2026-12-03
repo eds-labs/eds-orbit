@@ -1,0 +1,225 @@
+import { z } from "zod";
+
+export const uuid = z.uuid();
+const version = z.int().positive();
+const text = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(max)
+    .refine((value) => !value.includes("\0"));
+const search = z
+  .string()
+  .trim()
+  .max(120)
+  .refine((value) => !value.includes("\0"));
+const page = z.coerce.number().int().min(1).max(10_000).default(1);
+const pageSize = z.coerce.number().int().min(1).max(100).default(30);
+const state = z.enum(["active", "archived"]);
+const direction = z.enum(["asc", "desc"]);
+export const supplierColumn = z.enum([
+  "name",
+  "number",
+  "groupName",
+  "active",
+  "ownCustomerNumber",
+]);
+const groupCode = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z0-9][A-Z0-9_-]{0,31}$/);
+
+export const supplier = z.strictObject({
+  id: uuid,
+  partnerId: uuid,
+  name: z.string(),
+  number: z.int().positive(),
+  groupId: uuid.nullable(),
+  groupName: z.string().nullable(),
+  ownCustomerNumber: z.string().nullable(),
+  active: z.boolean(),
+  version,
+});
+
+export const supplierQuery = z.strictObject({
+  q: search.optional(),
+  groupId: uuid.optional(),
+  state: state.optional(),
+  sort: supplierColumn.default("name"),
+  direction: direction.default("asc"),
+  page,
+  pageSize,
+});
+
+export const group = z.strictObject({
+  id: uuid,
+  code: z.string(),
+  name: z.string(),
+  active: z.boolean(),
+  version,
+});
+
+function directoryPage<Row extends z.ZodType>(row: Row) {
+  return z.strictObject({
+    items: z.array(row),
+    total: z.int().nonnegative(),
+    page: z.int().positive(),
+    pageSize: z.int().positive(),
+  });
+}
+
+export const supplierPage = directoryPage(supplier);
+export const groupPage = directoryPage(group);
+export const groupQuery = z.strictObject({ page, pageSize });
+export const partnerQuery = z.strictObject({ q: search.default("") });
+export const partnerPicker = z.strictObject({
+  items: z.array(z.strictObject({ id: uuid, name: z.string() })),
+});
+
+const supplierFields = {
+  groupId: uuid.nullable().optional(),
+  ownCustomerNumber: text(80).nullable().optional(),
+};
+
+export const createSupplier = z.union([
+  z.strictObject({ partnerId: uuid, ...supplierFields }),
+  z.strictObject({
+    partnerName: text(160),
+    confirmDistinct: z.boolean().optional(),
+    ...supplierFields,
+  }),
+]);
+
+export const patchSupplier = z
+  .strictObject({
+    version,
+    ...supplierFields,
+    active: z.boolean().optional(),
+  })
+  .refine(
+    ({ version: _version, ...changes }) => Object.keys(changes).length > 0,
+  );
+
+export const createGroup = z.strictObject({ code: groupCode, name: text(160) });
+export const patchGroup = z
+  .strictObject({
+    version,
+    name: text(160).optional(),
+    active: z.boolean().optional(),
+  })
+  .refine(
+    ({ version: _version, ...changes }) => Object.keys(changes).length > 0,
+  );
+
+export type Supplier = z.output<typeof supplier>;
+export type SupplierGroup = z.output<typeof group>;
+
+export const articleReference = z.strictObject({
+  id: uuid,
+  sku: z.string(),
+  name: z.string(),
+  baseUnitCode: z.string().nullable(),
+});
+export const articleReferencePage = directoryPage(articleReference);
+export const articleReferenceQuery = z.strictObject({
+  q: search.optional(),
+  page,
+  pageSize,
+});
+export const source = z.strictObject({
+  id: uuid,
+  supplierId: uuid,
+  article: articleReference,
+  supplierSku: z.string(),
+  supplierLabel: z.string().nullable(),
+  active: z.boolean(),
+  preferred: z.boolean(),
+  version,
+});
+export const sourcePage = directoryPage(source);
+export const articleSourcingPage = sourcePage.extend({
+  preferredSourceId: uuid.nullable(),
+});
+export const sourceQuery = z.strictObject({ page, pageSize });
+export const createSource = z.strictObject({
+  articleId: uuid,
+  supplierSku: text(160),
+  supplierLabel: text(240).nullable().optional(),
+});
+export const patchSource = z
+  .strictObject({
+    version,
+    supplierLabel: text(240).nullable().optional(),
+    active: z.boolean().optional(),
+    preference: z
+      .discriminatedUnion("preferred", [
+        z.strictObject({
+          preferred: z.literal(true),
+          expectedPreferredId: uuid.nullable(),
+        }),
+        z.strictObject({ preferred: z.literal(false) }),
+      ])
+      .optional(),
+  })
+  .refine(
+    ({ version: _version, ...changes }) => Object.keys(changes).length > 0,
+  )
+  .refine(
+    ({ active, preference }) =>
+      active !== false || preference?.preferred !== true,
+  );
+export type SupplierSource = z.output<typeof source>;
+export type PurchasingArticle = z.output<typeof articleReference>;
+
+const unitCode = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/);
+const currencyCode = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z]{3,4}$/);
+const ratioPart = z.string().regex(/^[1-9][0-9]{0,17}$/);
+const priceDate = z.iso.date().refine((value) => !value.startsWith("0000-"));
+const netDecimal = z
+  .string()
+  .trim()
+  .regex(/^\d{1,12}(?:\.\d{1,6})?$/);
+export const purchasePriceUnit = z.strictObject({
+  unitCode,
+  baseUnitCode: unitCode,
+  numerator: ratioPart,
+  denominator: ratioPart,
+});
+export const priceOptions = z.strictObject({
+  currencies: z.array(currencyCode),
+  units: z.array(purchasePriceUnit),
+});
+export const sourcePrice = purchasePriceUnit.extend({
+  id: uuid,
+  sourceVersion: version,
+  currency: currencyCode,
+  net: netDecimal,
+  validFrom: priceDate,
+  createdAt: z.iso.datetime(),
+});
+export const sourcePricePage = directoryPage(sourcePrice).extend({
+  sourceVersion: version,
+});
+export const effectiveSourcePrice = z.strictObject({
+  price: sourcePrice.nullable(),
+});
+export const effectivePriceQuery = z.strictObject({
+  currency: currencyCode,
+  unitCode,
+  asOf: priceDate,
+});
+export const createSourcePrice = z.strictObject({
+  version,
+  currency: currencyCode,
+  unitCode,
+  net: netDecimal,
+  validFrom: priceDate,
+});
+export type SourcePrice = z.output<typeof sourcePrice>;
+export type PurchasePriceUnit = z.output<typeof purchasePriceUnit>;

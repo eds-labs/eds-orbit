@@ -3,6 +3,7 @@ import type { WebModule } from "@/platform/shell/types";
 import { crmWeb } from "./crm/manifest";
 import { salesWeb } from "./sales/manifest";
 import { inventoryWeb } from "./inventory/manifest";
+import { purchasingWeb } from "./purchasing/manifest";
 import { logisticsWeb } from "./logistics/manifest";
 import { contractsWeb } from "./contracts/manifest";
 import { customer_portalWeb } from "./customer-portal/manifest";
@@ -392,6 +393,7 @@ export const webRegistry: WebRegistry = {
     crmWeb,
     salesWeb,
     inventoryWeb,
+    purchasingWeb,
     logisticsWeb,
     contractsWeb,
     customer_portalWeb,

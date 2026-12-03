@@ -25,6 +25,14 @@ const enabled = Boolean(
 // Populated isolation and restricted-grant fixtures live in sales-operations and customer-shipping integration suites.
 // HR reader policies and immutable records need domain fixtures instead of generic CRUD seeds.
 const OPERATIONS_TABLES = ["FinanceDocumentHandoff","FinanceShipment","FinanceTrackingEvent","FinanceReturnCase","CustomerPortalMember","CustomerPortalGrant","FinancePaymentNotice","FinanceIssuerRelease", "FinanceSaleOffer", "FinanceStockItem", "FinanceSaleOrder", "FinanceSaleLine", "FinanceStockMovement", "FinanceDelivery", "FinanceIssuedInvoice", "FinanceContract", "FinanceContractRevision", "FinanceSubscription", "FinanceLicenseSeat", "FinanceSubscriptionPeriod", "WorkHrGrant", "WorkEmployee", "WorkAttendance", "WorkTimeCorrection", "WorkAbsence", "WorkEquipment", "WorkEquipmentEvent", "WorkInstructionRevision", "WorkQualityCheck", "WorkQualityMeasure"];
+// AP02 records are populated by their contract-specific HTTP fixtures.
+const AP02_TABLES = [
+  "FinancePaymentCondition",
+  "SalesCustomerProfile", "SalesCustomerGroup", "SalesCustomerNumber",
+  "PurchasingSupplier", "PurchasingSupplierGroup", "PurchasingSupplierNumber",
+  "PurchasingSupplierSource", "PurchasingSourcePrice",
+  "PurchasingOrderDraft", "PurchasingOrderDraftLine",
+];
 const PROJECT_TABLES = [
   "AgentRun",
   "AgentSpan",
@@ -2365,6 +2373,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
     const known = [
       ...SCOPED_TABLES,
       ...OPERATIONS_TABLES,
+      ...AP02_TABLES,
       ...TENANCY_TABLES,
       ...AUTH_ONLY_TABLES,
       ...SYSTEM_TABLES,
@@ -2378,6 +2387,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
     for (const name of [
       ...SCOPED_TABLES,
       ...OPERATIONS_TABLES,
+      ...AP02_TABLES,
       ...TENANCY_TABLES,
       ...GRANTED_READ_TABLES,
       ...COUNTER_TABLES,
@@ -2407,6 +2417,14 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         update: false,
         delete: false,
       });
+    }
+  });
+
+  it("uses explicit column grants or append-only access for AP02 records", () => {
+    for (const name of AP02_TABLES) {
+      const t = tables.find((row) => row.relname === name)!;
+      expect({ name, grants: [t.select, t.insert, t.update, t.delete] })
+        .toEqual({ name, grants: [true, true, false, false] });
     }
   });
 
@@ -2590,20 +2608,33 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         "countryCode",
         "extra",
         "houseNumber",
+        "isDefault",
         "kind",
+        "label",
         "postalCode",
         "region",
         "street",
       ],
       BusinessPartnerContact: [
-        "department",
-        "email",
-        "jobTitle",
-        "kind",
-        "name",
-        "phone",
-        "preferred",
+        "department", "email", "firstName", "jobTitle", "kind", "lastName",
+        "mobile", "name", "phone", "preferred", "preferredChannel", "salutation", "title",
       ],
+      FinancePaymentCondition: [
+        "archivedAt", "discountBasisPoints", "discountDays", "dueDays",
+        "name", "updatedAt", "validFrom", "validUntil", "version",
+      ],
+      SalesCustomerProfile: [
+        "active", "customerSince", "groupId", "industry", "legalForm", "registryNumber", "version", "website",
+      ],
+      SalesCustomerGroup: ["active", "description", "name", "version"],
+      SalesCustomerNumber: ["lastNumber"],
+      PurchasingSupplier: ["active", "groupId", "ownCustomerNumber", "version"],
+      PurchasingSupplierGroup: ["active", "name", "version"],
+      PurchasingSupplierNumber: ["lastNumber"],
+      PurchasingSupplierSource: ["active", "preferred", "supplierLabel", "version"],
+      PurchasingSourcePrice: [],
+      PurchasingOrderDraft: [],
+      PurchasingOrderDraftLine: [],
       InventoryBrand: [
         "active",
         "description",

@@ -1,0 +1,27 @@
+# AP02.3 Supplier management
+
+Status: partial. The supplier profile, groups and independent Purchasing lifecycle run locally. Shared legal, tax and financial fields still require source-owned supplier projections.
+
+## Implemented
+
+- [ADR 0031](../../adr/0031-optional-purchasing.md) places Purchasing in the modular monolith, with its own catalog key, optional installation switch, entitlement, organization and project activation, and member permissions. Production rollout requires separate approval. The frozen internal compatibility grant list excludes Purchasing. Local licensed tests install signed synthetic evidence and enable the module separately at organization and project level.
+- `202612030103_purchasing_suppliers` adds `PurchasingSupplier`, `PurchasingSupplierGroup` and `PurchasingSupplierNumber`. All are project-scoped with forced RLS. The runtime can insert and read, and only update mutable fields and counters. Foreign keys preserve party identities, group IDs and historical references. There is no data backfill from legacy free-form roles.
+- The versioned profile keeps a reference to `FinanceCounterparty.id`, an immutable project-local ordinal, an optional supplier-side customer reference, independent active status and an optional group. The shared project lock and transactional row counter protect parallel creation. Group codes are stable. Archiving a group preserves current memberships and rejects new assignments. Operators can select an existing party or create a name-only identity after the canonical duplicate check. The module registers a reference guard on partner deletion.
+- The directory under `/p/:projectId/purchasing` has scoped server search, sorting, filters and paging, private persisted table views, group context, status, a resizable quick pane and a deep link to the full view. The quick and full profile editor share one in-memory versioned draft. Separate connectors for sources, prices and import enforce their originating module permissions.
+
+## Requirement evidence
+
+| IDs | Evidence and remaining work |
+| --- | --- |
+| LIE-001 | Supplier number from `PurchasingSupplierNumber`, read-only in Purchasing API and workspace. HTTP integration tests exercise parallel allocation, retention on archival, duplicate registration and stable profile identity. |
+| LIE-003 | `PurchasingSupplier.ownCustomerNumber` is a string and preserves leading zeros. Versioned HTTP update and quick/full profile editor are implemented. |
+| STD-002 | `PurchasingSupplierGroup` with stable code, name, status and version. Owner routes create/modify; editors cannot configure groups. Archived references and directory filtering have HTTP coverage. |
+| LIE-002 | Finance owns creditor accounts. The current public Finance contract has no creditor-number projection for a supplier profile. The profile stores no duplicate accounting identifier. |
+| LIE-005, LIE-007, LIE-012, LIE-013 | Shared partner/Finance fields still need their authorized Purchasing-domain reference and validation rules. Sales customer profile fields are specific to Sales. The narrow CRM identity projection returns name and ID. |
+| LIE-018, LIE-019, LIE-020 | There is no approved scoped Finance bank-detail provider for supplier records. Authorization separate from Purchasing profile access, masking, encryption, and finance-owned audit need a contract before implementation. |
+
+## Validation and release boundary
+
+Run `node --env-file=.runtime/ap02/local.env node_modules/vitest/vitest.mjs run apps/api/tests/purchasing.integration.test.ts apps/api/tests/module-availability-matrix.unit.test.ts apps/api/tests/module-registry.test.ts` on Node 24.18.0 against isolated PostgreSQL. Purchasing-only CRM-off roles, missing signed rights, explicit module activation, reactivation, sibling project denial, optimistic locking, scope-specific counts and member-specific preferences are covered. Signed synthetic rights exercise the real entitlement resolver. The focused run passed 38 tests, including six Purchasing HTTP integration tests. In Chromium, the synthetic supplier registered against its existing partner. Its unsaved customer reference survived the quick-to-full transition and saved successfully. Returning to the list restored focus to the selected supplier. [Mobile quick view at 390 px](../../evidence/ap02/purchasing-quick-390.png). See the [AP02 review](ap02-final-review.md) for cross-package evidence.
+
+Activation can be reversed by disabling Purchasing at the project, organization or installation layer. A prior binary can retain additive tables. A future release needs a reviewed license grant, migrated schema, authorization checks and production-owned evidence for actual activation.

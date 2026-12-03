@@ -155,6 +155,27 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
     "installationFlag": "ORBIT_INVENTORY"
   },
   {
+    "id": "purchasing",
+    "navigation": {"area": "erp-inventory", "order": 35, "mode": "views"},
+    "version": "1.0.0",
+    "displayName": {
+      "en": "Purchasing",
+      "de": "Einkauf"
+    },
+    "description": {
+      "en": "Supplier profiles, groups and article sources.",
+      "de": "Lieferantenprofile, Gruppen und Bezugsquellen."
+    },
+    "group": "sales-commerce",
+    "licensable": true,
+    "entitlementKey": "module:purchasing",
+    "dependsOn": [],
+    "optionalIntegrations": ["inventory"],
+    "status": "implemented",
+    "projectScoped": true,
+    "installationFlag": "ORBIT_PURCHASING"
+  },
+  {
     "id": "logistics",
     "navigation": {"area": "erp-inventory", "order": 40, "mode": "views", "label": {"en": "Shipping & returns", "de": "Versand & Retouren"}},
     "version": "1.0.0",

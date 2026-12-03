@@ -1,0 +1,50 @@
+# AP02.6 — Purchasing order drafts and receipt boundary
+
+The local package is `partial`. Purchasing can persist and read source-priced drafts. Confirmed purchase orders, external dispatch, stock receipts, supplier returns, replacements and accounting handoff remain open.
+
+## Sourced draft
+
+- [`POST /api/projects/:projectId/purchasing/order-drafts`](../../../apps/api/src/modules/purchasing/order-draft-routes.ts) creates an immutable local draft with a stable UUID. The caller supplies supplier identity, one currency, a price date, the expected source and effective price versions, quantities, units and optional payment term and requested delivery date. The maximum is 20 unique source lines. The API requires Purchasing price-write authority and rechecks the concrete Inventory purchase eligibility and current unit conversion. CRM management activation is independent.
+- The draft captures the supplier name, article and supplier SKU, resolved localized purchasing text, exact quantity, immutable source-price revision with currency and unit ratio, and a narrow optional Finance term snapshot. Finance must be enabled to resolve a selected term. The snapshot contains no live invoice due date, supplier bank details or ledger data. This slice uses an explicit reference date for price/term resolution and does not issue a commercial order number.
+- Creation runs in one project transaction. A project-scoped request UUID plus canonical payload hash replays a committed draft and rejects a different payload under the same key. The server verifies source and price versions and aborts the transaction if a source, price, unit, term or article is unavailable. The [migration](../../../packages/db/prisma/migrations/202612030107_purchasing_order_drafts/migration.sql) requires scoped FK links to real supplier, article, source and price records and uses FORCE RLS. The app role receives only SELECT and INSERT on both draft tables.
+- `GET /purchasing/order-drafts` lists paginated summaries and applies optional `supplierId` and `articleId` filters before pagination. `GET /purchasing/order-drafts/:id` shows snapshot metadata and lines, gated by Purchasing price-read access. These endpoints use the `/api/projects/:projectId` prefix. Existing drafts read their frozen values when sources, terms or article data change. Ordinary supplier viewers do not gain access to draft prices.
+
+- In **Purchasing → Suppliers → Sources → Prices → Purchase order drafts**, authorized editors can choose a unit, currency, price date and quantity, confirm the applicable source price and save a single-line draft. The panel reads saved drafts for the supplier/article and reopens their immutable details. Multi-line creation, delivery date and optional payment-term reference are currently available through the API.
+
+## Existing owner contracts and remaining work
+
+| Contract | Implementation boundary |
+| --- | --- |
+| [Purchasing sources](../../../apps/api/src/modules/purchasing/sources.ts) and [effective source prices](../../../apps/api/src/modules/purchasing/prices.ts) | Source selection uses supplier and concrete article IDs. The source-price lookup orders by validity date and revision within the chosen currency and purchase unit. Persistent source conditions, price tiers and binding order agreement rules need their own contracts. |
+| [Inventory purchase text](../../../apps/api/src/modules/inventory/purpose-content.ts) and [purchase identity, eligibility and unit ratios](../../../apps/api/src/modules/inventory/purchasing-references.ts) | This is the real localized `purchaseDescription` contract for `ART-029`, including concrete variant inheritance. Drafts recheck purchase authorization and compare the live permitted conversion to the price snapshot. A binding order must additionally freeze the final destination and run the applicable regulatory rules and hold checks. |
+| [Finance payment condition resolver](../../../apps/api/src/modules/finance/payment-conditions.ts) | Optional shared payment term lookup can seed the order. Recalculate payable deadlines at the relevant financial document stage. `postIssuedDocument` is a Sales handoff with `sourceModule: "sales"`; it supplies no Purchasing payable contract. |
+| [Inventory stock service](../../../apps/api/src/modules/inventory/service.ts) | Manual `moveStock` can receive quantity and reconcile an external key, but it does not authenticate a committed purchase receipt or check commercial remaining quantities. `applyStockDelta` is the committed Sales stock contract. `receiveCommittedReturn` is a positive customer return through Logistics. Neither models an outbound supplier return. |
+
+## Receipt and posting design needed for the next slice
+
+1. Give the binding purchase order an immutable version, project-local official sequence, supplier/address and term provenance, location and unit eligibility, approval and cancellation rules. The draft UUID and its lines can seed a later revision, while issuance preserves its own document snapshot. Avoid retroactive updates and keep the authorization to execute a purchase separate from the ability to save a draft.
+2. Record a scoped receipt header and immutable receipt lines with an exact idempotency key and payload identity, the issued order revision, order-line UUID and explicit Inventory position. Under the existing project transaction lock, compare receipt quantities to issued quantities minus cancellations and already posted normal receipts. Default to rejecting over-receipt. Before posting, convert through the recorded positive rational ratio and reject a physical stock delta that is fractional, incompatible or outside Inventory limits.
+3. Add a narrow Inventory-owned committed purchase receipt operation. It must recheck Inventory write access, current effective module state, scope, position-to-article identity, eligibility rules and the origin of the authorized receipt. Purchasing should call it in the same project transaction as receipt/audit storage, so a failed movement also rolls back the commercial receipt. Use deterministic per-position movement keys derived from scoped receipt-line identity, and replay the recorded result for matching payloads. Treat changed payloads as conflicts. Do not bind the operation to the manual Inventory endpoint. An ambiguous caller response can be reconciled by reading the receipt and movement references before retrying.
+4. Model supplier returns against an original receipt line and actual Inventory position. Bound the total returned quantity by received minus already returned and protect reserved stock. Use an outbound withdrawal with explicit return origin and actor, separate from a positive customer return. A replacement obligation is authorized against that return and capped by its approved quantity. Keep replacements separate from original order outstanding quantities so neither subtracts stock a second time nor silently reopens a completed normal line.
+5. Keep non-stock receipts on an explicitly defined non-stock delivery/acceptance record when that workflow is approved. Record the absence of Inventory posting for this case. A payable or credit requires a separate Finance-owned handoff, with vetted source, idempotency and accounting permission. Supplier delivery or return alone does not create financial entries.
+
+## Requirement coverage
+
+| ID | Evidence and open work |
+| --- | --- |
+| BEZ-019 | Article-filtered **draft** query, scoped source/article line FKs and supplier source draft history. Issued and completed order history and navigation from the Inventory article remain open. |
+| LIE-043 | Local sourced drafts exist. Define order issuance and open state, official numbering and the corresponding UI. |
+| LIE-044 | Pending order lifecycle and completion after authorized posting or cancellation. |
+| LIE-045 | Existing manual Inventory receipt is reusable internally after a scoped committed purchase receipt contract exists. Draft creation produces no stock movement. |
+| LIE-046 | Needs binding order quantities plus receipt and cancellation events. Calculate from authoritative records. |
+| LIE-047 | Needs original receipt, outbound supplier return and Inventory posting. Existing customer return semantics are separate. |
+| LIE-048 | Needs approved replacement linked to the supplier return and an authorized receipt, with independent outstanding quantity. |
+
+## Local verification and rollback
+
+- `node --env-file=.runtime/ap02/local.env node_modules/vitest/vitest.mjs run apps/api/tests/purchasing-order-drafts.integration.test.ts` (Node 24.18.0) exited 0 with one isolated PostgreSQL integration test. The test verifies a real sourced draft, concurrent replay, conflicting payload, stale source, optional Finance term, source price and localized text snapshots, project and role isolation, and no stock or invoice writes. It also deletes the synthetic workspace to exercise project cascading under the [forward constraint migration](../../../packages/db/prisma/migrations/202612030108_purchasing_order_draft_cascade/migration.sql).
+- [Chromium test](../../../apps/web/tests/ap02-purchase-order-drafts.spec.ts) passed on the [isolated fixture](ap02-browser-fixture.md). It creates a source price through the real API, saves a draft from the price dialog, closes and reopens the dialog, reads the saved draft and checks page overflow at 320 px and 390 px. [Desktop evidence](../../evidence/ap02/purchasing-order-draft-desktop.png) and [390 px evidence](../../evidence/ap02/purchasing-order-draft-390.png).
+
+The complete package needs synthetic approved orders, partial receipts, over-receipt and concurrency checks, receipt/position mismatch, rollback and lost-response recovery, and return/replacement permission and quantity reconciliation. No approval, posting or provider behavior is credited for the draft slice.
+
+A code rollback can hide the draft API and preserve the two new tables and stored drafts. For a later production migration obtain the approved schema hash, verify the backup and rehearse isolated restore. Do not drop populated tables as part of application rollback.

@@ -44,13 +44,14 @@ export function worktreeRedisNamespace(database: string) {
 
 /**
  * The isolated local Postgres (127.0.0.1:55432) and a test database name:
- * the shared `orbit_test` or a per-worktree `orbit_test_<slug>`.
+ * the shared `orbit_test` or a per-worktree `orbit_test_<slug>`. The dedicated
+ * AP02 container is accepted only at its fixed loopback port and database name.
  */
 export function isLocalTestDatabase(url: URL) {
   return (
     url.hostname === "127.0.0.1" &&
-    url.port === "55432" &&
-    testDatabaseName.test(url.pathname.slice(1))
+    ((url.port === "55432" && testDatabaseName.test(url.pathname.slice(1))) ||
+      (url.port === "55442" && url.pathname === "/orbit_ap02"))
   );
 }
 
@@ -97,5 +98,22 @@ export const AP01_7B_MIGRATIONS = [
  * immediately before exercising the current least-privilege grants. */
 export async function extendInventoryGrantProbe(query: (statement: string) => Promise<unknown>) {
   for (const migration of AP01_7B_MIGRATIONS)
+    await query(readFileSync(`packages/db/prisma/migrations/${migration}/migration.sql`, "utf8"));
+  await extendAp02GrantProbe(query);
+}
+
+const AP02_MIGRATIONS = [
+  "202612030101_crm_partner_directory",
+  "202612030102_sales_customer_profiles",
+  "202612030103_purchasing_suppliers",
+  "202612030104_finance_payment_conditions",
+  "202612030105_purchasing_supplier_sources",
+  "202612030106_purchasing_source_prices",
+  "202612030107_purchasing_order_drafts",
+  "202612030108_purchasing_order_draft_cascade",
+] as const;
+
+export async function extendAp02GrantProbe(query: (statement: string) => Promise<unknown>) {
+  for (const migration of AP02_MIGRATIONS)
     await query(readFileSync(`packages/db/prisma/migrations/${migration}/migration.sql`, "utf8"));
 }

@@ -4092,6 +4092,42 @@ model BusinessPartnerContact {
   @@unique([workspaceId, projectId, partnerId, id], map: "inventory_safety_contact_scope_key")
 }
 
+model PurchasingSupplierNumber {
+  projectId   String @id @db.Uuid
+  workspaceId String @db.Uuid
+  lastNumber  Int
+}
+
+model PurchasingSupplierGroup {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  code        String
+  name        String
+  active      Boolean  @default(true)
+  version     Int      @default(1)
+
+  @@unique([workspaceId, projectId, id])
+  @@unique([projectId, code])
+}
+
+model PurchasingSupplier {
+  id                String   @id @db.Uuid
+  workspaceId       String   @db.Uuid
+  projectId         String   @db.Uuid
+  partnerId         String   @db.Uuid
+  number            Int
+  ownCustomerNumber String?
+  groupId           String?  @db.Uuid
+  active            Boolean  @default(true)
+  version           Int      @default(1)
+
+  @@unique([workspaceId, projectId, id])
+  @@unique([projectId, partnerId])
+  @@unique([projectId, number])
+  @@index([projectId, groupId, active])
+}
+
 /// Inventory profile. The canonical legal party is the existing FinanceCounterparty.
 model InventoryManufacturer {
   id                String   @id @db.Uuid
@@ -5208,4 +5244,83 @@ model SalesCustomerNumber {
   projectId   String @id @db.Uuid
   workspaceId String @db.Uuid
   lastNumber  Int
+}
+
+model PurchasingSupplierSource {
+  id                    String  @id @db.Uuid
+  workspaceId           String  @db.Uuid
+  projectId             String  @db.Uuid
+  supplierId            String  @db.Uuid
+  articleId             String  @db.Uuid
+  supplierSku           String
+  supplierSkuNormalized String
+  supplierLabel         String?
+  active                Boolean @default(true)
+  preferred             Boolean @default(false)
+  version               Int     @default(1)
+
+  @@unique([workspaceId, projectId, id])
+  @@unique([projectId, supplierId, articleId], map: "purchasing_source_supplier_article_key")
+  @@unique([projectId, supplierId, supplierSkuNormalized], map: "purchasing_source_supplier_sku_key")
+  @@index([projectId, articleId, active], map: "purchasing_source_article_active_idx")
+}
+
+model PurchasingSourcePrice {
+  id            String   @id @db.Uuid
+  workspaceId   String   @db.Uuid
+  projectId     String   @db.Uuid
+  sourceId      String   @db.Uuid
+  sourceVersion Int
+  currency      String
+  netMicros     BigInt
+  unitCode      String
+  baseUnitCode  String
+  numerator     String
+  denominator   String
+  validFrom     DateTime @db.Date
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([projectId, sourceId, sourceVersion], map: "purchasing_price_source_version_key")
+  @@index([projectId, sourceId, currency, unitCode, validFrom, sourceVersion], map: "purchasing_price_effective_idx")
+}
+
+
+model PurchasingOrderDraft {
+  id                  String   @id @db.Uuid
+  workspaceId         String   @db.Uuid
+  projectId           String   @db.Uuid
+  supplierId          String   @db.Uuid
+  supplierName        String
+  requestId           String   @db.Uuid
+  requestHash         String
+  currency            String
+  contentLanguage     String
+  priceOn             DateTime @db.Date
+  requestedDeliveryOn DateTime? @db.Date
+  paymentTermSnapshot Json?
+  createdAt           DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, id])
+  @@unique([projectId, requestId], map: "purchasing_draft_request_key")
+  @@index([projectId, supplierId, createdAt, id], map: "purchasing_draft_supplier_idx")
+}
+
+model PurchasingOrderDraftLine {
+  id                 String  @id @db.Uuid
+  workspaceId        String  @db.Uuid
+  projectId          String  @db.Uuid
+  draftId            String  @db.Uuid
+  position           Int
+  supplierSourceId   String  @db.Uuid
+  sourcePriceVersion Int
+  articleId          String  @db.Uuid
+  articleSku         String
+  articleName        String
+  supplierSku        String
+  description        String?
+  quantity           Decimal @db.Decimal(18, 6)
+  priceSnapshot      Json
+
+  @@unique([projectId, draftId, position], map: "purchasing_draft_line_position_key")
+  @@index([projectId, articleId, draftId], map: "purchasing_draft_line_article_idx")
 }

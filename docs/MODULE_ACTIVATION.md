@@ -121,6 +121,12 @@ A module plugs in through its manifest (`ServerModule`) and its contributions (`
 
 Writes to the generic collection route stay per-kind code; a module writes through its own actions and routes. Tests add modules with `registerTestModules()`; production never calls it.
 
+## Purchasing (AP02 local)
+
+[ADR 0031](adr/0031-optional-purchasing.md) defines the independent Purchasing module. `ORBIT_PURCHASING` defaults to false. A commercial entitlement for `module:purchasing` plus organization and explicit project activation are required. The frozen internal compatibility grant set remains unchanged, so enabling the installation switch alone does not grant Purchasing. Local tests use explicitly signed synthetic evidence without a billing provider.
+
+`purchasing.read` allows authorized viewers to read supplier profiles. Editors manage profiles. Group administration is owner-only. Prices require the sensitive `purchasing.prices.read` and `purchasing.prices.write` permissions. Source, price and other Inventory-backed operations independently check Inventory activation and the author's Inventory role. Turning Purchasing off retains its rows.
+
 ## Finance (opt-in, 2026-10-23, local; flag off)
 
 Finance (`docs/FINANCE.md`) follows the Support pattern: `defaultEnabled: false`, a flag and an explicit project row.

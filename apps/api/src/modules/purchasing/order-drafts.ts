@@ -1,0 +1,285 @@
+import { randomUUID } from "node:crypto";
+import type { z } from "zod";
+import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
+import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import {
+  type createOrderDraft,
+  orderDraft,
+  type orderDraftPage,
+  type orderDraftQuery,
+} from "../../../../../packages/schemas/src/purchasing-order-drafts.ts";
+import { audit, DomainError, hash } from "../../shared.ts";
+import { requirePartnerIdentity } from "../crm/contract.ts";
+import { resolvePaymentCondition } from "../finance/contract.ts";
+import {
+  purchaseArticleTextDefaults,
+  purchasingArticleReferences,
+  purchasingPriceUnits,
+} from "../inventory/contract.ts";
+import { effectivePrice } from "./prices.ts";
+
+type DraftQuery = z.output<typeof orderDraftQuery>;
+type DraftInput = z.output<typeof createOrderDraft>;
+type OrderDraft = z.output<typeof orderDraft>;
+type DraftDates = Pick<
+  OrderDraft,
+  "id" | "supplierId" | "supplierName" | "currency" | "contentLanguage"
+> & {
+  priceOn: Date;
+  requestedDeliveryOn: Date | null;
+  createdAt: Date;
+};
+
+const scopeWhere = ({ workspaceId, projectId }: Scope) => ({
+  workspaceId,
+  projectId,
+});
+const day = (value: string) => new Date(`${value}T00:00:00.000Z`);
+const formatDay = (value: Date) => value.toISOString().slice(0, 10);
+
+function summary({
+  id,
+  supplierId,
+  supplierName,
+  currency,
+  contentLanguage,
+  priceOn,
+  requestedDeliveryOn,
+  createdAt,
+}: DraftDates) {
+  return {
+    id,
+    supplierId,
+    supplierName,
+    currency,
+    contentLanguage,
+    priceOn: formatDay(priceOn),
+    requestedDeliveryOn: requestedDeliveryOn
+      ? formatDay(requestedDeliveryOn)
+      : null,
+    createdAt: createdAt.toISOString(),
+  };
+}
+
+export async function listOrderDrafts(
+  tx: DbTx,
+  scope: Scope,
+  { supplierId, articleId, page, pageSize }: DraftQuery,
+): Promise<z.output<typeof orderDraftPage>> {
+  const where = Prisma.sql`
+    FROM "PurchasingOrderDraft" draft
+    WHERE draft."workspaceId" = ${scope.workspaceId}::uuid AND draft."projectId" = ${scope.projectId}::uuid
+    ${supplierId ? Prisma.sql`AND draft."supplierId" = ${supplierId}::uuid` : Prisma.empty}
+    ${
+      articleId
+        ? Prisma.sql`AND EXISTS (
+      SELECT 1 FROM "PurchasingOrderDraftLine" line
+      WHERE (line."workspaceId", line."projectId", line."draftId") = (draft."workspaceId", draft."projectId", draft.id)
+        AND line."articleId" = ${articleId}::uuid
+    )`
+        : Prisma.empty
+    }
+  `;
+  const [rows, totals] = await Promise.all([
+    tx.$queryRaw<DraftDates[]>`
+      SELECT draft.id, draft."supplierId", draft."supplierName", draft.currency,
+             draft."contentLanguage", draft."priceOn", draft."requestedDeliveryOn", draft."createdAt"
+      ${where} ORDER BY draft."createdAt" DESC, draft.id DESC
+      LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
+    `,
+    tx.$queryRaw<{ total: number }[]>`SELECT count(*)::int AS total ${where}`,
+  ]);
+  return {
+    items: rows.map(summary),
+    total: totals[0]?.total ?? 0,
+    page,
+    pageSize,
+  };
+}
+
+export async function orderDraftDetail(
+  tx: DbTx,
+  scope: Scope,
+  id: string,
+): Promise<OrderDraft> {
+  const where = scopeWhere(scope);
+  const row = await tx.purchasingOrderDraft.findFirst({
+    where: { ...where, id },
+  });
+  if (!row) throw new DomainError("NOT_FOUND", 404);
+  const lines = await tx.purchasingOrderDraftLine.findMany({
+    where: { ...where, draftId: id },
+    orderBy: { position: "asc" },
+  });
+  return orderDraft.parse({
+    ...summary(row),
+    paymentTerm: row.paymentTermSnapshot,
+    lines: lines.map((line) => ({
+      id: line.id,
+      position: line.position,
+      sourceId: line.supplierSourceId,
+      articleId: line.articleId,
+      articleSku: line.articleSku,
+      articleName: line.articleName,
+      supplierSku: line.supplierSku,
+      description: line.description,
+      quantity: line.quantity.toFixed(6),
+      price: line.priceSnapshot,
+    })),
+  });
+}
+
+async function draftLines(tx: DbTx, scope: Scope, input: DraftInput) {
+  const where = scopeWhere(scope);
+  const sources = await tx.purchasingSupplierSource.findMany({
+    where: {
+      ...where,
+      supplierId: input.supplierId,
+      id: { in: input.lines.map(({ sourceId }) => sourceId) },
+    },
+    select: {
+      id: true,
+      active: true,
+      version: true,
+      articleId: true,
+      supplierSku: true,
+    },
+  });
+  const byId = new Map(sources.map((source) => [source.id, source]));
+  return Promise.all(
+    input.lines.map(async (line) => {
+      const source = byId.get(line.sourceId);
+      if (!source) throw new DomainError("NOT_FOUND", 404);
+      if (!source.active)
+        throw new DomainError("SUPPLIER_SOURCE_INACTIVE", 409);
+      if (source.version !== line.expectedSourceVersion)
+        throw new DomainError("VERSION_CONFLICT", 409);
+      const { price } = await effectivePrice(
+        tx,
+        scope,
+        input.supplierId,
+        source.id,
+        {
+          currency: input.currency,
+          unitCode: line.unitCode,
+          asOf: input.priceOn,
+        },
+      );
+      if (!price || price.id !== line.expectedPriceId)
+        throw new DomainError("SOURCE_PRICE_CHANGED", 409);
+      const units = await purchasingPriceUnits(tx, scope, source.articleId);
+      if (
+        !units.some(
+          (unit) =>
+            unit.unitCode === price.unitCode &&
+            unit.baseUnitCode === price.baseUnitCode &&
+            unit.numerator === price.numerator &&
+            unit.denominator === price.denominator,
+        )
+      ) {
+        throw new DomainError("INVENTORY_UNIT_INCOMPATIBLE", 409);
+      }
+      return { source, price, quantity: new Prisma.Decimal(line.quantity) };
+    }),
+  );
+}
+
+export async function saveOrderDraft(
+  tx: DbTx,
+  scope: Scope,
+  input: DraftInput,
+): Promise<OrderDraft> {
+  const where = scopeWhere(scope);
+  const requestHash = hash(input);
+  const previous = await tx.purchasingOrderDraft.findFirst({
+    where: { ...where, requestId: input.requestId },
+    select: { id: true, requestHash: true },
+  });
+  if (previous) {
+    if (previous.requestHash !== requestHash)
+      throw new DomainError("RETRY_CONFLICT", 409);
+    return orderDraftDetail(tx, scope, previous.id);
+  }
+  const supplier = await tx.purchasingSupplier.findFirst({
+    where: { ...where, id: input.supplierId },
+    select: { id: true, active: true, partnerId: true },
+  });
+  if (!supplier) throw new DomainError("NOT_FOUND", 404);
+  if (!supplier.active) throw new DomainError("SUPPLIER_ARCHIVED", 409);
+  const { name: supplierName } = await requirePartnerIdentity(
+    tx,
+    scope,
+    supplier.partnerId,
+  );
+  const validated = await draftLines(tx, scope, input);
+  const articleIds = validated.map(({ source }) => source.articleId);
+  const localized = await purchaseArticleTextDefaults(
+    tx,
+    scope,
+    articleIds,
+    input.language,
+  );
+  const articles = await purchasingArticleReferences(tx, scope, articleIds);
+  const byArticle = new Map(articles.map(({ id, sku }) => [id, sku]));
+  let paymentTerm: OrderDraft["paymentTerm"] = null;
+  if (input.paymentTermId) {
+    const term = await resolvePaymentCondition(tx, scope, {
+      id: input.paymentTermId,
+      kind: "term",
+      on: input.priceOn,
+    });
+    if (term.kind !== "term")
+      throw new DomainError("PAYMENT_CONDITION_KIND_MISMATCH", 422);
+    paymentTerm = {
+      id: term.id,
+      name: term.name,
+      version: term.version,
+      dueDays: term.dueDays,
+      discount: term.discount,
+    };
+  }
+  const id = randomUUID();
+  const rows = validated.map(({ price, quantity, source }, index) => {
+    const sku = byArticle.get(source.articleId);
+    const text = localized.lines[index];
+    if (!sku || !text) throw new DomainError("NOT_FOUND", 404);
+    return {
+      id: randomUUID(),
+      ...where,
+      draftId: id,
+      position: index + 1,
+      supplierSourceId: source.id,
+      sourcePriceVersion: price.sourceVersion,
+      articleId: source.articleId,
+      articleSku: sku,
+      articleName: text.articleName,
+      supplierSku: source.supplierSku,
+      description: text.description,
+      quantity,
+      priceSnapshot: price,
+    };
+  });
+  await tx.purchasingOrderDraft.create({
+    data: {
+      id,
+      ...where,
+      requestId: input.requestId,
+      requestHash,
+      supplierId: supplier.id,
+      supplierName,
+      currency: input.currency,
+      priceOn: day(input.priceOn),
+      contentLanguage: localized.language,
+      requestedDeliveryOn: input.requestedDeliveryOn
+        ? day(input.requestedDeliveryOn)
+        : null,
+      paymentTermSnapshot: paymentTerm ?? Prisma.DbNull,
+    },
+  });
+  await tx.purchasingOrderDraftLine.createMany({ data: rows });
+  await audit(tx, scope, "purchasing.order_draft.created", id, {
+    supplierId: supplier.id,
+    lines: rows.length,
+  });
+  return orderDraftDetail(tx, scope, id);
+}

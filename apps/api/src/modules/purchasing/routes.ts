@@ -1,0 +1,325 @@
+import type {
+  FastifyReply,
+  FastifyRequest,
+  RouteShorthandOptions,
+} from "fastify";
+import { z } from "zod";
+import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
+import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import type { PermissionDef } from "../../../../../packages/module-contracts/src/index.ts";
+import type { RoutesContribution } from "../../platform/http/routes.ts";
+import {
+  directoryPreferenceSchema,
+  readListPreference,
+  writeListPreference,
+} from "../../platform/modules/record-list-preference.ts";
+import { assertModuleEnabled } from "../../platform/modules/enforcement.ts";
+import { scopeFor } from "../../platform/tenancy/auth.ts";
+import { userScoped } from "../../platform/tenancy/scope.ts";
+import { searchPartnerIdentities } from "../crm/contract.ts";
+import { purchasingArticleSearch } from "../inventory/contract.ts";
+import * as sources from "./sources.ts";
+import * as prices from "./prices.ts";
+import { supplierImportPreviewRoutes } from "./supplier-import-routes.ts";
+import { purchaseOrderDraftRoutes } from "./order-draft-routes.ts";
+import {
+  PRICE_READ,
+  PRICE_WRITE,
+  READ,
+  SETTINGS,
+  WRITE,
+} from "./permissions.ts";
+import * as schemas from "../../../../../packages/schemas/src/purchasing.ts";
+import * as suppliers from "./suppliers.ts";
+
+function jsonSchema(schema: z.ZodType, io: "input" | "output") {
+  const { $schema, ...contract } = z.toJSONSchema(schema, {
+    target: "draft-7",
+    io,
+  });
+  return contract;
+}
+
+function route(
+  response: z.ZodType,
+  input?: { body: z.ZodType } | { querystring: z.ZodType },
+): RouteShorthandOptions {
+  return {
+    config: { openApiResponse: "declared" },
+    schema: {
+      ...(input && "body" in input
+        ? { body: jsonSchema(input.body, "input") }
+        : {}),
+      ...(input && "querystring" in input
+        ? { querystring: jsonSchema(input.querystring, "input") }
+        : {}),
+      response: { 200: jsonSchema(response, "output") },
+    },
+    validatorCompiler: () => (value) => ({ value }),
+  };
+}
+
+const listId = "purchasing.suppliers";
+export const routes: RoutesContribution = ({ app, auth }) => {
+  const base = "/api/projects/:projectId/purchasing";
+  const supplierPath = `${base}/suppliers`;
+  const groupPath = `${base}/supplier-groups`;
+  const preferencePath = `${base}/supplier-list-preference`;
+  const id = (req: FastifyRequest) =>
+    schemas.uuid.parse((req.params as { id: string }).id);
+
+  app.addHook(
+    "onSend",
+    async (_req: FastifyRequest, reply: FastifyReply, payload) => {
+      reply.header("Cache-Control", "private, no-store");
+      return payload;
+    },
+  );
+
+  async function inPurchasing<T>(
+    request: FastifyRequest,
+    permission: PermissionDef,
+    task: (tx: DbTx, scope: Scope) => Promise<T>,
+    personal = false,
+  ) {
+    const { projectId } = request.params as { projectId: string };
+    const scope = await scopeFor(auth, request, projectId, permission);
+    const work = async (tx: DbTx) => {
+      await assertModuleEnabled(tx, scope, "purchasing");
+      return task(tx, scope);
+    };
+    return personal
+      ? userScoped(scope, work)
+      : scoped(scope.workspaceId, scope.projectId, work);
+  }
+
+  app.get(
+    supplierPath,
+    route(schemas.supplierPage, { querystring: schemas.supplierQuery }),
+    (req) =>
+      inPurchasing(req, READ, (tx, scope) =>
+        suppliers.listSuppliers(
+          tx,
+          scope,
+          schemas.supplierQuery.parse(req.query),
+        ),
+      ),
+  );
+  app.get(`${supplierPath}/:id`, route(schemas.supplier), (req) =>
+    inPurchasing(req, READ, (tx, scope) =>
+      suppliers.supplierDetails(tx, scope, id(req)),
+    ),
+  );
+  app.post(
+    supplierPath,
+    route(schemas.supplier, { body: schemas.createSupplier }),
+    (req) =>
+      inPurchasing(req, WRITE, (tx, scope) =>
+        suppliers.registerSupplier(
+          tx,
+          scope,
+          schemas.createSupplier.parse(req.body),
+        ),
+      ),
+  );
+  app.patch(
+    `${supplierPath}/:id`,
+    route(schemas.supplier, { body: schemas.patchSupplier }),
+    (req) =>
+      inPurchasing(req, WRITE, (tx, scope) =>
+        suppliers.updateSupplier(
+          tx,
+          scope,
+          id(req),
+          schemas.patchSupplier.parse(req.body),
+        ),
+      ),
+  );
+  app.get(
+    `${base}/partners`,
+    route(schemas.partnerPicker, { querystring: schemas.partnerQuery }),
+    (req) =>
+      inPurchasing(req, WRITE, async (tx, scope) => ({
+        items: await searchPartnerIdentities(
+          tx,
+          scope,
+          schemas.partnerQuery.parse(req.query).q,
+        ),
+      })),
+  );
+  app.get(
+    groupPath,
+    route(schemas.groupPage, { querystring: schemas.groupQuery }),
+    (req) =>
+      inPurchasing(req, READ, (tx, scope) =>
+        suppliers.listGroups(tx, scope, schemas.groupQuery.parse(req.query)),
+      ),
+  );
+  app.post(
+    groupPath,
+    route(schemas.group, { body: schemas.createGroup }),
+    (req) =>
+      inPurchasing(req, SETTINGS, (tx, scope) =>
+        suppliers.registerGroup(tx, scope, schemas.createGroup.parse(req.body)),
+      ),
+  );
+  app.patch(
+    `${groupPath}/:id`,
+    route(schemas.group, { body: schemas.patchGroup }),
+    (req) =>
+      inPurchasing(req, SETTINGS, (tx, scope) =>
+        suppliers.updateGroup(
+          tx,
+          scope,
+          id(req),
+          schemas.patchGroup.parse(req.body),
+        ),
+      ),
+  );
+
+  app.get(
+    `${base}/articles`,
+    route(schemas.articleReferencePage, {
+      querystring: schemas.articleReferenceQuery,
+    }),
+    (req) =>
+      inPurchasing(req, WRITE, (tx, scope) =>
+        purchasingArticleSearch(
+          tx,
+          scope,
+          schemas.articleReferenceQuery.parse(req.query),
+        ),
+      ),
+  );
+  app.get(
+    `${base}/articles/:id/sources`,
+    route(schemas.articleSourcingPage, { querystring: schemas.sourceQuery }),
+    (req) =>
+      inPurchasing(req, READ, (tx, scope) =>
+        sources.listArticleSources(
+          tx,
+          scope,
+          id(req),
+          schemas.sourceQuery.parse(req.query),
+        ),
+      ),
+  );
+  app.get(
+    `${supplierPath}/:id/sources`,
+    route(schemas.sourcePage, { querystring: schemas.sourceQuery }),
+    (req) =>
+      inPurchasing(req, READ, (tx, scope) =>
+        sources.listSupplierSources(
+          tx,
+          scope,
+          id(req),
+          schemas.sourceQuery.parse(req.query),
+        ),
+      ),
+  );
+  app.post(
+    `${supplierPath}/:id/sources`,
+    route(schemas.source, { body: schemas.createSource }),
+    (req) =>
+      inPurchasing(req, WRITE, (tx, scope) =>
+        sources.registerSource(
+          tx,
+          scope,
+          id(req),
+          schemas.createSource.parse(req.body),
+        ),
+      ),
+  );
+  app.patch(
+    `${supplierPath}/:id/sources/:sourceId`,
+    route(schemas.source, { body: schemas.patchSource }),
+    (req) =>
+      inPurchasing(req, WRITE, (tx, scope) =>
+        sources.updateSource(
+          tx,
+          scope,
+          id(req),
+          schemas.uuid.parse((req.params as { sourceId: string }).sourceId),
+          schemas.patchSource.parse(req.body),
+        ),
+      ),
+  );
+
+  const pricePath = `${supplierPath}/:id/sources/:sourceId`;
+  const sourceId = (req: FastifyRequest) =>
+    schemas.uuid.parse((req.params as { sourceId: string }).sourceId);
+  app.get(`${pricePath}/price-options`, route(schemas.priceOptions), (req) =>
+    inPurchasing(req, PRICE_WRITE, (tx, scope) =>
+      prices.priceOptions(tx, scope, id(req), sourceId(req)),
+    ),
+  );
+  app.get(
+    `${pricePath}/prices`,
+    route(schemas.sourcePricePage, { querystring: schemas.sourceQuery }),
+    (req) =>
+      inPurchasing(req, PRICE_READ, (tx, scope) =>
+        prices.priceHistory(
+          tx,
+          scope,
+          id(req),
+          sourceId(req),
+          schemas.sourceQuery.parse(req.query),
+        ),
+      ),
+  );
+  app.get(
+    `${pricePath}/prices/effective`,
+    route(schemas.effectiveSourcePrice, {
+      querystring: schemas.effectivePriceQuery,
+    }),
+    (req) =>
+      inPurchasing(req, PRICE_READ, (tx, scope) =>
+        prices.effectivePrice(
+          tx,
+          scope,
+          id(req),
+          sourceId(req),
+          schemas.effectivePriceQuery.parse(req.query),
+        ),
+      ),
+  );
+  app.post(
+    `${pricePath}/prices`,
+    route(schemas.sourcePrice, { body: schemas.createSourcePrice }),
+    (req) =>
+      inPurchasing(req, PRICE_WRITE, (tx, scope) =>
+        prices.appendPrice(
+          tx,
+          scope,
+          id(req),
+          sourceId(req),
+          schemas.createSourcePrice.parse(req.body),
+        ),
+      ),
+  );
+
+  supplierImportPreviewRoutes({ app }, inPurchasing);
+  purchaseOrderDraftRoutes({ app }, inPurchasing);
+
+  const supplierPreference = directoryPreferenceSchema(schemas.supplierColumn);
+  app.get(preferencePath, route(supplierPreference), (req) =>
+    inPurchasing(
+      req,
+      READ,
+      (tx, scope) => readListPreference(tx, scope, listId, supplierPreference),
+      true,
+    ),
+  );
+  app.put(
+    preferencePath,
+    route(supplierPreference, { body: supplierPreference }),
+    (req) =>
+      inPurchasing(
+        req,
+        READ,
+        (tx, scope) =>
+          writeListPreference(tx, scope, listId, supplierPreference, req.body),
+        true,
+      ),
+  );
+};

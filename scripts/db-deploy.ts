@@ -373,16 +373,17 @@ try {
   await migrator.query(
     'GRANT UPDATE ("name","validFrom","validUntil","dueDays","discountDays","discountBasisPoints","version","updatedAt","archivedAt") ON "FinancePaymentCondition" TO orbit_app',
   );
-  // AP01.3 keeps stable manufacturer/brand records and limits address and
-  // document mutations to their owning API. Product binary contents stay in Files.
   await migrator.query(
-    'GRANT SELECT,INSERT ON "InventoryManufacturer","InventoryBrand" TO orbit_app',
+    'GRANT SELECT,INSERT ON "PurchasingSupplier","PurchasingSupplierGroup","PurchasingSupplierNumber" TO orbit_app',
   );
   await migrator.query(
-    'GRANT UPDATE ("displayName","website","description","active","responsibleUserId","logoFileId","version","updatedAt") ON "InventoryManufacturer" TO orbit_app',
+    'GRANT UPDATE ("ownCustomerNumber","groupId","active","version") ON "PurchasingSupplier" TO orbit_app',
   );
   await migrator.query(
-    'GRANT UPDATE ("name","ownerPartnerId","logoFileId","website","description","active","version","updatedAt") ON "InventoryBrand" TO orbit_app',
+    'GRANT UPDATE ("name","active","version") ON "PurchasingSupplierGroup" TO orbit_app',
+  );
+  await migrator.query(
+    'GRANT UPDATE ("lastNumber") ON "PurchasingSupplierNumber" TO orbit_app',
   );
   await migrator.query(
     'GRANT SELECT,INSERT ON "SalesCustomerProfile","SalesCustomerGroup","SalesCustomerNumber" TO orbit_app',
@@ -395,6 +396,23 @@ try {
   );
   await migrator.query(
     'GRANT UPDATE ("lastNumber") ON "SalesCustomerNumber" TO orbit_app',
+  );
+  await migrator.query('GRANT SELECT,INSERT ON "PurchasingSupplierSource" TO orbit_app');
+  await migrator.query(
+    'GRANT UPDATE ("supplierLabel","active","preferred","version") ON "PurchasingSupplierSource" TO orbit_app',
+  );
+  await migrator.query('GRANT SELECT,INSERT ON "PurchasingSourcePrice" TO orbit_app');
+  await migrator.query('GRANT SELECT,INSERT ON "PurchasingOrderDraft","PurchasingOrderDraftLine" TO orbit_app');
+  // AP01.3 keeps stable manufacturer/brand records and limits address and
+  // document mutations to their owning API. Product binary contents stay in Files.
+  await migrator.query(
+    'GRANT SELECT,INSERT ON "InventoryManufacturer","InventoryBrand" TO orbit_app',
+  );
+  await migrator.query(
+    'GRANT UPDATE ("displayName","website","description","active","responsibleUserId","logoFileId","version","updatedAt") ON "InventoryManufacturer" TO orbit_app',
+  );
+  await migrator.query(
+    'GRANT UPDATE ("name","ownerPartnerId","logoFileId","website","description","active","version","updatedAt") ON "InventoryBrand" TO orbit_app',
   );
   await migrator.query(
     'GRANT SELECT,INSERT,DELETE ON "BusinessPartnerAddress","BusinessPartnerContact","InventoryManufacturerBrand","InventoryManufacturerDocument" TO orbit_app',

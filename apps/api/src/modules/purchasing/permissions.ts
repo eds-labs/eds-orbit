@@ -1,0 +1,32 @@
+import { permission } from "../../platform/tenancy/permissions.ts";
+
+export const READ = permission("purchasing.read", "Read suppliers", [
+  "owner",
+  "editor",
+  "viewer",
+]);
+export const WRITE = permission(
+  "purchasing.write",
+  "Manage supplier profiles",
+  ["owner", "editor"],
+);
+export const SETTINGS = permission(
+  "purchasing.settings",
+  "Manage supplier groups",
+  ["owner"],
+);
+export const PRICE_READ = {
+  ...permission("purchasing.prices.read", "Read supplier prices", [
+    "owner",
+    "editor",
+  ]),
+  sensitive: true,
+};
+export const PRICE_WRITE = {
+  ...permission("purchasing.prices.write", "Append supplier prices", [
+    "owner",
+    "editor",
+  ]),
+  sensitive: true,
+};
+export const permissions = [READ, WRITE, SETTINGS, PRICE_READ, PRICE_WRITE];

@@ -10,7 +10,7 @@ import {
   encryptFile,
   FILE_ENCRYPTION,
 } from "../apps/api/src/platform/files/crypto.ts";
-import { AP01_7B_MIGRATIONS, loadWorktreeTestEnv } from "./test-database.ts";
+import { AP01_7B_MIGRATIONS, extendAp02GrantProbe, loadWorktreeTestEnv } from "./test-database.ts";
 
 assert(
   loadWorktreeTestEnv()?.startsWith("orbit_test_"),
@@ -363,6 +363,7 @@ async function verifyRegulatoryHistory() {
 }
 
 async function verifyRoles() {
+  await extendAp02GrantProbe((sql) => database.query(sql));
   const grants = spawnSync(
     process.execPath,
     ["--import", "tsx", "scripts/db-deploy.ts", "--grants-only"],

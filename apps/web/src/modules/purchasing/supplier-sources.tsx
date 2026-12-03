@@ -1,0 +1,488 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useWorkspace } from "@/components/workspace-context";
+import {
+  Alert,
+  Badge,
+  Button,
+  Empty,
+  Input,
+  Loading,
+  Modal,
+} from "@/components/ui/primitives";
+import { patch, post } from "@/lib/api";
+import type { Locale } from "@/lib/i18n";
+import type {
+  PurchasingArticle,
+  Supplier,
+  SupplierSource,
+} from "../../../../../packages/schemas/src/purchasing";
+import {
+  label,
+  purchasingError,
+  useScopedResource,
+  type Page,
+} from "./requests";
+import { SupplierPricesDialog } from "./supplier-prices";
+import styles from "./supplier-workspace.module.css";
+
+function Pagination({
+  page,
+  hasNext,
+  onChange,
+  locale,
+}: {
+  page: number;
+  hasNext: boolean;
+  onChange: (page: number) => void;
+  locale: Locale;
+}) {
+  const L = label(locale);
+  return (
+    <div className={styles.actions}>
+      <Button
+        type="button"
+        variant="outline"
+        disabled={page === 1}
+        onClick={() => onChange(page - 1)}
+      >
+        {L("Zurück", "Previous")}
+      </Button>
+      <span>{page}</span>
+      <Button
+        type="button"
+        variant="outline"
+        disabled={!hasNext}
+        onClick={() => onChange(page + 1)}
+      >
+        {L("Weiter", "Next")}
+      </Button>
+    </div>
+  );
+}
+
+export function SupplierSources({
+  base,
+  supplier,
+  canWrite,
+}: {
+  base: string;
+  supplier: Supplier;
+  canWrite: boolean;
+}) {
+  const { locale, project } = useWorkspace();
+  const L = label(locale);
+  const path = `${base}/suppliers/${supplier.id}/sources`;
+  const [page, setPage] = useState(1);
+  const [prices, setPrices] = useState<SupplierSource | null>(null);
+  const [editor, setEditor] = useState<{
+    source: SupplierSource | null;
+  } | null>(null);
+  const list = useScopedResource<Page<SupplierSource>>(`${path}?page=${page}`);
+  const onSaved = () => {
+    setEditor(null);
+    list.refresh();
+  };
+  if (list.error)
+    return <Alert kind="error">{purchasingError(list.error, locale)}</Alert>;
+  if (list.loading || !list.data)
+    return <Loading label={L("Lädt …", "Loading…")} />;
+  return (
+    <div className={styles.stack}>
+      {canWrite && supplier.active && (
+        <div>
+          <Button type="button" onClick={() => setEditor({ source: null })}>
+            {L("Bezugsquelle anlegen", "Add source")}
+          </Button>
+        </div>
+      )}
+      {list.data.items.length === 0 && (
+        <Empty title={L("Keine Bezugsquellen", "No supplier sources")} />
+      )}
+      <ul className={styles.sourceList}>
+        {list.data.items.map((row) => (
+          <li key={row.id} className={styles.sourceRow}>
+            <div className={styles.field}>
+              <Link href={`/p/${encodeURIComponent(project.id)}/inventory/articles/${row.article.id}`}>
+                {row.article.name}
+              </Link>
+              <span>
+                {row.article.sku} · {row.supplierSku}
+                {row.supplierLabel && ` · ${row.supplierLabel}`}
+              </span>
+            </div>
+            <div className={styles.actions}>
+              {row.preferred && (
+                <Badge tone="success">{L("Bevorzugt", "Preferred")}</Badge>
+              )}
+              {!row.active && <Badge>{L("Archiviert", "Archived")}</Badge>}
+              {canWrite && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setPrices(row)}
+                >
+                  {L("Preise", "Prices")}
+                </Button>
+              )}
+              {canWrite && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setEditor({ source: row })}
+                  aria-label={`${L("Bezugsquelle bearbeiten", "Edit source")} ${row.supplierSku}`}
+                >
+                  {L("Bearbeiten", "Edit")}
+                </Button>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {(page > 1 || list.data.total > list.data.pageSize) && (
+        <Pagination
+          locale={locale}
+          page={page}
+          hasNext={list.data.total > page * list.data.pageSize}
+          onChange={setPage}
+        />
+      )}
+      {prices && (
+        <SupplierPricesDialog
+          key={prices.id}
+          path={`${path}/${prices.id}`}
+          source={prices}
+          supplierActive={supplier.active}
+          locale={locale}
+          onClose={() => {
+            setPrices(null);
+            list.refresh();
+          }}
+        />
+      )}
+      {editor?.source && (
+        <EditSourceDialog
+          key={editor.source.id}
+          {...{ base, path, locale, supplier, onSaved }}
+          source={editor.source}
+          onClose={() => setEditor(null)}
+        />
+      )}
+      {editor && !editor.source && (
+        <CreateSourceDialog
+          {...{ base, path, locale, onSaved }}
+          onClose={() => setEditor(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function CreateSourceDialog({
+  base,
+  path,
+  locale,
+  onClose,
+  onSaved,
+}: {
+  base: string;
+  path: string;
+  locale: Locale;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const L = label(locale);
+  const [query, setQuery] = useState("");
+  const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
+  const [articleId, setArticleId] = useState("");
+  const [supplierSku, setSku] = useState("");
+  const [supplierLabel, setLabel] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const pathQuery = new URLSearchParams({ q, page: String(page) });
+  const articles = useScopedResource<Page<PurchasingArticle>>(
+    `${base}/articles?${pathQuery}`,
+  );
+
+  function changePage(next: number) {
+    setArticleId("");
+    setPage(next);
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (pending || !articleId || !supplierSku.trim()) return;
+    setPending(true);
+    setError(null);
+    try {
+      await post(path, {
+        articleId,
+        supplierSku,
+        supplierLabel: supplierLabel.trim() || null,
+      });
+      onSaved();
+    } catch (reason) {
+      setError(purchasingError(reason, locale));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <Modal
+      title={L("Bezugsquelle anlegen", "Add source")}
+      onClose={() => {
+        if (!pending) onClose();
+      }}
+    >
+      <div className={styles.stack}>
+        <form
+          className={styles.search}
+          onSubmit={(event) => {
+            event.preventDefault();
+            changePage(1);
+            setQ(query.trim());
+          }}
+        >
+          <label className={styles.field}>
+            <span className="field-label">
+              {L("Artikel suchen", "Find item")}
+            </span>
+            <Input
+              value={query}
+              maxLength={120}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
+          <Button type="submit" variant="outline" disabled={pending}>
+            {L("Suchen", "Search")}
+          </Button>
+        </form>
+        {articles.error && (
+          <Alert kind="error">{purchasingError(articles.error, locale)}</Alert>
+        )}
+        {articles.loading && <Loading label={L("Lädt …", "Loading…")} />}
+        {!articles.loading && articles.data?.items.length === 0 && (
+          <Alert>
+            {L(
+              "Keine einkaufbaren Artikel gefunden.",
+              "No purchasable items found.",
+            )}
+          </Alert>
+        )}
+        <form className={styles.stack} onSubmit={submit}>
+          <label className={styles.field}>
+            <span className="field-label">{L("Artikel", "Item")}</span>
+            <select
+              className="input"
+              disabled={pending || articles.loading}
+              value={articleId}
+              required
+              onChange={(event) => setArticleId(event.target.value)}
+            >
+              <option value="">
+                {L("Artikel auswählen", "Select an item")}
+              </option>
+              {articles.data?.items.map((article) => (
+                <option value={article.id} key={article.id}>
+                  {article.sku} · {article.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {(page > 1 ||
+            (articles.data?.total ?? 0) > (articles.data?.pageSize ?? 30)) && (
+            <Pagination
+              {...{ page, locale }}
+              onChange={changePage}
+              hasNext={
+                !!articles.data &&
+                articles.data.total > page * articles.data.pageSize
+              }
+            />
+          )}
+          <label className={styles.field}>
+            <span className="field-label">
+              {L("Lieferantenartikelnummer", "Supplier item number")}
+            </span>
+            <Input
+              required
+              value={supplierSku}
+              maxLength={160}
+              onChange={(event) => setSku(event.target.value)}
+            />
+          </label>
+          <label className={styles.field}>
+            <span className="field-label">
+              {L("Bezeichnung beim Lieferanten", "Supplier item name")}
+            </span>
+            <Input
+              value={supplierLabel}
+              maxLength={240}
+              onChange={(event) => setLabel(event.target.value)}
+            />
+          </label>
+          {error && <Alert kind="error">{error}</Alert>}
+          <div className={styles.actions}>
+            <Button
+              type="submit"
+              disabled={pending || !articleId || !supplierSku.trim()}
+            >
+              {L("Anlegen", "Create")}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pending}
+              onClick={onClose}
+            >
+              {L("Abbrechen", "Cancel")}
+            </Button>
+          </div>
+        </form>
+      </div>
+    </Modal>
+  );
+}
+
+function EditSourceDialog({
+  base,
+  path,
+  supplier,
+  source,
+  locale,
+  onClose,
+  onSaved,
+}: {
+  base: string;
+  path: string;
+  supplier: Supplier;
+  source: SupplierSource;
+  locale: Locale;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const L = label(locale);
+  const [name, setName] = useState(source.supplierLabel ?? "");
+  const [active, setActive] = useState(source.active);
+  const [preferred, setPreferred] = useState(source.preferred);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const current = useScopedResource<{ preferredSourceId: string | null }>(
+    `${base}/articles/${source.article.id}/sources?pageSize=1`,
+  );
+  const dirty =
+    name.trim() !== (source.supplierLabel ?? "") ||
+    active !== source.active ||
+    preferred !== source.preferred;
+  const needsPreference = preferred && !source.preferred;
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (pending || !dirty || (needsPreference && !current.data)) return;
+    setError(null);
+    setPending(true);
+    try {
+      await patch(`${path}/${source.id}`, {
+        version: source.version,
+        ...(active !== source.active ? { active } : {}),
+        ...(name.trim() !== (source.supplierLabel ?? "")
+          ? { supplierLabel: name.trim() || null }
+          : {}),
+        ...(needsPreference
+          ? {
+              preference: {
+                preferred: true,
+                expectedPreferredId: current.data!.preferredSourceId,
+              },
+            }
+          : source.preferred && !preferred
+            ? { preference: { preferred: false } }
+            : {}),
+      });
+      onSaved();
+    } catch (reason) {
+      setError(purchasingError(reason, locale));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <Modal
+      title={L("Bezugsquelle bearbeiten", "Edit source")}
+      description={`${source.article.name} · ${source.supplierSku}`}
+      onClose={() => {
+        if (!pending) onClose();
+      }}
+    >
+      <form className={styles.stack} onSubmit={submit}>
+        <label className={styles.field}>
+          <span className="field-label">
+            {L("Bezeichnung beim Lieferanten", "Supplier item name")}
+          </span>
+          <Input
+            value={name}
+            maxLength={240}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={active}
+            disabled={!supplier.active && !source.active}
+            onChange={(event) => {
+              const next = event.target.checked;
+              setActive(next);
+              if (!next) setPreferred(false);
+            }}
+          />{" "}
+          {L("Aktiv", "Active")}
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={preferred}
+            disabled={
+              !active || !supplier.active || current.loading || !!current.error
+            }
+            onChange={(event) => setPreferred(event.target.checked)}
+          />{" "}
+          {L("Bevorzugte Bezugsquelle", "Preferred source")}
+        </label>
+        {needsPreference && current.data?.preferredSourceId && (
+          <Alert>
+            {L(
+              "Diese Auswahl ersetzt die bisher bevorzugte Bezugsquelle.",
+              "This choice replaces the current preferred source.",
+            )}
+          </Alert>
+        )}
+        {current.error && (
+          <Alert kind="error">{purchasingError(current.error, locale)}</Alert>
+        )}
+        {error && <Alert kind="error">{error}</Alert>}
+        <div className={styles.actions}>
+          <Button
+            type="submit"
+            disabled={pending || !dirty || (needsPreference && !current.data)}
+          >
+            {L("Speichern", "Save")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={pending}
+            onClick={onClose}
+          >
+            {L("Abbrechen", "Cancel")}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

@@ -173,6 +173,12 @@
     "web-module:inventory": [
       "apps/web/src/modules/inventory/"
     ],
+    "module:purchasing": [
+      "apps/api/src/modules/purchasing/"
+    ],
+    "web-module:purchasing": [
+      "apps/web/src/modules/purchasing/"
+    ],
     "module:logistics": [
       "apps/api/src/modules/logistics/",
       "apps/api/src/modules/finance/shipping/service.ts",
@@ -259,6 +265,11 @@
     ],
     "module:inventory": [
       "module:crm"
+    ],
+    "module:purchasing": [
+      "module:crm",
+      "module:inventory",
+      "module:finance"
     ],
     "module:logistics": [
       "module:sales",

@@ -1,0 +1,91 @@
+import { z } from "zod";
+import { effectivePriceQuery, sourcePrice, uuid } from "./purchasing.ts";
+
+const currency = effectivePriceQuery.shape.currency;
+const unitCode = effectivePriceQuery.shape.unitCode;
+const version = z.int().positive().max(2_147_483_647);
+const quantity = z
+  .string()
+  .regex(/^\d{1,12}(?:\.\d{1,6})?$/)
+  .refine((value) => /[1-9]/.test(value));
+const dateString = z.iso.date();
+const draftLineInput = z.strictObject({
+  sourceId: uuid,
+  expectedSourceVersion: version,
+  expectedPriceId: uuid,
+  unitCode,
+  quantity,
+});
+
+export const createOrderDraft = z
+  .strictObject({
+    requestId: uuid,
+    supplierId: uuid,
+    currency,
+    priceOn: dateString,
+    requestedDeliveryOn: dateString.optional(),
+    paymentTermId: uuid.optional(),
+    language: z.string().trim().min(2).max(64).optional(),
+    lines: z.array(draftLineInput).min(1).max(20),
+  })
+  .refine(
+    ({ lines }) =>
+      new Set(lines.map(({ sourceId }) => sourceId)).size === lines.length,
+  )
+  .refine(
+    ({ priceOn, requestedDeliveryOn }) =>
+      !requestedDeliveryOn || requestedDeliveryOn >= priceOn,
+  );
+
+export const orderDraftQuery = z.strictObject({
+  supplierId: uuid.optional(),
+  articleId: uuid.optional(),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(50).default(25),
+});
+
+const orderDraftSummary = z.strictObject({
+  id: uuid,
+  supplierId: uuid,
+  supplierName: z.string(),
+  currency,
+  contentLanguage: z.string(),
+  priceOn: dateString,
+  requestedDeliveryOn: dateString.nullable(),
+  createdAt: z.iso.datetime(),
+});
+
+const paymentTermSnapshot = z.strictObject({
+  id: uuid,
+  name: z.string(),
+  version,
+  dueDays: z.number().int(),
+  discount: z
+    .object({ days: z.number().int(), basisPoints: z.number().int() })
+    .nullable(),
+});
+
+export const orderDraft = orderDraftSummary.extend({
+  paymentTerm: paymentTermSnapshot.nullable(),
+  lines: z.array(
+    z.strictObject({
+      id: uuid,
+      position: z.int().positive(),
+      sourceId: uuid,
+      articleId: uuid,
+      articleSku: z.string(),
+      articleName: z.string(),
+      supplierSku: z.string(),
+      description: z.string().nullable(),
+      quantity,
+      price: sourcePrice,
+    }),
+  ),
+});
+
+export const orderDraftPage = z.strictObject({
+  items: z.array(orderDraftSummary),
+  total: z.number().int().nonnegative(),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+});
