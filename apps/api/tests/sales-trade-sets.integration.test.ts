@@ -11,6 +11,7 @@ import {
 } from "../../../packages/db/src/index.ts";
 import type { Scope } from "../../../packages/schemas/src/index.ts";
 import { emptyCompanyProfile } from "../../../packages/schemas/src/project-company-data.ts";
+import { recallImpact } from "../../../packages/schemas/src/inventory-regulatory.ts";
 import { emptyTechnicalData } from "../../../packages/schemas/src/inventory-regulatory-technical.ts";
 import { saveCompanyData } from "../src/platform/management/company-data.ts";
 import {
@@ -37,6 +38,8 @@ import {
   createProductRecall,
   saveCountryRestrictions,
   transitionProductRecall,
+  traceProductRecall,
+  readProductRecall,
 } from "../src/modules/inventory/regulatory-rules.ts";
 import { changeOrderDestination } from "../src/modules/sales/service.ts";
 import * as sales from "../src/modules/sales/contract.ts";
@@ -987,6 +990,64 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         [10, 2],
         [10, 0],
       ]);
+      const impact = recallImpact.parse(
+        await fixture.run(async (tx, scope) =>
+          traceProductRecall(
+            tx,
+            scope,
+            await readProductRecall(tx, scope, recall.id),
+          ),
+        ),
+      );
+      const salesImpact = impact.providers.find(
+        ({ module }) => module === "sales",
+      );
+      expect(salesImpact).toMatchObject({
+        status: "available",
+        items: expect.arrayContaining([
+          expect.objectContaining({
+            kind: "offer",
+            affected: expect.arrayContaining([
+              expect.objectContaining({
+                articleId: oldPart.articleId,
+                source: "set_component",
+                quantity: "4",
+              }),
+            ]),
+          }),
+          expect.objectContaining({
+            id: purchase.id,
+            kind: "reservation",
+            affected: [
+              {
+                articleId: oldPart.articleId,
+                source: "set_component",
+                lineId: purchase.lines[0]!.id,
+                position: 1,
+                quantity: "2",
+              },
+            ],
+          }),
+        ]),
+      });
+      const logisticsImpact = impact.providers.find(
+        ({ module }) => module === "logistics",
+      );
+      expect(logisticsImpact?.items).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            kind: "pick",
+            relatedId: purchase.id,
+            affected: expect.arrayContaining([
+              expect.objectContaining({
+                articleId: oldPart.articleId,
+                source: "set_component",
+                quantity: "2",
+              }),
+            ]),
+          }),
+        ]),
+      );
       await target(purchase, 0, 1);
       const closed = await fixture.run((tx, scope) =>
         sales.cancelRemainder(tx, scope, purchase.id),
@@ -1118,6 +1179,51 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       );
       await fixture.run((tx, scope) =>
         shipping.receiveReturn(tx, scope, returned.id),
+      );
+      const impact = recallImpact.parse(
+        await fixture.run(async (tx, scope) =>
+          traceProductRecall(
+            tx,
+            scope,
+            await readProductRecall(tx, scope, recall.id),
+          ),
+        ),
+      );
+      expect(
+        impact.providers.find(({ module }) => module === "sales")?.items,
+      ).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            kind: "delivery",
+            id: ready.deliveryId,
+            affected: expect.arrayContaining([
+              expect.objectContaining({
+                articleId: part.articleId,
+                quantity: "2",
+                source: "article",
+              }),
+            ]),
+          }),
+        ]),
+      );
+      expect(
+        impact.providers.find(({ module }) => module === "logistics")?.items,
+      ).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ kind: "shipment", id: ready.id }),
+          expect.objectContaining({
+            kind: "return",
+            id: returned.id,
+            state: "received",
+            affected: expect.arrayContaining([
+              expect.objectContaining({
+                articleId: part.articleId,
+                quantity: "1",
+                source: "article",
+              }),
+            ]),
+          }),
+        ]),
       );
       expect(await balances([part.itemId])).toEqual([[5, 0]]);
       const recipient = await fixture.run((tx, scope) =>

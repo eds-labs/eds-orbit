@@ -146,7 +146,7 @@ export async function productRecallTrace(
       line.id,
       quantity,
       line.setSnapshot,
-      line.position,
+      line.position + 1,
     );
   }
   for (const { record, positions } of shipmentsWithLines) {
