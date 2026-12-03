@@ -171,7 +171,7 @@ The continuation from `59c3b81f` closed 34 additional primary requirements acros
 
 | Package | Fully verified | Extended result |
 | --- | ---: | --- |
-| AP02.1 | 15 / 27 | Canonical rename across four modules and all listed CRM contact fields. CRM address defaults are exercised; document-address snapshots remain open. |
+| AP02.1 | 15 / 27 | Canonical rename across four modules and all listed CRM contact fields. CRM address defaults are exercised. Document-address snapshots remain open. |
 | AP02.2 | 6 / 23 | Native Sales customer date, legal form, industry and website, alongside previously verified groups. |
 | AP02.3 | 4 / 11 | Supplier legal form, website, exact own-customer reference and validated group operation. |
 | AP02.4 | 5 / 28 | Scoped Sales method, term and currency defaults with immutable offer revisions. Purchasing standard lead time resolves through the supplier/source relationship. |
@@ -180,6 +180,14 @@ The continuation from `59c3b81f` closed 34 additional primary requirements acros
 | AP02.7 | 2 / 9 | Approved local price application. Partner-specific mappings and real provider transports are pending. |
 | AP02.8 | 15 / 30 | Existing authorized partner histories. AP05 note ownership and lifecycle and the remaining native provider projections are open. |
 
-The populated upgrade from 104 to 108 migrations preserved old Sales/Purchasing profile IDs, versions, article preference, SKU and own-customer leading zeros and the historical offer JSON. Each new value stayed null on these legacy rows. All migration checksums and effective role grants passed. The generated API contains two more authenticated Sales paths and five additive Purchasing schema updates. The byte-identical versioned machine API and every other path were compared against `59c3b81f`.
+The populated upgrade from 104 to 108 migrations preserved old Sales/Purchasing profile IDs, versions, article preference, SKU and own-customer leading zeros and the historical offer JSON. Each new value stayed null on these legacy rows. All migration checksums and effective role grants passed. The generated API contains 904 paths and 1,113 operations. The two new Sales paths require Sales write access. Five Purchasing path schemas were extended. The byte-identical versioned machine API and every other path were compared against `59c3b81f`.
 
 The database changes are additive. A compatible prior binary can leave the added data in place. Validate the exact rollback binary against the schema and grants first, and pause new offers/source writes if a binary cannot preserve their applied semantics. Preserve native documents, source versions and accounting history.
+
+### Extended candidate verification
+
+The application and test revision is `b9064a6efd3ae910558516c532e290bb5ef2b886`. Eleven Chromium scenarios passed in one run, using synthetic data. They cover CRM fields and addresses, Sales defaults into a persisted CHF offer, Purchasing profile and groups, Inventory sources and permissions, Purchase drafts and order overview, and Finance settings. Route and RLS matrices passed 33 tests. Lint, TypeScript, optimized local build, framework, ERP catalog, plan, Compose structure and secret pattern checks passed.
+
+Eight Vitest shards ran against separate clean PostgreSQL databases with all 108 migrations and isolated Redis fixtures. The initial result was 8,880 passed, nine skipped and three failed across 796 suites. The three failures were in the same Matomo suite. Two exceeded 30 seconds. A following mock call assertion also failed. All 25 cases in that suite passed on a new database in 17.69 seconds. The complete affected shard then passed all 1,134 tests across its 99 suites on another clean database without concurrent shards. Taking the seven passing original shards and that replay gives 8,883 distinct passing tests and nine opt-in skips across 796 suites.
+
+The nine opt-in skips cover two Inventory benchmarks and seven Customer Context n8n cases. Browser evidence is scoped to the listed scenarios. Logs are retained under `.runtime/ap02/native-closeout/`, with raw shard, Matomo retry, isolated shard replay and synthetic upgrade output in the corresponding run folders. This local checkpoint supplies no deployment or live supplier-provider acceptance.

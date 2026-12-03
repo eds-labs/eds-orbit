@@ -43,3 +43,18 @@ E2E_AP02=1 E2E_SEED=.runtime/ap02/browser-user.json \
   apps/web/tests/ap02-crm-partners.spec.ts 'ap02-partner-.*\.spec\.ts' \
   --workers=1 --output .runtime/ap02/ap028-closeout/browser-final
 ```
+
+## Native profile, Sales defaults and source acceptance
+
+Apply the 108-migration candidate and run the 11 combined scenarios against the same local fixture.
+
+```sh
+E2E_AP02=1 E2E_PAYMENT_CONDITIONS=1 E2E_SEED=.runtime/ap02/browser-user.json \
+  PLAYWRIGHT_BASE_URL=http://localhost:4320 pnpm exec playwright test \
+  apps/web/tests/ap02-article-sourcing.spec.ts apps/web/tests/ap02-crm-partner-fields.spec.ts \
+  apps/web/tests/ap02-crm-partners.spec.ts apps/web/tests/ap02-sales-customers.spec.ts \
+  apps/web/tests/ap02-sales-customer-conditions.spec.ts apps/web/tests/ap02-supplier-profile.spec.ts \
+  apps/web/tests/ap02-purchase-order-drafts.spec.ts apps/web/tests/ap02-purchase-order-overview.spec.ts \
+  apps/web/tests/finance-payment-conditions.spec.ts \
+  --workers=1 --output .runtime/ap02/native-closeout/browser-final
+```
