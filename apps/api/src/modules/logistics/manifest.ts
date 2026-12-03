@@ -8,5 +8,10 @@ export const logisticsModule: ServerModule = {
   defaultEnabled: false,
   entityKinds: [],
   permissions,
-  tables: ["FinanceShipment", "FinanceTrackingEvent", "FinanceReturnCase"],
+  tables: [
+    "FinanceShipment",
+    "FinanceTrackingEvent",
+    "FinanceReturnCase",
+    "LogisticsDirectFulfillment",
+  ],
 };

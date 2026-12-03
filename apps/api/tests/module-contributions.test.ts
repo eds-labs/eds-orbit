@@ -47,6 +47,7 @@ import { cmsContributions } from "../src/modules/cms/contributions.ts";
 import { marketingRetention } from "../src/modules/marketing/retention.ts";
 import { webmailRetention } from "../src/modules/webmail/maintenance.ts";
 import { platformContributions } from "../src/platform/modules/platform-contributions.ts";
+import { applicationPlatformRoutes } from "../src/modules/registry.ts";
 import { publicEntity } from "../src/platform/shared.ts";
 import { chatTools } from "../src/modules/agents/tools/index.ts";
 import { pauseCallback } from "../src/platform/connections/telegram.ts";
@@ -561,13 +562,16 @@ describe("module contributions", () => {
     // Registry order: knowledge before marketing, which depends on it.
     // Support counts only while ORBIT_SUPPORT is on; the server registers
     // its routes regardless and they answer 404 while it is off.
-    // The platform's routes: the agent platform's and the personal assistant's (ADR 0022).
-    const platformRoutes = platformContributions.routes;
-    expect(registeredRoutes()).toEqual([platformRoutes, knowledgeRoutes, marketingRoutes]);
+    // Platform routes also include the application composition's direct fulfillment workflow.
+    expect(registeredRoutes()).toEqual([
+      applicationPlatformRoutes,
+      knowledgeRoutes,
+      marketingRoutes,
+    ]);
     process.env.ORBIT_SUPPORT = "true";
     try {
       expect(registeredRoutes()).toEqual([
-        platformRoutes,
+        applicationPlatformRoutes,
         knowledgeRoutes,
         supportRoutes,
         marketingRoutes,

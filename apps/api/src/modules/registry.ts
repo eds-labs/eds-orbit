@@ -55,6 +55,7 @@ import {
   type ModuleContributions,
 } from "../platform/modules/contributions.ts";
 import { platformContributions } from "../platform/modules/platform-contributions.ts";
+import type { RoutesContribution } from "../platform/http/routes.ts";
 
 /**
  * The static module registry (ADR 0009, AD-01). The API and the worker are
@@ -121,19 +122,20 @@ export function moduleRegistry(): ValidatedRegistry {
   return validated;
 }
 
+// Cross-module routes are wired here because Platform cannot import business modules.
+export const applicationPlatformRoutes: RoutesContribution = (context) => {
+  platformContributions.routes?.(context);
+  directFulfillmentRoutes(context);
+};
+
 /**
  * Validates the registry and registers every module's contributions with
  * the platform. The API, the worker and the test setup call it at startup.
  */
 export function registerModules(): ValidatedRegistry {
   const registry = moduleRegistry();
-  registerContributions(registry, {
-    ...platformContributions,
-    routes: (context) => {
-      platformContributions.routes?.(context);
-      directFulfillmentRoutes(context);
-    },
-  }, {
+  const platform = { ...platformContributions, routes: applicationPlatformRoutes };
+  registerContributions(registry, platform, {
     "crm": crmContributions,
     "sales": salesContributions,
     "inventory": inventoryContributions,

@@ -19,8 +19,8 @@ for route validation and contributed views.
 | sales | finance/sales/service, pdf | FinanceIssuerRelease, FinanceSaleOffer, FinanceSaleOrder, FinanceSaleLine, FinanceDelivery, FinanceIssuedInvoice | sales-commerce |
 | finance | finance ledger, payments, intake, extraction, reports, exports, FX | FinanceAccount/Category/CostCenter/Mailbox/Document/DocumentRevision/Invoice/InvoiceLine/Payment/PaymentAllocation/JournalEntry/JournalLine/EntryCounter/Recurring/FxRate/Export/PaymentNotice | finance-contracts |
 | inventory | stock and reservation operations within finance/sales/service | FinanceStockItem, FinanceStockMovement; reservation counters retain existing Sales-line references | sales-commerce |
-| purchasing | AP02 supplier profiles, sources and buying draft preparation | PurchasingSupplier, PurchasingSupplierGroup, PurchasingSupplierNumber, PurchasingSupplierSource, PurchasingSourcePrice, PurchasingOrderDraft and PurchasingOrderDraftLine. Independent entitlement and opt-in per ADR 0031. | sales-commerce |
-| logistics | finance/shipping/service, carrier | FinanceShipment, FinanceTrackingEvent, FinanceReturnCase | sales-commerce |
+| purchasing | AP02 supplier profiles, sources and buying draft preparation | PurchasingSupplier, PurchasingSupplierGroup, PurchasingSupplierNumber, PurchasingSupplierSource, PurchasingSourcePrice, PurchasingPriceListEdition, PurchasingPriceListEntry, PurchasingOrderDraft and PurchasingOrderDraftLine. Independent entitlement and opt-in per ADR 0031. | sales-commerce |
+| logistics | finance/shipping/service, carrier and supplier dispatch | FinanceShipment, FinanceTrackingEvent, FinanceReturnCase, LogisticsDirectFulfillment | sales-commerce |
 | contracts | finance/contracts, contract-reminders | FinanceContract, FinanceContractRevision, FinanceSubscription, FinanceLicenseSeat, FinanceSubscriptionPeriod | finance-contracts |
 | customer-portal | finance/shipping/portal | CustomerPortalMember, CustomerPortalGrant; explicit grants over owner-contributed objects | service-customers |
 | hr | work/operations/personnel | WorkHrGrant, WorkEmployee, WorkAttendance, WorkTimeCorrection, WorkAbsence | people-operations |
