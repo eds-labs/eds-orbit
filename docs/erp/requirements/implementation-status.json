@@ -7802,12 +7802,13 @@
     {
       "requirementId": "LIE-034",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-7-lieferantendaten.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-034"
       ],
       "relatedIssues": [],
@@ -7815,9 +7816,10 @@
       "notes": [
         "Observed — Platform connection/provider infrastructure exists without a supplier data adapter or scoped integration mapping.",
         "Gap or follow-up — Define adapter capabilities, transport credential ownership, allowed operations and idempotent import contract.",
-        "Audit dependencies — LIE-039, LIE-041"
+        "Audit dependencies — LIE-039, LIE-041",
+        "AP02 local review — Versioned local API response fixtures are run by the native Purchasing scheduler and worker. Concrete provider API and live connectivity remain open."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T13:49:00Z"
     },
     {
       "requirementId": "LIE-035",
@@ -7844,12 +7846,13 @@
     {
       "requirementId": "LIE-036",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-7-lieferantendaten.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-036"
       ],
       "relatedIssues": [],
@@ -7857,19 +7860,21 @@
       "notes": [
         "Observed — Verified intake accepts CRM CSV identity; no supplier XML schema/adapter and job flow present.",
         "Gap or follow-up — Define versioned XML contract, parser limits and staging; use same supplier import policy.",
-        "Audit dependencies — LIE-034, LIE-041"
+        "Audit dependencies — LIE-034, LIE-041",
+        "AP02 local review — Local XML v1 preview and application share existing approval and pricing. Scheduled XML stock uses the native supplier observation path. Partner-specific layouts remain open."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T13:49:00Z"
     },
     {
       "requirementId": "LIE-037",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-7-lieferantendaten.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-037"
       ],
       "relatedIssues": [],
@@ -7877,19 +7882,21 @@
       "notes": [
         "Observed — Platform has provider credential handling; no supplier FTP/SFTP registration or fetching workflow.",
         "Gap or follow-up — Choose approved transport, authentication and encrypted credential use before implementing transfers.",
-        "Audit dependencies — LIE-034"
+        "Audit dependencies — LIE-034",
+        "AP02 local review — Versioned local SFTP fixtures exercise download, temporary failure and terminal refusal under the existing scoped scheduler. Real connection and authentication remain open."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T13:49:00Z"
     },
     {
       "requirementId": "LIE-038",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-7-lieferantendaten.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-038"
       ],
       "relatedIssues": [],
@@ -7897,9 +7904,10 @@
       "notes": [
         "Observed — No supplier EDI message profile or durable EDI receipt/acknowledgment domain.",
         "Gap or follow-up — Decide partner message/format identity, versioning, retry and trace before integrating.",
-        "Audit dependencies — LIE-034, LIE-043"
+        "Audit dependencies — LIE-034, LIE-043",
+        "AP02 local review — Versioned local EDI delivery fixtures ingest normalized CSV or XML bytes through the native worker. Concrete message profiles and transport remain open."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T13:49:00Z"
     },
     {
       "requirementId": "LIE-039",
@@ -7919,9 +7927,9 @@
         "Observed — CRM CSV is manually confirmed company/contact setup, not automated ingestion of versioned supplier price lists.",
         "Gap or follow-up — Build a scoped job with source version, mapping, price-list candidate and reconciliation.",
         "Audit dependencies — LIE-021, LIE-034, LIE-041, LIE-042",
-        "AP02 local review — Native scoped scheduling and the worker prepare supplier price packages from encrypted local CSV fixtures. Owner approval and application stay separate. Live fetch remains open."
+        "AP02 local review — Direct and simulated API/SFTP/EDI fixtures prepare scoped price packages with exact payload deduplication, separate approval and native application. Live fetch remains open."
       ],
-      "lastReviewedAt": "2026-12-03T13:19:17Z"
+      "lastReviewedAt": "2026-12-03T13:49:00Z"
     },
     {
       "requirementId": "LIE-040",
@@ -7941,9 +7949,9 @@
         "Observed — Inventory movements update internal stock. No supplier stock feed or item/vendor projection update.",
         "Gap or follow-up — Separate observed external availability, age and confidence from physical onHand.",
         "Audit dependencies — BEZ-012, BEZ-013, LIE-034",
-        "AP02 local review — Scoped supplier stock observations, out-of-order protection, explicit freshness and automatic fixture ingestion are working locally. Live supplier connectivity remains open."
+        "AP02 local review — Separate external stock records, freshness, ordering and automatic CSV/XML ingestion are verified with local transport fixtures. Live supplier connectivity remains open."
       ],
-      "lastReviewedAt": "2026-12-03T13:19:17Z"
+      "lastReviewedAt": "2026-12-03T13:49:00Z"
     },
     {
       "requirementId": "LIE-041",
@@ -7963,9 +7971,9 @@
         "Observed — InventoryArticle.ean provides one existing candidate identifier. No supplier-item number relation or source column map is present.",
         "Gap or follow-up — Define supplier number vs EAN precedence, ambiguity review and validated staging without overwriting canonical items.",
         "Audit dependencies — ART-003, BEZ-003, LIE-039",
-        "AP02 local review — Explicit CSV mapping and scoped SKU/GTIN match work in manual and versioned local feed profiles. Reusable provider mapping contracts remain open."
+        "AP02 local review — Explicit CSV/XML mapping and scoped SKU/GTIN matching work in manual import and versioned local feed profiles. Provider-specific mapping rules remain open."
       ],
-      "lastReviewedAt": "2026-12-03T13:19:17Z"
+      "lastReviewedAt": "2026-12-03T13:49:00Z"
     },
     {
       "requirementId": "LIE-042",

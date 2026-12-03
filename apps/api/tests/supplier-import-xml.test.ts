@@ -48,8 +48,14 @@ describe("bounded supplier XML import format", () => {
   it.each([
     ["doctype", "<!DOCTYPE supplierData><supplierData/>"],
     ["processing instruction", "<?local-test ignored?><supplierData/>"],
-    ["unsupported encoding", "<?xml version='1.0' encoding='UTF-16'?><supplierData/>"],
-    ["XML declaration after whitespace", " <?xml version='1.0'?><supplierData/>"],
+    [
+      "unsupported encoding",
+      "<?xml version='1.0' encoding='UTF-16'?><supplierData/>",
+    ],
+    [
+      "XML declaration after whitespace",
+      " <?xml version='1.0'?><supplierData/>",
+    ],
     ["namespace declaration", '<supplierData xmlns="urn:synthetic:test"/>'],
     ["root with wrong case", "<SupplierData/>"],
     ["attribute", document('<row><sku label="synthetic">A</sku></row>')],
@@ -105,13 +111,12 @@ describe("bounded supplier XML import format", () => {
       expect.objectContaining({ code: "SUPPLIER_XML_TOO_MANY_ROWS" }),
     );
     const fields = Array.from({ length: 51 }, (_, index) => `<c${index}/>`);
-    expect(
-      () =>
-        read(
-          document(
-            `<row>${fields.slice(0, 50).join("")}</row><row>${fields[50]}</row>`,
-          ),
+    expect(() =>
+      read(
+        document(
+          `<row>${fields.slice(0, 50).join("")}</row><row>${fields[50]}</row>`,
         ),
+      ),
     ).toThrow(expect.objectContaining({ code: "SUPPLIER_XML_HEADER_INVALID" }));
     expect(() =>
       read(document(`<row><sku>${"a".repeat(4096)}</sku><gtin>0</gtin></row>`)),

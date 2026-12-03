@@ -1,10 +1,19 @@
 import {
+  createHash,
   generateKeyPairSync,
   randomBytes,
   randomUUID,
   sign,
 } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import {
   authDb,
   closeDatabase,
@@ -36,7 +45,7 @@ const enabled = Boolean(
 );
 
 describe.skipIf(!enabled)("Native supplier stock and price feed worker", () => {
-  const worker = workerProcess("orbit-supplier-feed");
+  let worker: ReturnType<typeof workerProcess>;
   let scope: Scope;
   let workspaceId: string | undefined;
   let ownerId: string | undefined;
@@ -62,7 +71,8 @@ describe.skipIf(!enabled)("Native supplier stock and price feed worker", () => {
   const within = <T>(task: (tx: DbTx) => Promise<T>) =>
     scoped(scope.workspaceId, scope.projectId, task);
 
-  beforeAll(async () => {
+  beforeEach(async () => {
+    worker = workerProcess("orbit-supplier-feed");
     const key = generateKeyPairSync("ed25519");
     const installationId = randomUUID();
     vi.stubEnv("ORBIT_PURCHASING", "true");
@@ -194,14 +204,17 @@ describe.skipIf(!enabled)("Native supplier stock and price feed worker", () => {
     });
   });
 
-  afterAll(async () => {
+  afterEach(async () => {
     await worker.cleanup();
     if (workspaceId)
       await authDb.workspace.deleteMany({ where: { id: workspaceId } });
     if (ownerId) await authDb.user.deleteMany({ where: { id: ownerId } });
     vi.unstubAllEnvs();
-    await closeDatabase();
+    workspaceId = undefined;
+    ownerId = undefined;
   });
+
+  afterAll(closeDatabase);
 
   function upload(name: string, text: string) {
     return storeFile(scope, {
@@ -209,6 +222,15 @@ describe.skipIf(!enabled)("Native supplier stock and price feed worker", () => {
       mime: "text/csv",
       name,
       bytes: Buffer.from(text),
+    });
+  }
+
+  function uploadFixture(name: string, fixture: object) {
+    return storeFile(scope, {
+      moduleId: "purchasing",
+      mime: "text/plain",
+      name,
+      bytes: Buffer.from(JSON.stringify(fixture)),
     });
   }
 
@@ -416,5 +438,181 @@ describe.skipIf(!enabled)("Native supplier stock and price feed worker", () => {
         }),
       ),
     ).toBe(1);
+  }, 60_000);
+
+  it("runs local API, SFTP and EDI fixtures with decoded-document deduplication and bounded failure handling", async () => {
+    const stockXml = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      "<supplierData>",
+      "  <row><sku>LOCAL-1</sku><count>18,750001</count><unit>piece</unit></row>",
+      "</supplierData>",
+    ].join("\n");
+    const api = await uploadFixture("api-stock.txt", {
+      version: 1,
+      transport: "api",
+      status: 200,
+      document: {
+        format: "xml",
+        base64: Buffer.from(stockXml).toString("base64"),
+      },
+    });
+    const stock = await publish("stock", {
+      expectedVersion: 0,
+      enabled: true,
+      intervalMinutes: 60,
+      fileId: api.id,
+      config: {
+        ...stockConfig,
+        format: "xml",
+        transport: { kind: "api", version: 1 },
+      },
+    });
+
+    worker.start(scope.workspaceId);
+    const scheduled = await worker.waitFor(async () => {
+      const profiles = await within((tx) =>
+        listSupplierFeedProfiles(tx, scope, supplierId),
+      );
+      const latest = profiles.profiles.find(
+        (profile) => profile.id === stock.id,
+      )?.lastRun;
+      return latest?.status === "succeeded" ? latest : false;
+    });
+    expect(await outcome(scheduled.id)).toMatchObject({
+      trigger: "scheduled",
+      attempts: 1,
+    });
+    const reports = await within((tx) =>
+      listSupplierStock(tx, scope, supplierId, { page: 1, pageSize: 10 }),
+    );
+    expect(reports.items).toMatchObject([
+      {
+        sourceId,
+        status: "fresh",
+        observation: { observedAt, quantity: "18.750001" },
+      },
+    ]);
+
+    const priceCsv =
+      "sku;price;currency;unit;effective\nLOCAL-1;12,123456;EUR;piece;2026-03-01\n";
+    const document = {
+      format: "csv",
+      base64: Buffer.from(priceCsv).toString("base64"),
+    };
+    const sftp = await uploadFixture("sftp-prices.txt", {
+      version: 1,
+      transport: "sftp",
+      result: "downloaded",
+      document,
+    });
+    const edi = await uploadFixture("edi-prices.txt", {
+      version: 1,
+      transport: "edi",
+      delivery: "delivered",
+      document,
+    });
+    const sftpProfile = await publish("price", {
+      expectedVersion: 0,
+      enabled: false,
+      intervalMinutes: 60,
+      fileId: sftp.id,
+      config: { ...priceConfig, transport: { kind: "sftp", version: 1 } },
+    });
+    const sftpRun = await runOnce("price", sftpProfile.version);
+    await worker.waitFor(
+      async () => (await outcome(sftpRun.id)).status === "succeeded",
+    );
+    const ediProfile = await publish("price", {
+      expectedVersion: sftpProfile.version,
+      enabled: false,
+      intervalMinutes: 60,
+      fileId: edi.id,
+      config: { ...priceConfig, transport: { kind: "edi", version: 1 } },
+    });
+    const ediRun = await runOnce("price", ediProfile.version);
+    await worker.waitFor(
+      async () => (await outcome(ediRun.id)).status === "succeeded",
+    );
+
+    const refusal = await uploadFixture("sftp-refusal.txt", {
+      version: 1,
+      transport: "sftp",
+      result: "access_denied",
+    });
+    const refusedProfile = await publish("price", {
+      expectedVersion: ediProfile.version,
+      enabled: false,
+      intervalMinutes: 60,
+      fileId: refusal.id,
+      config: { ...priceConfig, transport: { kind: "sftp", version: 1 } },
+    });
+    const refusedRun = await runOnce("price", refusedProfile.version);
+    await worker.waitFor(
+      async () =>
+        (await outcome(refusedRun.id)).status === "blocked_dependency",
+    );
+    expect(await outcome(refusedRun.id)).toMatchObject({
+      attempts: 1,
+      error: "SUPPLIER_FEED_TRANSPORT_REFUSED",
+    });
+
+    const slow = await uploadFixture("api-timeout.txt", {
+      version: 1,
+      transport: "api",
+      status: 200,
+      delayMs: 1000,
+      document,
+    });
+    const slowProfile = await publish("price", {
+      expectedVersion: refusedProfile.version,
+      enabled: false,
+      intervalMinutes: 60,
+      fileId: slow.id,
+      config: { ...priceConfig, transport: { kind: "api", version: 1 } },
+    });
+    const slowRun = await runOnce("price", slowProfile.version);
+    const retry = await worker.waitFor(async () => {
+      const current = await outcome(slowRun.id);
+      return current.status === "retry_scheduled" ? current : false;
+    });
+    expect(retry).toMatchObject({ error: "SUPPLIER_FEED_FETCH_TIMEOUT" });
+    const expired = await worker.waitFor(async () => {
+      const current = await outcome(slowRun.id);
+      return current.status === "blocked_dependency" ? current : false;
+    });
+    expect(expired).toMatchObject({
+      attempts: 3,
+      error: "SUPPLIER_FEED_FETCH_TIMEOUT",
+    });
+
+    const where = { projectId: scope.projectId };
+    const persisted = await within(async (tx) => ({
+      batches: await tx.purchasingImportBatch.findMany({
+        where,
+        select: { requestId: true, fileHash: true, rowCount: true },
+      }),
+      decisions: await tx.purchasingImportDecision.count({ where }),
+      prices: await tx.purchasingSourcePrice.count({ where }),
+      observations: await tx.purchasingStockObservation.count({ where }),
+      stock: await tx.financeStockItem.findMany({
+        where,
+        select: { onHand: true, reserved: true, version: true },
+      }),
+      movements: await tx.financeStockMovement.count({ where }),
+    }));
+    expect(persisted).toEqual({
+      batches: [
+        {
+          requestId: sftpRun.id,
+          fileHash: createHash("sha256").update(priceCsv).digest("hex"),
+          rowCount: 1,
+        },
+      ],
+      decisions: 0,
+      prices: 0,
+      observations: 1,
+      stock: [inventoryPosition],
+      movements: 0,
+    });
   }, 60_000);
 });

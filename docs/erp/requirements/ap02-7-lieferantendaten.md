@@ -1,6 +1,6 @@
 # AP02.7 — Supplier data, stock and scheduled imports
 
-AP02.7 is partial. Purchasing can preview a local supplier CSV or XML document, freeze and explicitly approve price changes, and apply the accepted package once. It can also record supplier stock independently of Inventory and schedule scoped, simulated reads of encrypted local supplier files. Live provider connectivity remains separate work. The native Purchasing price timeline and internal Inventory stock retain their own authorities.
+AP02.7 is partial. Purchasing can preview a local supplier CSV or XML document, freeze and explicitly approve price changes, and apply the accepted package once. It can also record supplier stock independently of Inventory and schedule scoped, simulated reads of encrypted local supplier files through direct, API, SFTP or EDI fixture adapters. Live provider connectivity remains separate work. The native Purchasing price timeline and internal Inventory stock retain their own authorities.
 
 ## Local document contracts
 
@@ -8,7 +8,7 @@ All routes start at `/api/projects/:projectId/purchasing/suppliers/:id`.
 
 | Operation | Contract |
 | --- | --- |
-| `POST /import-preview` | Read-only identity preview. It accepts explicit supplier SKU and/or GTIN header mapping and uses the existing Purchasing source links and authorized Inventory article matching. Ambiguous, conflicting and duplicate identities have row-specific diagnostics. |
+| `POST /import-preview` | Read-only identity preview. It accepts explicit supplier SKU and/or GTIN field mapping and uses the existing Purchasing source links and authorized Inventory article matching. Ambiguous, conflicting and duplicate identities have row-specific diagnostics. |
 | `POST /import-batches` | A Purchasing price writer prepares the selected file. In addition to identity columns, map net price, currency, purchase unit and ISO effective date. The result is a frozen before/after diff, exact unit ratio, expected source version and opaque package digest. |
 | `GET /import-batches` and `GET /import-batches/:batchId` | Price readers can browse supplier-scoped batches and the preserved package, owner decision and application receipt. `GET /import-batches/by-request/:requestId` recovers the first result after an interrupted preparation response. |
 | `POST /import-batches/:batchId/decision` | Purchasing owners explicitly approve or reject the supplied package digest. Exactly one terminal decision can be recorded. Its scoped request UUID and payload identity support exact replay. |
@@ -16,7 +16,7 @@ All routes start at `/api/projects/:projectId/purchasing/suppliers/:id`.
 
 The parser uses strict UTF-8 with optional BOM and a comma, semicolon or tab separator. It limits uploads to 128 KiB, 250 data rows, 50 columns and 4096 characters per record. Prices use an exact decimal string with up to six decimal places and either decimal dot or comma. Thousands separators are unsupported. SKU and GTIN cells remain text, including leading zeroes. The server verifies the purchase unit and supported currency and keeps invalid-row responses to row numbers and symbolic issue codes. A bad row prevents the entire package from being prepared. A price with the same effective date, unit ratio, currency and exact value as the current effective revision is unchanged. Unchanged rows are skipped and an all-unchanged file creates no batch.
 
-The native [supplier import view](../../../apps/web/src/modules/purchasing/supplier-import-preview.tsx) keeps identity preview separate from preparation. Its [batch review](../../../apps/web/src/modules/purchasing/supplier-import-batches.tsx) shows saved status, old and new exact prices, and the decision and application history. It recovers a known result from the scoped API after an ambiguous response. Only opaque request IDs are kept in browser session storage. The database keeps the file's fingerprint and mapping provenance plus the commercial diff. Raw CSV bytes and unrelated cells stay out of storage, audit and logs.
+The native [supplier import view](../../../apps/web/src/modules/purchasing/supplier-import-preview.tsx) keeps identity preview separate from preparation. Its [batch review](../../../apps/web/src/modules/purchasing/supplier-import-batches.tsx) shows saved status, old and new exact prices, and the decision and application history. It recovers a known result from the scoped API after an ambiguous response. Only opaque request IDs are kept in browser session storage. The database keeps the file's fingerprint and mapping provenance plus the commercial diff. The manual workflow keeps raw document bytes and unrelated values out of persisted import records, audit and logs.
 
 ## Local XML profile
 
@@ -53,11 +53,25 @@ A matching application request UUID replays the stored result. A reused key with
 
 ## Scheduled local fixture reads
 
-[Supplier feed profiles](../../../apps/api/src/modules/purchasing/supplier-feed-profiles.ts) are versioned owner settings per supplier and feed kind, with a CSV mapping, interval, enabled state and encrypted Purchasing file reference. A stock profile preserves the original observation timestamp from the local source configuration. Both stock and price read CSV through the existing bounded identity-matching rules. Price jobs prepare a proposal through the same staging service; the separate owner decision and native apply remain required. Re-reading unchanged fixture bytes with an identical price mapping does not create another pending proposal.
+[Supplier feed profiles](../../../apps/api/src/modules/purchasing/supplier-feed-profiles.ts) are versioned owner settings per supplier and feed kind, with a format, field mapping, interval, enabled state and encrypted Purchasing file reference. Stock and price read bounded CSV or XML through the existing identity matching. A stock profile preserves the original observation timestamp from the local source configuration. Price jobs use the same staging service, with separate owner decision and native application. The decoded document's fingerprint and exact mapping suppress repeat proposals even if different transports deliver those bytes.
 
 `GET /feed-profiles` shows scoped availability, versions, due time and the latest native job status. Owners use `PUT /feed-profiles/:kind` to configure the source and `POST /feed-profiles/:kind/run` for one run with a stable request UUID. The [scheduler and job](../../../apps/api/src/modules/purchasing/supplier-feed-job.ts) use the existing project sweep, transactional outbox and BullMQ worker. The scheduler uses one deduplication key per profile version and due slot. A stale profile, missing authority or paused project blocks work. The handler resolves the current actor, eligible modules, matching profile and scoped file before the read and before the write. A native job ID keys the durable ingestion result. The existing bounded retry policy retries transient failures without exposing file or storage details in logs.
 
-The simulated adapter runs with test execution and the native encrypted database file backend. It accepts a project-scoped Purchasing CSV file ID. URLs, remote hosts and provider credentials have no contract in this adapter. A deleted file becomes unavailable without dangling external I/O. The fixture read and job execution are exercised locally; live network integrations are pending provider specification and authorization.
+Test execution and the native encrypted database file backend are required. Profiles reference only Purchasing files in the scoped project. A direct CSV uses `text/csv`. A direct XML file uses `application/xml` and includes an XML declaration to pass the Files format check. Legacy profiles without `format` or `transport` retain the direct CSV contract.
+
+## Simulated API, SFTP and EDI fixtures
+
+An optional profile setting `transport: { "kind": "api" | "sftp" | "edi", "version": 1 }` selects a [local transport adapter](../../../apps/api/src/modules/purchasing/supplier-feed-transports.ts). Set `format` to `csv` or `xml`. Upload a UTF-8 JSON fixture as a `text/plain` attachment ending in `.txt`. The transport reference contains no URL, host, path, credential, or provider identity. The worker reads fixtures through encrypted Files and never opens a remote connection. EDI fixtures model delivery outcomes for normalized documents. Real partner message formats are pending specification.
+
+| Kind | Successful v1 fixture fields | Retryable outcome | Terminal outcome |
+| --- | --- | --- | --- |
+| API | `transport: "api"`, `status: 200` | 408, 425, 429 and 5xx | Remaining statuses, including redirects and refusals |
+| SFTP | `transport: "sftp"`, `result: "downloaded"` | `temporarily_unavailable` | `missing_file`, `access_denied` |
+| EDI | `transport: "edi"`, `delivery: "delivered"` | `pending` | `rejected` |
+
+Every envelope includes `version: 1`. Only a successful result includes `document: { "format": "csv" | "xml", "base64": "<document bytes>" }`. The payload format must match the profile. Additional fields are rejected. The envelope is limited to the largest allowed base64 document plus 2048 bytes. The decoded CSV or XML is limited to 128 KiB and uses the same parser and authorization as a direct document. Optional synthetic delay `delayMs` supports fixture tests of the 250 ms deadline. A timeout uses the native retry policy. Invalid fixtures and terminal refusals record fixed error codes without storing transport body text in job history.
+
+The existing project-scoped queue and before-write authority checks apply to all transports. The version and encrypted file must still match after the fixture read. To roll back the reader, disable the affected schedules and first change active XML or adapter profiles to the previous direct CSV contract. An older reader expects legacy profile configuration, even when schedules are disabled. Keep job history, stock reports, approvals and price receipts.
 
 ## Data, migration and rollback
 
@@ -69,14 +83,14 @@ The isolated older database was upgraded from 100 to 102 migrations in two steps
 
 | ID | Current local scope |
 | --- | --- |
-| LIE-034 | Provider API contract and concrete approved partner integration remain open. |
+| LIE-034 | Versioned API fixture models accepted content, throttling, timeouts and refusal. A concrete provider API contract remains open. |
 | LIE-035 | Bounded local CSV preview, audited preparation, approval and native application. |
-| LIE-036 | Bounded local XML v1, mapped preview and price preparation, owner decision and idempotent application. Partner-specific document layouts remain open. |
-| LIE-037 | Approved SFTP/FTP transport and connection contract remain open. |
-| LIE-038 | EDI message profile, mapping and transport remain open. |
-| LIE-039 | The native scheduler and worker prepare price batches from a versioned local encrypted fixture and keep owner approval and apply separate. External transport remains open. |
-| LIE-040 | Separate exact supplier observations, owner age limit, explicit missing/stale/fresh status and the scoped local scheduled worker. Live feeds remain open. |
-| LIE-041 | Explicit manual and versioned local profile mappings use exact SKU/GTIN matches to persisted sources and validate price fields. Reusable provider mapping contracts remain open. |
+| LIE-036 | Bounded local XML v1, mapped preview and price preparation, owner decision, idempotent application and native stock-feed ingestion. Partner-specific document layouts remain open. |
+| LIE-037 | Versioned local SFTP fixture models download, temporary failure and terminal refusal. Real connection and authentication contracts remain open. |
+| LIE-038 | Versioned local EDI delivery fixture runs through the native worker with normalized CSV/XML bytes. Concrete partner messages and transport remain open. |
+| LIE-039 | The native scheduler and worker prepare price batches from direct or simulated API/SFTP/EDI files. Owner decision and application remain required. Live transport remains open. |
+| LIE-040 | Separate exact supplier observations and original timestamp-based freshness with native direct or simulated fixture ingestion. Live supplier connectivity remains open. |
+| LIE-041 | Explicit manual and versioned CSV/XML mapping uses exact SKU/GTIN matches to persisted sources and validates price fields. Provider-specific mapping contracts remain open. |
 | LIE-042 | Exact price package, owner approval/rejection and transactional, idempotent application. |
 
 ## Validation
@@ -87,4 +101,6 @@ The isolated older database was upgraded from 100 to 102 migrations in two steps
 - The [XML import Chromium spec](../../../apps/web/tests/supplier-xml-import.spec.ts) rejects a malformed document, previews a leading-zero GTIN without writing, applies one approved price revision after replay, and checks German mobile and English desktop. [Desktop at 1440 px](../../evidence/ap02/supplier-xml-preview-1440.png), [German at 390 px](../../evidence/ap02/supplier-xml-preview-de-390.png).
 - [Supplier stock Chromium spec](../../../apps/web/tests/supplier-stock.spec.ts) covers missing, stale, fresh and zero observations, freshness settings and recovery after a lost response. [Fresh at 1440 px](../../evidence/ap02/supplier-stock-fresh-1440.png), [fresh at 390 px](../../evidence/ap02/supplier-stock-fresh-390.png), [stale at 1440 px](../../evidence/ap02/supplier-stock-stale-1440.png).
 - The [supplier feed Chromium spec](../../../apps/web/tests/supplier-feeds.spec.ts) verifies profile setup, scheduling controls and recovery of a single queued retrieval. The [native worker test](../../../apps/worker/tests/purchasing-supplier-feed.integration.test.ts) executes the queued stock and price jobs in BullMQ with Redis. It covers temporary read failure and retry, revoked authority, a replaced version and one prepared price proposal for repeated input. [Queued job at 1440 px](../../evidence/ap02/supplier-feed-queued-1440.png), [queued job at 390 px](../../evidence/ap02/supplier-feed-queued-390.png).
+- The [transport Chromium spec](../../../apps/web/tests/supplier-feed-transports.spec.ts) saves a direct XML file, then saves and reopens a simulated SFTP profile. Changing source requires a matching file. A manual run shows the native queued job. [SFTP at 390 px](../../evidence/ap02/supplier-sftp-simulation-390.png).
+- [Fixture unit tests](../../../apps/api/tests/supplier-feed-transports.test.ts) exercise all transports, both payload formats, canonical encoding, fixture limits and error classification. The [native worker test](../../../apps/worker/tests/purchasing-supplier-feed.integration.test.ts) verifies scheduled API XML stock, SFTP and EDI replay from distinct encrypted envelopes, terminal refusal and bounded timeout retry.
 - The [progress log](ap02-progress.md) preserves local test outcomes, commits and the follow-up scope.

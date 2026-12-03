@@ -7,10 +7,10 @@ AP00 status is historical evidence. The package reports record checks run in thi
 
 | Layer | Verified | Implemented | Partial | Missing |
 | --- | ---: | ---: | ---: | ---: |
-| Database | 21 | 23 | 45 | 68 |
-| Backend | 21 | 17 | 51 | 68 |
-| Frontend | 15 | 21 | 50 | 71 |
-| Tests | 15 | 0 | 71 | 71 |
+| Database | 21 | 23 | 49 | 64 |
+| Backend | 21 | 17 | 55 | 64 |
+| Frontend | 15 | 21 | 54 | 67 |
+| Tests | 15 | 0 | 75 | 67 |
 
 ## AP02.1 — Gemeinsamer Geschäftspartnerstamm
 
@@ -178,14 +178,14 @@ AP00 status is historical evidence. The package reports record checks run in thi
 
 | ID | Requirement | Database | Backend | Frontend | Tests | Next work or evidence |
 | --- | --- | --- | --- | --- | --- | --- |
-| LIE-034 | API-Anbindung | missing | missing | missing | missing | Define adapter capabilities, transport credential ownership, allowed operations and idempotent import contract. |
+| LIE-034 | API-Anbindung | partial | partial | partial | partial | Versioned local API response fixtures are run by the native Purchasing scheduler and worker. Concrete provider API and live connectivity remain open. |
 | LIE-035 | CSV-Import | verified | verified | verified | verified | Bounded local CSV preview, exact price preparation, explicit approval and native application verified through real HTTP and Chromium flows. |
-| LIE-036 | XML-Import | missing | missing | missing | missing | Define versioned XML contract, parser limits and staging; use same supplier import policy. |
-| LIE-037 | FTP/SFTP | missing | missing | missing | missing | Choose approved transport, authentication and encrypted credential use before implementing transfers. |
-| LIE-038 | EDI | missing | missing | missing | missing | Decide partner message/format identity, versioning, retry and trace before integrating. |
-| LIE-039 | Automatischer Import von Lieferantenpreislisten | partial | partial | partial | partial | Native scoped scheduling and the worker prepare supplier price packages from encrypted local CSV fixtures. Owner approval and application stay separate. Live fetch remains open. |
-| LIE-040 | Automatische Bestandsaktualisierung | partial | partial | partial | partial | Scoped supplier stock observations, out-of-order protection, explicit freshness and automatic fixture ingestion are working locally. Live supplier connectivity remains open. |
-| LIE-041 | Feldzuordnung und Artikelabgleich nach EAN / Lieferantenartikelnummer | partial | partial | partial | partial | Explicit CSV mapping and scoped SKU/GTIN match work in manual and versioned local feed profiles. Reusable provider mapping contracts remain open. |
+| LIE-036 | XML-Import | partial | partial | partial | partial | Local XML v1 preview and application share existing approval and pricing. Scheduled XML stock uses the native supplier observation path. Partner-specific layouts remain open. |
+| LIE-037 | FTP/SFTP | partial | partial | partial | partial | Versioned local SFTP fixtures exercise download, temporary failure and terminal refusal under the existing scoped scheduler. Real connection and authentication remain open. |
+| LIE-038 | EDI | partial | partial | partial | partial | Versioned local EDI delivery fixtures ingest normalized CSV or XML bytes through the native worker. Concrete message profiles and transport remain open. |
+| LIE-039 | Automatischer Import von Lieferantenpreislisten | partial | partial | partial | partial | Direct and simulated API/SFTP/EDI fixtures prepare scoped price packages with exact payload deduplication, separate approval and native application. Live fetch remains open. |
+| LIE-040 | Automatische Bestandsaktualisierung | partial | partial | partial | partial | Separate external stock records, freshness, ordering and automatic CSV/XML ingestion are verified with local transport fixtures. Live supplier connectivity remains open. |
+| LIE-041 | Feldzuordnung und Artikelabgleich nach EAN / Lieferantenartikelnummer | partial | partial | partial | partial | Explicit CSV/XML mapping and scoped SKU/GTIN matching work in manual import and versioned local feed profiles. Provider-specific mapping rules remain open. |
 | LIE-042 | Prüfung und Freigabe von Preisänderungen | verified | verified | verified | verified | An owner can approve or reject the exact staged price diff. The approved batch is applied once with stale-version checks, existing price-history writes and rollback on failure. |
 
 ## AP02.8 — Geschäftspartnerakte und Integrationen

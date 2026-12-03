@@ -376781,6 +376781,37 @@
                                       "\t"
                                     ]
                                   },
+                                  "format": {
+                                    "type": "string",
+                                    "enum": [
+                                      "csv",
+                                      "xml"
+                                    ]
+                                  },
+                                  "transport": {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "api",
+                                          "sftp",
+                                          "edi"
+                                        ]
+                                      },
+                                      "version": {
+                                        "type": "number",
+                                        "enum": [
+                                          1
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "version"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "columns": {
                                     "type": "object",
                                     "properties": {
@@ -376839,6 +376870,37 @@
                                       ";",
                                       "\t"
                                     ]
+                                  },
+                                  "format": {
+                                    "type": "string",
+                                    "enum": [
+                                      "csv",
+                                      "xml"
+                                    ]
+                                  },
+                                  "transport": {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "api",
+                                          "sftp",
+                                          "edi"
+                                        ]
+                                      },
+                                      "version": {
+                                        "type": "number",
+                                        "enum": [
+                                          1
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "version"
+                                    ],
+                                    "additionalProperties": false
                                   },
                                   "columns": {
                                     "type": "object",
@@ -377065,6 +377127,37 @@
                                       "\t"
                                     ]
                                   },
+                                  "format": {
+                                    "type": "string",
+                                    "enum": [
+                                      "csv",
+                                      "xml"
+                                    ]
+                                  },
+                                  "transport": {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "api",
+                                          "sftp",
+                                          "edi"
+                                        ]
+                                      },
+                                      "version": {
+                                        "type": "number",
+                                        "enum": [
+                                          1
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "version"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "columns": {
                                     "type": "object",
                                     "properties": {
@@ -377123,6 +377216,37 @@
                                       ";",
                                       "\t"
                                     ]
+                                  },
+                                  "format": {
+                                    "type": "string",
+                                    "enum": [
+                                      "csv",
+                                      "xml"
+                                    ]
+                                  },
+                                  "transport": {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "api",
+                                          "sftp",
+                                          "edi"
+                                        ]
+                                      },
+                                      "version": {
+                                        "type": "number",
+                                        "enum": [
+                                          1
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "version"
+                                    ],
+                                    "additionalProperties": false
                                   },
                                   "columns": {
                                     "type": "object",
@@ -377509,6 +377633,37 @@
                               "\t"
                             ]
                           },
+                          "format": {
+                            "type": "string",
+                            "enum": [
+                              "csv",
+                              "xml"
+                            ]
+                          },
+                          "transport": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "api",
+                                  "sftp",
+                                  "edi"
+                                ]
+                              },
+                              "version": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "version"
+                            ],
+                            "additionalProperties": false
+                          },
                           "columns": {
                             "type": "object",
                             "properties": {
@@ -377566,6 +377721,37 @@
                               ";",
                               "\t"
                             ]
+                          },
+                          "format": {
+                            "type": "string",
+                            "enum": [
+                              "csv",
+                              "xml"
+                            ]
+                          },
+                          "transport": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "api",
+                                  "sftp",
+                                  "edi"
+                                ]
+                              },
+                              "version": {
+                                "type": "number",
+                                "enum": [
+                                  1
+                                ]
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "version"
+                            ],
+                            "additionalProperties": false
                           },
                           "columns": {
                             "type": "object",
@@ -377722,6 +377908,37 @@
                                 "\t"
                               ]
                             },
+                            "format": {
+                              "type": "string",
+                              "enum": [
+                                "csv",
+                                "xml"
+                              ]
+                            },
+                            "transport": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "api",
+                                    "sftp",
+                                    "edi"
+                                  ]
+                                },
+                                "version": {
+                                  "type": "number",
+                                  "enum": [
+                                    1
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "version"
+                              ],
+                              "additionalProperties": false
+                            },
                             "columns": {
                               "type": "object",
                               "properties": {
@@ -377780,6 +377997,37 @@
                                 ";",
                                 "\t"
                               ]
+                            },
+                            "format": {
+                              "type": "string",
+                              "enum": [
+                                "csv",
+                                "xml"
+                              ]
+                            },
+                            "transport": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "api",
+                                    "sftp",
+                                    "edi"
+                                  ]
+                                },
+                                "version": {
+                                  "type": "number",
+                                  "enum": [
+                                    1
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "version"
+                              ],
+                              "additionalProperties": false
                             },
                             "columns": {
                               "type": "object",
@@ -377989,6 +378237,37 @@
                                 "\t"
                               ]
                             },
+                            "format": {
+                              "type": "string",
+                              "enum": [
+                                "csv",
+                                "xml"
+                              ]
+                            },
+                            "transport": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "api",
+                                    "sftp",
+                                    "edi"
+                                  ]
+                                },
+                                "version": {
+                                  "type": "number",
+                                  "enum": [
+                                    1
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "version"
+                              ],
+                              "additionalProperties": false
+                            },
                             "columns": {
                               "type": "object",
                               "properties": {
@@ -378047,6 +378326,37 @@
                                 ";",
                                 "\t"
                               ]
+                            },
+                            "format": {
+                              "type": "string",
+                              "enum": [
+                                "csv",
+                                "xml"
+                              ]
+                            },
+                            "transport": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "api",
+                                    "sftp",
+                                    "edi"
+                                  ]
+                                },
+                                "version": {
+                                  "type": "number",
+                                  "enum": [
+                                    1
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "version"
+                              ],
+                              "additionalProperties": false
                             },
                             "columns": {
                               "type": "object",

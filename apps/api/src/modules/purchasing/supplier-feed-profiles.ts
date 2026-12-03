@@ -8,6 +8,7 @@ import {
   type SupplierFeedKind,
   type SupplierFeedProfile,
   type SupplierFeedRun,
+  supplierFeedFixtureByteLimit,
   supplierFeedKind,
   supplierFeedRun,
   supplierPriceFeedConfig,
@@ -60,13 +61,34 @@ export async function supplierFeedActor(tx: DbTx, scope: Scope) {
   return actor;
 }
 
-export async function supplierFeedFile(tx: DbTx, scope: Scope, fileId: string) {
+export async function supplierFeedFile(
+  tx: DbTx,
+  scope: Scope,
+  fileId: string,
+  config: SupplierFeedProfile["config"],
+) {
   const file = await fileRow(tx, scope, fileId);
   if (file.moduleId !== "purchasing") throw new DomainError("NOT_FOUND", 404);
-  if (file.mime !== "text/csv")
+  const format = config.format ?? "csv";
+  const mime = config.transport
+    ? "text/plain"
+    : format === "xml"
+      ? "application/xml"
+      : "text/csv";
+  if (file.mime !== mime || file.size < 1)
     throw new DomainError("SUPPLIER_FEED_FILE_INVALID", 422);
-  if (file.size < 1 || file.size > supplierCsvByteLimit)
-    throw new DomainError("SUPPLIER_CSV_TOO_LARGE", 413);
+  const limit = config.transport
+    ? supplierFeedFixtureByteLimit
+    : supplierCsvByteLimit;
+  if (file.size > limit)
+    throw new DomainError(
+      config.transport
+        ? "SUPPLIER_FEED_FIXTURE_TOO_LARGE"
+        : format === "xml"
+          ? "SUPPLIER_XML_TOO_LARGE"
+          : "SUPPLIER_CSV_TOO_LARGE",
+      413,
+    );
   return file;
 }
 
@@ -176,7 +198,7 @@ export async function setSupplierFeedProfile(
   const actor = await supplierFeedActor(tx, scope);
   await assertActiveImportSupplier(tx, actor, supplierId);
   const config = parseSupplierFeedConfig(kind, input.config);
-  await supplierFeedFile(tx, actor, input.fileId);
+  await supplierFeedFile(tx, actor, input.fileId, config);
   const where = { ...supplierFeedScope(actor), supplierId, kind };
   const existing = await tx.purchasingSupplierFeedProfile.findFirst({ where });
   if ((existing?.version ?? 0) !== input.expectedVersion)
@@ -274,7 +296,8 @@ export async function runSupplierFeed(
   if (!profile) throw new DomainError("NOT_FOUND", 404);
   if (profile.version !== input.expectedVersion)
     throw new DomainError("VERSION_CONFLICT", 409);
-  await supplierFeedFile(tx, actor, profile.fileId);
+  const config = parseSupplierFeedConfig(kind, profile.config);
+  await supplierFeedFile(tx, actor, profile.fileId, config);
   const job = await enqueueSupplierFeed(
     tx,
     actor,

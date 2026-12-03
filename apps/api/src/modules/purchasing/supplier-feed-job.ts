@@ -4,6 +4,7 @@ import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { prepareSupplierImportBatch } from "../../../../../packages/schemas/src/supplier-import-batches.ts";
 import {
   supplierFeedKind,
+  type SupplierFeedFormat,
   supplierStockFeedConfig,
 } from "../../../../../packages/schemas/src/supplier-feed-profiles.ts";
 import { recordSupplierStockInput } from "../../../../../packages/schemas/src/supplier-stock.ts";
@@ -24,11 +25,15 @@ import {
   supplierFeedsAvailable,
   SUPPLIER_FEED_TOPIC,
 } from "./supplier-feed-profiles.ts";
-import { stageSupplierImportBatch } from "./supplier-import-batches.ts";
+import { readSupplierFeedFixture } from "./supplier-feed-transports.ts";
+import {
+  stageSupplierImportBatch,
+  supplierImportProvenance,
+} from "./supplier-import-batches.ts";
 import {
   assertActiveImportSupplier,
   matchSupplierImport,
-  readSupplierCsv,
+  readSupplierDocument,
   supplierImportColumn,
 } from "./supplier-import-preview.ts";
 import { recordSupplierStock } from "./supplier-stock.ts";
@@ -61,8 +66,19 @@ async function resolveFeed(tx: DbTx, scope: Scope, job: QueuedSupplierFeed) {
   )
     throw new DomainError("SUPPLIER_FEED_PROFILE_STALE", 409);
   await assertActiveImportSupplier(tx, actor, profile.supplierId);
-  const file = await supplierFeedFile(tx, actor, profile.fileId);
-  return { actor, profile, file };
+  const kind = supplierFeedKind.safeParse(profile.kind);
+  if (!kind.success) throw new DomainError("SUPPLIER_FEED_CONFIG_INVALID", 422);
+  const config = parseSupplierFeedConfig(kind.data, profile.config);
+  const file = await supplierFeedFile(tx, actor, profile.fileId, config);
+  return { actor, profile, file, config };
+}
+
+function documentInput(
+  format: SupplierFeedFormat,
+  base64: string,
+  delimiter: "," | ";" | "\t",
+) {
+  return format === "xml" ? { xml: base64 } : { base64, delimiter };
 }
 
 async function ingestStockFixture(
@@ -73,27 +89,32 @@ async function ingestStockFixture(
   base64: string,
   requestId: string,
 ) {
-  const csvInput = {
-    delimiter: config.delimiter,
+  const document = {
+    ...documentInput(config.format ?? "csv", base64, config.delimiter),
     columns: config.columns,
-    base64,
   };
-  const csv = readSupplierCsv(csvInput);
+  const table = readSupplierDocument(document);
   const quantityColumn = supplierImportColumn(
-    csvInput,
-    csv.columns,
+    document,
+    table.columns,
     config.columns.quantity,
   );
   const unitColumn = supplierImportColumn(
-    csvInput,
-    csv.columns,
+    document,
+    table.columns,
     config.columns.unitCode,
   );
-  const match = await matchSupplierImport(tx, actor, supplierId, csvInput, csv);
+  const match = await matchSupplierImport(
+    tx,
+    actor,
+    supplierId,
+    document,
+    table,
+  );
   const rows = match.rows.map((row) => {
     if (row.status !== "matched")
       throw new DomainError("SUPPLIER_FEED_ROWS_INVALID", 422);
-    const cells = csv.data[row.row - 2];
+    const cells = table.data[row.row - 2];
     return {
       sourceId: row.sourceId,
       quantity: cells?.[quantityColumn]?.trim().replace(",", "."),
@@ -137,9 +158,15 @@ export const supplierFeedJob: JobDef = {
         content.file.sha256 !== expected.file.sha256
       )
         throw new DomainError("SUPPLIER_FEED_FILE_INVALID", 409);
-      const base64 = Buffer.from(content.bytes).toString("base64");
+      const base64 = expected.config.transport
+        ? await readSupplierFeedFixture(
+            content.bytes,
+            expected.config.transport,
+            expected.config.format ?? "csv",
+          )
+        : Buffer.from(content.bytes).toString("base64");
       await scoped(scope.workspaceId, scope.projectId, async (tx) => {
-        const { actor, profile, file } = await resolveFeed(
+        const { actor, profile, file, config } = await resolveFeed(
           tx,
           scope,
           envelope.data,
@@ -149,10 +176,6 @@ export const supplierFeedJob: JobDef = {
           file.sha256 !== expected.file.sha256
         )
           throw new DomainError("SUPPLIER_FEED_PROFILE_STALE", 409);
-        const kind = supplierFeedKind.safeParse(profile.kind);
-        if (!kind.success)
-          throw new DomainError("SUPPLIER_FEED_CONFIG_INVALID", 422);
-        const config = parseSupplierFeedConfig(kind.data, profile.config);
         if ("observedAt" in config)
           return ingestStockFixture(
             tx,
@@ -163,25 +186,21 @@ export const supplierFeedJob: JobDef = {
             jobId,
           );
         const input = prepareSupplierImportBatch.safeParse({
-          ...config,
-          base64,
+          ...documentInput(config.format ?? "csv", base64, config.delimiter),
+          columns: config.columns,
           requestId: jobId,
         });
         if (!input.success)
           throw new DomainError("SUPPLIER_FEED_CONFIG_INVALID", 422);
-        // A later schedule slot can see the same immutable feed as an earlier
-        // slot even while its proposal is waiting for manual approval.
+        // Different envelopes can deliver the same document while its
+        // proposal is still waiting for a Purchasing owner.
+        const { fileHash, mapping } = supplierImportProvenance(input.data);
         const existing = await tx.purchasingImportBatch.findFirst({
           where: {
             ...supplierFeedScope(scope),
             supplierId: profile.supplierId,
-            fileHash: file.sha256,
-            mapping: {
-              equals: {
-                delimiter: input.data.delimiter,
-                columns: input.data.columns,
-              },
-            },
+            fileHash,
+            mapping: { equals: mapping },
           },
           select: { id: true },
         });
@@ -196,6 +215,8 @@ export const supplierFeedJob: JobDef = {
     } catch (error) {
       if (error instanceof DomainError) {
         if (error.code === "SUPPLIER_IMPORT_NO_CHANGES") return;
+        if (error.code === "SUPPLIER_FEED_FETCH_TIMEOUT")
+          throw new Error(error.code);
         if (
           error.code !== "FILE_CONTENT_MISSING" &&
           (error.status < 500 || error.code === "FILE_INTEGRITY")

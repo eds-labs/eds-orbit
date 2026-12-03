@@ -2216,5 +2216,134 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         vi.stubEnv("EXECUTION_MODE", "test");
       }
     });
+
+    it("validates the format, mode and scope of encrypted transport fixtures", async () => {
+      vi.stubEnv("ORBIT_FILES", "true");
+      vi.stubEnv("FILES_BACKEND", "database");
+      vi.stubEnv("FILES_ENCRYPTION_KEY", randomBytes(32).toString("hex"));
+
+      const target = await preparePriceImportFixture(
+        "Synthetic SFTP fixture supplier",
+      );
+      const profiles = `/suppliers/${target.supplier.id}/feed-profiles`;
+      const document = Buffer.from(
+        '<?xml version="1.0"?><supplierData><row><sku>LOCAL-01</sku><qty>2.5</qty><unit>piece</unit></row></supplierData>',
+      );
+      const envelope = Buffer.from(
+        JSON.stringify({
+          version: 1,
+          transport: "sftp",
+          result: "downloaded",
+          document: { format: "xml", base64: document.toString("base64") },
+        }),
+      );
+      const scope = {
+        workspaceId,
+        projectId,
+        userId: accounts.get("owner")!.id,
+        role: "owner" as const,
+      };
+      const fixtureFile = {
+        moduleId: "purchasing",
+        bytes: envelope,
+        mime: "text/plain",
+        name: "supplier-sftp-fixture.txt",
+      };
+      const [file, foreign, directXmlFile] = await Promise.all([
+        storeFile(scope, fixtureFile),
+        storeFile({ ...scope, projectId: siblingId }, fixtureFile),
+        storeFile(scope, {
+          ...fixtureFile,
+          bytes: document,
+          mime: "application/xml",
+          name: "supplier-stock.xml",
+        }),
+      ]);
+      const initial = {
+        expectedVersion: 0,
+        enabled: false,
+        intervalMinutes: 45,
+        fileId: file.id,
+        config: {
+          format: "xml",
+          transport: { kind: "sftp", version: 1 },
+          columns: { supplierSku: "sku", quantity: "qty", unitCode: "unit" },
+          observedAt: new Date(Date.now() - 3000).toISOString(),
+        },
+      };
+      await failure(
+        purchasing("PUT", `${profiles}/stock`, {
+          ...initial,
+          config: {
+            ...initial.config,
+            transport: { ...initial.config.transport, version: 2 },
+          },
+        }),
+        400,
+        "VALIDATION_FAILED",
+      );
+      await failure(
+        purchasing("PUT", `${profiles}/stock`, {
+          ...initial,
+          config: {
+            ...initial.config,
+            transport: {
+              ...initial.config.transport,
+              endpoint: "fixture.invalid",
+            },
+          },
+        }),
+        400,
+        "VALIDATION_FAILED",
+      );
+      await failure(
+        purchasing("PUT", `${profiles}/stock`, {
+          ...initial,
+          fileId: foreign.id,
+        }),
+        404,
+        "NOT_FOUND",
+      );
+      await failure(
+        purchasing("PUT", `${profiles}/stock`, {
+          ...initial,
+          fileId: directXmlFile.id,
+        }),
+        422,
+        "SUPPLIER_FEED_FILE_INVALID",
+      );
+      await failure(
+        purchasing("PUT", `${profiles}/stock`, initial, "editor"),
+        403,
+        "FORBIDDEN",
+      );
+      const stored = await success<SupplierFeedProfile>(
+        purchasing("PUT", `${profiles}/stock`, initial),
+      );
+      expect(stored).toMatchObject({
+        fileName: fixtureFile.name,
+        config: initial.config,
+        lastRun: null,
+      });
+      expect(await success(purchasing("GET", profiles))).toEqual({
+        available: true,
+        profiles: [stored],
+      });
+      const { transport: _fixtureTransport, ...config } = initial.config;
+      const direct = await success<SupplierFeedProfile>(
+        purchasing("PUT", `${profiles}/stock`, {
+          ...initial,
+          expectedVersion: stored.version,
+          fileId: directXmlFile.id,
+          config,
+        }),
+      );
+      expect(direct).toMatchObject({
+        version: stored.version + 1,
+        fileName: "supplier-stock.xml",
+        config,
+      });
+      expect(direct.config).not.toHaveProperty("transport");
+    });
   },
 );

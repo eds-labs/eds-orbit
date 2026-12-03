@@ -381,14 +381,7 @@ async function candidateRows(
   return { rows, unchangedCount };
 }
 
-export async function stageSupplierImportBatch(
-  tx: DbTx,
-  scope: Scope,
-  supplierId: string,
-  input: PrepareSupplierImportBatch,
-) {
-  const actor = await requireSupplierImportActor(tx, scope, PRICE_WRITE);
-  const where = scopeWhere(actor);
+export function supplierImportProvenance(input: PrepareSupplierImportBatch) {
   const fileHash = createHash("sha256")
     .update(Buffer.from("xml" in input ? input.xml : input.base64, "base64"))
     .digest("hex");
@@ -397,6 +390,18 @@ export async function stageSupplierImportBatch(
     "xml" in input
       ? { format: "xml", version: 1, columns: input.columns }
       : { delimiter: input.delimiter, columns: input.columns };
+  return { fileHash, mapping };
+}
+
+export async function stageSupplierImportBatch(
+  tx: DbTx,
+  scope: Scope,
+  supplierId: string,
+  input: PrepareSupplierImportBatch,
+) {
+  const actor = await requireSupplierImportActor(tx, scope, PRICE_WRITE);
+  const where = scopeWhere(actor);
+  const { fileHash, mapping } = supplierImportProvenance(input);
   const requestHash = hash({ supplierId, fileHash, mapping });
   const previous = await tx.purchasingImportBatch.findFirst({
     where: { ...where, requestId: input.requestId },

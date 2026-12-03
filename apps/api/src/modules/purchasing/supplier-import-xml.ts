@@ -7,7 +7,8 @@ import { DomainError } from "../../shared.ts";
 const MAX_COLUMNS = 50;
 const MAX_RECORD_SIZE = 4096;
 const MAX_BASE64_LENGTH = 4 * Math.ceil(supplierCsvByteLimit / 3);
-const invalidCharacters = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/u;
+const invalidCharacters =
+  /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/u;
 const xmlDeclaration =
   /^<\?xml[ \t\n]+version[ \t\n]*=[ \t\n]*(?:"1\.0"|'1\.0')(?:[ \t\n]+encoding[ \t\n]*=[ \t\n]*(?:"[Uu][Tt][Ff]-8"|'[Uu][Tt][Ff]-8'))?[ \t\n]*\?>/u;
 const predefinedEntities = new Map([
@@ -109,8 +110,7 @@ export function readSupplierXml(input: { base64: string }) {
       fields.set(name, value);
       take(whitespace);
     }
-    if (!fields.size)
-      throw new DomainError("SUPPLIER_XML_HEADER_INVALID", 422);
+    if (!fields.size) throw new DomainError("SUPPLIER_XML_HEADER_INVALID", 422);
     rows.push(fields);
     take(whitespace);
   }

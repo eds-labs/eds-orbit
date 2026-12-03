@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { supplierPriceImportColumns } from "./supplier-import-batches.ts";
 import {
+  supplierCsvByteLimit,
   supplierCsvHeader,
   supplierCsvInput,
 } from "./supplier-import-preview.ts";
@@ -16,14 +17,28 @@ const stockColumns = supplierCsvInput.shape.columns
     return new Set(headers).size === headers.length;
   });
 
+export const supplierFeedFixtureByteLimit =
+  4 * Math.ceil(supplierCsvByteLimit / 3) + 2048;
+
+export const supplierFeedFormat = z.enum(["csv", "xml"]);
+export const supplierFeedTransport = z.strictObject({
+  kind: z.enum(["api", "sftp", "edi"]),
+  version: z.literal(1),
+});
+const documentSource = {
+  delimiter: supplierCsvInput.shape.delimiter,
+  format: supplierFeedFormat.optional(),
+  transport: supplierFeedTransport.optional(),
+};
+
 export const supplierFeedKind = z.enum(["stock", "price"]);
 export const supplierStockFeedConfig = z.strictObject({
-  delimiter: supplierCsvInput.shape.delimiter,
+  ...documentSource,
   columns: stockColumns,
   observedAt: recordSupplierStockInput.shape.observedAt,
 });
 export const supplierPriceFeedConfig = z.strictObject({
-  delimiter: supplierCsvInput.shape.delimiter,
+  ...documentSource,
   columns: supplierPriceImportColumns,
 });
 
@@ -80,6 +95,8 @@ export const supplierFeedProfiles = z.strictObject({
   profiles: z.array(profile).max(2),
 });
 
+export type SupplierFeedFormat = z.output<typeof supplierFeedFormat>;
+export type SupplierFeedTransport = z.output<typeof supplierFeedTransport>;
 export type SupplierFeedKind = z.output<typeof supplierFeedKind>;
 export type SetSupplierFeedProfile = z.output<
   typeof setSupplierFeedProfileInput

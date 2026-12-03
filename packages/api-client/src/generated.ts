@@ -167711,6 +167711,14 @@ export interface operations {
                                  * @enum {string}
                                  */
                                 delimiter: "," | ";" | "\t";
+                                /** @enum {string} */
+                                format?: "csv" | "xml";
+                                transport?: {
+                                    /** @enum {string} */
+                                    kind: "api" | "sftp" | "edi";
+                                    /** @enum {number} */
+                                    version: 1;
+                                };
                                 columns: {
                                     supplierSku?: string;
                                     gtin?: string;
@@ -167725,6 +167733,14 @@ export interface operations {
                                  * @enum {string}
                                  */
                                 delimiter: "," | ";" | "\t";
+                                /** @enum {string} */
+                                format?: "csv" | "xml";
+                                transport?: {
+                                    /** @enum {string} */
+                                    kind: "api" | "sftp" | "edi";
+                                    /** @enum {number} */
+                                    version: 1;
+                                };
                                 columns: {
                                     supplierSku?: string;
                                     gtin?: string;
@@ -167776,6 +167792,14 @@ export interface operations {
                                  * @enum {string}
                                  */
                                 delimiter: "," | ";" | "\t";
+                                /** @enum {string} */
+                                format?: "csv" | "xml";
+                                transport?: {
+                                    /** @enum {string} */
+                                    kind: "api" | "sftp" | "edi";
+                                    /** @enum {number} */
+                                    version: 1;
+                                };
                                 columns: {
                                     supplierSku?: string;
                                     gtin?: string;
@@ -167790,6 +167814,14 @@ export interface operations {
                                  * @enum {string}
                                  */
                                 delimiter: "," | ";" | "\t";
+                                /** @enum {string} */
+                                format?: "csv" | "xml";
+                                transport?: {
+                                    /** @enum {string} */
+                                    kind: "api" | "sftp" | "edi";
+                                    /** @enum {number} */
+                                    version: 1;
+                                };
                                 columns: {
                                     supplierSku?: string;
                                     gtin?: string;
@@ -167927,6 +167959,14 @@ export interface operations {
                          * @enum {string}
                          */
                         delimiter?: "," | ";" | "\t";
+                        /** @enum {string} */
+                        format?: "csv" | "xml";
+                        transport?: {
+                            /** @enum {string} */
+                            kind: "api" | "sftp" | "edi";
+                            /** @enum {number} */
+                            version: 1;
+                        };
                         columns: {
                             supplierSku?: string;
                             gtin?: string;
@@ -167941,6 +167981,14 @@ export interface operations {
                          * @enum {string}
                          */
                         delimiter?: "," | ";" | "\t";
+                        /** @enum {string} */
+                        format?: "csv" | "xml";
+                        transport?: {
+                            /** @enum {string} */
+                            kind: "api" | "sftp" | "edi";
+                            /** @enum {number} */
+                            version: 1;
+                        };
                         columns: {
                             supplierSku?: string;
                             gtin?: string;
@@ -167977,6 +168025,14 @@ export interface operations {
                              * @enum {string}
                              */
                             delimiter: "," | ";" | "\t";
+                            /** @enum {string} */
+                            format?: "csv" | "xml";
+                            transport?: {
+                                /** @enum {string} */
+                                kind: "api" | "sftp" | "edi";
+                                /** @enum {number} */
+                                version: 1;
+                            };
                             columns: {
                                 supplierSku?: string;
                                 gtin?: string;
@@ -167991,6 +168047,14 @@ export interface operations {
                              * @enum {string}
                              */
                             delimiter: "," | ";" | "\t";
+                            /** @enum {string} */
+                            format?: "csv" | "xml";
+                            transport?: {
+                                /** @enum {string} */
+                                kind: "api" | "sftp" | "edi";
+                                /** @enum {number} */
+                                version: 1;
+                            };
                             columns: {
                                 supplierSku?: string;
                                 gtin?: string;
@@ -168039,6 +168103,14 @@ export interface operations {
                              * @enum {string}
                              */
                             delimiter: "," | ";" | "\t";
+                            /** @enum {string} */
+                            format?: "csv" | "xml";
+                            transport?: {
+                                /** @enum {string} */
+                                kind: "api" | "sftp" | "edi";
+                                /** @enum {number} */
+                                version: 1;
+                            };
                             columns: {
                                 supplierSku?: string;
                                 gtin?: string;
@@ -168053,6 +168125,14 @@ export interface operations {
                              * @enum {string}
                              */
                             delimiter: "," | ";" | "\t";
+                            /** @enum {string} */
+                            format?: "csv" | "xml";
+                            transport?: {
+                                /** @enum {string} */
+                                kind: "api" | "sftp" | "edi";
+                                /** @enum {number} */
+                                version: 1;
+                            };
                             columns: {
                                 supplierSku?: string;
                                 gtin?: string;

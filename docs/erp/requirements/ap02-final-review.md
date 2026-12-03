@@ -21,6 +21,8 @@ All screenshots contain synthetic fixture data. The [browser fixture](ap02-brows
 | Supplier CSV price approval and idempotent application | [Approval at 390 px](../../evidence/ap02/supplier-price-approval-390.png), [application at 390 px](../../evidence/ap02/supplier-price-application-390.png) |
 | External supplier stock with freshness and saved reports | [Fresh at 1440 px](../../evidence/ap02/supplier-stock-fresh-1440.png), [fresh at 390 px](../../evidence/ap02/supplier-stock-fresh-390.png), [stale at 1440 px](../../evidence/ap02/supplier-stock-stale-1440.png) |
 | Scheduled local supplier feeds and queued-job recovery | [1440 px](../../evidence/ap02/supplier-feed-queued-1440.png), [390 px](../../evidence/ap02/supplier-feed-queued-390.png) |
+| Supplier XML preview and approved price import | [1440 px](../../evidence/ap02/supplier-xml-preview-1440.png), [German at 390 px](../../evidence/ap02/supplier-xml-preview-de-390.png) |
+| Local SFTP fixture profile and queued job | [390 px](../../evidence/ap02/supplier-sftp-simulation-390.png) |
 
 ## Scope and commit evidence
 
@@ -32,7 +34,7 @@ All screenshots contain synthetic fixture data. The [browser fixture](ap02-brows
 | AP02.4 | Finance payment methods/terms and immutable Sales payment-condition snapshots. | `8a26c680` |
 | AP02.5 | Supplier/article identities, preferred-source compare-and-set, effective prices and exact historical price revisions. | `31bcc7a0` |
 | AP02.6 | Verified local order lifecycle for stock-tracked goods, including approval, partial receipts, outstanding-quantity cancellation, supplier returns, linked replacements and the filtered order workspace. | Approval and receipt `db522ebd`, cancellation `3fec859a`, returns and replacements `67086003`. Overview `ab140501`. |
-| AP02.7 | Scoped CSV prices with owner approval, supplier availability with explicit freshness and scheduled local fixture reads. Live integrations remain open. | Price workflow `a2cf43df`, external stock `3a937534`, scheduled worker `ea033cea`. See [AP02.7](ap02-7-lieferantendaten.md) for UI and worker evidence. |
+| AP02.7 | Scoped CSV/XML prices with owner approval and supplier availability with explicit freshness. The native worker runs simulated API/SFTP/EDI fixtures. Live integrations remain open. | Price workflow `a2cf43df`, external stock `3a937534`, XML contract `a6f72b3a` and XML UI `91e0b9a0`. See [AP02.7](ap02-7-lieferantendaten.md) for worker and UI evidence. |
 | AP02.8 | Permissioned CRM projection of native Sales offers, orders, deliveries and issued invoices. | `d5bcff85` |
 | AP02.9 | Catalog matrix, API surface, license checks, synthetic upgrade, browser and release handoff. | API fixture `f9a68970`. See local Git history for this report. |
 
@@ -59,7 +61,7 @@ Tests use generated isolated credentials, including a signed Purchasing fixture 
 - Upgraded the full baseline (88 migrations) on a dedicated PostgreSQL database populated with synthetic legacy records. [Preservation probe](../../../scripts/test-ap02-upgrade.ts) confirmed unchanged partner, manufacturer, company, address, contact and existing Sales offer snapshot. AP02 added a forward cascade correction for draft reference checks after detecting workspace teardown ordering in a real test. Historical references still restrict targeted deletes.
 - Order issuance, ordinary and replacement receipt, outstanding-quantity cancellation and supplier return are verified locally. Non-stock acceptance, payable, credit and supplier transmission each need separately authorized contracts.
 - Next attach authorized customer and supplier defaults and Finance-owned credit, tax, debtor/creditor and sensitive banking projections. Add AP03 price precedence, AP04 delivery configuration, AP05 partner metadata, and the AP06/AP07 source capabilities when their real contracts are available.
-- CSV price changes have durable staging, an exact owner decision and idempotent application. Supplier-stock observations and scheduled local fixture jobs are verified. Live transport and concrete provider specifications remain open.
+- CSV/XML price changes have durable staging, an exact owner decision and idempotent application. Supplier-stock observations and scheduled local API, SFTP and EDI fixture jobs are verified. Live transport and concrete partner formats remain open.
 - Complete partner history with correction-aware Finance, Logistics and Contracts projections and explicit source links. Follow the production schema approval, CI, restore and live acceptance steps separately.
 
 See [AP02.9](ap02-9-gesamtabnahme.md) for merge, deployment and rollback preparation. All changes are local commits. Production rollout requires separate approval.
@@ -88,3 +90,5 @@ The AP02.6 continuation then passed 215 focused Vitest checks (one skipped) acro
 AP02.7 added the six scoped method/path combinations for CSV price preparation, listing, decision, readback and application across five new paths. The combined Purchasing integration passed ten cases and six Chromium scenarios passed in one run. The two migrations were rehearsed in sequence on the historical synthetic database. See [AP02.7 evidence](ap02-7-lieferantendaten.md) for stale, replay, rollback, scoped price history and remaining transport work.
 
 The supplier stock and scheduled-fetch continuation passed 160 focused tests across 17 files with one Inventory test skipped, plus four Chromium scenarios. The real Redis/BullMQ worker processed both encrypted local feed types with a transient retry. The browser covered freshness, saved observations and recovery of a queued run. The 102-to-104 upgrade preserved the existing records and a supplier zero report written between migrations. See the [AP02.7 package record](ap02-7-lieferantendaten.md) for reproduction and scope.
+
+The XML and simulated transport continuation passed 215 focused tests across 18 files, with one pre-existing skip, plus two native Redis/BullMQ cases and six Chromium scenarios. The local XML contract shares the exact approval and application pipeline. The three simulated transports use encrypted local fixtures. There was no migration or change to the versioned machine API. Lint, TypeScript, the optimized build and framework and catalog checks passed. [AP02.7 evidence and scope](ap02-7-lieferantendaten.md).
