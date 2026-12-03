@@ -128,3 +128,5 @@ If a write is interrupted, the command prints the digest needed to resume when i
 The AP00 evidence traces each catalog ID across database, backend, frontend and tests. The implementation status file retains the current evaluations. See the [gap analysis](gap-analysis.md), [module ownership](module-ownership.md), [data model](data-model.md), [AP01 implementation plan](implementation-plan.md) and [AP00 report snapshot](audit/ap00/progress.md).
 
 [AP01.1 implementation and verification](ap01-1-identity-units.md) records the first identity and unit slice, its preflight and the remaining integration boundaries.
+
+AP02 execution is tracked in [AP02 progress](ap02-progress.md), with the [imported plan](orbit-erp-ap02/START-TASK.md) and [local acceptance report](ap02-final-review.md).

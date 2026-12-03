@@ -15,8 +15,8 @@ test("manages versioned project payment definitions on desktop and mobile", asyn
     projectId: string;
   };
   const code = `AP02-${randomUUID().slice(0, 8).toUpperCase()}`;
-  const initialName = "Synthetic payment terms with an early-payment discount";
-  const revisedName = "Synthetic revised net payment terms";
+  const initialName = `Synthetic payment terms with an early-payment discount ${code}`;
+  const revisedName = `Synthetic revised net payment terms ${code}`;
   await signIn(page);
   await page.goto(`/manage/p/${projectId}/modules/finance/payment-conditions`);
   const panel = page.getByRole("region", { name: "Payment methods and terms" });

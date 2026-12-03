@@ -1,0 +1,33 @@
+# AP02 local browser fixture
+
+Use Node `24.18.0`, installed repository dependencies, the generated Prisma client and an isolated PostgreSQL database with the branch migrations and app grants applied. The validation run used `orbit_ap02` on loopback port `55442` with local Redis. The fixture also accepts a non-shared worktree test database on the repository's standard loopback PostgreSQL port.
+
+The runtime env file belongs in `.runtime/ap02/local.env`. Use the same isolated database for the app and auth roles and their `TEST_` counterparts. Set `EXECUTION_MODE=test` and configure only local Redis. Keep this file and the mode-0600 synthetic sign-in seed untracked. The fixture reuses a seed whose project still exists and prints no credentials.
+
+Start the API from the repository root in one terminal.
+
+```sh
+node --env-file=.runtime/ap02/local.env --import tsx scripts/ap02-browser-fixture.ts seed
+node --env-file=.runtime/ap02/local.env --import tsx scripts/ap02-browser-fixture.ts serve
+```
+
+Start Next.js in a second terminal from the repository root.
+
+```sh
+cd apps/web
+ORBIT_API_ORIGIN=http://127.0.0.1:4321 node node_modules/next/dist/bin/next dev --hostname 127.0.0.1 --port 4320
+```
+
+The runtime enables CRM, Sales, Inventory, Finance and Purchasing in one synthetic project. It injects a Purchasing grant only for the synthetic fixture workspace in the running process. This grant supplies no licensing evidence for a deployed environment. The API listens only on `127.0.0.1:4321`. The web address used by the browser is `http://localhost:4320`.
+
+Run the browser checks from the repository root.
+
+```sh
+E2E_AP02=1 E2E_PAYMENT_CONDITIONS=1 E2E_SUPPLIER_IMPORT=1 \
+  E2E_SEED=.runtime/ap02/browser-user.json PLAYWRIGHT_BASE_URL=http://localhost:4320 \
+  pnpm exec playwright test apps/web/tests/ap02-*.spec.ts \
+  apps/web/tests/finance-payment-conditions.spec.ts apps/web/tests/supplier-import-preview.spec.ts \
+  --output .runtime/ap02/playwright-evidence
+```
+
+The seed supplies one dual-role partner, a CRM company link, 12 offers, one order, one delivery and one issued invoice backed by the repository's synthetic PDF. It also creates the purchase-enabled `AP02-SOURCE-ARTICLE` article with code `04006381333931`. Chromium captures screenshots after sign-in in the configured output directory. Stop the two local processes after verification. Re-running the browser checks can add synthetic CRM address rows in the local fixture project.

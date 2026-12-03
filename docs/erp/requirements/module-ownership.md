@@ -1,5 +1,7 @@
 # AP00 module ownership and data authority
 
+AP02 local implementation is tracked in [AP02 progress](ap02-progress.md). The tables below retain the original audit snapshot. [ADR 0031](../../adr/0031-optional-purchasing.md) records the current local Purchasing ownership decision.
+
 Source audit of `b8697c3d6f5227238d6fcf7cb00436eebfc78856`. The ERP catalog uses business labels and preliminary groupings. The checked-in module catalog, server registry and manifests determine which modules exist at runtime and which tables they own. The scope here is repository behavior and isolated evidence. The tables below do not describe an installation's current entitlements or module configuration. [ERP module mappings](modules.json) · [Runtime module catalog](../../../packages/module-contracts/src/catalog.ts) · [Server registry](../../../apps/api/src/modules/registry.ts) · [Per-requirement audit](gap-analysis.md)
 
 ## 1. Observed current ownership and data authority

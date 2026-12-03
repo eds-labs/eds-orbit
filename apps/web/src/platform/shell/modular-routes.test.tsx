@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { installedModuleDefinitions } from "../../../../../packages/module-contracts/src/catalog";
 import { registeredWebModuleManifests, webRegistry } from "@/modules/registry";
 import { locate, moduleShown, rewriteLegacyHref, routeTable, MODULE_ROUTE_ALIASES } from "./routes";
 const table = routeTable(webRegistry);
@@ -21,7 +22,8 @@ describe("modular architecture compatibility routes", () => {
   it("derives serializable UI manifests from the same authoritative catalog", () => {
     const manifests = registeredWebModuleManifests();
     expect(manifests.map(m => m.id)).toEqual(webRegistry.modules.map(m => m.id));
-    expect(manifests).toHaveLength(21);
+    expect(manifests.map(m => m.id).sort()).toEqual(installedModuleDefinitions.map(m => m.id).sort());
+    expect(manifests.find(m => m.id === "purchasing")?.uiRoutes[0]?.path).toBe("");
     expect(JSON.stringify(manifests)).not.toContain('"component"');
     expect(manifests.find(m => m.id === "assets")?.uiRoutes[0]?.path).toBe("");
   });

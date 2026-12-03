@@ -10,13 +10,13 @@
 |---|---|---|
 | AP02.1 | partial | [CRM master](ap02-1-partnerstamm.md), commit `e29a850b`. CRM and Inventory audiences isolated. Authorized cross-module defaults and lifecycle open. |
 | AP02.2 | partial | [Sales profiles](ap02-2-kundenverwaltung.md), commit `e29a850b`. Customer numbering, groups and common identity verified. Finance/Marketing fields and territorial assignment open. |
-| AP02.3 | in_progress | [ADR 0031](../../adr/0031-optional-purchasing.md) and independent supplier module in local acceptance. |
+| AP02.3 | partial | [Purchasing suppliers](ap02-3-lieferantenverwaltung.md), commit `31bcc7a0`. Independent signed license, profiles and groups. Tax, banking and shared profiles remain open. |
 | AP02.4 | partial | [Finance conditions](ap02-4-konditionen.md), commit `8a26c680`. Explicit Sales snapshots verified. Profile defaults, procurement and dispatch conditions remain open. |
-| AP02.5 | in_progress | Source profiles and exact price revisions in local verification. |
-| AP02.6 | in_progress | Sourced draft in implementation. Inventory receipt and return ownership remain open. |
-| AP02.7 | in_progress | Read-only CSV matching preview in local verification. |
+| AP02.5 | partial | [Supplier sources](ap02-5-bezugsquellen.md), commit `31bcc7a0`. Scoped source identity, preference and exact revision history. Tiers, quantities and Inventory tab remain open. |
+| AP02.6 | partial | [Purchase drafts and receipt boundary](ap02-6-beschaffung.md), commit `31bcc7a0`. Real priced draft API and UI. Binding approval, receipt, return and replacement remain open. |
+| AP02.7 | partial | [CSV preview](ap02-7-lieferantendaten.md), commit `31bcc7a0`. Scoped SKU/GTIN match. Profiles, staging, approval, apply and provider adapters remain open. |
 | AP02.8 | partial | [Sales history projection](ap02-8-partnerakte.md), commit `d5bcff85`. Other source projections remain open. |
-| AP02.9 | in_progress | Current catalog agrees with package. Local upgrade passed first preservation scenario. Full quality gates and per-ID matrix in progress. |
+| AP02.9 | partial | [Local acceptance report](ap02-final-review.md) and [157-ID matrix](ap02-status-matrix.md). The implemented slices have local evidence. Package-level gates for the remaining features are open. |
 
 ## Baseline verification
 
@@ -24,8 +24,9 @@
 - `pnpm install --frozen-lockfile --offline` passed under Node 24.18.0.
 - Fresh PostgreSQL 17/pgvector boot on the AP02-specific loopback database passed additive migrations and real-role grant checks.
 - Synthetic AP01.7b upgrade kept CRM/company and manufacturer references, canonical partner and historical Sales offer. The recorded browser flows use the dedicated AP02 fixture.
-- Full application gates are in progress. No earlier production reports are used as local evidence.
+- Current lint, type, build, isolation, migration and browser evidence is recorded in the [local acceptance report](ap02-final-review.md). AP00 evidence remains explicitly historical.
+- Refresh of `origin/main` returned the same baseline. The worktree uses the repository Git history. All implementation and evidence commits stay local.
 
 ## Continuation
 
-Read the [start task](orbit-erp-ap02/START-TASK.md) and [implementation plan](ap02-plan.md), inspect Git HEAD and the worktree diff, then resume the earliest open dependency. Package-specific evidence will be linked in the table after verification.
+Read the [start task](orbit-erp-ap02/START-TASK.md), the [implementation plan](ap02-plan.md), and the [local acceptance report](ap02-final-review.md). The next dependency is AP02.6 binding purchase-order issuance. Hold physical posting until the Inventory-owned receipt/return port, project position eligibility, exact quantity policy and recovery/replay behavior are implemented and tested. Available slices can be exercised using the [synthetic browser fixture](ap02-browser-fixture.md). Re-run the manifest validator and recheck Main before the next migration.

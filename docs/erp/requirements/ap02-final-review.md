@@ -1,0 +1,59 @@
+# AP02 local acceptance report
+
+The local branch is `codex/orbit-erp-ap02`. The implementation baseline is `61a2e92982f4fe27347eab8d4c47479413c8332c`. The imported plan referenced AP01.4d `18a184d9`, which is an ancestor. This report is the working acceptance checkpoint. The [progress file](ap02-progress.md) links the individual package evidence, and the [four-layer matrix](ap02-status-matrix.md) records per-ID review.
+
+## UI evidence
+
+All screenshots contain synthetic fixture data. The [browser fixture](ap02-browser-fixture.md) documents how to reproduce the flows.
+
+| Workflow | Chromium evidence |
+| --- | --- |
+| CRM search, quick pane, full editor and shared address draft | [Full editor](../../evidence/ap02/crm-partner-full-desktop.png), [390 px quick editor](../../evidence/ap02/crm-partner-quick-390.png) |
+| Sales customer profile reuse and group archive history | [Full editor](../../evidence/ap02/sales-customer-full-desktop.png), [390 px customer list](../../evidence/ap02/sales-customer-list-390.png) |
+| Finance payment method and term definitions | [390 px settings](../../evidence/ap02/payment-conditions-390.png) |
+| Permissioned CRM Sales history and invoice link | [Sales history panel](../../evidence/ap02/crm-history-desktop.png) |
+| Purchasing supplier quick/full edit and exact source price history | [390 px supplier](../../evidence/ap02/purchasing-quick-390.png), [2560 px sources](../../evidence/ap02/purchasing-sources-2560.png), [1440 px price revisions](../../evidence/ap02/purchasing-price-1440.png) |
+| Purchase order draft save and reopen | [Desktop](../../evidence/ap02/purchasing-order-draft-desktop.png), [390 px](../../evidence/ap02/purchasing-order-draft-390.png) |
+| Supplier CSV preview with real source matching | [1280 px](../../evidence/ap02/supplier-preview-1280.png), [390 px](../../evidence/ap02/supplier-preview-390.png) |
+
+## Scope and commit evidence
+
+| Package | Local result | Commit |
+| --- | --- | --- |
+| AP02.1 | CRM directory and versioned address/contact operations. Explicit Inventory audience preserves legacy manufacturer access. | `e29a850b` |
+| AP02.2 | Sales customer identities, groups, local numbers and profile editor. | `e29a850b` |
+| AP02.3 | Optional Purchasing lifecycle, supplier profiles and groups. | `31bcc7a0` |
+| AP02.4 | Finance payment methods/terms and immutable Sales payment-condition snapshots. | `8a26c680` |
+| AP02.5 | Supplier/article identities, preferred-source compare-and-set, effective prices and exact historical price revisions. | `31bcc7a0` |
+| AP02.6 | Idempotent immutable source-priced order drafts with local UI and source/Inventory checks. | `31bcc7a0` |
+| AP02.7 | CSV preview using real authorized sources, supplier SKU and GTIN. | `31bcc7a0` |
+| AP02.8 | Permissioned CRM projection of native Sales offers, orders, deliveries and issued invoices. | `d5bcff85` |
+| AP02.9 | Catalog matrix, API surface, license checks, synthetic upgrade, browser and release handoff. | API fixture `f9a68970`. See local Git history for this report. |
+
+The matrix contains 157 rows. Three rows currently have verification in all four layers (KUN-032, STD-001 and STD-006). The remaining rows include implemented, partially implemented and missing layers. The package reports record the distinct source contracts and remaining acceptance work. OpenAPI includes 28 new paths. Existing operation descriptions and v1 API paths were preserved.
+
+## Authorization and licensing evidence
+
+| Case | Expected and observed result |
+| --- | --- |
+| Purchasing installation off, no signed entitlement, organization off, project off | Module disabled or forbidden. No supplier, source, import, price or draft permission granted. Existing default internal grants remain unchanged. |
+| Purchasing-only licensed owner/editor | Create and maintain authorized profile without enabling CRM, Sales, Inventory or Finance. Owner can maintain groups. |
+| Purchasing licensed viewer | Can read supplier profiles. Price, draft and import writes and price-bearing views remain unavailable. |
+| Purchasing plus Inventory read access | Article eligibility, IDs and purchase units resolve through Inventory. Missing Inventory activation or rights deny source-dependent queries/writes. Draft creation produces no stock movement. |
+| Sales only | Customer profiles/groups and permitted native history resolve through narrow CRM identity with CRM/Finance disabled. Issued invoices retain pinned payment snapshots after Finance deactivation. |
+| CRM plus Inventory | CRM addresses and contacts remain outside manufacturer search/detail/replacement. Manufacturer edits leave CRM rows intact. Full CRM permissions are evaluated independently. |
+| Finance only | Authorized reader can list condition definitions and owner can manage active and historical definitions. Unauthorized and foreign access is refused. |
+| Same workspace sibling, foreign project, anonymous and out-of-scope roles | Request scope and required module roles deny or hide the foreign object. Lists, counts and preferences were exercised in owning tests; database FORCE RLS and the real application roles enforce the persistence boundary. |
+
+Tests use generated isolated credentials, including a signed Purchasing fixture for the actual entitlement resolver. The browser's in-process test entitlement applies only to its synthetic workspace. No production authorization or credentials were used.
+
+## Integration, migration and priority work
+
+- Re-fetched `origin/main` at `61a2e929`. No schema or owner-contract drift appeared since baseline. All eight added AP02 migrations applied locally. No AP01 migration contents changed.
+- Upgraded the full baseline (88 migrations) on a dedicated PostgreSQL database populated with synthetic legacy records. [Preservation probe](../../../scripts/test-ap02-upgrade.ts) confirmed unchanged partner, manufacturer, company, address, contact and existing Sales offer snapshot. AP02 added a forward cascade correction for draft reference checks after detecting workspace teardown ordering in a real test. Historical references still restrict targeted deletes.
+- First implement a binding Purchasing approval/issuance contract, versioned delivery/terms snapshot, then the atomic, idempotent Inventory receipt and return bridge. Purchasing drafts are usable today without an external send, Inventory posting or Finance handoff.
+- Next attach authorized customer and supplier defaults and Finance-owned credit, tax, debtor/creditor and sensitive banking projections. Add AP03 price precedence, AP04 delivery configuration, AP05 partner metadata, and the AP06/AP07 source capabilities when their real contracts are available.
+- Before enabling imported price or stock changes, add durable staging, approval and idempotent apply, then define and approve each transport/provider mapping. The CSV preview performs read-only scope and mapping validation.
+- Complete partner history with correction-aware Finance, Logistics and Contracts projections and explicit source links. Validate the full order, receipt, cancellation and replacement lifecycle before seeking release approval.
+
+See [AP02.9](ap02-9-gesamtabnahme.md) for merge, deployment and rollback preparation. All changes are local commits. Production rollout requires separate approval.
