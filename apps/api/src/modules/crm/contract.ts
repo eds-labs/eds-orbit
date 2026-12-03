@@ -21,6 +21,23 @@ export async function companyReference(tx: DbTx, s: Scope, id: string) {
   if (!row) throw new DomainError("NOT_FOUND", 404);
   return row;
 }
+/** Resolve only the company ID for an authorized owning-module partner operation. */
+export async function companyIdentityForPartner(
+  tx: DbTx,
+  s: Scope,
+  partnerId: string,
+) {
+  const row = await tx.crmCompany.findFirst({
+    where: {
+      workspaceId: s.workspaceId,
+      projectId: s.projectId,
+      counterpartyId: partnerId,
+    },
+    select: { id: true },
+  });
+  if (!row) throw new DomainError("NOT_FOUND", 404);
+  return row;
+}
 export async function contactReference(tx: DbTx, s: Scope, id: string) {
   const row = await tx.crmContact.findFirst({
     where: { id, projectId: s.projectId },

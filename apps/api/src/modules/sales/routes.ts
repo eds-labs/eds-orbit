@@ -15,11 +15,38 @@ import { inModule as inFinance } from "./http.ts";
 import { READ as FINANCE_READ, WRITE as FINANCE_WRITE } from "./permissions.ts";
 import * as sales from "./service.ts";
 import { offerRelationSuggestionsView } from "../../../../../packages/schemas/src/inventory-relations.ts";
+import {
+  listPartnerHistory,
+  partnerHistoryQuery,
+  partnerHistoryView,
+} from "./partner-history.ts";
 export const routes: RoutesContribution = ({ app, auth }) => {
   const b = "/api/projects/:projectId/finance";
   const id = (p: { id?: string }) => z.uuid().parse(p.id);
   app.get(b + "/sales", (req) =>
     inFinance(auth, req, FINANCE_READ, sales.salesOverview),
+  );
+  const { $schema: _historyQueryDraft, ...historyQuery } = z.toJSONSchema(
+    partnerHistoryQuery,
+    { target: "draft-7", io: "input" },
+  );
+  const { $schema: _historyViewDraft, ...historyView } = z.toJSONSchema(
+    partnerHistoryView,
+    { target: "draft-7" },
+  );
+  app.get(
+    b + "/sales/partners/:id/history",
+    {
+      config: { openApiResponse: "declared" },
+      schema: { querystring: historyQuery, response: { 200: historyView } },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+        listPartnerHistory(tx, s, id(p), req.query),
+      );
+    },
   );
   app.post(b + "/sales/issuer-releases", async (req) => {
     const s = await scopeFor(
