@@ -918,5 +918,135 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         setEntitlementsResolver();
       }
     });
+
+    it("keeps CRM addresses and contacts out of manufacturer reads and replacement writes", async () => {
+      await scoped(workspaceId, projectId, (tx) =>
+        tx.projectModule.upsert({
+          where: {
+            workspaceId_projectId_moduleId: {
+              workspaceId,
+              projectId,
+              moduleId: "crm",
+            },
+          },
+          create: {
+            workspaceId,
+            projectId,
+            moduleId: "crm",
+            moduleVersion: "2.0.0",
+            enabled: true,
+          },
+          update: { enabled: true },
+        }),
+      );
+      const maker = await addManufacturer({
+        partnerName: "Shared AP02 fixture",
+        addresses: [address],
+        contacts: [
+          { name: "Manufacturer contact", kind: "contact", preferred: true },
+        ],
+      });
+      const base = `/crm/partners/${maker.partnerId}`;
+      type Master = {
+        version: number;
+        addresses: Address[];
+        contacts: Contact[];
+        name: string;
+      };
+      const initial = await success<Master>(request("GET", base));
+      expect(initial.addresses).toEqual([]);
+      expect(initial.contacts).toEqual([]);
+      const billing = {
+        ...address,
+        kind: "billing",
+        countryCode: "IE",
+        postalCode: "",
+        street: "Private billing fixture",
+        isDefault: true,
+      };
+      const changed = await success<Master>(
+        request("PATCH", base, {
+          version: initial.version,
+          operation: "save_address",
+          address: billing,
+        }),
+      );
+      const contact = {
+        kind: "accounting",
+        firstName: "Synthetic",
+        mobile: "+35300001",
+        preferredChannel: "mobile",
+        preferred: true,
+      };
+      const latest = await success<Master>(
+        request("PATCH", base, {
+          version: changed.version,
+          operation: "save_contact",
+          contact,
+        }),
+      );
+      await failure(
+        request("PATCH", base, {
+          version: changed.version,
+          operation: "save_contact",
+          contact,
+        }),
+        409,
+        "VERSION_CONFLICT",
+      );
+      await failure(
+        request("PATCH", base, {
+          version: latest.version,
+          operation: "remove_address",
+          id: maker.addresses[0]!.id,
+        }),
+        404,
+        "PARTNER_ADDRESS_NOT_FOUND",
+      );
+      await failure(request("GET", base, undefined, "viewer"), 403);
+      await failure(
+        request("GET", base, undefined, "owner", sibling),
+        404,
+        "MODULE_DISABLED",
+      );
+      const preference = {
+        columns: [{ id: "name", visible: true, width: 240 }],
+        sort: { id: "name", direction: "desc" },
+      };
+      await success(
+        request("PUT", "/crm/partners/list-preference", { preference }),
+      );
+      expect(
+        await success(request("GET", "/crm/partners/list-preference")),
+      ).toEqual({ preference });
+      expect(
+        await success(
+          request("GET", "/crm/partners/list-preference", undefined, "editor"),
+        ),
+      ).toEqual({ preference: null });
+      const refreshed = await readManufacturer(maker.id);
+      expect(refreshed.addresses).toEqual(maker.addresses);
+      expect(refreshed.contacts).toEqual(maker.contacts);
+      const cleared = await updateManufacturer(refreshed, {
+        addresses: [],
+        contacts: [],
+      });
+      expect(cleared.addresses).toEqual([]);
+      expect(cleared.contacts).toEqual([]);
+      const crm = await success<Master>(request("GET", base));
+      expect(crm.version).toBe(latest.version);
+      expect(crm.addresses).toEqual([
+        expect.objectContaining({
+          street: billing.street,
+          kind: "billing",
+          postalCode: "",
+        }),
+      ]);
+      expect(crm.contacts).toEqual([expect.objectContaining(contact)]);
+      expect(
+        (await inventory("GET", "/manufacturers?q=Private%20billing")).json()
+          .total,
+      ).toBe(0);
+    });
   },
 );

@@ -10,6 +10,8 @@ export const crmModule: ServerModule = {
   permissions,
   tables: [
     "FinanceCounterparty",
+    "BusinessPartnerAddress",
+    "BusinessPartnerContact",
     "CrmCompany",
     "CrmContact",
     "ClientDocument",

@@ -4,6 +4,12 @@ import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { RouteContext } from "../../platform/http/routes.ts";
 import { inModule } from "./http.ts";
 import { READ } from "./permissions.ts";
+import {
+  directoryPreferenceSchema,
+  readListPreference,
+  writeListPreference,
+} from "../../platform/modules/record-list-preference.ts";
+export { directoryPreferenceSchema };
 
 export type InventoryRouteContract = (
   response: z.ZodType,
@@ -47,33 +53,6 @@ export async function listDirectoryPage<Row>(
   return { ...result!, page, pageSize };
 }
 
-const direction = z.enum(["asc", "desc"]);
-
-export function directoryPreferenceSchema(sort: z.ZodEnum) {
-  return z.strictObject({
-    preference: z
-      .strictObject({
-        columns: z
-          .array(
-            z.strictObject({
-              id: sort,
-              visible: z.boolean(),
-              width: z.int().min(80).max(600),
-            }),
-          )
-          .max(sort.options.length)
-          .refine(
-            (columns) =>
-              columns.some((column) => column.visible) &&
-              new Set(columns.map((column) => column.id)).size ===
-                columns.length,
-          ),
-        sort: z.strictObject({ id: sort, direction }),
-      })
-      .nullable(),
-  });
-}
-
 export function registerDirectoryPreference(
   { app, auth }: Pick<RouteContext, "app" | "auth">,
   path: string,
@@ -86,14 +65,7 @@ export function registerDirectoryPreference(
       auth,
       req,
       READ,
-      async (tx, { projectId, userId }) => {
-        const row = await tx.projectListPreference.findUnique({
-          where: { projectId_userId_listId: { projectId, userId, listId } },
-          select: { preferences: true },
-        });
-        const result = schema.safeParse({ preference: row?.preferences });
-        return result.success ? result.data : { preference: null };
-      },
+      (tx, scope) => readListPreference(tx, scope, listId, schema),
       { personal: true },
     ),
   );
@@ -102,19 +74,7 @@ export function registerDirectoryPreference(
       auth,
       req,
       READ,
-      async (tx, { workspaceId, projectId, userId }) => {
-        const { preference } = schema.parse(req.body);
-        const key = { projectId, userId, listId };
-        if (preference === null)
-          await tx.projectListPreference.deleteMany({ where: key });
-        else
-          await tx.projectListPreference.upsert({
-            where: { projectId_userId_listId: key },
-            create: { ...key, workspaceId, preferences: preference },
-            update: { preferences: preference },
-          });
-        return { preference };
-      },
+      (tx, scope) => writeListPreference(tx, scope, listId, schema, req.body),
       { personal: true },
     ),
   );

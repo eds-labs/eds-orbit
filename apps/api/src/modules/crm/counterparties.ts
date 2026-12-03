@@ -163,6 +163,23 @@ export async function updateCounterparty(
 /** Hard delete, only for a counterparty nothing references. */
 export async function deleteCounterparty(tx: DbTx, scope: Scope, id: string) {
   await load(tx, scope, id);
+  const records = {
+    workspaceId: scope.workspaceId,
+    projectId: scope.projectId,
+    partnerId: id,
+    audience: "crm",
+  };
+  if (
+    (await tx.businessPartnerAddress.findFirst({
+      where: records,
+      select: { id: true },
+    })) ||
+    (await tx.businessPartnerContact.findFirst({
+      where: records,
+      select: { id: true },
+    }))
+  )
+    throw new DomainError("PARTNER_MASTER_IN_USE", 409);
   await assertBusinessPartnerUnreferenced(tx, scope, id);
   await tx.financeCounterparty.deleteMany({
     where: { id, projectId: scope.projectId },

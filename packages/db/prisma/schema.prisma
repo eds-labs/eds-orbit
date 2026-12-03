@@ -738,6 +738,8 @@ model FinanceCostCenter {
 }
 
 model FinanceCounterparty {
+  kind              String?
+  blockedAt         DateTime? @db.Timestamptz(3)
   roles String[] @default([])
   id                String   @id @db.Uuid
   workspaceId       String   @db.Uuid
@@ -4023,6 +4025,9 @@ model InventoryVariantTagExclusion {
 
 /// Shared business addresses. CRM-only customer data remains in its originating model.
 model BusinessPartnerAddress {
+  audience    String @default("inventory")
+  label       String?
+  isDefault   Boolean @default(false)
   id          String  @id @db.Uuid
   workspaceId String  @db.Uuid
   projectId   String  @db.Uuid
@@ -4042,6 +4047,13 @@ model BusinessPartnerAddress {
 
 /// Shared company-level or designated external contact, bounded by the calling role.
 model BusinessPartnerContact {
+  audience       String @default("inventory")
+  salutation     String?
+  title          String?
+  firstName      String?
+  lastName       String?
+  mobile         String?
+  preferredChannel String?
   id          String  @id @db.Uuid
   workspaceId String  @db.Uuid
   projectId   String  @db.Uuid
@@ -5135,4 +5147,44 @@ model InventoryProductOperationCheck {
   recordedBy String
   evaluatedAt DateTime @db.Timestamptz(3)
   @@index([projectId, referenceKind, referenceId, evaluatedAt], map: "inventory_operation_check_reference_idx")
+}
+
+model SalesCustomerGroup {
+  id          String  @id @db.Uuid
+  workspaceId String  @db.Uuid
+  projectId   String  @db.Uuid
+  code        String
+  name        String
+  description String?
+  active      Boolean @default(true)
+  version     Int     @default(1)
+
+  @@unique([workspaceId, projectId, id])
+  @@unique([projectId, code])
+}
+
+model SalesCustomerProfile {
+  id              String    @id @db.Uuid
+  workspaceId     String    @db.Uuid
+  projectId       String    @db.Uuid
+  partnerId       String    @db.Uuid
+  number          Int
+  customerSince   DateTime? @db.Date
+  legalForm       String?
+  industry        String?
+  website         String?
+  registryNumber  String?
+  groupId         String?   @db.Uuid
+  active          Boolean   @default(true)
+  version         Int       @default(1)
+
+  @@unique([projectId, partnerId])
+  @@unique([projectId, number])
+  @@index([projectId, groupId, active])
+}
+
+model SalesCustomerNumber {
+  projectId   String @id @db.Uuid
+  workspaceId String @db.Uuid
+  lastNumber  Int
 }

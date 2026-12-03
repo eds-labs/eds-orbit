@@ -381,13 +381,25 @@ try {
     'GRANT UPDATE ("name","ownerPartnerId","logoFileId","website","description","active","version","updatedAt") ON "InventoryBrand" TO orbit_app',
   );
   await migrator.query(
+    'GRANT SELECT,INSERT ON "SalesCustomerProfile","SalesCustomerGroup","SalesCustomerNumber" TO orbit_app',
+  );
+  await migrator.query(
+    'GRANT UPDATE ("customerSince","legalForm","industry","website","registryNumber","groupId","active","version") ON "SalesCustomerProfile" TO orbit_app',
+  );
+  await migrator.query(
+    'GRANT UPDATE ("name","description","active","version") ON "SalesCustomerGroup" TO orbit_app',
+  );
+  await migrator.query(
+    'GRANT UPDATE ("lastNumber") ON "SalesCustomerNumber" TO orbit_app',
+  );
+  await migrator.query(
     'GRANT SELECT,INSERT,DELETE ON "BusinessPartnerAddress","BusinessPartnerContact","InventoryManufacturerBrand","InventoryManufacturerDocument" TO orbit_app',
   );
   await migrator.query(
-    'GRANT UPDATE ("kind","street","houseNumber","extra","postalCode","city","region","countryCode") ON "BusinessPartnerAddress" TO orbit_app',
+    'GRANT UPDATE ("kind","street","houseNumber","extra","postalCode","city","region","countryCode","label","isDefault") ON "BusinessPartnerAddress" TO orbit_app',
   );
   await migrator.query(
-    'GRANT UPDATE ("kind","name","department","jobTitle","email","phone","preferred") ON "BusinessPartnerContact" TO orbit_app',
+    'GRANT UPDATE ("kind","name","department","jobTitle","email","phone","preferred","salutation","title","firstName","lastName","mobile","preferredChannel") ON "BusinessPartnerContact" TO orbit_app',
   );
   await migrator.query(
     'GRANT UPDATE ("kind","label","validFrom","validUntil","version","updatedAt") ON "InventoryManufacturerDocument" TO orbit_app',

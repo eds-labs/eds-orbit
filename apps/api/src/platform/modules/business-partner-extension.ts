@@ -2,7 +2,7 @@ import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { DomainError } from "../shared.ts";
 export type BusinessPartnerExtension = {
-  validateDefaults(
+  validateDefaults?(
     tx: DbTx,
     s: Scope,
     input: { categoryId?: string | null; allocation?: unknown },
@@ -20,10 +20,13 @@ export async function validateBusinessPartnerDefaults(
   s: Scope,
   input: { categoryId?: string | null; allocation?: unknown },
 ) {
-  if (!extensions.length && (input.categoryId || input.allocation))
+  if (
+    !extensions.some((extension) => extension.validateDefaults) &&
+    (input.categoryId || input.allocation)
+  )
     throw new DomainError("PARTNER_DEFAULTS_UNAVAILABLE", 409);
   for (const extension of extensions)
-    await extension.validateDefaults(tx, s, input);
+    await extension.validateDefaults?.(tx, s, input);
 }
 export async function assertBusinessPartnerUnreferenced(
   tx: DbTx,

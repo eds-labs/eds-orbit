@@ -7,19 +7,24 @@ import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import type { PermissionDef } from "../../../../../packages/module-contracts/src/index.ts";
 import { scopeFor, type Auth } from "../../platform/tenancy/auth.ts";
 import { requireModule } from "./gate.ts";
+import { userScoped } from "../../platform/tenancy/scope.ts";
 type Params = { projectId: string; id?: string; number?: string };
 export async function inModule<T>(
   auth: Auth,
   req: Parameters<typeof scopeFor>[1],
   permission: PermissionDef,
   fn: (tx: DbTx, s: Scope, params: Params) => Promise<T>,
+  options?: { personal: true },
 ) {
   const p = req.params as Params;
   const s = await scopeFor(auth, req, p.projectId, permission);
+  const work = async (tx: DbTx) => {
+    await requireModule(tx, s);
+    return fn(tx, s, p);
+  };
   return jsonSafe(
-    await scoped(s.workspaceId, s.projectId, async (tx) => {
-      await requireModule(tx, s);
-      return fn(tx, s, p);
-    }),
+    await (options?.personal
+      ? userScoped(s, work)
+      : scoped(s.workspaceId, s.projectId, work)),
   );
 }

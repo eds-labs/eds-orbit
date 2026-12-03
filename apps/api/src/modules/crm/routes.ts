@@ -12,7 +12,59 @@ import { requireModule } from "./gate.ts";
 import { READ, WRITE } from "./permissions.ts";
 import * as clients from "./client-records.ts";
 import * as partners from "./counterparties.ts";
+import {
+  changePartnerMaster,
+  createPartnerMaster,
+  listPartnerMaster,
+  partnerMasterDetail,
+  partnerSort,
+} from "./partner-master.ts";
+import {
+  directoryPreferenceSchema,
+  readListPreference,
+  writeListPreference,
+} from "../../platform/modules/record-list-preference.ts";
+const partnerPreference = directoryPreferenceSchema(partnerSort);
+const partnerListId = "crm.partner_master";
+
 export const routes: RoutesContribution = ({ app, auth }) => {
+  const master = "/api/projects/:projectId/crm/partners";
+  app.get(master + "/list-preference", (req) =>
+    inModule(
+      auth,
+      req,
+      READ,
+      (tx, s) => readListPreference(tx, s, partnerListId, partnerPreference),
+      { personal: true },
+    ),
+  );
+  app.put(master + "/list-preference", (req) =>
+    inModule(
+      auth,
+      req,
+      READ,
+      (tx, s) =>
+        writeListPreference(tx, s, partnerListId, partnerPreference, req.body),
+      { personal: true },
+    ),
+  );
+  app.post(master, (req) =>
+    inModule(auth, req, WRITE, (tx, s) => createPartnerMaster(tx, s, req.body)),
+  );
+  app.get(master, (req) =>
+    inModule(auth, req, READ, (tx, s) => listPartnerMaster(tx, s, req.query)),
+  );
+  app.get(master + "/:id", (req) =>
+    inModule(auth, req, READ, (tx, s, p) =>
+      partnerMasterDetail(tx, s, z.uuid().parse(p.id)),
+    ),
+  );
+  app.patch(master + "/:id", (req) =>
+    inModule(auth, req, WRITE, (tx, s, p) =>
+      changePartnerMaster(tx, s, z.uuid().parse(p.id), req.body),
+    ),
+  );
+
   for (const b of [
     "/api/projects/:projectId/finance",
     "/api/projects/:projectId/crm",

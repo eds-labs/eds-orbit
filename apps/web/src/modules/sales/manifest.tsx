@@ -1,6 +1,7 @@
-import { Receipt } from "lucide-react";
+import { Receipt, UsersRound } from "lucide-react";
 import type { WebModule } from "@/platform/shell/types";
 import { SalesView } from "./sales";
+import { CustomerWorkspace } from "./customer-workspace";
 export const salesWeb: WebModule = {
   id: "sales",
   optIn: true,
@@ -15,6 +16,16 @@ export const salesWeb: WebModule = {
       component: SalesView,
       legacyPaths: ["/finance/sales"],
       nav: { label: { en: "Sales", de: "Vertrieb" }, icon: Receipt, order: 0 },
+    },
+    {
+      key: "sales-customers",
+      path: "customers",
+      component: CustomerWorkspace,
+      nav: {
+        label: { en: "Customers", de: "Kunden" },
+        icon: UsersRound,
+        order: 1,
+      },
     },
   ],
 };

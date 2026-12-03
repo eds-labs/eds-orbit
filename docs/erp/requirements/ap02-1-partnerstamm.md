@@ -1,0 +1,23 @@
+# AP02.1 — Shared business partners
+
+Status: partial. CRM manages shared legal identity and a CRM-audience address/contact collection. Inventory retains its existing manufacturer operations and data audience. Sales and Purchasing deliberately consume only the identity projection today.
+
+## Contract and persistence
+
+- `FinanceCounterparty.id` remains the canonical project identity. `CrmCompany.name` remains the imported CRM display value. Renaming a partner preserves links and historical documents.
+- CRM list, detail, create and versioned mutation live under `/api/projects/:projectId/crm/partners`. Creation and renaming detect normalized name collisions and require explicit confirmation for distinct records. The API returns no generic tax, Finance defaults or CRM document data.
+- The CRM editor explicitly creates, updates or removes one scoped child at a time under the identity version. Addresses support multiple purpose-specific rows and a single default per purpose. Contacts support role, names, department, position, phone, mobile and preferred channel. Audit records operation, identifiers and field names.
+- Migration `202612030101_crm_partner_directory` preserves old manufacturer rows, IDs, safety evidence FKs and legacy defaults through the `inventory` audience. The old manufacturer list, search and replacement code operate only on that audience after upgrade. Business partner tables now have one CRM manifest owner. Existing safety reference checks still prevent deletion of a linked manufacturer address/contact.
+- The browser uses a paginated, sortable table, per-user project list preferences, a resizable quick pane and a full view sharing an in-memory draft. The CRM status is visible as a CRM state. It has no automatic effect on authorization, marketing or Sales/Finance releases.
+
+## Verification
+
+- `inventory-manufacturers.integration.test.ts` and `inventory-product-safety.integration.test.ts` passed (11 tests). The AP02 case exercises CRM-off behavior in the surrounding suite, CRM read/write scope, a stale mutation, an Inventory child ID rejected by CRM, private preferences, a mobile-only contact and manufacturer writes preserving CRM data.
+- `ap02-crm-partners.spec.ts` passed in Chromium with the isolated fixture. It exercised server search, selection, shipping address edit, an unsaved quick-to-full draft, save and return-to-list focus at 1280, 390 and 320 px.
+- `test-ap02-upgrade.ts` confirmed partner, manufacturer, CRM entity, legacy contact/address IDs and historical Sales offer snapshot on an isolated AP01.7b upgrade.
+
+## Open requirements
+
+- Legacy CRM role tags support views, but the canonical directory lacks a live, least-privilege unified projection of separate Sales customer, Purchasing supplier and Inventory manufacturer profiles. Cross-module write visibility and a manufacturer-to-commercial role migration remain explicit tasks.
+- Address and contact operations cover CRM. Order/shipment snapshots, CRM or Finance consumers of defaults, audience delegation and full independent Purchasing customer/supplier address editing remain open.
+- There is no ERP-wide blocking/deletion workflow, contact-consent enforcement, or authorized audit timeline UI. CRM state and audit records are only corresponding partial evidence.

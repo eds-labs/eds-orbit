@@ -86,12 +86,12 @@ function manufacturerRows(
     JOIN partner_names p ON p.id=m."partnerId"
     LEFT JOIN LATERAL (
       SELECT a."countryCode" FROM "BusinessPartnerAddress" a
-      WHERE a."projectId"=m."projectId" AND a."workspaceId"=m."workspaceId" AND a."partnerId"=m."partnerId"
+      WHERE a."projectId"=m."projectId" AND a."workspaceId"=m."workspaceId" AND a."partnerId"=m."partnerId" AND a.audience='inventory'
       ORDER BY CASE a.kind WHEN 'business' THEN 0 WHEN 'registered' THEN 1 ELSE 2 END, a.id LIMIT 1
     ) address ON true
     LEFT JOIN LATERAL (
       SELECT c.email, c.phone FROM "BusinessPartnerContact" c
-      WHERE c."projectId"=m."projectId" AND c."workspaceId"=m."workspaceId" AND c."partnerId"=m."partnerId"
+      WHERE c."projectId"=m."projectId" AND c."workspaceId"=m."workspaceId" AND c."partnerId"=m."partnerId" AND c.audience='inventory'
       ORDER BY c.preferred DESC, CASE c.kind WHEN 'general' THEN 0 WHEN 'contact' THEN 1 ELSE 2 END, c.id LIMIT 1
     ) contact ON true
     WHERE m."workspaceId"=${workspace}::uuid AND m."projectId"=${project}::uuid
@@ -112,10 +112,10 @@ function manufacturerRows(
         strpos(lower(p.name), lower(${filter.q}))>0
         OR strpos(lower(m."displayName"), lower(${filter.q}))>0
         OR EXISTS (SELECT FROM "BusinessPartnerAddress" a WHERE a."projectId"=m."projectId"
-          AND a."workspaceId"=m."workspaceId" AND a."partnerId"=m."partnerId"
+          AND a."workspaceId"=m."workspaceId" AND a."partnerId"=m."partnerId" AND a.audience='inventory'
           AND strpos(lower(concat_ws(' ',a.city,a."countryCode")),lower(${filter.q}))>0)
         OR EXISTS (SELECT FROM "BusinessPartnerContact" c WHERE c."projectId"=m."projectId"
-          AND c."workspaceId"=m."workspaceId" AND c."partnerId"=m."partnerId"
+          AND c."workspaceId"=m."workspaceId" AND c."partnerId"=m."partnerId" AND c.audience='inventory'
           AND strpos(lower(concat_ws(' ',c.name,c.email,c.phone)),lower(${filter.q}))>0)
       )`
           : Prisma.empty
@@ -185,7 +185,11 @@ export async function manufacturerDetails(tx: DbTx, s: Scope, id: string) {
   );
   if (!manufacturer) throw new DomainError("NOT_FOUND", 404);
   const scoped = scopeFields(s);
-  const partner = { ...scoped, partnerId: manufacturer.partnerId };
+  const partner = {
+    ...scoped,
+    partnerId: manufacturer.partnerId,
+    audience: "inventory",
+  };
   const [addresses, contacts, brands] = await Promise.all([
     tx.businessPartnerAddress.findMany({
       where: partner,
@@ -255,7 +259,7 @@ async function replaceAddresses(
   partnerId: string,
   rows: AddressInput[],
 ) {
-  const where = { ...scopeFields(s), partnerId };
+  const where = { ...scopeFields(s), partnerId, audience: "inventory" };
   const prior = await tx.businessPartnerAddress.findMany({
     where,
     select: { id: true },
@@ -267,7 +271,7 @@ async function replaceAddresses(
   if (
     removed.length &&
     (await tx.inventoryProductSafety.findFirst({
-      where: { ...where, addressId: { in: removed } },
+      where: { ...scopeFields(s), partnerId, addressId: { in: removed } },
       select: { articleId: true },
     }))
   )
@@ -301,7 +305,7 @@ async function replaceContacts(
   partnerId: string,
   rows: ContactInput[],
 ) {
-  const where = { ...scopeFields(s), partnerId };
+  const where = { ...scopeFields(s), partnerId, audience: "inventory" };
   const prior = await tx.businessPartnerContact.findMany({
     where,
     select: { id: true, preferred: true },
@@ -313,7 +317,7 @@ async function replaceContacts(
   if (
     removed.length &&
     (await tx.inventoryProductSafety.findFirst({
-      where: { ...where, contactId: { in: removed } },
+      where: { ...scopeFields(s), partnerId, contactId: { in: removed } },
       select: { articleId: true },
     }))
   )

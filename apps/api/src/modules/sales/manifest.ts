@@ -10,6 +10,9 @@ export const salesModule: ServerModule = {
   permissions,
   tables: [
     "FinanceIssuerRelease",
+    "SalesCustomerProfile",
+    "SalesCustomerNumber",
+    "SalesCustomerGroup",
     "FinanceSaleOffer",
     "FinanceSaleOrder",
     "FinanceSaleLine",
