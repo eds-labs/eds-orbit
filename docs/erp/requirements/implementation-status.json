@@ -7818,10 +7818,10 @@
     {
       "requirementId": "LIE-035",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
         "docs/erp/requirements/ap02-7-lieferantendaten.md",
@@ -7833,9 +7833,9 @@
         "Observed — CRM CSV preview/confirm can import a supplier's company/contact identity if linked to its partner; the same UI does not accept supplier product/price files.",
         "Gap or follow-up — Add supplier dataset schema and staged import flow; CRM CSV test covers contact only.",
         "Audit dependencies — LIE-034, LIE-039, LIE-041",
-        "AP02 local review — Scoped CSV preview uses real supplier SKU/GTIN source mapping, ambiguity checks and UTF-8 bounds. Persistent mappings, staged changes and apply remain open."
+        "AP02 local review — Bounded local CSV preview, exact price preparation, explicit approval and native application verified through real HTTP and Chromium flows."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T13:07:34Z"
     },
     {
       "requirementId": "LIE-036",
@@ -7900,12 +7900,13 @@
     {
       "requirementId": "LIE-039",
       "status": {
-        "database": "missing",
-        "backend": "missing",
+        "database": "partial",
+        "backend": "partial",
         "frontend": "missing",
         "tests": "missing"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-7-lieferantendaten.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-039"
       ],
       "relatedIssues": [],
@@ -7913,9 +7914,10 @@
       "notes": [
         "Observed — CRM CSV is manually confirmed company/contact setup, not automated ingestion of versioned supplier price lists.",
         "Gap or follow-up — Build a scoped job with source version, mapping, price-list candidate and reconciliation.",
-        "Audit dependencies — LIE-021, LIE-034, LIE-041, LIE-042"
+        "Audit dependencies — LIE-021, LIE-034, LIE-041, LIE-042",
+        "AP02 local review — The native approved CSV application is available. The automated source fetch, scheduler, job reconciliation and operations UI remain open."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T13:07:34Z"
     },
     {
       "requirementId": "LIE-040",
@@ -7955,19 +7957,20 @@
         "Observed — InventoryArticle.ean provides one existing candidate identifier. No supplier-item number relation or source column map is present.",
         "Gap or follow-up — Define supplier number vs EAN precedence, ambiguity review and validated staging without overwriting canonical items.",
         "Audit dependencies — ART-003, BEZ-003, LIE-039",
-        "AP02 local review — Scoped CSV preview uses real supplier SKU/GTIN source mapping, ambiguity checks and UTF-8 bounds. Persistent mappings, staged changes and apply remain open."
+        "AP02 local review — Explicit per-file mapping and actual SKU/GTIN match to scoped sources, with validated price fields. Reusable versioned mapping profiles remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T13:07:34Z"
     },
     {
       "requirementId": "LIE-042",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-7-lieferantendaten.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-042"
       ],
       "relatedIssues": [],
@@ -7975,9 +7978,10 @@
       "notes": [
         "Observed — Generic approval tooling and CRM identity preview exist. They do not bind review to a supplier price revision.",
         "Gap or follow-up — Stage an exact diff; authorize approval e.g. by project purchaser; reject changed/replayed application.",
-        "Audit dependencies — LIE-039, PRE-017"
+        "Audit dependencies — LIE-039, PRE-017",
+        "AP02 local review — An owner can approve or reject the exact staged price diff. The approved batch is applied once with stale-version checks, existing price-history writes and rollback on failure."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T13:07:34Z"
     },
     {
       "requirementId": "LIE-043",

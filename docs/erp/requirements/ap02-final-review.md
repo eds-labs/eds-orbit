@@ -18,6 +18,7 @@ All screenshots contain synthetic fixture data. The [browser fixture](ap02-brows
 | Cancel outstanding quantity, supplier return and replacement intake | [Cancellation](../../evidence/ap02/purchasing-cancellation-390.png), [supplier return](../../evidence/ap02/purchasing-return-390.png), [replacement](../../evidence/ap02/purchasing-replacement-390.png) |
 | Purchase order overview and full record | [2560 px](../../evidence/ap02/purchasing-overview-2560.png), [390 px](../../evidence/ap02/purchasing-overview-390.png), [320 px](../../evidence/ap02/purchasing-overview-320.png) |
 | Supplier CSV preview with real source matching | [1280 px](../../evidence/ap02/supplier-preview-1280.png), [390 px](../../evidence/ap02/supplier-preview-390.png) |
+| Supplier CSV price approval and idempotent application | [Approval at 390 px](../../evidence/ap02/supplier-price-approval-390.png), [application at 390 px](../../evidence/ap02/supplier-price-application-390.png) |
 
 ## Scope and commit evidence
 
@@ -29,11 +30,11 @@ All screenshots contain synthetic fixture data. The [browser fixture](ap02-brows
 | AP02.4 | Finance payment methods/terms and immutable Sales payment-condition snapshots. | `8a26c680` |
 | AP02.5 | Supplier/article identities, preferred-source compare-and-set, effective prices and exact historical price revisions. | `31bcc7a0` |
 | AP02.6 | Verified local order lifecycle for stock-tracked goods, including approval, partial receipts, outstanding-quantity cancellation, supplier returns, linked replacements and the filtered order workspace. | Approval and receipt `db522ebd`, cancellation `3fec859a`, returns and replacements `67086003`. Overview `ab140501`. |
-| AP02.7 | CSV preview using real authorized sources, supplier SKU and GTIN. | `31bcc7a0` |
+| AP02.7 | Scoped CSV preview, immutable price preparation and exact owner decision, then native transactional application with a durable receipt. | Preparation and decision `a639a410`, application `71e46d83`. |
 | AP02.8 | Permissioned CRM projection of native Sales offers, orders, deliveries and issued invoices. | `d5bcff85` |
 | AP02.9 | Catalog matrix, API surface, license checks, synthetic upgrade, browser and release handoff. | API fixture `f9a68970`. See local Git history for this report. |
 
-The matrix contains 157 rows. Ten rows have verification in all four layers, including the seven AP02.6 requirements. The remaining rows include implemented, partially implemented and missing layers. The package reports record the distinct source contracts and remaining acceptance work. OpenAPI includes 45 added paths since the AP02 base. The continuation updates three existing Purchasing order contracts. The versioned v1 API is unchanged.
+The matrix contains 157 rows. Twelve rows have verification in all four layers, including the seven AP02.6 requirements and the AP02.7 CSV import and price approval. The remaining rows include implemented, partially implemented and missing layers. The package reports record the distinct source contracts and remaining acceptance work. OpenAPI includes 50 added paths since the AP02 base. AP02.6 updated three existing Purchasing order contracts. AP02.7 added five scoped import paths. The versioned v1 API is unchanged.
 
 ## Authorization and licensing evidence
 
@@ -52,11 +53,11 @@ Tests use generated isolated credentials, including a signed Purchasing fixture 
 
 ## Integration, migration and priority work
 
-- Re-fetched `origin/main` at `61a2e929`. No schema or owner-contract drift appeared since baseline. All twelve added AP02 migrations applied locally. No AP01 migration contents changed.
+- Re-fetched `origin/main` at `61a2e929`. No schema or owner-contract drift appeared since baseline. All fourteen added AP02 migrations applied locally. No AP01 migration contents changed.
 - Upgraded the full baseline (88 migrations) on a dedicated PostgreSQL database populated with synthetic legacy records. [Preservation probe](../../../scripts/test-ap02-upgrade.ts) confirmed unchanged partner, manufacturer, company, address, contact and existing Sales offer snapshot. AP02 added a forward cascade correction for draft reference checks after detecting workspace teardown ordering in a real test. Historical references still restrict targeted deletes.
 - Order issuance, ordinary and replacement receipt, outstanding-quantity cancellation and supplier return are verified locally. Non-stock acceptance, payable, credit and supplier transmission each need separately authorized contracts.
 - Next attach authorized customer and supplier defaults and Finance-owned credit, tax, debtor/creditor and sensitive banking projections. Add AP03 price precedence, AP04 delivery configuration, AP05 partner metadata, and the AP06/AP07 source capabilities when their real contracts are available.
-- Before enabling imported price or stock changes, add durable staging, approval and idempotent apply, then define and approve each transport/provider mapping. The CSV preview performs read-only scope and mapping validation.
+- CSV price changes have durable staging, an exact owner decision and idempotent application. Supplier-stock observations, reusable mapping profiles, scheduling and concrete transport specifications remain open.
 - Complete partner history with correction-aware Finance, Logistics and Contracts projections and explicit source links. Follow the production schema approval, CI, restore and live acceptance steps separately.
 
 See [AP02.9](ap02-9-gesamtabnahme.md) for merge, deployment and rollback preparation. All changes are local commits. Production rollout requires separate approval.
@@ -70,7 +71,7 @@ See [AP02.9](ap02-9-gesamtabnahme.md) for merge, deployment and rollback prepara
 | Application | `pnpm lint`, `pnpm typecheck` and `pnpm build` passed. The build used Node 24.18.0, installed lockfile dependencies and the regenerated Prisma client. |
 | Targeted regression | 153 tests passed across 15 Vitest files covering the affected Inventory, CRM, Sales, Finance, Purchasing, access matrix, RLS, registry, settings and database guards. A further 35 web navigation and modular-route tests passed. |
 | Browser | Six AP02 Chromium scenarios passed in one run against the synthetic API and PostgreSQL. An expanded Finance scenario also passed against the built app and verified creation of payment methods as well as terms. Purchasing supplier/source and price controls were additionally checked in the actual shell at mobile, breakpoint and desktop widths. The documented screenshots are English. German UI rendering and the wider unrelated repository browser suite were not part of this fixture run. |
-| Forward migrations | The disposable AP02 upgrade DB reached 100 migrations. The historical AP01.7b probe, sourced draft, issued order and matching received stock remained intact. The real-role grant checks also passed. |
+| Forward migrations | The disposable AP02 upgrade DB reached 102 migrations. The historical AP01.7b probe, sourced draft, issued order and matching received stock remained intact. The two AP02.7 upgrades also preserved an approved staged package through the application migration. Real-role grant checks passed. |
 
 ### Full regression run
 
@@ -80,3 +81,6 @@ Before starting order approval and partial receipts, the full equivalent run on 
 
 
 The AP02.6 continuation then passed 215 focused Vitest checks (one skipped) across backend, permission, Inventory, worker and web shell files. All four AP02 Purchasing Chromium scenarios passed together. Migrations 110–112, their least-privilege grants and the change to 100 migrations in the preserved synthetic upgrade database passed. The exact branch and fixture verification are recorded in [AP02.6](ap02-6-beschaffung.md) and the [progress log](ap02-progress.md).
+
+
+AP02.7 added the six scoped method/path combinations for CSV price preparation, listing, decision, readback and application across five new paths. The combined Purchasing integration passed ten cases and six Chromium scenarios passed in one run. The two migrations were rehearsed in sequence on the historical synthetic database. See [AP02.7 evidence](ap02-7-lieferantendaten.md) for stale, replay, rollback, scoped price history and remaining transport work.

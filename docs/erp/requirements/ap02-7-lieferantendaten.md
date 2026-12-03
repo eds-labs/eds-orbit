@@ -1,42 +1,53 @@
-# AP02.7 — Supplier data and interfaces
+# AP02.7 — Supplier CSV price preparation, approval and application
 
-Status `partial`. AP02.5 supplies persisted supplier/article identities and source versions. A scoped CSV preview validates and matches a local file against those links. Feed profiles, staging, price approvals, stock observations, scheduler and external adapters remain open. The repository source review used `61a2e92982f4fe27347eab8d4c47479413c8332c`.
+AP02.7 is partial. Purchasing can preview a local supplier CSV, freeze the exact price changes, require explicit owner approval, and apply the accepted package once. Reusable mapping profiles, supplier-stock freshness, scheduled ingestion, XML and external transports remain separate work. The native Purchasing source price timeline remains authoritative.
 
-## Existing infrastructure and boundaries
+## Local CSV contracts
 
-| Source | Reuse for supplier data | Boundary |
-| --- | --- | --- |
-| [CRM identity CSV](../../../apps/api/src/modules/crm/client-records.ts) and [Ads connector CSV](../../../packages/connectors/src/csv.ts) | `csv-parse/sync` is a direct dependency. Both workflows illustrate restricted headers, previews or row-level validation. | CRM CSV maps company/contact identity. Ads CSV maps ad metrics. Neither is an authorized supplier-item ingestion or pricing service. |
-| [Project connections](../../../apps/api/src/platform/connections/project-connections.ts) and [secret store](../../../apps/api/src/platform/connections/project-secrets.ts) | Store scoped connection metadata and reference secrets by ID through the owning provider. | Existing connectors supply no supplier API, SFTP or EDI contract. Parameterized fixtures can run locally when a transport is specified. |
-| [Platform files](../../../apps/api/src/platform/files/files.ts) | Bind a staged upload to the project and source owner before parsing, with retention and source permissions. | Upload and document permissions alone do not authorize Purchasing writes. Keep raw file contents out of logs, audit entries and price summaries. |
-| [Jobs and retries](../../../apps/api/src/platform/jobs/enqueue.ts), [job module access](../../../apps/api/src/platform/jobs/module-access.ts), [scheduler](../../../apps/api/src/platform/jobs/scheduler.ts) | Register a Purchasing-owned job after the source/apply contract exists. Recheck effective module and user/service authority before fetching and before applying. | Absence of provider or entitlement yields an explicit failed/unavailable state. Preserve feed provenance and a durable batch/request key through retries. |
-| [Action routes](../../../apps/api/src/platform/http/actions.ts) and [governance authorization](../../../apps/api/src/platform/governance/authorization.ts) | Use an approval for the exact batch, source version, mapping version, proposed diff and expected current price versions. | Generic approval alone has no supplier price handler or apply semantics. |
-| [Inventory identifiers and variants](../../../apps/api/src/modules/inventory/identifiers.ts), [variant identity](../../../apps/api/src/modules/inventory/variant-identity.ts) and [Fiscal price context](../../../apps/api/src/modules/finance/money.ts) | Reuse canonical article/variant identity, GTIN text handling and exact monetary conventions. | Purchasing owns supplier item-number matching and external quantity observations. Inventory owns internal quantities and movement. |
+All routes start at `/api/projects/:projectId/purchasing/suppliers/:id`.
 
-## CSV identity preview
-
-`POST /api/projects/:projectId/purchasing/suppliers/:id/import-preview` accepts a JSON envelope with base64-encoded CSV bytes, delimiter (comma, semicolon or tab) and one or both explicit `columns.supplierSku` and `columns.gtin` header names. The file is decoded as strict UTF-8 with optional BOM. Processing is limited to 128 KiB, 250 data rows, 50 columns, and 4096 characters per record. Both mapped fields remain text through parsing. Additional headers are tolerated for supplier exports. Their values do not enter the preview or other app records. Row numbers count non-empty CSV records after the header, including quoted multiline records as one row.
-
-The operation requires Purchasing write permission, a live Purchasing project and active supplier, and the caller's independent Inventory read authority. Supplier SKU lookup uses the existing NFC, case-insensitive key within that supplier and project. Checksum-validated GTIN lookup uses Inventory scanner normalization across the primary EAN and GTIN/EAN/UPC aliases. GTIN must resolve to an article already linked to the supplier. If both identifiers are supplied they must match the same article. Ambiguous, mismatched, invalid, repeated, inactive and unavailable identities are marked per row. Only a match yields source ID/version and a narrow article projection. The preview has no side effects on files, supplier-source records, prices, stock or jobs. The Purchasing workspace exposes this as an Import section for writers.
-
-## Requirements and remaining work
-
-| ID | Current evidence and next action |
+| Operation | Contract |
 | --- | --- |
-| LIE-034 | Scoped connection infrastructure exists. Define one authorized partner API profile, authenticated transport, response limits, error classes and source provenance before any real integration. |
-| LIE-035 | Local bounded CSV identity preview implemented. Persisted mapping profiles, validation of commercial fields and applying an approved import remain open. |
-| LIE-036 | Define supplier XML shape and mapping first. Parse without DTD or external entity resolution under document depth, byte and row caps. |
-| LIE-037 | Transfer format and transport contract remain open. Establish host identity verification, path boundaries, timeout/size limits and scoped secret references for approved SFTP profiles. |
-| LIE-038 | EDI message profile and version, immutable source message identity, acknowledgement and reconciliation semantics remain open. |
-| LIE-039 | Add a Purchasing-owned source-version and feed checkpoint, deterministic import candidates and a registered scoped job after AP02.5 supplies authoritative price updates. |
-| LIE-040 | Add an observed supplier quantity and source timestamp under the AP02.5 source owner. Reject out-of-order observations and isolate them from internal stock movement. |
-| LIE-041 | Explicit per-request column selection and exact supplier SKU/GTIN match against a persisted source and Inventory article verified. Versioned mapping profiles and purchase unit/quantity conversion remain open. |
-| LIE-042 | Stage an immutable candidate diff and persist a unique replay key plus payload identity. Require explicit approval and atomically compare source/price versions before writing. Apply the whole approved batch or roll back. |
+| `POST /import-preview` | Read-only identity preview. It accepts explicit supplier SKU and/or GTIN header mapping and uses the existing Purchasing source links and authorized Inventory article matching. Ambiguous, conflicting and duplicate identities have row-specific diagnostics. |
+| `POST /import-batches` | A Purchasing price writer prepares the selected file. In addition to identity columns, map net price, currency, purchase unit and ISO effective date. The result is a frozen before/after diff, exact unit ratio, expected source version and opaque package digest. |
+| `GET /import-batches` and `GET /import-batches/:batchId` | Price readers can browse supplier-scoped batches and the preserved package, owner decision and application receipt. `GET /import-batches/by-request/:requestId` recovers the first result after an interrupted preparation response. |
+| `POST /import-batches/:batchId/decision` | Purchasing owners explicitly approve or reject the supplied package digest. Exactly one terminal decision can be recorded. Its scoped request UUID and payload identity support exact replay. |
+| `POST /import-batches/:batchId/apply` | A Purchasing price writer with current Inventory read authority submits the approved package digest and application request UUID. The server returns the immutable receipt with the native price revision IDs. |
 
-## Validation and release boundary
+The parser uses strict UTF-8 with optional BOM and a comma, semicolon or tab separator. It limits uploads to 128 KiB, 250 data rows, 50 columns and 4096 characters per record. Prices use an exact decimal string with up to six decimal places and either decimal dot or comma. Thousands separators are unsupported. SKU and GTIN cells remain text, including leading zeroes. The server verifies the purchase unit and supported currency and keeps invalid-row responses to row numbers and symbolic issue codes. A bad row prevents the entire package from being prepared. A price with the same effective date, unit ratio, currency and exact value as the current effective revision is unchanged. Unchanged rows are skipped and an all-unchanged file creates no batch.
 
-The isolated `apps/api/tests/purchasing.integration.test.ts` case `previews an actual supplier CSV` covers UTF-8 BOM, semicolon, leading zeros, a GTIN alias, wrong/conflicting identities, repeated source rows, malformed UTF-8/CSV, duplicate headers, row count, viewer denial, foreign project, Inventory deactivation and equality of source records before and after the preview. It uses no external network providers or commercial writes. No AP02.7 schema change is required. Rolling back the feature removes its transient UI and endpoint independently of persisted sources.
+The native [supplier import view](../../../apps/web/src/modules/purchasing/supplier-import-preview.tsx) keeps identity preview separate from preparation. Its [batch review](../../../apps/web/src/modules/purchasing/supplier-import-batches.tsx) shows saved status, old and new exact prices, and the decision and application history. It recovers a known result from the scoped API after an ambiguous response. Only opaque request IDs are kept in browser session storage. The database keeps the file's fingerprint and mapping provenance plus the commercial diff. Raw CSV bytes and unrelated cells stay out of storage, audit and logs.
 
-Chromium passed the [native supplier preview flow](../../../apps/web/tests/supplier-import-preview.spec.ts) in the synthetic shared browser fixture. The test creates a supplier, article and persisted source through the local API, uploads a UTF-8 BOM fixture, maps the CSV header, checks both a matching and unlinked row and confirms source equality before and after preview. It checks page width at 1280, 390 and 320 px. Reproduce with `E2E_SUPPLIER_IMPORT=1 E2E_SEED=.runtime/ap02/browser-user.json PLAYWRIGHT_BASE_URL=http://localhost:4320 pnpm exec playwright test supplier-import-preview.spec.ts`. [Desktop evidence](../../evidence/ap02/supplier-preview-1280.png) · [Mobile evidence](../../evidence/ap02/supplier-preview-390.png)
+## Approval and atomic application
 
-Before adding application of a batch, model authoritative price/stock fields and currency/unit rules, bind versioned mappings and original file provenance under Purchasing authorization, stage an immutable exact diff, then use an approval and idempotent apply against expected source/price versions. CSV and XML need format/size controls, and concrete API/SFTP/EDI integrations need documented format/transport contracts. Test each runtime boundary with synthetic fixtures before any separate approval for implementation rollout.
+[Preparation and owner decision](../../../apps/api/src/modules/purchasing/supplier-import-batches.ts) are separate operations and leave the price history untouched. The package digest binds the supplier, batch, original file fingerprint, mapping and ordered diff rows. Reads and mutations verify the stored digest. An owner action binds that exact digest to either approval or rejection. The project-scoped approval cannot be replaced by a later contradictory decision.
+
+[Application](../../../apps/api/src/modules/purchasing/supplier-import-apply.ts) uses the same project transaction lock as a manual price change. It rechecks current Purchasing and Inventory authority, verifies the approval and digest, and compares each concrete source, article, version, previous effective price and exact current unit ratio with the prepared snapshot. It uses the existing [price writer](../../../apps/api/src/modules/purchasing/prices.ts) for price revisions, source version changes and audit. All rows and the application receipt commit together. A stale input or failed native write leaves the application unapplied. Restaging is required to approve a different diff after a permanent stale conflict.
+
+A matching application request UUID replays the stored result. A reused key with another batch or digest is a conflict. A fresh key for a closed batch is rejected as already applied, with the original result available from the batch GET. Database uniqueness allows at most one application per batch, and a composite foreign key requires an actual approval for that supplier, project and digest. The batch does not produce Inventory movement, supplier stock observations, financial posting or external calls.
+
+## Data, migration and rollback
+
+[Migration 113](../../../packages/db/prisma/migrations/202612030113_purchasing_import_approval/migration.sql) adds batch, scoped rows and owner decisions. [Migration 114](../../../packages/db/prisma/migrations/202612030114_purchasing_import_application/migration.sql) adds the application receipt. All new tables are append-only for the application role, enforce FORCE RLS, and have supplier/project-scoped references. No backfill is required. Apply schema and grants before application code. A code rollback can hide the new endpoints while retaining import records and native price revisions. When rolling forward, the existing receipts continue to block repeat writes. Keep the approved schema and separate release gates for any production rollout.
+
+The isolated older database was upgraded from 100 to 102 migrations in two steps. Existing price history, drafts, orders, receipt movements and stock kept their fingerprints. Between migrations an approved synthetic batch was recorded, and its original values survived the application migration. The upgrade created neither an application receipt nor a price revision. The older partner, CRM, manufacturer and Sales snapshot probe also passed.
+
+## Requirements
+
+| ID | Current local scope |
+| --- | --- |
+| LIE-034 | Provider API contract and concrete approved partner integration remain open. |
+| LIE-035 | Bounded local CSV preview, audited preparation, approval and native application. |
+| LIE-036 | Supplier XML mapping and hardened parser remain open. |
+| LIE-037 | Approved SFTP/FTP transport and connection contract remain open. |
+| LIE-038 | EDI message profile, mapping and transport remain open. |
+| LIE-039 | Manual CSV application works through approval. A scoped scheduler, source feed versioning and provider fetch remain open. |
+| LIE-040 | Authoritative supplier stock observations and freshness remain pending. Internal Inventory stock is independent. |
+| LIE-041 | Explicit per-file mapping and exact SKU/GTIN match to persisted sources, with validated price fields. Reusable versioned mapping profiles remain open. |
+| LIE-042 | Exact price package, owner approval/rejection and transactional, idempotent application. |
+
+## Validation
+
+- [Purchasing HTTP integration](../../../apps/api/tests/purchasing.integration.test.ts) exercises the actual source-price path, scope and roles, input validation, rejected approval, stale inputs, concurrent replay and rollback under a failed native price update.
+- [Supplier import Chromium spec](../../../apps/web/tests/supplier-import-preview.spec.ts) runs against the [isolated browser fixture](ap02-browser-fixture.md). It exercises read-only preview, row errors, approval and rejection, history after reopening, and a lost application response. Exact replay returns the original receipt and native price ID, and the price timeline gains one revision. Six combined Purchasing scenarios passed. [Approval at 1440 px](../../evidence/ap02/supplier-price-approval-1440.png), [approval at 390 px](../../evidence/ap02/supplier-price-approval-390.png), [application at 1440 px](../../evidence/ap02/supplier-price-application-1440.png), [application at 390 px](../../evidence/ap02/supplier-price-application-390.png).
+- The [progress log](ap02-progress.md) preserves local test commands, outcomes, commits and the follow-up scope.

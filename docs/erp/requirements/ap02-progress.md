@@ -14,7 +14,7 @@
 | AP02.4 | partial | [Finance conditions](ap02-4-konditionen.md), commit `8a26c680`. Explicit Sales snapshots verified. Profile defaults, procurement and dispatch conditions remain open. |
 | AP02.5 | partial | [Supplier sources](ap02-5-bezugsquellen.md), commit `31bcc7a0`. Scoped source identity, preference and exact revision history. Tiers, quantities and Inventory tab remain open. |
 | AP02.6 | verified locally for stock-tracked goods | [Purchase order lifecycle and evidence](ap02-6-beschaffung.md). Approval and receipt `db522ebd`, cancellation `3fec859a`, returns and replacements `67086003`, order workspace `ab140501`. |
-| AP02.7 | partial | [CSV preview](ap02-7-lieferantendaten.md), commit `31bcc7a0`. Scoped SKU/GTIN match. Profiles, staging, approval, apply and provider adapters remain open. |
+| AP02.7 | partial | [CSV price workflow](ap02-7-lieferantendaten.md). Exact preparation and owner decision `a639a410`, atomic verified application `71e46d83`. Reusable profiles, stock observations, scheduler, XML and external transports remain open. |
 | AP02.8 | partial | [Sales history projection](ap02-8-partnerakte.md), commit `d5bcff85`. Other source projections remain open. |
 | AP02.9 | partial | [Local acceptance report](ap02-final-review.md) and [157-ID matrix](ap02-status-matrix.md). The implemented slices have local evidence. Package-level gates for the remaining features are open. |
 
@@ -29,7 +29,7 @@
 
 ## Continuation
 
-Read the [start task](orbit-erp-ap02/START-TASK.md), the [implementation plan](ap02-plan.md) and the [local acceptance report](ap02-final-review.md). Continue the AP02 program with the remaining AP02.7 staged-import approval and idempotent apply work. AP02.6 stock workflows can be exercised with the [synthetic browser fixture](ap02-browser-fixture.md). Keep non-stock acceptance, regulated transport extensions and financial posting with their respective owner contracts. Re-run the manifest validator and recheck Main before the next migration.
+Read the [start task](orbit-erp-ap02/START-TASK.md), the [implementation plan](ap02-plan.md) and the [local acceptance report](ap02-final-review.md). The local AP02.7 price-import workflow is verified. For the remaining AP02.7 work, define reusable mapping profiles and supplier-stock observation freshness, then implement scoped jobs and transports against approved provider specifications. AP02.6 stock workflows can be exercised with the [synthetic browser fixture](ap02-browser-fixture.md). Keep non-stock acceptance, regulated transport extensions and financial posting with their respective owner contracts. Re-run the manifest validator and recheck Main before the next migration.
 
 ### AP02.6 continuation checkpoint — 2026-12-03
 
@@ -71,3 +71,9 @@ Exercise no price changes during preparation and decision, rejected and stale in
 Approval checkpoint: migration 113, real-role isolation and the seven-case Purchasing HTTP suite passed. It accepts a staged diff from an editor, rejects a viewer and wrong supplier/project, verifies the exact digest, records one owner decision on concurrent replay and leaves the source price history unchanged on approval or rejection. The synthetic 100-to-101 upgrade also preserved priced drafts, source records, orders, receipts, stock and older CRM/Sales relationships. The prepared package stays immutable for the application tranche.
 
 Application checkpoint: migration 114 and the combined Purchasing HTTP suite passed 10/10. The approved price change uses the native price writer under the project transaction lock. Concurrent retries read one receipt. A native failure on the second row rolls back the first price revision, both source versions and the application event. Scope and roles, rejection, stale price and unit conversion, identical-file no-op, and unchanged stock were exercised. The isolated 101-to-102 upgrade retained the pre-existing approval and created no application or price revision.
+
+Final staged price-import verification: 219 tests passed with one skip across 17 targeted backend, Inventory, worker and shell files. All six combined Purchasing Chromium scenarios passed, including identity preview, exact approval, rejection, response-loss recovery and native price-history reconciliation. In the new browser scenario an owner decision left prices untouched, and one applied batch produced one new native revision despite replay. Browser widths from 320 to 1440 px, including both sides of the layout breakpoint, were checked.
+
+The five new scoped paths are reflected in OpenAPI and the generated client. Existing path contracts and the versioned machine API are unchanged. Migration, real-role and access/RLS checks passed. The two upgrade phases retained historical data and approval without applying anything during migration. The exact logs are under `.runtime/ap02/ap027/` and the [AP02.7 package record](ap02-7-lieferantendaten.md) links the tracked tests and screenshots. This is a local implementation checkpoint.
+
+Lint, TypeScript, the optimized application build, plan/catalog checks, framework validation and the Git whitespace check passed. The full four-shard regression remains the earlier frozen AP02 baseline. The staged-import acceptance above is specific to this continuation.

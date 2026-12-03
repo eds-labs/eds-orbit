@@ -7,10 +7,10 @@ AP00 status is historical evidence. The package reports record checks run in thi
 
 | Layer | Verified | Implemented | Partial | Missing |
 | --- | ---: | ---: | ---: | ---: |
-| Database | 17 | 23 | 44 | 73 |
-| Backend | 17 | 17 | 50 | 73 |
-| Frontend | 11 | 21 | 49 | 76 |
-| Tests | 11 | 0 | 70 | 76 |
+| Database | 19 | 23 | 44 | 71 |
+| Backend | 19 | 17 | 50 | 71 |
+| Frontend | 13 | 21 | 48 | 75 |
+| Tests | 13 | 0 | 69 | 75 |
 
 ## AP02.1 — Gemeinsamer Geschäftspartnerstamm
 
@@ -179,14 +179,14 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | ID | Requirement | Database | Backend | Frontend | Tests | Next work or evidence |
 | --- | --- | --- | --- | --- | --- | --- |
 | LIE-034 | API-Anbindung | missing | missing | missing | missing | Define adapter capabilities, transport credential ownership, allowed operations and idempotent import contract. |
-| LIE-035 | CSV-Import | partial | partial | partial | partial | Scoped CSV preview uses real supplier SKU/GTIN source mapping, ambiguity checks and UTF-8 bounds. Persistent mappings, staged changes and apply remain open. |
+| LIE-035 | CSV-Import | verified | verified | verified | verified | Bounded local CSV preview, exact price preparation, explicit approval and native application verified through real HTTP and Chromium flows. |
 | LIE-036 | XML-Import | missing | missing | missing | missing | Define versioned XML contract, parser limits and staging; use same supplier import policy. |
 | LIE-037 | FTP/SFTP | missing | missing | missing | missing | Choose approved transport, authentication and encrypted credential use before implementing transfers. |
 | LIE-038 | EDI | missing | missing | missing | missing | Decide partner message/format identity, versioning, retry and trace before integrating. |
-| LIE-039 | Automatischer Import von Lieferantenpreislisten | missing | missing | missing | missing | Build a scoped job with source version, mapping, price-list candidate and reconciliation. |
+| LIE-039 | Automatischer Import von Lieferantenpreislisten | partial | partial | missing | missing | The native approved CSV application is available. The automated source fetch, scheduler, job reconciliation and operations UI remain open. |
 | LIE-040 | Automatische Bestandsaktualisierung | missing | missing | missing | missing | Separate observed external availability, age and confidence from physical onHand. |
-| LIE-041 | Feldzuordnung und Artikelabgleich nach EAN / Lieferantenartikelnummer | partial | partial | partial | partial | Scoped CSV preview uses real supplier SKU/GTIN source mapping, ambiguity checks and UTF-8 bounds. Persistent mappings, staged changes and apply remain open. |
-| LIE-042 | Prüfung und Freigabe von Preisänderungen | missing | missing | missing | missing | Stage an exact diff; authorize approval e.g. by project purchaser; reject changed/replayed application. |
+| LIE-041 | Feldzuordnung und Artikelabgleich nach EAN / Lieferantenartikelnummer | partial | partial | partial | partial | Explicit per-file mapping and actual SKU/GTIN match to scoped sources, with validated price fields. Reusable versioned mapping profiles remain open. |
+| LIE-042 | Prüfung und Freigabe von Preisänderungen | verified | verified | verified | verified | An owner can approve or reject the exact staged price diff. The approved batch is applied once with stale-version checks, existing price-history writes and rollback on failure. |
 
 ## AP02.8 — Geschäftspartnerakte und Integrationen
 

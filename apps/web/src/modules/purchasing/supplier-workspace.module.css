@@ -99,3 +99,13 @@
   min-inline-size: 0;
   flex: 1 1 100%;
 }
+
+.priceDiff {
+  margin: 0;
+  padding-block-end: 10px;
+  border-block-end: 1px solid var(--border);
+}
+
+.priceDiff dd {
+  margin: 0;
+}
