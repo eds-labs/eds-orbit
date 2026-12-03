@@ -128,14 +128,25 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
   await offer.getByLabel("Quantity", { exact: true }).fill("5");
   await offer.getByLabel("Tax rate (%)", { exact: true }).fill("19");
   await offer.getByRole("button", { name: "Save offer", exact: true }).click();
-  await page.getByText("Edit draft texts", { exact: true }).click();
-  const revision = page.getByRole("form", { name: "Edit draft texts", exact: true });
-  const revisedText = "Vente de cinq unités — Texte final approuvé par le client.";
-  const revisionField = revision.getByRole("textbox", { name: "1. Sales description", exact: true });
+  await page.getByText("Edit offer draft", { exact: true }).click();
+  const revision = page.getByRole("form", {
+    name: "Edit offer draft",
+    exact: true,
+  });
+  const revisedText =
+    "Vente de cinq unités — Texte final approuvé par le client.";
+  const revisionField = revision.getByRole("textbox", {
+    name: "Service / description",
+    exact: true,
+  });
   await expect(revisionField).toHaveValue(override);
   await revisionField.fill(revisedText);
-  await revision.getByRole("button", { name: "Save new offer revision", exact: true }).click();
-  await expect(page.getByText("Superseded · fr", { exact: true })).toBeVisible();
+  await revision
+    .getByRole("button", { name: "Save new offer revision", exact: true })
+    .click();
+  await expect(
+    page.getByText("Superseded · fr", { exact: true }),
+  ).toBeVisible();
   const acceptance = page
     .getByRole("form", { name: "accept", exact: true })
     .last();
@@ -232,12 +243,14 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
     name: "SYNTHETIC-LAPTOP-001",
     exact: true,
   });
-  const equipmentPanel=page.locator("section").filter({has:device});
+  const equipmentPanel = page.locator("section").filter({ has: device });
   await device
     .getByRole("combobox", { name: "Holder (empty on return)", exact: true })
     .selectOption(people.employee.id);
   await device.getByRole("button", { name: "Save event", exact: true }).click();
-  await expect(equipmentPanel.getByText(/Synthetic employee · assigned/)).toBeVisible();
+  await expect(
+    equipmentPanel.getByText(/Synthetic employee · assigned/),
+  ).toBeVisible();
   await device
     .getByRole("combobox", { name: "Action", exact: true })
     .selectOption("return");

@@ -247,7 +247,7 @@ export async function offerCatalog(tx: DbTx, s: Scope) {
   const where = scopeWhere(s);
   const articles = await tx.inventoryArticle.findMany({
     where,
-    select: { id: true, sku: true, name: true, ...policyFields },
+    select: { id: true, sku: true, name: true, unit: true, ...policyFields },
     orderBy: [{ sku: "asc" }, { id: "asc" }],
   });
   const sellable = articles.filter(
@@ -273,10 +273,10 @@ export async function offerCatalog(tx: DbTx, s: Scope) {
         (article) =>
           article.stockMode === "none" && article.articleType !== "bundle",
       )
-      .map(({ id, sku, name }) => ({ id, sku, name })),
-    setArticles: sets.flatMap(({ id, sku, name }) => {
+      .map(({ id, sku, name, unit }) => ({ id, sku, name, unit })),
+    setArticles: sets.flatMap(({ id, sku, name, unit }) => {
       const locations = setLocations.get(id);
-      return locations?.length ? [{ id, sku, name, locations }] : [];
+      return locations?.length ? [{ id, sku, name, unit, locations }] : [];
     }),
   };
 }

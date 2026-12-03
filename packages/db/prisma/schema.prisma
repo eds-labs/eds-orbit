@@ -3601,6 +3601,47 @@ model InventorySetComponent {
   @@index([projectId, versionId, sortOrder], map: "inventory_set_component_order_idx")
 }
 
+/// Curated article relation. Scope, endpoint shape and canonical pair uniqueness are enforced in SQL.
+model InventoryArticleRelation {
+  id              String   @id @db.Uuid
+  workspaceId     String   @db.Uuid
+  projectId       String   @db.Uuid
+  sourceArticleId String?  @db.Uuid
+  sourceGroupId   String?  @db.Uuid
+  targetArticleId String   @db.Uuid
+  kind            String
+  active          Boolean  @default(true)
+  sortOrder       Int      @default(0)
+  note            String?
+  version         Int      @default(1)
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  createdBy       String
+  updatedAt       DateTime @default(now()) @db.Timestamptz(3)
+  updatedBy       String
+
+  @@index([projectId, targetArticleId, kind], map: "inventory_relation_target_idx")
+}
+
+model InventoryArticleRelationPolicy {
+  workspaceId  String   @db.Uuid
+  projectId    String   @db.Uuid
+  articleId    String   @db.Uuid
+  replaceKinds String[] @default([])
+
+  @@id([projectId, articleId])
+}
+
+model InventoryArticleRelationExclusion {
+  workspaceId     String @db.Uuid
+  projectId       String @db.Uuid
+  articleId       String @db.Uuid
+  kind            String
+  targetArticleId String @db.Uuid
+
+  @@id([projectId, articleId, kind, targetArticleId])
+  @@index([projectId, targetArticleId], map: "inventory_relation_exclusion_target_idx")
+}
+
 /// A localized copy of an existing article. Null means missing and empty means intentional.
 model InventoryArticleContent {
   workspaceId          String   @db.Uuid

@@ -318,6 +318,11 @@ try {
   await migrator.query('GRANT SELECT,INSERT ON "InventoryVariantMaster","InventoryVariantMasterPolicy" TO orbit_app');
   await migrator.query('GRANT UPDATE ("manufacturerId","brandId","itemGroupId","originCountry","customsCode","customsSystem") ON "InventoryVariantMaster" TO orbit_app');
   await migrator.query('GRANT UPDATE ("emptyFields","withoutGroupCategories","withoutGroupTags") ON "InventoryVariantMasterPolicy" TO orbit_app');
+  await migrator.query('GRANT SELECT,INSERT ON "InventoryArticleRelation","InventoryArticleRelationPolicy" TO orbit_app');
+  await migrator.query('GRANT UPDATE (active,note,"sortOrder",version,"updatedAt","updatedBy") ON "InventoryArticleRelation" TO orbit_app');
+  await migrator.query('GRANT UPDATE ("replaceKinds") ON "InventoryArticleRelationPolicy" TO orbit_app');
+  await migrator.query('GRANT SELECT,INSERT,DELETE ON "InventoryArticleRelationExclusion" TO orbit_app');
+  await migrator.query('GRANT SELECT ON "InventoryEffectiveArticleRelation" TO orbit_app');
   // Media versions are append-only and their scoped references are permanent.
   await migrator.query(
     'GRANT SELECT,INSERT ON "InventoryMediaAsset","InventoryMediaVersion","InventoryMediaAssignment","InventoryMediaRelease" TO orbit_app',

@@ -17,6 +17,7 @@ import {
   type UnitCatalog,
 } from "./api";
 import { useBundleDraft } from "./bundle-draft";
+import { relationPath, useRelationDraft } from "./relation-draft";
 import { ArticleDetails } from "./article-details";
 import { useInventoryArticleDraft } from "./article-drafts";
 import {
@@ -84,6 +85,17 @@ function ArticlePage({
     articleId,
     base,
     onSaved: detail.refresh,
+    onWritten: (previous, next) => relationDraft.advanceRevision(previous, next),
+  });
+  const relationDraft = useRelationDraft({
+    scopeKey,
+    path: articleId ? relationPath(base, "articles", articleId) : null,
+    locale,
+    write: write && !detail.error,
+    onChanged: (previous, next) => {
+      draft.advanceRelatedRevision(previous, next);
+      detail.refresh();
+    },
   });
   const bundleDraft = useBundleDraft({
     articleId,
@@ -101,10 +113,13 @@ function ArticlePage({
     if (sharesDraft) ensureArticleReturn(scopeKey, articleId);
   }, [articleId, scopeKey, sharesDraft]);
   const transition = useRecordTransition({
-    dirty: draft.dirty || bundleDraft.dirty,
-    saving: draft.saving || bundleDraft.saving,
-    save: async () => (!draft.dirty || await draft.save()) && (!bundleDraft.dirty || await bundleDraft.save()),
-    discard: () => { draft.discard(); bundleDraft.discard(); },
+    dirty: draft.dirty || bundleDraft.dirty || relationDraft.dirty,
+    saving: draft.saving || bundleDraft.saving || relationDraft.saving,
+    save: async () =>
+      (!draft.dirty || await draft.save()) &&
+      (!bundleDraft.dirty || await bundleDraft.save()) &&
+      (!relationDraft.dirty || await relationDraft.save()),
+    discard: () => { draft.discard(); bundleDraft.discard(); relationDraft.discard(); },
     preserveDraftOnPath: sharesDraft ? listHref : undefined,
     locale,
   });
@@ -142,6 +157,8 @@ function ArticlePage({
             detail={detail.data}
             draft={draft}
             bundleDraft={bundleDraft}
+            relationDraft={relationDraft}
+            relationLocale={detail.data?.contentLanguages?.defaultLanguage}
             projectId={projectId}
             categories={metadata.data.categories}
             locations={metadata.data.locations}

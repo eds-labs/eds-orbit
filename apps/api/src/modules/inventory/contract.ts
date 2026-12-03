@@ -22,3 +22,4 @@ export {
   setAvailabilityContract,
   validateSetOfferSnapshot,
 } from "./bundles.ts";
+export { offerRelationSuggestions } from "./offer-relations.ts";

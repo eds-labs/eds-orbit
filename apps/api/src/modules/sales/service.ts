@@ -4,6 +4,7 @@ import {
   offerCatalog,
   offerArticleTextDefaults,
   offerContentLanguages,
+  offerRelationSuggestions,
   assertOfferReferences,
   reservationReplay,
   applyStockDelta,
@@ -27,6 +28,7 @@ import {
   type SetSnapshot,
 } from "../../../../../packages/schemas/src/inventory-bundles.ts";
 import { languageCode } from "../../../../../packages/schemas/src/project-settings.ts";
+import { offerRelationSuggestionsView } from "../../../../../packages/schemas/src/inventory-relations.ts";
 import { readCompanyData } from "../../platform/management/company-data.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
 import {
@@ -153,6 +155,18 @@ export const offerTextQuery = z
     oneSource,
   );
 
+const relationPage = (max: number) =>
+  z
+    .string()
+    .regex(/^[1-9][0-9]*$/)
+    .transform(Number)
+    .pipe(z.int().max(max))
+    .optional();
+export const offerRelationsQuery = offerTextQuery.safeExtend({
+  page: relationPage(1_000_000),
+  pageSize: relationPage(25),
+});
+
 export const offerTextView = z.object({
   contentLanguage: languageCode,
   articleName,
@@ -187,6 +201,20 @@ export async function previewOfferText(tx: DbTx, s: Scope, raw: unknown) {
     query.contentLanguage,
   );
   return { contentLanguage: defaults.language, ...defaults.lines[0]! };
+}
+
+export async function previewOfferRelations(tx: DbTx, s: Scope, raw: unknown) {
+  await requireModule(tx, s);
+  const query = offerRelationsQuery.parse(raw);
+  const result = await offerRelationSuggestions(
+    tx,
+    s,
+    lineReference(query)!,
+    query.contentLanguage,
+    { page: query.page, pageSize: query.pageSize },
+  );
+  // The Sales projection applies the normal selection contract and contains only commercial fields.
+  return offerRelationSuggestionsView.parse(result);
 }
 
 export async function releaseIssuer(tx: DbTx, s: Scope, raw: unknown) {

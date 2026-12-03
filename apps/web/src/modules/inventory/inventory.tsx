@@ -57,6 +57,7 @@ import {
 import { InventoryMediaFilter, MainArticleImage } from "./media-list";
 import { BundleListFilters, bundleListColumns } from "./bundle-list";
 import { useBundleDraft } from "./bundle-draft";
+import { relationPath, useRelationDraft } from "./relation-draft";
 import { ArticleDetails } from "./article-details";
 import { ArticleMakerPicker } from "./article-maker-fields";
 import { ArticleClassificationFilter } from "./classification-filter";
@@ -269,6 +270,17 @@ function ArticleWorkspace({
     articleId: selectedId,
     base,
     onSaved: onChanged,
+    onWritten: (previous, next) => relationDraft.advanceRevision(previous, next),
+  });
+  const relationDraft = useRelationDraft({
+    scopeKey,
+    path: selectedId ? relationPath(base, "articles", selectedId) : null,
+    locale,
+    write: write && !detail.error && !list.error,
+    onChanged: (previous, next) => {
+      draft.advanceRelatedRevision(previous, next);
+      onChanged();
+    },
   });
   const bundleDraft = useBundleDraft({
     articleId: selectedId,
@@ -280,16 +292,19 @@ function ArticleWorkspace({
     write: write && !detail.error && !list.error,
     onChanged,
   });
-  const dirty = draft.dirty || bundleDraft.dirty;
-  const saving = draft.saving || bundleDraft.saving;
+  const dirty = draft.dirty || bundleDraft.dirty || relationDraft.dirty;
+  const saving = draft.saving || bundleDraft.saving || relationDraft.saving;
   const selectedArticleHref = article
     ? articleHref(projectId, article.id)
     : undefined;
   const transition = useRecordTransition({
     dirty,
     saving,
-    save: async () => (!draft.dirty || await draft.save()) && (!bundleDraft.dirty || await bundleDraft.save()),
-    discard: () => { draft.discard(); bundleDraft.discard(); },
+    save: async () =>
+      (!draft.dirty || await draft.save()) &&
+      (!bundleDraft.dirty || await bundleDraft.save()) &&
+      (!relationDraft.dirty || await relationDraft.save()),
+    discard: () => { draft.discard(); bundleDraft.discard(); relationDraft.discard(); },
     preserveDraftOnPath: selectedArticleHref,
     locale,
   });
@@ -1175,6 +1190,8 @@ function ArticleWorkspace({
             detail={article}
             draft={draft}
             bundleDraft={bundleDraft}
+            relationDraft={relationDraft}
+            relationLocale={selectedContentLocale}
             projectId={projectId}
             categories={categories}
             locations={locations}

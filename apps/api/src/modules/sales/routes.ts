@@ -14,6 +14,7 @@ import { requireModule as requireFinance } from "./gate.ts";
 import { inModule as inFinance } from "./http.ts";
 import { READ as FINANCE_READ, WRITE as FINANCE_WRITE } from "./permissions.ts";
 import * as sales from "./service.ts";
+import { offerRelationSuggestionsView } from "../../../../../packages/schemas/src/inventory-relations.ts";
 export const routes: RoutesContribution = ({ app, auth }) => {
   const b = "/api/projects/:projectId/finance";
   const id = (p: { id?: string }) => z.uuid().parse(p.id);
@@ -51,6 +52,30 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     (req) =>
       inFinance(auth, req, FINANCE_WRITE, (tx, s) =>
         sales.previewOfferText(tx, s, req.query),
+      ),
+  );
+
+  const { $schema: _relationsDraft, ...offerRelations } = z.toJSONSchema(
+    offerRelationSuggestionsView,
+    { target: "draft-7" },
+  );
+  const { $schema: _relationsQueryDraft, ...relationsQuery } = z.toJSONSchema(
+    sales.offerRelationsQuery,
+    { target: "draft-7", io: "input" },
+  );
+  app.get(
+    b + "/sales/offer-relations",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        querystring: relationsQuery,
+        response: { 200: offerRelations },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req) =>
+      inFinance(auth, req, FINANCE_WRITE, (tx, s) =>
+        sales.previewOfferRelations(tx, s, req.query),
       ),
   );
 
@@ -148,7 +173,10 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       companies: await companyDirectory(tx, s),
 
       categories: await accountingReferenceOptions(tx, s),
-      settings: { currencies: Object.keys(CURRENCY_DECIMALS) },
+      settings: {
+        currencies: Object.keys(CURRENCY_DECIMALS),
+        currencyDecimals: CURRENCY_DECIMALS,
+      },
     })),
   );
 };

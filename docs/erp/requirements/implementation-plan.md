@@ -54,7 +54,7 @@ AP01 includes 98 P1, 50 P2 and 0 P3 requirements. The table names each ID once a
 
 ## E. Item links and trade sets
 
-[AP01.6a trade sets and bills of materials](ap01-6a-bundles-bom.md) records the virtual commercial set slice, its component inventory contract and release evidence.
+[AP01.6a trade sets and bills of materials](ap01-6a-bundles-bom.md) records the virtual commercial set slice, its component inventory contract and release evidence. [AP01.6b article relations](ap01-6b-article-relations.md) covers accessories, spare parts, alternatives, cross-sells, up-sells and compatibility.
 
 - **Data model and migration.** Add directed typed article links, positive quantity and unit on set membership, stable origin and version if downstream documents depend on composition. Keep manufacturing BOM and configurator scope with their existing work packages. Archive linked items safely.
 - **Backend and API.** Validate compatible references and cycles, calculate available sets from eligible component availability and required quantities, and expose exact derivation scope. Define how shared component reservations and releases work with AP04. Cost calculation needs AP03 cost basis/rules. Return source and rule context for commercial snapshots.

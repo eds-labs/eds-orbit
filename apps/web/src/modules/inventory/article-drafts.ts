@@ -409,6 +409,7 @@ type DraftAdapter = {
   load: (articleId: string) => Promise<ArticleDetail>;
   loadAttributes?: (articleId: string) => Promise<EffectiveAttributes>;
   onSaved: (detail: ArticleDetail) => void;
+  onWritten?: (previousVersion: number, version: number) => void;
 };
 
 /** Controlled master-data state, shared across article sections and views. */
@@ -445,6 +446,14 @@ export function useArticleDraft(
           }
         : null,
     );
+  }
+
+  function advanceRelatedRevision(previousVersion: number, version: number) {
+    if (!key) return;
+    const existing = drafts.get(key);
+    // The relationship write changes the article revision, while the article fields retain their original edit base.
+    if (existing && !existing.saving && !existing.issue && existing.base.version === previousVersion)
+      write(key, { ...existing, base: { ...existing.base, version } });
   }
 
   function discard() {
@@ -729,6 +738,7 @@ export function useArticleDraft(
       return fail({ kind: "save-failed" });
     }
     adapter.onSaved(saved);
+    adapter.onWritten?.(existing.base.version, saved.version);
     write(key, null);
     return true;
   }
@@ -813,6 +823,7 @@ export function useArticleDraft(
     setIdentifiers: (identifiers: IdentifierDraft[]) => update({ identifiers }),
     setUnits: (units: ArticleUnitDraft[]) => update({ units }),
     discard,
+    advanceRelatedRevision,
     rebase,
     loadLatest,
     save,
@@ -824,7 +835,7 @@ export type ArticleDraft = ReturnType<typeof useArticleDraft>;
 /** Both Inventory surfaces resolve and save the draft through the same HTTP contract. */
 export function useInventoryArticleDraft(
   detail: ArticleDetail | null,
-  options: Pick<DraftAdapter, "scopeKey" | "articleId" | "onSaved"> & {
+  options: Pick<DraftAdapter, "scopeKey" | "articleId" | "onSaved" | "onWritten"> & {
     base: string;
   },
 ) {

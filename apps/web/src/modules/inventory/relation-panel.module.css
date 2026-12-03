@@ -1,0 +1,97 @@
+.stack,
+.editRow {
+  display: grid;
+  gap: var(--flow-gap, 12px);
+  min-width: 0;
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.list {
+  display: grid;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  gap: 0;
+}
+
+.row {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.editRow {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 12px;
+}
+
+.editRow .row {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.identity,
+.actions,
+.badges {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+}
+
+.identity > div {
+  min-width: 0;
+}
+.identity p {
+  margin: 2px 0 0;
+}
+.identity a,
+.identity p,
+.note {
+  overflow-wrap: anywhere;
+}
+.note {
+  white-space: pre-wrap;
+}
+.thumbnail {
+  object-fit: cover;
+  border-radius: 6px;
+  flex: none;
+}
+.badges {
+  align-items: start;
+}
+.actions > button {
+  white-space: normal;
+}
+
+@media (max-width: 760px) {
+  .row {
+    flex-direction: column;
+  }
+  .search {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .actions > button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

@@ -7283,6 +7283,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/inventory/relation-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/relation-targets */
+        get: operations["GET__api_projects__projectId_inventory_relation_targets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/articles/{id}/relations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/articles/:id/relations */
+        get: operations["GET__api_projects__projectId_inventory_articles__id_relations"];
+        /** /api/projects/:projectId/inventory/articles/:id/relations */
+        put: operations["PUT__api_projects__projectId_inventory_articles__id_relations"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/variant-groups/{id}/relations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/variant-groups/:id/relations */
+        get: operations["GET__api_projects__projectId_inventory_variant_groups__id_relations"];
+        /** /api/projects/:projectId/inventory/variant-groups/:id/relations */
+        put: operations["PUT__api_projects__projectId_inventory_variant_groups__id_relations"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/inventory/variant-groups/{id}/content": {
         parameters: {
             query?: never;
@@ -9403,6 +9456,23 @@ export interface paths {
         };
         /** /api/projects/:projectId/finance/sales/offer-text */
         get: operations["GET__api_projects__projectId_finance_sales_offer_text"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/sales/offer-relations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/sales/offer-relations */
+        get: operations["GET__api_projects__projectId_finance_sales_offer_relations"];
         put?: never;
         post?: never;
         delete?: never;
@@ -81715,6 +81785,1533 @@ export interface operations {
             };
         };
     };
+    GET__api_projects__projectId_inventory_relation_targets: {
+        parameters: {
+            query?: {
+                direction?: "outgoing" | "incoming" | "compatibility";
+                kind?: ("accessory" | "spare_part" | "alternative" | "cross_sell" | "up_sell" | "compatible") | "successor";
+                q?: string;
+                locale?: string;
+                location?: string;
+                page?: string;
+                pageSize?: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            sku: string;
+                            name: string;
+                            /** @enum {string} */
+                            lifecycle: "draft" | "active" | "discontinued" | "inactive" | "archived";
+                            /** @enum {string} */
+                            articleType: "stock" | "service" | "packaging" | "bundle";
+                            unit: string;
+                            baseUnitCode: null | string;
+                            saleBlocked: null | string;
+                            mainImage: {
+                                /** Format: uuid */
+                                assignmentId: string;
+                                /** Format: uuid */
+                                versionId: string;
+                            } | null;
+                            available: number | null;
+                        }[];
+                        total: number;
+                        page: number;
+                        pageSize: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            sku: string;
+                            name: string;
+                            /** @enum {string} */
+                            lifecycle: "draft" | "active" | "discontinued" | "inactive" | "archived";
+                            /** @enum {string} */
+                            articleType: "stock" | "service" | "packaging" | "bundle";
+                            unit: string;
+                            baseUnitCode: null | string;
+                            saleBlocked: null | string;
+                            mainImage: {
+                                /** Format: uuid */
+                                assignmentId: string;
+                                /** Format: uuid */
+                                versionId: string;
+                            } | null;
+                            available: number | null;
+                        }[];
+                        total: number;
+                        page: number;
+                        pageSize: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory_articles__id_relations: {
+        parameters: {
+            query?: {
+                direction?: "outgoing" | "incoming" | "compatibility";
+                kind?: ("accessory" | "spare_part" | "alternative" | "cross_sell" | "up_sell" | "compatible") | "successor";
+                q?: string;
+                locale?: string;
+                location?: string;
+                page?: string;
+                pageSize?: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        groupId: string | null;
+                        groupVersion: number | null;
+                        own: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "accessory" | "spare_part" | "alternative" | "cross_sell" | "up_sell" | "compatible";
+                            active: boolean;
+                            note: string | null;
+                            target: {
+                                /** Format: uuid */
+                                id: string;
+                                sku: string;
+                                name: string;
+                                /** @enum {string} */
+                                lifecycle: "draft" | "active" | "discontinued" | "inactive" | "archived";
+                                /** @enum {string} */
+                                articleType: "stock" | "service" | "packaging" | "bundle";
+                                unit: string;
+                                baseUnitCode: null | string;
+                                saleBlocked: null | string;
+                                mainImage: {
+                                    /** Format: uuid */
+                                    assignmentId: string;
+                                    /** Format: uuid */
+                                    versionId: string;
+                                } | null;
+                                available: number | null;
+                            };
+                        }[];
+                        templates: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "accessory" | "spare_part" | "alternative" | "cross_sell" | "up_sell" | "compatible";
+                            active: boolean;
+                            note: string | null;
+                            target: {
+                                /** Format: uuid */
+                                id: string;
+                                sku: string;
+                                name: string;
+                                /** @enum {string} */
+                                lifecycle: "draft" | "active" | "discontinued" | "inactive" | "archived";
+                                /** @enum {string} */
+                                articleType: "stock" | "service" | "packaging" | "bundle";
+                                unit: string;
+                                baseUnitCode: null | string;
+                                saleBlocked: null | string;
+                                mainImage: {
+                                    /** Format: uuid */
+                                    assignmentId: string;
+                                    /** Format: uuid */
+                                    versionId: string;
+                                } | null;
+                                available: number | null;
+                            };
+                        }[];
+                        replaceKinds: ("accessory" | "cross_sell" | "up_sell")[];
+                        exclusions: {
+                            /** @enum {string} */
+                            kind: "accessory" | "cross_sell" | "up_sell";
+                            /** Format: uuid */
+                            targetId: string;
+                        }[];
+                        suppressedSelfKinds: ("accessory" | "cross_sell" | "up_sell")[];
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            kind: ("accessory" | "spare_part" | "alternative" | "cross_sell" | "up_sell" | "compatible") | "successor";
+                            /** @enum {string} */
+                            origin: "own" | "group" | "compatibility" | "successor";
+                            /** Format: uuid */
+                            sourceId: string;
+                            sourceGroupId: string | null;
+                            note: string | null;
+                            target: {
+                                /** Format: uuid */
+                                id: string;
+                                sku: string;
+                                name: string;
+                                /** @enum {string} */
+                                lifecycle: "draft" | "active" | "discontinued" | "inactive" | "archived";
+                                /** @enum {string} */
+                                articleType: "stock" | "service" | "packaging" | "bundle";
+                                unit: string;
+                                baseUnitCode: null | string;
+                                saleBlocked: null | string;
+                                mainImage: {
+                                    /** Format: uuid */
+                                    assignmentId: string;
+                                    /** Format: uuid */
+                                    versionId: string;
+                                } | null;
+                                available: number | null;
+                            };
+                        }[];
+                        total: number;
+                        page: number;
+                        pageSize: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        groupId: string | null;
+                        groupVersion: number | null;
+                        own: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "accessory" | "spare_part" | "alternative" | "cross_sell" | "up_sell" | "compatible";
+                            active: boolean;
+                            note: string | null;
+                            target: {
+                                /** Format: uuid */
+                                id: string;
+                                sku: string;
+                                name: string;
+                                /** @enum {string} */
+                                lifecycle: "draft" | "active" | "discontinued" | "inactive" | "archived";
+                                /** @enum {string} */
+                                articleType: "stock" | "service" | "packaging" | "bundle";
+                                unit: string;
+                                baseUnitCode: null | string;
+                                saleBlocked: null | string;
+                                mainImage: {
+                                    /** Format: uuid */
+                                    assignmentId: string;
+                                    /** Format: uuid */
+                                    versionId: string;
+                                } | null;
+                                available: number | null;
+                            };
+                        }[];
+                        templates: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "accessory" | "spare_part" | "alternative" | "cross_sell" | "up_sell" | "compatible";
+                            active: boolean;
+                            note: string | null;
+                            target: {
+                                /** Format: uuid */
+                                id: string;
+                                sku: string;
+                                name: string;
+                                /** @enum {string} */
+                                lifecycle: "draft" | "active" | "discontinued" | "inactive" | "archived";
+                                /** @enum {string} */
+                                articleType: "stock" | "service" | "packaging" | "bundle";
+                                unit: string;
+                                baseUnitCode: null | string;
+                                saleBlocked: null | string;
+                                mainImage: {
+                                    /** Format: uuid */
+                                    assignmentId: string;
+                                    /** Format: uuid */
+                                    versionId: string;
+                                } | null;
+                                available: number | null;
+                            };
+                        }[];
+                        replaceKinds: ("accessory" | "cross_sell" | "up_sell")[];
+                        exclusions: {
+                            /** @enum {string} */
+                            kind: "accessory" | "cross_sell" | "up_sell";
+                            /** Format: uuid */
+                            targetId: string;
+                        }[];
+                        suppressedSelfKinds: ("accessory" | "cross_sell" | "up_sell")[];
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            kind: ("accessory" | "spare_part" | "alternative" | "cross_sell" | "up_sell" | "compatible") | "successor";
+                            /** @enum {string} */
+                            origin: "own" | "group" | "compatibility" | "successor";
+                            /** Format: uuid */
+                            sourceId: string;
+                            sourceGroupId: string | null;
+                            note: string | null;
+                            target: {
+                                /** Format: uuid */
+                                id: string;
+                                sku: string;
+                                name: string;
+                                /** @enum {string} */
+                                lifecycle: "draft" | "active" | "discontinued" | "inactive" | "archived";
+                                /** @enum {string} */
+                                articleType: "stock" | "service" | "packaging" | "bundle";
+                                unit: string;
+                                baseUnitCode: null | string;
+                                saleBlocked: null | string;
+                                mainImage: {
+                                    /** Format: uuid */
+                                    assignmentId: string;
+                                    /** Format: uuid */
+                                    versionId: string;
+                                } | null;
+                                available: number | null;
+                            };
+                        }[];
+                        total: number;
+                        page: number;
+                        pageSize: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_inventory_articles__id_relations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    groupVersion: number | null;
+                    entries: {
+                        /** @enum {string} */
+                        kind: "accessory" | "spare_part" | "alternative" | "cross_sell" | "up_sell" | "compatible";
+                        /** Format: uuid */
+                        targetId: string;
+                        active: boolean;
+                        note: string | null;
+                    }[];
+                    replaceKinds: ("accessory" | "cross_sell" | "up_sell")[];
+                    exclusions: {
+                        /** @enum {string} */
+                        kind: "accessory" | "cross_sell" | "up_sell";
+                        /** Format: uuid */
+                        targetId: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        groupId: string | null;
+                        groupVersion: number | null;
+                        own: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "accessory" | "spare_part" | "alternative" | "cross_sell" | "up_sell" | "compatible";
+                            active: boolean;
+                            note: string | null;
+                            target: {
+                                /** Format: uuid */
+                                id: string;
+                                sku: string;
+                                name: string;
+                                /** @enum {string} */
+                                lifecycle: "draft" | "active" | "discontinued" | "inactive" | "archived";
+                                /** @enum {string} */
+                                articleType: "stock" | "service" | "packaging" | "bundle";
+                                unit: string;
+                                baseUnitCode: null | string;
+                                saleBlocked: null | string;
+                                mainImage: {
+                                    /** Format: uuid */
+                                    assignmentId: string;
+                                    /** Format: uuid */
+                                    versionId: string;
+                                } | null;
+                                available: number | null;
+                            };
+                        }[];
+                        templates: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "accessory" | "spare_part" | "alternative" | "cross_sell" | "up_sell" | "compatible";
+                            active: boolean;
+                            note: string | null;
+                            target: {
+                                /** Format: uuid */
+                                id: string;
+                                sku: string;
+                                name: string;
+                                /** @enum {string} */
+                                lifecycle: "draft" | "active" | "discontinued" | "inactive" | "archived";
+                                /** @enum {string} */
+                                articleType: "stock" | "service" | "packaging" | "bundle";
+                                unit: string;
+                                baseUnitCode: null | string;
+                                saleBlocked: null | string;
+                                mainImage: {
+                                    /** Format: uuid */
+                                    assignmentId: string;
+                                    /** Format: uuid */
+                                    versionId: string;
+                                } | null;
+                                available: number | null;
+                            };
+                        }[];
+                        replaceKinds: ("accessory" | "cross_sell" | "up_sell")[];
+                        exclusions: {
+                            /** @enum {string} */
+                            kind: "accessory" | "cross_sell" | "up_sell";
+                            /** Format: uuid */
+                            targetId: string;
+                        }[];
+                        suppressedSelfKinds: ("accessory" | "cross_sell" | "up_sell")[];
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            kind: ("accessory" | "spare_part" | "alternative" | "cross_sell" | "up_sell" | "compatible") | "successor";
+                            /** @enum {string} */
+                            origin: "own" | "group" | "compatibility" | "successor";
+                            /** Format: uuid */
+                            sourceId: string;
+                            sourceGroupId: string | null;
+                            note: string | null;
+                            target: {
+                                /** Format: uuid */
+                                id: string;
+                                sku: string;
+                                name: string;
+                                /** @enum {string} */
+                                lifecycle: "draft" | "active" | "discontinued" | "inactive" | "archived";
+                                /** @enum {string} */
+                                articleType: "stock" | "service" | "packaging" | "bundle";
+                                unit: string;
+                                baseUnitCode: null | string;
+                                saleBlocked: null | string;
+                                mainImage: {
+                                    /** Format: uuid */
+                                    assignmentId: string;
+                                    /** Format: uuid */
+                                    versionId: string;
+                                } | null;
+                                available: number | null;
+                            };
+                        }[];
+                        total: number;
+                        page: number;
+                        pageSize: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        groupId: string | null;
+                        groupVersion: number | null;
+                        own: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "accessory" | "spare_part" | "alternative" | "cross_sell" | "up_sell" | "compatible";
+                            active: boolean;
+                            note: string | null;
+                            target: {
+                                /** Format: uuid */
+                                id: string;
+                                sku: string;
+                                name: string;
+                                /** @enum {string} */
+                                lifecycle: "draft" | "active" | "discontinued" | "inactive" | "archived";
+                                /** @enum {string} */
+                                articleType: "stock" | "service" | "packaging" | "bundle";
+                                unit: string;
+                                baseUnitCode: null | string;
+                                saleBlocked: null | string;
+                                mainImage: {
+                                    /** Format: uuid */
+                                    assignmentId: string;
+                                    /** Format: uuid */
+                                    versionId: string;
+                                } | null;
+                                available: number | null;
+                            };
+                        }[];
+                        templates: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "accessory" | "spare_part" | "alternative" | "cross_sell" | "up_sell" | "compatible";
+                            active: boolean;
+                            note: string | null;
+                            target: {
+                                /** Format: uuid */
+                                id: string;
+                                sku: string;
+                                name: string;
+                                /** @enum {string} */
+                                lifecycle: "draft" | "active" | "discontinued" | "inactive" | "archived";
+                                /** @enum {string} */
+                                articleType: "stock" | "service" | "packaging" | "bundle";
+                                unit: string;
+                                baseUnitCode: null | string;
+                                saleBlocked: null | string;
+                                mainImage: {
+                                    /** Format: uuid */
+                                    assignmentId: string;
+                                    /** Format: uuid */
+                                    versionId: string;
+                                } | null;
+                                available: number | null;
+                            };
+                        }[];
+                        replaceKinds: ("accessory" | "cross_sell" | "up_sell")[];
+                        exclusions: {
+                            /** @enum {string} */
+                            kind: "accessory" | "cross_sell" | "up_sell";
+                            /** Format: uuid */
+                            targetId: string;
+                        }[];
+                        suppressedSelfKinds: ("accessory" | "cross_sell" | "up_sell")[];
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            kind: ("accessory" | "spare_part" | "alternative" | "cross_sell" | "up_sell" | "compatible") | "successor";
+                            /** @enum {string} */
+                            origin: "own" | "group" | "compatibility" | "successor";
+                            /** Format: uuid */
+                            sourceId: string;
+                            sourceGroupId: string | null;
+                            note: string | null;
+                            target: {
+                                /** Format: uuid */
+                                id: string;
+                                sku: string;
+                                name: string;
+                                /** @enum {string} */
+                                lifecycle: "draft" | "active" | "discontinued" | "inactive" | "archived";
+                                /** @enum {string} */
+                                articleType: "stock" | "service" | "packaging" | "bundle";
+                                unit: string;
+                                baseUnitCode: null | string;
+                                saleBlocked: null | string;
+                                mainImage: {
+                                    /** Format: uuid */
+                                    assignmentId: string;
+                                    /** Format: uuid */
+                                    versionId: string;
+                                } | null;
+                                available: number | null;
+                            };
+                        }[];
+                        total: number;
+                        page: number;
+                        pageSize: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory_variant_groups__id_relations: {
+        parameters: {
+            query?: {
+                direction?: "outgoing" | "incoming" | "compatibility";
+                kind?: ("accessory" | "spare_part" | "alternative" | "cross_sell" | "up_sell" | "compatible") | "successor";
+                q?: string;
+                locale?: string;
+                location?: string;
+                page?: string;
+                pageSize?: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        groupId: string | null;
+                        groupVersion: number | null;
+                        own: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "accessory" | "spare_part" | "alternative" | "cross_sell" | "up_sell" | "compatible";
+                            active: boolean;
+                            note: string | null;
+                            target: {
+                                /** Format: uuid */
+                                id: string;
+                                sku: string;
+                                name: string;
+                                /** @enum {string} */
+                                lifecycle: "draft" | "active" | "discontinued" | "inactive" | "archived";
+                                /** @enum {string} */
+                                articleType: "stock" | "service" | "packaging" | "bundle";
+                                unit: string;
+                                baseUnitCode: null | string;
+                                saleBlocked: null | string;
+                                mainImage: {
+                                    /** Format: uuid */
+                                    assignmentId: string;
+                                    /** Format: uuid */
+                                    versionId: string;
+                                } | null;
+                                available: number | null;
+                            };
+                        }[];
+                        templates: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "accessory" | "spare_part" | "alternative" | "cross_sell" | "up_sell" | "compatible";
+                            active: boolean;
+                            note: string | null;
+                            target: {
+                                /** Format: uuid */
+                                id: string;
+                                sku: string;
+                                name: string;
+                                /** @enum {string} */
+                                lifecycle: "draft" | "active" | "discontinued" | "inactive" | "archived";
+                                /** @enum {string} */
+                                articleType: "stock" | "service" | "packaging" | "bundle";
+                                unit: string;
+                                baseUnitCode: null | string;
+                                saleBlocked: null | string;
+                                mainImage: {
+                                    /** Format: uuid */
+                                    assignmentId: string;
+                                    /** Format: uuid */
+                                    versionId: string;
+                                } | null;
+                                available: number | null;
+                            };
+                        }[];
+                        replaceKinds: ("accessory" | "cross_sell" | "up_sell")[];
+                        exclusions: {
+                            /** @enum {string} */
+                            kind: "accessory" | "cross_sell" | "up_sell";
+                            /** Format: uuid */
+                            targetId: string;
+                        }[];
+                        suppressedSelfKinds: ("accessory" | "cross_sell" | "up_sell")[];
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            kind: ("accessory" | "spare_part" | "alternative" | "cross_sell" | "up_sell" | "compatible") | "successor";
+                            /** @enum {string} */
+                            origin: "own" | "group" | "compatibility" | "successor";
+                            /** Format: uuid */
+                            sourceId: string;
+                            sourceGroupId: string | null;
+                            note: string | null;
+                            target: {
+                                /** Format: uuid */
+                                id: string;
+                                sku: string;
+                                name: string;
+                                /** @enum {string} */
+                                lifecycle: "draft" | "active" | "discontinued" | "inactive" | "archived";
+                                /** @enum {string} */
+                                articleType: "stock" | "service" | "packaging" | "bundle";
+                                unit: string;
+                                baseUnitCode: null | string;
+                                saleBlocked: null | string;
+                                mainImage: {
+                                    /** Format: uuid */
+                                    assignmentId: string;
+                                    /** Format: uuid */
+                                    versionId: string;
+                                } | null;
+                                available: number | null;
+                            };
+                        }[];
+                        total: number;
+                        page: number;
+                        pageSize: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        groupId: string | null;
+                        groupVersion: number | null;
+                        own: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "accessory" | "spare_part" | "alternative" | "cross_sell" | "up_sell" | "compatible";
+                            active: boolean;
+                            note: string | null;
+                            target: {
+                                /** Format: uuid */
+                                id: string;
+                                sku: string;
+                                name: string;
+                                /** @enum {string} */
+                                lifecycle: "draft" | "active" | "discontinued" | "inactive" | "archived";
+                                /** @enum {string} */
+                                articleType: "stock" | "service" | "packaging" | "bundle";
+                                unit: string;
+                                baseUnitCode: null | string;
+                                saleBlocked: null | string;
+                                mainImage: {
+                                    /** Format: uuid */
+                                    assignmentId: string;
+                                    /** Format: uuid */
+                                    versionId: string;
+                                } | null;
+                                available: number | null;
+                            };
+                        }[];
+                        templates: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "accessory" | "spare_part" | "alternative" | "cross_sell" | "up_sell" | "compatible";
+                            active: boolean;
+                            note: string | null;
+                            target: {
+                                /** Format: uuid */
+                                id: string;
+                                sku: string;
+                                name: string;
+                                /** @enum {string} */
+                                lifecycle: "draft" | "active" | "discontinued" | "inactive" | "archived";
+                                /** @enum {string} */
+                                articleType: "stock" | "service" | "packaging" | "bundle";
+                                unit: string;
+                                baseUnitCode: null | string;
+                                saleBlocked: null | string;
+                                mainImage: {
+                                    /** Format: uuid */
+                                    assignmentId: string;
+                                    /** Format: uuid */
+                                    versionId: string;
+                                } | null;
+                                available: number | null;
+                            };
+                        }[];
+                        replaceKinds: ("accessory" | "cross_sell" | "up_sell")[];
+                        exclusions: {
+                            /** @enum {string} */
+                            kind: "accessory" | "cross_sell" | "up_sell";
+                            /** Format: uuid */
+                            targetId: string;
+                        }[];
+                        suppressedSelfKinds: ("accessory" | "cross_sell" | "up_sell")[];
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            kind: ("accessory" | "spare_part" | "alternative" | "cross_sell" | "up_sell" | "compatible") | "successor";
+                            /** @enum {string} */
+                            origin: "own" | "group" | "compatibility" | "successor";
+                            /** Format: uuid */
+                            sourceId: string;
+                            sourceGroupId: string | null;
+                            note: string | null;
+                            target: {
+                                /** Format: uuid */
+                                id: string;
+                                sku: string;
+                                name: string;
+                                /** @enum {string} */
+                                lifecycle: "draft" | "active" | "discontinued" | "inactive" | "archived";
+                                /** @enum {string} */
+                                articleType: "stock" | "service" | "packaging" | "bundle";
+                                unit: string;
+                                baseUnitCode: null | string;
+                                saleBlocked: null | string;
+                                mainImage: {
+                                    /** Format: uuid */
+                                    assignmentId: string;
+                                    /** Format: uuid */
+                                    versionId: string;
+                                } | null;
+                                available: number | null;
+                            };
+                        }[];
+                        total: number;
+                        page: number;
+                        pageSize: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_inventory_variant_groups__id_relations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    groupVersion: number | null;
+                    entries: {
+                        /** @enum {string} */
+                        kind: "accessory" | "spare_part" | "alternative" | "cross_sell" | "up_sell" | "compatible";
+                        /** Format: uuid */
+                        targetId: string;
+                        active: boolean;
+                        note: string | null;
+                    }[];
+                    replaceKinds: ("accessory" | "cross_sell" | "up_sell")[];
+                    exclusions: {
+                        /** @enum {string} */
+                        kind: "accessory" | "cross_sell" | "up_sell";
+                        /** Format: uuid */
+                        targetId: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        groupId: string | null;
+                        groupVersion: number | null;
+                        own: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "accessory" | "spare_part" | "alternative" | "cross_sell" | "up_sell" | "compatible";
+                            active: boolean;
+                            note: string | null;
+                            target: {
+                                /** Format: uuid */
+                                id: string;
+                                sku: string;
+                                name: string;
+                                /** @enum {string} */
+                                lifecycle: "draft" | "active" | "discontinued" | "inactive" | "archived";
+                                /** @enum {string} */
+                                articleType: "stock" | "service" | "packaging" | "bundle";
+                                unit: string;
+                                baseUnitCode: null | string;
+                                saleBlocked: null | string;
+                                mainImage: {
+                                    /** Format: uuid */
+                                    assignmentId: string;
+                                    /** Format: uuid */
+                                    versionId: string;
+                                } | null;
+                                available: number | null;
+                            };
+                        }[];
+                        templates: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "accessory" | "spare_part" | "alternative" | "cross_sell" | "up_sell" | "compatible";
+                            active: boolean;
+                            note: string | null;
+                            target: {
+                                /** Format: uuid */
+                                id: string;
+                                sku: string;
+                                name: string;
+                                /** @enum {string} */
+                                lifecycle: "draft" | "active" | "discontinued" | "inactive" | "archived";
+                                /** @enum {string} */
+                                articleType: "stock" | "service" | "packaging" | "bundle";
+                                unit: string;
+                                baseUnitCode: null | string;
+                                saleBlocked: null | string;
+                                mainImage: {
+                                    /** Format: uuid */
+                                    assignmentId: string;
+                                    /** Format: uuid */
+                                    versionId: string;
+                                } | null;
+                                available: number | null;
+                            };
+                        }[];
+                        replaceKinds: ("accessory" | "cross_sell" | "up_sell")[];
+                        exclusions: {
+                            /** @enum {string} */
+                            kind: "accessory" | "cross_sell" | "up_sell";
+                            /** Format: uuid */
+                            targetId: string;
+                        }[];
+                        suppressedSelfKinds: ("accessory" | "cross_sell" | "up_sell")[];
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            kind: ("accessory" | "spare_part" | "alternative" | "cross_sell" | "up_sell" | "compatible") | "successor";
+                            /** @enum {string} */
+                            origin: "own" | "group" | "compatibility" | "successor";
+                            /** Format: uuid */
+                            sourceId: string;
+                            sourceGroupId: string | null;
+                            note: string | null;
+                            target: {
+                                /** Format: uuid */
+                                id: string;
+                                sku: string;
+                                name: string;
+                                /** @enum {string} */
+                                lifecycle: "draft" | "active" | "discontinued" | "inactive" | "archived";
+                                /** @enum {string} */
+                                articleType: "stock" | "service" | "packaging" | "bundle";
+                                unit: string;
+                                baseUnitCode: null | string;
+                                saleBlocked: null | string;
+                                mainImage: {
+                                    /** Format: uuid */
+                                    assignmentId: string;
+                                    /** Format: uuid */
+                                    versionId: string;
+                                } | null;
+                                available: number | null;
+                            };
+                        }[];
+                        total: number;
+                        page: number;
+                        pageSize: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        groupId: string | null;
+                        groupVersion: number | null;
+                        own: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "accessory" | "spare_part" | "alternative" | "cross_sell" | "up_sell" | "compatible";
+                            active: boolean;
+                            note: string | null;
+                            target: {
+                                /** Format: uuid */
+                                id: string;
+                                sku: string;
+                                name: string;
+                                /** @enum {string} */
+                                lifecycle: "draft" | "active" | "discontinued" | "inactive" | "archived";
+                                /** @enum {string} */
+                                articleType: "stock" | "service" | "packaging" | "bundle";
+                                unit: string;
+                                baseUnitCode: null | string;
+                                saleBlocked: null | string;
+                                mainImage: {
+                                    /** Format: uuid */
+                                    assignmentId: string;
+                                    /** Format: uuid */
+                                    versionId: string;
+                                } | null;
+                                available: number | null;
+                            };
+                        }[];
+                        templates: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "accessory" | "spare_part" | "alternative" | "cross_sell" | "up_sell" | "compatible";
+                            active: boolean;
+                            note: string | null;
+                            target: {
+                                /** Format: uuid */
+                                id: string;
+                                sku: string;
+                                name: string;
+                                /** @enum {string} */
+                                lifecycle: "draft" | "active" | "discontinued" | "inactive" | "archived";
+                                /** @enum {string} */
+                                articleType: "stock" | "service" | "packaging" | "bundle";
+                                unit: string;
+                                baseUnitCode: null | string;
+                                saleBlocked: null | string;
+                                mainImage: {
+                                    /** Format: uuid */
+                                    assignmentId: string;
+                                    /** Format: uuid */
+                                    versionId: string;
+                                } | null;
+                                available: number | null;
+                            };
+                        }[];
+                        replaceKinds: ("accessory" | "cross_sell" | "up_sell")[];
+                        exclusions: {
+                            /** @enum {string} */
+                            kind: "accessory" | "cross_sell" | "up_sell";
+                            /** Format: uuid */
+                            targetId: string;
+                        }[];
+                        suppressedSelfKinds: ("accessory" | "cross_sell" | "up_sell")[];
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            kind: ("accessory" | "spare_part" | "alternative" | "cross_sell" | "up_sell" | "compatible") | "successor";
+                            /** @enum {string} */
+                            origin: "own" | "group" | "compatibility" | "successor";
+                            /** Format: uuid */
+                            sourceId: string;
+                            sourceGroupId: string | null;
+                            note: string | null;
+                            target: {
+                                /** Format: uuid */
+                                id: string;
+                                sku: string;
+                                name: string;
+                                /** @enum {string} */
+                                lifecycle: "draft" | "active" | "discontinued" | "inactive" | "archived";
+                                /** @enum {string} */
+                                articleType: "stock" | "service" | "packaging" | "bundle";
+                                unit: string;
+                                baseUnitCode: null | string;
+                                saleBlocked: null | string;
+                                mainImage: {
+                                    /** Format: uuid */
+                                    assignmentId: string;
+                                    /** Format: uuid */
+                                    versionId: string;
+                                } | null;
+                                available: number | null;
+                            };
+                        }[];
+                        total: number;
+                        page: number;
+                        pageSize: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     GET__api_projects__projectId_inventory_variant_groups__id_content: {
         parameters: {
             query?: never;
@@ -106972,6 +108569,175 @@ export interface operations {
                         contentLanguage: string;
                         articleName: string;
                         description: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_sales_offer_relations: {
+        parameters: {
+            query?: {
+                itemId?: string;
+                articleId?: string;
+                contentLanguage?: string;
+                page?: string;
+                pageSize?: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        total: number;
+                        page: number;
+                        pageSize: number;
+                        items: {
+                            /** Format: uuid */
+                            articleId: string;
+                            sku: string;
+                            name: string;
+                            unit: string;
+                            baseUnitCode: null | string;
+                            reasons: {
+                                /** @enum {string} */
+                                kind: "accessory" | "spare_part" | "alternative" | "cross_sell" | "up_sell" | "compatible";
+                                /** @enum {string} */
+                                origin: "own" | "group" | "compatibility" | "successor";
+                            }[];
+                            options: {
+                                itemId: string | null;
+                                /** Format: uuid */
+                                articleId: string;
+                                location: null | string;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        total: number;
+                        page: number;
+                        pageSize: number;
+                        items: {
+                            /** Format: uuid */
+                            articleId: string;
+                            sku: string;
+                            name: string;
+                            unit: string;
+                            baseUnitCode: null | string;
+                            reasons: {
+                                /** @enum {string} */
+                                kind: "accessory" | "spare_part" | "alternative" | "cross_sell" | "up_sell" | "compatible";
+                                /** @enum {string} */
+                                origin: "own" | "group" | "compatibility" | "successor";
+                            }[];
+                            options: {
+                                itemId: string | null;
+                                /** Format: uuid */
+                                articleId: string;
+                                location: null | string;
+                            }[];
+                        }[];
                     };
                 };
             };

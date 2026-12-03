@@ -11,6 +11,7 @@ This slice extends the Inventory variant group introduced in AP01.5b and the med
 | Manufacturer, brand, item group | Own concrete value, explicit empty, or dynamic group default. Absent legacy overrides use the default when configured. |
 | Country of origin, customs code and system | Own value, explicit empty, or dynamic group default. Resolve customs code and system as one editable pair. |
 | Category and tag links | Union individual additions and group links, subtract explicit inherited exclusions. Individual links take precedence over group exclusions. A child can suppress the inherited set. |
+| Accessories, cross-sells and up-sells | AP01.6b resolves group defaults dynamically. For each kind, the child can merge or replace, exclude a stable target or restore inheritance. Spare parts, alternatives and compatibility remain local. See [article relations](ap01-6b-article-relations.md#inheritance-and-provenance). |
 | Primary category | Individual selection or eligible group primary. An excluded group primary yields no primary and a visible conflict. |
 | Technical values | Fixed axis members first. Then own value, intentional empty, group value, and category proposal. Category proposals stay unsaved. |
 | Shared localized name, short/long/technical/sales/purchase/internal copy, keywords and SEO | Resolve by requested language before project language, with child before group within each language. Deliberate empty stops fallback. Internal and purchasing fields remain in their own projections. |

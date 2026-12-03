@@ -2,14 +2,7 @@
 import styles from "@/platform/ui/operations.module.css";
 import { useState } from "react";
 import { useWorkspace } from "@/components/workspace-context";
-import {
-  Alert,
-  Button,
-  Empty,
-  Input,
-  Loading,
-  Textarea,
-} from "@/components/ui/primitives";
+import { Alert, Button, Empty, Loading } from "@/components/ui/primitives";
 import { api, ApiError, post, useResource } from "@/lib/api";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
 import {
@@ -20,46 +13,15 @@ import {
 import { financePath } from "./api";
 import { formatMoney } from "@/platform/ui/money";
 import { useFinanceAccess } from "./access";
-import { languageName } from "@/platform/project-settings/catalog";
-import { contentLimits } from "../../../../../packages/schemas/src/inventory-content";
 import type { SetSnapshot } from "../../../../../packages/schemas/src/inventory-bundles";
-type Item = {
-  id: string;
-  sku: string;
-  variant: string;
-  location: string;
-  onHand: number;
-  reserved: number;
-};
-type LineText = {
-  description: string;
-  articleName?: string | null;
-  salesDescription?: string | null;
-};
-type Offer = {
-  id: string;
-  companyId: string;
-  externalKey: string;
-  revision: number;
-  acceptedAt: string | null;
-  snapshot: {
-    recipient: { name: string; address: string; country: string };
-    currency: string;
-    businessType: string;
-    contentLanguage?: string;
-    lines: Array<
-      LineText & {
-        quantity: number;
-        itemId?: string | null;
-        articleId?: string | null;
-        setLocation?: string;
-        unitNet: string;
-        taxBasisPoints: number;
-        categoryId?: string | null;
-      }
-    >;
-  };
-};
+import {
+  OfferEditor,
+  OfferRevisionPanel,
+  type LineText,
+  type Offer,
+  type OfferCatalog,
+  type OfferContext,
+} from "./offer-editor";
 type Order = {
   id: string;
   offerId: string;
@@ -86,25 +48,11 @@ type Order = {
     number: string;
   }>;
 };
-type SalesContext = {
-  companies: Array<{ id: string; name: string }>;
-  categories: Array<{ id: string; name: string; kind: string }>;
-  settings: { currencies: string[] };
-};
-type Sales = {
+type Sales = OfferCatalog & {
   drafts: Array<{
     id: string;
     period: string;
     snapshot: { product: string; net: string; currency: string };
-  }>;
-  items: Item[];
-  contentLanguages: { defaultLanguage: string; languages: string[] };
-  nonstockArticles: Array<{ id: string; sku: string; name: string }>;
-  setArticles?: Array<{
-    id: string;
-    sku: string;
-    name: string;
-    locations: string[];
   }>;
   offers: Offer[];
   orders: Order[];
@@ -209,7 +157,7 @@ export function SalesView() {
     L = (a: string, b: string) => (de ? a : b);
   const { write } = useFinanceAccess();
   const base = financePath(project.id) + "/sales";
-  const context = useResource<SalesContext>(base + "/context");
+  const context = useResource<OfferContext>(base + "/context");
   const data = useResource<Sales>(base);
   const [selectedInvoice, setSelectedInvoice] = useState<string | null>(null);
   const act = async (path: string, body: unknown = {}) => {
@@ -260,7 +208,7 @@ export function SalesView() {
       {write && (
         <details className="panel">
           <summary>{L("Angebot erstellen", "Create offer")}</summary>
-          <NewOffer
+          <OfferEditor
             base={base}
             sales={s}
             context={context.data}
@@ -300,8 +248,11 @@ export function SalesView() {
                 ))}
               </ul>
               {write && current && !o.acceptedAt && (
-                <OfferTextRevision
+                <OfferRevisionPanel
                   offer={o}
+                  base={base}
+                  sales={s}
+                  context={context.data}
                   save={(body) => act("/offers", body)}
                 />
               )}
@@ -636,345 +587,6 @@ export function SalesView() {
         />
       )}
     </div>
-  );
-}
-function OfferTextRevision({
-  offer,
-  save,
-}: {
-  offer: Offer;
-  save: (body: unknown) => Promise<void>;
-}) {
-  const { locale } = useWorkspace();
-  const L = (de: string, en: string) => (locale === "de" ? de : en);
-  const fields = offer.snapshot.lines.flatMap((line, position) =>
-    line.articleName
-      ? [
-          {
-            name: `articleName-${position}`,
-            label: `${position + 1}. ${L("Artikelbezeichnung im Beleg", "Item name on document")}`,
-            value: line.articleName,
-          },
-          {
-            name: `salesDescription-${position}`,
-            label: `${position + 1}. ${L("Verkaufsbeschreibung", "Sales description")}`,
-            type: "textarea",
-            required: false,
-            value: line.salesDescription ?? "",
-          },
-        ]
-      : [],
-  );
-  if (!fields.length) return null;
-  const title = L("Textentwurf bearbeiten", "Edit draft texts");
-  return (
-    <details>
-      <summary>{title}</summary>
-      <ActionForm
-        title={title}
-        submit={L("Neue Angebotsfassung speichern", "Save new offer revision")}
-        fields={fields}
-        onSubmit={(form) =>
-          save({
-            companyId: offer.companyId,
-            externalKey: offer.externalKey,
-            revision: offer.revision + 1,
-            snapshot: {
-              ...offer.snapshot,
-              lines: offer.snapshot.lines.map((line, position) => {
-                if (!line.articleName) return line;
-                const description = t(form, `salesDescription-${position}`);
-                return {
-                  ...line,
-                  articleName: t(form, `articleName-${position}`),
-                  salesDescription:
-                    !description && line.salesDescription == null
-                      ? null
-                      : description,
-                };
-              }),
-            },
-          })
-        }
-      />
-    </details>
-  );
-}
-function NewOffer({
-  base,
-  sales,
-  context,
-  save,
-}: {
-  base: string;
-  sales: Sales;
-  context: SalesContext | null;
-  save: (body: unknown) => Promise<void>;
-}) {
-  const { locale } = useWorkspace();
-  const L = (de: string, en: string) => (locale === "de" ? de : en);
-  const [language, setLanguage] = useState<string>();
-  const [source, setSource] = useState("");
-  const [location, setLocation] = useState("");
-  const [manualText, setManualText] = useState("");
-  const [drafts, setDrafts] = useState<
-    Record<string, { articleName?: string; salesDescription?: string }>
-  >({});
-  const contentLanguage =
-    language ?? sales.contentLanguages?.defaultLanguage ?? "";
-  const [kind, id] = source.split(":");
-  const bundle =
-    kind === "bundle" ? sales.setArticles?.find((row) => row.id === id) : null;
-  const reference = id
-    ? kind === "stock"
-      ? { itemId: id }
-      : { articleId: id }
-    : null;
-  const previewPath = id
-    ? `${base}/offer-text?${new URLSearchParams({
-        [kind === "stock" ? "itemId" : "articleId"]: id,
-        ...(contentLanguage ? { contentLanguage } : {}),
-      })}`
-    : null;
-  const preview = useResource<{
-    articleName: string;
-    description: string | null;
-  }>(previewPath);
-  const resolved = preview.path === previewPath ? preview.data : null;
-  const draftKey = `${source}/${contentLanguage}`;
-  const draft = drafts[draftKey] ?? {};
-  const edit = (values: typeof draft) =>
-    setDrafts((previous) => ({
-      ...previous,
-      [draftKey]: { ...previous[draftKey], ...values },
-    }));
-  return (
-    <ActionForm
-      title="offer"
-      submit={L("Angebot speichern", "Save offer")}
-      fields={[
-        {
-          name: "companyId",
-          label: L("CRM-Kunde", "CRM customer"),
-          options:
-            context?.companies.map((c) => ({
-              value: c.id,
-              label: c.name,
-            })) ?? [],
-        },
-        { name: "name", label: L("Empfängername", "Recipient name") },
-        {
-          name: "address",
-          label: L("Rechnungsanschrift", "Billing address"),
-        },
-        { name: "country", label: L("Ländercode", "Country code") },
-        {
-          name: "businessType",
-          label: L("Geschäftstyp", "Business type"),
-          options: [
-            { value: "B2B", label: "B2B" },
-            { value: "B2C", label: "B2C" },
-          ],
-        },
-        {
-          name: "currency",
-          label: L("Währung", "Currency"),
-          value: "EUR",
-          options: (context?.settings.currencies ?? ["EUR", "USD"]).map(
-            (value) => ({ value, label: value }),
-          ),
-        },
-        {
-          name: "quantity",
-          label: L("Menge", "Quantity"),
-          type: "number",
-          min: 1,
-          value: "1",
-        },
-        {
-          name: "unitNet",
-          label: L("Nettopreis je Einheit", "Net unit price"),
-          value: "100.00",
-        },
-        {
-          name: "tax",
-          label: L("Steuersatz (%)", "Tax rate (%)"),
-          type: "number",
-          min: 0,
-          max: 100,
-          step: "0.01",
-        },
-        {
-          name: "categoryId",
-          required: false,
-          label: L("Erlöskategorie", "Revenue category"),
-          options:
-            context?.categories
-              .filter((c) => c.kind === "income")
-              .map((c) => ({ value: c.id, label: c.name })) ?? [],
-        },
-      ]}
-      onSubmit={(f, requestKey) => {
-        const description = t(f, "description").trim();
-        if (bundle && !location)
-          throw new Error(
-            L(
-              "Wähle einen Lagerort für das Handelsset.",
-              "Choose a stock location for the bundle.",
-            ),
-          );
-        if (reference && !resolved)
-          throw new Error(
-            L("Lade zuerst die Artikeltexte.", "Load the item texts first."),
-          );
-        if (!reference && !description)
-          throw new Error(
-            L(
-              "Gib eine Leistungsbeschreibung ein.",
-              "Enter a service description.",
-            ),
-          );
-        return save({
-          companyId: t(f, "companyId"),
-          externalKey: requestKey,
-          revision: 1,
-          snapshot: {
-            businessType: t(f, "businessType"),
-            currency: t(f, "currency"),
-            ...(contentLanguage ? { contentLanguage } : {}),
-            recipient: {
-              name: t(f, "name"),
-              address: t(f, "address"),
-              country: t(f, "country").toUpperCase(),
-            },
-            lines: [
-              {
-                ...(reference ?? {}),
-                ...(bundle ? { setLocation: location } : {}),
-                quantity: n(f, "quantity"),
-                unitNet: t(f, "unitNet"),
-                taxBasisPoints: Math.round(n(f, "tax") * 100),
-                categoryId: t(f, "categoryId") || null,
-                ...(resolved
-                  ? {
-                      articleName: draft.articleName ?? resolved.articleName,
-                      salesDescription:
-                        draft.salesDescription ?? resolved.description,
-                    }
-                  : { description }),
-              },
-            ],
-          },
-        });
-      }}
-    >
-      {sales.contentLanguages && (
-        <label>
-          {L("Belegsprache", "Document language")}
-          <select
-            className="input"
-            value={contentLanguage}
-            onChange={(event) => setLanguage(event.currentTarget.value)}
-          >
-            {sales.contentLanguages.languages.map((value) => (
-              <option key={value} value={value}>
-                {languageName(value, locale)}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      <label>
-        {L("Artikel oder Leistung", "Item or service")}
-        <select
-          className="input"
-          value={source}
-          onChange={(event) => {
-            setSource(event.currentTarget.value);
-            setLocation("");
-          }}
-        >
-          <option value="">
-            {L("Freie Leistungsposition", "Manual service line")}
-          </option>
-          {sales.items.map((item) => (
-            <option key={item.id} value={`stock:${item.id}`}>
-              {item.sku} · {item.variant} · {item.location}
-            </option>
-          ))}
-          {(sales.setArticles ?? []).map((article) => (
-            <option key={article.id} value={`bundle:${article.id}`}>
-              {article.sku} · {article.name} ({L("Handelsset", "Bundle")})
-            </option>
-          ))}
-          {(sales.nonstockArticles ?? []).map((article) => (
-            <option key={article.id} value={`article:${article.id}`}>
-              {article.sku} · {article.name} ({L("ohne Bestand", "nonstock")})
-            </option>
-          ))}
-        </select>
-      </label>
-      {bundle && (
-        <label>
-          {L("Lager für Handelsset", "Bundle location")}
-          <select
-            className="input"
-            required
-            value={location}
-            onChange={(event) => setLocation(event.currentTarget.value)}
-          >
-            <option value="">{L("Lager wählen", "Choose a location")}</option>
-            {bundle.locations.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {reference ? (
-        resolved ? (
-          <>
-            <label>
-              {L("Artikelbezeichnung im Beleg", "Item name on document")}
-              <Input
-                required
-                maxLength={500}
-                value={draft.articleName ?? resolved.articleName}
-                onChange={(event) =>
-                  edit({ articleName: event.currentTarget.value })
-                }
-              />
-            </label>
-            <label>
-              {L("Leistung / Beschreibung", "Service / description")}
-              <Textarea
-                maxLength={contentLimits.salesDescription}
-                value={draft.salesDescription ?? resolved.description ?? ""}
-                onChange={(event) =>
-                  edit({ salesDescription: event.currentTarget.value })
-                }
-              />
-            </label>
-          </>
-        ) : preview.error && preview.errorPath === previewPath ? (
-          <ResourceError error={preview.error} retry={preview.refresh} />
-        ) : (
-          <Loading />
-        )
-      ) : (
-        <label>
-          {L("Leistung / Beschreibung", "Service / description")}
-          <Input
-            required
-            maxLength={500}
-            name="description"
-            value={manualText}
-            onChange={(event) => setManualText(event.currentTarget.value)}
-          />
-        </label>
-      )}
-    </ActionForm>
   );
 }
 function SalesLineDescription({

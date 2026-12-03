@@ -17,6 +17,7 @@ import {
   Modal,
 } from "@/components/ui/primitives";
 import { RecordWorkspace } from "@/platform/ui/record-workspace";
+import { useRecordTransition } from "@/platform/ui/record-transition";
 import { PageHead } from "@/platform/ui/collection";
 import type { Locale } from "@/lib/i18n";
 import { useInventoryAccess } from "./access";
@@ -46,10 +47,13 @@ import { VariantAttributes } from "./variant-attributes";
 import { VariantOptionImages } from "./variant-media";
 import sectionStyles from "./article-details.module.css";
 import { VariantGenerator } from "./variant-generator";
+import { relationPath, useRelationDraft } from "./relation-draft";
+import { RelationPanel } from "./relation-panel";
 import styles from "./variants.module.css";
 
 type VariantWorkspaceProps = {
   projectId: string;
+  scopeKey: string;
   locale: Locale;
   write: boolean;
 };
@@ -74,7 +78,7 @@ export function VariantWorkspace() {
   const pathname = usePathname().replace(/\/$/, "");
   const root = variantGroupHref(project.id);
   const scope = [project.workspaceId, project.id, identity.user.id].join(":");
-  const shared = { projectId: project.id, locale, write };
+  const shared = { projectId: project.id, locale, write, scopeKey: scope };
   if (pathname === root) return <VariantDirectory key={scope} {...shared} />;
   const recordId = pathname.startsWith(root + "/")
     ? pathname.slice(root.length + 1)
@@ -222,6 +226,7 @@ const groupSectionLabels = {
   content: ["Beschreibungen und SEO", "Descriptions and SEO"],
   media: ["Medien der Variantengruppe", "Variant group media"],
   documents: ["Dokumente", "Documents"],
+  relations: ["Gruppenempfehlungen", "Group recommendations"],
 } as const;
 
 type GroupSection = keyof typeof groupSectionLabels;
@@ -278,6 +283,7 @@ function VariantInheritanceBadges({
 function VariantGroupPage({
   id,
   projectId,
+  scopeKey,
   locale,
   write,
 }: VariantWorkspaceProps & { id: string }) {
@@ -289,8 +295,22 @@ function VariantGroupPage({
   const units = useInventoryQuery<UnitCatalog>(
     loaded.data ? unitCatalogPath(base) : null,
   );
+  const relationDraft = useRelationDraft({
+    scopeKey,
+    path: relationPath(base, "variant-groups", id),
+    locale,
+    write: write && Boolean(loaded.data?.group.active) && !loaded.error,
+    onChanged: () => loaded.refresh(),
+  });
+  const transition = useRecordTransition({
+    dirty: relationDraft.dirty,
+    saving: relationDraft.saving,
+    save: relationDraft.save,
+    discard: relationDraft.discard,
+    locale,
+  });
   const [editing, setEditing] = useState(false);
-  const [section, setSection] = useState<GroupSection>("variants");
+  const [section, setSection] = useState<GroupSection>(relationDraft.dirty ? "relations" : "variants");
   const [visited, setVisited] = useState<ReadonlySet<GroupSection>>(
     new Set(["variants"]),
   );
@@ -398,6 +418,7 @@ function VariantGroupPage({
     </>
   );
   return (
+    <>
     <RecordWorkspace navigation={navigation}>
       <div className="work-stack">
         <GroupBack projectId={projectId} locale={locale} />
@@ -649,6 +670,12 @@ function VariantGroupPage({
             />
           </section>
         )}
+        {section === "relations" && (
+          <section className={`panel ${styles.section} ${styles.groupSection}`}>
+            <h2 id={navId + "-relations"} tabIndex={-1}>{label("relations")}</h2>
+            <RelationPanel owner="variant-groups" id={group.id} draft={relationDraft} {...{ base, locale, projectId }} write={editable} />
+          </section>
+        )}
         {editing && (
           <GroupDialog
             base={base}
@@ -663,6 +690,8 @@ function VariantGroupPage({
         )}
       </div>
     </RecordWorkspace>
+    {transition.dialog}
+    </>
   );
 }
 

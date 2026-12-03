@@ -47,6 +47,9 @@ const PROJECT_TABLES = [
   "InventorySetDefinition",
   "InventorySetVersion",
   "InventorySetComponent",
+  "InventoryArticleRelation",
+  "InventoryArticleRelationPolicy",
+  "InventoryArticleRelationExclusion",
   "InventoryArticleAttribute",
   "InventoryArticleContent",
   "InventoryArticleAttributeOption",
@@ -298,6 +301,9 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     InventorySetDefinition: [true, true, false, false],
     InventorySetVersion: [true, true, false, false],
     InventorySetComponent: [true, true, false, true],
+    InventoryArticleRelation: [true, true, false, false],
+    InventoryArticleRelationPolicy: [true, true, false, false],
+    InventoryArticleRelationExclusion: [true, true, false, true],
     InventoryArticleContent: [true, true, false, false],
     InventoryArticleAttribute: [true, true, false, true],
     InventoryArticleAttributeOption: [true, true, false, true],
@@ -1108,6 +1114,12 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
           assetId: imageAsset.id,
         },
       });
+      await tx.inventoryArticleRelation.create({ data: {
+        ...attributeRow(), sourceArticleId: article.id, targetArticleId: set.id,
+        kind: "accessory", createdBy: s.userId, updatedBy: s.userId,
+      } });
+      await tx.inventoryArticleRelationPolicy.create({ data: { ...projectScope, articleId: article.id, replaceKinds: ["up_sell"] } });
+      await tx.inventoryArticleRelationExclusion.create({ data: { ...projectScope, articleId: article.id, kind: "cross_sell", targetArticleId: set.id } });
       const parentDefaults = { ...projectScope, groupId: variantGroup.id };
       const childPolicy = { ...projectScope, articleId: article.id };
       const groupAttribute = await tx.inventoryVariantGroupAttribute.create({
@@ -2362,6 +2374,9 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       InventorySetDefinition: [],
       InventorySetVersion: ["activatedAt", "activatedBy", "description", "revision", "updatedAt", "updatedBy", "validFrom", "validUntil"],
       InventorySetComponent: [],
+      InventoryArticleRelation: ["active", "note", "sortOrder", "updatedAt", "updatedBy", "version"],
+      InventoryArticleRelationPolicy: ["replaceKinds"],
+      InventoryArticleRelationExclusion: [],
       InventoryArticleAttribute: [
         "booleanValue",
         "numericValue",

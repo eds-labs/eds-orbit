@@ -49,6 +49,8 @@ import {
 } from "./article-drafts";
 import { BundleOverview, BundlePanel, BundleUsage } from "./bundle-panel";
 import type { BundleDraft } from "./bundle-draft";
+import type { RelationDraft } from "./relation-draft";
+import { RelationPanel } from "./relation-panel";
 import { unitLabel } from "./unit-label";
 import styles from "./article-details.module.css";
 
@@ -1288,6 +1290,7 @@ const fullSections = [
   { id: "categories", label: { de: "Kategorien", en: "Categories" } },
   { id: "attributes", label: { de: "Attribute und Merkmale", en: "Attributes and characteristics" } },
   { id: "variants", label: { de: "Varianten", en: "Variants" } },
+  { id: "relations", label: { de: "Beziehungen", en: "Relationships" } },
 ] as const;
 type FullArticleSection =
   | "master"
@@ -1305,7 +1308,8 @@ type FullArticleSection =
   | "bomUsage"
   | "categories"
   | "attributes"
-  | "variants";
+  | "variants"
+  | "relations";
 
 function ArticleSections({
   active,
@@ -1403,6 +1407,8 @@ export function ArticleDetails({
   attributeRevision = 0,
   draft,
   bundleDraft,
+  relationDraft,
+  relationLocale,
   projectId,
   locations,
   location,
@@ -1420,6 +1426,8 @@ export function ArticleDetails({
   attributeRevision?: number;
   draft: ArticleDraft;
   bundleDraft: BundleDraft;
+  relationDraft: RelationDraft;
+  relationLocale?: string;
   projectId: string;
   locations: string[];
   location: string;
@@ -1447,16 +1455,23 @@ export function ArticleDetails({
   const [savedId, setSavedId] = useState<string | null>(null);
   const [handledIssue, setHandledIssue] = useState<ArticleDraft["issue"]>(null);
   const articleId = detail?.id;
+  const relationError = relationDraft.local?.error;
   const selectedTab =
     tab?.articleId === articleId && tab?.tab
       ? tab.tab
-      : bundleDraft.dirty || bundleDraft.error
-        ? "bom"
-        : full ? "master" : "overview";
+      : relationDraft.dirty
+        ? "relations"
+        : bundleDraft.dirty || bundleDraft.error
+          ? "bom"
+          : full ? "master" : "overview";
   useEffect(() => {
-    if (articleId && bundleDraft.dirty && tab?.articleId !== articleId)
-      setTab({ articleId, tab: "bom" });
-  }, [articleId, bundleDraft.dirty, tab?.articleId]);
+    if (!articleId || tab?.articleId === articleId) return;
+    if (relationDraft.dirty) setTab({ articleId, tab: "relations" });
+    else if (bundleDraft.dirty) setTab({ articleId, tab: "bom" });
+  }, [articleId, relationDraft.dirty, bundleDraft.dirty, tab?.articleId]);
+  useEffect(() => {
+    if (articleId && relationError) setTab({ articleId, tab: "relations" });
+  }, [articleId, relationError]);
   useEffect(() => {
     if (!full || !articleId) return;
     const frame = requestAnimationFrame(() =>
@@ -1504,6 +1519,7 @@ export function ArticleDetails({
     { id: "categories", label: L("Kategorien", "Categories") },
     { id: "attributes", label: L("Merkmale", "Attributes") },
     { id: "variants", label: L("Varianten", "Variants") },
+    { id: "relations", label: L("Beziehungen", "Relationships") },
   ];
   const visibleTabs = tabs.filter(({ id }) =>
     (id !== "booking" || !bundle) &&
@@ -1549,7 +1565,7 @@ export function ArticleDetails({
       )}
       {active === "master" && (
         <ArticleLifecycleControls key={detail.id} article={detail} base={base} projectId={projectId} locale={locale}
-          draftDirty={draft.dirty || draft.saving || bundleDraft.dirty || bundleDraft.saving} write={write} onChanged={onChanged} />
+          draftDirty={draft.dirty || draft.saving || bundleDraft.dirty || bundleDraft.saving || relationDraft.dirty || relationDraft.saving} write={write} onChanged={onChanged} />
       )}
       {!bundle && (active === "positions" || active === "booking") && stockRestriction && write && (
         <Alert kind="info">{articleMasterMessage(stockRestriction, locale)}</Alert>
@@ -1581,6 +1597,20 @@ export function ArticleDetails({
       )}
       {active === "bomUsage" && component && (
         <BundleUsage key={detail.id} articleId={detail.id} base={base} projectId={projectId} locale={locale} />
+      )}
+      {active === "relations" && (
+        <RelationPanel
+          key={detail.id}
+          id={detail.id}
+          draft={relationDraft}
+          base={base}
+          projectId={projectId}
+          locale={locale}
+          contentLocale={relationLocale}
+          location={location}
+          locations={locations}
+          write={write && detail.master.lifecycle !== "archived"}
+        />
       )}
       {active === "variants" && (
         <ArticleVariantInfo base={base} articleId={detail.id} locale={locale} editable={write} onSaved={onChanged} />

@@ -342,6 +342,11 @@ try {
   ])
     await migrator.query(migrationSql(variantMigration));
 
+  // Bring the historical fixture forward for the current grants.
+  await migrator.query(
+    migrationSql("202612030002_inventory_article_relations"),
+  );
+
   const grants = spawnSync(
     process.execPath,
     ["--import", "tsx", "scripts/db-deploy.ts", "--grants-only"],
