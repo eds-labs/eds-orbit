@@ -20,6 +20,8 @@ ORBIT_API_ORIGIN=http://127.0.0.1:4321 node node_modules/next/dist/bin/next dev 
 
 The runtime enables CRM, Sales, Inventory, Finance and Purchasing in one synthetic project. It injects a Purchasing grant only for the synthetic fixture workspace in the running process. This grant supplies no licensing evidence for a deployed environment. The API listens only on `127.0.0.1:4321`. The web address used by the browser is `http://localhost:4320`.
 
+The retained AP02 sandbox can be restarted with `docker start orbit-ap02-postgres orbit-ap02-redis`. The repositories' usual worktree test database setup is also supported by the fixture when the database meets the isolated worktree guard.
+
 Run the browser checks from the repository root.
 
 ```sh

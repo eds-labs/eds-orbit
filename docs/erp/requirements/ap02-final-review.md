@@ -1,6 +1,6 @@
 # AP02 local acceptance report
 
-The local branch is `codex/orbit-erp-ap02`. The implementation baseline is `61a2e92982f4fe27347eab8d4c47479413c8332c`. The imported plan referenced AP01.4d `18a184d9`, which is an ancestor. This report is the working acceptance checkpoint. The [progress file](ap02-progress.md) links the individual package evidence, and the [four-layer matrix](ap02-status-matrix.md) records per-ID review.
+The local branch is `codex/orbit-erp-ap02`. The implementation baseline is `61a2e92982f4fe27347eab8d4c47479413c8332c`. The imported plan referenced AP01.4d `18a184d9`, which is an ancestor. This report records the local acceptance checkpoint. The [progress file](ap02-progress.md) links the individual package evidence, and the [four-layer matrix](ap02-status-matrix.md) records per-ID review.
 
 ## UI evidence
 
@@ -68,3 +68,7 @@ See [AP02.9](ap02-9-gesamtabnahme.md) for merge, deployment and rollback prepara
 | Targeted regression | 153 tests passed across 15 Vitest files covering the affected Inventory, CRM, Sales, Finance, Purchasing, access matrix, RLS, registry, settings and database guards. A further 35 web navigation and modular-route tests passed. |
 | Browser | Six AP02 Chromium scenarios passed in one run against the synthetic API and PostgreSQL. An expanded Finance scenario also passed against the built app and verified creation of payment methods as well as terms. Purchasing supplier/source and price controls were additionally checked in the actual shell at mobile, breakpoint and desktop widths. The documented screenshots are English. German UI rendering and the wider unrelated repository browser suite were not part of this fixture run. |
 | Forward migrations | 96 applied migrations in the disposable upgraded DB, including all eight AP02 additions. The AP01.7b preservation probe, real-role grant checks and the repository's marketing-profile migration rehearsal passed. |
+
+### Full regression run
+
+All four Vitest shards completed on the synthetic database. The run started during implementation and included differing snapshots of route registration, tables, grants and expectations. The recorded result is **8,742 passed, 13 failed, 9 skipped** across 780 files. Each of the 13 failing cases was covered by a passing focused rerun on the completed code. The failures involved the access fixture, Purchasing route registration, module and RLS inventories, test database guard, settings section and sidebar fixtures. A fresh complete run on the committed candidate is still pending. The broad run is not recorded as green. Local logs are in `.runtime/ap02/suite/`; the focused and browser logs are in `.runtime/ap02/`.
