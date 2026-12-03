@@ -7,10 +7,10 @@ AP00 status is historical evidence. The package reports record checks run in thi
 
 | Layer | Verified | Implemented | Partial | Missing |
 | --- | ---: | ---: | ---: | ---: |
-| Database | 25 | 19 | 49 | 64 |
-| Backend | 24 | 15 | 54 | 64 |
-| Frontend | 18 | 21 | 51 | 67 |
-| Tests | 18 | 0 | 72 | 67 |
+| Database | 26 | 19 | 48 | 64 |
+| Backend | 25 | 15 | 53 | 64 |
+| Frontend | 19 | 21 | 50 | 67 |
+| Tests | 19 | 0 | 71 | 67 |
 
 ## AP02.1 — Gemeinsamer Geschäftspartnerstamm
 
@@ -215,7 +215,7 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | KUN-071 | Eigene Felder | missing | missing | missing | missing | Design scoped extension definitions and values with typed validation/audit in AP05, then CRM assignment. |
 | KUN-072 | Tags | missing | missing | missing | missing | Decide reusable tag contract and linking scope, distinct from pricing group KUN-032. |
 | KUN-073 | Interne Hinweise | missing | missing | missing | missing | Add internal CRM note category and object rights with redaction/retention separation. |
-| KUN-075 | Umsätze | partial | partial | partial | partial | Native Finance history now exposes the underlying documents and corrections by currency. Partner turnover totals still need a signed period, accounting basis and source-coverage contract. |
+| KUN-075 | Umsätze | verified | verified | verified | verified | The partner record reports posted Finance net document turnover by inclusive booking period and native currency, with standalone and linked credits, date-specific reversals and zero-versus-empty handling. Native Sales handoff is counted once. |
 | KUN-076 | Zahlungshistorie | verified | verified | verified | verified | The native Finance view pages only this partner's posted and voided invoice allocations with exact currency and a protected invoice detail link. |
 | LIE-049 | Verträge | implemented | implemented | implemented | verified | Supplier contracts remain managed in Contracts; if a supplier CRM drill-down is wanted expose a bounded reader-filtered view. |
 | LIE-052 | Lieferzuverlässigkeit | missing | missing | missing | missing | Define promised vs actual date, partial quantities and time window; derive view instead of duplicating receipts. |

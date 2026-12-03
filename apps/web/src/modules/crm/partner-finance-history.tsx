@@ -22,8 +22,10 @@ import type {
   FinancePartnerHistory,
   FinancePartnerHistoryKind,
 } from "../../../../../packages/schemas/src/finance-partner-history";
+import type { FinancePartnerTurnover } from "../../../../../packages/schemas/src/finance-partner-turnover";
 
-const kinds = ["open_item", "document", "payment"] as const;
+const kinds = ["open_item", "document", "payment", "turnover"] as const;
+type FinanceView = (typeof kinds)[number];
 type Cursor = NonNullable<FinancePartnerHistory["next"]>;
 
 const text = {
@@ -36,6 +38,7 @@ const text = {
       open_item: "Offene Posten",
       document: "Finanzbelege",
       payment: "Zahlungszuordnungen",
+      turnover: "Umsatzübersicht",
     },
     documentKinds: {
       invoice: "Rechnung",
@@ -75,6 +78,16 @@ const text = {
     previous: "Vorherige Seite",
     next: "Nächste Seite",
     page: "Seite",
+    turnover: {
+      basis:
+        "Netto-Belege, Gutschriften und Stornos zählen am jeweiligen Buchungsdatum.",
+      period: "Buchungszeitraum",
+      empty: "Keine Umsatzbuchungen im gewählten Zeitraum.",
+      salesMicros: "Netto-Belege",
+      creditMicros: "Abzgl. Gutschriften",
+      reversalMicros: "Stornokorrektur",
+      netMicros: "Netto-Umsatz",
+    },
   },
   en: {
     title: "Finance history",
@@ -84,6 +97,7 @@ const text = {
       open_item: "Open items",
       document: "Finance documents",
       payment: "Payment allocations",
+      turnover: "Turnover overview",
     },
     documentKinds: {
       invoice: "Invoice",
@@ -123,6 +137,16 @@ const text = {
     previous: "Previous page",
     next: "Next page",
     page: "Page",
+    turnover: {
+      basis:
+        "Sales before tax, credit notes and reversals count on their respective posting dates.",
+      period: "Posting period",
+      empty: "There are no turnover postings in this date range.",
+      salesMicros: "Sales before tax",
+      creditMicros: "Less credit notes",
+      reversalMicros: "Reversal adjustment",
+      netMicros: "Net turnover",
+    },
   },
 };
 
@@ -158,26 +182,47 @@ export function PartnerFinanceHistory({
   );
 }
 
+function calendarYear(timeZone: string) {
+  const year = new Intl.DateTimeFormat("en", {
+    timeZone,
+    year: "numeric",
+  }).format(new Date());
+  return { from: `${year}-01-01`, through: `${year}-12-31` };
+}
+
 function FinanceHistory({ partnerId }: { partnerId: string }) {
   const { locale, project } = useWorkspace();
   const copy = text[locale];
   const id = useId();
-  const [kind, setKind] = useState<FinancePartnerHistoryKind>("open_item");
-  const [draft, setDraft] = useState({ from: "", through: "" });
-  const [period, setPeriod] = useState(draft);
+  const [kind, setKind] = useState<FinanceView>("open_item");
+  const [historyDraft, setHistoryDraft] = useState({ from: "", through: "" });
+  const [historyPeriod, setHistoryPeriod] = useState(historyDraft);
+  const [turnoverDraft, setTurnoverDraft] = useState(() =>
+    calendarYear(project.timezone),
+  );
+  const [turnoverPeriod, setTurnoverPeriod] = useState(turnoverDraft);
+  const turnover = kind === "turnover";
+  const draft = turnover ? turnoverDraft : historyDraft;
+  const setDraft = turnover ? setTurnoverDraft : setHistoryDraft;
+  const period = turnover ? turnoverPeriod : historyPeriod;
   const [cursors, setCursors] = useState<Array<Cursor | null>>([null]);
   const [revision, setRevision] = useState(0);
   const [visible, setVisible] = useState(true);
   const results = useRef<HTMLDivElement>(null);
   const cursor = cursors.at(-1);
-  const query = new URLSearchParams({ kind, limit: "10" });
+  const query = new URLSearchParams();
   if (period.from) query.set("from", period.from);
   if (period.through) query.set("through", period.through);
-  if (cursor) {
-    query.set("afterDate", cursor.date);
-    query.set("afterId", cursor.id);
+  if (!turnover) {
+    query.set("kind", kind);
+    query.set("limit", "10");
+    if (cursor) {
+      query.set("afterDate", cursor.date);
+      query.set("afterId", cursor.id);
+    }
   }
-  const path = `/projects/${encodeURIComponent(project.id)}/finance/partners/${encodeURIComponent(partnerId)}/history?${query}`;
+  const basePath = `/projects/${encodeURIComponent(project.id)}/finance/partners/${encodeURIComponent(partnerId)}`;
+  const path = `${basePath}/${turnover ? "turnover" : "history"}?${query}`;
 
   useEffect(() => {
     const visibilityChanged = () =>
@@ -197,7 +242,7 @@ function FinanceHistory({ partnerId }: { partnerId: string }) {
           className="input"
           value={kind}
           onChange={(event) => {
-            setKind(event.currentTarget.value as FinancePartnerHistoryKind);
+            setKind(event.currentTarget.value as FinanceView);
             setCursors([null]);
           }}
         >
@@ -212,14 +257,19 @@ function FinanceHistory({ partnerId }: { partnerId: string }) {
         className="flex flex-wrap items-end gap-2"
         onSubmit={(event) => {
           event.preventDefault();
-          setPeriod(draft);
-          setCursors([null]);
+          if (turnover) {
+            setTurnoverPeriod(draft);
+          } else {
+            setHistoryPeriod(draft);
+            setCursors([null]);
+          }
         }}
       >
         <label className="grid gap-1">
           {copy.from}
           <Input
             type="date"
+            required={turnover}
             value={draft.from}
             max={draft.through || undefined}
             onChange={(event) =>
@@ -231,6 +281,7 @@ function FinanceHistory({ partnerId }: { partnerId: string }) {
           {copy.through}
           <Input
             type="date"
+            required={turnover}
             value={draft.through}
             min={draft.from || undefined}
             onChange={(event) =>
@@ -251,25 +302,102 @@ function FinanceHistory({ partnerId }: { partnerId: string }) {
           {copy.refresh}
         </Button>
       </div>
-      <div ref={results} tabIndex={-1} className="work-stack">
-        {visible && (
-          <FinanceHistoryPage
-            key={`${path}:${revision}`}
-            path={path}
-            kind={kind}
-            page={cursors.length}
-            onPrevious={() => {
-              results.current?.focus();
-              setCursors((pages) => pages.slice(0, -1));
-            }}
-            onNext={(next) => {
-              results.current?.focus();
-              setCursors((pages) => [...pages, next]);
-            }}
-          />
-        )}
+      <div
+        ref={results}
+        tabIndex={-1}
+        className="work-stack"
+        aria-live={turnover ? "polite" : undefined}
+      >
+        {visible &&
+          (turnover ? (
+            <FinanceTurnoverPage key={`${path}:${revision}`} path={path} />
+          ) : (
+            <FinanceHistoryPage
+              key={`${path}:${revision}`}
+              path={path}
+              kind={kind}
+              page={cursors.length}
+              onPrevious={() => {
+                results.current?.focus();
+                setCursors((pages) => pages.slice(0, -1));
+              }}
+              onNext={(next) => {
+                results.current?.focus();
+                setCursors((pages) => [...pages, next]);
+              }}
+            />
+          ))}
       </div>
     </div>
+  );
+}
+
+const turnoverAmounts = [
+  "salesMicros",
+  "creditMicros",
+  "reversalMicros",
+  "netMicros",
+] as const;
+
+function FinanceTurnoverPage({ path }: { path: string }) {
+  const { locale } = useWorkspace();
+  const copy = text[locale];
+  const resource = useResource<FinancePartnerTurnover>(path);
+  const { data, error, loading } = resource;
+  if (error)
+    return [401, 403, 404].includes(error.status) ? (
+      <Alert>{copy.unavailable}</Alert>
+    ) : (
+      <ResourceError error={error} retry={resource.refresh} />
+    );
+  if (!data || loading) return <Loading />;
+
+  const date = new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeZone: "UTC",
+  });
+  return (
+    <>
+      <p className="text-sm text-muted-foreground">
+        {copy.turnover.period}{" "}
+        <time dateTime={data.from}>{date.format(new Date(data.from))}</time>
+        {" – "}
+        <time dateTime={data.through}>
+          {date.format(new Date(data.through))}
+        </time>
+      </p>
+      <p className="text-sm text-muted-foreground">{copy.turnover.basis}</p>
+      {data.items.length ? (
+        <ul className="work-stack" aria-label={copy.kinds.turnover}>
+          {data.items.map((row) => (
+            <li
+              key={row.currency}
+              className="min-w-0 space-y-2 rounded border border-border p-3"
+            >
+              <strong>{row.currency}</strong>
+              <dl className="flex flex-wrap gap-x-6 gap-y-2">
+                {turnoverAmounts.map((amount) => (
+                  <div key={amount} className="min-w-0">
+                    <dt>{copy.turnover[amount]}</dt>
+                    <dd
+                      className={
+                        amount === "netMicros"
+                          ? "break-all font-semibold tabular-nums"
+                          : "break-all tabular-nums"
+                      }
+                    >
+                      {formatMoney(row[amount], row.currency, locale)}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Empty title={copy.turnover.empty} />
+      )}
+    </>
   );
 }
 

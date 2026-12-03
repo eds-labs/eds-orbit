@@ -7090,10 +7090,10 @@
     {
       "requirementId": "KUN-075",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
         "docs/erp/requirements/ap02-8-partnerakte.md",
@@ -7105,9 +7105,9 @@
         "Observed — Finance posted totals and partner-linked receivables can feed turnover; existing reports aggregate by period/category.",
         "Gap or follow-up — Define customer turnover measure (tax, currencies, credits, voids) and query authorized underlying history; no duplicate balance store.",
         "Audit dependencies — KUN-040, finance",
-        "AP02 local review — Native Finance history now exposes the underlying documents and corrections by currency. Partner turnover totals still need a signed period, accounting basis and source-coverage contract."
+        "AP02 local review — The partner record reports posted Finance net document turnover by inclusive booking period and native currency, with standalone and linked credits, date-specific reversals and zero-versus-empty handling. Native Sales handoff is counted once."
       ],
-      "lastReviewedAt": "2026-12-03T14:11:40Z"
+      "lastReviewedAt": "2026-12-03T14:22:13Z"
     },
     {
       "requirementId": "KUN-076",

@@ -13,6 +13,10 @@ import {
   financePartnerHistoryQuery,
   financePartnerHistoryView,
 } from "../../../../../packages/schemas/src/finance-partner-history.ts";
+import {
+  financePartnerTurnoverQuery,
+  financePartnerTurnoverView,
+} from "../../../../../packages/schemas/src/finance-partner-turnover.ts";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -60,6 +64,7 @@ import { reverseEntry } from "./ledger/reversal.ts";
 import { bindMailbox, unbindMailbox } from "./mailboxes.ts";
 import { postManualEntry } from "./manual-entries.ts";
 import { listFinancePartnerHistory } from "./partner-history.ts";
+import { financePartnerTurnover } from "./partner-turnover.ts";
 import { recordPayment, voidPayment } from "./payments.ts";
 import {
   FINANCE_EXPORT,
@@ -664,6 +669,24 @@ export const financeRoutes: RoutesContribution = ({ app, auth }) => {
       reply.header("Cache-Control", "private, no-store");
       return inFinance(auth, req, FINANCE_READ, (tx, scope, p) =>
         listFinancePartnerHistory(tx, scope, idOf(p), req.query),
+      );
+    },
+  );
+
+  app.get(
+    `${BASE}/partners/:id/turnover`,
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        querystring: schema(financePartnerTurnoverQuery, "input"),
+        response: { 200: schema(financePartnerTurnoverView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, scope, p) =>
+        financePartnerTurnover(tx, scope, idOf(p), req.query),
       );
     },
   );

@@ -6,7 +6,10 @@ import {
   defaultEntitlements,
   setEntitlementsResolver,
 } from "../apps/api/src/platform/entitlements/entitlements.ts";
-import { createInvoice } from "../apps/api/src/modules/finance/invoices.ts";
+import {
+  createInvoice,
+  voidInvoice,
+} from "../apps/api/src/modules/finance/invoices.ts";
 import {
   recordPayment,
   voidPayment,
@@ -118,6 +121,7 @@ async function seed() {
         existing.userId,
       );
       await ensureFinanceHistory(existing);
+      await ensureFinanceTurnover(existing);
       await ensureLogisticsHistory(existing);
       console.log("Preserved the existing isolated AP02 browser fixture");
       return;
@@ -236,6 +240,7 @@ async function seed() {
     partnerId: partner.id,
   };
   await ensureFinanceHistory(historySeed);
+  await ensureFinanceTurnover(historySeed);
   await ensureLogisticsHistory(historySeed);
   writeFileSync(
     seedFile,
@@ -362,6 +367,57 @@ async function ensureFinanceHistory({
     const corrected = await payment("2025-01-15", 5_000_000n);
     await voidPayment(tx, scope, corrected.paymentId, {
       reason: "Synthetic partner history correction",
+    });
+  });
+}
+
+async function ensureFinanceTurnover({
+  workspaceId,
+  projectId,
+  userId,
+  partnerId,
+}: {
+  workspaceId: string;
+  projectId: string;
+  userId: string;
+  partnerId: string;
+}) {
+  await scoped(workspaceId, projectId, async (tx) => {
+    const tenant = { workspaceId, projectId };
+    const number = "AP02-TURNOVER-VOID";
+    if (
+      await tx.financeInvoice.findFirst({
+        where: { ...tenant, counterpartyId: partnerId, number },
+        select: { id: true },
+      })
+    )
+      return;
+
+    const scope = { ...tenant, userId, role: "owner" as const };
+    const category = await tx.financeCategory.findFirstOrThrow({
+      where: { ...tenant, name: "Revenue", kind: "income" },
+      select: { id: true },
+    });
+    const { invoiceId } = await createInvoice(tx, scope, {
+      kind: "invoice",
+      direction: "receivable",
+      counterpartyId: partnerId,
+      number,
+      issueDate: "2024-12-10",
+      currency: "USD",
+      lines: [
+        {
+          description: "Synthetic turnover correction",
+          amount: "40",
+          tax: "7",
+          categoryId: category.id,
+          allocation: [],
+        },
+      ],
+    });
+    await voidInvoice(tx, scope, invoiceId, {
+      version: 1,
+      reason: "Synthetic turnover correction",
     });
   });
 }
