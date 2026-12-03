@@ -95,3 +95,24 @@ E2E_AP02=1 E2E_SEED=.runtime/ap02/browser-user.json PLAYWRIGHT_BASE_URL=http://l
   apps/web/tests/ap02-purchase-price-comparison.spec.ts apps/web/tests/ap02-supplier-profile.spec.ts \
   apps/web/tests/ap02-supplier-packaging.spec.ts --workers=1 --output .runtime/ap02/dropshipping/browser
 ```
+
+## Direct supplier fulfillment
+
+Use a fresh synthetic browser project so existing history and page counts stay stable. With the 114-migration candidate, run the following from the repository root. Start the existing Next dev command in another terminal.
+
+```sh
+mkdir -p .runtime/ap02/direct-fulfillment
+AP02_BROWSER_SEED_FILE=.runtime/ap02/direct-fulfillment/browser-user.json \
+  node --env-file=.runtime/ap02/local.env --import tsx scripts/ap02-browser-fixture.ts seed
+AP02_BROWSER_SEED_FILE=.runtime/ap02/direct-fulfillment/browser-user.json \
+  node --env-file=.runtime/ap02/local.env --import tsx scripts/ap02-browser-fixture.ts serve
+```
+
+```sh
+E2E_AP02=1 E2E_AP02_DIRECT=1 E2E_SEED=.runtime/ap02/direct-fulfillment/browser-user.json \
+  PLAYWRIGHT_BASE_URL=http://localhost:4320 pnpm exec playwright test \
+  apps/web/tests/ap02-direct-fulfillment.spec.ts apps/web/tests/ap02-dropshipping-comparison.spec.ts \
+  apps/web/tests/ap02-partner-logistics-history.spec.ts apps/web/tests/ap02-purchase-order-receipts.spec.ts \
+  apps/web/tests/ap02-sales-customer-conditions.spec.ts apps/web/tests/ap02-source-dropshipping.spec.ts \
+  --workers=1 --output .runtime/ap02/direct-fulfillment/browser-final
+```

@@ -276,7 +276,15 @@ export function PurchaseOrderWorkspace() {
       <PageHead
         title={label(locale)("Bestellungen", "Purchase orders")}
         description=""
-      />
+      >
+        <Button asChild variant="outline">
+          <Link
+            href={`/p/${encodeURIComponent(project.id)}/purchasing/direct-fulfillment`}
+          >
+            {label(locale)("Dropshipping-Bestellungen", "Dropshipping orders")}
+          </Link>
+        </Button>
+      </PageHead>
       <Alert>
         {label(locale)(
           "Du hast keinen Zugriff auf die Bestellungen dieses Projekts.",
@@ -557,6 +565,13 @@ function Workspace({ owner }: { owner: boolean }) {
                     href={`/p/${encodeURIComponent(project.id)}/purchasing`}
                   >
                     {L("Lieferanten", "Suppliers")}
+                  </Link>
+                </Button>
+                <Button asChild variant="outline">
+                  <Link
+                    href={`/p/${encodeURIComponent(project.id)}/purchasing/direct-fulfillment`}
+                  >
+                    {L("Dropshipping-Bestellungen", "Dropshipping orders")}
                   </Link>
                 </Button>
               </PageHead>

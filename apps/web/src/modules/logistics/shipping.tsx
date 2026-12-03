@@ -24,6 +24,8 @@ type Shipment = {
   bookingState: string;
   status: string;
   trackingNumber: string | null;
+  carrier: string;
+  service: string;
   labelFileId: string | null;
   carrierReady: boolean;
   costMinor: number | null;
@@ -73,6 +75,10 @@ export function ShippingView() {
         : undefined,
     de = locale === "de",
     L = (a: string, b: string) => (de ? a : b);
+  const supplierDispatch = shell.modules.find(({ id }) => id === "logistics")
+    ?.enabled
+    ? shell.hrefOf("logistics-direct-fulfillment")
+    : null;
   const base = financePath(project.id),
     data = useResource<Shipping>(base + "/shipping");
   const act = async (path: string, body: unknown = {}) => {
@@ -140,6 +146,11 @@ export function ShippingView() {
           "Parcels, labels and tracking for each delivery.",
         )}
       />
+      {supplierDispatch && (
+        <Link className="text-link" href={supplierDispatch}>
+          {L("Lieferantenversand", "Supplier dispatch")}
+        </Link>
+      )}
       {!d.carriers.length && (
         <Alert>
           {L(
@@ -255,10 +266,15 @@ export function ShippingView() {
       )}
       {d.shipments.map((p) => (
         <article className="panel work-stack" key={p.id}>
-          <h2>{p.externalKey}</h2>
+          <h2>
+            {p.bookingState === "supplier_dispatched"
+              ? `${L("Lieferantensendung", "Supplier shipment")} · ${p.carrier}`
+              : p.externalKey}
+          </h2>
           <p>
             {shippingText(p.bookingState, de)} · {shippingText(p.status, de)}
           </p>
+          {p.bookingState === "supplier_dispatched" && <p>{p.service}</p>}
           {p.originShipmentId && (
             <p>
               {L("Retoure zu", "Return for")}:{" "}
@@ -277,14 +293,16 @@ export function ShippingView() {
               {(p.costMinor / 100).toFixed(2)} {p.currency}
             </p>
           )}
-          <ShipmentOperationPreview
-            path={`${base}/shipping/${p.id}/operation`}
-            articleHref={inventoryHref}
-            labelAwaitingDispatch={Boolean(
-              p.labelFileId && p.status === "label_created",
-            )}
-            L={L}
-          />
+          {p.bookingState !== "supplier_dispatched" && (
+            <ShipmentOperationPreview
+              path={`${base}/shipping/${p.id}/operation`}
+              articleHref={inventoryHref}
+              labelAwaitingDispatch={Boolean(
+                p.labelFileId && p.status === "label_created",
+              )}
+              L={L}
+            />
+          )}
           {p.labelFileId && (
             <a
               className="text-link"

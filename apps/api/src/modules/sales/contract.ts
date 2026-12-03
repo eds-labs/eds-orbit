@@ -17,6 +17,12 @@ export {
   day,
   currency,
 } from "./service.ts";
+export {
+  claimDirectOrder,
+  completeDirectOrder,
+  releaseDirectOrder,
+} from "./direct-fulfillment.ts";
+export { READ as SALES_READ, WRITE as SALES_WRITE } from "./permissions.ts";
 
 import { z } from "zod";
 import { setSnapshot } from "../../../../../packages/schemas/src/inventory-bundles.ts";
@@ -116,6 +122,8 @@ export async function fulfilmentReference(tx: DbTx, s: Scope, id: string) {
       where: { projectId: s.projectId, id: order.offerId },
     }));
   if (!delivery || !order || !offer) throw new DomainError("NOT_FOUND", 404);
+  if (delivery.directFulfillment)
+    throw new DomainError("DELIVERY_DIRECT_FULFILLMENT", 409);
   const [physical] = await physicalPositions(tx, s, [delivery]);
   return { delivery, order, offer, ...physical! };
 }
@@ -209,7 +217,11 @@ export async function orderProductReference(tx: DbTx, s: Scope, id: string) {
 export async function listFulfilments(tx: DbTx, s: Scope) {
   await readReference(tx, s);
   const deliveries = await tx.financeDelivery.findMany({
-    where: { workspaceId: s.workspaceId, projectId: s.projectId },
+    where: {
+      workspaceId: s.workspaceId,
+      projectId: s.projectId,
+      directFulfillment: false,
+    },
     orderBy: { createdAt: "desc" },
     take: 200,
   });

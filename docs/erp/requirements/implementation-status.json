@@ -7876,12 +7876,13 @@
     {
       "requirementId": "LIE-030",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-4-konditionen.md#direct-supplier-fulfillment",
         "docs/erp/requirements/ap02-5-bezugsquellen.md#dropshipping-source-eligibility",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-030"
       ],
@@ -7891,9 +7892,10 @@
         "Observed — No supplier dropship policy/fulfilment mode. EOP #44 remains roadmap, Logistics fulfils native Sales deliveries.",
         "Gap or follow-up — Specify eligibility and the Sales→Purchasing→supplier handoff with routing and permission rules.",
         "Audit dependencies — BEZ-014, LIE-031, LIE-032",
-        "AP02.5 dropshipping follow-up — Verified local sourcing prerequisite: approve each supplier and source for destination-specific selection. The Sales-to-procurement handoff, supplier direct dispatch and shipment tracking remain open."
+        "AP02.5 dropshipping follow-up — Verified local sourcing prerequisite: approve each supplier and source for destination-specific selection. The Sales-to-procurement handoff, supplier direct dispatch and shipment tracking remain open.",
+        "AP02.4 direct dispatch follow-up — An authorized Sales order is handed to Purchasing, released with an exact supplier quote and completed by Logistics as a native Sales delivery and supplier-tracked shipment. Independent rights, order locks and replay protect the workflow without warehouse stock or receipts."
       ],
-      "lastReviewedAt": "2026-12-03T17:33:42Z"
+      "lastReviewedAt": "2026-12-03T18:16:25Z"
     },
     {
       "requirementId": "LIE-031",
@@ -7918,12 +7920,13 @@
     {
       "requirementId": "LIE-032",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-4-konditionen.md#direct-supplier-fulfillment",
         "docs/erp/requirements/ap02-5-bezugsquellen.md#dropshipping-source-eligibility",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-032"
       ],
@@ -7933,9 +7936,10 @@
         "Observed — Sales/parcel country is a recorded destination; supplier allowed destinations are missing.",
         "Gap or follow-up — Define regional allowlist and enforce it when choosing supplier fulfillment.",
         "Audit dependencies — LIE-030",
-        "AP02.5 dropshipping follow-up — Verified local sourcing prerequisite: supplier and source allowlists and Inventory destination restrictions govern offer eligibility. Carrier and fulfillment selection and export checks in the dispatch workflow remain open."
+        "AP02.5 dropshipping follow-up — Verified local sourcing prerequisite: supplier and source allowlists and Inventory destination restrictions govern offer eligibility. Carrier and fulfillment selection and export checks in the dispatch workflow remain open.",
+        "AP02.4 direct dispatch follow-up — The native Sales destination fixes the handoff country. Purchasing enforces active supplier and source country policy at release and Logistics rechecks that policy and Inventory country and transport rules at dispatch."
       ],
-      "lastReviewedAt": "2026-12-03T17:33:42Z"
+      "lastReviewedAt": "2026-12-03T18:16:25Z"
     },
     {
       "requirementId": "LIE-033",

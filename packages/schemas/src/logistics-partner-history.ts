@@ -28,7 +28,13 @@ const row = cursor.extend({ reference: z.string() });
 const shipment = row.extend({
   kind: z.literal("shipment"),
   state: z.enum(["pending", ...trackingState.options]),
-  bookingState: z.enum(["pending", "booking", "uncertain", "booked"]),
+  bookingState: z.enum([
+    "pending",
+    "booking",
+    "uncertain",
+    "booked",
+    "supplier_dispatched",
+  ]),
   lastEventAt: z.iso.datetime().nullable(),
 });
 const returnCase = row.extend({

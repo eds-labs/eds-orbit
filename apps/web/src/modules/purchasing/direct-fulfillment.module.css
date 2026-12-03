@@ -1,0 +1,62 @@
+.surface {
+  --panel-content-inset: 0px;
+  --panel-content-inset-block: 0px;
+  padding: var(--panel-inset-block) var(--panel-inset);
+}
+
+.queueRow > *,
+.recordHead > *,
+.details > div {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.recordHead,
+.paging {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+
+.recordHead {
+  justify-content: space-between;
+}
+
+.recordHead h2,
+.recordHead p,
+.details,
+.details dd {
+  margin: 0;
+}
+
+.paging {
+  margin-block-start: 12px;
+}
+
+.details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 12px;
+}
+
+.details dt {
+  color: var(--muted-foreground);
+}
+
+.details address {
+  font-style: normal;
+}
+
+.check {
+  min-block-size: 44px;
+  display: flex;
+  align-items: start;
+  gap: 8px;
+}
+
+@media (max-width: 760px) {
+  .queueRow > :first-child {
+    flex-basis: 100%;
+  }
+}

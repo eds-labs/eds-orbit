@@ -1,6 +1,6 @@
 # AP02 local acceptance report
 
-The local branch is `codex/orbit-erp-ap02`. The [AP02.5 dropshipping checkpoint](#ap025-dropshipping-checkpoint) records the latest local continuation. The implementation baseline is `61a2e92982f4fe27347eab8d4c47479413c8332c`. The imported plan referenced AP01.4d `18a184d9`, which is an ancestor. This report records the local acceptance checkpoint. The [progress file](ap02-progress.md) links the individual package evidence, and the [four-layer matrix](ap02-status-matrix.md) records per-ID review.
+The local branch is `codex/orbit-erp-ap02`. The [AP02.4 direct supplier fulfillment checkpoint](#ap024-direct-supplier-fulfillment-checkpoint) records the latest local continuation. The implementation baseline is `61a2e92982f4fe27347eab8d4c47479413c8332c`. The imported plan referenced AP01.4d `18a184d9`, which is an ancestor. This report records the local acceptance checkpoint. The [progress file](ap02-progress.md) links the individual package evidence, and the [four-layer matrix](ap02-status-matrix.md) records per-ID review.
 
 ## AP02.9 acceptance on the corrected candidate
 
@@ -214,8 +214,16 @@ The focused Vitest run passed 101 cases across ten files, including Pricing, Pac
 
 ## AP02.5 dropshipping checkpoint
 
-The continuation from `fb253e6a` verifies BEZ-014 across all four layers and closes **22 of 22** AP02.5 primary requirements locally. The [current matrix](ap02-status-matrix.md) records **76 fully verified**, 35 mixed or intermediate and 46 missing across 157 AP02 primary requirements. LIE-030 and LIE-032 now record a verified sourcing prerequisite. The separate AP02.4 direct dispatch workflow, service and export rules, shipment tracking and LIE-031 fees remain open. The 441 unrelated catalog rows retain their prior status records.
+The continuation from `fb253e6a` verifies BEZ-014 across all four layers and closes **22 of 22** AP02.5 primary requirements locally. This historical checkpoint recorded **76 fully verified**, 35 mixed or intermediate and 46 missing across 157 AP02 primary requirements. LIE-030 and LIE-032 then covered the sourcing prerequisite. The [AP02.4 direct supplier fulfillment checkpoint](#ap024-direct-supplier-fulfillment-checkpoint) records the subsequent workflow. The 441 unrelated catalog rows retain their prior status records.
 
 The [package record](ap02-5-bezugsquellen.md#dropshipping-source-eligibility) links the approval, source override and destination-filtered price comparison, the HTTP and browser cases, as well as native desktop and mobile evidence. The 103 focused Vitest cases ran across ten files. Six Chromium scenarios ran together with the [local browser fixture](ap02-browser-fixture.md#dropshipping-source-eligibility). The populated local upgrade fixture preserved historical data and checked disabled defaults, narrow grants and all 113 migration checksums. The generated web contract adds two authenticated operations and extends four Purchasing path schemas. The versioned machine contract is byte-identical.
 
 Lint, TypeScript, the optimized application build, framework checks, the AP02 plan and ERP catalog validation passed. Local logs are under `.runtime/ap02/dropshipping/`.
+
+## AP02.4 direct supplier fulfillment checkpoint
+
+The continuation from `ad8b1626` verifies LIE-030 and LIE-032 across all four layers. The [current matrix](ap02-status-matrix.md) records **78 fully verified**, 33 mixed or intermediate and 46 missing across 157 AP02 primary requirements. AP02.4 has seven of 28 primary requirements verified in all four layers. LIE-031 fees and other supplier terms remain open. AP02.5 remains complete locally.
+
+The [package record](ap02-4-konditionen.md#direct-supplier-fulfillment) records the exact Sales, Purchasing and Logistics transitions, independent roles, protected ship-to data, no warehouse posting, and the no-provider manual supplier handoff. The authenticated web contract adds ten operations across nine paths and extends two Logistics history response schemas. The machine API is byte-identical.
+
+The focused PostgreSQL runs passed 93 cases across ten suites. The migration rehearsal verified all 114 checksums and retained the previous price data and warehouse defaults. Seven Chromium scenarios passed together with the [isolated browser fixture](ap02-browser-fixture.md#direct-supplier-fulfillment). They cover the entire direct workflow and the related sourcing, Sales defaults, CRM Logistics history and warehouse receipt scenarios. Lint, TypeScript, the optimized build, the framework and both ERP planning checks passed.

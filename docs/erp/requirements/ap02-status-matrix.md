@@ -7,10 +7,10 @@ AP00 status is historical evidence. The package reports record checks run in thi
 
 | Layer | Verified | Implemented | Partial | Missing |
 | --- | ---: | ---: | ---: | ---: |
-| Database | 77 | 0 | 34 | 46 |
-| Backend | 77 | 0 | 34 | 46 |
-| Frontend | 76 | 0 | 32 | 49 |
-| Tests | 76 | 0 | 32 | 49 |
+| Database | 79 | 0 | 32 | 46 |
+| Backend | 79 | 0 | 32 | 46 |
+| Frontend | 78 | 0 | 30 | 49 |
+| Tests | 78 | 0 | 30 | 49 |
 
 ## AP02.1 — Gemeinsamer Geschäftspartnerstamm
 
@@ -121,9 +121,9 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | LIE-027 | Standardlieferzeit | verified | verified | verified | verified | Purchasing stores standard calendar days with explicit zero and unset. A source override takes precedence and both source workspaces identify supplier fallback. |
 | LIE-028 | Liefertage | missing | missing | missing | missing | Define calendar timezone, business-day semantics and exception source. |
 | LIE-029 | Lieferbedingungen | missing | missing | missing | missing | Create reusable supplier delivery conditions with order snapshot where applicable. |
-| LIE-030 | Dropshipping aktiv | partial | partial | partial | partial | Verified local sourcing prerequisite: approve each supplier and source for destination-specific selection. The Sales-to-procurement handoff, supplier direct dispatch and shipment tracking remain open. |
+| LIE-030 | Dropshipping aktiv | verified | verified | verified | verified | An authorized Sales order is handed to Purchasing, released with an exact supplier quote and completed by Logistics as a native Sales delivery and supplier-tracked shipment. Independent rights, order locks and replay protect the workflow without warehouse stock or receipts. |
 | LIE-031 | Dropshipping-Gebühren | missing | missing | missing | missing | Define fee rules and snapshot on outsourced fulfillment/settlement. |
-| LIE-032 | Erlaubte Lieferländer | partial | partial | partial | partial | Verified local sourcing prerequisite: supplier and source allowlists and Inventory destination restrictions govern offer eligibility. Carrier and fulfillment selection and export checks in the dispatch workflow remain open. |
+| LIE-032 | Erlaubte Lieferländer | verified | verified | verified | verified | The native Sales destination fixes the handoff country. Purchasing enforces active supplier and source country policy at release and Logistics rechecks that policy and Inventory country and transport rules at dispatch. |
 | LIE-051 | Konditionsvereinbarungen | partial | partial | partial | partial | Decide when a document is sufficient and when terms must be represented by enforceable rules linked to its approved revision. |
 | STD-006 | Zahlungsarten | verified | verified | verified | verified | Finance condition definitions, explicit Sales snapshots, scoped permissions and browser editing passed isolated verification. |
 | STD-007 | Zahlungsbedingungen | partial | partial | partial | partial | Net terms and one early-discount schedule are implemented and tested. Installment schedules remain open. |

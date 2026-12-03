@@ -671,6 +671,10 @@ export async function orderView(tx: DbTx, s: Scope, id: string) {
     invoices,
   };
 }
+function requireWarehouseOrder(order: { directFulfillment: boolean }) {
+  if (order.directFulfillment) fail("ORDER_DIRECT_FULFILLMENT");
+}
+
 export async function changeOrderDestination(
   tx: DbTx,
   s: Scope,
@@ -684,6 +688,7 @@ export async function changeOrderDestination(
       destination: saleDestination,
     })
     .parse(raw);
+  requireWarehouseOrder(order);
   if (order.version !== input.expectedVersion) fail("ORDER_VERSION_CONFLICT");
   if (
     order.status === "closed" ||
@@ -775,6 +780,7 @@ export async function reserve(
   const requestHash = hash({ orderId, ...i });
   const prefix = `reserve:${hash(i.externalKey)}:`;
   if (await reservationReplay(tx, s, prefix, requestHash)) return order;
+  requireWarehouseOrder(order);
 
   const changes = i.lines.map((p) => {
     const line = found(
@@ -859,6 +865,7 @@ export async function deliver(
     return old;
   }
   const order = await orderView(tx, s, orderId);
+  requireWarehouseOrder(order);
   const destination = i.destination ?? order.destination;
   const deliveryId = randomUUID();
   const selected = i.lines.map((p) => {
@@ -949,6 +956,7 @@ export async function cancelRemainder(
     : "cancel:";
   if (partial && (await reservationReplay(tx, s, prefix, requestHash)))
     return order;
+  requireWarehouseOrder(order);
 
   const selected = lineId
     ? [found(order.lines.find(({ id }) => id === lineId) ?? null)]

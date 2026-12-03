@@ -1,6 +1,7 @@
 import { Truck } from "lucide-react";
 import type { WebModule } from "@/platform/shell/types";
 import { ShippingView } from "./shipping";
+import { SupplierDispatchView } from "./direct-fulfillment";
 import { LogisticsPartnerHistoryDetailView } from "./partner-history-detail";
 export const logisticsWeb: WebModule = {
   id: "logistics",
@@ -20,6 +21,13 @@ export const logisticsWeb: WebModule = {
         icon: Truck,
         order: 0,
       },
+    },
+    {
+      key: "logistics-direct-fulfillment",
+      path: "direct-fulfillment",
+      component: SupplierDispatchView,
+      navKey: "logistics",
+      title: { en: "Supplier dispatch", de: "Lieferantenversand" },
     },
     {
       key: "logistics-record",

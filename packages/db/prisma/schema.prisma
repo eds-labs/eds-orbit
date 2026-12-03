@@ -4465,6 +4465,7 @@ version Int @default(1)
 }
 
 model FinanceSaleOrder {
+directFulfillment Boolean @default(false)
 destination Json?
 id String @id @db.Uuid
 workspaceId String @db.Uuid
@@ -4522,6 +4523,7 @@ requestHash String
 }
 
 model FinanceDelivery {
+directFulfillment Boolean @default(false)
 destination Json?
 id String @id @db.Uuid
 workspaceId String @db.Uuid
@@ -4845,6 +4847,32 @@ lastEventAt DateTime? @db.Timestamptz(3)
 @@unique([projectId, externalKey])
 @@unique([projectId, providerReference])
 @@unique([projectId, labelFileId])
+}
+
+model LogisticsDirectFulfillment {
+  id           String   @id @db.Uuid
+  workspaceId  String   @db.Uuid
+  projectId    String   @db.Uuid
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  salesOrderId String   @db.Uuid
+  deliveryId   String?  @db.Uuid
+  shipmentId   String?  @db.Uuid
+  requestId    String   @db.Uuid
+  requestHash  String
+  releaseHash  String?
+  dispatchHash String?
+  cancelHash   String?
+  state        String   @default("requested")
+  version      Int      @default(1)
+  country      String
+  address      Json
+  lines        Json
+  quote        Json?
+
+  @@unique([projectId, requestId])
+  @@unique([projectId, shipmentId])
+  @@index([projectId, salesOrderId, createdAt(sort: Desc), id(sort: Desc)], map: "LogisticsDirectFulfillment_sales_history_idx")
+  @@index([projectId, state, createdAt(sort: Desc), id(sort: Desc)], map: "LogisticsDirectFulfillment_queue_idx")
 }
 
 model FinanceTrackingEvent {

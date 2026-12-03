@@ -97,8 +97,17 @@ test("opens authorized shipment and return history and stops reads after Logisti
 
   const crm = `/p/${projectId}/crm`;
   await page.goto(crm);
-  const summary = page.getByText("Logistics history", { exact: true });
-  const account = page.locator("details").filter({ has: summary });
+  const customerCard = page.locator("section").filter({
+    has: page.getByRole("heading", {
+      name: partnerName,
+      level: 2,
+      exact: true,
+    }),
+  });
+  const account = customerCard.locator("details").filter({
+    has: page.getByText("Logistics history", { exact: true }),
+  });
+  const summary = account.getByText("Logistics history", { exact: true });
   await summary.click();
   await expect(account.getByText(outbound, { exact: true })).toBeVisible();
   const headers = { origin: new URL(page.url()).origin };
@@ -121,9 +130,10 @@ test("opens authorized shipment and return history and stops reads after Logisti
     await expect(account.getByText(outbound)).toHaveCount(0);
     await expect(account.getByRole("link")).toHaveCount(0);
 
-    const financeSummary = page.getByText("Finance history", { exact: true });
-    const finance = page.locator("details").filter({ has: financeSummary });
-    await financeSummary.click();
+    const finance = customerCard.locator("details").filter({
+      has: page.getByText("Finance history", { exact: true }),
+    });
+    await finance.getByText("Finance history", { exact: true }).click();
     await expect(
       finance.getByText("AP02-FH-USD", { exact: true }),
     ).toBeVisible();
@@ -146,7 +156,7 @@ test("opens authorized shipment and return history and stops reads after Logisti
   await account.getByRole("combobox", { name: "View" }).selectOption("return");
   await expect(account.getByText(returnCase, { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "DE", exact: true }).click();
-  const localized = page.locator("details").filter({
+  const localized = customerCard.locator("details").filter({
     has: page.getByText("Logistikhistorie", { exact: true }),
   });
   const localizedReturn = localized.getByRole("link", {

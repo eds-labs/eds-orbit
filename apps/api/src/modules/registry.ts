@@ -9,6 +9,7 @@ import { purchasingModule } from "./purchasing/manifest.ts";
 import { purchasingContributions } from "./purchasing/contributions.ts";
 import { logisticsModule } from "./logistics/manifest.ts";
 import { logisticsContributions } from "./logistics/contributions.ts";
+import { directFulfillmentRoutes } from "./logistics/direct-fulfillment-routes.ts";
 import { contractsModule } from "./contracts/manifest.ts";
 import { contractsContributions } from "./contracts/contributions.ts";
 import { customer_portalModule } from "./customer-portal/manifest.ts";
@@ -126,7 +127,13 @@ export function moduleRegistry(): ValidatedRegistry {
  */
 export function registerModules(): ValidatedRegistry {
   const registry = moduleRegistry();
-  registerContributions(registry, platformContributions, {
+  registerContributions(registry, {
+    ...platformContributions,
+    routes: (context) => {
+      platformContributions.routes?.(context);
+      directFulfillmentRoutes(context);
+    },
+  }, {
     "crm": crmContributions,
     "sales": salesContributions,
     "inventory": inventoryContributions,

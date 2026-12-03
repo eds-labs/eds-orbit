@@ -289,6 +289,8 @@ try {
   await migrator.query('GRANT UPDATE ("invoiceId") ON "FinanceIssuedInvoice" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "FinancePaymentNotice" TO orbit_app');
   // EOP #37: bindings/history cannot be deleted or rebound by the app role.
+  await migrator.query('GRANT SELECT,INSERT ON "LogisticsDirectFulfillment" TO orbit_app');
+  await migrator.query('GRANT UPDATE ("deliveryId","shipmentId","releaseHash","dispatchHash","cancelHash",state,version,quote) ON "LogisticsDirectFulfillment" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "FinanceTrackingEvent","FinanceShipment","FinanceReturnCase","CustomerPortalMember","CustomerPortalGrant" TO orbit_app');
   await migrator.query('GRANT UPDATE ("bookingState","leaseToken","leaseUntil","labelFileId","bookingId","trackingNumber","costMinor","currency",status,"lastEventAt") ON "FinanceShipment" TO orbit_app');
   await migrator.query('GRANT UPDATE (state,"receivedAt") ON "FinanceReturnCase" TO orbit_app');

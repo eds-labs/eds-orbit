@@ -15,6 +15,7 @@ import { financePath } from "./api";
 import { formatMoney } from "@/platform/ui/money";
 import { useShell } from "@/platform/shell/shell-context";
 import { useFinanceAccess } from "./access";
+import { SalesDirectFulfillment } from "./direct-fulfillment";
 import type { SetSnapshot } from "../../../../../packages/schemas/src/inventory-bundles";
 import {
   OfferEditor,
@@ -37,6 +38,7 @@ type Order = {
   offerId: string;
   version: number;
   status: string;
+  directFulfillment?: boolean;
   destination: Destination | null;
   lines: Array<
     LineText & {
@@ -53,6 +55,7 @@ type Order = {
   >;
   deliveries: Array<{
     id: string;
+    directFulfillment?: boolean;
     lines: Array<{ lineId: string; quantity: number }>;
   }>;
   invoices: Array<{
@@ -80,6 +83,13 @@ function isPhysicalLine(line: Order["lines"][number]) {
 }
 const today = () => new Date().toISOString().slice(0, 10);
 const salePolicyErrors = new Map<string, readonly [string, string]>([
+  [
+    "ORDER_DIRECT_FULFILLMENT",
+    [
+      "Der Auftrag wurde für den Direktversand übergeben. Lade den Auftrag erneut.",
+      "The order was handed off for dropshipping. Reload the order.",
+    ],
+  ],
   [
     "PRODUCT_OPERATION_BLOCKED",
     [
@@ -212,6 +222,35 @@ export function SalesView() {
   const de = locale === "de",
     L = (a: string, b: string) => (de ? a : b);
   const { write } = useFinanceAccess();
+  const purchasing = shell.modules.find(({ id }) => id === "purchasing");
+  const logistics = shell.modules.find(({ id }) => id === "logistics");
+  // Navigation also hides modules by the current role. Project activation is
+  // enough for a Sales handoff, even when the actor cannot open the worklists.
+  const roleHidesDirectModule =
+    purchasing?.access === "none" ||
+    logistics?.access === "none" ||
+    logistics?.access === "viewer";
+  const directModuleStates = useResource<{
+    modules: Array<{
+      id: string;
+      enabled: boolean;
+      effectiveEnabled?: boolean;
+    }>;
+  }>(write && roleHidesDirectModule ? `/projects/${project.id}/modules` : null);
+  const directAvailable = [purchasing, logistics].every((module) => {
+    if (module?.enabled) return true;
+    const state = directModuleStates.data?.modules.find(
+      ({ id }) => id === module?.id,
+    );
+    return state?.effectiveEnabled ?? state?.enabled ?? false;
+  });
+  const purchaseQueue =
+    purchasing?.enabled &&
+    shell.table.routes.some(
+      ({ key }) => key === "purchasing-direct-fulfillment",
+    )
+      ? shell.hrefOf("purchasing-direct-fulfillment")
+      : undefined;
   const base = financePath(project.id) + "/sales";
   const context = useResource<OfferContext>(base + "/context");
   const data = useResource<Sales>(base);
@@ -366,52 +405,88 @@ export function SalesView() {
             {L("Bestimmungsland", "Destination country")} ·{" "}
             {o.destination?.country ?? L("Noch offen", "Not yet specified")}
           </p>
-          {o.lines.some((line) => line.outstanding > 0) && (
-            <>
-              <OrderOperationPreview
-                key={o.version}
-                url={`${base}/orders/${o.id}/operations`}
-                articleHref={
-                  inventoryReadable
-                    ? shell.hrefOf("inventory-article")
-                    : undefined
-                }
-                L={L}
-              />
-              {write && o.status !== "closed" && (
-                <details>
-                  <summary>
-                    {L("Erfüllungsort ändern", "Change fulfilment destination")}
-                  </summary>
-                  <ActionForm
-                    key={o.version}
-                    title={L(
-                      "Erfüllungsort ändern",
-                      "Change fulfilment destination",
-                    )}
-                    fields={[]}
-                    submit={L(
-                      "Erfüllungsort speichern",
-                      "Save fulfilment destination",
-                    )}
-                    onSubmit={(form) =>
-                      act(
-                        `/orders/${o.id}/destination`,
-                        {
-                          destination: destinationFromForm(form),
-                          expectedVersion: o.version,
-                        },
-                        "PUT",
-                      )
-                    }
-                  >
-                    <DestinationFields L={L} initial={o.destination} required />
-                  </ActionForm>
-                </details>
-              )}
-            </>
-          )}
+          <SalesDirectFulfillment
+            orderId={o.id}
+            expectedVersion={o.version}
+            country={
+              o.destination?.kind === "delivery" ? o.destination.country : null
+            }
+            claimed={o.directFulfillment === true}
+            canRequest={
+              write &&
+              inventoryReadable === true &&
+              directAvailable &&
+              o.status === "open" &&
+              o.destination?.kind === "delivery" &&
+              !o.deliveries.length &&
+              o.lines.length > 0 &&
+              o.lines.every(
+                (line) =>
+                  Boolean(line.itemId || line.articleId) &&
+                  !line.setSnapshot &&
+                  line.quantity > 0 &&
+                  line.outstanding === line.quantity &&
+                  !line.reserved,
+              )
+            }
+            purchaseQueue={purchaseQueue}
+            refreshOrder={data.refresh}
+          />
+          {!o.directFulfillment &&
+            o.lines.some((line) => line.outstanding > 0) && (
+              <>
+                <OrderOperationPreview
+                  key={o.version}
+                  url={`${base}/orders/${o.id}/operations`}
+                  articleHref={
+                    inventoryReadable
+                      ? shell.hrefOf("inventory-article")
+                      : undefined
+                  }
+                  L={L}
+                />
+                {write && o.status !== "closed" && (
+                  <details>
+                    <summary>
+                      {L(
+                        "Erfüllungsort ändern",
+                        "Change fulfilment destination",
+                      )}
+                    </summary>
+                    <ActionForm
+                      key={o.version}
+                      title={L(
+                        "Erfüllungsort ändern",
+                        "Change fulfilment destination",
+                      )}
+                      fields={[]}
+                      submit={L(
+                        "Erfüllungsort speichern",
+                        "Save fulfilment destination",
+                      )}
+                      onSubmit={(form) =>
+                        act(
+                          `/orders/${o.id}/destination`,
+                          {
+                            destination: destinationFromForm(form),
+                            expectedVersion: o.version,
+                          },
+                          "PUT",
+                        )
+                      }
+                    >
+                      <DestinationFields
+                        L={L}
+                        initial={o.destination}
+                        required
+                      />
+                    </ActionForm>
+                  </details>
+                )}
+              </>
+            )}
           {write &&
+            !o.directFulfillment &&
             o.lines.some(
               (line) => line.setSnapshot && line.outstanding > 0,
             ) && (
@@ -448,11 +523,11 @@ export function SalesView() {
               />
               <p>
                 {L("Bestellt", "Ordered")}: {l.quantity} ·{" "}
-                {isPhysicalLine(l)
+                {o.directFulfillment || isPhysicalLine(l)
                   ? L("Geliefert", "Delivered")
                   : L("Erbracht", "Completed")}
                 : {l.delivered} · {L("Offen", "Outstanding")}: {l.outstanding}
-                {isPhysicalLine(l)
+                {!o.directFulfillment && isPhysicalLine(l)
                   ? " · " + L("Reserviert", "Reserved") + " " + l.reserved
                   : ""}
                 {!!l.canceled &&
@@ -494,6 +569,7 @@ export function SalesView() {
                   </p>
                 )}
               {write &&
+                !o.directFulfillment &&
                 l.outstanding > 0 &&
                 (!l.setSnapshot || l.reserved > 0) && (
                   <ActionForm
@@ -563,75 +639,78 @@ export function SalesView() {
                     {isPhysicalLine(l) && <SaleTransportFields L={L} />}
                   </ActionForm>
                 )}
-              {write && l.setSnapshot && l.outstanding > 0 && (
-                <details>
-                  <summary>
-                    {L("Setreservierung ändern", "Change bundle reservation")}
-                  </summary>
-                  <ActionForm
-                    key={l.reserved}
-                    title={L("Setreservierung", "Bundle reservation")}
-                    submit={L("Reservierung speichern", "Save reservation")}
-                    fields={[
-                      {
-                        name: "quantity",
-                        label: L("Zu reservierende Sets", "Sets to reserve"),
-                        type: "number",
-                        min: 0,
-                        max: l.outstanding,
-                        value: String(l.reserved),
-                      },
-                    ]}
-                    onSubmit={(form, externalKey) =>
-                      act(`/orders/${o.id}/reserve`, {
-                        externalKey,
-                        mode: "target",
-                        lines: [
-                          {
-                            lineId: l.id,
-                            quantity: n(form, "quantity"),
-                            expectedReserved: l.reserved,
-                          },
-                        ],
-                      })
-                    }
-                  />
-                  <ActionForm
-                    key={`cancel:${l.canceled ?? 0}`}
-                    title={L(
-                      "Offene Setmenge stornieren",
-                      "Cancel outstanding sets",
-                    )}
-                    submit={L("Setmenge stornieren", "Cancel set quantity")}
-                    fields={[
-                      {
-                        name: "quantity",
-                        label: L("Zu stornierende Sets", "Sets to cancel"),
-                        type: "number",
-                        min: 1,
-                        max: l.outstanding,
-                        value: String(l.outstanding),
-                      },
-                      {
-                        name: "confirmed",
-                        type: "checkbox",
-                        label: L(
-                          "Stornierung und Freigabe bestätigen.",
-                          "Confirm cancellation and release.",
-                        ),
-                      },
-                    ]}
-                    onSubmit={(form, externalKey) =>
-                      act(`/orders/${o.id}/cancel`, {
-                        externalKey,
-                        lineId: l.id,
-                        quantity: n(form, "quantity"),
-                        expectedCanceled: l.canceled ?? 0,
-                      })
-                    }
-                  />
-                </details>
-              )}
+              {write &&
+                !o.directFulfillment &&
+                l.setSnapshot &&
+                l.outstanding > 0 && (
+                  <details>
+                    <summary>
+                      {L("Setreservierung ändern", "Change bundle reservation")}
+                    </summary>
+                    <ActionForm
+                      key={l.reserved}
+                      title={L("Setreservierung", "Bundle reservation")}
+                      submit={L("Reservierung speichern", "Save reservation")}
+                      fields={[
+                        {
+                          name: "quantity",
+                          label: L("Zu reservierende Sets", "Sets to reserve"),
+                          type: "number",
+                          min: 0,
+                          max: l.outstanding,
+                          value: String(l.reserved),
+                        },
+                      ]}
+                      onSubmit={(form, externalKey) =>
+                        act(`/orders/${o.id}/reserve`, {
+                          externalKey,
+                          mode: "target",
+                          lines: [
+                            {
+                              lineId: l.id,
+                              quantity: n(form, "quantity"),
+                              expectedReserved: l.reserved,
+                            },
+                          ],
+                        })
+                      }
+                    />
+                    <ActionForm
+                      key={`cancel:${l.canceled ?? 0}`}
+                      title={L(
+                        "Offene Setmenge stornieren",
+                        "Cancel outstanding sets",
+                      )}
+                      submit={L("Setmenge stornieren", "Cancel set quantity")}
+                      fields={[
+                        {
+                          name: "quantity",
+                          label: L("Zu stornierende Sets", "Sets to cancel"),
+                          type: "number",
+                          min: 1,
+                          max: l.outstanding,
+                          value: String(l.outstanding),
+                        },
+                        {
+                          name: "confirmed",
+                          type: "checkbox",
+                          label: L(
+                            "Stornierung und Freigabe bestätigen.",
+                            "Confirm cancellation and release.",
+                          ),
+                        },
+                      ]}
+                      onSubmit={(form, externalKey) =>
+                        act(`/orders/${o.id}/cancel`, {
+                          externalKey,
+                          lineId: l.id,
+                          quantity: n(form, "quantity"),
+                          expectedCanceled: l.canceled ?? 0,
+                        })
+                      }
+                    />
+                  </details>
+                )}
             </article>
           ))}
           {o.deliveries.map((d) => {
@@ -644,9 +723,14 @@ export function SalesView() {
             return (
               <article className="panel work-stack" key={d.id}>
                 <h3>
-                  {stockDelivery
-                    ? L("Lieferschein", "Delivery note")
-                    : L("Leistungsnachweis", "Service completion")}{" "}
+                  {d.directFulfillment
+                    ? L(
+                        "Lieferschein für Direktversand",
+                        "Dropshipping delivery note",
+                      )
+                    : stockDelivery
+                      ? L("Lieferschein", "Delivery note")
+                      : L("Leistungsnachweis", "Service completion")}{" "}
                   · {d.lines.reduce((a, l) => a + l.quantity, 0)}{" "}
                   {L("Stück", "units")}
                 </h3>

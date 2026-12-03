@@ -28,6 +28,7 @@ const OPERATIONS_TABLES = ["FinanceDocumentHandoff","FinanceShipment","FinanceTr
 // AP02 records are populated by their contract-specific HTTP fixtures.
 const AP02_TABLES = [
   "FinancePaymentCondition",
+  "LogisticsDirectFulfillment",
   "SalesCustomerProfile", "SalesCustomerGroup", "SalesCustomerNumber",
   "PurchasingSupplier", "PurchasingSupplierGroup", "PurchasingSupplierNumber",
   "PurchasingSupplierSource", "PurchasingSourcePrice",
@@ -2646,6 +2647,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       PurchasingSourcePrice: [],
       PurchasingPriceListEdition: [],
       PurchasingPriceListEntry: [],
+      LogisticsDirectFulfillment: ["cancelHash", "deliveryId", "dispatchHash", "quote", "releaseHash", "shipmentId", "state", "version"],
       PurchasingOrderDraft: [],
       PurchasingOrderDraftLine: [],
       PurchasingOrderNumber: ["lastNumber"],

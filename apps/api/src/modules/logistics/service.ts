@@ -40,6 +40,8 @@ import {
   type CarrierBooking,
 } from "./carrier.ts";
 
+export const SUPPLIER_DISPATCHED = "supplier_dispatched";
+
 const missing = (): never => {
   throw new DomainError("NOT_FOUND", 404);
 };
@@ -149,6 +151,7 @@ async function insertShipment(
 type BookingRecord = Awaited<ReturnType<typeof shipmentRecord>>;
 
 async function shipmentOperation(tx: DbTx, s: Scope, row: BookingRecord) {
+  assertCarrierShipment(row);
   const parcel = shipmentInput.shape.parcel.parse(row.parcel);
   const { items, destination: recorded } = await shipmentRegulatoryItems(
     tx,
@@ -195,6 +198,7 @@ export async function previewShipmentOperation(tx: DbTx, s: Scope, id: string) {
 
 export async function shipmentLabel(tx: DbTx, s: Scope, id: string) {
   const row = await shipment(tx, s, id);
+  if (row.bookingState === SUPPLIER_DISPATCHED) return missing();
   if (!row.labelFileId) return row;
   // A label in use or delivered remains a historical document. A prepared
   // label for a yet-to-be-dispatched parcel requires a fresh decision.
@@ -203,6 +207,11 @@ export async function shipmentLabel(tx: DbTx, s: Scope, id: string) {
       await assessProductOperation(tx, s, await shipmentOperation(tx, s, row)),
     );
   return row;
+}
+
+function assertCarrierShipment(row: BookingRecord) {
+  if (row.bookingState === SUPPLIER_DISPATCHED)
+    conflict("SUPPLIER_DISPATCH_EXTERNAL");
 }
 
 function validBooking(b: CarrierBooking, reference: string) {
@@ -228,6 +237,7 @@ export async function bookShipment(s: Scope, id: string) {
   const prepared = await run(async (tx) => {
     await requireFinance(tx, s);
     const row = await shipment(tx, s, id);
+    assertCarrierShipment(row);
     if (
       row.bookingState === "booked" ||
       (row.leaseUntil && row.leaseUntil > new Date())
@@ -358,7 +368,10 @@ export async function recordTracking(
   const i = trackingInput.parse(raw),
     row = await shipment(tx, s, id),
     occurredAt = new Date(i.occurredAt);
-  if (row.bookingState !== "booked") conflict("SHIPMENT_NOT_BOOKED");
+  if (row.bookingState !== "booked" && row.bookingState !== SUPPLIER_DISPATCHED)
+    conflict("SHIPMENT_NOT_BOOKED");
+  if (row.bookingState === SUPPLIER_DISPATCHED && i.state === "label_created")
+    conflict("SUPPLIER_TRACKING_STATE_INVALID");
   if (occurredAt.getTime() > Date.now() + 300000)
     conflict("TRACKING_TIME_INVALID");
   const old = await tx.financeTrackingEvent.findFirst({
@@ -403,6 +416,7 @@ export async function syncTracking(s: Scope, id: string) {
     await requireFinance(tx, s);
     return shipment(tx, s, id);
   });
+  assertCarrierShipment(row);
   const carrier = shippingCarrier(row.carrier);
   if (!carrier) throw new DomainError("CARRIER_NOT_CONFIGURED", 503);
   if (!row.bookingId) conflict("SHIPMENT_NOT_BOOKED");
@@ -541,7 +555,9 @@ export async function shippingOverview(tx: DbTx, s: Scope) {
     carriers: availableCarriers(),
     shipments: shipments.map((row) => ({
       ...row,
-      carrierReady: !!shippingCarrier(row.carrier),
+      carrierReady:
+        row.bookingState !== SUPPLIER_DISPATCHED &&
+        !!shippingCarrier(row.carrier),
     })),
     returns,
     deliveries: sales[0],

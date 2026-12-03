@@ -1,6 +1,14 @@
 /** Synthetic AP02 browser fixture. Run through tsx with an isolated local env. */
 import { randomBytes, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, extname, resolve, sep } from "node:path";
 import { makeAuth } from "../apps/api/src/auth.ts";
 import { createSeries } from "../apps/api/src/modules/collaboration/meetings.ts";
 import { linkCalendarPartnerSession } from "../apps/api/src/modules/collaboration/partner-history.ts";
@@ -39,7 +47,22 @@ import { buildServer } from "../apps/api/src/server.ts";
 import { authDb, scoped, closeDatabase } from "../packages/db/src/index.ts";
 import { isLocalTestDatabase } from "./test-database.ts";
 
-const seedFile = ".runtime/ap02/browser-user.json";
+const seedFolder = resolve(".runtime/ap02");
+const seedOverride = process.env.AP02_BROWSER_SEED_FILE;
+const seedFile = resolve(seedOverride ?? `${seedFolder}/browser-user.json`);
+if (
+  !seedFile.startsWith(seedFolder + sep) ||
+  extname(seedFile) !== ".json" ||
+  lstatSync(seedFile, { throwIfNoEntry: false })?.isSymbolicLink()
+)
+  throw new Error("Keep the AP02 browser seed JSON in .runtime/ap02");
+if (seedOverride) {
+  const root = realpathSync(seedFolder);
+  const target = realpathSync(dirname(seedFile));
+  if (target !== root && !target.startsWith(root + sep))
+    throw new Error("Keep the AP02 browser seed directory in .runtime/ap02");
+}
+
 const mode = process.argv[2];
 if (mode !== "seed" && mode !== "serve")
   throw new Error("Use `seed` or `serve`");
