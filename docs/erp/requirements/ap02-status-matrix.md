@@ -7,10 +7,10 @@ AP00 status is historical evidence. The package reports record checks run in thi
 
 | Layer | Verified | Implemented | Partial | Missing |
 | --- | ---: | ---: | ---: | ---: |
-| Database | 13 | 23 | 46 | 75 |
-| Backend | 13 | 17 | 52 | 75 |
-| Frontend | 5 | 21 | 53 | 78 |
-| Tests | 5 | 0 | 74 | 78 |
+| Database | 17 | 23 | 44 | 73 |
+| Backend | 17 | 17 | 50 | 73 |
+| Frontend | 11 | 21 | 49 | 76 |
+| Tests | 11 | 0 | 70 | 76 |
 
 ## AP02.1 — Gemeinsamer Geschäftspartnerstamm
 
@@ -164,13 +164,13 @@ AP00 status is historical evidence. The package reports record checks run in thi
 
 | ID | Requirement | Database | Backend | Frontend | Tests | Next work or evidence |
 | --- | --- | --- | --- | --- | --- | --- |
-| BEZ-019 | Lieferantenbestellungen zum Artikel | verified | verified | partial | partial | Issued orders support scoped article filtering. The dedicated Inventory article-workspace link remains open. |
-| LIE-043 | Offene Bestellungen | verified | verified | partial | partial | Numbered orders with open and partial states can be filtered by supplier, article and status. The dedicated order list, full filters and personal columns remain open. |
-| LIE-044 | Abgeschlossene Bestellungen | partial | partial | partial | partial | Fully received orders reach completed and retain their history in the API and draft detail. Cancellation and other closure paths remain open. |
-| LIE-045 | Lieferungen | verified | verified | verified | verified | Posted stock receipts are linked to approved orders and Inventory movements. PostgreSQL and Chromium verify partial receipts, exact replay, no duplicate movement and rollback. |
-| LIE-046 | Ausstehende Mengen | partial | partial | partial | partial | Remaining normal quantities derive from issued lines minus committed receipts and display in the purchase unit. Cancellation quantities remain open. |
-| LIE-047 | Lieferantenretouren | missing | missing | missing | missing | Define outbound supplier RMA/return workflow, source receipt, credit and inventory reconciliation. |
-| LIE-048 | Ersatzlieferungen | missing | missing | missing | missing | Represent replacement tied to approved supplier claim and receipt transaction with quantity/effect history. |
+| BEZ-019 | Lieferantenbestellungen zum Artikel | verified | verified | verified | verified | Scoped order history supports the concrete article ID and frozen article text. Inventory and the order workspace link the real article and purchase orders. |
+| LIE-043 | Offene Bestellungen | verified | verified | verified | verified | Numbered orders with outstanding quantities, supplier/article/date/status filters, pagination, personal columns and quick/full workspace. |
+| LIE-044 | Abgeschlossene Bestellungen | verified | verified | verified | verified | Full receipts lead to completed; owner cancellation closes the remaining normal quantities and retains posted history. |
+| LIE-045 | Lieferungen | verified | verified | verified | verified | Goods receipts attach to approved lines and real stock movements. Validated by exact partial receipt, replay, no duplicate and rollback cases. |
+| LIE-046 | Ausstehende Mengen | verified | verified | verified | verified | Exact remaining normal and replacement quantities are derived from immutable scoped events. Cancellation never touches stock. |
+| LIE-047 | Lieferantenretouren | verified | verified | verified | verified | Scoped returns cite an original normal receipt line and withdraw from its real position, preserving reservations and rejecting over-return. |
+| LIE-048 | Ersatzlieferungen | verified | verified | verified | verified | Owner-approved replacements are capped by the return and accept independently bounded partial stock receipts. |
 
 ## AP02.7 — Lieferantendaten und Schnittstellen
 

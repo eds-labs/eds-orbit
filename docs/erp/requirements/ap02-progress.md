@@ -13,7 +13,7 @@
 | AP02.3 | partial | [Purchasing suppliers](ap02-3-lieferantenverwaltung.md), commit `31bcc7a0`. Independent signed license, profiles and groups. Tax, banking and shared profiles remain open. |
 | AP02.4 | partial | [Finance conditions](ap02-4-konditionen.md), commit `8a26c680`. Explicit Sales snapshots verified. Profile defaults, procurement and dispatch conditions remain open. |
 | AP02.5 | partial | [Supplier sources](ap02-5-bezugsquellen.md), commit `31bcc7a0`. Scoped source identity, preference and exact revision history. Tiers, quantities and Inventory tab remain open. |
-| AP02.6 | partial | [Order approval and goods receipts](ap02-6-beschaffung.md), commit `db522ebd`. Numbered approvals, physical partial receipts, exact remaining quantities and retry recovery verified locally. Cancellation, supplier returns, replacements and the dedicated order workspace remain open. |
+| AP02.6 | verified locally for stock-tracked goods | [Purchase order lifecycle and evidence](ap02-6-beschaffung.md). Approval and receipt `db522ebd`, cancellation `3fec859a`, returns and replacements `67086003`, order workspace `ab140501`. |
 | AP02.7 | partial | [CSV preview](ap02-7-lieferantendaten.md), commit `31bcc7a0`. Scoped SKU/GTIN match. Profiles, staging, approval, apply and provider adapters remain open. |
 | AP02.8 | partial | [Sales history projection](ap02-8-partnerakte.md), commit `d5bcff85`. Other source projections remain open. |
 | AP02.9 | partial | [Local acceptance report](ap02-final-review.md) and [157-ID matrix](ap02-status-matrix.md). The implemented slices have local evidence. Package-level gates for the remaining features are open. |
@@ -29,7 +29,7 @@
 
 ## Continuation
 
-Read the [start task](orbit-erp-ap02/START-TASK.md), the [implementation plan](ap02-plan.md), and the [local acceptance report](ap02-final-review.md). Resume AP02.6 with cancellation of open quantities, then the Inventory-owned supplier return and linked replacement contracts. Define the allowed correction and Finance boundaries before adding writes. The next UI slice is the dedicated order list and article/partner history links. Available slices can be exercised using the [synthetic browser fixture](ap02-browser-fixture.md). Re-run the manifest validator and recheck Main before the next migration.
+Read the [start task](orbit-erp-ap02/START-TASK.md), the [implementation plan](ap02-plan.md) and the [local acceptance report](ap02-final-review.md). Continue the AP02 program with the remaining AP02.7 staged-import approval and idempotent apply work. AP02.6 stock workflows can be exercised with the [synthetic browser fixture](ap02-browser-fixture.md). Keep non-stock acceptance, regulated transport extensions and financial posting with their respective owner contracts. Re-run the manifest validator and recheck Main before the next migration.
 
 ### AP02.6 continuation checkpoint — 2026-12-03
 
@@ -53,3 +53,11 @@ Cancellation implementation checkpoint: the owner can close every current balanc
 Supplier return implementation checkpoint: migration 111 and real-role grants passed. The project-scoped Inventory writer posts withdrawals against the actual original receipt position and guards reserved stock. The extended PostgreSQL suite passed 7/7. In two Chromium cases, the existing receipt flow remained green and a 4-of-10 order retained its 6-unit cancellation when 2 received units were returned. A deliberately lost response recovered the same return, leaving one return and stock of 2. Next implement separately approved, bounded replacements and their inbound movements.
 
 Replacement implementation checkpoint: migration 112 and real-role grants passed. Separate owner approval binds to a posted return line, and Inventory posts each replacement receipt once. The existing physical quantity and purchasing integration suites passed 16/16. Chromium passed both scenarios on migration 112, including the 4-of-10 order, cancellation of 6, return of 2 and two replacement receipts of 1 each. It confirmed the original order stays cancelled with zero normal outstanding, and physical stock returns to 4. The overview API filters and user preferences are implemented. The dedicated UI and final verification are in progress.
+
+
+Overview acceptance and final continuation checks: `ab140501` adds the dedicated table, scoped history links, personal column and sort settings, quick pane and full order operations. The isolated browser exercised actual second-page results, supplier/article/date/status/outstanding filters, keyboard selection and restored focus, preferences after reload, both source links, and widths from 320 to 2560 px.
+
+- The focused backend/Inventory/worker regression passed 145 checks with one skip across 14 files. The shell regression passed 70 checks across three files. The full four-shard regression remains the previous frozen-baseline result. Four combined Chromium scenarios passed for draft, order overview, normal receipt and the full cancellation/return/replacement sequence.
+- Migrations 110–112 applied in order. The repository's least-privilege app grants, RLS and access matrix passed. The dedicated synthetic old-order upgrade reached 100 migrations and retained draft, source price, issued order, receipt, movement, stock and pre-existing partner and Sales snapshots.
+- Lint, TypeScript, the production build, ERP plan and catalog validation, framework validation and the Git whitespace check passed. The ten-case lifecycle HTTP suite also passed its final rerun.
+- The API document and client contain eleven new Purchasing paths. Three existing order path contracts now include cancellation or overview fields. The versioned machine API and other existing paths were preserved. Local quality and browser logs are under `.runtime/ap02/ap026-continuation/`. Reproducible tests, the [catalog matrix](ap02-status-matrix.md) and the synthetic screenshot evidence are tracked. Delivery is local.

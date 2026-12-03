@@ -11,6 +11,7 @@ import {
 import { authDb, scoped } from "../../../packages/db/src/index.ts";
 import type { output } from "zod";
 import type {
+  IssuePurchaseOrder,
   PurchaseOrder as Order,
   PurchaseOrderPage,
 } from "../../../packages/schemas/src/purchasing-orders.ts";
@@ -334,7 +335,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         invoices: await tx.financeInvoice.count({ where: { projectId } }),
       }));
     }
-    async function issue(draftId: string, input = issueBody()) {
+    async function issue(
+      draftId: string,
+      input: IssuePurchaseOrder = issueBody(),
+    ) {
       return success<Order>(
         request("POST", `${drafts}/${draftId}/issue`, input),
       );

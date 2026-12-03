@@ -1864,8 +1864,8 @@
       "status": {
         "database": "verified",
         "backend": "verified",
-        "frontend": "partial",
-        "tests": "partial"
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
         "docs/erp/requirements/ap02-6-beschaffung.md",
@@ -1877,9 +1877,9 @@
         "Observed — Only Sales orders are bound to stock item lines; no purchase-order lines can be traversed from article.",
         "Gap or follow-up — Link purchase order and supplier/item IDs, provide scoped article comparison/read projection.",
         "Audit dependencies — LIE-043, LIE-045, inventory",
-        "AP02 local review — Issued orders support scoped article filtering. The dedicated Inventory article-workspace link remains open."
+        "AP02 local review — Scoped order history supports the concrete article ID and frozen article text. Inventory and the order workspace link the real article and purchase orders."
       ],
-      "lastReviewedAt": "2026-12-03T11:47:26Z"
+      "lastReviewedAt": "2026-12-03T12:08:41Z"
     },
     {
       "requirementId": "BST-001",
@@ -7984,8 +7984,8 @@
       "status": {
         "database": "verified",
         "backend": "verified",
-        "frontend": "partial",
-        "tests": "partial"
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
         "docs/erp/requirements/ap02-6-beschaffung.md",
@@ -7997,17 +7997,17 @@
         "Observed — Native Sales orders are outbound; Finance open liabilities and manual Inventory receipts cannot represent open supplier POs.",
         "Gap or follow-up — Add PurchaseOrder/Line workflow, quantities, POs' states and secured outstanding view.",
         "Audit dependencies — LIE-023, LIE-045, BEZ-019",
-        "AP02 local review — Numbered orders with open and partial states can be filtered by supplier, article and status. The dedicated order list, full filters and personal columns remain open."
+        "AP02 local review — Numbered orders with outstanding quantities, supplier/article/date/status filters, pagination, personal columns and quick/full workspace."
       ],
-      "lastReviewedAt": "2026-12-03T11:47:26Z"
+      "lastReviewedAt": "2026-12-03T12:08:41Z"
     },
     {
       "requirementId": "LIE-044",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
         "docs/erp/requirements/ap02-6-beschaffung.md",
@@ -8019,9 +8019,9 @@
         "Observed — No receive/close history for supplier orders. Finance settlement is separate status.",
         "Gap or follow-up — Define completion/closure criteria for received/cancelled/invoiced quantities and retain completed orders.",
         "Audit dependencies — LIE-043, LIE-045",
-        "AP02 local review — Fully received orders reach completed and retain their history in the API and draft detail. Cancellation and other closure paths remain open."
+        "AP02 local review — Full receipts lead to completed; owner cancellation closes the remaining normal quantities and retains posted history."
       ],
-      "lastReviewedAt": "2026-12-03T11:47:26Z"
+      "lastReviewedAt": "2026-12-03T12:08:41Z"
     },
     {
       "requirementId": "LIE-045",
@@ -8041,17 +8041,17 @@
         "Observed — Inventory supports a receipt movement affecting onHand, but not a partial goods receipt against supplier/PO lines. Existing integration test verifies stock delta only.",
         "Gap or follow-up — Link receipt lines to supplier order, enforce remaining-quantity and retry rules, reuse Inventory movements under scoped contract.",
         "Audit dependencies — LIE-043, LIE-046, inventory",
-        "AP02 local review — Posted stock receipts are linked to approved orders and Inventory movements. PostgreSQL and Chromium verify partial receipts, exact replay, no duplicate movement and rollback."
+        "AP02 local review — Goods receipts attach to approved lines and real stock movements. Validated by exact partial receipt, replay, no duplicate and rollback cases."
       ],
-      "lastReviewedAt": "2026-12-03T11:47:26Z"
+      "lastReviewedAt": "2026-12-03T12:08:41Z"
     },
     {
       "requirementId": "LIE-046",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
         "docs/erp/requirements/ap02-6-beschaffung.md",
@@ -8063,19 +8063,20 @@
         "Observed — Sales order accrues outbound outstanding quantity. No purchase quantities exist to calculate unreceived supply.",
         "Gap or follow-up — Derive from ordered minus accepted receipts/cancellations; avoid manually maintaining two authorities.",
         "Audit dependencies — LIE-043, LIE-045",
-        "AP02 local review — Remaining normal quantities derive from issued lines minus committed receipts and display in the purchase unit. Cancellation quantities remain open."
+        "AP02 local review — Exact remaining normal and replacement quantities are derived from immutable scoped events. Cancellation never touches stock."
       ],
-      "lastReviewedAt": "2026-12-03T11:47:26Z"
+      "lastReviewedAt": "2026-12-03T12:08:41Z"
     },
     {
       "requirementId": "LIE-047",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-6-beschaffung.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-047"
       ],
       "relatedIssues": [],
@@ -8083,19 +8084,21 @@
       "notes": [
         "Observed — Existing Logistics return goes from customer to original Sales parcel and updates Inventory. No supplier return movement is linked to purchase line/receipt.",
         "Gap or follow-up — Define outbound supplier RMA/return workflow, source receipt, credit and inventory reconciliation.",
-        "Audit dependencies — LIE-045, LIE-048, logistics"
+        "Audit dependencies — LIE-045, LIE-048, logistics",
+        "AP02 local review — Scoped returns cite an original normal receipt line and withdraw from its real position, preserving reservations and rejecting over-return."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T12:08:41Z"
     },
     {
       "requirementId": "LIE-048",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-6-beschaffung.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-048"
       ],
       "relatedIssues": [],
@@ -8103,9 +8106,10 @@
       "notes": [
         "Observed — Customer parcel retry/return is not supplier replacement receipt and no procurement reference exists.",
         "Gap or follow-up — Represent replacement tied to approved supplier claim and receipt transaction with quantity/effect history.",
-        "Audit dependencies — LIE-047"
+        "Audit dependencies — LIE-047",
+        "AP02 local review — Owner-approved replacements are capped by the return and accept independently bounded partial stock receipts."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T12:08:41Z"
     },
     {
       "requirementId": "LIE-049",
