@@ -645,6 +645,14 @@ export async function createOrder(tx: DbTx, s: Scope, offerId: string) {
   await audit(tx, s, "sales.order.created", order.id, { offerId });
   return orderView(tx, s, order.id);
 }
+export function orderOutstanding(line: {
+  quantity: number;
+  delivered: number;
+  canceled: number;
+}) {
+  return line.quantity - line.delivered - line.canceled;
+}
+
 export async function orderView(tx: DbTx, s: Scope, id: string) {
   await requireModule(tx, s);
   const order = found(
@@ -671,7 +679,7 @@ export async function orderView(tx: DbTx, s: Scope, id: string) {
     destination: await orderDestination(tx, s, order),
     lines: lines.map((l) => ({
       ...l,
-      outstanding: l.quantity - l.delivered - l.canceled,
+      outstanding: orderOutstanding(l),
     })),
     deliveries,
     invoices,

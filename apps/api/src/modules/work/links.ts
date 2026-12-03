@@ -1,6 +1,8 @@
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import { linksOf } from "../../platform/links/links.ts";
 import type { LinkTypeDef } from "../../platform/links/types.ts";
+import { DomainError } from "../../shared.ts";
 import { initiativePath, taskPath } from "./common.ts";
 import { WORK_READ } from "./permissions.ts";
 
@@ -9,13 +11,58 @@ import { WORK_READ } from "./permissions.ts";
 
 const words = (q: string) => q.trim().slice(0, 100);
 
+const sharedTaskScope = (scope: Scope) => ({
+  workspaceId: scope.workspaceId,
+  projectId: scope.projectId,
+  visibility: "project",
+});
+
+export async function requireProjectTask(
+  tx: DbTx,
+  scope: Scope,
+  ref: { id: string } | { number: number },
+) {
+  const task = await tx.workTask.findFirst({
+    where: { ...sharedTaskScope(scope), ...ref },
+    select: { id: true },
+  });
+  if (!task) throw new DomainError("NOT_FOUND", 404);
+  return task;
+}
+
+/** An inaccessible task or partner link carries sensitive relationship metadata. */
+export async function workObjectLinks(
+  tx: DbTx,
+  scope: Scope,
+  ref: { type: "work.task" | "work.initiative"; id: string },
+) {
+  const links = await linksOf(tx, scope, ref);
+  return links.filter(
+    (link) =>
+      link.object.state === "ok" ||
+      (link.object.type !== "work.task" &&
+        !(
+          ref.type === "work.task" &&
+          link.direction === "outgoing" &&
+          link.relation === "relates_to" &&
+          link.object.type === "crm.partner"
+        )),
+  );
+}
+
 const task: LinkTypeDef = {
   label: { en: "Task", de: "Aufgabe" },
   linkPermission: WORK_READ,
   async resolve(tx: DbTx, scope: Scope, ids) {
     const rows = await tx.workTask.findMany({
-      where: { projectId: scope.projectId, id: { in: [...ids] } },
-      select: { id: true, number: true, title: true, status: true, statusCategory: true },
+      where: { ...sharedTaskScope(scope), id: { in: [...ids] } },
+      select: {
+        id: true,
+        number: true,
+        title: true,
+        status: true,
+        statusCategory: true,
+      },
     });
     return new Map(
       rows.map((r) => [
@@ -33,7 +80,7 @@ const task: LinkTypeDef = {
     const number = /^#?(\d{1,9})$/.exec(query)?.[1];
     const rows = await tx.workTask.findMany({
       where: {
-        projectId: scope.projectId,
+        ...sharedTaskScope(scope),
         archivedAt: null,
         ...(number
           ? { number: Number(number) }

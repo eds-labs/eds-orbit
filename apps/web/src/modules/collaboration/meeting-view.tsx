@@ -173,6 +173,14 @@ export function Meetings({
           <h3>
             {p.series.title} · {w("Protokoll", "Minutes")}
           </h3>
+          {identity.user.id === p.series.organizerId && access.write && (
+            <AppLink
+              className="text-link"
+              href={`/p/${project.id}/collaboration?session=${p.session.id}`}
+            >
+              {w("Direktlink zum Termin", "Direct link to this meeting")}
+            </AppLink>
+          )}
           <p>{p.series.agenda}</p>
           {p.series.conferenceUrl && (
             <a className="text-link" href={p.series.conferenceUrl}>

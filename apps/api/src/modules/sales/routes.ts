@@ -20,6 +20,11 @@ import {
   partnerHistoryQuery,
   partnerHistoryView,
 } from "./partner-history.ts";
+import {
+  salesRecordParams,
+  salesRecordView,
+} from "../../../../../packages/schemas/src/sales-record.ts";
+import { readSalesRecord } from "./record.ts";
 export const routes: RoutesContribution = ({ app, auth }) => {
   const b = "/api/projects/:projectId/finance";
   const id = (p: { id?: string }) => z.uuid().parse(p.id);
@@ -46,6 +51,29 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
         listPartnerHistory(tx, s, id(p), req.query),
       );
+    },
+  );
+  const { $schema: _recordParamsDraft, ...recordParams } = z.toJSONSchema(
+    salesRecordParams,
+    { target: "draft-7", io: "input" },
+  );
+  const { $schema: _recordViewDraft, ...recordView } = z.toJSONSchema(
+    salesRecordView,
+    { target: "draft-7" },
+  );
+  app.get(
+    b + "/sales/records/:kind/:id",
+    {
+      config: { openApiResponse: "declared" },
+      schema: { params: recordParams, response: { 200: recordView } },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s) => {
+        const { id, kind } = salesRecordParams.parse(req.params);
+        return readSalesRecord(tx, s, kind, id);
+      });
     },
   );
   app.post(b + "/sales/issuer-releases", async (req) => {

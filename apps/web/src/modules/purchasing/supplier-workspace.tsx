@@ -13,6 +13,8 @@ import {
   Loading,
 } from "@/components/ui/primitives";
 import { patch, put } from "@/lib/api";
+import { useDocumentVisible } from "@/lib/use-document-visible";
+import { moduleUsable } from "@/platform/shell/routes";
 import { useShell } from "@/platform/shell/shell-context";
 import { PageHead } from "@/platform/ui/collection";
 import { useModuleAccess } from "@/platform/ui/module-access";
@@ -31,6 +33,7 @@ import type {
 } from "../../../../../packages/schemas/src/purchasing";
 import { SupplierImportPreview } from "./supplier-import-preview";
 import { SupplierSources } from "./supplier-sources";
+import { SupplierPriceRevision } from "./supplier-price-revision";
 import { SupplierStock } from "./supplier-stock";
 import {
   RegisterSupplierDialog,
@@ -59,8 +62,11 @@ export function SupplierWorkspace() {
 }
 
 function Workspace() {
-  const { project, locale, canEdit, isOwner } = useWorkspace();
-  const module = useShell().modules.find(({ id }) => id === "purchasing");
+  const { project, locale, canEdit, isOwner, revision } = useWorkspace();
+  const visible = useDocumentVisible();
+  const shellModules = useShell().modules;
+  const module = shellModules.find(({ id }) => id === "purchasing");
+  const inventory = shellModules.find(({ id }) => id === "inventory");
   const access = module?.access;
   const canReadPurchasingDetails = useModuleAccess("purchasing").write;
   const canWrite =
@@ -71,11 +77,23 @@ function Workspace() {
   const L = label(locale);
   const base = `/projects/${project.id}/purchasing`;
   const ordersHref = `/p/${encodeURIComponent(project.id)}/purchasing/orders`;
-  const requested = useSearchParams()?.get("supplier");
+  const searchParams = useSearchParams();
+  const requested = searchParams?.get("supplier");
+  const requestedSource = searchParams?.get("source");
+  const requestedPrice = searchParams?.get("price");
   const full = !!requested && uuid.test(requested);
+  const priceRevision =
+    full &&
+    requestedSource &&
+    requestedPrice &&
+    uuid.test(requestedSource) &&
+    uuid.test(requestedPrice)
+      ? { source: requestedSource, price: requestedPrice }
+      : null;
   const [selected, setSelected] = useState<string | null>(null);
   const activeId = full ? requested : selected;
-  const [section, setSection] = useState<Section>("general");
+  const [selectedSection, setSection] = useState<Section>("general");
+  const section = priceRevision ? "sources" : selectedSection;
   const sections: { id: Section; label: string }[] = [
     { id: "general", label: L("Allgemein", "General") },
     { id: "group", label: L("Gruppe", "Group") },
@@ -219,6 +237,8 @@ function Workspace() {
 
   function switchMode(next: string | null) {
     const url = new URL(window.location.href);
+    url.searchParams.delete("source");
+    url.searchParams.delete("price");
     if (next) url.searchParams.set("supplier", next);
     else {
       url.searchParams.delete("supplier");
@@ -226,6 +246,15 @@ function Workspace() {
       setSelected(activeId);
     }
     window.history.pushState(null, "", url);
+  }
+
+  function selectSection(next: Section) {
+    setSection(next);
+    if (!priceRevision) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("source");
+    url.searchParams.delete("price");
+    window.history.replaceState(null, "", url);
   }
 
   function selectRecord(id: string) {
@@ -424,6 +453,21 @@ function Workspace() {
       supplier={record}
       canWrite={canWrite}
     />
+  ) : priceRevision ? (
+    visible && (
+      <SupplierPriceRevision
+        key={`${record.id}:${priceRevision.source}:${priceRevision.price}:${revision}`}
+        base={base}
+        supplierId={record.id}
+        sourceId={priceRevision.source}
+        priceId={priceRevision.price}
+        allowed={
+          canReadPurchasingDetails &&
+          Boolean(inventory && moduleUsable(inventory))
+        }
+        onClose={() => selectSection("sources")}
+      />
+    )
   ) : section === "sources" ? (
     <SupplierSources
       key={record.id}
@@ -580,7 +624,7 @@ function Workspace() {
                   type="button"
                   variant={entry.id === section ? "outline" : "ghost"}
                   aria-current={entry.id === section ? "page" : undefined}
-                  onClick={() => setSection(entry.id)}
+                  onClick={() => selectSection(entry.id)}
                 >
                   {entry.label}
                 </Button>
@@ -591,7 +635,9 @@ function Workspace() {
               <select
                 className="input"
                 value={section}
-                onChange={(event) => setSection(event.target.value as Section)}
+                onChange={(event) =>
+                  selectSection(event.target.value as Section)
+                }
               >
                 {sections.map((entry) => (
                   <option key={entry.id} value={entry.id}>

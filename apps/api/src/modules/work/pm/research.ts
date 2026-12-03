@@ -139,7 +139,8 @@ export async function runHandoffJob(
     const linked =
       kind === "handoff_analysis"
         ? (await linksOf(tx, scope, { type: "work.task", id: task.id }))
-            .filter((l) => l.object.state === "ok")
+            // Analysis posts its answer to the task's audience.
+            .filter((l) => l.object.state === "ok" && !l.object.sensitive)
             .map((l) => ({ relation: l.relation, type: l.object.type, title: l.object.title, status: l.object.status }))
         : [];
     await reportHandoffStatus(tx, workerScope, { type: "work.handoff", id: handoff.id }, "started", pmActor, PM_ORIGIN);

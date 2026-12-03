@@ -7,10 +7,10 @@ AP00 status is historical evidence. The package reports record checks run in thi
 
 | Layer | Verified | Implemented | Partial | Missing |
 | --- | ---: | ---: | ---: | ---: |
-| Database | 28 | 18 | 47 | 64 |
-| Backend | 27 | 14 | 52 | 64 |
-| Frontend | 21 | 20 | 49 | 67 |
-| Tests | 20 | 0 | 70 | 67 |
+| Database | 36 | 14 | 46 | 61 |
+| Backend | 36 | 14 | 46 | 61 |
+| Frontend | 30 | 20 | 43 | 64 |
+| Tests | 29 | 0 | 64 | 64 |
 
 ## AP02.1 — Gemeinsamer Geschäftspartnerstamm
 
@@ -38,7 +38,7 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | KUN-026 | Position | implemented | implemented | implemented | partial | The CRM-audience contact editor persists separate typed values. The contact-path safety regression passed; field-specific browser tests and optional Sales/Purchasing projections remain open. |
 | KUN-027 | Kontaktdaten des Ansprechpartners | implemented | implemented | implemented | partial | CRM maintains independent scoped, named contact rows with email, phone and mobile. Shared manufacturer boundaries were exercised; Sales/Purchasing projections remain open. |
 | KUN-070 | Lösch- und Sperrstatus | partial | partial | partial | partial | CRM blocking metadata and independent profile archival exist. ERP-wide privacy handling, blocking effects and erasure policy remain open. |
-| KUN-074 | Änderungshistorie | partial | partial | partial | partial | CRM records minimal scoped operation and field metadata. Authorized per-record activity history and comprehensive change coverage remain open. |
+| KUN-074 | Änderungshistorie | partial | partial | partial | partial | Current CRM owners can page redacted native identity, address and contact operations. Comprehensive Sales and other source changes remain separate. |
 | LIE-004 | Name | verified | verified | implemented | partial | Canonical name is versioned and editable in CRM. Supplier and Sales read shared identity. Direct rendered rename and every historical consumer were not separately exercised. |
 | LIE-006 | Adressen | partial | partial | partial | partial | CRM supports typed reusable addresses and atomic defaults; authorized purchasing and document address defaults remain open. |
 | LIE-008 | Ansprechpartner Vertrieb | partial | partial | partial | partial | CRM contacts carry explicit sales, inside-sales, accounting and support purposes. Supplier-audience dispatch/role projection remains open. |
@@ -195,34 +195,34 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | ID | Requirement | Database | Backend | Frontend | Tests | Next work or evidence |
 | --- | --- | --- | --- | --- | --- | --- |
 | KUN-040 | Offene Posten | verified | verified | verified | verified | The partner record exposes native Finance open documents and exact current balances, separated by currency with credit and void handling. Portfolio totals and historical balance cutoffs remain open. |
-| KUN-049 | Vertreter | missing | missing | missing | missing | Approve assignment scope/effective dates and retain commission basis on documents. |
-| KUN-052 | Gesprächsnotizen | missing | missing | missing | missing | Decide CRM activity ownership and safe explicit Support links before showing customer conversation notes. |
-| KUN-053 | E-Mails | partial | partial | partial | partial | Add tenant-aware confirmed linkage and permission-filtered thread references, with no background email body duplication. |
-| KUN-054 | Aufgaben | missing | missing | missing | missing | Link a permitted Work task through a bounded integration and keep Work as task authority. |
-| KUN-055 | Termine | missing | missing | missing | missing | Design authorized customer appointment references while keeping private schedule data scoped. |
-| KUN-056 | Angebote | implemented | partial | partial | partial | Authorized and paginated Sales history projects native documents. Direct offer, order and delivery details and Commerce order history remain open. |
-| KUN-057 | Aufträge | implemented | partial | partial | partial | Authorized and paginated Sales history projects native documents. Direct offer, order and delivery details and Commerce order history remain open. |
-| KUN-058 | Rechnungen | implemented | partial | partial | partial | Sales-issued invoices keep their protected PDF route. Finance now shows posted partner invoices with correction-aware balances and native document links. These remain separate source projections. |
-| KUN-059 | Lieferscheine | implemented | partial | partial | partial | Authorized and paginated Sales history projects native documents. Direct offer, order and delivery details and Commerce order history remain open. |
-| KUN-060 | Gutschriften | verified | partial | partial | partial | Posted Finance credit notes are visible with their source invoice and current settlement state. A direct partner projection of standalone Sales issuance still needs its own contract. |
+| KUN-049 | Vertreter | missing | missing | missing | missing | AP07 must supply an authorized, effective-dated Representatives-to-partner assignment. Work and Sales memberships do not supply that relationship. |
+| KUN-052 | Gesprächsnotizen | missing | missing | missing | missing | A CRM-owned typed conversation note needs a defined audience, permission, retention and redaction policy. Support ticket content belongs to its own source. |
+| KUN-053 | E-Mails | partial | partial | partial | partial | Webmail supports mailbox grants and sessions. A permission-checked stable message linkage and exact source open across mailbox item changes remain required. |
+| KUN-054 | Aufgaben | verified | verified | verified | verified | Explicit Work task associations preserve Work ownership. Project-visible rows require current independent CRM and Work roles. The linked native task detail rechecks access. |
+| KUN-055 | Termine | verified | verified | verified | verified | The organizer explicitly associates a native calendar session. Current participants alone see it in the paginated CRM history. Exact source access and the generic link layer enforce the audience. |
+| KUN-056 | Angebote | verified | verified | verified | verified | Native Sales offers are paginated by partner, open their exact protected Sales details and keep document snapshots with Sales. |
+| KUN-057 | Aufträge | verified | verified | verified | verified | Native Sales orders are paginated by partner and open exact scoped order and document references. |
+| KUN-058 | Rechnungen | verified | verified | verified | verified | Sales-issued invoices open their exact protected native record and PDF. Posted Finance invoices and their balances retain independent Finance authorization. |
+| KUN-059 | Lieferscheine | verified | verified | verified | verified | Native delivery notes open the exact Sales record with tenant- and order-scoped positions. Private and invalid references are excluded. |
+| KUN-060 | Gutschriften | verified | verified | verified | verified | Finance owns linked and standalone posted credit notes, source links, exact balances and corrections. Sales issuance and accounting postings keep their independent contracts. |
 | KUN-061 | Tickets | verified | verified | verified | verified | Explicit Support ticket associations use the native link service. Partner history and management enforce independent CRM and Support permissions. The exact Support detail rechecks access. |
-| KUN-062 | Reparaturen | missing | missing | missing | missing | Design repair order lifecycle, product/serial/partner relationships, and commercial outputs. |
-| KUN-063 | Garantiefälle | missing | missing | missing | missing | Define warranty policy snapshots and link repairs/returns and the originating order/item. |
+| KUN-062 | Reparaturen | missing | missing | missing | missing | AP07 Service must own repair records, their source roles and partner, product and serial references. |
+| KUN-063 | Garantiefälle | missing | missing | missing | missing | AP07 Service must own warranty cases and versioned policy, originating order/item and repair links. |
 | KUN-064 | Retouren | verified | verified | verified | verified | Authorized native Logistics returns have scoped history, verified outbound origin, bounded tracking and a protected source detail route. |
-| KUN-065 | Externe Kunden-IDs | partial | partial | partial | partial | Implement scoped source/channel↔partner mapping with conflict and privacy rules. |
-| KUN-066 | Verkaufskanäle | missing | missing | missing | missing | Define configured sales channels and explicit permitted customer/channel relationship. |
-| KUN-067 | Bestellhistorie | partial | partial | partial | partial | Authorized and paginated Sales history projects native documents. Direct offer, order and delivery details and Commerce order history remain open. |
-| KUN-071 | Eigene Felder | missing | missing | missing | missing | Design scoped extension definitions and values with typed validation/audit in AP05, then CRM assignment. |
-| KUN-072 | Tags | missing | missing | missing | missing | Decide reusable tag contract and linking scope, distinct from pricing group KUN-032. |
-| KUN-073 | Interne Hinweise | missing | missing | missing | missing | Add internal CRM note category and object rights with redaction/retention separation. |
+| KUN-065 | Externe Kunden-IDs | partial | partial | partial | partial | AP06 Commerce must own scoped source/account/channel-to-partner mappings with conflict and privacy rules. |
+| KUN-066 | Verkaufskanäle | missing | missing | missing | missing | AP06 Commerce must own configured sales channels and permitted partner/channel relationships. |
+| KUN-067 | Bestellhistorie | partial | partial | partial | partial | Native Sales customer orders and Purchasing supplier orders now have exact drilldown. External shop orders require the AP06 scoped partner/channel mapping. |
+| KUN-071 | Eigene Felder | missing | missing | missing | missing | AP05 must supply typed partner field definitions, authorized values, validation and lifecycle. |
+| KUN-072 | Tags | missing | missing | missing | missing | Use the existing ERP taxonomy after a scoped AP05 partner-domain policy and typed assignment are approved. |
+| KUN-073 | Interne Hinweise | missing | missing | missing | missing | Partner note ownership, author/audience rights, retention and redaction remain required before exposing internal text. |
 | KUN-075 | Umsätze | verified | verified | verified | verified | The partner record reports posted Finance net document turnover by inclusive booking period and native currency, with standalone and linked credits, date-specific reversals and zero-versus-empty handling. Native Sales handoff is counted once. |
 | KUN-076 | Zahlungshistorie | verified | verified | verified | verified | The native Finance view pages only this partner's posted and voided invoice allocations with exact currency and a protected invoice detail link. |
 | LIE-049 | Verträge | verified | verified | verified | verified | Native supplier and customer contracts appear through the scoped CRM company link. The Contracts reader predicate applies before pagination and is checked again by the exact source detail. |
-| LIE-052 | Lieferzuverlässigkeit | missing | missing | missing | missing | Define promised vs actual date, partial quantities and time window; derive view instead of duplicating receipts. |
-| LIE-053 | Qualität | missing | missing | missing | missing | Define accepted/failed provenance and versioned supplier scoring at the purchasing/quality boundary. |
-| LIE-054 | Preisentwicklung | partial | partial | partial | partial | Purchasing displays source price revision history. Supplier-level historical trends and comparable unit/currency summaries remain open. |
-| LIE-055 | Eigene Felder | missing | missing | missing | missing | Depend on AP05 typed scoped framework rather than unvalidated JSON on partner master. |
-| LIE-056 | Tags | missing | missing | missing | missing | Add authorized supplier tagging and intended query/filter semantics after shared extension decisions. |
-| LIE-057 | Interne Notizen | missing | missing | missing | missing | Define internal audience/author and retention with audited partner reference. |
+| LIE-052 | Lieferzuverlässigkeit | verified | verified | verified | verified | Punctuality compares the promised UTC date to original complete receipt quantities. Undated and cancelled orders are excluded. No eligible orders yields no percentage. |
+| LIE-053 | Qualität | missing | missing | missing | missing | Native Quality checks need approved linkage to supplier/order/receipt or item and a defined pass-rate denominator. Returns alone do not measure supplier quality. |
+| LIE-054 | Preisentwicklung | verified | verified | verified | verified | AP02.5 immutable source prices are paged at supplier level and open exact native revisions. Currency, unit, conversion ratio and validity date stay visible. |
+| LIE-055 | Eigene Felder | missing | missing | missing | missing | AP05 must supply typed partner field definitions, authorized values, validation and lifecycle. |
+| LIE-056 | Tags | missing | missing | missing | missing | Use the existing ERP taxonomy after a scoped AP05 partner-domain policy and typed assignment are approved. |
+| LIE-057 | Interne Notizen | missing | missing | missing | missing | A typed supplier note needs independent author/audience rights and a retention and redaction policy. |
 
 Each row's original references and any AP02 update are preserved in [implementation-status.json](implementation-status.json).

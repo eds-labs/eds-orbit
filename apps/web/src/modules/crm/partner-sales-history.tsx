@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useWorkspace } from "@/components/workspace-context";
 import {
   Alert,
@@ -11,11 +11,17 @@ import {
   Loading,
 } from "@/components/ui/primitives";
 import { useResource } from "@/lib/api";
+import { accessReaches, moduleUsable } from "@/platform/shell/routes";
 import { useShell } from "@/platform/shell/shell-context";
+import { AppLink } from "@/platform/ui/app-link";
 import { ResourceError } from "@/platform/ui/collection";
 
-const kinds = ["offer", "order", "delivery", "invoice"] as const;
-type Kind = (typeof kinds)[number];
+import {
+  salesRecordKind,
+  type SalesRecordKind as Kind,
+} from "../../../../../packages/schemas/src/sales-record";
+
+const kinds = salesRecordKind.options;
 type Cursor = { createdAt: string; id: string };
 type History = {
   items: Array<
@@ -40,6 +46,12 @@ const text = {
       delivery: "Lieferscheine",
       invoice: "Rechnungen",
     },
+    links: {
+      offer: "Angebot öffnen",
+      order: "Auftrag öffnen",
+      delivery: "Lieferschein öffnen",
+      invoice: "Rechnung öffnen",
+    },
     empty: "Keine Belege dieser Art vorhanden",
     accepted: "Angenommen",
     open: "Offen",
@@ -60,6 +72,12 @@ const text = {
       delivery: "Delivery notes",
       invoice: "Invoices",
     },
+    links: {
+      offer: "Open offer",
+      order: "Open order",
+      delivery: "Open delivery note",
+      invoice: "Open invoice",
+    },
     empty: "There are no documents of this type",
     accepted: "Accepted",
     open: "Open",
@@ -72,32 +90,53 @@ const text = {
   },
 };
 
-export function PartnerSalesHistory({ partnerId }: { partnerId: string }) {
-  const { locale, project, canEdit } = useWorkspace();
-  const { modules } = useShell();
-  const sales = modules.find((module) => module.id === "sales");
+export function PartnerSalesHistory({
+  partnerId,
+  collapsible = true,
+}: {
+  partnerId: string;
+  collapsible?: boolean;
+}) {
+  const { locale, project, revision } = useWorkspace();
+  const sales = useShell().modules.find(({ id }) => id === "sales");
   const allowed =
-    sales?.enabled &&
-    (sales.access ? ["owner", "editor"].includes(sales.access) : canEdit);
+    sales && moduleUsable(sales) && accessReaches(sales.access, "editor");
   const [expanded, setExpanded] = useState(false);
-  return (
+  const [visible, setVisible] = useState(true);
+  useEffect(() => {
+    const updateVisibility = () =>
+      setVisible(document.visibilityState === "visible");
+    updateVisibility();
+    document.addEventListener("visibilitychange", updateVisibility);
+    return () =>
+      document.removeEventListener("visibilitychange", updateVisibility);
+  }, []);
+
+  const { title, unavailable } = text[locale];
+  const content = allowed ? (
+    visible && (
+      <SalesHistory
+        key={`${project.id}:${partnerId}:${sales.access}:${revision}`}
+        partnerId={partnerId}
+      />
+    )
+  ) : (
+    <Alert>{unavailable}</Alert>
+  );
+
+  return collapsible ? (
     <details onToggle={(event) => setExpanded(event.currentTarget.open)}>
-      <summary>{text[locale].title}</summary>
-      {expanded &&
-        (allowed ? (
-          <SalesHistory
-            key={`${project.id}:${partnerId}`}
-            partnerId={partnerId}
-          />
-        ) : (
-          <Alert>{text[locale].unavailable}</Alert>
-        ))}
+      <summary className="min-h-11 cursor-pointer px-5 py-3">{title}</summary>
+      {expanded && <div className="px-5 pb-5">{content}</div>}
     </details>
+  ) : (
+    <section aria-label={title}>{content}</section>
   );
 }
 
 function SalesHistory({ partnerId }: { partnerId: string }) {
   const { locale, project } = useWorkspace();
+  const { hrefOf } = useShell();
   const copy = text[locale];
   const kindId = useId();
   const [kind, setKind] = useState<Kind>("order");
@@ -145,7 +184,7 @@ function SalesHistory({ partnerId }: { partnerId: string }) {
         </select>
       </Field>
       {error ? (
-        [403, 404].includes(error.status) ? (
+        [401, 403, 404].includes(error.status) ? (
           <Alert>{copy.unavailable}</Alert>
         ) : (
           <ResourceError error={error} retry={resource.refresh} />
@@ -164,6 +203,12 @@ function SalesHistory({ partnerId }: { partnerId: string }) {
                     ` · ${copy.revision} ${row.revision}`}
                   {row.state && states[row.state] && ` · ${states[row.state]}`}
                 </span>
+                <AppLink
+                  className="text-link break-words"
+                  href={`${hrefOf("sales-record")}?${new URLSearchParams({ kind, id: row.id })}`}
+                >
+                  {copy.links[kind]} {row.reference}
+                </AppLink>
                 {kind === "invoice" && (
                   <a
                     className="text-link"

@@ -1,6 +1,9 @@
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
-import type { PermissionDef } from "../../../../../packages/module-contracts/src/index.ts";
+import type {
+  ObjectRef,
+  PermissionDef,
+} from "../../../../../packages/module-contracts/src/index.ts";
 
 /** What a module tells about one of its objects for a link (ADR 0016). */
 export type ResolvedObject = {
@@ -21,6 +24,15 @@ export type LinkTypeDef = {
   label: { en: string; de: string };
   /** Needed to link to, unlink from or see the details of such an object. */
   linkPermission: PermissionDef;
+  /** Restrict creation of links involving this type to its supported directions and relations. */
+  acceptsPair?(pair: {
+    source: ObjectRef;
+    target: ObjectRef;
+    relation: string;
+  }): boolean;
+  /** A missing or restricted object also makes the link itself private. */
+  hideUnresolved?: boolean;
+
   /**
    * The objects by id, archived ones included; a missing id means the
    * object is deleted (a weekly check then removes its links).

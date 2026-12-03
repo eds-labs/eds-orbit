@@ -11,4 +11,10 @@ export const SETTINGS = {
   ...permission("crm.settings", "Configure CRM", ["owner"]),
   sensitive: true,
 };
-export const permissions = [READ, WRITE, SETTINGS];
+export const PARTNER_AUDIT_READ = {
+  ...permission("crm.partner.audit.read", "Read partner change history", [
+    "owner",
+  ]),
+  sensitive: true,
+};
+export const permissions = [READ, WRITE, SETTINGS, PARTNER_AUDIT_READ];

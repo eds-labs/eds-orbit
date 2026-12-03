@@ -24,10 +24,15 @@ import {
 } from "@/platform/ui/record-workspace";
 import { useRecordTransition } from "@/platform/ui/record-transition";
 import { useFinanceAccess } from "./access";
+import { PartnerChangeHistory } from "./partner-change-history";
+import { PartnerCalendarHistory } from "./partner-calendar-history";
 import { PartnerContractHistory } from "./partner-contract-history";
 import { PartnerFinanceHistory } from "./partner-finance-history";
 import { PartnerLogisticsHistory } from "./partner-logistics-history";
+import { PartnerPurchasingHistory } from "./partner-purchasing-history";
+import { PartnerSalesHistory } from "./partner-sales-history";
 import { PartnerSupportHistory } from "./partner-support-history";
+import { PartnerWorkHistory } from "./partner-work-history";
 import {
   childLabel,
   newPartnerDraft,
@@ -38,11 +43,21 @@ import {
   type PartnerRow,
   type Section,
 } from "./partner-editor";
+import styles from "./partner-workspace.module.css";
 
 const columns = ["name", "kind", "roles", "blockedAt", "updatedAt"] as const;
 type Column = (typeof columns)[number];
 type PartnerSection =
-  Section | "finance" | "logistics" | "contracts" | "support";
+  | Section
+  | "sales"
+  | "finance"
+  | "logistics"
+  | "contracts"
+  | "support"
+  | "changes"
+  | "purchasing"
+  | "tasks"
+  | "calendar";
 type ScopeFilter = "all" | "customer" | "supplier" | "multiple" | "blocked";
 const defaults: TableView<Column> = {
   columns: columns.map((id) => ({
@@ -96,6 +111,56 @@ function usePartnerPreferences(path: string) {
   };
 }
 
+function PartnerNavigation<Id extends string>({
+  label,
+  choices,
+  value,
+  onChange,
+}: {
+  label: string;
+  choices: ReadonlyArray<{ id: Id; label: string }>;
+  value: Id;
+  onChange: (value: Id) => void;
+}) {
+  return (
+    <nav aria-label={label}>
+      <div className={`${styles.contextButtons} space-y-2`}>
+        {choices.map((choice) => (
+          <Button
+            key={choice.id}
+            type="button"
+            className="w-full justify-start"
+            variant={choice.id === value ? "outline" : "ghost"}
+            aria-pressed={choice.id === value}
+            onClick={() => onChange(choice.id)}
+          >
+            {choice.label}
+          </Button>
+        ))}
+      </div>
+      <label className={styles.contextSelect}>
+        <span className="field-label">{label}</span>
+        <select
+          className="input"
+          value={value}
+          onChange={(event) => {
+            const choice = choices.find(
+              ({ id }) => id === event.currentTarget.value,
+            );
+            if (choice) onChange(choice.id);
+          }}
+        >
+          {choices.map((choice) => (
+            <option key={choice.id} value={choice.id}>
+              {choice.label}
+            </option>
+          ))}
+        </select>
+      </label>
+    </nav>
+  );
+}
+
 export function PartnerWorkspace() {
   const { project } = useWorkspace();
   const parameter = z.uuid().safeParse(useSearchParams()?.get("partner"));
@@ -114,7 +179,7 @@ function ScopedWorkspace({
   initialPartnerId: string | null;
 }) {
   const { project, locale } = useWorkspace();
-  const { write } = useFinanceAccess();
+  const { owner, write } = useFinanceAccess();
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const base = `/projects/${project.id}/crm/partners`;
   const preferences = usePartnerPreferences(base + "/list-preference");
@@ -124,7 +189,9 @@ function ScopedWorkspace({
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState(initialPartnerId);
   const [full, setFull] = useState(initialPartnerId !== null);
-  const [section, setSection] = useState<PartnerSection>("identity");
+  const [requestedSection, setSection] = useState<PartnerSection>("identity");
+  const section =
+    requestedSection === "changes" && !owner ? "identity" : requestedSection;
   const [draft, setDraft] = useState<Draft | null>(null);
   const [snapshot, setSnapshot] = useState<Partner | null>(null);
   const [error, setError] = useState("");
@@ -253,10 +320,22 @@ function ScopedWorkspace({
     { id: "identity", label: L("Allgemein", "General") },
     { id: "addresses", label: L("Adressen", "Addresses") },
     { id: "contacts", label: L("Ansprechpartner", "Contacts") },
+    { id: "sales", label: L("Vertriebshistorie", "Sales history") },
     { id: "finance", label: L("Finanzhistorie", "Finance history") },
     { id: "logistics", label: L("Logistikhistorie", "Logistics history") },
     { id: "contracts", label: L("Vertragshistorie", "Contract history") },
     { id: "support", label: L("Supporttickets", "Support tickets") },
+    { id: "tasks", label: L("Aufgaben", "Tasks") },
+    { id: "calendar", label: L("Termine", "Appointments") },
+    { id: "purchasing", label: L("Einkaufshistorie", "Purchasing history") },
+    ...(owner
+      ? [
+          {
+            id: "changes" as const,
+            label: L("Änderungshistorie", "Change history"),
+          },
+        ]
+      : []),
   ];
   const contexts: { id: ScopeFilter; label: string }[] = [
     { id: "all", label: L("Alle Partner", "All partners") },
@@ -334,7 +413,9 @@ function ScopedWorkspace({
   const body = partner ? (
     <div className="space-y-4">
       {!creating && !removing && feedback}
-      {section === "finance" ? (
+      {section === "sales" ? (
+        <PartnerSalesHistory partnerId={partner.id} collapsible={false} />
+      ) : section === "finance" ? (
         <PartnerFinanceHistory partnerId={partner.id} />
       ) : section === "logistics" ? (
         <PartnerLogisticsHistory partnerId={partner.id} />
@@ -342,6 +423,16 @@ function ScopedWorkspace({
         <PartnerContractHistory partnerId={partner.id} />
       ) : section === "support" ? (
         <PartnerSupportHistory partnerId={partner.id} />
+      ) : section === "tasks" ? (
+        <PartnerWorkHistory partnerId={partner.id} />
+      ) : section === "calendar" ? (
+        <PartnerCalendarHistory partnerId={partner.id} />
+      ) : section === "purchasing" ? (
+        <PartnerPurchasingHistory partnerId={partner.id} />
+      ) : section === "changes" ? (
+        owner ? (
+          <PartnerChangeHistory partnerId={partner.id} />
+        ) : null
       ) : draft?.section === section && write ? (
         <PartnerEditor
           draft={draft}
@@ -469,43 +560,24 @@ function ScopedWorkspace({
   return (
     <RecordWorkspace
       navigation={
-        <nav
-          className="space-y-2"
-          aria-label={
-            full
-              ? L("Partnerabschnitte", "Partner sections")
-              : L("Partneransichten", "Partner views")
-          }
-        >
-          {full
-            ? tabs.map((tab) => (
-                <Button
-                  key={tab.id}
-                  type="button"
-                  className="w-full justify-start"
-                  variant={section === tab.id ? "outline" : "ghost"}
-                  aria-pressed={section === tab.id}
-                  onClick={() => setSection(tab.id)}
-                >
-                  {tab.label}
-                </Button>
-              ))
-            : contexts.map((context) => (
-                <Button
-                  key={context.id}
-                  type="button"
-                  className="w-full justify-start"
-                  variant={context.id === view ? "outline" : "ghost"}
-                  aria-pressed={context.id === view}
-                  onClick={() => {
-                    setView(context.id);
-                    setPage(1);
-                  }}
-                >
-                  {context.label}
-                </Button>
-              ))}
-        </nav>
+        full ? (
+          <PartnerNavigation
+            label={L("Partnerabschnitte", "Partner sections")}
+            choices={tabs}
+            value={section}
+            onChange={setSection}
+          />
+        ) : (
+          <PartnerNavigation
+            label={L("Partneransichten", "Partner views")}
+            choices={contexts}
+            value={view}
+            onChange={(next) => {
+              setView(next);
+              setPage(1);
+            }}
+          />
+        )
       }
     >
       {full ? (

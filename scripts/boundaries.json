@@ -252,9 +252,13 @@
       "module:work"
     ],
     "module:collaboration": [
-      "module:work"
+      "module:work",
+      "module:crm"
     ],
     "module:crm": [],
+    "module:work": [
+      "module:crm"
+    ],
     "module:support": [
       "module:crm"
     ],

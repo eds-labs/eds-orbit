@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import { workStatusCategories } from "../../../../../packages/schemas/src/work-partner-history.ts";
 import {
   readModuleSettings,
   writeModuleSettings,
@@ -17,15 +18,7 @@ import {
  * keys mapped to one category; progress, overdue checks and automation read
  * categories only.
  */
-export const STATUS_CATEGORIES = [
-  "backlog",
-  "todo",
-  "in_progress",
-  "blocked",
-  "in_review",
-  "done",
-  "canceled",
-] as const;
+export const STATUS_CATEGORIES = workStatusCategories;
 export type StatusCategory = (typeof STATUS_CATEGORIES)[number];
 /** Categories whose tasks count as finished. */
 export const CLOSED_CATEGORIES: readonly StatusCategory[] = ["done", "canceled"];

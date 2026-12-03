@@ -56,6 +56,15 @@ test("searches the partner directory and preserves an address draft between CRM 
     page.getByRole("button", { name: "Full record", exact: true }),
   ).toBeFocused();
   await expect(page.getByText(label, { exact: false })).toBeVisible();
+  await page.getByRole("tab", { name: "Change history", exact: true }).click();
+  const changes = page.getByRole("region", {
+    name: "Change history",
+    exact: true,
+  });
+  await expect(
+    changes.getByText("Address saved", { exact: true }).first(),
+  ).toBeVisible();
+  await expect(changes.getByText(label, { exact: false })).toHaveCount(0);
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     await expect(

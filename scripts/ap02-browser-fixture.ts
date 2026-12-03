@@ -2,6 +2,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { makeAuth } from "../apps/api/src/auth.ts";
+import { createSeries } from "../apps/api/src/modules/collaboration/meetings.ts";
+import { linkCalendarPartnerSession } from "../apps/api/src/modules/collaboration/partner-history.ts";
 import {
   approveContractRevision,
   createContract,
@@ -19,12 +21,20 @@ import {
   voidPayment,
 } from "../apps/api/src/modules/finance/payments.ts";
 import { applyFinanceTemplate } from "../apps/api/src/modules/finance/setup.ts";
+import { issuePurchaseOrder } from "../apps/api/src/modules/purchasing/orders.ts";
+import { saveOrderDraft } from "../apps/api/src/modules/purchasing/order-drafts.ts";
+import { appendPrice } from "../apps/api/src/modules/purchasing/prices.ts";
+import { registerSource } from "../apps/api/src/modules/purchasing/sources.ts";
+import { registerSupplier } from "../apps/api/src/modules/purchasing/suppliers.ts";
 import { insertArticle } from "../apps/api/src/modules/inventory/articles.ts";
 import { storeGeneratedPdf } from "../apps/api/src/platform/files/files.ts";
 import { registerModules } from "../apps/api/src/modules/registry.ts";
 import { createInbox } from "../apps/api/src/modules/support/inboxes.ts";
 import { createTicket } from "../apps/api/src/modules/support/tickets.ts";
 import { createLink } from "../apps/api/src/platform/links/links.ts";
+import { capturePersonal } from "../apps/api/src/modules/work/personal-tasks.ts";
+import { createTask } from "../apps/api/src/modules/work/tasks.ts";
+import { linkWorkPartnerTask } from "../apps/api/src/modules/work/partner-history.ts";
 import { buildServer } from "../apps/api/src/server.ts";
 import { authDb, scoped, closeDatabase } from "../packages/db/src/index.ts";
 import { isLocalTestDatabase } from "./test-database.ts";
@@ -71,6 +81,8 @@ Object.assign(process.env, {
   ORBIT_CRM: "true",
   ORBIT_CONTRACTS: "true",
   ORBIT_SUPPORT: "true",
+  ORBIT_WORK: "true",
+  ORBIT_COLLABORATION: "true",
   ORBIT_SALES: "true",
   ORBIT_INVENTORY: "true",
   ORBIT_PURCHASING: "true",
@@ -134,6 +146,10 @@ async function seed() {
       await ensureLogisticsHistory(existing);
       await ensureContractHistory(existing);
       await ensureSupportHistory(existing);
+      enableFixtureEntitlement(existing.workspaceId);
+      await ensurePurchasingHistory(existing);
+      await ensureWorkHistory(existing);
+      await ensureCalendarHistory(existing);
       console.log("Preserved the existing isolated AP02 browser fixture");
       return;
     }
@@ -255,6 +271,10 @@ async function seed() {
   await ensureLogisticsHistory(historySeed);
   await ensureContractHistory(historySeed);
   await ensureSupportHistory(historySeed);
+  enableFixtureEntitlement(workspace.id);
+  await ensurePurchasingHistory(historySeed);
+  await ensureWorkHistory(historySeed);
+  await ensureCalendarHistory(historySeed);
   writeFileSync(
     seedFile,
     JSON.stringify({
@@ -295,6 +315,169 @@ async function ensurePurchasingArticle(
         activate: true,
       },
     );
+  });
+}
+
+async function ensurePurchasingHistory({
+  workspaceId,
+  projectId,
+  userId,
+  partnerId,
+}: {
+  workspaceId: string;
+  projectId: string;
+  userId: string;
+  partnerId: string;
+}) {
+  await scoped(workspaceId, projectId, async (tx) => {
+    const tenant = { workspaceId, projectId };
+    const scope = { ...tenant, userId, role: "owner" as const };
+    const previous = await tx.purchasingSupplierSource.findFirst({
+      where: { ...tenant, supplierSku: "AP02-NATIVE-PRICE" },
+      select: { id: true },
+    });
+    if (previous) return;
+    const supplier =
+      (await tx.purchasingSupplier.findFirst({
+        where: { ...tenant, partnerId },
+        select: { id: true },
+      })) ?? (await registerSupplier(tx, scope, { partnerId }));
+    const article = await insertArticle(tx, scope, {
+      sku: "AP02-PARTNER-PRICE-ARTICLE",
+      name: "Synthetic Partner Price Article",
+      baseUnitCode: "piece",
+      activate: true,
+    });
+    const source = await registerSource(tx, scope, supplier.id, {
+      articleId: article.id,
+      supplierSku: "AP02-NATIVE-PRICE",
+    });
+    const first = await appendPrice(tx, scope, supplier.id, source.id, {
+      version: source.version,
+      currency: "USD",
+      net: "12.123456",
+      unitCode: "piece",
+      validFrom: "2026-03-01",
+    });
+    const second = await appendPrice(tx, scope, supplier.id, source.id, {
+      version: first.sourceVersion,
+      currency: "EUR",
+      net: "11.25",
+      unitCode: "piece",
+      validFrom: "2026-03-02",
+    });
+    const draft = await saveOrderDraft(tx, scope, {
+      requestId: randomUUID(),
+      supplierId: supplier.id,
+      currency: "EUR",
+      priceOn: "2026-03-02",
+      lines: [
+        {
+          sourceId: source.id,
+          expectedSourceVersion: second.sourceVersion,
+          expectedPriceId: second.id,
+          unitCode: second.unitCode,
+          quantity: "3",
+        },
+      ],
+    });
+    await issuePurchaseOrder(tx, scope, draft.id, {
+      requestId: randomUUID(),
+      promisedDeliveryOn: "2026-03-07",
+      shipTo: {
+        name: "Synthetic warehouse",
+        street: "Example Street 1",
+        postalCode: "10115",
+        city: "Berlin",
+        country: "DE",
+      },
+    });
+  });
+}
+
+async function ensureWorkHistory({
+  workspaceId,
+  projectId,
+  userId,
+  partnerId,
+}: {
+  workspaceId: string;
+  projectId: string;
+  userId: string;
+  partnerId: string;
+}) {
+  await scoped(workspaceId, projectId, async (tx) => {
+    const tenant = { workspaceId, projectId };
+    const scope = { ...tenant, userId, role: "owner" as const };
+    await tx.projectModule.upsert({
+      where: {
+        workspaceId_projectId_moduleId: { ...tenant, moduleId: "work" },
+      },
+      create: {
+        ...tenant,
+        moduleId: "work",
+        moduleVersion: "1.0.0",
+        enabled: true,
+      },
+      update: { enabled: true },
+    });
+    const attachedTitle = "AP02 Work attached task";
+    const original = await tx.workTask.findFirst({
+      where: { ...tenant, visibility: "project", title: attachedTitle },
+      select: { id: true },
+    });
+    const actor = { kind: "user", id: userId } as const;
+    if (!original) {
+      const attached = await createTask(
+        tx,
+        scope,
+        { title: attachedTitle },
+        actor,
+      );
+      await linkWorkPartnerTask(tx, scope, partnerId, { id: attached.id });
+      await createTask(tx, scope, { title: "AP02 Work unlinked task" }, actor);
+      await capturePersonal(tx, scope, { title: "AP02 Work private task" });
+    }
+  });
+}
+
+async function ensureCalendarHistory({
+  workspaceId,
+  projectId,
+  userId,
+  partnerId,
+}: {
+  workspaceId: string;
+  projectId: string;
+  userId: string;
+  partnerId: string;
+}) {
+  await scoped(workspaceId, projectId, async (tx) => {
+    const tenant = { workspaceId, projectId };
+    const scope = { ...tenant, userId, role: "owner" as const };
+    const moduleId = "collaboration";
+    await tx.projectModule.upsert({
+      where: { workspaceId_projectId_moduleId: { ...tenant, moduleId } },
+      create: { ...tenant, moduleId, moduleVersion: "1.0.0", enabled: true },
+      update: { enabled: true },
+    });
+    const title = "AP02 Calendar partner review";
+    if (
+      await tx.workMeetingSeries.findFirst({
+        where: { ...tenant, title, organizerId: userId },
+        select: { id: true },
+      })
+    )
+      return;
+    const { sessions } = await createSeries(tx, scope, {
+      title,
+      firstLocal: "2026-03-16T10:00",
+      timeZone: "Europe/Berlin",
+      durationMinutes: 45,
+      participantIds: [userId],
+      agenda: "Synthetic native agenda only",
+    });
+    await linkCalendarPartnerSession(tx, scope, partnerId, sessions[0]!.id);
   });
 }
 
@@ -766,15 +949,12 @@ async function ensureSupportHistory({
   });
 }
 
-async function serve() {
-  const fixture = JSON.parse(readFileSync(seedFile, "utf8")) as {
-    workspaceId: string;
-  };
+function enableFixtureEntitlement(fixtureWorkspaceId: string) {
   const grant = defaultEntitlements();
   const allowed = new Set([...(grant.modulesAllowed ?? []), "purchasing"]);
   const modules = { ...grant.license!.modules, purchasing: "active" as const };
   setEntitlementsResolver((workspaceId) =>
-    workspaceId === fixture.workspaceId
+    workspaceId === fixtureWorkspaceId
       ? {
           ...grant,
           modulesAllowed: allowed,
@@ -782,6 +962,13 @@ async function serve() {
         }
       : grant,
   );
+}
+
+async function serve() {
+  const fixture = JSON.parse(readFileSync(seedFile, "utf8")) as {
+    workspaceId: string;
+  };
+  enableFixtureEntitlement(fixture.workspaceId);
   const app = await buildServer();
   await app.listen({ port: 4321, host: "127.0.0.1" });
   console.log("Isolated AP02 browser API ready");

@@ -1,0 +1,14 @@
+.contextSelect {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .contextButtons {
+    display: none;
+  }
+
+  .contextSelect {
+    display: grid;
+    gap: 0.25rem;
+  }
+}

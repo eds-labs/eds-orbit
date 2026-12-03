@@ -51,6 +51,20 @@ import {
   WRITE,
 } from "./permissions.ts";
 import * as schemas from "../../../../../packages/schemas/src/purchasing.ts";
+import {
+  purchasingPartnerOrdersQuery,
+  purchasingPartnerOrdersView,
+  purchasingPartnerPriceHistoryQuery,
+  purchasingPartnerPriceHistoryView,
+  purchasingPartnerReliabilityQuery,
+  purchasingPartnerReliabilityView,
+  purchasingPriceRevisionView,
+} from "../../../../../packages/schemas/src/purchasing-partner-history.ts";
+import {
+  partnerOrders,
+  partnerPriceHistory,
+  partnerReliability,
+} from "./partner-history.ts";
 import * as suppliers from "./suppliers.ts";
 
 function jsonSchema(schema: z.ZodType, io: "input" | "output") {
@@ -168,6 +182,37 @@ export const routes: RoutesContribution = ({ app, auth }) => {
           schemas.partnerQuery.parse(req.query).q,
         ),
       })),
+  );
+  const partnerHistoryPath = `${base}/partners/:id`;
+  app.get(
+    `${partnerHistoryPath}/orders`,
+    route(purchasingPartnerOrdersView, {
+      querystring: purchasingPartnerOrdersQuery,
+    }),
+    (req) =>
+      inPurchasing(req, PRICE_READ, (tx, scope) =>
+        partnerOrders(tx, scope, id(req), req.query),
+      ),
+  );
+  app.get(
+    `${partnerHistoryPath}/prices`,
+    route(purchasingPartnerPriceHistoryView, {
+      querystring: purchasingPartnerPriceHistoryQuery,
+    }),
+    (req) =>
+      inPurchasing(req, PRICE_READ, (tx, scope) =>
+        partnerPriceHistory(tx, scope, id(req), req.query),
+      ),
+  );
+  app.get(
+    `${partnerHistoryPath}/reliability`,
+    route(purchasingPartnerReliabilityView, {
+      querystring: purchasingPartnerReliabilityQuery,
+    }),
+    (req) =>
+      inPurchasing(req, PRICE_READ, (tx, scope) =>
+        partnerReliability(tx, scope, id(req), req.query),
+      ),
   );
   app.get(
     groupPath,
@@ -302,6 +347,20 @@ export const routes: RoutesContribution = ({ app, auth }) => {
           id(req),
           sourceId(req),
           schemas.effectivePriceQuery.parse(req.query),
+        ),
+      ),
+  );
+  app.get(
+    `${pricePath}/prices/:priceId`,
+    route(purchasingPriceRevisionView),
+    (req) =>
+      inPurchasing(req, PRICE_READ, (tx, scope) =>
+        prices.priceRevision(
+          tx,
+          scope,
+          id(req),
+          sourceId(req),
+          schemas.uuid.parse((req.params as { priceId: string }).priceId),
         ),
       ),
   );

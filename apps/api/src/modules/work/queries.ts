@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { DomainError } from "../../shared.ts";
-import { linksOf } from "../../platform/links/links.ts";
+import { workObjectLinks } from "./links.ts";
 import { fromDate, uuid } from "./common.ts";
 import { commentView } from "./parts.ts";
 import { initiativeProgress, initiativeView, listInitiatives } from "./initiatives.ts";
@@ -329,7 +329,10 @@ export async function taskDetail(tx: DbTx, scope: Scope, id: string) {
       waitsFor: waitsFor.map((d) => ({ id: d.id, task: related.get(d.dependsOnTaskId) ?? null })),
       blocks: blocks.map((d) => ({ id: d.id, task: related.get(d.taskId) ?? null })),
     },
-    links: await linksOf(tx, scope, { type: "work.task", id: task.id }),
+    links:
+      task.visibility === "project"
+        ? await workObjectLinks(tx, scope, { type: "work.task", id: task.id })
+        : [],
     attachments: attachments.map((a) => ({
       id: a.id,
       fileId: a.fileId,
@@ -420,6 +423,6 @@ export async function initiativeDetail(tx: DbTx, scope: Scope, id: string) {
   const progress = (await initiativeProgress(tx, scope, [row.id])).get(row.id)!;
   return {
     initiative: { ...initiativeView(row), progress },
-    links: await linksOf(tx, scope, { type: "work.initiative", id: row.id }),
+    links: await workObjectLinks(tx, scope, { type: "work.initiative", id: row.id }),
   };
 }

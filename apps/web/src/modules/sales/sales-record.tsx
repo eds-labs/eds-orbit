@@ -1,0 +1,286 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useWorkspace } from "@/components/workspace-context";
+import {
+  Alert,
+  Badge,
+  Button,
+  Empty,
+  Loading,
+} from "@/components/ui/primitives";
+import { useResource } from "@/lib/api";
+import { accessReaches, moduleUsable } from "@/platform/shell/routes";
+import { useShell } from "@/platform/shell/shell-context";
+import { AppLink } from "@/platform/ui/app-link";
+import { PageHead, ResourceError } from "@/platform/ui/collection";
+import {
+  salesRecordParams,
+  type SalesRecord,
+  type SalesRecordKind,
+} from "../../../../../packages/schemas/src/sales-record";
+import { financePath } from "./api";
+
+const labels = {
+  de: {
+    title: "Vertriebsbeleg",
+    overview: "Vertriebsübersicht",
+    unavailable: "Dieser Vertriebsbeleg ist für dich nicht verfügbar.",
+    loading: "Vertriebsbeleg wird geladen …",
+    kind: {
+      offer: "Angebot",
+      order: "Auftrag",
+      delivery: "Lieferschein",
+      invoice: "Rechnung",
+    },
+    state: { accepted: "Angenommen", open: "Offen", closed: "Geschlossen" },
+    created: "Angelegt am",
+    deliveredOn: "Geliefert am",
+    issuedOn: "Ausgestellt am",
+    due: "Fällig am",
+    revision: "Revision",
+    currency: "Währung",
+    total: "Gesamtbetrag",
+    source: "Zugrunde liegender Beleg",
+    pdf: "Rechnung als PDF",
+    items: "Positionen",
+    empty: "Keine Positionen verfügbar.",
+    quantity: "Menge",
+    unitNet: "Nettostückpreis",
+    reserved: "Reserviert",
+    delivered: "Geliefert",
+    canceled: "Storniert",
+    outstanding: "Restmenge",
+  },
+  en: {
+    title: "Sales document",
+    overview: "Sales overview",
+    unavailable: "This sales document is unavailable to you.",
+    loading: "Loading sales document…",
+    kind: {
+      offer: "Offer",
+      order: "Order",
+      delivery: "Delivery note",
+      invoice: "Invoice",
+    },
+    state: { accepted: "Accepted", open: "Open", closed: "Closed" },
+    created: "Created on",
+    deliveredOn: "Delivered on",
+    issuedOn: "Issued on",
+    due: "Due on",
+    revision: "Revision",
+    currency: "Currency",
+    total: "Total",
+    source: "Source document",
+    pdf: "Invoice PDF",
+    items: "Line items",
+    empty: "No line items are available.",
+    quantity: "Quantity",
+    unitNet: "Net unit price",
+    reserved: "Reserved",
+    delivered: "Delivered",
+    canceled: "Canceled",
+    outstanding: "Outstanding quantity",
+  },
+};
+
+export function SalesRecordView() {
+  const { locale, project, revision } = useWorkspace();
+  const { hrefOf, modules } = useShell();
+  const search = useSearchParams();
+  const selected = salesRecordParams.safeParse({
+    id: search.get("id"),
+    kind: search.get("kind"),
+  });
+  const sales = modules.find(({ id }) => id === "sales");
+  const allowed =
+    sales && moduleUsable(sales) && accessReaches(sales.access, "editor");
+  const [visible, setVisible] = useState(true);
+
+  useEffect(() => {
+    const updateVisibility = () =>
+      setVisible(document.visibilityState === "visible");
+    updateVisibility();
+    document.addEventListener("visibilitychange", updateVisibility);
+    return () =>
+      document.removeEventListener("visibilitychange", updateVisibility);
+  }, []);
+
+  const copy = labels[locale];
+  return (
+    <div className="support-page">
+      <PageHead
+        title={selected.success ? copy.kind[selected.data.kind] : copy.title}
+        description=""
+      >
+        {allowed && (
+          <Button asChild size="sm" variant="outline">
+            <AppLink href={hrefOf("sales")}>{copy.overview}</AppLink>
+          </Button>
+        )}
+      </PageHead>
+      {!allowed || !selected.success ? (
+        <Alert>{copy.unavailable}</Alert>
+      ) : visible ? (
+        <RecordContent
+          key={`${project.id}:${selected.data.kind}:${selected.data.id}:${sales.access}:${revision}`}
+          {...selected.data}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function RecordContent({ id, kind }: { id: string; kind: SalesRecordKind }) {
+  const { locale, project } = useWorkspace();
+  const { hrefOf } = useShell();
+  const copy = labels[locale];
+  const base = `${financePath(project.id)}/sales`;
+  const resource = useResource<SalesRecord>(`${base}/records/${kind}/${id}`);
+  const { data: record, error, loading } = resource;
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (record && !loading && !error) heading.current?.focus();
+  }, [record, error, loading]);
+
+  if (error) {
+    return [401, 403, 404].includes(error.status) ? (
+      <Alert>{copy.unavailable}</Alert>
+    ) : (
+      <ResourceError error={error} retry={resource.refresh} />
+    );
+  }
+  if (!record || loading) return <Loading label={copy.loading} />;
+
+  const date = (value: string, timeZone = "UTC") => (
+    <time dateTime={value}>
+      {new Intl.DateTimeFormat(locale, {
+        dateStyle: "medium",
+        timeZone,
+      }).format(new Date(value))}
+    </time>
+  );
+  const { source } = record;
+  return (
+    <div className="work-stack">
+      <section className="panel" aria-labelledby="sales-record-reference">
+        <div className="panel-head flex-wrap">
+          <h2
+            id="sales-record-reference"
+            ref={heading}
+            tabIndex={-1}
+            className="break-all"
+          >
+            {record.reference}
+          </h2>
+          {record.state && <Badge>{copy.state[record.state]}</Badge>}
+        </div>
+        <div className="panel-body work-stack">
+          <dl className="record-detail">
+            <div>
+              <dt>{copy.created}</dt>
+              <dd>{date(record.createdAt, project.timezone)}</dd>
+            </div>
+            {record.revision !== undefined && (
+              <div>
+                <dt>{copy.revision}</dt>
+                <dd>{record.revision}</dd>
+              </div>
+            )}
+            {record.documentDate && (
+              <div>
+                <dt>
+                  {kind === "delivery" ? copy.deliveredOn : copy.issuedOn}
+                </dt>
+                <dd>{date(record.documentDate)}</dd>
+              </div>
+            )}
+            {record.dueDate && (
+              <div>
+                <dt>{copy.due}</dt>
+                <dd>{date(record.dueDate)}</dd>
+              </div>
+            )}
+            {record.currency && (
+              <div>
+                <dt>{copy.currency}</dt>
+                <dd>{record.currency}</dd>
+              </div>
+            )}
+            {record.total && (
+              <div>
+                <dt>{copy.total}</dt>
+                <dd>{record.total}</dd>
+              </div>
+            )}
+            {source && (
+              <div>
+                <dt>{copy.source}</dt>
+                <dd>
+                  <AppLink
+                    className="text-link break-all"
+                    href={`${hrefOf("sales-record")}?${new URLSearchParams({ kind: source.kind, id: source.id })}`}
+                  >
+                    {copy.kind[source.kind]} {source.reference}
+                  </AppLink>
+                </dd>
+              </div>
+            )}
+          </dl>
+          {kind === "invoice" && record.pdfAvailable && (
+            <div>
+              <Button asChild variant="outline">
+                <a href={`/api${base}/invoices/${id}/pdf`}>{copy.pdf}</a>
+              </Button>
+            </div>
+          )}
+        </div>
+      </section>
+      <section className="panel" aria-labelledby="sales-record-items">
+        <div className="panel-head">
+          <h2 id="sales-record-items">{copy.items}</h2>
+        </div>
+        <div className="panel-body">
+          {record.lines.length ? (
+            <ol className="work-stack">
+              {record.lines.map((line, index) => (
+                <li
+                  key={index}
+                  className="min-w-0 space-y-2 rounded border border-border p-3"
+                >
+                  <h3 className="break-words">{line.description}</h3>
+                  <dl className="record-detail">
+                    <div>
+                      <dt>{copy.quantity}</dt>
+                      <dd>{line.quantity}</dd>
+                    </div>
+                    {(
+                      [
+                        "unitNet",
+                        "reserved",
+                        "delivered",
+                        "canceled",
+                        "outstanding",
+                      ] as const
+                    ).map((field) =>
+                      line[field] === undefined ? null : (
+                        <div key={field}>
+                          <dt>{copy[field]}</dt>
+                          <dd>{line[field]}</dd>
+                        </div>
+                      ),
+                    )}
+                  </dl>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <Empty title={copy.empty} />
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}

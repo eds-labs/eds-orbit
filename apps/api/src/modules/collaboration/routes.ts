@@ -8,7 +8,86 @@ import * as meetings from "./meetings.ts";
 import * as chat from "./team-chat.ts";
 import { moduleMembers } from "../../platform/tenancy/module-members.ts";
 
+import {
+  calendarPartnerHistoryQuery,
+  calendarPartnerHistoryView,
+  calendarPartnerLinkInput,
+  calendarPartnerLinkView,
+  calendarPartnerUnlinkView,
+} from "../../../../../packages/schemas/src/calendar-partner-history.ts";
+import {
+  linkCalendarPartnerSession,
+  listCalendarPartnerHistory,
+  unlinkCalendarPartnerSession,
+} from "./partner-history.ts";
+
+function apiSchema(schema: z.ZodType, io: "input" | "output" = "output") {
+  const { $schema: _draft, ...declared } = z.toJSONSchema(schema, {
+    target: "draft-7",
+    io,
+  });
+  return declared;
+}
+
 export const routes: RoutesContribution = ({ app, auth }) => {
+  const partnerBase = "/api/projects/:projectId/collaboration/partners/:id";
+  app.get(
+    `${partnerBase}/history`,
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        querystring: apiSchema(calendarPartnerHistoryQuery, "input"),
+        response: { 200: apiSchema(calendarPartnerHistoryView) },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inModule(auth, req, READ, (tx, s, p) =>
+        listCalendarPartnerHistory(tx, s, z.uuid().parse(p.id), req.query),
+      );
+    },
+  );
+  app.post(
+    `${partnerBase}/sessions`,
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        body: apiSchema(calendarPartnerLinkInput, "input"),
+        response: { 200: apiSchema(calendarPartnerLinkView) },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inModule(auth, req, WRITE, (tx, s, p) =>
+        linkCalendarPartnerSession(
+          tx,
+          s,
+          z.uuid().parse(p.id),
+          calendarPartnerLinkInput.parse(req.body).sessionId,
+        ),
+      );
+    },
+  );
+  app.delete(
+    `${partnerBase}/sessions/:linkId`,
+    {
+      config: { openApiResponse: "declared" },
+      schema: { response: { 200: apiSchema(calendarPartnerUnlinkView) } },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inModule(auth, req, WRITE, (tx, s, p) =>
+        unlinkCalendarPartnerSession(
+          tx,
+          s,
+          z.uuid().parse(p.id),
+          z.uuid().parse(p.linkId),
+        ),
+      );
+    },
+  );
   app.get("/api/projects/:projectId/collaboration/members", (req) =>
     inModule(auth, req, READ, async (_tx, s) => ({
       items: await moduleMembers(s, "collaboration"),
@@ -39,9 +118,12 @@ export const routes: RoutesContribution = ({ app, auth }) => {
         meetings.seriesAccess(tx, s, id(p), req.body),
       ),
     );
-    app.get(base + "/sessions/:id", (req) =>
-      inModule(auth, req, READ, (tx, s, p) => meetings.protocol(tx, s, id(p))),
-    );
+    app.get(base + "/sessions/:id", (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inModule(auth, req, READ, (tx, s, p) =>
+        meetings.protocol(tx, s, id(p)),
+      );
+    });
     app.patch(base + "/sessions/:id", (req) =>
       inModule(auth, req, WRITE, (tx, s, p) =>
         meetings.editMeeting(tx, s, id(p), req.body),

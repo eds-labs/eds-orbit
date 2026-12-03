@@ -1,5 +1,9 @@
 import { withModuleRecovery } from "../../platform/modules/recovery.ts";
 import { z } from "zod";
+import {
+  crmPartnerChangeHistory,
+  crmPartnerChangeQuery,
+} from "../../../../../packages/schemas/src/crm-partner-history.ts";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
 import { scoped } from "../../../../../packages/db/src/index.ts";
 import { scopeFor } from "../../platform/tenancy/auth.ts";
@@ -9,7 +13,8 @@ import { loadConfig } from "../../../../../packages/config/src/index.ts";
 import { DomainError } from "../../shared.ts";
 import { inModule } from "./http.ts";
 import { requireModule } from "./gate.ts";
-import { READ, WRITE } from "./permissions.ts";
+import { PARTNER_AUDIT_READ, READ, WRITE } from "./permissions.ts";
+import { listPartnerChanges } from "./partner-change-history.ts";
 import * as clients from "./client-records.ts";
 import * as partners from "./counterparties.ts";
 import {
@@ -58,6 +63,28 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     inModule(auth, req, READ, (tx, s, p) =>
       partnerMasterDetail(tx, s, z.uuid().parse(p.id)),
     ),
+  );
+  app.get(
+    master + "/:id/changes",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        querystring: z.toJSONSchema(crmPartnerChangeQuery, {
+          target: "draft-7",
+          io: "input",
+        }),
+        response: {
+          200: z.toJSONSchema(crmPartnerChangeHistory, { target: "draft-7" }),
+        },
+      },
+      validatorCompiler: () => (value: unknown) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inModule(auth, req, PARTNER_AUDIT_READ, (tx, s, p) =>
+        listPartnerChanges(tx, s, z.uuid().toLowerCase().parse(p.id), req.query),
+      );
+    },
   );
   app.patch(master + "/:id", (req) =>
     inModule(auth, req, WRITE, (tx, s, p) =>

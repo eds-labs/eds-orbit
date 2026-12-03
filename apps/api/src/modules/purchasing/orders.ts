@@ -64,6 +64,33 @@ export async function requirePurchaseOrderActor(
   return effective;
 }
 
+// These fragments use the issued-order alias and preserve native receipt status across views.
+export const purchaseOrderStatusSql = Prisma.sql`CASE
+    WHEN cancellation.id IS NOT NULL THEN 'cancelled'
+    WHEN NOT progress."anyReceived" THEN 'open'
+    WHEN progress."allReceived" THEN 'completed'
+    ELSE 'partial' END`;
+
+export const purchaseOrderReceiptProgressSql = Prisma.sql`
+    LEFT JOIN "PurchasingOrderCancellation" cancellation
+      ON (cancellation."workspaceId", cancellation."projectId", cancellation."orderId")
+        = (issued."workspaceId", issued."projectId", issued.id)
+    CROSS JOIN LATERAL (
+      SELECT COALESCE(bool_or(received.quantity > 0), false) AS "anyReceived",
+        COALESCE(bool_and(received.quantity = line."orderedBaseQuantity"), false) AS "allReceived",
+        COALESCE(bool_or(received.quantity < line."orderedBaseQuantity"), false) AS "hasOutstanding"
+      FROM "PurchasingOrderLine" line
+      CROSS JOIN LATERAL (
+        SELECT COALESCE(sum(posting."stockQuantity"), 0) AS quantity
+        FROM "PurchasingReceiptLine" posting
+        WHERE (posting."workspaceId", posting."projectId", posting."orderId", posting."orderLineId")
+          = (line."workspaceId", line."projectId", line."orderId", line.id)
+      ) received
+      WHERE (line."workspaceId", line."projectId", line."orderId")
+        = (issued."workspaceId", issued."projectId", issued.id)
+    ) progress
+`;
+
 export async function listPurchaseOrders(
   tx: DbTx,
   scope: Scope,
@@ -83,11 +110,7 @@ export async function listPurchaseOrders(
     pageSize,
   }: PurchaseOrderQuery,
 ): Promise<PurchaseOrderPage> {
-  const state = Prisma.sql`CASE
-    WHEN cancellation.id IS NOT NULL THEN 'cancelled'
-    WHEN NOT progress."anyReceived" THEN 'open'
-    WHEN progress."allReceived" THEN 'completed'
-    ELSE 'partial' END`;
+  const state = purchaseOrderStatusSql;
   const outstanding = Prisma.sql`(cancellation.id IS NULL AND progress."hasOutstanding")`;
   const sortColumn = {
     number: Prisma.sql`issued.number`,
@@ -132,23 +155,7 @@ export async function listPurchaseOrders(
     JOIN "PurchasingOrderDraft" draft ON
       (draft."workspaceId", draft."projectId", draft.id)
         = (issued."workspaceId", issued."projectId", issued."draftId")
-    LEFT JOIN "PurchasingOrderCancellation" cancellation
-      ON (cancellation."workspaceId", cancellation."projectId", cancellation."orderId")
-        = (issued."workspaceId", issued."projectId", issued.id)
-    CROSS JOIN LATERAL (
-      SELECT COALESCE(bool_or(received.quantity > 0), false) AS "anyReceived",
-        COALESCE(bool_and(received.quantity = line."orderedBaseQuantity"), false) AS "allReceived",
-        COALESCE(bool_or(received.quantity < line."orderedBaseQuantity"), false) AS "hasOutstanding"
-      FROM "PurchasingOrderLine" line
-      CROSS JOIN LATERAL (
-        SELECT COALESCE(sum(posting."stockQuantity"), 0) AS quantity
-        FROM "PurchasingReceiptLine" posting
-        WHERE (posting."workspaceId", posting."projectId", posting."orderId", posting."orderLineId")
-          = (line."workspaceId", line."projectId", line."orderId", line.id)
-      ) received
-      WHERE (line."workspaceId", line."projectId", line."orderId")
-        = (issued."workspaceId", issued."projectId", issued.id)
-    ) progress
+    ${purchaseOrderReceiptProgressSql}
     WHERE issued."workspaceId" = ${scope.workspaceId}::uuid
       AND issued."projectId" = ${scope.projectId}::uuid
     ${draftId ? Prisma.sql`AND issued."draftId" = ${draftId}::uuid` : Prisma.empty}

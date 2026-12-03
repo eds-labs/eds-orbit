@@ -59,6 +59,12 @@
   align-items: start;
 }
 
+.priceRevisionDetails,
+.priceRevisionDetails dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .fullHeading {
   overflow-wrap: anywhere;
 }

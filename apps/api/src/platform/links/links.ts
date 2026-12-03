@@ -132,6 +132,16 @@ async function requireObject(
   if (!found.has(ref.id)) throw new DomainError("LINK_OBJECT_NOT_FOUND", 404);
 }
 
+function pairAllowed(pair: {
+  source: ObjectRef;
+  target: ObjectRef;
+  relation: string;
+}) {
+  return [pair.source, pair.target].every((ref) =>
+    registeredLinkType(ref.type)?.acceptsPair?.(pair) ?? true,
+  );
+}
+
 /**
  * Links two objects. Both sides must be of registered types whose modules
  * the member can use, with each type's link permission, and must exist.
@@ -148,6 +158,7 @@ export async function createLink(
     input.source.id === input.target.id
   )
     throw new DomainError("LINK_SELF", 422);
+  if (!pairAllowed(input)) throw new DomainError("LINK_PAIR_UNSUPPORTED", 422);
   const member = await memberOf(scope);
   const enabled = memo(() => enabledModules(tx, member));
   await requireObject(tx, member, input.source, enabled);
@@ -235,12 +246,27 @@ export async function removeLink(
   const member = await memberOf(scope);
   const enabled = memo(() => enabledModules(tx, member));
   const sides = [
-    await access(tx, member, row.sourceType, enabled),
-    await access(tx, member, row.targetType, enabled),
+    {
+      access: await access(tx, member, row.sourceType, enabled),
+      id: row.sourceId,
+    },
+    {
+      access: await access(tx, member, row.targetType, enabled),
+      id: row.targetId,
+    },
   ];
-  if (sides.some((s) => s.state === "forbidden"))
+  for (const { access: side, id } of sides) {
+    if (
+      side.def?.hideUnresolved &&
+      (side.state !== "ok" ||
+        !(await side.def.resolve(tx, side.scope, [id])).has(id))
+    ) {
+      throw new DomainError("NOT_FOUND", 404);
+    }
+  }
+  if (sides.some(({ access }) => access.state === "forbidden"))
     throw new DomainError("FORBIDDEN", 403);
-  if (!sides.some((s) => s.state === "ok"))
+  if (!sides.some(({ access }) => access.state === "ok"))
     throw new DomainError("NOT_FOUND", 404);
   await tx.objectLink.update({
     where: { id: row.id },
@@ -300,6 +326,7 @@ export async function moveLinks(
     const source = sameRef(row, from, "source") ? to : { type: row.sourceType, id: row.sourceId };
     const target = sameRef(row, from, "target") ? to : { type: row.targetType, id: row.targetId };
     if (source.type === target.type && source.id === target.id) continue;
+    if (!pairAllowed({ source, target, relation: row.relation })) continue;
     const exists = await tx.objectLink.findFirst({
       where: {
         projectId: scope.projectId,
@@ -364,9 +391,16 @@ export async function linksOf(
   scope: Scope,
   ref: ObjectRef,
 ): Promise<LinkView[]> {
-  const rows = await activeLinks(tx, scope, ref);
   const member = await memberOf(scope);
   const enabled = memo(() => enabledModules(tx, member));
+  if (registeredLinkType(ref.type)?.hideUnresolved) {
+    const source = await access(tx, member, ref.type, enabled);
+    if (
+      source.state !== "ok" ||
+      !(await source.def.resolve(tx, source.scope, [ref.id])).has(ref.id)
+    ) return [];
+  }
+  const rows = await activeLinks(tx, scope, ref);
   const others = rows.map((row) =>
     sameRef(row, ref, "source")
       ? { row, direction: "outgoing" as const, type: row.targetType, id: row.targetId }
@@ -384,10 +418,11 @@ export async function linksOf(
         : new Map<string, ResolvedObject>();
     resolved.set(type, { access: a, found });
   }
-  return others.map(({ row, direction, type, id }) => {
+  return others.flatMap(({ row, direction, type, id }) => {
     const { access: a, found } = resolved.get(type)!;
     const base = { type, id, label: a.def?.label ?? null };
     const hit = found.get(id);
+    if (a.def?.hideUnresolved && !hit) return [];
     const object: LinkedObject =
       a.state === "forbidden"
         ? { ...base, state: "restricted" }
@@ -402,14 +437,16 @@ export async function linksOf(
               sensitive: hit.sensitive,
             }
           : { ...base, state: "missing" };
-    return {
-      id: row.id,
-      relation: row.relation as LinkRelation,
-      direction,
-      object,
-      createdByKind: row.createdByKind,
-      createdAt: row.createdAt.toISOString(),
-    };
+    return [
+      {
+        id: row.id,
+        relation: row.relation as LinkRelation,
+        direction,
+        object,
+        createdByKind: row.createdByKind,
+        createdAt: row.createdAt.toISOString(),
+      },
+    ];
   });
 }
 

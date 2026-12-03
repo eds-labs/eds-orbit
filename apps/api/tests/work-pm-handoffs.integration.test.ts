@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { closeDatabase } from "../../../packages/db/src/index.ts";
@@ -9,10 +10,11 @@ import { registerTestModules } from "./support/test-modules.ts";
 import { decideActionRequest } from "../src/platform/governance/action-requests.ts";
 import { eventJob } from "../src/platform/events/events.ts";
 import { availableHandoffs } from "../src/platform/handoffs/handoffs.ts";
-import { linksOf } from "../src/platform/links/links.ts";
+import { createLink, linksOf } from "../src/platform/links/links.ts";
 import { registeredHandoff } from "../src/platform/modules/contributions.ts";
 import { permission } from "../src/platform/tenancy/permissions.ts";
 import { createInitiative } from "../src/modules/work/initiatives.ts";
+import { linkWorkPartnerTask } from "../src/modules/work/partner-history.ts";
 import { createTask } from "../src/modules/work/tasks.ts";
 import { proposeHandoff } from "../src/modules/work/pm/handoffs.ts";
 import { runHandoffJob } from "../src/modules/work/pm/research.ts";
@@ -51,11 +53,12 @@ registerTestModules([
 ]);
 registerModules();
 
-const mocked = vi.hoisted(() => ({ replies: [] as unknown[], calls: 0 }));
+const mocked = vi.hoisted(() => ({ replies: [] as unknown[], inputs: [] as unknown[], calls: 0 }));
 vi.mock("../../../packages/ai/src/index.ts", async (original) => ({
   ...(await original<typeof import("../../../packages/ai/src/index.ts")>()),
   respond: vi.fn(async (request: any) => {
     mocked.calls++;
+    mocked.inputs.push(request.input);
     const next = mocked.replies.shift();
     if (next === undefined) throw new Error("NO_RECORDED_REPLY");
     return {
@@ -82,7 +85,7 @@ const enabled = Boolean(
 describe.skipIf(!enabled)("AI project manager handoffs", () => {
   let p: Awaited<ReturnType<typeof createWorkPmProject>>;
   let initiativeId = "";
-  const env = withEnv({ ORBIT_WORK: "true", ORBIT_WORK_PM: "true" });
+  const env = withEnv({ ORBIT_WORK: "true", ORBIT_WORK_PM: "true", ORBIT_CRM: "true" });
   const failure = (promise: Promise<unknown>) =>
     promise.then(
       () => "resolved",
@@ -125,6 +128,7 @@ describe.skipIf(!enabled)("AI project manager handoffs", () => {
   });
   beforeEach(() => {
     mocked.replies.length = 0;
+    mocked.inputs.length = 0;
     mocked.calls = 0;
   });
   afterAll(async () => {
@@ -178,6 +182,53 @@ describe.skipIf(!enabled)("AI project manager handoffs", () => {
     const finished = await p.run((tx) => tx.workHandoff.findFirstOrThrow({ where: { id: handoff.id } }));
     expect(finished).toMatchObject({ status: "finished", result: { sources: 0, droppedSources: 1 } });
     expect(mocked.calls).toBe(1);
+  });
+
+  it("keeps sensitive CRM link metadata out of shared task analysis", async () => {
+    const subject = await task("Review launch readiness");
+    const reference = await task("Public dependencies");
+    const partnerTitle = "Synthetic confidential partner";
+    const tenant = { workspaceId: p.owner.workspaceId, projectId: p.owner.projectId };
+    await p.run(async (tx) => {
+      await tx.projectModule.create({
+        data: { ...tenant, moduleId: "crm", moduleVersion: "1.0.0", enabled: true },
+      });
+      const partner = await tx.financeCounterparty.create({
+        data: {
+          ...tenant,
+          id: randomUUID(),
+          name: partnerTitle,
+          normalizedName: partnerTitle.toLowerCase(),
+          roles: ["customer"],
+        },
+      });
+      await linkWorkPartnerTask(tx, p.editor, partner.id, { id: subject.id });
+      await createLink(
+        tx,
+        p.editor,
+        {
+          source: { type: "work.task", id: subject.id },
+          target: { type: "work.task", id: reference.id },
+          relation: "relates_to",
+        },
+        p.as(p.editor),
+      );
+      const links = await linksOf(tx, p.editor, { type: "work.task", id: subject.id });
+      expect(links).toEqual(expect.arrayContaining([
+        expect.objectContaining({ object: expect.objectContaining({ title: partnerTitle, sensitive: true }) }),
+      ]));
+    });
+
+    const handoff = await p.run((tx) =>
+      proposeHandoff(tx, p.editor, subject.id, { target: "work.analysis", input: { question: "What is blocked?" } }),
+    );
+    await decide(p.editor, handoff.actionRequestId!);
+    mocked.replies.push({ summary: "Review public dependencies", recommendations: [] });
+    await runHandoffJob(p.owner, handoff.id, "handoff_analysis");
+    expect(mocked.calls).toBe(1);
+    expect(JSON.stringify(mocked.inputs[0])).toContain(reference.title);
+    expect(JSON.stringify(mocked.inputs[0])).not.toContain("crm.partner");
+    expect(JSON.stringify(mocked.inputs[0])).not.toContain(partnerTitle);
   });
 
   it("asks the owner for a paid target", async () => {

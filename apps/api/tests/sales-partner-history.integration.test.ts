@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { authDb, scoped } from "../../../packages/db/src/index.ts";
+import { salesRecordView } from "../../../packages/schemas/src/sales-record.ts";
 import { makeAuth } from "../src/auth.ts";
 import { buildServer } from "../src/server.ts";
 import {
@@ -18,6 +19,7 @@ async function seedHistory(
   workspaceId: string,
   projectId: string,
   name: string,
+  wrongOrderLineId?: string,
 ) {
   return scoped(workspaceId, projectId, async (tx) => {
     const tenant = { workspaceId, projectId };
@@ -51,7 +53,17 @@ async function seedHistory(
             createdAt,
             externalKey: `${name}-offer`,
             revision,
-            snapshot: { address: privateText },
+            snapshot: {
+              recipient: { address: privateText },
+              currency: "EUR",
+              lines: [
+                {
+                  description: `${name} positions`,
+                  quantity: 8,
+                  unitNet: "1.25",
+                },
+              ],
+            },
             acceptedAt: revision === 2 ? createdAt : null,
           },
         }),
@@ -66,6 +78,21 @@ async function seedHistory(
         createdAt,
       },
     });
+    const line = await tx.financeSaleLine.create({
+      data: {
+        ...tenant,
+        id: randomUUID(),
+        orderId: order.id,
+        position: 0,
+        description: `${name} positions`,
+        quantity: 8,
+        reserved: 2,
+        delivered: 3,
+        canceled: 1,
+        taxBasisPoints: 0,
+        unitNet: "1.25",
+      },
+    });
     const delivery = await tx.financeDelivery.create({
       data: {
         ...tenant,
@@ -73,7 +100,12 @@ async function seedHistory(
         orderId: order.id,
         externalKey: `${name}-delivery`,
         requestHash: privateText,
-        lines: [],
+        lines: [
+          { lineId: line.id, quantity: wrongOrderLineId ? 2 : 3 },
+          ...(wrongOrderLineId
+            ? [{ lineId: wrongOrderLineId, quantity: 3 }]
+            : []),
+        ],
         createdAt,
         deliveredOn: createdAt,
       },
@@ -95,12 +127,21 @@ async function seedHistory(
         createdAt,
         issuerReleaseId: issuer.id,
         deliveryId: delivery.id,
-        snapshot: { bank: privateText },
-        pdf: Buffer.from(privateText),
+        snapshot: {
+          issuer: { bank: privateText },
+          currency: "EUR",
+          total: "3.75",
+          issueDate: "2026-11-21",
+          dueDate: "2026-12-21",
+          lines: [
+            { description: `${name} positions`, quantity: 3, unitNet: "1.25" },
+          ],
+        },
+        pdf: wrongOrderLineId ? Buffer.alloc(0) : Buffer.from(privateText),
         sha256: "synthetic",
       },
     });
-    return { partner, offers, order, delivery, invoice };
+    return { partner, offers, order, line, delivery, invoice };
   });
 }
 
@@ -115,6 +156,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     let disabled: string;
     let foreign: string;
     let primary: Awaited<ReturnType<typeof seedHistory>>;
+    let unrelated: Awaited<ReturnType<typeof seedHistory>>;
     let otherProject: Awaited<ReturnType<typeof seedHistory>>;
     let foreignPartner: Awaited<ReturnType<typeof seedHistory>>;
 
@@ -132,6 +174,36 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           cookie: users.get(actor)!.cookie,
         },
       });
+    }
+
+    function record(
+      kind: string,
+      id: string,
+      actor: Person = "owner",
+      projectId = project,
+    ) {
+      return app.inject({
+        method: "GET",
+        url: `/api/projects/${projectId}/finance/sales/records/${kind}/${id}`,
+        headers: {
+          origin: process.env.APP_ORIGIN!,
+          cookie: users.get(actor)!.cookie,
+        },
+      });
+    }
+
+    async function read(kind: string, id: string) {
+      const result = await record(kind, id);
+      expect(result.statusCode, result.body).toBe(200);
+      expect(result.headers["cache-control"]).toBe("private, no-store");
+      expect(result.body).not.toContain(privateText);
+      const data = salesRecordView.parse(result.json());
+      expect(data).toMatchObject({
+        kind,
+        id,
+        createdAt: createdAt.toISOString(),
+      });
+      return data;
     }
 
     beforeAll(async () => {
@@ -214,7 +286,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       workspaces.push(outsider.id);
       foreign = outsider.projects[0]!.id;
       primary = await seedHistory(workspaceId, project, "primary");
-      await seedHistory(workspaceId, project, "unrelated");
+      unrelated = await seedHistory(
+        workspaceId,
+        project,
+        "unrelated",
+        primary.line.id,
+      );
       otherProject = await seedHistory(workspaceId, sibling, "sibling");
       foreignPartner = await seedHistory(outsider.id, foreign, "foreign");
     });
@@ -278,6 +355,134 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       ).toBe(400);
     });
 
+    it("opens exact native Sales sources and retains historical details after the partner is blocked", async () => {
+      await scoped(workspaceId, project, (tx) =>
+        tx.financeCounterparty.update({
+          where: { id: primary.partner.id },
+          data: { blockedAt: createdAt },
+        }),
+      );
+      try {
+        expect(
+          (await request(primary.partner.id, "kind=order")).json().items,
+        ).toHaveLength(1);
+        const firstOffer = await read("offer", primary.offers[0]!.id);
+        expect(firstOffer.revision).toBe(1);
+        expect(firstOffer.state).toBeUndefined();
+        expect(firstOffer.lines).toEqual([
+          { description: "primary positions", quantity: 8, unitNet: "1.25" },
+        ]);
+        expect(await read("offer", primary.offers[1]!.id)).toMatchObject({
+          revision: 2,
+          state: "accepted",
+        });
+        expect(await read("order", primary.order.id)).toMatchObject({
+          state: "open",
+          currency: "EUR",
+          source: {
+            kind: "offer",
+            id: primary.offers[1]!.id,
+            reference: "primary-offer",
+          },
+          lines: [
+            {
+              quantity: 8,
+              reserved: 2,
+              delivered: 3,
+              canceled: 1,
+              outstanding: 4,
+            },
+          ],
+        });
+        expect(await read("delivery", primary.delivery.id)).toMatchObject({
+          documentDate: "2026-11-20",
+          source: {
+            kind: "order",
+            id: primary.order.id,
+            reference: "primary-order",
+          },
+          lines: [{ description: "primary positions", quantity: 3 }],
+        });
+        expect(await read("invoice", primary.invoice.id)).toMatchObject({
+          documentDate: "2026-11-21",
+          dueDate: "2026-12-21",
+          currency: "EUR",
+          total: "3.75",
+          pdfAvailable: true,
+          source: {
+            kind: "delivery",
+            id: primary.delivery.id,
+            reference: "primary-delivery",
+          },
+          lines: [{ quantity: 3, unitNet: "1.25" }],
+        });
+      } finally {
+        await scoped(workspaceId, project, (tx) =>
+          tx.financeCounterparty.update({
+            where: { id: primary.partner.id },
+            data: { blockedAt: null },
+          }),
+        );
+      }
+    });
+
+    it("keeps a native delivery on its own order and reports a missing invoice PDF", async () => {
+      const delivery = await read("delivery", unrelated.delivery.id);
+      expect(delivery.lines).toEqual([
+        { description: "unrelated positions", quantity: 2 },
+      ]);
+      const invoice = await read("invoice", unrelated.invoice.id);
+      expect(invoice.pdfAvailable).toBe(false);
+      expect(invoice).not.toHaveProperty("pdf");
+    });
+
+    it("rejects foreign, missing, unlicensed, disabled, or revoked native records", async () => {
+      expect((await record("order", otherProject.order.id)).statusCode).toBe(
+        404,
+      );
+      expect(
+        (await record("invoice", foreignPartner.invoice.id)).statusCode,
+      ).toBe(404);
+      expect(
+        (await record("invoice", foreignPartner.invoice.id, "owner", foreign))
+          .statusCode,
+      ).toBe(404);
+      expect(
+        (await record("delivery", primary.delivery.id, "owner", disabled))
+          .statusCode,
+      ).toBe(404);
+      expect((await record("offer", primary.order.id)).statusCode).toBe(404);
+      expect((await record("offer", missingId)).statusCode).toBe(404);
+      expect((await record("offer", "invalid")).statusCode).toBe(400);
+      expect((await record("credit_note", missingId)).statusCode).toBe(400);
+
+      const member = {
+        projectId: project,
+        userId: users.get("viewer")!.id,
+        moduleId: "sales",
+      };
+      await authDb.projectMemberModuleRole.create({
+        data: { ...member, workspaceId, role: "editor" },
+      });
+      try {
+        expect(
+          (await record("invoice", primary.invoice.id, "viewer")).statusCode,
+        ).toBe(200);
+        await authDb.projectMemberModuleRole.update({
+          where: { projectId_userId_moduleId: member },
+          data: { role: "viewer" },
+        });
+        const revoked = await record("invoice", primary.invoice.id, "viewer");
+        expect(revoked.statusCode).toBe(403);
+        expect(revoked.body).not.toContain("primary-invoice");
+        expect(revoked.body).not.toContain("pdfAvailable");
+      } finally {
+        await authDb.projectMemberModuleRole.delete({
+          where: { projectId_userId_moduleId: member },
+        });
+      }
+    });
+
     it("denies cross-project IDs, missing module roles, disabled projects, and missing entitlements", async () => {
       for (const id of [
         otherProject.partner.id,
@@ -310,6 +515,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         expect(
           (await request(primary.partner.id, "kind=order")).statusCode,
         ).toBe(403);
+        expect((await record("invoice", primary.invoice.id)).statusCode).toBe(
+          403,
+        );
       } finally {
         setEntitlementsResolver();
       }

@@ -170,7 +170,7 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
     "licensable": true,
     "entitlementKey": "module:purchasing",
     "dependsOn": [],
-    "optionalIntegrations": ["inventory"],
+    "optionalIntegrations": ["inventory", "crm"],
     "status": "implemented",
     "projectScoped": true,
     "installationFlag": "ORBIT_PURCHASING"
@@ -312,7 +312,8 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
     "entitlementKey": "module:work",
     "dependsOn": [],
     "optionalIntegrations": [
-      "hr"
+      "hr",
+      "crm"
     ],
     "status": "implemented",
     "projectScoped": true,
@@ -335,6 +336,7 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
     "entitlementKey": "module:collaboration",
     "dependsOn": [],
     "optionalIntegrations": [
+      "crm",
       "work"
     ],
     "status": "implemented",

@@ -1,13 +1,15 @@
-import { inWork,type Params } from "./http-scope.ts";
+import { inWork, type Params } from "./http-scope.ts";
+import { requireProjectTask, workObjectLinks } from "./links.ts";
+import { workPartnerHistoryRoutes } from "./partner-history-routes.ts";
+import {
+  isWorkPartnerTaskLink,
+  linkWorkPartnerTask,
+  removeWorkLink,
+} from "./partner-history.ts";
 import { projectTimeRoutes } from "./collaboration-routes.ts";
 import { z } from "zod";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
-import {
-  createLink,
-  linksOf,
-  linkTargets,
-  removeLink,
-} from "../../platform/links/links.ts";
+import { createLink, linkTargets } from "../../platform/links/links.ts";
 import { LINK_RELATIONS, OBJECT_TYPE } from "../../../../../packages/module-contracts/src/index.ts";
 import { userActor, uuid, workMembers } from "./common.ts";
 import { capturePersonal, handoffPersonal, workAudience } from "./personal-tasks.ts";
@@ -97,6 +99,7 @@ export const workRoutes: RoutesContribution = (context) => {
   // The AI project manager (ADR 0017).
   pmRoutes(context);
   projectTimeRoutes(context);
+  workPartnerHistoryRoutes(context);
   app.get(`${BASE}/overview`, (req) =>
     inWork(auth, req, WORK_READ, (tx, scope) => overview(tx, scope)),
   );
@@ -201,12 +204,13 @@ export const workRoutes: RoutesContribution = (context) => {
       return { items: rows.map(taskView) };
     }),
   );
-  app.get(`${BASE}/tasks/:id`, (req) =>
-    inWork(auth, req, WORK_READ, async (tx, scope, p) => {
+  app.get(`${BASE}/tasks/:id`, (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inWork(auth, req, WORK_READ, async (tx, scope, p) => {
       await workAudience(tx, scope);
       return taskDetail(tx, scope, id(p));
-    }),
-  );
+    });
+  });
   app.patch(`${BASE}/tasks/:id`, (req) =>
     inWork(auth, req, WORK_WRITE, async (tx, scope, p) => {
       // Restricted tasks can change status here. Structural edits still run
@@ -288,19 +292,32 @@ export const workRoutes: RoutesContribution = (context) => {
   // Links to objects of other modules (ADR 0016).
   for (const kind of ["tasks", "initiatives"] as const) {
     const type = kind === "tasks" ? "work.task" : "work.initiative";
-    app.get(`${BASE}/${kind}/:id/links`, (req) =>
-      inWork(auth, req, WORK_READ, async (tx, scope, p) => ({
-        items: await linksOf(tx, scope, { type, id: id(p) }),
-      })),
-    );
+    app.get(`${BASE}/${kind}/:id/links`, (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inWork(auth, req, WORK_READ, async (tx, scope, p) => {
+        const sourceId = id(p).toLowerCase();
+        if (type === "work.task")
+          await requireProjectTask(tx, scope, { id: sourceId });
+        return { items: await workObjectLinks(tx, scope, { type, id: sourceId }) };
+      });
+    });
     app.post(`${BASE}/${kind}/:id/links`, (req) =>
       inWork(auth, req, WORK_WRITE, async (tx, scope, p) => {
         const input = linkInput.parse(req.body);
+        const sourceId = id(p).toLowerCase();
+        if (isWorkPartnerTaskLink(type, input.targetType, input.relation)) {
+          const linked = await linkWorkPartnerTask(
+            tx, scope, input.targetId.toLowerCase(), { id: sourceId },
+          );
+          return { id: linked.linkId };
+        }
+        if (type === "work.task")
+          await requireProjectTask(tx, scope, { id: sourceId });
         const row = await createLink(
           tx,
           scope,
           {
-            source: { type, id: id(p) },
+            source: { type, id: sourceId },
             target: { type: input.targetType, id: input.targetId },
             relation: input.relation,
           },
@@ -313,7 +330,7 @@ export const workRoutes: RoutesContribution = (context) => {
   app.delete(`${BASE}/links/:id`, (req) =>
     inWork(auth, req, WORK_WRITE, async (tx, scope, p) => {
       // Only links with a work object on a side (ADR 0016).
-      await removeLink(tx, scope, id(p), userActor(scope), "work");
+      await removeWorkLink(tx, scope, id(p));
       return { id: id(p), deleted: true };
     }),
   );

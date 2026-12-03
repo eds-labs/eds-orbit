@@ -14,11 +14,13 @@ import {
 import { api, post, put, useMutation, useResource } from "@/lib/api";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
 import { financePath } from "./api";
+import { PartnerCalendarHistory } from "./partner-calendar-history";
 import { PartnerContractHistory } from "./partner-contract-history";
 import { PartnerFinanceHistory } from "./partner-finance-history";
 import { PartnerLogisticsHistory } from "./partner-logistics-history";
 import { PartnerSalesHistory } from "./partner-sales-history";
 import { PartnerSupportHistory } from "./partner-support-history";
+import { PartnerWorkHistory } from "./partner-work-history";
 
 type Company = {
   id: string;
@@ -223,6 +225,8 @@ export function ClientRecords() {
           <PartnerLogisticsHistory partnerId={c.counterpartyId} collapsible />
           <PartnerContractHistory partnerId={c.counterpartyId} collapsible />
           <PartnerSupportHistory partnerId={c.counterpartyId} collapsible />
+          <PartnerWorkHistory partnerId={c.counterpartyId} collapsible />
+          <PartnerCalendarHistory partnerId={c.counterpartyId} collapsible />
           {clients.contacts
             .filter((contact) => contact.companyId === c.id)
             .map((contact) => (

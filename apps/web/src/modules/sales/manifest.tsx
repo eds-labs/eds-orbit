@@ -1,6 +1,7 @@
 import { Receipt, UsersRound } from "lucide-react";
 import type { WebModule } from "@/platform/shell/types";
 import { SalesView } from "./sales";
+import { SalesRecordView } from "./sales-record";
 import { CustomerWorkspace } from "./customer-workspace";
 export const salesWeb: WebModule = {
   id: "sales",
@@ -16,6 +17,13 @@ export const salesWeb: WebModule = {
       component: SalesView,
       legacyPaths: ["/finance/sales"],
       nav: { label: { en: "Sales", de: "Vertrieb" }, icon: Receipt, order: 0 },
+    },
+    {
+      key: "sales-record",
+      path: "record",
+      component: SalesRecordView,
+      navKey: "sales",
+      title: { en: "Sales document", de: "Vertriebsbeleg" },
     },
     {
       key: "sales-customers",

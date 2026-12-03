@@ -20,7 +20,11 @@ export function Collaboration() {
         }
       />
       <ResourceError error={people.error} retry={people.refresh} />
-      <Meetings initial={params.get("session")} members={people.members} />
+      <Meetings
+        key={params.get("session")}
+        initial={params.get("session")}
+        members={people.members}
+      />
       <TeamChat initial={params.get("room")} members={people.members} />
     </div>
   );

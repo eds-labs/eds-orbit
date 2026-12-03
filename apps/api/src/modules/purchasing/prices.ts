@@ -7,6 +7,7 @@ import {
 } from "../../../../../packages/money/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import type * as schemas from "../../../../../packages/schemas/src/purchasing.ts";
+import type { PurchasingPriceRevision } from "../../../../../packages/schemas/src/purchasing-partner-history.ts";
 import { CURRENCY_DECIMALS } from "../finance/contract.ts";
 import {
   purchasingArticleReferences,
@@ -25,7 +26,7 @@ function knownCurrency(currency: string) {
     throw new DomainError("CURRENCY_UNSUPPORTED", 422);
 }
 
-function projection(
+export function projectSourcePrice(
   row: Omit<schemas.SourcePrice, "net" | "validFrom" | "createdAt"> & {
     netMicros: bigint;
     validFrom: Date;
@@ -66,7 +67,13 @@ async function sourceReference(
 ) {
   const row = await tx.purchasingSupplierSource.findFirst({
     where: { ...scopeWhere(scope), supplierId, id: sourceId },
-    select: { active: true, version: true, articleId: true },
+    select: {
+      active: true,
+      version: true,
+      articleId: true,
+      supplierSku: true,
+      supplierId: true,
+    },
   });
   if (!row) throw new DomainError("NOT_FOUND", 404);
   if (!(await purchasingArticleReferences(tx, scope, [row.articleId])).length)
@@ -103,11 +110,32 @@ export async function priceHistory(
     take: pageSize,
   });
   return {
-    items: rows.map(projection),
+    items: rows.map(projectSourcePrice),
     total: await tx.purchasingSourcePrice.count({ where }),
     page,
     pageSize,
     sourceVersion: current.version,
+  };
+}
+
+export async function priceRevision(
+  tx: DbTx,
+  scope: Scope,
+  supplierId: string,
+  sourceId: string,
+  priceId: string,
+): Promise<PurchasingPriceRevision> {
+  const source = await sourceReference(tx, scope, supplierId, sourceId);
+  const row = await tx.purchasingSourcePrice.findFirst({
+    where: { ...scopeWhere(scope), sourceId, id: priceId },
+  });
+  if (!row) throw new DomainError("NOT_FOUND", 404);
+  return {
+    ...projectSourcePrice(row),
+    supplierId: source.supplierId,
+    sourceId: row.sourceId,
+    articleId: source.articleId,
+    supplierSku: source.supplierSku,
   };
 }
 
@@ -130,7 +158,7 @@ export async function effectivePrice(
     },
     orderBy: [{ validFrom: "desc" }, { sourceVersion: "desc" }],
   });
-  return { price: row ? projection(row) : null };
+  return { price: row ? projectSourcePrice(row) : null };
 }
 
 export async function appendPrice(
@@ -179,5 +207,5 @@ export async function appendPrice(
     sourceId,
     sourceVersion: row.sourceVersion,
   });
-  return projection(row);
+  return projectSourcePrice(row);
 }

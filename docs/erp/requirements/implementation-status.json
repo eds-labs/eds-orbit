@@ -6556,6 +6556,7 @@
         "tests": "missing"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-049"
       ],
       "relatedIssues": [],
@@ -6563,9 +6564,10 @@
       "notes": [
         "Observed — Module catalog plans independent Representatives. No partner-to-representative relation or CRM projection is registered.",
         "Gap or follow-up — Approve assignment scope/effective dates and retain commission basis on documents.",
-        "Audit dependencies — PRE-019, PRE-020"
+        "Audit dependencies — PRE-019, PRE-020",
+        "AP02.8 closeout — AP07 must supply an authorized, effective-dated Representatives-to-partner assignment. Work and Sales memberships do not supply that relationship."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T14:55:41Z"
     },
     {
       "requirementId": "KUN-050",
@@ -6616,6 +6618,7 @@
         "tests": "missing"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-052"
       ],
       "relatedIssues": [],
@@ -6623,9 +6626,10 @@
       "notes": [
         "Observed — Support stores ticket messages/notes by its own scoped contact; CRM has no activity/manual call note relation.",
         "Gap or follow-up — Decide CRM activity ownership and safe explicit Support links before showing customer conversation notes.",
-        "Audit dependencies — KUN-053, KUN-073"
+        "Audit dependencies — KUN-053, KUN-073",
+        "AP02.8 closeout — A CRM-owned typed conversation note needs a defined audience, permission, retention and redaction policy. Support ticket content belongs to its own source."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T14:55:41Z"
     },
     {
       "requirementId": "KUN-053",
@@ -6636,6 +6640,7 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-053"
       ],
       "relatedIssues": [],
@@ -6643,19 +6648,21 @@
       "notes": [
         "Observed — Support stores customer email conversations and Webmail mailbox data separately; CRM customer record has no link to either.",
         "Gap or follow-up — Add tenant-aware confirmed linkage and permission-filtered thread references, with no background email body duplication.",
-        "Audit dependencies — KUN-018, KUN-052, support"
+        "Audit dependencies — KUN-018, KUN-052, support",
+        "AP02.8 closeout — Webmail supports mailbox grants and sessions. A permission-checked stable message linkage and exact source open across mailbox item changes remain required."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T14:55:41Z"
     },
     {
       "requirementId": "KUN-054",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-054"
       ],
       "relatedIssues": [],
@@ -6663,19 +6670,21 @@
       "notes": [
         "Observed — Work tasks and membership visibility were checked; CRM company or contact relation is absent.",
         "Gap or follow-up — Link a permitted Work task through a bounded integration and keep Work as task authority.",
-        "Audit dependencies — KUN-050, work"
+        "Audit dependencies — KUN-050, work",
+        "AP02.8 closeout — Explicit Work task associations preserve Work ownership. Project-visible rows require current independent CRM and Work roles. The linked native task detail rechecks access."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T14:55:41Z"
     },
     {
       "requirementId": "KUN-055",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-055"
       ],
       "relatedIssues": [],
@@ -6683,17 +6692,18 @@
       "notes": [
         "Observed — Collaboration/Work meeting data links participants and projects; CRM customer link absent.",
         "Gap or follow-up — Design authorized customer appointment references while keeping private schedule data scoped.",
-        "Audit dependencies — KUN-054, collaboration"
+        "Audit dependencies — KUN-054, collaboration",
+        "AP02.8 closeout — The organizer explicitly associates a native calendar session. Current participants alone see it in the paginated CRM history. Exact source access and the generic link layer enforce the audience."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T14:55:41Z"
     },
     {
       "requirementId": "KUN-056",
       "status": {
-        "database": "implemented",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
         "docs/erp/requirements/ap02-8-partnerakte.md",
@@ -6705,17 +6715,18 @@
         "Observed — Offer snapshots are keyed to CRM company and can be created/listed/accepted in Sales.",
         "Gap or follow-up — CRM customer records do not show authorized existing offers; current tests prove Sales chain, not CRM view.",
         "Audit dependencies — KUN-057, sales",
-        "AP02 local review — Authorized and paginated Sales history projects native documents. Direct offer, order and delivery details and Commerce order history remain open."
+        "AP02 local review — Authorized and paginated Sales history projects native documents. Direct offer, order and delivery details and Commerce order history remain open.",
+        "AP02.8 closeout — Native Sales offers are paginated by partner, open their exact protected Sales details and keep document snapshots with Sales."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T14:55:41Z"
     },
     {
       "requirementId": "KUN-057",
       "status": {
-        "database": "implemented",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
         "docs/erp/requirements/ap02-8-partnerakte.md",
@@ -6727,17 +6738,18 @@
         "Observed — Accepted offer turns into an order with linked lines and company via offer; native Sales UI shows order stage.",
         "Gap or follow-up — No company-scoped order history projection or CRM link. Preserve immutable order relationships.",
         "Audit dependencies — KUN-056, KUN-067",
-        "AP02 local review — Authorized and paginated Sales history projects native documents. Direct offer, order and delivery details and Commerce order history remain open."
+        "AP02 local review — Authorized and paginated Sales history projects native documents. Direct offer, order and delivery details and Commerce order history remain open.",
+        "AP02.8 closeout — Native Sales orders are paginated by partner and open exact scoped order and document references."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T14:55:41Z"
     },
     {
       "requirementId": "KUN-058",
       "status": {
-        "database": "implemented",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
         "docs/erp/requirements/ap02-8-partnerakte.md",
@@ -6749,17 +6761,18 @@
         "Observed — Issued invoice relates to delivery and originating company via offer. Finance stores partner-linked receivable after permitted handoff.",
         "Gap or follow-up — CRM record has no invoice timeline; preserve independent Sales-issued and Finance ledger permissions.",
         "Audit dependencies — KUN-057, KUN-059, finance",
-        "AP02 local review — Sales-issued invoices keep their protected PDF route. Finance now shows posted partner invoices with correction-aware balances and native document links. These remain separate source projections."
+        "AP02 local review — Sales-issued invoices keep their protected PDF route. Finance now shows posted partner invoices with correction-aware balances and native document links. These remain separate source projections.",
+        "AP02.8 closeout — Sales-issued invoices open their exact protected native record and PDF. Posted Finance invoices and their balances retain independent Finance authorization."
       ],
-      "lastReviewedAt": "2026-12-03T14:11:40Z"
+      "lastReviewedAt": "2026-12-03T14:55:41Z"
     },
     {
       "requirementId": "KUN-059",
       "status": {
-        "database": "implemented",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
         "docs/erp/requirements/ap02-8-partnerakte.md",
@@ -6771,17 +6784,18 @@
         "Observed — Sales delivery stores delivered lines versus order under project RLS; native Sales shows delivery note.",
         "Gap or follow-up — No CRM company history view; Logistics shipment is a separate carrier record.",
         "Audit dependencies — KUN-057, logistics",
-        "AP02 local review — Authorized and paginated Sales history projects native documents. Direct offer, order and delivery details and Commerce order history remain open."
+        "AP02 local review — Authorized and paginated Sales history projects native documents. Direct offer, order and delivery details and Commerce order history remain open.",
+        "AP02.8 closeout — Native delivery notes open the exact Sales record with tenant- and order-scoped positions. Private and invalid references are excluded."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T14:55:41Z"
     },
     {
       "requirementId": "KUN-060",
       "status": {
         "database": "verified",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
         "docs/erp/requirements/ap02-8-partnerakte.md",
@@ -6793,9 +6807,10 @@
         "Observed — Finance credit notes retain receivable partner/origin and reduce the invoice balance; Finance lists credit documents. Accounting replay is tested.",
         "Gap or follow-up — CRM-facing link and native Sales credit issuance are absent; define legal source over accounting record.",
         "Audit dependencies — KUN-058, finance",
-        "AP02 local review — Posted Finance credit notes are visible with their source invoice and current settlement state. A direct partner projection of standalone Sales issuance still needs its own contract."
+        "AP02 local review — Posted Finance credit notes are visible with their source invoice and current settlement state. A direct partner projection of standalone Sales issuance still needs its own contract.",
+        "AP02.8 closeout — Finance owns linked and standalone posted credit notes, source links, exact balances and corrections. Sales issuance and accounting postings keep their independent contracts."
       ],
-      "lastReviewedAt": "2026-12-03T14:11:40Z"
+      "lastReviewedAt": "2026-12-03T14:55:41Z"
     },
     {
       "requirementId": "KUN-061",
@@ -6828,6 +6843,7 @@
         "tests": "missing"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-062"
       ],
       "relatedIssues": [],
@@ -6835,9 +6851,10 @@
       "notes": [
         "Observed — Support ticket notes and physical returns are not ERP repair workflows; Service is planned.",
         "Gap or follow-up — Design repair order lifecycle, product/serial/partner relationships, and commercial outputs.",
-        "Audit dependencies — KUN-061, KUN-063"
+        "Audit dependencies — KUN-061, KUN-063",
+        "AP02.8 closeout — AP07 Service must own repair records, their source roles and partner, product and serial references."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T14:55:41Z"
     },
     {
       "requirementId": "KUN-063",
@@ -6848,6 +6865,7 @@
         "tests": "missing"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-063"
       ],
       "relatedIssues": [],
@@ -6855,9 +6873,10 @@
       "notes": [
         "Observed — No ERP warranty case model or rights evaluation from sales/service history.",
         "Gap or follow-up — Define warranty policy snapshots and link repairs/returns and the originating order/item.",
-        "Audit dependencies — KUN-062, KUN-064"
+        "Audit dependencies — KUN-062, KUN-064",
+        "AP02.8 closeout — AP07 Service must own warranty cases and versioned policy, originating order/item and repair links."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T14:55:41Z"
     },
     {
       "requirementId": "KUN-064",
@@ -6890,6 +6909,7 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-065"
       ],
       "relatedIssues": [],
@@ -6897,9 +6917,10 @@
       "notes": [
         "Observed — Single project-scoped CrmCompany.externalKey and Support per-channel identities are reusable patterns, not Commerce customer mappings.",
         "Gap or follow-up — Implement scoped source/channel↔partner mapping with conflict and privacy rules.",
-        "Audit dependencies — KUN-066"
+        "Audit dependencies — KUN-066",
+        "AP02.8 closeout — AP06 Commerce must own scoped source/account/channel-to-partner mappings with conflict and privacy rules."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T14:55:41Z"
     },
     {
       "requirementId": "KUN-066",
@@ -6910,6 +6931,7 @@
         "tests": "missing"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-066"
       ],
       "relatedIssues": [],
@@ -6917,9 +6939,10 @@
       "notes": [
         "Observed — Sales has externalKey/idempotency and single synthetic shop replay; Commerce has no registered channel master.",
         "Gap or follow-up — Define configured sales channels and explicit permitted customer/channel relationship.",
-        "Audit dependencies — KUN-065, PRE-015"
+        "Audit dependencies — KUN-065, PRE-015",
+        "AP02.8 closeout — AP06 Commerce must own configured sales channels and permitted partner/channel relationships."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T14:55:41Z"
     },
     {
       "requirementId": "KUN-067",
@@ -6939,9 +6962,10 @@
         "Observed — Sales order history and external-key replay exist; history is not attributable to a channel nor exposed per CRM partner.",
         "Gap or follow-up — Combine authorized company and source mapping with order projection after Commerce contract exists.",
         "Audit dependencies — KUN-057, KUN-065, KUN-066",
-        "AP02 local review — Authorized and paginated Sales history projects native documents. Direct offer, order and delivery details and Commerce order history remain open."
+        "AP02 local review — Authorized and paginated Sales history projects native documents. Direct offer, order and delivery details and Commerce order history remain open.",
+        "AP02.8 closeout — Native Sales customer orders and Purchasing supplier orders now have exact drilldown. External shop orders require the AP06 scoped partner/channel mapping."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T14:55:41Z"
     },
     {
       "requirementId": "KUN-068",
@@ -7014,6 +7038,7 @@
         "tests": "missing"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-071"
       ],
       "relatedIssues": [],
@@ -7021,9 +7046,10 @@
       "notes": [
         "Observed — Finance allocation or existing JSON document fields are not typed configurable CRM custom fields.",
         "Gap or follow-up — Design scoped extension definitions and values with typed validation/audit in AP05, then CRM assignment.",
-        "Audit dependencies — CF-001"
+        "Audit dependencies — CF-001",
+        "AP02.8 closeout — AP05 must supply typed partner field definitions, authorized values, validation and lifecycle."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T14:55:41Z"
     },
     {
       "requirementId": "KUN-072",
@@ -7034,6 +7060,7 @@
         "tests": "missing"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-072",
         "docs/erp/requirements/ap01-4-item-groups-tags.md#item-groups-and-tag-namespaces"
       ],
@@ -7043,9 +7070,10 @@
         "Observed — SupportTicket.tags describe tickets; they do not categorize CRM counterparties.",
         "Gap or follow-up — Decide reusable tag contract and linking scope, distinct from pricing group KUN-032.",
         "Audit dependencies — KUN-032",
-        "Future CRM customer tag assignments may reuse the ERP tag vocabulary through a separately scoped domain and typed relationship."
+        "Future CRM customer tag assignments may reuse the ERP tag vocabulary through a separately scoped domain and typed relationship.",
+        "AP02.8 closeout — Use the existing ERP taxonomy after a scoped AP05 partner-domain policy and typed assignment are approved."
       ],
-      "lastReviewedAt": "2026-12-02T13:50:43Z"
+      "lastReviewedAt": "2026-12-03T14:55:41Z"
     },
     {
       "requirementId": "KUN-073",
@@ -7056,6 +7084,7 @@
         "tests": "missing"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-073"
       ],
       "relatedIssues": [],
@@ -7063,9 +7092,10 @@
       "notes": [
         "Observed — SupportContact.notes is scoped to Support contact data, not a partner note surface.",
         "Gap or follow-up — Add internal CRM note category and object rights with redaction/retention separation.",
-        "Audit dependencies — KUN-052"
+        "Audit dependencies — KUN-052",
+        "AP02.8 closeout — Partner note ownership, author/audience rights, retention and redaction remain required before exposing internal text."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T14:55:41Z"
     },
     {
       "requirementId": "KUN-074",
@@ -7076,6 +7106,7 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-8-partnerakte.md",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-074"
       ],
@@ -7085,9 +7116,10 @@
         "Observed — AuditEvent records actor/entity/actions; partner writes emit changed field names, but no restorable field values or CRM history projection.",
         "Gap or follow-up — Define appropriate historical detail and permissions without collecting sensitive before/after fields by default.",
         "Audit dependencies — KUN-070",
-        "AP02 local review — CRM records minimal scoped operation and field metadata. Authorized per-record activity history and comprehensive change coverage remain open."
+        "AP02 local review — CRM records minimal scoped operation and field metadata. Authorized per-record activity history and comprehensive change coverage remain open.",
+        "AP02.8 closeout — Current CRM owners can page redacted native identity, address and contact operations. Comprehensive Sales and other source changes remain separate."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T14:55:41Z"
     },
     {
       "requirementId": "KUN-075",
@@ -8207,12 +8239,13 @@
     {
       "requirementId": "LIE-052",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-052"
       ],
       "relatedIssues": [],
@@ -8220,9 +8253,10 @@
       "notes": [
         "Observed — No joint procurement order/receipt timestamps exist for supplier on-time or partial delivery scores.",
         "Gap or follow-up — Define promised vs actual date, partial quantities and time window; derive view instead of duplicating receipts.",
-        "Audit dependencies — LIE-027, LIE-043, LIE-045"
+        "Audit dependencies — LIE-027, LIE-043, LIE-045",
+        "AP02.8 closeout — Punctuality compares the promised UTC date to original complete receipt quantities. Undated and cancelled orders are excluded. No eligible orders yields no percentage."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T14:55:41Z"
     },
     {
       "requirementId": "LIE-053",
@@ -8233,6 +8267,7 @@
         "tests": "missing"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-053"
       ],
       "relatedIssues": [],
@@ -8240,17 +8275,18 @@
       "notes": [
         "Observed — Work Quality instructions/checks and Support issues are separate. No supplier/receipt-linked defect or accepted quality score.",
         "Gap or follow-up — Define accepted/failed provenance and versioned supplier scoring at the purchasing/quality boundary.",
-        "Audit dependencies — LIE-045, LIE-047"
+        "Audit dependencies — LIE-045, LIE-047",
+        "AP02.8 closeout — Native Quality checks need approved linkage to supplier/order/receipt or item and a defined pass-rate denominator. Returns alone do not measure supplier quality."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T14:55:41Z"
     },
     {
       "requirementId": "LIE-054",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
         "docs/erp/requirements/ap02-8-partnerakte.md",
@@ -8262,9 +8298,10 @@
         "Observed — Some subscription terms are versioned in Contracts, and Finance stores invoices, but no supplier item price-list history or development metrics.",
         "Gap or follow-up — Compute from supplier item terms/received cost over explicit time periods, normalized by currency and unit.",
         "Audit dependencies — LIE-021, BEZ-017, PRE-017",
-        "AP02 local review — Purchasing displays source price revision history. Supplier-level historical trends and comparable unit/currency summaries remain open."
+        "AP02 local review — Purchasing displays source price revision history. Supplier-level historical trends and comparable unit/currency summaries remain open.",
+        "AP02.8 closeout — AP02.5 immutable source prices are paged at supplier level and open exact native revisions. Currency, unit, conversion ratio and validity date stay visible."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-03T14:55:41Z"
     },
     {
       "requirementId": "LIE-055",
@@ -8275,6 +8312,7 @@
         "tests": "missing"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-055"
       ],
       "relatedIssues": [],
@@ -8282,9 +8320,10 @@
       "notes": [
         "Observed — No typed supplier custom fields or definition assignment; CRM accepts strict payload fields.",
         "Gap or follow-up — Depend on AP05 typed scoped framework rather than unvalidated JSON on partner master.",
-        "Audit dependencies — CF-001"
+        "Audit dependencies — CF-001",
+        "AP02.8 closeout — AP05 must supply typed partner field definitions, authorized values, validation and lifecycle."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T14:55:41Z"
     },
     {
       "requirementId": "LIE-056",
@@ -8295,6 +8334,7 @@
         "tests": "missing"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-056",
         "docs/erp/requirements/ap01-4-item-groups-tags.md#item-groups-and-tag-namespaces"
       ],
@@ -8304,9 +8344,10 @@
         "Observed — Tags are available e.g. for Support tickets, not supplier counterparties.",
         "Gap or follow-up — Add authorized supplier tagging and intended query/filter semantics after shared extension decisions.",
         "Audit dependencies — LIE-055, KUN-072",
-        "Future Purchasing supplier tag assignments may reuse the ERP tag vocabulary through a separately scoped domain and typed relationship."
+        "Future Purchasing supplier tag assignments may reuse the ERP tag vocabulary through a separately scoped domain and typed relationship.",
+        "AP02.8 closeout — Use the existing ERP taxonomy after a scoped AP05 partner-domain policy and typed assignment are approved."
       ],
-      "lastReviewedAt": "2026-12-02T13:50:43Z"
+      "lastReviewedAt": "2026-12-03T14:55:41Z"
     },
     {
       "requirementId": "LIE-057",
@@ -8317,6 +8358,7 @@
         "tests": "missing"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-057"
       ],
       "relatedIssues": [],
@@ -8324,9 +8366,10 @@
       "notes": [
         "Observed — SupportContact notes and Contract wording have separate authority and audiences. No supplier note entity/editor.",
         "Gap or follow-up — Define internal audience/author and retention with audited partner reference.",
-        "Audit dependencies — LIE-049, KUN-073"
+        "Audit dependencies — LIE-049, KUN-073",
+        "AP02.8 closeout — A typed supplier note needs independent author/audience rights and a retention and redaction policy."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T14:55:41Z"
     },
     {
       "requirementId": "HER-001",
