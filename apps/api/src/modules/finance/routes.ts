@@ -9,6 +9,10 @@ import {
   paymentConditionUpdate,
   paymentConditionView,
 } from "../../../../../packages/schemas/src/payment-conditions.ts";
+import {
+  financePartnerHistoryQuery,
+  financePartnerHistoryView,
+} from "../../../../../packages/schemas/src/finance-partner-history.ts";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -55,6 +59,7 @@ import { voidInvoice } from "./invoices.ts";
 import { reverseEntry } from "./ledger/reversal.ts";
 import { bindMailbox, unbindMailbox } from "./mailboxes.ts";
 import { postManualEntry } from "./manual-entries.ts";
+import { listFinancePartnerHistory } from "./partner-history.ts";
 import { recordPayment, voidPayment } from "./payments.ts";
 import {
   FINANCE_EXPORT,
@@ -643,6 +648,24 @@ export const financeRoutes: RoutesContribution = ({ app, auth }) => {
         throw new DomainError("FINANCE_USE_VOID", 409);
       return reverseEntry(tx, scope, id, input.reason, input.date);
     }),
+  );
+
+  app.get(
+    `${BASE}/partners/:id/history`,
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        querystring: schema(financePartnerHistoryQuery, "input"),
+        response: { 200: schema(financePartnerHistoryView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, scope, p) =>
+        listFinancePartnerHistory(tx, scope, idOf(p), req.query),
+      );
+    },
   );
 
   // Invoices and payments.

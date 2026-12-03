@@ -15229,6 +15229,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/finance/partners/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/partners/:id/history */
+        get: operations["GET__api_projects__projectId_finance_partners__id_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -168298,6 +168315,219 @@ export interface operations {
                         /** Format: date-time */
                         queuedAt: string;
                         errorCode: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_partners__id_history: {
+        parameters: {
+            query: {
+                kind: "open_item" | "document" | "payment";
+                limit?: number;
+                from?: string;
+                through?: string;
+                afterDate?: string;
+                afterId?: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        asOf: string;
+                        items: ({
+                            /** Format: date */
+                            date: string;
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "document";
+                            dueDate: string | null;
+                            number: string | null;
+                            /** @enum {string} */
+                            documentKind: "invoice" | "credit_note" | "receipt";
+                            /** @enum {string} */
+                            direction: "receivable" | "payable";
+                            /** @enum {string} */
+                            status: "open" | "partially_paid" | "paid" | "void";
+                            currency: string;
+                            totalMicros: string;
+                            openAmountMicros: string | null;
+                            creditedInvoiceId: string | null;
+                        } | {
+                            /** Format: date */
+                            date: string;
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "payment";
+                            /** @enum {string} */
+                            direction: "incoming" | "outgoing";
+                            /** @enum {string} */
+                            status: "posted" | "void";
+                            currency: string;
+                            amountMicros: string;
+                            /** Format: uuid */
+                            invoiceId: string;
+                            invoiceNumber: string | null;
+                        })[];
+                        next: {
+                            /** Format: date */
+                            date: string;
+                            /** Format: uuid */
+                            id: string;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        asOf: string;
+                        items: ({
+                            /** Format: date */
+                            date: string;
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "document";
+                            dueDate: string | null;
+                            number: string | null;
+                            /** @enum {string} */
+                            documentKind: "invoice" | "credit_note" | "receipt";
+                            /** @enum {string} */
+                            direction: "receivable" | "payable";
+                            /** @enum {string} */
+                            status: "open" | "partially_paid" | "paid" | "void";
+                            currency: string;
+                            totalMicros: string;
+                            openAmountMicros: string | null;
+                            creditedInvoiceId: string | null;
+                        } | {
+                            /** Format: date */
+                            date: string;
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "payment";
+                            /** @enum {string} */
+                            direction: "incoming" | "outgoing";
+                            /** @enum {string} */
+                            status: "posted" | "void";
+                            currency: string;
+                            amountMicros: string;
+                            /** Format: uuid */
+                            invoiceId: string;
+                            invoiceNumber: string | null;
+                        })[];
+                        next: {
+                            /** Format: date */
+                            date: string;
+                            /** Format: uuid */
+                            id: string;
+                        } | null;
                     };
                 };
             };
