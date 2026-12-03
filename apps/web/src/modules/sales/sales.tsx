@@ -1,5 +1,6 @@
 "use client";
 import styles from "@/platform/ui/operations.module.css";
+import Link from "next/link";
 import { useState } from "react";
 import { useWorkspace } from "@/components/workspace-context";
 import { Alert, Button, Empty, Loading } from "@/components/ui/primitives";
@@ -12,6 +13,7 @@ import {
 } from "@/platform/ui/action-form";
 import { financePath } from "./api";
 import { formatMoney } from "@/platform/ui/money";
+import { useShell } from "@/platform/shell/shell-context";
 import { useFinanceAccess } from "./access";
 import type { SetSnapshot } from "../../../../../packages/schemas/src/inventory-bundles";
 import {
@@ -29,6 +31,7 @@ type Order = {
     LineText & {
       id: string;
       itemId: string | null;
+      articleId?: string | null;
       setSnapshot?: SetSnapshot | null;
       quantity: number;
       reserved: number;
@@ -152,7 +155,14 @@ const salePolicyErrors = new Map<string, readonly [string, string]>([
   ],
 ] as const);
 export function SalesView() {
-  const { project, locale, isOwner } = useWorkspace();
+  const { project, locale, isOwner, canEdit } = useWorkspace();
+  const shell = useShell();
+  const inventory = shell.modules.find(({ id }) => id === "inventory");
+  const inventoryReadable =
+    inventory?.enabled &&
+    (inventory.access
+      ? ["owner", "editor"].includes(inventory.access)
+      : canEdit);
   const de = locale === "de",
     L = (a: string, b: string) => (de ? a : b);
   const { write } = useFinanceAccess();
@@ -362,6 +372,19 @@ export function SalesView() {
                   </ul>
                 </details>
               )}
+              {inventoryReadable &&
+                (l.setSnapshot?.articleId || l.articleId) && (
+                  <p>
+                    <Link
+                      href={`${shell.hrefOf("inventory-article")}/${encodeURIComponent(l.setSnapshot?.articleId ?? l.articleId!)}?safetyOrderLineId=${encodeURIComponent(l.id)}`}
+                    >
+                      {L(
+                        "Produktsicherheit mit Belegposition prüfen",
+                        "Assess product safety using this order line",
+                      )}
+                    </Link>
+                  </p>
+                )}
               {write &&
                 l.outstanding > 0 &&
                 (!l.setSnapshot || l.reserved > 0) && (

@@ -6,19 +6,25 @@ import {
   Button,
   Field,
   FieldLabel,
+  Input,
   Loading,
 } from "@/components/ui/primitives";
 import { ApiError, post, useMutation } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import { languageName } from "@/platform/project-settings/catalog";
 import type { ContentLanguageConfig } from "../../../../../packages/schemas/src/inventory-content.ts";
+import type { ProductSafetyAssessment } from "../../../../../packages/schemas/src/inventory-safety.ts";
 import { InventoryRequestError } from "./inventory-request-error";
 import { mediaBytes, mediaError, type MediaAssignment } from "./media-api";
 import { MediaModal } from "./media-editor";
 import { useInventoryQuery } from "./use-inventory-query";
+import { safetyIssueLabel } from "./safety-assessment";
 import styles from "./media-panel.module.css";
 
 type Localize = (de: string, en: string) => string;
+type SafetyMode = "preview" | "regulated";
+type SafetyPlan = { mode: SafetyMode; market?: string; profileId?: string };
+type SafetyProfile = NonNullable<ProductSafetyAssessment["profile"]>;
 
 type Snapshot = {
   language: string;
@@ -42,6 +48,7 @@ type Snapshot = {
   companyLogo: SnapshotImage | null;
   groups: { name: string; rows: { label: string; value: string }[] }[];
   documents: { title: string; role: string; versionLabel: string }[];
+  safety?: { mode: SafetyMode; assessment: ProductSafetyAssessment };
 };
 
 type SnapshotImage = {
@@ -70,6 +77,7 @@ type Plan = {
   companyLogoAssignmentId?: string;
   assignmentId?: string;
   version?: number;
+  safety?: SafetyPlan;
 };
 
 function datasheetError(error: unknown, locale: Locale, L: Localize) {
@@ -81,6 +89,11 @@ function datasheetError(error: unknown, locale: Locale, L: Localize) {
       return L(
         "Die Produktdaten haben sich geändert. Erstelle eine neue Vorschau.",
         "The product data changed. Create a new preview.",
+      );
+    if (error.code === "DATASHEET_PRODUCT_SAFETY_INCOMPLETE")
+      return L(
+        "Die Sicherheitsangaben sind nach dem gewählten Prüfprofil unvollständig. Prüfe die Quellen vor der Ausgabe erneut.",
+        "Product safety information is incomplete for the selected profile. Review the sources before producing the datasheet.",
       );
     if (
       error.code === "DATASHEET_GLYPH_UNSUPPORTED" ||
@@ -107,6 +120,66 @@ function datasheetError(error: unknown, locale: Locale, L: Localize) {
       "The datasheet exceeds the template's size limit.",
     );
   return mediaError(error, locale);
+}
+
+function SafetySummary({
+  safety,
+  locale,
+  L,
+}: {
+  safety: NonNullable<Snapshot["safety"]>;
+  locale: Locale;
+  L: Localize;
+}) {
+  const { assessment, mode } = safety;
+  const status = {
+    complete: L(
+      "Angaben nach Prüfprofil vollständig",
+      "Information complete for this profile",
+    ),
+    incomplete: L("Angaben unvollständig", "Information incomplete"),
+    not_checked: L("Nicht geprüft", "Not assessed"),
+  }[assessment.status];
+  const identities = new Map(
+    [assessment.product, ...assessment.items].flatMap((product) =>
+      product ? [[product.identity.articleId, product.identity.sku]] : [],
+    ),
+  );
+  return (
+    <div>
+      <h4>{L("Produktsicherheit", "Product safety")}</h4>
+      <p>
+        {mode === "preview" && `${L("Interner Entwurf", "Internal draft")} · `}
+        <strong>{status}</strong>
+      </p>
+      <p>
+        {[
+          assessment.market,
+          assessment.language,
+          assessment.profile &&
+            `${assessment.profile.label} · ${L("Version", "Version")} ${assessment.profile.version}`,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      </p>
+      {assessment.issues.length > 0 && (
+        <ul>
+          {assessment.issues.map((issue, index) => (
+            <li key={index}>
+              {issue.articleId !== assessment.articleId &&
+                `${identities.get(issue.articleId) ?? issue.articleId} · `}
+              {issue.code === "DATASHEET_RELEASED_IMAGE_NOT_INCLUDED"
+                ? L(
+                    "Das freigegebene Hauptbild wird von dieser Datenblattvorlage derzeit nicht übernommen.",
+                    "This datasheet template does not currently include the released main image.",
+                  )
+                : safetyIssueLabel(issue, locale)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
 }
 
 function SnapshotView({
@@ -231,6 +304,9 @@ function DatasheetDialog({
   const [attributeIds, setAttributes] = useState<string[]>([]);
   const [companyLogoAssignmentId, setLogo] = useState("");
   const [assignmentId, setAssignment] = useState("");
+  const [safetyMode, setSafetyMode] = useState<SafetyMode | "">("");
+  const [market, setMarket] = useState("");
+  const [profileId, setProfile] = useState("");
   const [review, setReview] = useState<{
     snapshot: Snapshot;
     previewHash: string;
@@ -238,9 +314,37 @@ function DatasheetDialog({
     plan: Plan;
   }>();
   const mutation = useMutation();
-  const sources = useInventoryQuery<Sources>(
-    `${path}/sources?${new URLSearchParams({ language })}`,
+  const profileRoot = path.slice(0, path.lastIndexOf("/articles/"));
+  const profiles = useInventoryQuery<{ items: SafetyProfile[] }>(
+    safetyMode ? `${profileRoot}/safety-profiles` : null,
   );
+  const validMarket = /^[A-Z]{2}$/.test(market) ? market : undefined;
+  const matchingProfiles = (profiles.fresh?.items ?? []).filter(
+    (profile) =>
+      profile.channel === "datasheet" &&
+      profile.language === language &&
+      profile.market === validMarket,
+  );
+  const planSafety: SafetyPlan | undefined = safetyMode
+    ? {
+        mode: safetyMode,
+        ...(validMarket ? { market: validMarket } : {}),
+        ...(profileId ? { profileId } : {}),
+      }
+    : undefined;
+  const sources = useInventoryQuery<Sources>(
+    `${path}/sources?${new URLSearchParams({
+      language,
+      ...(planSafety && {
+        safetyMode: planSafety.mode,
+        ...(planSafety.market && { market: planSafety.market }),
+        ...(planSafety.profileId && { profileId: planSafety.profileId }),
+      }),
+    })}`,
+  );
+  const cannotRegulate =
+    safetyMode === "regulated" &&
+    sources.fresh?.snapshot.safety?.assessment.status !== "complete";
   useEffect(() => {
     const url = review?.url;
     return () => {
@@ -256,7 +360,7 @@ function DatasheetDialog({
   const revision = existing.find(({ id }) => id === assignmentId);
 
   async function prepare() {
-    if (!sources.fresh) return;
+    if (!sources.fresh || cannotRegulate) return;
     const plan: Plan = {
       language,
       template: "standard-v1",
@@ -265,6 +369,7 @@ function DatasheetDialog({
       ),
       ...(companyLogoAssignmentId && { companyLogoAssignmentId }),
       ...(revision && { assignmentId: revision.id, version: revision.version }),
+      ...(planSafety && { safety: planSafety }),
     };
     const generated = await mutation.run(async () => {
       try {
@@ -324,6 +429,13 @@ function DatasheetDialog({
               {L("Dokumentversion", "Document version")}{" "}
               {review.snapshot.documentVersion}
             </p>
+            {review.snapshot.safety && (
+              <SafetySummary
+                safety={review.snapshot.safety}
+                locale={locale}
+                L={L}
+              />
+            )}
             <SnapshotView
               snapshot={review.snapshot}
               mediaRoot={mediaRoot}
@@ -372,6 +484,7 @@ function DatasheetDialog({
                     setAttributes([]);
                     setLogo("");
                     setAssignment("");
+                    setProfile("");
                   }}
                 >
                   {languages.languages.map((code) => (
@@ -395,6 +508,84 @@ function DatasheetDialog({
                   </option>
                 </select>
               </Field>
+              <Field>
+                <FieldLabel htmlFor={id + "-safety-mode"}>
+                  {L("Sicherheitsangaben", "Product safety details")}
+                </FieldLabel>
+                <select
+                  id={id + "-safety-mode"}
+                  className="input"
+                  disabled={mutation.pending}
+                  value={safetyMode}
+                  onChange={(event) => {
+                    setSafetyMode(event.currentTarget.value as SafetyMode | "");
+                    mutation.clear();
+                  }}
+                >
+                  <option value="">
+                    {L("Standard-Datenblatt", "Standard datasheet")}
+                  </option>
+                  <option value="preview">
+                    {L("Interner Sicherheitsentwurf", "Internal safety draft")}
+                  </option>
+                  <option value="regulated">
+                    {L(
+                      "Datenblatt mit geprüften Sicherheitsangaben",
+                      "Datasheet with assessed safety information",
+                    )}
+                  </option>
+                </select>
+              </Field>
+              {safetyMode && (
+                <>
+                  <Field>
+                    <FieldLabel htmlFor={id + "-market"}>
+                      {L(
+                        "Zielmarkt (Ländercode)",
+                        "Target market (country code)",
+                      )}
+                    </FieldLabel>
+                    <Input
+                      id={id + "-market"}
+                      maxLength={2}
+                      placeholder="DE"
+                      disabled={mutation.pending}
+                      value={market}
+                      onChange={(event) => {
+                        setMarket(event.currentTarget.value.toUpperCase());
+                        setProfile("");
+                      }}
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor={id + "-profile"}>
+                      {L("Prüfprofil", "Assessment profile")}
+                    </FieldLabel>
+                    <select
+                      id={id + "-profile"}
+                      className="input"
+                      disabled={mutation.pending || !profiles.fresh}
+                      value={profileId}
+                      onChange={(event) =>
+                        setProfile(event.currentTarget.value)
+                      }
+                    >
+                      <option value="">
+                        {L(
+                          "Prüfprofil auswählen",
+                          "Select an assessment profile",
+                        )}
+                      </option>
+                      {matchingProfiles.map((profile) => (
+                        <option key={profile.id} value={profile.id}>
+                          {profile.label} · {L("Version", "Version")}{" "}
+                          {profile.version}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                </>
+              )}
               {existing.length > 0 && (
                 <Field>
                   <FieldLabel htmlFor={id + "-assignment"}>
@@ -422,6 +613,13 @@ function DatasheetDialog({
                 </Field>
               )}
             </div>
+            {safetyMode && profiles.error && (
+              <InventoryRequestError
+                error={profiles.error}
+                retry={profiles.refresh}
+                locale={locale}
+              />
+            )}
             {sources.loading && !sources.data && (
               <Loading
                 label={L(
@@ -439,6 +637,13 @@ function DatasheetDialog({
             )}
             {sources.fresh && (
               <>
+                {sources.fresh.snapshot.safety && (
+                  <SafetySummary
+                    safety={sources.fresh.snapshot.safety}
+                    locale={locale}
+                    L={L}
+                  />
+                )}
                 <h3>
                   {L("Einbezogene Produktdaten", "Product data to include")}
                 </h3>
@@ -507,7 +712,7 @@ function DatasheetDialog({
             <div className={styles.actions}>
               <Button
                 type="button"
-                disabled={!sources.fresh || mutation.pending}
+                disabled={!sources.fresh || cannotRegulate || mutation.pending}
                 onClick={() => void prepare()}
               >
                 {L("Vorschau erstellen", "Create preview")}

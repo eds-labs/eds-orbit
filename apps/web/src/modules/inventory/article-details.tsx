@@ -51,6 +51,8 @@ import { BundleOverview, BundlePanel, BundleUsage } from "./bundle-panel";
 import type { BundleDraft } from "./bundle-draft";
 import type { RelationDraft } from "./relation-draft";
 import { RelationPanel } from "./relation-panel";
+import { SafetyPanel } from "./safety-panel";
+import type { SafetyDraft } from "./safety-draft";
 import { unitLabel } from "./unit-label";
 import styles from "./article-details.module.css";
 
@@ -1291,6 +1293,7 @@ const fullSections = [
   { id: "attributes", label: { de: "Attribute und Merkmale", en: "Attributes and characteristics" } },
   { id: "variants", label: { de: "Varianten", en: "Variants" } },
   { id: "relations", label: { de: "Beziehungen", en: "Relationships" } },
+  { id: "safety", label: { de: "Produktsicherheit", en: "Product safety" } },
 ] as const;
 type FullArticleSection =
   | "master"
@@ -1309,7 +1312,8 @@ type FullArticleSection =
   | "categories"
   | "attributes"
   | "variants"
-  | "relations";
+  | "relations"
+  | "safety";
 
 function ArticleSections({
   active,
@@ -1408,6 +1412,9 @@ export function ArticleDetails({
   draft,
   bundleDraft,
   relationDraft,
+  safetyDraft,
+  safetyOrderLineId,
+  safetyProfileWrite,
   relationLocale,
   projectId,
   locations,
@@ -1427,6 +1434,9 @@ export function ArticleDetails({
   draft: ArticleDraft;
   bundleDraft: BundleDraft;
   relationDraft: RelationDraft;
+  safetyDraft: SafetyDraft;
+  safetyOrderLineId: string | null;
+  safetyProfileWrite: boolean;
   relationLocale?: string;
   projectId: string;
   locations: string[];
@@ -1459,19 +1469,25 @@ export function ArticleDetails({
   const selectedTab =
     tab?.articleId === articleId && tab?.tab
       ? tab.tab
-      : relationDraft.dirty
+      : safetyDraft.dirty || safetyOrderLineId
+        ? "safety"
+        : relationDraft.dirty
         ? "relations"
         : bundleDraft.dirty || bundleDraft.error
           ? "bom"
           : full ? "master" : "overview";
   useEffect(() => {
     if (!articleId || tab?.articleId === articleId) return;
-    if (relationDraft.dirty) setTab({ articleId, tab: "relations" });
+    if (safetyDraft.dirty || safetyOrderLineId) setTab({ articleId, tab: "safety" });
+    else if (relationDraft.dirty) setTab({ articleId, tab: "relations" });
     else if (bundleDraft.dirty) setTab({ articleId, tab: "bom" });
-  }, [articleId, relationDraft.dirty, bundleDraft.dirty, tab?.articleId]);
+  }, [articleId, relationDraft.dirty, bundleDraft.dirty, safetyDraft.dirty, safetyOrderLineId, tab?.articleId]);
   useEffect(() => {
     if (articleId && relationError) setTab({ articleId, tab: "relations" });
   }, [articleId, relationError]);
+  useEffect(() => {
+    if (articleId && safetyDraft.local?.error) setTab({ articleId, tab: "safety" });
+  }, [articleId, safetyDraft.local?.error]);
   useEffect(() => {
     if (!full || !articleId) return;
     const frame = requestAnimationFrame(() =>
@@ -1520,6 +1536,7 @@ export function ArticleDetails({
     { id: "attributes", label: L("Merkmale", "Attributes") },
     { id: "variants", label: L("Varianten", "Variants") },
     { id: "relations", label: L("Beziehungen", "Relationships") },
+    { id: "safety", label: L("Produktsicherheit", "Product safety") },
   ];
   const visibleTabs = tabs.filter(({ id }) =>
     (id !== "booking" || !bundle) &&
@@ -1565,7 +1582,7 @@ export function ArticleDetails({
       )}
       {active === "master" && (
         <ArticleLifecycleControls key={detail.id} article={detail} base={base} projectId={projectId} locale={locale}
-          draftDirty={draft.dirty || draft.saving || bundleDraft.dirty || bundleDraft.saving || relationDraft.dirty || relationDraft.saving} write={write} onChanged={onChanged} />
+          draftDirty={draft.dirty || draft.saving || bundleDraft.dirty || bundleDraft.saving || relationDraft.dirty || relationDraft.saving || safetyDraft.dirty || safetyDraft.saving} write={write} onChanged={onChanged} />
       )}
       {!bundle && (active === "positions" || active === "booking") && stockRestriction && write && (
         <Alert kind="info">{articleMasterMessage(stockRestriction, locale)}</Alert>
@@ -1611,6 +1628,15 @@ export function ArticleDetails({
           locations={locations}
           write={write && detail.master.lifecycle !== "archived"}
         />
+      )}
+      {active === "safety" && (
+        <SafetyPanel key={detail.id} article={detail} base={base} projectId={projectId} locale={locale}
+          draft={safetyDraft} write={write && detail.master.lifecycle !== "archived"}
+          profileWrite={safetyProfileWrite} orderLineId={safetyOrderLineId}
+          onShowArticleSection={(section) => {
+            setTab({ articleId: detail.id, tab: section === "documents" && !full ? "media" : section });
+            if (full) requestAnimationFrame(() => sectionHeading.current?.focus());
+          }} />
       )}
       {active === "variants" && (
         <ArticleVariantInfo base={base} articleId={detail.id} locale={locale} editable={write} onSaved={onChanged} />

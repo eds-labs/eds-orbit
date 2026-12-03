@@ -4,12 +4,14 @@ import { solidRaster } from "../../../packages/creative/src/raster.ts";
 import { authDb, scoped } from "../../../packages/db/src/index.ts";
 import { extractDocument } from "../../../packages/knowledge/src/extract.ts";
 import type { Scope } from "../../../packages/schemas/src/index.ts";
+import type { SafetyArticle } from "../../../packages/schemas/src/inventory-safety.ts";
 import { emptyCompanyProfile } from "../../../packages/schemas/src/project-company-data.ts";
 import { makeAuth } from "../src/auth.ts";
 import type { MediaAssignmentView } from "../src/modules/inventory/media-schemas.ts";
 import type { DatasheetSnapshot } from "../src/modules/inventory/datasheet-schemas.ts";
 import { saveCompanyData } from "../src/platform/management/company-data.ts";
 import { buildServer } from "../src/server.ts";
+import { renderTechnicalPdf } from "../src/platform/documents/technical-pdf.ts";
 
 type Preview = {
   snapshot: DatasheetSnapshot;
@@ -31,7 +33,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     const requestOrigin = process.env.APP_ORIGIN!;
     let ip = 0;
     const call = (
-      method: "GET" | "POST" | "PATCH",
+      method: "GET" | "POST" | "PATCH" | "PUT",
       path: string,
       payload?: object | Buffer,
       options: {
@@ -502,6 +504,326 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(snapshots[1]!.snapshot).toMatchObject(revised.snapshot);
       expect(revised.snapshot.product.shortDescription).toBe(
         "Opis po zmianie.",
+      );
+    }, 50_000);
+
+    it("gates protected datasheets against exact-language warnings and current media releases", async () => {
+      const article = await json<Article>(
+        call("POST", "/articles", {
+          sku: "DATA-SAFETY-100",
+          name: "Synthetic valve",
+          baseUnitCode: "piece",
+          content: [{ locale: "pl", fields: { name: "Zawór testowy" } }],
+        }),
+      );
+      const path = `/articles/${article.id}`;
+      const addProfile = (key: string, requiresReleasedDeclaration: boolean) =>
+        json<{ id: string }>(
+          call("POST", "/safety-profiles", {
+            key,
+            label: "PL-Produktangaben",
+            baseVersion: null,
+            market: "PL",
+            language: "pl",
+            channel: "datasheet",
+            rules: [
+              "identity",
+              "warning",
+              "ce",
+              "declaration",
+              "released_image",
+              ...(requiresReleasedDeclaration ? ["released_declaration"] : []),
+            ],
+            warningLanguages: ["pl"],
+            requireGtin: false,
+            requireModel: false,
+            includeComponents: false,
+          }),
+        );
+      const profile = await addProfile("regulated-datasheet-pl", false);
+      const publicEvidence = await addProfile(
+        "released-evidence-datasheet-pl",
+        true,
+      );
+      const safety = { market: "PL", profileId: profile.id };
+      const selection = {
+        ...localized,
+        safety: { ...safety, mode: "regulated" },
+      };
+      let data = await json<SafetyArticle>(
+        call("PUT", `${path}/safety`, {
+          version: article.version,
+          model: null,
+          responsible: null,
+          warningApplicability: { state: "applicable", reason: null },
+          ce: {
+            state: "applicable",
+            reason: "Synthetic conformity scope",
+            marking: "CE",
+          },
+        }),
+      );
+      async function warning(language: string, value: string) {
+        data = await json<SafetyArticle>(
+          call("POST", `${path}/safety/warnings`, {
+            version: data.version,
+            language,
+            status: "ready",
+            body: {
+              schema: "orbit-doc",
+              version: 1,
+              blocks: [{ type: "paragraph", content: [{ text: value }] }],
+            },
+          }),
+        );
+      }
+      await warning("en", "ENGLISH-ONLY-WARNING");
+      const declarationBytes = await renderTechnicalPdf({
+        language: "pl",
+        heading: "Synthetic declaration",
+        subtitle: "Test fixture",
+        issuer: "Synthetic issuer",
+        revision: "1",
+        generatedAt: "2026-07-01T10:00:00.000Z",
+        identity: [],
+        sections: [],
+      });
+      const media = (
+        await json<{ item: MediaAssignmentView }>(
+          call(
+            "POST",
+            `${path}/media/upload?kind=document&role=conformity&title=Signed%20reference&issuer=Synthetic%20issuer&issuedOn=2026-07-01&language=pl&versionLabel=C-3`,
+            declarationBytes,
+            {
+              headers: {
+                "content-type": "application/octet-stream",
+                "x-file-type": "application/pdf",
+                "x-file-name": "declaration.pdf",
+              },
+            },
+          ),
+          201,
+        )
+      ).item;
+      data = await json<SafetyArticle>(
+        call("POST", `${path}/safety/declarations`, {
+          version: data.version,
+          assignmentId: media.id,
+          fileVersionId: media.currentVersion.id,
+          coverage: [article.id],
+          reference: "CONFORMITY-100",
+          reviewOn: null,
+        }),
+      );
+
+      const blocked = () =>
+        failed(
+          call("POST", `${path}/datasheets/preview`, selection),
+          422,
+          "DATASHEET_PRODUCT_SAFETY_INCOMPLETE",
+        );
+      await blocked();
+      const draft = await json<Preview>(
+        call("POST", `${path}/datasheets/preview`, {
+          ...selection,
+          safety: { ...safety, mode: "preview" },
+        }),
+      );
+      expect(draft.snapshot.safety?.assessment).toMatchObject({
+        status: "incomplete",
+        issues: expect.arrayContaining([
+          expect.objectContaining({
+            code: "WARNING_LANGUAGE_MISSING",
+            language: "pl",
+          }),
+        ]),
+      });
+      const draftText = (
+        await extractDocument(
+          Buffer.from(draft.pdfBase64, "base64"),
+          "application/pdf",
+        )
+      ).text;
+      expect(draftText).toContain("Wersja robocza");
+      expect(draftText).toMatch(/Dowód\s+wewnętrzny/u);
+      expect(draftText).not.toContain("ENGLISH-ONLY-WARNING");
+      const proof = ({ snapshot, previewHash }: Preview) => ({
+        generatedAt: snapshot.generatedAt,
+        previewHash,
+      });
+      await failed(
+        call("POST", `${path}/datasheets`, { ...selection, ...proof(draft) }),
+        422,
+        "DATASHEET_PRODUCT_SAFETY_INCOMPLETE",
+      );
+
+      await warning("pl", "Odłącz urządzenie przed otwarciem.");
+      await blocked();
+      const declarationAssignment = `${path}/media/${media.id}`;
+      const declarationExternal = await json<MediaAssignmentView>(
+        call("PATCH", declarationAssignment, {
+          version: media.version,
+          visibility: "external",
+        }),
+      );
+      await failed(
+        call("POST", `${declarationAssignment}/release`, {
+          version: declarationExternal.version,
+          versionId: media.currentVersion.id,
+          scope: "public",
+          confirmed: true,
+        }),
+        409,
+        "INVENTORY_MEDIA_DISTRIBUTION_BLOCKED",
+      );
+      const image = (
+        await json<{ item: MediaAssignmentView }>(
+          call(
+            "POST",
+            `${path}/media/upload?kind=image&role=product`,
+            (await solidRaster("#195892", 64, 32)).bytes,
+            {
+              headers: {
+                "content-type": "application/octet-stream",
+                "x-file-type": "image/png",
+                "x-file-name": "synthetic.png",
+              },
+            },
+          ),
+          201,
+        )
+      ).item;
+      const released = await approveMedia(article, image, { main: true });
+      const requiresExternalDocument = {
+        ...safety,
+        profileId: publicEvidence.id,
+      };
+      const externalEvidence = await json<{ snapshot: DatasheetSnapshot }>(
+        call(
+          "GET",
+          `${path}/datasheets/sources?language=pl&safetyMode=regulated&market=PL&profileId=${publicEvidence.id}`,
+        ),
+      );
+      expect(
+        externalEvidence.snapshot.safety?.assessment.issues.map(
+          ({ code }) => code,
+        ),
+      ).toEqual(["DECLARATION_RELEASE_MISSING"]);
+      await failed(
+        call("POST", `${path}/datasheets/preview`, {
+          ...selection,
+          safety: { ...requiresExternalDocument, mode: "regulated" },
+        }),
+        422,
+        "DATASHEET_PRODUCT_SAFETY_INCOMPLETE",
+      );
+      const preview = () =>
+        json<Preview>(call("POST", `${path}/datasheets/preview`, selection));
+      const first = await preview();
+      expect(first.snapshot.safety?.assessment).toMatchObject({
+        status: "complete",
+        profile: { id: profile.id, version: 1 },
+        product: {
+          warnings: expect.arrayContaining([
+            expect.objectContaining({ language: "pl", revision: 1 }),
+          ]),
+          declarations: [
+            {
+              fileVersionId: media.currentVersion.id,
+              versionLabel: "C-3",
+              releaseId: null,
+            },
+          ],
+        },
+      });
+      expect(first.snapshot.mainImage?.releaseId).toBe(released.release?.id);
+      await warning("pl", "Odłącz zasilanie i załóż rękawice.");
+      await failed(
+        call("POST", `${path}/datasheets`, { ...selection, ...proof(first) }),
+        409,
+        "DATASHEET_PREVIEW_STALE",
+      );
+      const final = await preview();
+      expect(final.snapshot.safety?.assessment.revision).not.toBe(
+        first.snapshot.safety?.assessment.revision,
+      );
+      await failed(
+        call("POST", `${path}/datasheets`, { ...localized, ...proof(final) }),
+        409,
+        "DATASHEET_PREVIEW_STALE",
+      );
+      const saved = await json<MediaAssignmentView>(
+        call("POST", `${path}/datasheets`, { ...selection, ...proof(final) }),
+      );
+      expect(saved).toMatchObject({
+        visibility: "internal",
+        release: null,
+        currentVersion: { distributionSafe: false, generated: true },
+      });
+      const content = `${path}/media/${saved.id}/versions/${saved.currentVersion.id}/content`;
+      const bytes = Buffer.from(final.pdfBase64, "base64");
+      expect((await call("GET", content)).rawPayload).toEqual(bytes);
+      const text = (await extractDocument(bytes, "application/pdf")).text;
+      expect(text).toContain("Dane kompletne według profilu");
+      expect(text).toContain("Odłącz zasilanie i załóż rękawice.");
+      expect(text).toContain("CONFORMITY-100");
+      expect(text).toMatch(/Dowód\s+wewnętrzny/u);
+      const snapshot = await scoped(owner.workspaceId, owner.projectId, (tx) =>
+        tx.inventoryMediaVersion.findUniqueOrThrow({
+          where: { id: saved.currentVersion.id },
+          select: { snapshot: true },
+        }),
+      );
+      expect(snapshot.snapshot).toMatchObject(final.snapshot);
+
+      const assignment = `${path}/media/${saved.id}`;
+      const external = await json<MediaAssignmentView>(
+        call("PATCH", assignment, {
+          version: saved.version,
+          visibility: "external",
+        }),
+      );
+      await failed(
+        call("POST", `${assignment}/release`, {
+          version: external.version,
+          versionId: saved.currentVersion.id,
+          scope: "public",
+          confirmed: true,
+        }),
+        409,
+        "INVENTORY_MEDIA_DISTRIBUTION_BLOCKED",
+      );
+      const beforeRevoke = await preview();
+      await json(
+        call("POST", `${path}/media/${image.id}/revoke`, {
+          version: released.version,
+          releaseId: released.release!.id,
+          confirmed: true,
+        }),
+      );
+      await blocked();
+      await failed(
+        call("POST", `${path}/datasheets`, {
+          ...selection,
+          ...proof(beforeRevoke),
+        }),
+        422,
+        "DATASHEET_PRODUCT_SAFETY_INCOMPLETE",
+      );
+      expect((await call("GET", content)).rawPayload).toEqual(bytes);
+      await failed(
+        call("POST", `${path}/datasheets/preview`, selection, {
+          role: "viewer",
+        }),
+        403,
+        "FORBIDDEN",
+      );
+      await failed(
+        call("POST", `${path}/datasheets/preview`, selection, {
+          project: neighbor,
+        }),
+        404,
+        "NOT_FOUND",
       );
     }, 50_000);
 

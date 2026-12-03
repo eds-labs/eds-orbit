@@ -27,7 +27,7 @@ const file = (name: string, value: string) => ({
 
 async function request<T>(
   page: Page,
-  method: "GET" | "POST" | "PATCH",
+  method: "GET" | "POST" | "PATCH" | "PUT",
   path: string,
   data?: object,
 ): Promise<T> {
@@ -504,6 +504,134 @@ test("keeps historical document bytes separately from releases and saves a local
     language: "fr",
     generated: true,
     file: { mime: "application/pdf" },
+  });
+});
+
+test("shows the selected safety assessment and gates the protected datasheet workflow", async ({
+  page,
+}) => {
+  const { api, article, articleApi, articleView } = await setup(page);
+  const updated = await request<Ref>(page, "PATCH", articleApi, {
+    version: article.version,
+    content: [{ locale: "fr", fields: { name: "Vanne de sécurité" } }],
+  });
+  const profile = await request<{ id: string }>(
+    page,
+    "POST",
+    `${api}/safety-profiles`,
+    {
+      key: `datasheet-${article.sku.toLowerCase()}`,
+      label: "French safety profile",
+      baseVersion: null,
+      market: "FR",
+      language: "fr",
+      channel: "datasheet",
+      rules: ["identity", "warning"],
+      warningLanguages: ["fr"],
+      requireGtin: false,
+      requireModel: false,
+      includeComponents: false,
+    },
+  );
+  const settings = await request<{ version: number }>(
+    page,
+    "PUT",
+    `${articleApi}/safety`,
+    {
+      version: updated.version,
+      model: null,
+      responsible: null,
+      warningApplicability: { state: "applicable", reason: null },
+      ce: { state: "unknown", reason: null, marking: null },
+    },
+  );
+  const recordWarning = (version: number, language: string, value: string) =>
+    request<{ version: number }>(
+      page,
+      "POST",
+      `${articleApi}/safety/warnings`,
+      {
+        version,
+        language,
+        status: "ready",
+        body: {
+          schema: "orbit-doc",
+          version: 1,
+          blocks: [{ type: "paragraph", content: [{ text: value }] }],
+        },
+      },
+    );
+  const english = await recordWarning(
+    settings.version,
+    "en",
+    "Turn off power before opening.",
+  );
+  await page.goto(articleView);
+  await section(page, "Documents").click();
+  await page
+    .getByRole("button", { name: "Create datasheet", exact: true })
+    .click();
+  const sheet = page.getByRole("dialog", {
+    name: "Create datasheet",
+    exact: true,
+  });
+  const preview = sheet.getByRole("button", {
+    name: "Create preview",
+    exact: true,
+  });
+  const mode = sheet.getByLabel("Product safety details", { exact: true });
+  await sheet
+    .getByLabel("Datasheet language", { exact: true })
+    .selectOption("fr");
+  await mode.selectOption("regulated");
+  await sheet
+    .getByLabel("Target market (country code)", { exact: true })
+    .fill("FR");
+  await sheet
+    .getByLabel("Assessment profile", { exact: true })
+    .selectOption(profile.id);
+  await expect(
+    sheet.getByText("Information incomplete", { exact: true }),
+  ).toBeVisible();
+  await expect(preview).toBeDisabled();
+
+  await mode.selectOption("preview");
+  await preview.click();
+  await expect(
+    sheet.getByText("Internal draft", { exact: false }),
+  ).toBeVisible();
+  await expect(
+    sheet.getByRole("link", { name: "Open PDF preview", exact: true }),
+  ).toHaveAttribute("href", /^blob:/);
+  await sheet
+    .getByRole("button", { name: "Change selection", exact: true })
+    .click();
+  await recordWarning(
+    english.version,
+    "fr",
+    "Couper l’alimentation avant ouverture.",
+  );
+
+  await mode.selectOption("regulated");
+  await expect(
+    sheet.getByText("Information complete for this profile", { exact: true }),
+  ).toBeVisible();
+  await preview.click();
+  await sheet
+    .getByRole("button", { name: "Save as file version", exact: true })
+    .click();
+  await expect(sheet).toBeHidden();
+  const generated = (
+    await request<MediaCollection>(page, "GET", articleApi + "/media")
+  ).items.find((doc) => doc.role === "datasheet")!;
+  expect(generated).toMatchObject({
+    release: null,
+    visibility: "internal",
+    currentVersion: {
+      generated: true,
+      language: "fr",
+      distributionSafe: false,
+    },
   });
 });
 

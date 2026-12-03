@@ -43,14 +43,15 @@ async function readOriginalGlyphs(pdf: Buffer) {
   });
   try {
     const document = await task.promise;
-    const page = await document.getPage(1);
-    const content = await page.getTextContent({ disableNormalization: true });
-    return {
-      pages: document.numPages,
-      text: content.items
-        .map((item) => ("str" in item ? item.str : ""))
-        .join("\n"),
-    };
+    const pages = [];
+    for (let index = 1; index <= document.numPages; index++) {
+      const page = await document.getPage(index);
+      const content = await page.getTextContent({ disableNormalization: true });
+      pages.push(
+        content.items.map((item) => ("str" in item ? item.str : "")).join("\n"),
+      );
+    }
+    return { pages: document.numPages, text: pages.join("\n") };
   } finally {
     await task.destroy();
   }
@@ -80,6 +81,118 @@ describe("embedded Unicode data sheet template", () => {
       expect(extracted.pages).toBe(1);
     },
   );
+
+  it("renders exact-language warning revisions separately for a set and its components", async () => {
+    const componentId = "54ddd02f-fee1-4fdb-b967-410a369b6002";
+    const versionId = "54ddd02f-fee1-4fdb-b967-410a369b6003";
+    const set = {
+      identity: {
+        articleId: base.articleId,
+        name: "Kit de contrôle",
+        sku: "D-100",
+        gtin: null,
+        mpn: null,
+        articleType: "set",
+        model: "Témoins de réglage",
+        variant: null,
+        image: null,
+      },
+      manufacturer: null,
+      responsible: null,
+      ce: { state: "unknown", marking: null } as const,
+      warningApplicability: "applicable" as const,
+      warnings: [
+        {
+          revisionId: versionId,
+          revision: 3,
+          language: "fr",
+          text: "Débrancher avant d’ouvrir.",
+        },
+        {
+          revisionId: componentId,
+          revision: 1,
+          language: "de",
+          text: "Nur Deutsch.",
+        },
+      ],
+      declarations: [
+        {
+          id: versionId,
+          fileVersionId: versionId,
+          reference: "NOTICE-042",
+          title: "Exemplaire signé",
+          versionLabel: "2026/03",
+          releaseId: null,
+        },
+      ],
+    };
+    const snapshot: DatasheetSnapshot = {
+      ...base,
+      language: "fr",
+      templateLanguage: "fr",
+      safety: {
+        mode: "preview",
+        assessment: {
+          articleId: base.articleId,
+          market: "FR",
+          language: "fr",
+          channel: "datasheet",
+          profile: null,
+          status: "not_checked",
+          evaluatedAt: base.generatedAt,
+          revision: "a".repeat(64),
+          issues: [],
+          product: set,
+          items: [
+            {
+              ...set,
+              identity: {
+                ...set.identity,
+                articleId: componentId,
+                sku: "C-020",
+                name: "Joint renforcé",
+              },
+              ce: { state: "applicable", marking: "CE" },
+              warnings: [
+                {
+                  revisionId: componentId,
+                  revision: 2,
+                  language: "fr",
+                  text: "Porter des gants.",
+                },
+              ],
+              declarations: [],
+            },
+          ],
+          set: {
+            versionId,
+            version: 5,
+            orderLineId: null,
+            componentIds: [componentId],
+          },
+          sourceRevisions: [],
+          history: "current_article",
+        },
+      },
+    };
+    const pdf = await renderDatasheet(snapshot);
+    const extracted = await readOriginalGlyphs(pdf);
+    expect(extracted.text).toContain("Brouillon interne");
+    expect(extracted.text).toContain("Non vérifié");
+    expect(extracted.text).toContain("Nomenclature");
+    expect(extracted.text).toContain("Indéterminée");
+    expect(extracted.text).toContain("Débrancher avant d’ouvrir.");
+    expect(extracted.text).toContain("Composant C-020");
+    expect(extracted.text).toContain("Porter des gants.");
+    expect(extracted.text).toContain("NOTICE-042");
+    expect(extracted.text).toContain("Version 2026/03");
+    expect(extracted.text).toContain("Justificatif interne");
+    expect(extracted.text).not.toContain("Nur Deutsch.");
+    set.warnings[0]!.text = "Débrancher avant d’ouvrir 🧪";
+    await expect(renderDatasheet(snapshot)).rejects.toMatchObject({
+      code: "DATASHEET_GLYPH_UNSUPPORTED",
+    });
+  });
 
   it("fails closed for missing glyphs, bidi controls and unverified scripts", async () => {
     await expect(

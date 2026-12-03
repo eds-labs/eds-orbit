@@ -33,6 +33,7 @@ import {
   requireContentLanguage,
 } from "./localized-content.ts";
 import { mediaImageRendition } from "./media-formats.ts";
+import { assessProductSafety } from "./product-safety-check.ts";
 import {
   articleEffectiveCategories,
   effectiveVariantMaster,
@@ -62,6 +63,14 @@ type Artifact = {
   publicEligible: boolean;
 };
 const stale = () => new DomainError("DATASHEET_PREVIEW_STALE", 409);
+
+function requireRegulatedSafety(snapshot: DatasheetSnapshot) {
+  if (
+    snapshot.safety?.mode === "regulated" &&
+    snapshot.safety.assessment.status !== "complete"
+  )
+    throw new DomainError("DATASHEET_PRODUCT_SAFETY_INCOMPLETE", 422);
+}
 
 function nameOf(
   source: { name: string; translations: AttributeTranslations },
@@ -479,18 +488,53 @@ async function collect(
     language,
     fallback,
   );
-  const [attributes, approved, documentVersion, links] = await Promise.all([
-    effectiveArticleAttributes(
-      tx,
-      scope,
-      articleId,
-      categories.categoryIds,
-      categories.primaryCategoryId,
-    ),
-    approvedSources(tx, scope, eligible, input, fallback),
-    documentNumber(tx, scope, articleId, media, input),
-    readArticleMakerLinks(tx, scope, master),
-  ]);
+  const [attributes, approved, documentVersion, links, assessment] =
+    await Promise.all([
+      effectiveArticleAttributes(
+        tx,
+        scope,
+        articleId,
+        categories.categoryIds,
+        categories.primaryCategoryId,
+      ),
+      approvedSources(tx, scope, eligible, input, fallback),
+      documentNumber(tx, scope, articleId, media, input),
+      readArticleMakerLinks(tx, scope, master),
+      input.safety
+        ? assessProductSafety(tx, scope, articleId, {
+            channel: "datasheet",
+            language,
+            market: input.safety.market,
+            profileId: input.safety.profileId,
+          })
+        : null,
+    ]);
+  // Every collect checks current sources. The recorded time is fixed by the
+  // rendered preview so a matching check and matching bytes can be proved.
+  const safety = assessment && { ...assessment, evaluatedAt: generatedAt };
+  const expectedRelease = safety?.product?.identity.image?.releaseId;
+  const includedRelease = approved.main?.display.releaseId;
+  if (
+    safety &&
+    safety.status !== "not_checked" &&
+    expectedRelease &&
+    safety.profile?.rules.includes("released_image") &&
+    includedRelease !== expectedRelease
+  ) {
+    safety.status = "incomplete";
+    safety.revision = hash({
+      assessment: safety.revision,
+      includedRelease: includedRelease ?? null,
+    });
+    safety.issues = [
+      ...safety.issues,
+      {
+        code: "DATASHEET_RELEASED_IMAGE_NOT_INCLUDED",
+        articleId,
+        field: "image",
+      },
+    ];
+  }
   const options = activeTechnicalFields(attributes.items, language, fallback);
   const selectedIds = new Set(input.attributeIds);
   const selected = options.filter(({ id }) => selectedIds.has(id));
@@ -544,13 +588,18 @@ async function collect(
       technicalDescription: technical.value ?? null,
     },
     groups: [...groups.values()],
-    documents: approved.documents,
+    documents: safety
+      ? approved.documents.filter(({ role }) => role !== "conformity")
+      : approved.documents,
+    ...(input.safety && safety
+      ? { safety: { mode: input.safety.mode, assessment: safety } }
+      : {}),
   };
   return {
     snapshot,
     imageFileId: approved.main?.fileId,
     logoFileId: approved.logo?.fileId,
-    publicEligible: approved.publicEligible,
+    publicEligible: !input.safety && approved.publicEligible,
     attributeOptions: options.map(({ groupId: _groupId, ...option }) => option),
     logoOptions: approved.logos.map(({ id, label }) => ({ id, label })),
   };
@@ -561,6 +610,7 @@ export async function datasheetSources(
   scope: Scope,
   articleId: string,
   language: string,
+  safety?: DatasheetInput["safety"],
 ) {
   const { snapshot, attributeOptions, logoOptions } = await collect(
     tx,
@@ -570,6 +620,7 @@ export async function datasheetSources(
       language,
       template: "standard-v1",
       attributeIds: [],
+      ...(safety ? { safety } : {}),
     },
     new Date().toISOString(),
   );
@@ -632,6 +683,7 @@ export async function previewDatasheet(
   const artifact = await scoped(scope.workspaceId, scope.projectId, (tx) =>
     collect(tx, scope, articleId, input, generatedAt),
   );
+  requireRegulatedSafety(artifact.snapshot);
   const source = sourceHash(scope, input, artifact.snapshot);
   const pdf = await render(scope, artifact);
   const current = await scoped(scope.workspaceId, scope.projectId, (tx) =>
@@ -700,6 +752,7 @@ export async function saveDatasheet(
     collect(tx, scope, articleId, input, generatedAt),
   );
   const snapshot = artifact.snapshot;
+  requireRegulatedSafety(snapshot);
   const source = sourceHash(scope, input, snapshot);
   const bytes = await render(scope, artifact);
   if (!constantEqual(previewProof(source, bytes), previewHash)) throw stale();

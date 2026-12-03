@@ -106,6 +106,240 @@ const labels = {
   },
 } as const;
 
+const safetyLabels = {
+  en: {
+    title: "Product safety",
+    internal: "Internal draft",
+    context: "Assessment context",
+    complete: "Information complete for this profile",
+    incomplete: "Information incomplete",
+    not_checked: "Not assessed",
+    responsible: "EU responsible party",
+    warning: "Safety warning",
+    noWarning: "No warning required according to the recorded assessment",
+    ce: "CE applicability",
+    unknown: "Undetermined",
+    applicable: "Applicable",
+    not_applicable: "Not applicable as recorded",
+    declaration: "Declaration reference",
+    internalEvidence: "Internal evidence",
+    component: "Component",
+    bill: "Bill of materials",
+    model: "Model",
+    variant: "Variant",
+  },
+  de: {
+    title: "Produktsicherheit",
+    internal: "Interner Entwurf",
+    context: "Prüfkontext",
+    complete: "Angaben nach Prüfprofil vollständig",
+    incomplete: "Angaben unvollständig",
+    not_checked: "Nicht geprüft",
+    responsible: "Verantwortliche Stelle in der EU",
+    warning: "Sicherheits- und Warnhinweis",
+    noWarning: "Laut erfasster Entscheidung ist kein Warnhinweis erforderlich",
+    ce: "CE-Anwendbarkeit",
+    unknown: "Ungeklärt",
+    applicable: "Zutreffend",
+    not_applicable: "Als nicht zutreffend erfasst",
+    declaration: "Verweis auf Konformitätserklärung",
+    internalEvidence: "Interner Nachweis",
+    component: "Komponente",
+    bill: "Stückliste",
+    model: "Modell",
+    variant: "Variante",
+  },
+  fr: {
+    title: "Sécurité du produit",
+    internal: "Brouillon interne",
+    context: "Contexte de vérification",
+    complete: "Informations complètes selon le profil",
+    incomplete: "Informations incomplètes",
+    not_checked: "Non vérifié",
+    responsible: "Opérateur responsable dans l’UE",
+    warning: "Avertissement de sécurité",
+    noWarning: "Aucun avertissement requis selon la décision enregistrée",
+    ce: "Applicabilité du marquage CE",
+    unknown: "Indéterminée",
+    applicable: "Applicable",
+    not_applicable: "Déclarée non applicable",
+    declaration: "Référence de la déclaration",
+    internalEvidence: "Justificatif interne",
+    component: "Composant",
+    bill: "Nomenclature",
+    model: "Modèle",
+    variant: "Variante",
+  },
+  pl: {
+    title: "Bezpieczeństwo produktu",
+    internal: "Wersja robocza",
+    context: "Kontekst weryfikacji",
+    complete: "Dane kompletne według profilu",
+    incomplete: "Dane niekompletne",
+    not_checked: "Nie sprawdzono",
+    responsible: "Podmiot odpowiedzialny w UE",
+    warning: "Ostrzeżenie dotyczące bezpieczeństwa",
+    noWarning: "Brak wymaganych ostrzeżeń zgodnie z zapisaną decyzją",
+    ce: "Zastosowanie oznakowania CE",
+    unknown: "Nie ustalono",
+    applicable: "Ma zastosowanie",
+    not_applicable: "Zapisano jako nie mające zastosowania",
+    declaration: "Odniesienie do deklaracji",
+    internalEvidence: "Dowód wewnętrzny",
+    component: "Komponent",
+    bill: "Wykaz komponentów",
+    model: "Model",
+    variant: "Wariant",
+  },
+  el: {
+    title: "Ασφάλεια προϊόντος",
+    internal: "Εσωτερικό προσχέδιο",
+    context: "Πλαίσιο ελέγχου",
+    complete: "Πλήρη στοιχεία για το προφίλ",
+    incomplete: "Ελλιπή στοιχεία",
+    not_checked: "Δεν ελέγχθηκε",
+    responsible: "Υπεύθυνος φορέας στην ΕΕ",
+    warning: "Προειδοποίηση ασφαλείας",
+    noWarning: "Δεν απαιτείται προειδοποίηση σύμφωνα με την καταχώριση",
+    ce: "Εφαρμογή σήμανσης CE",
+    unknown: "Δεν έχει καθοριστεί",
+    applicable: "Εφαρμόζεται",
+    not_applicable: "Καταχωρίστηκε ως μη εφαρμόσιμη",
+    declaration: "Αναφορά δήλωσης",
+    internalEvidence: "Εσωτερικό αποδεικτικό",
+    component: "Εξάρτημα",
+    bill: "Κατάλογος εξαρτημάτων",
+    model: "Μοντέλο",
+    variant: "Παραλλαγή",
+  },
+  ru: {
+    title: "Безопасность изделия",
+    internal: "Внутренний черновик",
+    context: "Контекст проверки",
+    complete: "Данные полны по профилю проверки",
+    incomplete: "Данные неполны",
+    not_checked: "Проверка не проведена",
+    responsible: "Ответственный субъект в ЕС",
+    warning: "Предупреждение о безопасности",
+    noWarning: "Предупреждение не требуется согласно записи",
+    ce: "Применимость маркировки CE",
+    unknown: "Не определено",
+    applicable: "Применяется",
+    not_applicable: "Записано как неприменимое",
+    declaration: "Ссылка на декларацию",
+    internalEvidence: "Внутренний документ",
+    component: "Компонент",
+    bill: "Перечень компонентов",
+    model: "Модель",
+    variant: "Вариант",
+  },
+} as const;
+
+type SafetyAssessment = NonNullable<DatasheetSnapshot["safety"]>["assessment"];
+type SafetyProduct = NonNullable<SafetyAssessment["product"]>;
+
+function contactText(contact: SafetyProduct["manufacturer"]) {
+  if (!contact) return "";
+  return [
+    contact.name,
+    [contact.street, contact.houseNumber].filter(Boolean).join(" "),
+    [contact.postalCode, contact.city].filter(Boolean).join(" "),
+    contact.countryCode,
+    contact.email,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+function safetySections(snapshot: DatasheetSnapshot) {
+  const { safety, language } = snapshot;
+  if (!safety) return [];
+  const { assessment, mode } = safety;
+  const t = safetyLabels[templateLanguage(language)];
+  const labels = datasheetLabels(language);
+  const rows: Array<{ label: string; value: string }> = [
+    {
+      label: t.context,
+      value: [
+        mode === "preview" ? t.internal : null,
+        t[assessment.status],
+        assessment.market,
+        language,
+        assessment.profile &&
+          `${assessment.profile.label} · ${labels.revision} ${assessment.profile.version}`,
+        assessment.evaluatedAt,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    },
+  ];
+  if (assessment.set)
+    rows.push({
+      label: t.bill,
+      value: `${labels.revision} ${assessment.set.version}`,
+    });
+
+  function productRows(product: SafetyProduct) {
+    const { identity, ce, declarations, warnings } = product;
+    return [
+      ...(identity.model ? [{ label: t.model, value: identity.model }] : []),
+      ...(identity.variant?.options.length
+        ? [
+            {
+              label: t.variant,
+              value: identity.variant.options
+                .map(({ label }) => label)
+                .join(" · "),
+            },
+          ]
+        : []),
+      ...(product.manufacturer
+        ? [
+            {
+              label: labels.manufacturer,
+              value: contactText(product.manufacturer),
+            },
+          ]
+        : []),
+      ...(product.responsible
+        ? [{ label: t.responsible, value: contactText(product.responsible) }]
+        : []),
+      {
+        label: t.ce,
+        value: [t[ce.state], ce.marking].filter(Boolean).join(" · "),
+      },
+      ...warnings
+        .filter((warning) => warning.language === language)
+        .map((warning) => ({
+          label: `${t.warning} (${warning.language}, ${labels.revision} ${warning.revision})`,
+          value: warning.text,
+        })),
+      ...(product.warningApplicability === "not_applicable"
+        ? [{ label: t.warning, value: t.noWarning }]
+        : []),
+      ...declarations.map((declaration) => ({
+        label: t.declaration,
+        value: [
+          declaration.title,
+          declaration.reference,
+          `${labels.revision} ${declaration.versionLabel}`,
+          declaration.releaseId ? null : t.internalEvidence,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      })),
+    ];
+  }
+  if (assessment.product) rows.push(...productRows(assessment.product));
+  return [
+    { title: t.title, rows },
+    ...assessment.items.map((product) => ({
+      title: `${t.component} ${product.identity.sku} · ${product.identity.name}`,
+      rows: productRows(product),
+    })),
+  ];
+}
+
 const documentNames: Record<string, readonly [string, string, string]> = {
   datasheet: [
     "Technical data sheet",
@@ -196,6 +430,7 @@ export function renderDatasheet(
     logo,
     identity,
     sections: [
+      ...safetySections(snapshot),
       ...(product.shortDescription
         ? [{ title: t.summary, description: product.shortDescription }]
         : []),

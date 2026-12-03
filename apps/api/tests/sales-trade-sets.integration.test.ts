@@ -26,6 +26,11 @@ import {
   saveBomDraft,
 } from "../src/modules/inventory/bundles.ts";
 import { moveStock } from "../src/modules/inventory/contract.ts";
+import { assessProductSafety } from "../src/modules/inventory/product-safety-check.ts";
+import {
+  createSafetyProfile,
+  writeProductSafety,
+} from "../src/modules/inventory/product-safety.ts";
 import * as sales from "../src/modules/sales/contract.ts";
 import * as shipping from "../src/modules/logistics/service.ts";
 import { setShippingCarrierForTests } from "../src/modules/logistics/carrier.ts";
@@ -462,6 +467,106 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         ).toMatchObject({ reserved: 0, canceled: 4, outstanding: 0 });
       });
       expect(await balances([part.itemId])).toEqual([[10, 0]]);
+    });
+
+    it("assesses a historical order against frozen component identities without deriving CE applicability for the set", async () => {
+      await fixture.run(async (tx, scope) => {
+        const original = await component(tx, scope, 1, 10);
+        const replacement = await component(tx, scope, 2, 10);
+        const articleId = await bundle(tx, scope, [original]);
+        const purchase = await order(tx, scope, {
+          articleId,
+          setLocation: warehouse,
+        });
+        const line = purchase.lines[0]!;
+        await publishBom(tx, scope, articleId, [replacement]);
+
+        const project = await tx.project.findUniqueOrThrow({
+          where: { id: scope.projectId },
+          select: { language: true },
+        });
+        const profile = await createSafetyProfile(tx, scope, {
+          key: "historical-set-check",
+          label: "Historical set check",
+          baseVersion: null,
+          channel: "internal",
+          market: "DE",
+          language: project.language,
+          rules: ["identity", "ce"],
+          warningLanguages: [],
+          requireModel: false,
+          requireGtin: false,
+          includeComponents: true,
+        });
+        for (const part of [original, replacement]) {
+          const article = await tx.inventoryArticle.findUniqueOrThrow({
+            where: { id: part.articleId },
+            select: { version: true },
+          });
+          await writeProductSafety(tx, scope, part.articleId, {
+            version: article.version,
+            model: null,
+            responsible: null,
+            warningApplicability: { state: "unknown", reason: null },
+            ce: {
+              state: "not_applicable",
+              reason: "Synthetic fixture scope",
+              marking: null,
+            },
+          });
+        }
+        const context = {
+          channel: profile.channel,
+          market: profile.market,
+          language: profile.language,
+          profileId: profile.id,
+        };
+        const historical = await assessProductSafety(tx, scope, articleId, {
+          ...context,
+          orderLineId: line.id,
+        });
+        const current = await assessProductSafety(
+          tx,
+          scope,
+          articleId,
+          context,
+        );
+        expect(historical).toMatchObject({
+          history: "current_assessment_of_order",
+          status: "incomplete",
+          set: {
+            version: 1,
+            orderLineId: line.id,
+            componentIds: [original.articleId],
+          },
+          product: { identity: { articleId }, ce: { state: "unknown" } },
+          issues: [{ code: "CE_APPLICABILITY_UNKNOWN", articleId }],
+          items: [
+            {
+              identity: { articleId: original.articleId },
+              ce: { state: "not_applicable" },
+            },
+          ],
+        });
+        expect(current).toMatchObject({
+          history: "current_article",
+          set: {
+            version: 2,
+            orderLineId: null,
+            componentIds: [replacement.articleId],
+          },
+          items: [{ identity: { articleId: replacement.articleId } }],
+        });
+        expect(
+          (await sales.orderView(tx, scope, purchase.id)).lines[0],
+        ).toEqual(line);
+        await expect(
+          assessProductSafety(tx, scope, replacement.articleId, {
+            ...context,
+            orderLineId: line.id,
+          }),
+        ).rejects.toMatchObject({ code: "NOT_FOUND" });
+      });
     });
 
     it("pins the sold BOM across versions, invoices one line, ships whole sets and returns the original components", async () => {

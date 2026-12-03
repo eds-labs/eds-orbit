@@ -19,6 +19,7 @@ export {
 } from "./service.ts";
 
 import { z } from "zod";
+import { setSnapshot } from "../../../../../packages/schemas/src/inventory-bundles.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { DomainError } from "../../shared.ts";
@@ -123,6 +124,37 @@ export async function saleLineReference(tx: DbTx, s: Scope, id: string) {
   });
   if (!line) throw new DomainError("NOT_FOUND", 404);
   return line;
+}
+export async function orderProductReference(tx: DbTx, s: Scope, id: string) {
+  const line = await saleLineReference(tx, s, id);
+  const articleId =
+    line.articleId ??
+    (line.itemId
+      ? ((
+          await tx.financeStockItem.findFirst({
+            where: {
+              workspaceId: s.workspaceId,
+              projectId: s.projectId,
+              id: line.itemId,
+            },
+            select: { articleId: true },
+          })
+        )?.articleId ?? null)
+      : null);
+  const snapshot = setSnapshot.safeParse(line.setSnapshot);
+  const set =
+    snapshot.success &&
+    snapshot.data.articleId === articleId &&
+    snapshot.data.versionId === line.setVersionId
+      ? {
+          versionId: snapshot.data.versionId,
+          version: snapshot.data.version,
+          componentIds: snapshot.data.components.map(
+            ({ articleId: componentId }) => componentId,
+          ),
+        }
+      : null;
+  return { articleId, set };
 }
 export async function listFulfilments(tx: DbTx, s: Scope) {
   await readReference(tx, s);

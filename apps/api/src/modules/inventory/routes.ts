@@ -1,4 +1,5 @@
 import { registerRelationRoutes } from "./relation-routes.ts";
+import { registerProductSafetyRoutes } from "./product-safety-routes.ts";
 import {
   bomActivation,
   bomDraft,
@@ -121,6 +122,7 @@ export const routes: RoutesContribution = (context) => {
   registerAttributeAdminRoutes(context, base, routeContract);
   registerVariantRoutes(context, base, routeContract);
   registerRelationRoutes(context, base, routeContract);
+  registerProductSafetyRoutes(context, base, routeContract);
   registerVariantContentRoutes(context, base, routeContract);
   registerVariantMasterRoutes(context, base, routeContract);
   registerInventoryContentAiRoutes(context, base);

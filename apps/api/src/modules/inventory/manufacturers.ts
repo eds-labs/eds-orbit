@@ -261,6 +261,18 @@ async function replaceAddresses(
     select: { id: true },
   });
   const keep = suppliedIds(rows, prior, "PARTNER_ADDRESS_INVALID");
+  const removed = prior
+    .filter(({ id }) => !keep.includes(id))
+    .map(({ id }) => id);
+  if (
+    removed.length &&
+    (await tx.inventoryProductSafety.findFirst({
+      where: { ...where, addressId: { in: removed } },
+      select: { articleId: true },
+    }))
+  )
+    throw new DomainError("SAFETY_PARTNER_REFERENCE_IN_USE", 409);
+
   await tx.businessPartnerAddress.deleteMany({
     where: { ...where, id: { notIn: keep } },
   });
@@ -295,6 +307,18 @@ async function replaceContacts(
     select: { id: true, preferred: true },
   });
   const keep = suppliedIds(rows, prior, "PARTNER_CONTACT_INVALID");
+  const removed = prior
+    .filter(({ id }) => !keep.includes(id))
+    .map(({ id }) => id);
+  if (
+    removed.length &&
+    (await tx.inventoryProductSafety.findFirst({
+      where: { ...where, contactId: { in: removed } },
+      select: { articleId: true },
+    }))
+  )
+    throw new DomainError("SAFETY_PARTNER_REFERENCE_IN_USE", 409);
+
   await tx.businessPartnerContact.deleteMany({
     where: { ...where, id: { notIn: keep } },
   });

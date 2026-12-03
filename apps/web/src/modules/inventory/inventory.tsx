@@ -59,6 +59,7 @@ import { BundleListFilters, bundleListColumns } from "./bundle-list";
 import { useBundleDraft } from "./bundle-draft";
 import { relationPath, useRelationDraft } from "./relation-draft";
 import { ArticleDetails } from "./article-details";
+import { safetyPath, useSafetyDraft } from "./safety-draft";
 import { ArticleMakerPicker } from "./article-maker-fields";
 import { ArticleClassificationFilter } from "./classification-filter";
 import { ArticleAttributeFilter } from "./article-attribute-filter";
@@ -130,6 +131,7 @@ function ArticleWorkspace({
 }) {
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const params = useSearchParams();
+  const safetyOrderLineId = params.get("safetyOrderLineId");
   const { project } = useWorkspace();
   const contentLanguage = useId();
   const [context, setContext] = useState(() => {
@@ -270,7 +272,10 @@ function ArticleWorkspace({
     articleId: selectedId,
     base,
     onSaved: onChanged,
-    onWritten: (previous, next) => relationDraft.advanceRevision(previous, next),
+    onWritten: (previous, next) => {
+      relationDraft.advanceRevision(previous, next);
+      safetyDraft.advanceRevision(previous, next);
+    },
   });
   const relationDraft = useRelationDraft({
     scopeKey,
@@ -279,6 +284,16 @@ function ArticleWorkspace({
     write: write && !detail.error && !list.error,
     onChanged: (previous, next) => {
       draft.advanceRelatedRevision(previous, next);
+      safetyDraft.advanceRevision(previous, next);
+      onChanged();
+    },
+  });
+  const safetyDraft = useSafetyDraft({
+    scopeKey, write: write && !detail.error && !list.error,
+    path: selectedId ? safetyPath(base, selectedId) : null,
+    onChanged: (previous, next) => {
+      draft.advanceRelatedRevision(previous, next);
+      relationDraft.advanceRevision(previous, next);
       onChanged();
     },
   });
@@ -292,20 +307,22 @@ function ArticleWorkspace({
     write: write && !detail.error && !list.error,
     onChanged,
   });
-  const dirty = draft.dirty || bundleDraft.dirty || relationDraft.dirty;
-  const saving = draft.saving || bundleDraft.saving || relationDraft.saving;
-  const selectedArticleHref = article
-    ? articleHref(projectId, article.id)
-    : undefined;
+  const dirty = draft.dirty || bundleDraft.dirty || relationDraft.dirty || safetyDraft.dirty;
+  const saving = draft.saving || bundleDraft.saving || relationDraft.saving || safetyDraft.saving;
+  const selectedArticlePath = article ? articleHref(projectId, article.id) : undefined;
+  const selectedArticleHref = selectedArticlePath && safetyOrderLineId
+    ? `${selectedArticlePath}?${new URLSearchParams({ safetyOrderLineId })}`
+    : selectedArticlePath;
   const transition = useRecordTransition({
     dirty,
     saving,
     save: async () =>
       (!draft.dirty || await draft.save()) &&
       (!bundleDraft.dirty || await bundleDraft.save()) &&
-      (!relationDraft.dirty || await relationDraft.save()),
-    discard: () => { draft.discard(); bundleDraft.discard(); relationDraft.discard(); },
-    preserveDraftOnPath: selectedArticleHref,
+      (!relationDraft.dirty || await relationDraft.save()) &&
+      (!safetyDraft.dirty || await safetyDraft.save()),
+    discard: () => { draft.discard(); bundleDraft.discard(); relationDraft.discard(); safetyDraft.discard(); },
+    preserveDraftOnPath: selectedArticlePath,
     locale,
   });
 
@@ -1191,6 +1208,9 @@ function ArticleWorkspace({
             draft={draft}
             bundleDraft={bundleDraft}
             relationDraft={relationDraft}
+            safetyDraft={safetyDraft}
+            safetyOrderLineId={safetyOrderLineId}
+            safetyProfileWrite={settings}
             relationLocale={selectedContentLocale}
             projectId={projectId}
             categories={categories}

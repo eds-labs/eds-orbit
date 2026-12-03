@@ -179,6 +179,51 @@ test("sells, picks, delivers and partially cancels a whole trade set", async ({
   const order = page.getByRole("article").filter({
     has: page.getByRole("heading", { name: bundleName, exact: true }),
   });
+  const safetyProfile = await write<{ id: string }>(
+    page,
+    "POST",
+    inventory + "/safety-profiles",
+    {
+      key: "set-history-" + suffix,
+      label: "Historical set component check",
+      baseVersion: null,
+      channel: "internal",
+      market: "DE",
+      language: "en",
+      rules: ["identity"],
+      warningLanguages: [],
+      requireGtin: false,
+      requireModel: false,
+      includeComponents: true,
+    },
+  );
+  await order
+    .getByRole("link", {
+      name: "Assess product safety using this order line",
+      exact: true,
+    })
+    .click();
+  await expect(page).toHaveURL(
+    new RegExp("/inventory/articles/" + bundle.id + "\\?safetyOrderLineId="),
+  );
+  await expect(
+    page.getByText(
+      /^This current assessment uses the component identities stored with the order line/,
+    ),
+  ).toBeVisible();
+  await page
+    .getByLabel("Assessment profile", { exact: true })
+    .selectOption(safetyProfile.id);
+  await page
+    .getByRole("button", { name: "Assess current data", exact: true })
+    .click();
+  await expect(page.getByText(/^Bill of materials version 1/)).toBeVisible();
+  const sources = page.getByText("Set components assessed separately", {
+    exact: true,
+  });
+  await sources.click();
+  await expect(sources.locator("..")).toContainText(partName);
+  await page.goto(path + "/sales");
   await order.getByText("Change bundle reservation", { exact: true }).click();
   await order.getByLabel("Sets to reserve", { exact: true }).fill("3");
   await order

@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  productSafetyAssessment,
+  safetyContextQuery,
+} from "../../../../../packages/schemas/src/inventory-safety.ts";
 import { languageCode } from "../../../../../packages/schemas/src/project-settings.ts";
 
 export const datasheetTemplate = z.literal("standard-v1");
@@ -6,6 +10,13 @@ const uuid = z.uuid().toLowerCase();
 const version = z.int().positive();
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
 const date = z.iso.datetime();
+const safetyMode = z.enum(["preview", "regulated"]);
+const { market, profileId } = safetyContextQuery.shape;
+const safetySelection = z.strictObject({
+  mode: safetyMode,
+  market,
+  profileId,
+});
 const fields = z.strictObject({
   language: languageCode,
   template: datasheetTemplate,
@@ -17,11 +28,23 @@ const fields = z.strictObject({
     .refine((ids) => ids.length === new Set(ids).size)
     .default([]),
   companyLogoAssignmentId: uuid.optional(),
+  safety: safetySelection.optional(),
 });
 const targetPresent = ({ assignmentId, version }: z.output<typeof fields>) =>
   Boolean(assignmentId) === Boolean(version);
 
-export const datasheetSourceQuery = z.strictObject({ language: languageCode });
+export const datasheetSourceQuery = z
+  .strictObject({
+    language: languageCode,
+    safetyMode: safetyMode.optional(),
+    market,
+    profileId,
+  })
+  .refine(
+    ({ safetyMode, market, profileId }) =>
+      safetyMode !== undefined ||
+      (market === undefined && profileId === undefined),
+  );
 export const datasheetPreviewInput = fields.refine(targetPresent, {
   path: ["version"],
 });
@@ -103,6 +126,12 @@ export const datasheetSnapshot = z.strictObject({
       language: caption,
     }),
   ),
+  safety: z
+    .strictObject({
+      mode: safetyMode,
+      assessment: productSafetyAssessment,
+    })
+    .optional(),
 });
 export type DatasheetSnapshot = z.output<typeof datasheetSnapshot>;
 export const datasheetPreviewView = z.strictObject({

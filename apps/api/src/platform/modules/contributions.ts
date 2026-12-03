@@ -95,6 +95,11 @@ export type WebhookEventDef = {
 export type ModuleContributions = {
   businessPartnerExtension?: BusinessPartnerExtension;
   customerObjects?: readonly CustomerObjectProvider[];
+  /** Identifies an ordered product and its frozen component identities after commercial read authorization. */
+  orderProductReference?: (tx: DbTx, scope: Scope, lineId: string) => Promise<{
+    articleId: string | null;
+    set: { versionId: string; version: number; componentIds: string[] } | null;
+  }>;
   /** Optional privacy-preserving attendance reconciliation; never writes attendance. */
   timeAvailability?: (tx: DbTx, scope: Scope, input: { userId: string; startsAt: string; endsAt: string }) => Promise<{ availableMinutes: number | null }>;
 
@@ -1498,6 +1503,10 @@ export function registeredTeamSources(): Array<[string, TeamSource]> {
 /** A registered document owner retains activation and permission checks. */
 export function registeredDocumentReference(owner: string) {
   return current().byModule.get(owner)?.releasedDocumentReference;
+}
+
+export function registeredOrderProductReference(owner: string) {
+  return current().byModule.get(owner)?.orderProductReference;
 }
 
 /** Providers retain their own object and personnel authorization. */

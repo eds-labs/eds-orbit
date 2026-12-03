@@ -333,6 +333,9 @@ try {
   await migrator.query(
     sql("202612030002_inventory_article_relations"),
   );
+  await migrator.query(
+    sql("202612030003_inventory_product_safety"),
+  );
 
   const grants = spawnSync(
     process.execPath,

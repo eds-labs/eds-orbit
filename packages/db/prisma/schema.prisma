@@ -4037,6 +4037,7 @@ model BusinessPartnerAddress {
   countryCode String
 
   @@index([projectId, partnerId])
+  @@unique([workspaceId, projectId, partnerId, id], map: "inventory_safety_address_scope_key")
 }
 
 /// Shared company-level or designated external contact, bounded by the calling role.
@@ -4055,6 +4056,7 @@ model BusinessPartnerContact {
   preferred   Boolean @default(false)
 
   @@index([projectId, partnerId])
+  @@unique([workspaceId, projectId, partnerId, id], map: "inventory_safety_contact_scope_key")
 }
 
 /// Inventory profile. The canonical legal party is the existing FinanceCounterparty.
@@ -4874,4 +4876,114 @@ model FinanceDocumentHandoff {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   @@unique([projectId, id])
   @@unique([projectId, sourceModule, sourceDocumentId])
+}
+
+/// Explicit safety decisions for one concrete article.
+model InventoryProductSafety {
+  workspaceId       String    @db.Uuid
+  projectId         String    @db.Uuid
+  articleId         String    @db.Uuid
+  model             String?
+  partnerId         String?   @db.Uuid
+  addressId         String?   @db.Uuid
+  contactId         String?   @db.Uuid
+  responsibleRole   String?
+  responsibleReason String?
+  responsibleFrom   DateTime? @db.Date
+  responsibleUntil  DateTime? @db.Date
+  warningState      String    @default("unknown")
+  warningReason     String?
+  ceState           String    @default("unknown")
+  ceReason          String?
+  ceMarking         String?
+  updatedAt         DateTime  @default(now()) @db.Timestamptz(3)
+  updatedBy         String
+
+  @@id([projectId, articleId])
+  @@index([projectId, partnerId], map: "inventory_safety_party_idx")
+}
+
+/// Immutable decisions with the actor and time for audit, independent of later party edits.
+model InventoryProductSafetyRevision {
+  id             String   @id @db.Uuid
+  workspaceId    String   @db.Uuid
+  projectId      String   @db.Uuid
+  articleId      String   @db.Uuid
+  articleVersion Int
+  settings       Json
+  recordedAt     DateTime @default(now()) @db.Timestamptz(3)
+  recordedBy     String
+
+  @@unique([projectId, articleId, articleVersion])
+}
+
+/// Each semantic edit creates another immutable article and language revision.
+model InventorySafetyWarningRevision {
+  id               String   @id @db.Uuid
+  workspaceId      String   @db.Uuid
+  projectId        String   @db.Uuid
+  articleId        String   @db.Uuid
+  language         String
+  revision         Int
+  status           String
+  body             Json?
+  sourceRevisionId String?  @db.Uuid
+  source           String?
+  recordedAt       DateTime @default(now()) @db.Timestamptz(3)
+  recordedBy       String
+
+  @@unique([workspaceId, projectId, id])
+  @@unique([projectId, articleId, language, revision])
+}
+
+/// A pinned inventory document use and version with independent explicit coverage.
+model InventoryProductDeclaration {
+  id             String    @id @db.Uuid
+  workspaceId    String    @db.Uuid
+  projectId      String    @db.Uuid
+  ownerArticleId String    @db.Uuid
+  assignmentId   String    @db.Uuid
+  assetId        String    @db.Uuid
+  fileVersionId  String    @db.Uuid
+  reference      String
+  reviewOn       DateTime? @db.Date
+  archivedAt     DateTime? @db.Timestamptz(3)
+  archivedBy     String?
+  recordedAt     DateTime  @default(now()) @db.Timestamptz(3)
+  recordedBy     String
+
+  @@unique([workspaceId, projectId, id])
+  @@index([projectId, ownerArticleId], map: "inventory_declaration_owner_idx")
+}
+
+model InventoryProductDeclarationArticle {
+  workspaceId   String @db.Uuid
+  projectId     String @db.Uuid
+  declarationId String @db.Uuid
+  articleId     String @db.Uuid
+
+  @@id([projectId, declarationId, articleId])
+  @@index([projectId, articleId], map: "inventory_declaration_coverage_idx")
+}
+
+/// Inventory review profiles are immutable revisions, scoped to one context.
+model InventorySafetyProfile {
+  id                String   @id @db.Uuid
+  workspaceId       String   @db.Uuid
+  projectId         String   @db.Uuid
+  key               String
+  label             String
+  version           Int
+  market            String
+  language          String
+  channel           String
+  rules             String[]
+  warningLanguages  String[] @default([])
+  requireGtin       Boolean
+  requireModel      Boolean
+  includeComponents Boolean
+  recordedAt        DateTime @default(now()) @db.Timestamptz(3)
+  recordedBy        String
+
+  @@unique([projectId, key, version])
 }

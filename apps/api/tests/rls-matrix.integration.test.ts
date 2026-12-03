@@ -50,6 +50,12 @@ const PROJECT_TABLES = [
   "InventoryArticleRelation",
   "InventoryArticleRelationPolicy",
   "InventoryArticleRelationExclusion",
+  "InventoryProductSafety",
+  "InventoryProductSafetyRevision",
+  "InventorySafetyWarningRevision",
+  "InventoryProductDeclaration",
+  "InventoryProductDeclarationArticle",
+  "InventorySafetyProfile",
   "InventoryArticleAttribute",
   "InventoryArticleContent",
   "InventoryArticleAttributeOption",
@@ -304,6 +310,12 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     InventoryArticleRelation: [true, true, false, false],
     InventoryArticleRelationPolicy: [true, true, false, false],
     InventoryArticleRelationExclusion: [true, true, false, true],
+    InventoryProductSafety: [true, true, false, false],
+    InventoryProductSafetyRevision: [true, true, false, false],
+    InventorySafetyWarningRevision: [true, true, false, false],
+    InventoryProductDeclaration: [true, true, false, false],
+    InventoryProductDeclarationArticle: [true, true, false, false],
+    InventorySafetyProfile: [true, true, false, false],
     InventoryArticleContent: [true, true, false, false],
     InventoryArticleAttribute: [true, true, false, true],
     InventoryArticleAttributeOption: [true, true, false, true],
@@ -1122,6 +1134,31 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       await tx.inventoryArticleRelationExclusion.create({ data: { ...projectScope, articleId: article.id, kind: "cross_sell", targetArticleId: set.id } });
       const parentDefaults = { ...projectScope, groupId: variantGroup.id };
       const childPolicy = { ...projectScope, articleId: article.id };
+      await tx.inventoryProductSafety.create({
+        data: { ...childPolicy, updatedBy: s.userId },
+      });
+      await tx.inventoryProductSafetyRevision.create({
+        data: { ...attributeRow(), articleId: article.id, articleVersion: 1, settings: { model: null }, recordedBy: s.userId },
+      });
+      await tx.inventorySafetyWarningRevision.create({
+        data: { ...attributeRow(), articleId: article.id, language: "en", revision: 1, status: "draft", recordedBy: s.userId },
+      });
+      const declaration = await tx.inventoryProductDeclaration.create({
+        data: {
+          ...attributeRow(), ownerArticleId: article.id, assignmentId: groupImage.id, assetId: imageAsset.id,
+          fileVersionId: imageVersion.id, reference: "Fixture access reference", recordedBy: s.userId,
+        },
+      });
+      await tx.inventoryProductDeclarationArticle.create({
+        data: { ...childPolicy, declarationId: declaration.id },
+      });
+      await tx.inventorySafetyProfile.create({
+        data: {
+          ...attributeRow(), key: "internal", label: "Fixture", version: 1, market: "DE", language: "en", channel: "internal",
+          rules: ["identity"], requireGtin: false, requireModel: false, includeComponents: false, recordedBy: s.userId,
+        },
+      });
+
       const groupAttribute = await tx.inventoryVariantGroupAttribute.create({
         data: {
           ...attributeRow(), groupId: variantGroup.id,
@@ -2377,6 +2414,12 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       InventoryArticleRelation: ["active", "note", "sortOrder", "updatedAt", "updatedBy", "version"],
       InventoryArticleRelationPolicy: ["replaceKinds"],
       InventoryArticleRelationExclusion: [],
+      InventoryProductSafety: ["addressId", "ceMarking", "ceReason", "ceState", "contactId", "model", "partnerId", "responsibleFrom", "responsibleReason", "responsibleRole", "responsibleUntil", "updatedAt", "updatedBy", "warningReason", "warningState"],
+      InventoryProductSafetyRevision: [],
+      InventorySafetyWarningRevision: [],
+      InventoryProductDeclaration: ["archivedAt", "archivedBy"],
+      InventoryProductDeclarationArticle: [],
+      InventorySafetyProfile: [],
       InventoryArticleAttribute: [
         "booleanValue",
         "numericValue",

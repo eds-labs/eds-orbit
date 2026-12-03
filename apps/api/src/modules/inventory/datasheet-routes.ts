@@ -42,12 +42,15 @@ export function registerInventoryDatasheetRoutes(
     routeContract(datasheetSourcesView, { querystring: datasheetSourceQuery }),
     (req, reply) => {
       reply.header("Cache-Control", "private, no-store");
+      const { language, safetyMode, market, profileId } =
+        datasheetSourceQuery.parse(req.query);
       return inModule(auth, req, WRITE, (tx, actor) =>
         datasheetSources(
           tx,
           actor,
           idOf(req),
-          datasheetSourceQuery.parse(req.query).language,
+          language,
+          safetyMode ? { mode: safetyMode, market, profileId } : undefined,
         ),
       );
     },

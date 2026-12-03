@@ -1,0 +1,65 @@
+.stack {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.stack :is(h3, h4, p, dl, ul) {
+  margin-block: 0;
+  overflow-wrap: anywhere;
+}
+
+.fields,
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 12px 18px;
+}
+
+.fields > *,
+.facts > * {
+  min-width: 0;
+}
+
+.fields :global(.input),
+.stack :global(.input) {
+  width: 100%;
+  min-width: 0;
+}
+
+.fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.facts dt {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.facts dd {
+  margin: 4px 0 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.records {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.records > li {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 12px;
+}
