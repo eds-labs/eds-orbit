@@ -7,10 +7,10 @@ AP00 status is historical evidence. The package reports record checks run in thi
 
 | Layer | Verified | Implemented | Partial | Missing |
 | --- | ---: | ---: | ---: | ---: |
-| Database | 79 | 0 | 32 | 46 |
-| Backend | 79 | 0 | 32 | 46 |
-| Frontend | 78 | 0 | 30 | 49 |
-| Tests | 78 | 0 | 30 | 49 |
+| Database | 80 | 0 | 32 | 45 |
+| Backend | 80 | 0 | 32 | 45 |
+| Frontend | 79 | 0 | 30 | 48 |
+| Tests | 79 | 0 | 30 | 48 |
 
 ## AP02.1 — Gemeinsamer Geschäftspartnerstamm
 
@@ -122,7 +122,7 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | LIE-028 | Liefertage | missing | missing | missing | missing | Define calendar timezone, business-day semantics and exception source. |
 | LIE-029 | Lieferbedingungen | missing | missing | missing | missing | Create reusable supplier delivery conditions with order snapshot where applicable. |
 | LIE-030 | Dropshipping aktiv | verified | verified | verified | verified | An authorized Sales order is handed to Purchasing, released with an exact supplier quote and completed by Logistics as a native Sales delivery and supplier-tracked shipment. Independent rights, order locks and replay protect the workflow without warehouse stock or receipts. |
-| LIE-031 | Dropshipping-Gebühren | missing | missing | missing | missing | Define fee rules and snapshot on outsourced fulfillment/settlement. |
+| LIE-031 | Dropshipping-Gebühren | verified | verified | verified | verified | Purchasing owners configure one exact net fee per supplier and direct order. The buyer reviews the fee, and the release pins the supplier version, fee, goods subtotal and same-currency net total. Retried or historical releases preserve their recorded terms. |
 | LIE-032 | Erlaubte Lieferländer | verified | verified | verified | verified | The native Sales destination fixes the handoff country. Purchasing enforces active supplier and source country policy at release and Logistics rechecks that policy and Inventory country and transport rules at dispatch. |
 | LIE-051 | Konditionsvereinbarungen | partial | partial | partial | partial | Decide when a document is sufficient and when terms must be represented by enforceable rules linked to its approved revision. |
 | STD-006 | Zahlungsarten | verified | verified | verified | verified | Finance condition definitions, explicit Sales snapshots, scoped permissions and browser editing passed isolated verification. |

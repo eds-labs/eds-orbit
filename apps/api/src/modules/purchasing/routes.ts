@@ -12,6 +12,14 @@ import {
   supplierDropshippingUpdate,
 } from "../../../../../packages/schemas/src/purchasing-dropshipping.ts";
 import {
+  supplierDropshippingFeeUpdate,
+  supplierDropshippingFeeView,
+} from "../../../../../packages/schemas/src/purchasing-dropshipping-fee.ts";
+import {
+  readSupplierDropshippingFee,
+  updateSupplierDropshippingFee,
+} from "./dropshipping-fee.ts";
+import {
   readSupplierDropshipping,
   updateSupplierDropshipping,
 } from "./dropshipping-policy.ts";
@@ -327,6 +335,27 @@ export const routes: RoutesContribution = ({ app, auth }) => {
           scope,
           id(req),
           supplierDropshippingUpdate.parse(req.body),
+        ),
+      ),
+  );
+  app.get(
+    `${supplierPath}/:id/dropshipping-fee`,
+    route(supplierDropshippingFeeView),
+    (req) =>
+      inPurchasing(req, DROPSHIPPING_MANAGE, (tx, scope) =>
+        readSupplierDropshippingFee(tx, scope, id(req)),
+      ),
+  );
+  app.put(
+    `${supplierPath}/:id/dropshipping-fee`,
+    route(supplierDropshippingFeeView, { body: supplierDropshippingFeeUpdate }),
+    (req) =>
+      inPurchasing(req, DROPSHIPPING_MANAGE, (tx, scope) =>
+        updateSupplierDropshippingFee(
+          tx,
+          scope,
+          id(req),
+          supplierDropshippingFeeUpdate.parse(req.body),
         ),
       ),
   );

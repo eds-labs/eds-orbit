@@ -1,4 +1,10 @@
 import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
+import {
+  decimalToMicros,
+  formatMicros,
+} from "../../../../../packages/money/src/index.ts";
+import type { DirectCandidates } from "../../../../../packages/schemas/src/direct-fulfillment.ts";
+import type { DropshippingFee } from "../../../../../packages/schemas/src/purchasing-dropshipping-fee.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
   purchaseQuantity,
@@ -14,6 +20,7 @@ import {
   purchasingPriceUnits,
   requirePurchasableArticle,
 } from "../inventory/contract.ts";
+import { projectDropshippingFee } from "./dropshipping-fee.ts";
 import { effectiveDropshippingCountries } from "./dropshipping-policy.ts";
 import { requirePurchaseOrderActor } from "./orders.ts";
 import { ORDER_ISSUE } from "./permissions.ts";
@@ -33,8 +40,11 @@ export type DirectPurchaseInput = {
   country: string;
   supplierId: string;
   currency: string;
+  expectedSupplierVersion?: number;
   lines: readonly DirectPurchaseLine[];
 };
+
+type SupplierFeeColumns = Parameters<typeof projectDropshippingFee>[0];
 
 export type DirectPurchaseQuote = {
   supplierId: string;
@@ -42,6 +52,7 @@ export type DirectPurchaseQuote = {
   supplierVersion: number;
   currency: string;
   asOf: string;
+  amounts: { goodsNet: string; fee: DropshippingFee | null; totalNet: string };
   lines: (DirectPurchaseLine & {
     sourceVersion: number;
     supplierSku: string;
@@ -52,15 +63,9 @@ export type DirectPurchaseQuote = {
 
 type CandidateLine = Omit<DirectPurchaseLine, "sourceId">;
 type CandidateSource = { sourceId: string; supplierSku: string };
-type CandidateSupplier = {
-  supplierId: string;
-  supplierName: string;
-  lines: { lineId: string; sources: CandidateSource[] }[];
-};
-
 const supplierPageSize = 25;
 
-/** Page suppliers eligible for every selected line without disclosing prices. */
+/** Page eligible suppliers and their fixed fees without loading catalog prices. */
 export async function listDirectPurchaseCandidates(
   tx: DbTx,
   scope: Scope,
@@ -73,10 +78,7 @@ export async function listDirectPurchaseCandidates(
     lines: readonly CandidateLine[];
     afterSupplierId?: string;
   },
-): Promise<{
-  suppliers: CandidateSupplier[];
-  nextAfterSupplierId: string | null;
-}> {
+): Promise<DirectCandidates> {
   const actor = await requirePurchaseOrderActor(tx, scope, ORDER_ISSUE);
   if (!lines.length) throw new DomainError("PURCHASE_ORDER_INCOMPLETE", 409);
   const articles = [...new Set(lines.map(({ articleId }) => articleId))];
@@ -88,13 +90,16 @@ export async function listDirectPurchaseCandidates(
 
   // The WHERE clause mirrors effectiveDropshippingCountries before paging.
   const rows = await tx.$queryRaw<
-    {
+    (SupplierFeeColumns & {
       supplierId: string;
       supplierName: string;
+      supplierVersion: number;
       sources: (CandidateSource & { articleId: string })[];
-    }[]
+    })[]
   >`
     SELECT supplier.id AS "supplierId", partner.name AS "supplierName",
+      supplier.version AS "supplierVersion",
+      supplier."dropshipFeeNetMicros", supplier."dropshipFeeCurrency",
       jsonb_agg(jsonb_build_object(
         'sourceId', source.id,
         'articleId', source."articleId",
@@ -120,24 +125,25 @@ export async function listDirectPurchaseCandidates(
     LIMIT ${supplierPageSize + 1}
   `;
 
-  const suppliers = rows
-    .slice(0, supplierPageSize)
-    .map(({ supplierId, supplierName, sources }) => {
-      const byArticle = new Map<string, CandidateSource[]>();
-      for (const { articleId, sourceId, supplierSku } of sources) {
-        const choices = byArticle.get(articleId) ?? [];
-        choices.push({ sourceId, supplierSku });
-        byArticle.set(articleId, choices);
-      }
-      return {
-        supplierId,
-        supplierName,
-        lines: lines.map(({ lineId, articleId }) => ({
-          lineId,
-          sources: byArticle.get(articleId) ?? [],
-        })),
-      };
-    });
+  const suppliers = rows.slice(0, supplierPageSize).map((supplier) => {
+    const { supplierId, supplierName, supplierVersion, sources } = supplier;
+    const byArticle = new Map<string, CandidateSource[]>();
+    for (const { articleId, sourceId, supplierSku } of sources) {
+      const choices = byArticle.get(articleId) ?? [];
+      choices.push({ sourceId, supplierSku });
+      byArticle.set(articleId, choices);
+    }
+    return {
+      supplierId,
+      supplierName,
+      supplierVersion,
+      fee: projectDropshippingFee(supplier),
+      lines: lines.map(({ lineId, articleId }) => ({
+        lineId,
+        sources: byArticle.get(articleId) ?? [],
+      })),
+    };
+  });
   return {
     suppliers,
     nextAfterSupplierId:
@@ -164,6 +170,8 @@ async function approvedSources(
         active: true,
         dropshipEnabled: true,
         dropshipCountries: true,
+        dropshipFeeNetMicros: true,
+        dropshipFeeCurrency: true,
       },
     }),
     tx.purchasingSupplierSource.findMany({
@@ -200,7 +208,13 @@ async function approvedSources(
 export async function quoteDirectPurchase(
   tx: DbTx,
   scope: Scope,
-  { country, supplierId, currency, lines }: DirectPurchaseInput,
+  {
+    country,
+    supplierId,
+    currency,
+    expectedSupplierVersion,
+    lines,
+  }: DirectPurchaseInput,
 ): Promise<DirectPurchaseQuote> {
   const actor = await requirePurchaseOrderActor(tx, scope, ORDER_ISSUE);
   if (!lines.length) throw new DomainError("PURCHASE_ORDER_INCOMPLETE", 409);
@@ -211,6 +225,15 @@ export async function quoteDirectPurchase(
     country,
     lines,
   );
+  const fee = projectDropshippingFee(supplier);
+  if (
+    (fee || expectedSupplierVersion !== undefined) &&
+    supplier.version !== expectedSupplierVersion
+  )
+    throw new DomainError("DROPSHIPPING_FEE_VERSION_CONFLICT", 409);
+  if (fee && fee.currency !== currency)
+    throw new DomainError("DROPSHIPPING_FEE_CURRENCY_MISMATCH", 409);
+
   const { name: supplierName } = await requirePartnerIdentity(
     tx,
     actor,
@@ -266,19 +289,35 @@ export async function quoteDirectPurchase(
       }),
     ),
   );
+  const issuedLines = lines.map(
+    ({ lineId, articleId, quantity, sourceId }) => ({
+      lineId,
+      articleId,
+      quantity,
+      sourceId,
+      ...quotedBySource.get(sourceId)!,
+    }),
+  );
+  const goodsNetMicros = issuedLines.reduce(
+    (total, { price, quantity }) =>
+      total + decimalToMicros(price.net) * BigInt(quantity),
+    0n,
+  );
   return {
     supplierId,
     supplierName,
     supplierVersion: supplier.version,
     currency,
     asOf,
-    lines: lines.map(({ lineId, articleId, quantity, sourceId }) => ({
-      lineId,
-      articleId,
-      quantity,
-      sourceId,
-      ...quotedBySource.get(sourceId)!,
-    })),
+    amounts: {
+      goodsNet: formatMicros(goodsNetMicros, 6),
+      fee,
+      totalNet: formatMicros(
+        goodsNetMicros + (supplier.dropshipFeeNetMicros ?? 0n),
+        6,
+      ),
+    },
+    lines: issuedLines,
   };
 }
 
@@ -286,7 +325,7 @@ export async function quoteDirectPurchase(
 export async function recheckDirectPurchase(
   tx: DbTx,
   scope: Scope,
-  { supplierId, lines }: DirectPurchaseQuote,
+  { supplierId, lines }: Pick<DirectPurchaseQuote, "supplierId" | "lines">,
   country: string,
 ): Promise<void> {
   await assertModuleEnabled(tx, scope, "purchasing");

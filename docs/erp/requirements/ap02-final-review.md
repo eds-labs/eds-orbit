@@ -1,6 +1,6 @@
 # AP02 local acceptance report
 
-The local branch is `codex/orbit-erp-ap02`. The [AP02.4 direct supplier fulfillment checkpoint](#ap024-direct-supplier-fulfillment-checkpoint) records the latest local continuation. The implementation baseline is `61a2e92982f4fe27347eab8d4c47479413c8332c`. The imported plan referenced AP01.4d `18a184d9`, which is an ancestor. This report records the local acceptance checkpoint. The [progress file](ap02-progress.md) links the individual package evidence, and the [four-layer matrix](ap02-status-matrix.md) records per-ID review.
+The local branch is `codex/orbit-erp-ap02`. The [AP02.4 supplier dropshipping fee checkpoint](#ap024-supplier-dropshipping-fee-checkpoint) records the latest local continuation. The implementation baseline is `61a2e92982f4fe27347eab8d4c47479413c8332c`. The imported plan referenced AP01.4d `18a184d9`, which is an ancestor. This report records the local acceptance checkpoint. The [progress file](ap02-progress.md) links the individual package evidence, and the [four-layer matrix](ap02-status-matrix.md) records per-ID review.
 
 ## AP02.9 acceptance on the corrected candidate
 
@@ -222,7 +222,7 @@ Lint, TypeScript, the optimized application build, framework checks, the AP02 pl
 
 ## AP02.4 direct supplier fulfillment checkpoint
 
-The continuation from `ad8b1626` verifies LIE-030 and LIE-032 across all four layers. The [current matrix](ap02-status-matrix.md) records **78 fully verified**, 33 mixed or intermediate and 46 missing across 157 AP02 primary requirements. AP02.4 has seven of 28 primary requirements verified in all four layers. LIE-031 fees and other supplier terms remain open. AP02.5 remains complete locally.
+The continuation from `ad8b1626` verifies LIE-030 and LIE-032 across all four layers. This historical checkpoint recorded **78 fully verified**, 33 mixed or intermediate and 46 missing across 157 AP02 primary requirements. AP02.4 had seven of 28 primary requirements verified in all four layers. LIE-031 was pending at that checkpoint. AP02.5 remains complete locally.
 
 The [package record](ap02-4-konditionen.md#direct-supplier-fulfillment) records the exact Sales, Purchasing and Logistics transitions, independent roles, protected ship-to data, no warehouse posting, and the no-provider manual supplier handoff. The authenticated web contract adds ten operations across nine paths and extends two Logistics history response schemas. The machine API is byte-identical.
 
@@ -233,3 +233,13 @@ The focused PostgreSQL runs passed 93 cases across ten suites. The migration reh
 The eight-shard run on the implementation checkpoint `be4fe4ec` reported 8,915 passed, nine skipped and three failed tests. The two registry failures led to explicit ownership for the Logistics workflow and the existing Purchasing price-list tables, plus a test of the composed platform route registration in `56787c08`. The third failure was a Matomo timeout during the parallel run. The two affected shards ran again on separate fresh databases and Redis namespaces. Shard 4 passed 1,052 cases and shard 6 passed 1,153 cases. Combining the six initially green shards and the two complete replays gives **8,918 passing tests and nine opt-in skips across 801 suites**, with zero remaining failures. The generated knowledge evaluation file was retained with the isolated logs and restored in the worktree.
 
 The corrected candidate passed lint, TypeScript, the optimized build and the complete framework check. Full logs and individual exit codes are in `.runtime/ap02/direct-fulfillment/full/`. Browser, API and migration evidence remains linked from the package record.
+
+## AP02.4 supplier dropshipping fee checkpoint
+
+The continuation from `05437bc9` verifies LIE-031 across all four layers. The [current matrix](ap02-status-matrix.md) records **79 fully verified**, 33 mixed or intermediate and 45 missing across 157 AP02 primary requirements. AP02.4 has eight of 28 primary requirements verified in all four layers. AP02.5 remains complete locally.
+
+The [package record](ap02-4-konditionen.md#supplier-dropshipping-fees) records the exact same-currency purchase calculation, owner-only configuration, stale-version review, immutable release and migration evidence. The authenticated web contract adds two operations on one supplier fee path and extends three direct purchase paths. The versioned machine API is byte-identical.
+
+The focused Vitest run passed 75 cases across nine suites. The access and RLS matrices passed another 33 cases. Six Chromium scenarios covered the fee editor, stale review, exact released total, dispatch and tracking, and existing sourcing and warehouse receipts. The previous whole-repository run belongs to the direct fulfillment checkpoint above. The latest upgrade rehearsal preserved the existing source prices and supplier values, checked unset fee defaults and grants, and matched all 115 migration checksums.
+
+Lint, TypeScript, the optimized build, framework alignment, the AP02 plan and ERP catalog validation passed.

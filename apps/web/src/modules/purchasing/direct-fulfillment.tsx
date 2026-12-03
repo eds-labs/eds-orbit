@@ -22,15 +22,24 @@ import type {
   DirectPurchasingQueue,
   DirectPurchasingRow,
 } from "../../../../../packages/schemas/src/direct-fulfillment";
+import type { SupplierDropshippingFeeView } from "../../../../../packages/schemas/src/purchasing-dropshipping-fee";
 import { label, purchasingError, useScopedResource } from "./requests";
 import styles from "./direct-fulfillment.module.css";
 import layout from "./supplier-workspace.module.css";
 
 type Labels = ReturnType<typeof label>;
 type Released = NonNullable<DirectPurchasingDetail["released"]>;
+type SupplierTerms = Pick<
+  DirectCandidates["suppliers"][number],
+  "supplierVersion" | "fee"
+>;
 
 const route = "purchasing/direct-fulfillment";
 const recordId = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+
+function exactAmount(net: string, currency: string, locale: string) {
+  return `${locale === "de" ? net.replace(".", ",") : net} ${currency}`;
+}
 
 export function PurchasingDirectFulfillment() {
   const { identity, project } = useWorkspace();
@@ -397,7 +406,11 @@ function ReleaseForm({
   const initial = useScopedResource<DirectCandidates>(candidatePath);
   const [more, setMore] = useState<DirectCandidates | null>(null);
   const [needsReconciliation, setNeedsReconciliation] = useState(false);
+  const [needsFeeRefresh, setNeedsFeeRefresh] = useState(false);
   const [supplierId, setSupplierId] = useState("");
+  const [refreshedTerms, setRefreshedTerms] = useState<SupplierTerms | null>(
+    null,
+  );
   const [sources, setSources] = useState<Record<string, string>>({});
   const [currency, setCurrency] = useState("");
   const [loadingMore, setLoadingMore] = useState(false);
@@ -405,11 +418,17 @@ function ReleaseForm({
   const [error, setError] = useState<string | null>(null);
   const paging = useRef(false);
   const saving = useRef(false);
+  const feePreview = useRef<HTMLDListElement>(null);
   const suppliers = [
     ...(initial.data?.suppliers ?? []),
     ...(more?.suppliers ?? []),
   ];
   const supplier = suppliers.find((item) => item.supplierId === supplierId);
+  const terms = supplier && (refreshedTerms ?? supplier);
+  const feeCurrency = terms?.fee?.currency;
+  const feeCurrencyMismatch = Boolean(
+    feeCurrency && currency && feeCurrency !== currency,
+  );
   const cursor = more
     ? more.nextAfterSupplierId
     : initial.data?.nextAfterSupplierId;
@@ -454,15 +473,44 @@ function ReleaseForm({
     );
     setCurrency("");
     setNeedsReconciliation(false);
+    setNeedsFeeRefresh(false);
+    setRefreshedTerms(null);
     setError(null);
     onDirty(Boolean(id));
+  }
+
+  async function reloadSupplierFee() {
+    if (saving.current || !supplier) return;
+    saving.current = true;
+    setPending(true);
+    onBusy(true);
+    setError(null);
+    try {
+      const current = await api<SupplierDropshippingFeeView>(
+        `${purchasing}/suppliers/${supplier.supplierId}/dropshipping-fee`,
+      );
+      setRefreshedTerms({
+        supplierVersion: current.version,
+        fee: current.fee,
+      });
+      setNeedsFeeRefresh(false);
+      feePreview.current?.focus();
+    } catch (issue) {
+      setError(directError(issue, locale));
+    } finally {
+      saving.current = false;
+      setPending(false);
+      onBusy(false);
+    }
   }
 
   async function release(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (
       saving.current ||
-      !supplier ||
+      !terms ||
+      needsFeeRefresh ||
+      feeCurrencyMismatch ||
       !options.data?.currencies.includes(currency) ||
       details.lines.some(({ lineId }) => !sources[lineId])
     )
@@ -474,6 +522,7 @@ function ReleaseForm({
     try {
       await post<DirectFulfillmentSummary>(`${path}/release`, {
         expectedVersion: details.version,
+        expectedSupplierVersion: terms.supplierVersion,
         supplierId,
         currency,
         lines: details.lines.map(({ lineId }) => ({
@@ -484,6 +533,10 @@ function ReleaseForm({
       onChanged();
     } catch (issue) {
       setError(directError(issue, locale));
+      setNeedsFeeRefresh(
+        issue instanceof ApiError &&
+          issue.code === "DROPSHIPPING_FEE_VERSION_CONFLICT",
+      );
       setNeedsReconciliation(
         !(issue instanceof ApiError) ||
           issue.status >= 500 ||
@@ -558,6 +611,12 @@ function ReleaseForm({
                 className="input"
                 required
                 disabled={disabled || pending || !options.data}
+                aria-invalid={feeCurrencyMismatch || undefined}
+                aria-describedby={
+                  feeCurrencyMismatch
+                    ? "direct-fee-currency-mismatch"
+                    : undefined
+                }
                 value={currency}
                 onChange={(event) => {
                   setCurrency(event.currentTarget.value);
@@ -575,6 +634,35 @@ function ReleaseForm({
               </select>
             </label>
           </div>
+          {terms && (
+            <dl
+              className={styles.details}
+              aria-live="polite"
+              ref={feePreview}
+              tabIndex={-1}
+            >
+              <div>
+                <dt>
+                  {L("Dropshipping-Gebühr (netto)", "Dropshipping fee (net)")}
+                </dt>
+                <dd>
+                  {terms.fee
+                    ? exactAmount(terms.fee.net, terms.fee.currency, locale)
+                    : L("Keine Gebühr hinterlegt", "No fee configured")}
+                </dd>
+              </div>
+            </dl>
+          )}
+          {feeCurrencyMismatch && (
+            <Alert kind="warning">
+              <span id="direct-fee-currency-mismatch">
+                {L(
+                  `Die Gebühr lautet auf ${feeCurrency}. Die Einkaufswährung muss übereinstimmen.`,
+                  `The fee is in ${feeCurrency}. The purchase currency must match.`,
+                )}
+              </span>
+            </Alert>
+          )}
           {cursor && (
             <div className={layout.actions}>
               <Button
@@ -656,12 +744,14 @@ function ReleaseForm({
               disabled={
                 disabled ||
                 pending ||
-                !supplier ||
-                !currency ||
+                !terms ||
+                needsFeeRefresh ||
+                feeCurrencyMismatch ||
+                !options.data?.currencies.includes(currency) ||
                 details.lines.some(({ lineId }) => !sources[lineId])
               }
             >
-              {pending
+              {pending && !needsFeeRefresh
                 ? L("Freigabe läuft …", "Releasing…")
                 : L("Direktversand freigeben", "Release direct fulfillment")}
             </Button>
@@ -677,6 +767,20 @@ function ReleaseForm({
             </Button>
           )}
         </Alert>
+      )}
+      {needsFeeRefresh && (
+        <div className={layout.actions}>
+          <Button
+            variant="outline"
+            type="button"
+            disabled={disabled || pending}
+            onClick={reloadSupplierFee}
+          >
+            {pending
+              ? L("Gebühr wird geladen …", "Loading supplier fee…")
+              : L("Lieferantengebühr aktualisieren", "Reload supplier fee")}
+          </Button>
+        </div>
       )}
     </form>
   );
@@ -753,14 +857,50 @@ function ReleasedOrder({
             </span>
             <span className="muted">
               {L("Netto je Einheit", "Net per unit")}{" "}
-              {locale === "de"
-                ? line.price.net.replace(".", ",")
-                : line.price.net}{" "}
-              {quote.currency}
+              {exactAmount(line.price.net, quote.currency, locale)}
             </span>
           </li>
         ))}
       </ul>
+      {quote.amounts ? (
+        <dl className={styles.details}>
+          <div>
+            <dt>{L("Warenwert (netto)", "Goods subtotal (net)")}</dt>
+            <dd>
+              {exactAmount(quote.amounts.goodsNet, quote.currency, locale)}
+            </dd>
+          </div>
+          <div>
+            <dt>
+              {L("Dropshipping-Gebühr (netto)", "Dropshipping fee (net)")}
+            </dt>
+            <dd>
+              {quote.amounts.fee
+                ? exactAmount(
+                    quote.amounts.fee.net,
+                    quote.amounts.fee.currency,
+                    locale,
+                  )
+                : L("Keine Gebühr übernommen", "No fee applied")}
+            </dd>
+          </div>
+          <div>
+            <dt>{L("Bestellsumme (netto)", "Order total (net)")}</dt>
+            <dd>
+              <strong>
+                {exactAmount(quote.amounts.totalNet, quote.currency, locale)}
+              </strong>
+            </dd>
+          </div>
+        </dl>
+      ) : (
+        <p className="muted">
+          {L(
+            "Diese Freigabe enthält nur die gespeicherten Positionspreise.",
+            "This release records line prices only.",
+          )}
+        </p>
+      )}
     </div>
   );
 }
@@ -860,6 +1000,18 @@ function directError(error: unknown, locale: "de" | "en") {
       return L(
         "Eine Bezugsquelle hat keinen aktuellen Preis in dieser Währung für die Basiseinheit.",
         "A source has no current base-unit price in this currency.",
+      );
+    }
+    if (error.code === "DROPSHIPPING_FEE_CURRENCY_MISMATCH") {
+      return L(
+        "Die hinterlegte Dropshipping-Gebühr muss dieselbe Währung wie die Bestellung haben.",
+        "The configured dropshipping fee must use the purchase currency.",
+      );
+    }
+    if (error.code === "DROPSHIPPING_FEE_VERSION_CONFLICT") {
+      return L(
+        "Die Lieferantenkonditionen wurden geändert. Lade die aktuelle Gebühr und prüfe sie vor der Freigabe.",
+        "The supplier terms changed. Reload and review the current fee before releasing the order.",
       );
     }
   }

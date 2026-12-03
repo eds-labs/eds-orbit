@@ -4126,6 +4126,8 @@ model PurchasingSupplier {
   version           Int      @default(1)
   dropshipEnabled   Boolean  @default(false)
   dropshipCountries String[] @default([])
+  dropshipFeeNetMicros BigInt?
+  dropshipFeeCurrency String?
 
   @@unique([workspaceId, projectId, id])
   @@unique([projectId, partnerId])

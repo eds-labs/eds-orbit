@@ -379,7 +379,7 @@ try {
     'GRANT SELECT,INSERT ON "PurchasingSupplier","PurchasingSupplierGroup","PurchasingSupplierNumber" TO orbit_app',
   );
   await migrator.query(
-    'GRANT UPDATE ("ownCustomerNumber","legalForm","website","defaultLeadTimeDays","groupId","active","version","dropshipEnabled","dropshipCountries") ON "PurchasingSupplier" TO orbit_app',
+    'GRANT UPDATE ("ownCustomerNumber","legalForm","website","defaultLeadTimeDays","groupId","active","version","dropshipEnabled","dropshipCountries","dropshipFeeNetMicros","dropshipFeeCurrency") ON "PurchasingSupplier" TO orbit_app',
   );
   await migrator.query(
     'GRANT UPDATE ("name","active","version") ON "PurchasingSupplierGroup" TO orbit_app',

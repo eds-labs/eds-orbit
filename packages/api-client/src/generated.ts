@@ -15844,6 +15844,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/purchasing/suppliers/{id}/dropshipping-fee": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/purchasing/suppliers/:id/dropshipping-fee */
+        get: operations["GET__api_projects__projectId_purchasing_suppliers__id_dropshipping_fee"];
+        /** /api/projects/:projectId/purchasing/suppliers/:id/dropshipping-fee */
+        put: operations["PUT__api_projects__projectId_purchasing_suppliers__id_dropshipping_fee"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -175132,6 +175150,14 @@ export interface operations {
                                 currency: string;
                                 /** Format: date */
                                 asOf: string;
+                                amounts?: {
+                                    goodsNet: string;
+                                    fee: {
+                                        currency: string;
+                                        net: string;
+                                    } | null;
+                                    totalNet: string;
+                                };
                                 lines: {
                                     /** Format: uuid */
                                     lineId: string;
@@ -175231,6 +175257,14 @@ export interface operations {
                                 currency: string;
                                 /** Format: date */
                                 asOf: string;
+                                amounts?: {
+                                    goodsNet: string;
+                                    fee: {
+                                        currency: string;
+                                        net: string;
+                                    } | null;
+                                    totalNet: string;
+                                };
                                 lines: {
                                     /** Format: uuid */
                                     lineId: string;
@@ -175560,6 +175594,11 @@ export interface operations {
                             /** Format: uuid */
                             supplierId: string;
                             supplierName: string;
+                            supplierVersion: number;
+                            fee: {
+                                currency: string;
+                                net: string;
+                            } | null;
                             lines: {
                                 /** Format: uuid */
                                 lineId: string;
@@ -175585,6 +175624,11 @@ export interface operations {
                             /** Format: uuid */
                             supplierId: string;
                             supplierName: string;
+                            supplierVersion: number;
+                            fee: {
+                                currency: string;
+                                net: string;
+                            } | null;
                             lines: {
                                 /** Format: uuid */
                                 lineId: string;
@@ -175701,6 +175745,7 @@ export interface operations {
                     expectedVersion: number;
                     /** Format: uuid */
                     supplierId: string;
+                    expectedSupplierVersion?: number;
                     currency: string;
                     lines: {
                         /** Format: uuid */
@@ -176095,6 +176140,272 @@ export interface operations {
                                 state: string;
                                 lastEventAt: string | null;
                             } | null;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_purchasing_suppliers__id_dropshipping_fee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        fee: {
+                            currency: string;
+                            net: string;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        fee: {
+                            currency: string;
+                            net: string;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_purchasing_suppliers__id_dropshipping_fee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    fee: {
+                        currency: string;
+                        net: string;
+                    } | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        fee: {
+                            currency: string;
+                            net: string;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        fee: {
+                            currency: string;
+                            net: string;
                         } | null;
                     };
                 };

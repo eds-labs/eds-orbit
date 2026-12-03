@@ -7900,12 +7900,13 @@
     {
       "requirementId": "LIE-031",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-4-konditionen.md#supplier-dropshipping-fees",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-031"
       ],
       "relatedIssues": [],
@@ -7913,9 +7914,10 @@
       "notes": [
         "Observed — Outgoing shipment fees and vendor contract costs do not calculate supplier dropship fees.",
         "Gap or follow-up — Define fee rules and snapshot on outsourced fulfillment/settlement.",
-        "Audit dependencies — LIE-030, LIE-025"
+        "Audit dependencies — LIE-030, LIE-025",
+        "AP02.4 dropshipping fee follow-up — Purchasing owners configure one exact net fee per supplier and direct order. The buyer reviews the fee, and the release pins the supplier version, fee, goods subtotal and same-currency net total. Retried or historical releases preserve their recorded terms."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T18:54:05Z"
     },
     {
       "requirementId": "LIE-032",

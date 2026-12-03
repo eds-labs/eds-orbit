@@ -8,6 +8,7 @@ import type {
   DirectPurchasingDetail,
   DirectSalesView,
 } from "../../../packages/schemas/src/direct-fulfillment.ts";
+import type { SupplierDropshippingFeeView as FeeView } from "../../../packages/schemas/src/purchasing-dropshipping-fee.ts";
 import { buildServer } from "../src/server.ts";
 import {
   defaultEntitlements,
@@ -70,13 +71,17 @@ describe.skipIf(
     expect(result.statusCode, result.body).toBe(status);
     expect(result.json()).toMatchObject({ error: { code } });
   }
-  async function order() {
+  async function order(quantities = [2]) {
     return fixture.run(async (tx, scope) => {
       const offer = await createOffer(tx, scope, {
         ...fixture.offerInput,
         externalKey: randomUUID(),
         snapshot: {
           ...fixture.offerInput.snapshot,
+          lines: quantities.map((quantity) => ({
+            ...fixture.offerInput.snapshot.lines[0]!,
+            quantity,
+          })),
           destination: { kind: "delivery", country: "DE" },
         },
       });
@@ -654,5 +659,233 @@ describe.skipIf(
       "owner",
       fixture.otherProjectId,
     );
+  });
+
+  const feePath = () => `/purchasing/suppliers/${supplierId}/dropshipping-fee`;
+  const getFee = () => okay<FeeView>(call("owner", "GET", feePath()));
+  const setFee = async (fee: FeeView["fee"]) => {
+    const { version } = await getFee();
+    return okay<FeeView>(call("owner", "PUT", feePath(), { version, fee }));
+  };
+
+  it("authorizes and versions fee changes while distinguishing zero from unset", async () => {
+    const original = await getFee();
+    expect(original.fee).toBeNull();
+    const body = {
+      version: original.version,
+      fee: { currency: "EUR", net: "0" },
+    };
+    await denied(call("viewer", "GET", feePath()), 403, "FORBIDDEN");
+    await denied(call("viewer", "PUT", feePath(), body), 403, "FORBIDDEN");
+    await denied(call("outsider", "GET", feePath()), 404, "NOT_FOUND");
+    await denied(
+      call("owner", "PUT", feePath(), {
+        ...body,
+        fee: { currency: "ZZZ", net: "1" },
+      }),
+      422,
+      "CURRENCY_UNSUPPORTED",
+    );
+    for (const net of ["-1", "1.1234567", "1000000000000"]) {
+      expect(
+        (
+          await call("owner", "PUT", feePath(), {
+            ...body,
+            fee: { currency: "EUR", net },
+          })
+        ).statusCode,
+      ).toBe(400);
+    }
+    const zero = await okay<FeeView>(call("owner", "PUT", feePath(), body));
+    expect(zero).toEqual({
+      version: original.version + 1,
+      fee: { currency: "EUR", net: "0.000000" },
+    });
+    try {
+      await denied(
+        call("owner", "PUT", feePath(), { ...body, fee: null }),
+        409,
+        "VERSION_CONFLICT",
+      );
+      const unchanged = await okay<FeeView>(
+        call("owner", "PUT", feePath(), {
+          version: zero.version,
+          fee: { currency: "eur", net: "0.0" },
+        }),
+      );
+      expect(unchanged).toEqual(zero);
+    } finally {
+      expect((await setFee(null)).fee).toBeNull();
+    }
+  });
+
+  it("multiplies the exact net by each ordered quantity and freezes one supplier fee across retries", async () => {
+    const rated = await setFee({ currency: "EUR", net: "2.000009" });
+    try {
+      const o = await order([2, 3]);
+      const row = await submit(o);
+      const choices = await okay<DirectCandidates>(
+        call("owner", "GET", purchasing(row.id) + "/candidates"),
+      );
+      expect(choices.suppliers).toMatchObject([
+        { supplierId, supplierVersion: rated.version, fee: rated.fee },
+      ]);
+
+      const path = purchasing(row.id) + "/release";
+      const choice = selection(row, o.lines);
+      await denied(
+        call("owner", "POST", path, choice),
+        409,
+        "DROPSHIPPING_FEE_VERSION_CONFLICT",
+      );
+      const body = { ...choice, expectedSupplierVersion: rated.version };
+      const [first, retry] = await Promise.all([
+        okay<DirectFulfillmentSummary>(call("owner", "POST", path, body)),
+        okay<DirectFulfillmentSummary>(call("owner", "POST", path, body)),
+      ]);
+      expect(first).toEqual(retry);
+      const frozen = {
+        goodsNet: "35.625005",
+        fee: { currency: "EUR", net: "2.000009" },
+        totalNet: "37.625014",
+      };
+      await setFee({ currency: "USD", net: "99" });
+      expect(await okay(call("owner", "POST", path, body))).toEqual(first);
+      const released = await okay<DirectPurchasingDetail>(
+        call("owner", "GET", purchasing(row.id)),
+      );
+      expect(released.released?.quote.amounts).toEqual(frozen);
+      expect(released.released?.quote.supplierVersion).toBe(rated.version);
+      expect(released.released?.quote.lines).toMatchObject([
+        { quantity: 2 },
+        { quantity: 3 },
+      ]);
+      const salesRead = await okay(call("editor", "GET", sales(o.id)));
+      const logisticsRead = await okay(
+        call("viewer", "GET", root + "/logistics"),
+      );
+      const ordinarySupplierRead = await okay(
+        call("viewer", "GET", `/purchasing/suppliers/${supplierId}`),
+      );
+      for (const result of [salesRead, logisticsRead, ordinarySupplierRead]) {
+        expect(JSON.stringify(result)).not.toContain("2.000009");
+        expect(JSON.stringify(result)).not.toContain("37.625014");
+      }
+      const sent = await okay<DirectFulfillmentSummary>(
+        call(
+          "viewer",
+          "POST",
+          logistics(row.id) + "/dispatch",
+          dispatch(first.version),
+        ),
+      );
+      expect(sent.state).toBe("dispatched");
+      expect(
+        (
+          await okay<DirectPurchasingDetail>(
+            call("owner", "GET", purchasing(row.id)),
+          )
+        ).released?.quote.amounts,
+      ).toEqual(frozen);
+    } finally {
+      await setFee(null);
+    }
+  });
+
+  it("blocks mismatched currency and stale reviews and then releases a confirmed zero fee", async () => {
+    const foreign = await setFee({ currency: "USD", net: "3.75" });
+    try {
+      const o = await order();
+      const row = await submit(o);
+      const choice = {
+        ...selection(row, o.lines),
+        expectedSupplierVersion: foreign.version,
+      };
+      const path = purchasing(row.id) + "/release";
+      await denied(
+        call("owner", "POST", path, choice),
+        409,
+        "DROPSHIPPING_FEE_CURRENCY_MISMATCH",
+      );
+      const zero = await setFee({ currency: "EUR", net: "0" });
+      await denied(
+        call("owner", "POST", path, choice),
+        409,
+        "DROPSHIPPING_FEE_VERSION_CONFLICT",
+      );
+      const requested = await okay<DirectPurchasingDetail>(
+        call("owner", "GET", purchasing(row.id)),
+      );
+      expect(requested).toMatchObject({
+        state: "requested",
+        released: null,
+        version: row.version,
+      });
+      await okay(
+        call("owner", "POST", path, {
+          ...choice,
+          expectedSupplierVersion: zero.version,
+        }),
+      );
+      expect(
+        (
+          await okay<DirectPurchasingDetail>(
+            call("owner", "GET", purchasing(row.id)),
+          )
+        ).released?.quote.amounts,
+      ).toEqual({
+        goodsNet: "14.250002",
+        fee: { currency: "EUR", net: "0.000000" },
+        totalNet: "14.250002",
+      });
+    } finally {
+      await setFee(null);
+    }
+  });
+
+  it("keeps a historical release readable and dispatchable when its snapshot has no amounts", async () => {
+    const o = await order();
+    const row = await submit(o);
+    const path = purchasing(row.id);
+    const body = selection(row, o.lines);
+    const initial = await okay<DirectFulfillmentSummary>(
+      call("owner", "POST", path + "/release", body),
+    );
+    const issued = await okay<DirectPurchasingDetail>(
+      call("owner", "GET", path),
+    );
+    expect(issued.released?.quote.amounts).toEqual({
+      goodsNet: "14.250002",
+      fee: null,
+      totalNet: "14.250002",
+    });
+    // Reproduce the exact pre-fee stored shape while retaining the historical release hash.
+    await fixture.run(async (tx) => {
+      await tx.$executeRaw`UPDATE "LogisticsDirectFulfillment" SET quote = quote #- '{quote,amounts}' WHERE id = ${row.id}::uuid`;
+    });
+    await setFee({ currency: "USD", net: "99" });
+    try {
+      expect(
+        await okay(call("owner", "POST", path + "/release", body)),
+      ).toEqual(initial);
+      const legacy = await okay<DirectPurchasingDetail>(
+        call("owner", "GET", path),
+      );
+      expect(legacy.released?.quote).not.toHaveProperty("amounts");
+      expect(
+        await okay(
+          call(
+            "viewer",
+            "POST",
+            logistics(row.id) + "/dispatch",
+            dispatch(initial.version),
+          ),
+        ),
+      ).toMatchObject({
+        state: "dispatched",
+      });
+    } finally {
+      await setFee(null);
+    }
   });
 });

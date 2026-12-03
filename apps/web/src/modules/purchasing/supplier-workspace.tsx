@@ -566,6 +566,10 @@ function Workspace() {
       active={record.active}
       canManage={purchasingAccess.owner}
       visible={visible}
+      onSaved={() => {
+        detail.refresh();
+        list.refresh();
+      }}
     />
   ) : section === "price-lists" && priceListsAllowed ? (
     <SupplierPriceLists

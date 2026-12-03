@@ -6,6 +6,7 @@ import {
 } from "./customer-shipping.ts";
 import { dropshippingCountry } from "./purchasing-dropshipping.ts";
 import { sourcePrice } from "./purchasing.ts";
+import { dropshippingFee } from "./purchasing-dropshipping-fee.ts";
 
 const uuid = z.uuid().toLowerCase();
 const version = z.int().positive();
@@ -38,6 +39,7 @@ export const requestDirectFulfillment = z.strictObject({
 const transition = z.strictObject({ expectedVersion: version });
 export const releaseDirectFulfillment = transition.extend({
   supplierId: uuid,
+  expectedSupplierVersion: version.max(2_147_483_647).optional(),
   currency,
   lines: z
     .array(positionedSource)
@@ -73,12 +75,21 @@ export const directTrackingInput = trackingInput.extend({
   state: z.enum(["in_transit", "out_for_delivery", "delivered"]),
 });
 
+// Aggregate amounts can exceed the storage range for a single source price.
+const orderNet = z.string().regex(/^\d{1,21}(?:\.\d{1,6})?$/);
+export const directPurchaseAmounts = z.strictObject({
+  goodsNet: orderNet,
+  fee: dropshippingFee.nullable(),
+  totalNet: orderNet,
+});
+
 export const directQuote = z.strictObject({
   supplierId: uuid,
   supplierName: z.string(),
   supplierVersion: version,
   currency,
   asOf: z.iso.date(),
+  amounts: directPurchaseAmounts.optional(),
   lines: z
     .array(
       directOrderLines.element.extend({
@@ -141,6 +152,8 @@ export const directCandidates = z.strictObject({
     z.strictObject({
       supplierId: uuid,
       supplierName: z.string(),
+      supplierVersion: version,
+      fee: dropshippingFee.nullable(),
       lines: z.array(
         z.strictObject({
           lineId: uuid,

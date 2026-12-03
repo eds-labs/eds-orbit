@@ -279,6 +279,7 @@ export async function releaseDirectFulfillmentOrder(
     country: row.country,
     supplierId: input.supplierId,
     currency: input.currency,
+    expectedSupplierVersion: input.expectedSupplierVersion,
     lines: lines.map((line) => {
       const sourceId = byLine.get(line.lineId);
       if (!sourceId) throw new DomainError("DIRECT_LINES_MISMATCH", 409);

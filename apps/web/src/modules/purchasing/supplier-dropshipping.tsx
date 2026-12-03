@@ -16,7 +16,12 @@ import {
   supplierDropshippingUpdate,
   type SupplierDropshippingView,
 } from "../../../../../packages/schemas/src/purchasing-dropshipping";
+import type { SupplierDropshippingFeeView } from "../../../../../packages/schemas/src/purchasing-dropshipping-fee";
 import { label, purchasingError, useScopedResource } from "./requests";
+import {
+  formatSupplierDropshippingFee,
+  SupplierDropshippingFeeDialog,
+} from "./supplier-dropshipping-fee";
 import styles from "./supplier-workspace.module.css";
 
 export function SupplierDropshipping({
@@ -25,12 +30,14 @@ export function SupplierDropshipping({
   active,
   canManage,
   visible,
+  onSaved,
 }: {
   base: string;
   supplierId: string;
   active: boolean;
   canManage: boolean;
   visible: boolean;
+  onSaved: () => void;
 }) {
   const { locale } = useWorkspace();
   const L = label(locale);
@@ -38,7 +45,20 @@ export function SupplierDropshipping({
   const policy = useScopedResource<SupplierDropshippingView>(
     visible ? path : null,
   );
+  const feePath = `${path}-fee`;
+  const fee = useScopedResource<SupplierDropshippingFeeView>(
+    visible && canManage ? feePath : null,
+  );
   const [editor, setEditor] = useState<SupplierDropshippingView | null>(null);
+  const [feeEditor, setFeeEditor] =
+    useState<SupplierDropshippingFeeView | null>(null);
+
+  function refreshSupplier() {
+    policy.refresh();
+    if (canManage) fee.refresh();
+    onSaved();
+  }
+
   return (
     <div className={styles.stack}>
       {policy.error && (
@@ -82,6 +102,49 @@ export function SupplierDropshipping({
           </div>
         </>
       )}
+      {canManage && (
+        <section className={styles.stack}>
+          <h3>{L("Dropshipping-Gebühr", "Dropshipping fee")}</h3>
+          {fee.error && (
+            <Alert kind="error">{purchasingError(fee.error, locale)}</Alert>
+          )}
+          {fee.loading && (
+            <Loading label={L("Gebühr wird geladen …", "Loading fee…")} />
+          )}
+          {fee.data && (
+            <div className={styles.actions}>
+              <span aria-live="polite">
+                {fee.data.fee
+                  ? formatSupplierDropshippingFee(fee.data.fee, locale)
+                  : L("Keine Gebühr hinterlegt", "No fee configured")}
+              </span>
+              {(active || fee.data.fee) && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={fee.loading}
+                  onClick={() => setFeeEditor(fee.data)}
+                >
+                  {L("Gebühr bearbeiten", "Edit fee")}
+                </Button>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+      {canManage && feeEditor && (
+        <SupplierDropshippingFeeDialog
+          path={feePath}
+          policy={feeEditor}
+          active={active}
+          locale={locale}
+          close={() => setFeeEditor(null)}
+          saved={() => {
+            setFeeEditor(null);
+            refreshSupplier();
+          }}
+        />
+      )}
       {canManage && editor && (
         <ApprovalDialog
           path={path}
@@ -91,7 +154,7 @@ export function SupplierDropshipping({
           close={() => setEditor(null)}
           saved={() => {
             setEditor(null);
-            policy.refresh();
+            refreshSupplier();
           }}
         />
       )}

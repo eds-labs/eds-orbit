@@ -6,6 +6,7 @@ import type {
   DirectPurchasingDetail,
   DirectSalesView,
 } from "../../../packages/schemas/src/direct-fulfillment";
+import type { SupplierDropshippingFeeView } from "../../../packages/schemas/src/purchasing-dropshipping-fee";
 import { expect, test } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -22,7 +23,7 @@ async function success<T>(response: APIResponse | Response): Promise<T> {
   return JSON.parse(text) as T;
 }
 
-test("requests dropshipping in Sales, releases the supplier order in Purchasing, and records shipment and tracking in Logistics", async ({
+test("requests dropshipping in Sales, releases the supplier order in Purchasing, and records shipment and tracking after freezing the supplier fee", async ({
   page,
 }, testInfo) => {
   test.setTimeout(120_000);
@@ -114,6 +115,35 @@ test("requests dropshipping in Sales, releases the supplier order in Purchasing,
     enabled: true,
     countries: ["DE"],
   });
+  const feePath = `${approvalPath}-fee`;
+  const supplierProfile = `/p/${projectId}/purchasing?supplier=${supplier.id}`;
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto(supplierProfile);
+  await page
+    .getByRole("combobox", { name: "Section", exact: true })
+    .selectOption({ label: "Dropshipping" });
+  await page.getByRole("button", { name: "Edit fee", exact: true }).click();
+  const feeDialog = page.getByRole("dialog", {
+    name: "Dropshipping fee",
+    exact: true,
+  });
+  await feeDialog
+    .getByRole("checkbox", { name: "Charge a fee per order" })
+    .check();
+  await feeDialog.getByLabel("Net fee per order").fill("3.210009");
+  await feeDialog.getByLabel("Currency code").fill("EUR");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await page.screenshot({
+    path: testInfo.outputPath("ap02-dropshipping-fee-profile-390.png"),
+  });
+  await feeDialog
+    .getByRole("button", { name: "Save fee", exact: true })
+    .click();
+  await expect(feeDialog).toBeHidden();
+  await expect(page.getByText("3.210009 EUR", { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 900 });
   const sources = `/purchasing/suppliers/${supplier.id}/sources`;
   const source = await mutate<{ id: string; version: number }>(
     "POST",
@@ -206,6 +236,43 @@ test("requests dropshipping in Sales, releases the supplier order in Purchasing,
   await release
     .getByRole("combobox", { name: "Purchase currency" })
     .selectOption("EUR");
+  await expect(
+    release.getByText("3.210009 EUR", { exact: true }),
+  ).toBeVisible();
+  const reviewed = await page.request
+    .get(api + feePath)
+    .then(success<SupplierDropshippingFeeView>);
+  const cost = await mutate<SupplierDropshippingFeeView>("PUT", feePath, {
+    version: reviewed.version,
+    fee: { currency: "EUR", net: "4.210009" },
+  });
+  const releaseButton = release.getByRole("button", {
+    name: "Release direct fulfillment",
+  });
+  const [stale] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname ===
+          `${api}${workflow}/purchasing/${fulfillmentId}/release` &&
+        response.request().method() === "POST",
+    ),
+    releaseButton.click(),
+  ]);
+  expect(stale.status()).toBe(409);
+  expect(await stale.json()).toMatchObject({
+    error: { code: "DROPSHIPPING_FEE_VERSION_CONFLICT" },
+  });
+  await expect(releaseButton).toBeDisabled();
+  await release.getByRole("button", { name: "Reload supplier fee" }).click();
+  await expect(
+    release.getByText("4.210009 EUR", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    release.getByRole("combobox", { name: "Purchase currency" }),
+  ).toHaveValue("EUR");
+  await expect(
+    release.getByRole("combobox", { name: "Source for line 1" }),
+  ).toHaveValue(source.id);
   const approved = await submit<DirectFulfillmentSummary>(
     `${workflow}/purchasing/${fulfillmentId}/release`,
     () =>
@@ -221,9 +288,40 @@ test("requests dropshipping in Sales, releases the supplier order in Purchasing,
     address: { name: recipient, street, country: "DE" },
     quote: {
       supplierId: supplier.id,
+      supplierVersion: cost.version,
+      amounts: {
+        goodsNet: "24.690002",
+        fee: { net: "4.210009", currency: "EUR" },
+        totalNet: "28.900011",
+      },
       lines: [{ quantity: 2, sourceId: source.id }],
     },
   });
+  await mutate("PUT", feePath, {
+    version: cost.version,
+    fee: { currency: "USD", net: "99" },
+  });
+  await page.reload();
+  await expect(page.getByText("28.900011 EUR", { exact: true })).toBeVisible();
+  await expect(page.getByText("4.210009 EUR", { exact: true })).toBeVisible();
+  await page
+    .getByText("28.900011 EUR", { exact: true })
+    .scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: testInfo.outputPath("ap02-dropshipping-fee-order-1440.png"),
+  });
+  await page.setViewportSize({ width: 390, height: 900 });
+  await expect(page.getByText("28.900011 EUR", { exact: true })).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await page
+    .getByText("28.900011 EUR", { exact: true })
+    .scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: testInfo.outputPath("ap02-dropshipping-fee-order-390.png"),
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
   const releasedHeading = page.getByRole("heading", {
     name: "Supplier handoff",
     exact: true,
