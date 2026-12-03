@@ -1,0 +1,1369 @@
+{
+  "schemaVersion": 1,
+  "repository": "eds-labs/eds-orbit",
+  "referenceCommit": "18a184d9216a13a57cf86d168a0dcaf573dbaea4",
+  "referenceDate": "2026-12-02",
+  "catalogPath": "docs/erp/requirements/requirements.json",
+  "requirementCount": 157,
+  "executionOrder": [
+    "AP02.1",
+    "AP02.2",
+    "AP02.3",
+    "AP02.4",
+    "AP02.5",
+    "AP02.6",
+    "AP02.7",
+    "AP02.8",
+    "AP02.9"
+  ],
+  "packages": [
+    {
+      "id": "AP02.1",
+      "title": "Gemeinsamer Geschäftspartnerstamm",
+      "task": "tasks/01-partnerstamm.md",
+      "dependsOn": [],
+      "primaryRequirementIds": [
+        "KUN-003",
+        "KUN-004",
+        "KUN-006",
+        "KUN-011",
+        "KUN-012",
+        "KUN-013",
+        "KUN-014",
+        "KUN-016",
+        "KUN-017",
+        "KUN-018",
+        "KUN-019",
+        "KUN-020",
+        "KUN-021",
+        "KUN-022",
+        "KUN-023",
+        "KUN-024",
+        "KUN-025",
+        "KUN-026",
+        "KUN-027",
+        "KUN-070",
+        "KUN-074",
+        "LIE-004",
+        "LIE-006",
+        "LIE-008",
+        "LIE-009",
+        "LIE-010",
+        "LIE-011"
+      ]
+    },
+    {
+      "id": "AP02.2",
+      "title": "Kundenverwaltung",
+      "task": "tasks/02-kundenverwaltung.md",
+      "dependsOn": [
+        "AP02.1"
+      ],
+      "primaryRequirementIds": [
+        "KUN-001",
+        "KUN-002",
+        "KUN-005",
+        "KUN-007",
+        "KUN-008",
+        "KUN-009",
+        "KUN-010",
+        "KUN-015",
+        "KUN-028",
+        "KUN-029",
+        "KUN-030",
+        "KUN-031",
+        "KUN-032",
+        "KUN-041",
+        "KUN-042",
+        "KUN-043",
+        "KUN-044",
+        "KUN-045",
+        "KUN-050",
+        "KUN-051",
+        "KUN-068",
+        "KUN-069",
+        "STD-001"
+      ]
+    },
+    {
+      "id": "AP02.3",
+      "title": "Lieferantenverwaltung und Purchasing-Grenze",
+      "task": "tasks/03-lieferantenverwaltung.md",
+      "dependsOn": [
+        "AP02.1"
+      ],
+      "primaryRequirementIds": [
+        "LIE-001",
+        "LIE-002",
+        "LIE-003",
+        "LIE-005",
+        "LIE-007",
+        "LIE-012",
+        "LIE-013",
+        "LIE-018",
+        "LIE-019",
+        "LIE-020",
+        "STD-002"
+      ]
+    },
+    {
+      "id": "AP02.4",
+      "title": "Zahlungs-, Liefer- und Konditionsstammdaten",
+      "task": "tasks/04-konditionen.md",
+      "dependsOn": [
+        "AP02.2",
+        "AP02.3"
+      ],
+      "primaryRequirementIds": [
+        "KUN-033",
+        "KUN-034",
+        "KUN-035",
+        "KUN-036",
+        "KUN-037",
+        "KUN-038",
+        "KUN-039",
+        "KUN-046",
+        "KUN-047",
+        "KUN-048",
+        "LIE-014",
+        "LIE-015",
+        "LIE-016",
+        "LIE-017",
+        "LIE-023",
+        "LIE-024",
+        "LIE-025",
+        "LIE-026",
+        "LIE-027",
+        "LIE-028",
+        "LIE-029",
+        "LIE-030",
+        "LIE-031",
+        "LIE-032",
+        "LIE-051",
+        "STD-006",
+        "STD-007",
+        "STD-016"
+      ]
+    },
+    {
+      "id": "AP02.5",
+      "title": "Bezugsquellen und Lieferantenartikel",
+      "task": "tasks/05-bezugsquellen.md",
+      "dependsOn": [
+        "AP02.3",
+        "AP02.4"
+      ],
+      "primaryRequirementIds": [
+        "BEZ-001",
+        "BEZ-002",
+        "BEZ-003",
+        "BEZ-004",
+        "BEZ-005",
+        "BEZ-006",
+        "BEZ-007",
+        "BEZ-008",
+        "BEZ-009",
+        "BEZ-010",
+        "BEZ-011",
+        "BEZ-012",
+        "BEZ-013",
+        "BEZ-014",
+        "BEZ-015",
+        "BEZ-016",
+        "BEZ-017",
+        "BEZ-018",
+        "LIE-021",
+        "LIE-022",
+        "LIE-033",
+        "LIE-050"
+      ]
+    },
+    {
+      "id": "AP02.6",
+      "title": "Beschaffungsprozesse",
+      "task": "tasks/06-beschaffung.md",
+      "dependsOn": [
+        "AP02.4",
+        "AP02.5"
+      ],
+      "primaryRequirementIds": [
+        "BEZ-019",
+        "LIE-043",
+        "LIE-044",
+        "LIE-045",
+        "LIE-046",
+        "LIE-047",
+        "LIE-048"
+      ]
+    },
+    {
+      "id": "AP02.7",
+      "title": "Lieferantendaten und Schnittstellen",
+      "task": "tasks/07-lieferantendaten.md",
+      "dependsOn": [
+        "AP02.5"
+      ],
+      "primaryRequirementIds": [
+        "LIE-034",
+        "LIE-035",
+        "LIE-036",
+        "LIE-037",
+        "LIE-038",
+        "LIE-039",
+        "LIE-040",
+        "LIE-041",
+        "LIE-042"
+      ]
+    },
+    {
+      "id": "AP02.8",
+      "title": "Geschäftspartnerakte und Integrationen",
+      "task": "tasks/08-partnerakte.md",
+      "dependsOn": [
+        "AP02.1",
+        "AP02.2",
+        "AP02.3"
+      ],
+      "primaryRequirementIds": [
+        "KUN-040",
+        "KUN-049",
+        "KUN-052",
+        "KUN-053",
+        "KUN-054",
+        "KUN-055",
+        "KUN-056",
+        "KUN-057",
+        "KUN-058",
+        "KUN-059",
+        "KUN-060",
+        "KUN-061",
+        "KUN-062",
+        "KUN-063",
+        "KUN-064",
+        "KUN-065",
+        "KUN-066",
+        "KUN-067",
+        "KUN-071",
+        "KUN-072",
+        "KUN-073",
+        "KUN-075",
+        "KUN-076",
+        "LIE-049",
+        "LIE-052",
+        "LIE-053",
+        "LIE-054",
+        "LIE-055",
+        "LIE-056",
+        "LIE-057"
+      ]
+    },
+    {
+      "id": "AP02.9",
+      "title": "Gesamtabnahme und Übergabe",
+      "task": "tasks/09-gesamtabnahme.md",
+      "dependsOn": [
+        "AP02.1",
+        "AP02.2",
+        "AP02.3",
+        "AP02.4",
+        "AP02.5",
+        "AP02.6",
+        "AP02.7",
+        "AP02.8"
+      ],
+      "primaryRequirementIds": []
+    }
+  ],
+  "requirements": [
+    {
+      "id": "BEZ-001",
+      "title": "Mehrere Lieferanten pro Artikel",
+      "priority": "P1",
+      "ownerTask": "AP02.5"
+    },
+    {
+      "id": "BEZ-002",
+      "title": "Bevorzugter Lieferant",
+      "priority": "P1",
+      "ownerTask": "AP02.5"
+    },
+    {
+      "id": "BEZ-003",
+      "title": "Lieferantenartikelnummer",
+      "priority": "P1",
+      "ownerTask": "AP02.5"
+    },
+    {
+      "id": "BEZ-004",
+      "title": "Artikelbezeichnung beim Lieferanten",
+      "priority": "P1",
+      "ownerTask": "AP02.5"
+    },
+    {
+      "id": "BEZ-005",
+      "title": "Einkaufspreis je Lieferant",
+      "priority": "P1",
+      "ownerTask": "AP02.5"
+    },
+    {
+      "id": "BEZ-006",
+      "title": "Einkaufswährung",
+      "priority": "P1",
+      "ownerTask": "AP02.5"
+    },
+    {
+      "id": "BEZ-007",
+      "title": "Einkaufsstaffelpreise",
+      "priority": "P1",
+      "ownerTask": "AP02.5"
+    },
+    {
+      "id": "BEZ-008",
+      "title": "Mindestbestellmenge",
+      "priority": "P1",
+      "ownerTask": "AP02.5"
+    },
+    {
+      "id": "BEZ-009",
+      "title": "Bestellintervall / Bestellvielfaches",
+      "priority": "P1",
+      "ownerTask": "AP02.5"
+    },
+    {
+      "id": "BEZ-010",
+      "title": "Verpackungseinheit",
+      "priority": "P1",
+      "ownerTask": "AP02.5"
+    },
+    {
+      "id": "BEZ-011",
+      "title": "Lieferzeit",
+      "priority": "P1",
+      "ownerTask": "AP02.5"
+    },
+    {
+      "id": "BEZ-012",
+      "title": "Lieferantenbestand",
+      "priority": "P2",
+      "ownerTask": "AP02.5"
+    },
+    {
+      "id": "BEZ-013",
+      "title": "Letzte Bestandsaktualisierung",
+      "priority": "P2",
+      "ownerTask": "AP02.5"
+    },
+    {
+      "id": "BEZ-014",
+      "title": "Dropshipping möglich",
+      "priority": "P2",
+      "ownerTask": "AP02.5"
+    },
+    {
+      "id": "BEZ-015",
+      "title": "Lieferanten-Produktlink",
+      "priority": "P2",
+      "ownerTask": "AP02.5"
+    },
+    {
+      "id": "BEZ-016",
+      "title": "Gültigkeitszeitraum der Konditionen",
+      "priority": "P2",
+      "ownerTask": "AP02.5"
+    },
+    {
+      "id": "BEZ-017",
+      "title": "Historie der Einkaufspreise",
+      "priority": "P1",
+      "ownerTask": "AP02.5"
+    },
+    {
+      "id": "BEZ-018",
+      "title": "Automatischer Lieferantenpreisvergleich",
+      "priority": "P2",
+      "ownerTask": "AP02.5"
+    },
+    {
+      "id": "BEZ-019",
+      "title": "Lieferantenbestellungen zum Artikel",
+      "priority": "P1",
+      "ownerTask": "AP02.6"
+    },
+    {
+      "id": "KUN-001",
+      "title": "Kundennummer",
+      "priority": "P1",
+      "ownerTask": "AP02.2"
+    },
+    {
+      "id": "KUN-002",
+      "title": "Debitorennummer",
+      "priority": "P1",
+      "ownerTask": "AP02.2"
+    },
+    {
+      "id": "KUN-003",
+      "title": "Kundentyp (B2B/B2C)",
+      "priority": "P1",
+      "ownerTask": "AP02.1"
+    },
+    {
+      "id": "KUN-004",
+      "title": "Status",
+      "priority": "P1",
+      "ownerTask": "AP02.1"
+    },
+    {
+      "id": "KUN-005",
+      "title": "Kunde seit",
+      "priority": "P1",
+      "ownerTask": "AP02.2"
+    },
+    {
+      "id": "KUN-006",
+      "title": "Firmenname",
+      "priority": "P1",
+      "ownerTask": "AP02.1"
+    },
+    {
+      "id": "KUN-007",
+      "title": "Rechtsform",
+      "priority": "P1",
+      "ownerTask": "AP02.2"
+    },
+    {
+      "id": "KUN-008",
+      "title": "Branche",
+      "priority": "P1",
+      "ownerTask": "AP02.2"
+    },
+    {
+      "id": "KUN-009",
+      "title": "Website",
+      "priority": "P1",
+      "ownerTask": "AP02.2"
+    },
+    {
+      "id": "KUN-010",
+      "title": "Handelsregisterdaten",
+      "priority": "P2",
+      "ownerTask": "AP02.2"
+    },
+    {
+      "id": "KUN-011",
+      "title": "Anrede",
+      "priority": "P1",
+      "ownerTask": "AP02.1"
+    },
+    {
+      "id": "KUN-012",
+      "title": "Titel",
+      "priority": "P1",
+      "ownerTask": "AP02.1"
+    },
+    {
+      "id": "KUN-013",
+      "title": "Vorname",
+      "priority": "P1",
+      "ownerTask": "AP02.1"
+    },
+    {
+      "id": "KUN-014",
+      "title": "Nachname",
+      "priority": "P1",
+      "ownerTask": "AP02.1"
+    },
+    {
+      "id": "KUN-015",
+      "title": "Geburtsdatum (optional, Zweck und Rechtsgrundlage prüfen)",
+      "priority": "P2",
+      "ownerTask": "AP02.2",
+      "dependencyNote": {
+        "dependency": "Datenschutz / Freigabe",
+        "boundary": "Optionales Geburtsdatum nur mit dokumentiertem Zweck, Rechtsgrundlage und Lösch-/Zugriffsregeln; sonst nicht erheben."
+      }
+    },
+    {
+      "id": "KUN-016",
+      "title": "Telefon",
+      "priority": "P1",
+      "ownerTask": "AP02.1"
+    },
+    {
+      "id": "KUN-017",
+      "title": "Mobiltelefon",
+      "priority": "P1",
+      "ownerTask": "AP02.1"
+    },
+    {
+      "id": "KUN-018",
+      "title": "E-Mail",
+      "priority": "P1",
+      "ownerTask": "AP02.1"
+    },
+    {
+      "id": "KUN-019",
+      "title": "Bevorzugter Kontaktweg",
+      "priority": "P1",
+      "ownerTask": "AP02.1"
+    },
+    {
+      "id": "KUN-020",
+      "title": "Hauptadresse",
+      "priority": "P1",
+      "ownerTask": "AP02.1"
+    },
+    {
+      "id": "KUN-021",
+      "title": "Mehrere Rechnungsadressen",
+      "priority": "P1",
+      "ownerTask": "AP02.1"
+    },
+    {
+      "id": "KUN-022",
+      "title": "Mehrere Lieferadressen",
+      "priority": "P1",
+      "ownerTask": "AP02.1"
+    },
+    {
+      "id": "KUN-023",
+      "title": "Mehrere Ansprechpartner",
+      "priority": "P1",
+      "ownerTask": "AP02.1"
+    },
+    {
+      "id": "KUN-024",
+      "title": "Name des Ansprechpartners",
+      "priority": "P1",
+      "ownerTask": "AP02.1"
+    },
+    {
+      "id": "KUN-025",
+      "title": "Abteilung",
+      "priority": "P1",
+      "ownerTask": "AP02.1"
+    },
+    {
+      "id": "KUN-026",
+      "title": "Position",
+      "priority": "P1",
+      "ownerTask": "AP02.1"
+    },
+    {
+      "id": "KUN-027",
+      "title": "Kontaktdaten des Ansprechpartners",
+      "priority": "P1",
+      "ownerTask": "AP02.1"
+    },
+    {
+      "id": "KUN-028",
+      "title": "USt-IdNr.",
+      "priority": "P1",
+      "ownerTask": "AP02.2"
+    },
+    {
+      "id": "KUN-029",
+      "title": "Steuernummer",
+      "priority": "P1",
+      "ownerTask": "AP02.2"
+    },
+    {
+      "id": "KUN-030",
+      "title": "Steuerkategorie",
+      "priority": "P1",
+      "ownerTask": "AP02.2"
+    },
+    {
+      "id": "KUN-031",
+      "title": "Steuerbefreiungsgrund",
+      "priority": "P1",
+      "ownerTask": "AP02.2"
+    },
+    {
+      "id": "KUN-032",
+      "title": "Kundengruppe",
+      "priority": "P1",
+      "ownerTask": "AP02.2"
+    },
+    {
+      "id": "KUN-033",
+      "title": "Preisliste",
+      "priority": "P1",
+      "ownerTask": "AP02.4",
+      "dependencyNote": {
+        "dependency": "AP03",
+        "boundary": "Nur autorisierte Referenz/Integration; keine zweite Verkaufspreislogik. Ohne echten Preisvertrag als blockiert/partial dokumentieren."
+      }
+    },
+    {
+      "id": "KUN-034",
+      "title": "Individueller Rabatt",
+      "priority": "P1",
+      "ownerTask": "AP02.4",
+      "dependencyNote": {
+        "dependency": "AP03",
+        "boundary": "Nur autorisierte Referenz/Integration; keine zweite Verkaufspreislogik. Ohne echten Preisvertrag als blockiert/partial dokumentieren."
+      }
+    },
+    {
+      "id": "KUN-035",
+      "title": "Sonderpreise",
+      "priority": "P1",
+      "ownerTask": "AP02.4",
+      "dependencyNote": {
+        "dependency": "AP03",
+        "boundary": "Nur autorisierte Referenz/Integration; keine zweite Verkaufspreislogik. Ohne echten Preisvertrag als blockiert/partial dokumentieren."
+      }
+    },
+    {
+      "id": "KUN-036",
+      "title": "Zahlungsart",
+      "priority": "P1",
+      "ownerTask": "AP02.4"
+    },
+    {
+      "id": "KUN-037",
+      "title": "Zahlungsziel",
+      "priority": "P1",
+      "ownerTask": "AP02.4"
+    },
+    {
+      "id": "KUN-038",
+      "title": "Skonto",
+      "priority": "P1",
+      "ownerTask": "AP02.4"
+    },
+    {
+      "id": "KUN-039",
+      "title": "Währung",
+      "priority": "P1",
+      "ownerTask": "AP02.4"
+    },
+    {
+      "id": "KUN-040",
+      "title": "Offene Posten",
+      "priority": "P1",
+      "ownerTask": "AP02.8",
+      "dependencyNote": {
+        "dependency": "Finance / Sales",
+        "boundary": "Autorisierte Quellprojektionen, definierte Währung und Korrekturen; ohne Quelle keine Nullwerte."
+      }
+    },
+    {
+      "id": "KUN-041",
+      "title": "Kreditlimit",
+      "priority": "P2",
+      "ownerTask": "AP02.2",
+      "dependencyNote": {
+        "dependency": "Sales / Finance",
+        "boundary": "Durchsetzung nur anhand autorisierter Policy und sauberer Status-/Betragssemantik; kein erfundener Kreditentscheid."
+      }
+    },
+    {
+      "id": "KUN-042",
+      "title": "Kreditsperre",
+      "priority": "P2",
+      "ownerTask": "AP02.2",
+      "dependencyNote": {
+        "dependency": "Sales / Finance",
+        "boundary": "Durchsetzung nur anhand autorisierter Policy und sauberer Status-/Betragssemantik; kein erfundener Kreditentscheid."
+      }
+    },
+    {
+      "id": "KUN-043",
+      "title": "Mahnstopp",
+      "priority": "P2",
+      "ownerTask": "AP02.2",
+      "dependencyNote": {
+        "dependency": "Sales / Finance",
+        "boundary": "Durchsetzung nur anhand autorisierter Policy und sauberer Status-/Betragssemantik; kein erfundener Kreditentscheid."
+      }
+    },
+    {
+      "id": "KUN-044",
+      "title": "Bankverbindungen",
+      "priority": "P2",
+      "ownerTask": "AP02.2",
+      "dependencyNote": {
+        "dependency": "Finance / Datenschutz",
+        "boundary": "Bank-/Mandatsdaten beim zuständigen sensitiven Eigentümer, keine Payment-Ausführung oder neue externe SEPA-Integration."
+      }
+    },
+    {
+      "id": "KUN-045",
+      "title": "SEPA-Mandate",
+      "priority": "P2",
+      "ownerTask": "AP02.2",
+      "dependencyNote": {
+        "dependency": "Finance / Datenschutz",
+        "boundary": "Bank-/Mandatsdaten beim zuständigen sensitiven Eigentümer, keine Payment-Ausführung oder neue externe SEPA-Integration."
+      }
+    },
+    {
+      "id": "KUN-046",
+      "title": "Standardversandart",
+      "priority": "P1",
+      "ownerTask": "AP02.4",
+      "dependencyNote": {
+        "dependency": "Logistics / AP04",
+        "boundary": "Nur tatsächlich verfügbare Versandarten referenzieren; keine eigene Carrier-Stammdatenquelle."
+      }
+    },
+    {
+      "id": "KUN-047",
+      "title": "Lieferbedingungen",
+      "priority": "P1",
+      "ownerTask": "AP02.4"
+    },
+    {
+      "id": "KUN-048",
+      "title": "Versandhinweise",
+      "priority": "P1",
+      "ownerTask": "AP02.4"
+    },
+    {
+      "id": "KUN-049",
+      "title": "Vertreter",
+      "priority": "P1",
+      "ownerTask": "AP02.8",
+      "dependencyNote": {
+        "dependency": "AP07 / representatives",
+        "boundary": "Vertreterzuordnung nur mit realem Modulvertrag; keine Provisionslogik in AP02."
+      }
+    },
+    {
+      "id": "KUN-050",
+      "title": "Vertriebsmitarbeiter",
+      "priority": "P1",
+      "ownerTask": "AP02.2"
+    },
+    {
+      "id": "KUN-051",
+      "title": "Vertriebsgebiet",
+      "priority": "P1",
+      "ownerTask": "AP02.2"
+    },
+    {
+      "id": "KUN-052",
+      "title": "Gesprächsnotizen",
+      "priority": "P1",
+      "ownerTask": "AP02.8"
+    },
+    {
+      "id": "KUN-053",
+      "title": "E-Mails",
+      "priority": "P2",
+      "ownerTask": "AP02.8",
+      "dependencyNote": {
+        "dependency": "Mail / Work / Kalender / Support / Logistics / Contracts",
+        "boundary": "Jeweils vorhandenen fachlichen Vertrag verwenden; fehlende Quelle explizit unavailable."
+      }
+    },
+    {
+      "id": "KUN-054",
+      "title": "Aufgaben",
+      "priority": "P2",
+      "ownerTask": "AP02.8",
+      "dependencyNote": {
+        "dependency": "Mail / Work / Kalender / Support / Logistics / Contracts",
+        "boundary": "Jeweils vorhandenen fachlichen Vertrag verwenden; fehlende Quelle explizit unavailable."
+      }
+    },
+    {
+      "id": "KUN-055",
+      "title": "Termine",
+      "priority": "P2",
+      "ownerTask": "AP02.8",
+      "dependencyNote": {
+        "dependency": "Mail / Work / Kalender / Support / Logistics / Contracts",
+        "boundary": "Jeweils vorhandenen fachlichen Vertrag verwenden; fehlende Quelle explizit unavailable."
+      }
+    },
+    {
+      "id": "KUN-056",
+      "title": "Angebote",
+      "priority": "P1",
+      "ownerTask": "AP02.8"
+    },
+    {
+      "id": "KUN-057",
+      "title": "Aufträge",
+      "priority": "P1",
+      "ownerTask": "AP02.8"
+    },
+    {
+      "id": "KUN-058",
+      "title": "Rechnungen",
+      "priority": "P1",
+      "ownerTask": "AP02.8"
+    },
+    {
+      "id": "KUN-059",
+      "title": "Lieferscheine",
+      "priority": "P1",
+      "ownerTask": "AP02.8"
+    },
+    {
+      "id": "KUN-060",
+      "title": "Gutschriften",
+      "priority": "P1",
+      "ownerTask": "AP02.8"
+    },
+    {
+      "id": "KUN-061",
+      "title": "Tickets",
+      "priority": "P2",
+      "ownerTask": "AP02.8",
+      "dependencyNote": {
+        "dependency": "Mail / Work / Kalender / Support / Logistics / Contracts",
+        "boundary": "Jeweils vorhandenen fachlichen Vertrag verwenden; fehlende Quelle explizit unavailable."
+      }
+    },
+    {
+      "id": "KUN-062",
+      "title": "Reparaturen",
+      "priority": "P2",
+      "ownerTask": "AP02.8",
+      "dependencyNote": {
+        "dependency": "AP07 / service",
+        "boundary": "Nur autorisierte Serviceprojektion, keine Reparatur-/Garantie-Engine."
+      }
+    },
+    {
+      "id": "KUN-063",
+      "title": "Garantiefälle",
+      "priority": "P2",
+      "ownerTask": "AP02.8",
+      "dependencyNote": {
+        "dependency": "AP07 / service",
+        "boundary": "Nur autorisierte Serviceprojektion, keine Reparatur-/Garantie-Engine."
+      }
+    },
+    {
+      "id": "KUN-064",
+      "title": "Retouren",
+      "priority": "P2",
+      "ownerTask": "AP02.8",
+      "dependencyNote": {
+        "dependency": "Mail / Work / Kalender / Support / Logistics / Contracts",
+        "boundary": "Jeweils vorhandenen fachlichen Vertrag verwenden; fehlende Quelle explizit unavailable."
+      }
+    },
+    {
+      "id": "KUN-065",
+      "title": "Externe Kunden-IDs",
+      "priority": "P1",
+      "ownerTask": "AP02.8",
+      "dependencyNote": {
+        "dependency": "AP06 / commerce",
+        "boundary": "Kanal- und externe Kunden-ID-Mappings beim Commerce-Eigentümer; nur echte Referenzen konsumieren."
+      }
+    },
+    {
+      "id": "KUN-066",
+      "title": "Verkaufskanäle",
+      "priority": "P1",
+      "ownerTask": "AP02.8",
+      "dependencyNote": {
+        "dependency": "AP06 / commerce",
+        "boundary": "Kanal- und externe Kunden-ID-Mappings beim Commerce-Eigentümer; nur echte Referenzen konsumieren."
+      }
+    },
+    {
+      "id": "KUN-067",
+      "title": "Bestellhistorie",
+      "priority": "P1",
+      "ownerTask": "AP02.8",
+      "dependencyNote": {
+        "dependency": "Sales / AP06",
+        "boundary": "Native Bestellhistorie zuerst; externe Bestellungen erst mit freigegebenem Commerce-Vertrag."
+      }
+    },
+    {
+      "id": "KUN-068",
+      "title": "Einwilligungen",
+      "priority": "P1",
+      "ownerTask": "AP02.2",
+      "dependencyNote": {
+        "dependency": "Marketing / Datenschutz",
+        "boundary": "Einwilligung und Newsletterstatus mit tatsächlicher Quelle und Nachweis; kein automatisches Opt-in."
+      }
+    },
+    {
+      "id": "KUN-069",
+      "title": "Newsletterstatus",
+      "priority": "P1",
+      "ownerTask": "AP02.2",
+      "dependencyNote": {
+        "dependency": "Marketing / Datenschutz",
+        "boundary": "Einwilligung und Newsletterstatus mit tatsächlicher Quelle und Nachweis; kein automatisches Opt-in."
+      }
+    },
+    {
+      "id": "KUN-070",
+      "title": "Lösch- und Sperrstatus",
+      "priority": "P1",
+      "ownerTask": "AP02.1"
+    },
+    {
+      "id": "KUN-071",
+      "title": "Eigene Felder",
+      "priority": "P1",
+      "ownerTask": "AP02.8",
+      "dependencyNote": {
+        "dependency": "AP05",
+        "boundary": "Gemeinsame Custom-Field-Infrastruktur nutzen; bei Fehlen gezielte AP05-Vorziehung nur nach Repo-Regeln, sonst partial."
+      }
+    },
+    {
+      "id": "KUN-072",
+      "title": "Tags",
+      "priority": "P1",
+      "ownerTask": "AP02.8"
+    },
+    {
+      "id": "KUN-073",
+      "title": "Interne Hinweise",
+      "priority": "P1",
+      "ownerTask": "AP02.8"
+    },
+    {
+      "id": "KUN-074",
+      "title": "Änderungshistorie",
+      "priority": "P1",
+      "ownerTask": "AP02.1"
+    },
+    {
+      "id": "KUN-075",
+      "title": "Umsätze",
+      "priority": "P1",
+      "ownerTask": "AP02.8",
+      "dependencyNote": {
+        "dependency": "Finance / Sales",
+        "boundary": "Autorisierte Quellprojektionen, definierte Währung und Korrekturen; ohne Quelle keine Nullwerte."
+      }
+    },
+    {
+      "id": "KUN-076",
+      "title": "Zahlungshistorie",
+      "priority": "P1",
+      "ownerTask": "AP02.8",
+      "dependencyNote": {
+        "dependency": "Finance / Sales",
+        "boundary": "Autorisierte Quellprojektionen, definierte Währung und Korrekturen; ohne Quelle keine Nullwerte."
+      }
+    },
+    {
+      "id": "LIE-001",
+      "title": "Lieferantennummer",
+      "priority": "P1",
+      "ownerTask": "AP02.3"
+    },
+    {
+      "id": "LIE-002",
+      "title": "Kreditorennummer",
+      "priority": "P1",
+      "ownerTask": "AP02.3"
+    },
+    {
+      "id": "LIE-003",
+      "title": "Eigene Kundennummer beim Lieferanten",
+      "priority": "P1",
+      "ownerTask": "AP02.3"
+    },
+    {
+      "id": "LIE-004",
+      "title": "Name",
+      "priority": "P1",
+      "ownerTask": "AP02.1"
+    },
+    {
+      "id": "LIE-005",
+      "title": "Rechtsform",
+      "priority": "P1",
+      "ownerTask": "AP02.3"
+    },
+    {
+      "id": "LIE-006",
+      "title": "Adressen",
+      "priority": "P1",
+      "ownerTask": "AP02.1"
+    },
+    {
+      "id": "LIE-007",
+      "title": "Website",
+      "priority": "P1",
+      "ownerTask": "AP02.3"
+    },
+    {
+      "id": "LIE-008",
+      "title": "Ansprechpartner Vertrieb",
+      "priority": "P1",
+      "ownerTask": "AP02.1"
+    },
+    {
+      "id": "LIE-009",
+      "title": "Ansprechpartner Innendienst",
+      "priority": "P1",
+      "ownerTask": "AP02.1"
+    },
+    {
+      "id": "LIE-010",
+      "title": "Ansprechpartner Buchhaltung",
+      "priority": "P1",
+      "ownerTask": "AP02.1"
+    },
+    {
+      "id": "LIE-011",
+      "title": "Ansprechpartner Support",
+      "priority": "P1",
+      "ownerTask": "AP02.1"
+    },
+    {
+      "id": "LIE-012",
+      "title": "USt-IdNr.",
+      "priority": "P1",
+      "ownerTask": "AP02.3"
+    },
+    {
+      "id": "LIE-013",
+      "title": "Steuerkategorie",
+      "priority": "P1",
+      "ownerTask": "AP02.3"
+    },
+    {
+      "id": "LIE-014",
+      "title": "Zahlungsziel",
+      "priority": "P1",
+      "ownerTask": "AP02.4"
+    },
+    {
+      "id": "LIE-015",
+      "title": "Skonto",
+      "priority": "P1",
+      "ownerTask": "AP02.4"
+    },
+    {
+      "id": "LIE-016",
+      "title": "Zahlungsart",
+      "priority": "P1",
+      "ownerTask": "AP02.4"
+    },
+    {
+      "id": "LIE-017",
+      "title": "Währung",
+      "priority": "P1",
+      "ownerTask": "AP02.4"
+    },
+    {
+      "id": "LIE-018",
+      "title": "IBAN",
+      "priority": "P1",
+      "ownerTask": "AP02.3",
+      "dependencyNote": {
+        "dependency": "Finance / Datenschutz",
+        "boundary": "Bank-/Mandatsdaten beim zuständigen sensitiven Eigentümer, keine Payment-Ausführung oder neue externe SEPA-Integration."
+      }
+    },
+    {
+      "id": "LIE-019",
+      "title": "BIC",
+      "priority": "P1",
+      "ownerTask": "AP02.3",
+      "dependencyNote": {
+        "dependency": "Finance / Datenschutz",
+        "boundary": "Bank-/Mandatsdaten beim zuständigen sensitiven Eigentümer, keine Payment-Ausführung oder neue externe SEPA-Integration."
+      }
+    },
+    {
+      "id": "LIE-020",
+      "title": "Kontoinhaber",
+      "priority": "P1",
+      "ownerTask": "AP02.3",
+      "dependencyNote": {
+        "dependency": "Finance / Datenschutz",
+        "boundary": "Bank-/Mandatsdaten beim zuständigen sensitiven Eigentümer, keine Payment-Ausführung oder neue externe SEPA-Integration."
+      }
+    },
+    {
+      "id": "LIE-021",
+      "title": "Einkaufspreisliste",
+      "priority": "P1",
+      "ownerTask": "AP02.5"
+    },
+    {
+      "id": "LIE-022",
+      "title": "Rabattstaffeln",
+      "priority": "P1",
+      "ownerTask": "AP02.5"
+    },
+    {
+      "id": "LIE-023",
+      "title": "Mindestbestellwert",
+      "priority": "P1",
+      "ownerTask": "AP02.4"
+    },
+    {
+      "id": "LIE-024",
+      "title": "Mindermengenzuschlag",
+      "priority": "P1",
+      "ownerTask": "AP02.4"
+    },
+    {
+      "id": "LIE-025",
+      "title": "Frachtkosten",
+      "priority": "P1",
+      "ownerTask": "AP02.4"
+    },
+    {
+      "id": "LIE-026",
+      "title": "Versandkostenfreie Bestellgrenze",
+      "priority": "P1",
+      "ownerTask": "AP02.4"
+    },
+    {
+      "id": "LIE-027",
+      "title": "Standardlieferzeit",
+      "priority": "P1",
+      "ownerTask": "AP02.4"
+    },
+    {
+      "id": "LIE-028",
+      "title": "Liefertage",
+      "priority": "P1",
+      "ownerTask": "AP02.4"
+    },
+    {
+      "id": "LIE-029",
+      "title": "Lieferbedingungen",
+      "priority": "P1",
+      "ownerTask": "AP02.4"
+    },
+    {
+      "id": "LIE-030",
+      "title": "Dropshipping aktiv",
+      "priority": "P2",
+      "ownerTask": "AP02.4"
+    },
+    {
+      "id": "LIE-031",
+      "title": "Dropshipping-Gebühren",
+      "priority": "P2",
+      "ownerTask": "AP02.4"
+    },
+    {
+      "id": "LIE-032",
+      "title": "Erlaubte Lieferländer",
+      "priority": "P2",
+      "ownerTask": "AP02.4"
+    },
+    {
+      "id": "LIE-033",
+      "title": "Zugeordnete Artikel",
+      "priority": "P1",
+      "ownerTask": "AP02.5"
+    },
+    {
+      "id": "LIE-034",
+      "title": "API-Anbindung",
+      "priority": "P2",
+      "ownerTask": "AP02.7",
+      "dependencyNote": {
+        "dependency": "Integrationen / Freigabe",
+        "boundary": "Generische Adapterverträge und lokale Fixtures; keine unautorisierte externe Verbindung, kein kostenpflichtiger Provider. Konkrete Providerprofile ggf. offen."
+      }
+    },
+    {
+      "id": "LIE-035",
+      "title": "CSV-Import",
+      "priority": "P2",
+      "ownerTask": "AP02.7"
+    },
+    {
+      "id": "LIE-036",
+      "title": "XML-Import",
+      "priority": "P2",
+      "ownerTask": "AP02.7"
+    },
+    {
+      "id": "LIE-037",
+      "title": "FTP/SFTP",
+      "priority": "P2",
+      "ownerTask": "AP02.7",
+      "dependencyNote": {
+        "dependency": "Integrationen / Freigabe",
+        "boundary": "Generische Adapterverträge und lokale Fixtures; keine unautorisierte externe Verbindung, kein kostenpflichtiger Provider. Konkrete Providerprofile ggf. offen."
+      }
+    },
+    {
+      "id": "LIE-038",
+      "title": "EDI",
+      "priority": "P2",
+      "ownerTask": "AP02.7",
+      "dependencyNote": {
+        "dependency": "Integrationen / Freigabe",
+        "boundary": "Generische Adapterverträge und lokale Fixtures; keine unautorisierte externe Verbindung, kein kostenpflichtiger Provider. Konkrete Providerprofile ggf. offen."
+      }
+    },
+    {
+      "id": "LIE-039",
+      "title": "Automatischer Import von Lieferantenpreislisten",
+      "priority": "P2",
+      "ownerTask": "AP02.7"
+    },
+    {
+      "id": "LIE-040",
+      "title": "Automatische Bestandsaktualisierung",
+      "priority": "P2",
+      "ownerTask": "AP02.7"
+    },
+    {
+      "id": "LIE-041",
+      "title": "Feldzuordnung und Artikelabgleich nach EAN / Lieferantenartikelnummer",
+      "priority": "P2",
+      "ownerTask": "AP02.7"
+    },
+    {
+      "id": "LIE-042",
+      "title": "Prüfung und Freigabe von Preisänderungen",
+      "priority": "P2",
+      "ownerTask": "AP02.7"
+    },
+    {
+      "id": "LIE-043",
+      "title": "Offene Bestellungen",
+      "priority": "P1",
+      "ownerTask": "AP02.6"
+    },
+    {
+      "id": "LIE-044",
+      "title": "Abgeschlossene Bestellungen",
+      "priority": "P1",
+      "ownerTask": "AP02.6"
+    },
+    {
+      "id": "LIE-045",
+      "title": "Lieferungen",
+      "priority": "P1",
+      "ownerTask": "AP02.6"
+    },
+    {
+      "id": "LIE-046",
+      "title": "Ausstehende Mengen",
+      "priority": "P1",
+      "ownerTask": "AP02.6"
+    },
+    {
+      "id": "LIE-047",
+      "title": "Lieferantenretouren",
+      "priority": "P1",
+      "ownerTask": "AP02.6"
+    },
+    {
+      "id": "LIE-048",
+      "title": "Ersatzlieferungen",
+      "priority": "P1",
+      "ownerTask": "AP02.6"
+    },
+    {
+      "id": "LIE-049",
+      "title": "Verträge",
+      "priority": "P1",
+      "ownerTask": "AP02.8",
+      "dependencyNote": {
+        "dependency": "Mail / Work / Kalender / Support / Logistics / Contracts",
+        "boundary": "Jeweils vorhandenen fachlichen Vertrag verwenden; fehlende Quelle explizit unavailable."
+      }
+    },
+    {
+      "id": "LIE-050",
+      "title": "Preislisten",
+      "priority": "P1",
+      "ownerTask": "AP02.5"
+    },
+    {
+      "id": "LIE-051",
+      "title": "Konditionsvereinbarungen",
+      "priority": "P1",
+      "ownerTask": "AP02.4"
+    },
+    {
+      "id": "LIE-052",
+      "title": "Lieferzuverlässigkeit",
+      "priority": "P2",
+      "ownerTask": "AP02.8",
+      "dependencyNote": {
+        "dependency": "Purchasing / Quality",
+        "boundary": "Kennzahlendefinition und vorhandene Ereignisse/Qualitätsvertrag erforderlich; keine simulierten Ist-Kennzahlen."
+      }
+    },
+    {
+      "id": "LIE-053",
+      "title": "Qualität",
+      "priority": "P2",
+      "ownerTask": "AP02.8",
+      "dependencyNote": {
+        "dependency": "Purchasing / Quality",
+        "boundary": "Kennzahlendefinition und vorhandene Ereignisse/Qualitätsvertrag erforderlich; keine simulierten Ist-Kennzahlen."
+      }
+    },
+    {
+      "id": "LIE-054",
+      "title": "Preisentwicklung",
+      "priority": "P2",
+      "ownerTask": "AP02.8"
+    },
+    {
+      "id": "LIE-055",
+      "title": "Eigene Felder",
+      "priority": "P1",
+      "ownerTask": "AP02.8",
+      "dependencyNote": {
+        "dependency": "AP05",
+        "boundary": "Gemeinsame Custom-Field-Infrastruktur nutzen; bei Fehlen gezielte AP05-Vorziehung nur nach Repo-Regeln, sonst partial."
+      }
+    },
+    {
+      "id": "LIE-056",
+      "title": "Tags",
+      "priority": "P1",
+      "ownerTask": "AP02.8"
+    },
+    {
+      "id": "LIE-057",
+      "title": "Interne Notizen",
+      "priority": "P1",
+      "ownerTask": "AP02.8"
+    },
+    {
+      "id": "STD-001",
+      "title": "Kundengruppen",
+      "priority": "P1",
+      "ownerTask": "AP02.2"
+    },
+    {
+      "id": "STD-002",
+      "title": "Lieferantengruppen",
+      "priority": "P1",
+      "ownerTask": "AP02.3"
+    },
+    {
+      "id": "STD-006",
+      "title": "Zahlungsarten",
+      "priority": "P1",
+      "ownerTask": "AP02.4"
+    },
+    {
+      "id": "STD-007",
+      "title": "Zahlungsbedingungen",
+      "priority": "P1",
+      "ownerTask": "AP02.4"
+    },
+    {
+      "id": "STD-016",
+      "title": "Incoterms",
+      "priority": "P2",
+      "ownerTask": "AP02.4"
+    }
+  ]
+}
