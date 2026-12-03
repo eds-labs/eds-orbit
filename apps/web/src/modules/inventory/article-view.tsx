@@ -16,6 +16,7 @@ import {
   type ArticleList,
   type UnitCatalog,
 } from "./api";
+import { useBundleDraft } from "./bundle-draft";
 import { ArticleDetails } from "./article-details";
 import { useInventoryArticleDraft } from "./article-drafts";
 import {
@@ -84,16 +85,26 @@ function ArticlePage({
     base,
     onSaved: detail.refresh,
   });
+  const bundleDraft = useBundleDraft({
+    articleId,
+    bundle: detail.data?.master.articleType === "bundle",
+    scopeKey,
+    base,
+    location: readArticleList(scopeKey).location,
+    locale,
+    write: write && !detail.error,
+    onChanged: detail.refresh,
+  });
   const sharesDraft =
     articleId !== null && readArticleList(scopeKey).selectedId === articleId;
   useEffect(() => {
     if (sharesDraft) ensureArticleReturn(scopeKey, articleId);
   }, [articleId, scopeKey, sharesDraft]);
   const transition = useRecordTransition({
-    dirty: draft.dirty,
-    saving: draft.saving,
-    save: draft.save,
-    discard: draft.discard,
+    dirty: draft.dirty || bundleDraft.dirty,
+    saving: draft.saving || bundleDraft.saving,
+    save: async () => (!draft.dirty || await draft.save()) && (!bundleDraft.dirty || await bundleDraft.save()),
+    discard: () => { draft.discard(); bundleDraft.discard(); },
     preserveDraftOnPath: sharesDraft ? listHref : undefined,
     locale,
   });
@@ -130,6 +141,8 @@ function ArticlePage({
           <ArticleDetails
             detail={detail.data}
             draft={draft}
+            bundleDraft={bundleDraft}
+            projectId={projectId}
             categories={metadata.data.categories}
             locations={metadata.data.locations}
             unitCatalog={unitCatalog}

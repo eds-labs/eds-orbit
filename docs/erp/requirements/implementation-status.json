@@ -261,6 +261,10 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-6a-bundles-bom.md",
+        "packages/db/prisma/migrations/202612030001_inventory_trade_sets/migration.sql",
+        "apps/api/src/modules/inventory/article-policy.ts",
+        "apps/web/src/modules/inventory/article-master-fields.tsx",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-011",
         "AP01.5b database — packages/db/prisma/migrations/202612020006_inventory_variants/migration.sql (variant groups and explicit child relation)",
         "AP01.5b backend — apps/api/src/modules/inventory/variants.ts (reads separately scoped parent and child roles)",
@@ -278,13 +282,14 @@
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP01.6a adds the virtual bill-of-materials article type. The broader catalog type family remains partially covered.",
         "Observed — The position variant is a copied label. Sales can handle a service line without an item, but the article has no type discriminator.",
         "Gap or follow-up — Define item, service, variant and set semantics and stock applicability before introducing a discriminant.",
         "Audit dependencies — REL-001, MER-011",
         "AP01.5b — A sellable child role and separate non-orderable group are defined through explicit relationships. The broader classification of standalone articles, services, virtual items, sets, packaging and vouchers remains open.",
         "AP01.4b — The three supported types use explicit policy. AP01.5b separately identifies each variant child. Trade sets, vouchers, virtual fulfilment and production need their own process rules."
       ],
-      "lastReviewedAt": "2026-12-02T16:27:35Z"
+      "lastReviewedAt": "2026-12-03T06:34:52Z"
     },
     {
       "requirementId": "ART-012",
@@ -2370,16 +2375,22 @@
         "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-026"
+        "docs/erp/requirements/ap01-6a-bundles-bom.md",
+        "apps/api/src/modules/inventory/service.ts",
+        "apps/api/src/modules/sales/service.ts",
+        "apps/api/src/modules/sales/set-fulfilment.ts",
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-026",
+        "apps/api/tests/sales-trade-sets.integration.test.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "Set reservations, cancellations and shipments use the existing scoped stock transaction. General reservation expiry and policy remain AP04 work.",
         "Observed — Sales reserve/deliver/cancel uses stable movement keys and shared project lock. Executed tests prove single last-unit winner and synthetic replay. Source exposes reserve/deliver UI, with no general reservation release/expiry UI.",
         "Gap or follow-up — Add reservation owner/reference and expiry semantics, automatic expiry release and multi-channel races. Do not equate aggregate reserved counter with autonomous expiring hold.",
         "Audit dependencies — BST-003, BST-016, module:inventory, module:sales, module:commerce"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T06:34:52Z"
     },
     {
       "requirementId": "MER-001",
@@ -2904,102 +2915,146 @@
     {
       "requirementId": "REL-001",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#rel-001"
+        "docs/erp/requirements/ap01-6a-bundles-bom.md",
+        "packages/db/prisma/migrations/202612030001_inventory_trade_sets/migration.sql",
+        "apps/api/src/modules/inventory/articles.ts",
+        "apps/api/src/modules/sales/service.ts",
+        "apps/web/src/modules/inventory/bundle-panel.tsx",
+        "scripts/test-inventory-trade-set-migration.ts",
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#rel-001",
+        "apps/api/tests/inventory-article-master.integration.test.ts",
+        "apps/api/tests/sales-trade-sets.integration.test.ts",
+        "apps/web/tests/inventory-bundles.spec.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "Virtual commercial sets use InventoryArticle and one customer-facing Sales line. Physical stock, reservations and consumption belong to concrete components.",
         "Observed — A single sellable item occupies one line; Sales never expands it into tracked child components.",
         "Gap or follow-up — Introduce the scoped trade-set type and ordered member quantities under Inventory.",
         "Audit dependencies — ART-011, REL-003"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T06:36:19Z"
     },
     {
       "requirementId": "REL-002",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#rel-002"
+        "docs/erp/requirements/ap01-6a-bundles-bom.md",
+        "packages/db/prisma/migrations/202612030001_inventory_trade_sets/migration.sql",
+        "apps/api/src/modules/inventory/bundles.ts",
+        "apps/web/src/modules/inventory/bundle-panel.tsx",
+        "scripts/test-inventory-trade-set-migration.ts",
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#rel-002",
+        "apps/api/tests/inventory-article-master.integration.test.ts",
+        "apps/web/tests/inventory-bundles.spec.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "The editor stores a versioned bill of materials with stable identity, draft revision, activation history and original Sales snapshots. Production recipes and nested sets have separate catalog scope.",
         "Observed — No versioned article/component list exists, irrespective of label or location.",
         "Gap or follow-up — Differentiate trade kit composition from a released manufacturing BOM, and decide versioning.",
         "Audit dependencies — REL-001, REL-014"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T06:36:19Z"
     },
     {
       "requirementId": "REL-003",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#rel-003"
+        "docs/erp/requirements/ap01-6a-bundles-bom.md",
+        "packages/db/prisma/migrations/202612030001_inventory_trade_sets/migration.sql",
+        "apps/api/src/modules/inventory/bundles.ts",
+        "apps/api/src/modules/inventory/units.ts",
+        "apps/web/src/modules/inventory/bundle-panel.tsx",
+        "scripts/test-inventory-trade-set-migration.ts",
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#rel-003",
+        "apps/api/tests/inventory-article-master.integration.test.ts",
+        "apps/web/tests/inventory-bundles.spec.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "Bill-of-materials components use concrete article or variant IDs. Positive rational quantities normalize exactly to integer physical stock and reject unsupported conversions.",
         "Observed — Line quantities reference a sold position, not a component associated with a parent.",
         "Gap or follow-up — Store positive scoped component quantity and unit with FK and prohibit cycles.",
         "Audit dependencies — REL-001, STD-004"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T06:36:19Z"
     },
     {
       "requirementId": "REL-004",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#rel-004"
+        "docs/erp/requirements/ap01-6a-bundles-bom.md",
+        "packages/db/prisma/migrations/202612030001_inventory_trade_sets/migration.sql",
+        "apps/api/src/modules/inventory/bundles.ts",
+        "apps/api/src/modules/inventory/service.ts",
+        "apps/web/src/modules/inventory/bundle-panel.tsx",
+        "scripts/test-inventory-trade-set-migration.ts",
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#rel-004",
+        "apps/api/tests/inventory-article-master.integration.test.ts",
+        "apps/api/tests/sales-trade-sets.integration.test.ts",
+        "apps/web/tests/inventory-bundles.spec.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "Set availability is the limiting whole-set quantity derived from component on-hand and reserved balances in one warehouse context.",
         "Observed — Ordinary available stock is onHand minus reserved per scope; no component aggregation exists.",
         "Gap or follow-up — Derive floor(min(available/component quantity)) from eligible locations and units, including reservations and lock semantics.",
         "Audit dependencies — REL-003, BST-003"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T06:36:19Z"
     },
     {
       "requirementId": "REL-005",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "blocked",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#rel-005"
+        "docs/erp/requirements/ap01-6a-bundles-bom.md",
+        "apps/api/src/modules/inventory/bundles.ts",
+        "apps/web/src/modules/inventory/bundle-panel.tsx",
+        "docs/erp/requirements/data-model.md",
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#rel-005",
+        "apps/api/tests/inventory-article-master.integration.test.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "The cost view identifies missing component inputs and leaves the total and currency empty. AP02/AP03/AP04 must define an authoritative item cost basis and currency policy before a commercial calculation can be verified.",
+        "The Inventory integration test verifies incomplete results with explicitly missing component values. No complete source-backed cost or currency-mix case is available yet.",
         "Observed — Sales and Finance preserve supplied amounts; no cost source or BOM traversal computes a set cost.",
         "Gap or follow-up — Pick cost basis with currency/unit conversion, precision and snapshot rules for downstream documents.",
         "Audit dependencies — REL-003, PRE-003, ARC-011"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T06:36:19Z"
     },
     {
       "requirementId": "REL-006",
@@ -10353,9 +10408,11 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-6a-bundles-bom.md",
+        "apps/api/src/modules/inventory/bundles.ts",
+        "apps/api/src/modules/inventory/units.ts",
         "docs/erp/requirements/ap01-1-identity-units.md#verification-and-ap01-progress",
         "packages/db/prisma/migrations/202612020001_inventory_identity_units/migration.sql",
-        "apps/api/src/modules/inventory/units.ts",
         "apps/api/tests/inventory-articles.integration.test.ts",
         "apps/web/tests/inventory-article-detail.spec.ts",
         "scripts/test-inventory-migration.ts",
@@ -10365,11 +10422,12 @@
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "A bill of materials validates exact scoped unit and packaging conversions to the existing stock quantity. General purchasing, peripheral document and warehouse conversions remain outside this slice.",
         "Exact rational factors and conversions are implemented for compatible article units and explicit packaging ratios. The API tests exact physical and package calculations, incompatibility and immutable historical base units. Chromium covers a packaging ratio stored through quick/full edit.",
         "Existing movement, reservation, Sales, Logistics and future Procurement paths still use their original units and integer amounts. Number precision extensions and end-to-end booking/release are future work.",
         "AP01.5a uses exact rational technical conversion. Stock movement and commercial document conversion remain follow-up work."
       ],
-      "lastReviewedAt": "2026-12-02T14:22:35Z"
+      "lastReviewedAt": "2026-12-03T06:34:52Z"
     },
     {
       "requirementId": "STD-006",
@@ -12635,16 +12693,20 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap01-6a-bundles-bom.md",
+        "packages/db/prisma/migrations/202612030001_inventory_trade_sets/migration.sql",
+        "apps/api/src/modules/inventory/bundles.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#arc-011"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "BOM quantities use decimal strings with exact rational conversion and integer stock bounds. Cross-domain quantity and currency precision remains wider than this slice.",
         "Observed — Finance exact amounts use minor/micro units and half-even arithmetic. Sales pins basis points and unit amount. Inventory uses integer positions, and article unit is text.",
         "Gap or follow-up — Approve quantity/rounding and conversion rules shared by procurement, Inventory and historical documents, including future unit conversions and precision migrations.",
         "Audit dependencies — STD-004, STD-005, STD-010, CF-005"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T06:34:52Z"
     },
     {
       "requirementId": "ARC-012",

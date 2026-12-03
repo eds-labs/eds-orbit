@@ -1,3 +1,7 @@
+import {
+  bundleStatus,
+  bundleSummary,
+} from "../../../../../packages/schemas/src/inventory-bundles.ts";
 import { z } from "zod";
 import { mediaDocumentRole } from "./media-schemas.ts";
 import {
@@ -112,6 +116,11 @@ export const articleSort = z.enum([
   ...articleMasterColumns,
   ...articleContentColumns,
   "mainImage",
+  "bundleStatus",
+  "bundleComponentCount",
+  "bundleAvailable",
+  "bundleMissingComponents",
+  "bundleCost",
 ]);
 const attributeFilters = z
   .string()
@@ -165,6 +174,9 @@ export const articleQuery = z
     hasLongDescription: contentStatus,
     missingTranslations: contentStatus,
     missingSeo: contentStatus,
+    bundleStatus: bundleStatus.optional(),
+    bundleComponent: z.literal("true").optional(),
+    bundleMissingComponents: contentStatus,
     hasImages: contentStatus,
     hasMainImage: contentStatus,
     mediaDocumentType: mediaDocumentRole.optional(),
@@ -375,6 +387,7 @@ export const articleMediaSummary = z.strictObject({
   hasUnreleasedDocuments: z.boolean(),
 });
 const listRow = z.strictObject({
+  bundleSummary: bundleSummary.nullable(),
   mediaSummary: articleMediaSummary,
   attributeQuality: attributeQuality.nullable(),
   master: articleMasterSummary,

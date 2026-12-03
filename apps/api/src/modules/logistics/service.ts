@@ -23,7 +23,9 @@ import { receiveCommittedReturn } from "../inventory/contract.ts";
 import {
   fulfilmentReference,
   saleLineReference,
+  fulfilmentPositions,
   listFulfilments,
+  listReservedBundlePicks,
 } from "../sales/contract.ts";
 import {
   availableCarriers,
@@ -346,12 +348,15 @@ export async function receiveReturn(tx: DbTx, s: Scope, id: string) {
   const original = await shipment(tx, s, row.originShipmentId);
   for (const p of positions.parse(original.lines)) {
     const line = await saleLineReference(tx, s, p.lineId);
-    if (!line.itemId) conflict("RETURN_STOCK_ITEM_REQUIRED");
-    await receiveCommittedReturn(tx, s, line.itemId!, {
-      externalKey: `return:${id}:${line.id}`,
-      delta: p.quantity,
-      reason: id,
-    });
+    const returned = fulfilmentPositions(line, p.quantity);
+    if (!returned.length) conflict("RETURN_STOCK_ITEM_REQUIRED");
+    for (const component of returned) {
+      await receiveCommittedReturn(tx, s, component.itemId, {
+        externalKey: `return:${id}:${component.key}`,
+        delta: component.quantity,
+        reason: id,
+      });
+    }
   }
   await audit(tx, s, "shipping.return_received", id, {});
   return tx.financeReturnCase.update({
@@ -362,7 +367,7 @@ export async function receiveReturn(tx: DbTx, s: Scope, id: string) {
 export async function shippingOverview(tx: DbTx, s: Scope) {
   await requireModule(tx, s);
   const where = { projectId: s.projectId };
-  const [shipments, returns, deliveries] = await Promise.all([
+  const [shipments, returns, sales] = await Promise.all([
     tx.financeShipment.findMany({
       where,
       orderBy: { createdAt: "desc" },
@@ -373,11 +378,13 @@ export async function shippingOverview(tx: DbTx, s: Scope) {
       orderBy: { createdAt: "desc" },
       take: 200,
     }),
-    listFulfilments(tx, s).catch((error) => {
-      if (error instanceof DomainError && [403, 404].includes(error.status))
-        return [];
-      throw error;
-    }),
+    Promise.all([listFulfilments(tx, s), listReservedBundlePicks(tx, s)]).catch(
+      (error) => {
+        if (error instanceof DomainError && [403, 404].includes(error.status))
+          return [[], []] as const;
+        throw error;
+      },
+    ),
   ]);
   return {
     carriers: availableCarriers(),
@@ -386,7 +393,8 @@ export async function shippingOverview(tx: DbTx, s: Scope) {
       carrierReady: !!shippingCarrier(row.carrier),
     })),
     returns,
-    deliveries,
+    deliveries: sales[0],
+    pendingBundlePicks: sales[1],
   };
 }
 

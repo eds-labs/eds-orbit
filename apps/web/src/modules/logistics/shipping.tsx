@@ -40,6 +40,20 @@ type Shipping = {
     id: string;
     externalKey: string;
     lines: Array<{ lineId: string; quantity: number }>;
+    setPicking?: BundlePick[];
+  }>;
+  pendingBundlePicks?: Array<BundlePick & { orderKey: string; name: string }>;
+};
+type BundlePick = {
+  lineId: string;
+  version: number;
+  location: string;
+  quantity: number;
+  components: Array<{
+    sku: string;
+    name: string;
+    baseUnitCode: string;
+    quantity: number;
   }>;
 };
 export function ShippingView() {
@@ -94,6 +108,28 @@ export function ShippingView() {
             "No shipping carrier is configured. A verified provider connection is required before the first booking.",
           )}
         </Alert>
+      )}
+      {d.pendingBundlePicks?.map((set) => (
+        <details className="panel" key={set.lineId}>
+          <summary>
+            {L("Kommissionierung", "Picking")} · {set.orderKey} · {set.quantity}{" "}
+            × {set.name}
+          </summary>
+          <BundlePickDetails set={set} de={de} />
+        </details>
+      ))}
+      {d.deliveries.map((delivery) =>
+        delivery.setPicking?.length ? (
+          <details className="panel" key={delivery.id}>
+            <summary>
+              {L("Setkomponenten", "Bundle components")} ·{" "}
+              {delivery.externalKey}
+            </summary>
+            {delivery.setPicking.map((set) => (
+              <BundlePickDetails key={set.lineId} set={set} de={de} />
+            ))}
+          </details>
+        ) : null,
       )}
       {write && d.carriers.length > 0 && d.deliveries.length > 0 && (
         <details className="panel">
@@ -286,6 +322,25 @@ export function ShippingView() {
           )}
         </article>
       ))}
+    </div>
+  );
+}
+
+function BundlePickDetails({ set, de }: { set: BundlePick; de: boolean }) {
+  return (
+    <div>
+      <p>
+        {de ? "Stücklistenversion" : "Bill-of-materials version"} {set.version}{" "}
+        · {set.location}
+      </p>
+      <ul>
+        {set.components.map((component) => (
+          <li key={component.sku}>
+            {component.sku} · {component.name} · {component.quantity}{" "}
+            {component.baseUnitCode}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

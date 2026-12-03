@@ -71,12 +71,14 @@ export function CreateArticleDialog({
   const baseUnitChoices = unitCatalog.data?.items ?? [];
   const [articleType, setArticleType] = useState<ArticleType>("stock");
   const [activate, setActivate] = useState(false);
+  const bundle = articleType === "bundle";
+  const [baseUnit, setBaseUnit] = useState("piece");
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const sku = trimInventoryCode(String(form.get("sku") ?? ""));
     const name = field(form, "name");
-    const baseUnitCode = field(form, "baseUnitCode");
+    const baseUnitCode = bundle ? "piece" : field(form, "baseUnitCode");
     const ean = field(form, "ean");
     const location = field(form, "location");
     const created = await mutation.run(async () => {
@@ -104,9 +106,13 @@ export function CreateArticleDialog({
           name,
           baseUnitCode,
           ean: ean || null,
-          master: { articleType, stockMode: articleType === "service" ? "none" : "tracked" },
-          ...(activate && { activate: true }),
-          ...(activate && articleType !== "service" && location && { location }),
+          master: {
+            articleType,
+            stockMode: bundle || articleType === "service" ? "none" : "tracked",
+            ...(bundle && { purchasingEnabled: false }),
+          },
+          ...(activate && !bundle && { activate: true }),
+          ...(activate && !bundle && articleType !== "service" && location && { location }),
         });
       } catch (error) {
         if (
@@ -192,7 +198,9 @@ export function CreateArticleDialog({
                 className="input"
                 name="baseUnitCode"
                 required
-                defaultValue="piece"
+                value={bundle ? "piece" : baseUnit}
+                disabled={bundle || mutation.pending}
+                onChange={(event) => setBaseUnit(event.currentTarget.value)}
               >
                 <option value="">
                   {L("Basiseinheit auswählen", "Select a base unit")}
@@ -218,18 +226,25 @@ export function CreateArticleDialog({
           <Field>
             <FieldLabel htmlFor={id + "-article-type"}>{masterFieldLabel("articleType", locale)}</FieldLabel>
             <select className="input" id={id + "-article-type"} value={articleType} disabled={mutation.pending}
-              onChange={(event) => setArticleType(event.currentTarget.value as ArticleType)}>
+              onChange={(event) => {
+                const type = event.currentTarget.value as ArticleType;
+                setArticleType(type);
+                if (type === "bundle") setActivate(false);
+              }}>
               {articleTypes.map((choice) => <option key={choice} value={choice}>{masterValueLabel(choice, locale)}</option>)}
             </select>
           </Field>
           <Field>
             <label className="field-label" htmlFor={id + "-activate"}>
-              <input type="checkbox" id={id + "-activate"} checked={activate} disabled={mutation.pending}
+              <input type="checkbox" id={id + "-activate"} checked={activate} disabled={bundle || mutation.pending}
                 onChange={(event) => setActivate(event.currentTarget.checked)} />{" "}
               {L("Nach Prüfung sofort aktivieren", "Activate immediately after validation")}
             </label>
             <p className="field-hint">
-              {L("Ohne Aktivierung wird ein Entwurf angelegt.", "The item starts as a draft unless activated here.")}
+              {bundle
+                ? L("Setartikel verwenden die Basiseinheit Stück. Aktiviere zuerst eine Stücklistenversion.",
+                    "Bundle items use pieces as their base unit. Activate a bill of materials version first.")
+                : L("Ohne Aktivierung wird ein Entwurf angelegt.", "The item starts as a draft unless activated here.")}
             </p>
           </Field>
           <Field>
@@ -241,7 +256,7 @@ export function CreateArticleDialog({
               name="location"
               maxLength={160}
               list={`${id}-locations`}
-              disabled={!activate || articleType === "service" || mutation.pending}
+              disabled={!activate || bundle || articleType === "service" || mutation.pending}
               aria-describedby={`${id}-location-hint`}
             />
             <datalist id={`${id}-locations`}>

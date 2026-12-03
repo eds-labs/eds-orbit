@@ -16,3 +16,9 @@ export {
   offerContentLanguages,
   purchaseArticleTextDefaults,
 } from "./purpose-content.ts";
+export {
+  bundleUsage,
+  resolveSetForOffer,
+  setAvailabilityContract,
+  validateSetOfferSnapshot,
+} from "./bundles.ts";

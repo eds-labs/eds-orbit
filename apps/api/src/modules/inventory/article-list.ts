@@ -8,7 +8,11 @@ import { INVENTORY_ARTICLE_TAG_DOMAIN } from "../../../../../packages/module-con
 import { attributeFilterSql } from "./attribute-filters.ts";
 import { articleTagRows } from "./article-classification.ts";
 import { codeMatchesArticle } from "./identifiers.ts";
-import { masterListSummaries, qualityForArticles } from "./article-master.ts";
+import {
+  masterListSummaries,
+  projectDay,
+  qualityForArticles,
+} from "./article-master.ts";
 import {
   type ArticlePage,
   type ArticleQuery,
@@ -54,12 +58,21 @@ const sortFields = {
   missingTranslations: Prisma.sql`"missingTranslations"`,
   missingSeo: Prisma.sql`"missingSeo"`,
   mainImage: Prisma.sql`"hasMainImage"`,
+  bundleStatus: Prisma.sql`"setStatus"`,
+  bundleComponentCount: Prisma.sql`"setComponentCount"`,
+  bundleAvailable: Prisma.sql`"setAvailable"`,
+  bundleMissingComponents: Prisma.sql`"setMissingComponents"`,
+  bundleCost: Prisma.sql`"setCost"`,
 } satisfies Record<ArticleQuery["sort"], Prisma.Sql>;
 
 type MediaSummary = ArticlePage["items"][number]["mediaSummary"];
 type ContentSummary = ArticlePage["items"][number]["contentSummary"];
 
-function localizedSummaryJoin(locale: string, translations: string[], projectDefault: string) {
+function localizedSummaryJoin(
+  locale: string,
+  translations: string[],
+  projectDefault: string,
+) {
   function effective(field: Prisma.Sql) {
     return Prisma.sql`COALESCE(chosen_content.${field}, group_content.${field},
       CASE WHEN text_group."groupId" IS NOT NULL THEN local_default.${field} END,
@@ -138,13 +151,20 @@ export async function listArticles(
     page,
     pageSize,
   } = query;
-  const config = await contentLanguages(tx, scope);
+  const [config, today] = await Promise.all([
+    contentLanguages(tx, scope),
+    projectDay(tx, scope),
+  ]);
   const contentLocale = query.contentLocale ?? config.defaultLanguage;
   requireContentLanguage(config, contentLocale);
   const translations = config.languages.filter(
     (language) => language !== config.defaultLanguage,
   );
-  const summaryJoin = localizedSummaryJoin(contentLocale, translations, config.defaultLanguage);
+  const summaryJoin = localizedSummaryJoin(
+    contentLocale,
+    translations,
+    config.defaultLanguage,
+  );
   const summarizeBeforePaging = articleContentColumns.some(
     (field) => query[field] !== undefined || sort === field,
   );
@@ -206,7 +226,8 @@ export async function listArticles(
           AND copy."searchTerms" @> ARRAY[${Prisma.join(searchKeys)}]::text[]
       )`
     : Prisma.empty;
-  const groupSearch = searchKeys.length ? Prisma.sql`OR EXISTS (
+  const groupSearch = searchKeys.length
+    ? Prisma.sql`OR EXISTS (
     SELECT 1
     FROM "InventoryVariantGroupContent" copy
     LEFT JOIN "InventoryArticleContent" own
@@ -219,7 +240,8 @@ export async function listArticles(
                  THEN copy."nameTerms" ELSE '{}'::text[] END)
         || (CASE WHEN own.keywords IS NULL THEN copy."keywordTerms" ELSE '{}'::text[] END))
         @> ARRAY[${Prisma.join(searchKeys)}]::text[]
-  )` : Prisma.empty;
+  )`
+    : Prisma.empty;
   const attributePredicates = await attributeFilterSql(
     tx,
     scope,
@@ -254,10 +276,10 @@ export async function listArticles(
   const withLocation =
     location === undefined
       ? Prisma.empty
-      : Prisma.sql`AND EXISTS (
+      : Prisma.sql`AND (article."articleType" = 'bundle' OR EXISTS (
     SELECT 1 FROM "FinanceStockItem" AS stock
     WHERE stock."projectId" = article."projectId" AND stock."articleId" = article."id" ${stockLocation}
-  )`;
+  ))`;
   const makers = [
     manufacturerId
       ? Prisma.sql`AND effective_master."manufacturerId" = ${manufacturerId}::uuid`
@@ -348,6 +370,18 @@ export async function listArticles(
       ? Prisma.sql`AND article."discontinueDate" = ${query.discontinueDate}::date`
       : Prisma.empty,
   ];
+  const bundleLocation = location ?? null;
+  const bundleCriteria = Prisma.sql`
+    ${
+      query.bundleComponent
+        ? Prisma.sql`AND article."articleType" IN ('stock','packaging')
+      AND article."stockMode" = 'tracked' AND article.lifecycle IN ('active','discontinued')`
+        : Prisma.empty
+    }
+    ${query.bundleStatus ? Prisma.sql`AND sets.status = ${query.bundleStatus}` : Prisma.empty}
+    ${query.bundleMissingComponents === "true" ? Prisma.sql`AND sets.missing > 0` : Prisma.empty}
+    ${query.bundleMissingComponents === "false" ? Prisma.sql`AND sets.missing = 0` : Prisma.empty}
+  `;
   const matchingFrom = Prisma.sql`
       FROM "InventoryArticle" AS article
       JOIN "InventoryEffectiveArticleMaster" AS effective_master
@@ -366,12 +400,39 @@ export async function listArticles(
       LEFT JOIN "ErpTaxClass" AS tax
         ON (tax."workspaceId",tax."projectId",tax.id) =
            (article."workspaceId",article."projectId",article."taxClassId")
+      LEFT JOIN LATERAL (
+        SELECT CASE
+          WHEN released.id IS NOT NULL AND COALESCE(released."validUntil" >= ${today}::date, true) THEN 'active'
+          WHEN draft.id IS NOT NULL THEN 'draft'
+          WHEN released.id IS NOT NULL THEN 'expired'
+          ELSE 'missing' END AS status,
+          (SELECT count(*)::int FROM "InventorySetComponent" c
+            WHERE (c."workspaceId",c."projectId",c."versionId") = (article."workspaceId",article."projectId",COALESCE(released.id,draft.id))) AS components,
+          balance.available, balance.missing
+        FROM (SELECT article.id WHERE article."articleType" = 'bundle') candidate
+        LEFT JOIN LATERAL (
+          SELECT v.id,v."validUntil" FROM "InventorySetVersion" v
+          WHERE (v."workspaceId",v."projectId",v."articleId") = (article."workspaceId",article."projectId",candidate.id)
+            AND v."validFrom" <= ${today}::date
+          ORDER BY v.version DESC LIMIT 1
+        ) released ON true
+        LEFT JOIN LATERAL (
+          SELECT v.id FROM "InventorySetVersion" v
+          WHERE (v."workspaceId",v."projectId",v."articleId") = (article."workspaceId",article."projectId",candidate.id)
+            AND v."activatedAt" IS NULL
+        ) draft ON true
+        LEFT JOIN LATERAL (
+          SELECT min(stock."possibleSets") AS available, count(*) FILTER (WHERE stock."itemId" IS NULL OR stock."possibleSets" = 0)::int AS missing
+          FROM inventory_set_stock(article."workspaceId",article."projectId",released.id,${bundleLocation}::text) stock
+          HAVING count(*) > 0
+        ) balance ON ${bundleLocation}::text IS NOT NULL AND COALESCE(released."validUntil" >= ${today}::date, true)
+      ) sets ON true
       ${summarizeBeforePaging ? summaryJoin : Prisma.empty}
       ${summarizeMediaEarly ? mediaJoin : Prisma.empty}
   `;
   const matchingWhere = Prisma.sql`
       WHERE article."workspaceId" = ${workspaceId}::uuid AND article."projectId" = ${projectId}::uuid
-        ${search} ${withLocation} ${Prisma.join(makers, " ")} ${groupFilter} ${tagFilter} ${attributePredicates}
+        ${search} ${withLocation} ${bundleCriteria} ${Prisma.join(makers, " ")} ${groupFilter} ${tagFilter} ${attributePredicates}
         ${Prisma.join(masterPredicates, " ")} ${contentFilters.length ? Prisma.join(contentFilters, " ") : Prisma.empty}
         ${mediaFilters.length ? Prisma.join(mediaFilters, " ") : Prisma.empty}
   `;
@@ -430,6 +491,10 @@ export async function listArticles(
              article."articleType", article."lifecycle", article."condition", article."salesEnabled",
              article."purchasingEnabled", article."stockMode", tax.code AS "taxSortCode",
              effective_master."originCountry", effective_master."customsCode", article."releaseDate", article."discontinueDate",
+             sets.status AS "setStatus", sets.components AS "setComponentCount", sets.available AS "setAvailable", sets.missing AS "setMissingComponents",
+             NULL::numeric AS "setCost",
+             CASE WHEN sets.status IS NOT NULL THEN jsonb_build_object('status',sets.status,'componentCount',sets.components,
+               'available',sets.available,'missingComponents',sets.missing,'cost',NULL) END AS "bundleSummary",
              ${qualityColumn} AS "quality"${contentSummarySelect}
              ${summarizeMediaEarly ? Prisma.sql`, media_status."hasMainImage"` : Prisma.empty}
       ${matchingSource} ${qualityWhere}
@@ -477,7 +542,7 @@ export async function listArticles(
         (to_jsonb(page_rows) - ARRAY[
           'itemGroupNumber','itemGroupName','tagSortKey','articleType','lifecycle','condition',
           'salesEnabled','purchasingEnabled','stockMode','taxSortCode','originCountry','customsCode',
-          'releaseDate','discontinueDate','quality','hasShortDescription','hasLongDescription','missingTranslations','missingSeo','hasMainImage'
+          'releaseDate','discontinueDate','quality','setStatus','setComponentCount','setAvailable','setMissingComponents','setCost','hasShortDescription','hasLongDescription','missingTranslations','missingSeo','hasMainImage'
         ])
         || jsonb_build_object('tags', coalesce((
           SELECT jsonb_agg(jsonb_build_object(

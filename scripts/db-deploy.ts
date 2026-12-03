@@ -310,6 +310,9 @@ try {
     'GRANT SELECT,INSERT,DELETE ON "InventoryVariantOptionImage","InventoryVariantMediaExclusion","InventoryVariantMediaPreference","InventoryVariantMediaGroupPreference" TO orbit_app',
   );
   // Variant inheritance views run as the scoped application role.
+  await migrator.query('GRANT SELECT,INSERT ON "InventorySetDefinition","InventorySetVersion","InventorySetComponent" TO orbit_app');
+  await migrator.query('GRANT UPDATE (revision,description,"validFrom","validUntil","updatedAt","updatedBy","activatedAt","activatedBy") ON "InventorySetVersion" TO orbit_app');
+  await migrator.query('GRANT DELETE ON "InventorySetComponent" TO orbit_app');
   await migrator.query('GRANT SELECT ON "InventoryEffectiveArticleMaster","InventoryEffectiveArticleCategory","InventoryEffectiveArticleTag" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT,DELETE ON "InventoryVariantGroupCategory","InventoryVariantGroupTag","InventoryVariantCategoryExclusion","InventoryVariantTagExclusion" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "InventoryVariantMaster","InventoryVariantMasterPolicy" TO orbit_app');

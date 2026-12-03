@@ -262,6 +262,7 @@ try {
     "202612020012_inventory_variant_media",
     "202612020013_inventory_variant_content",
     "202612020014_inventory_variant_master",
+    "202612030001_inventory_trade_sets",
   ])
     await migrator.query(migrationSql(variantMigration));
 

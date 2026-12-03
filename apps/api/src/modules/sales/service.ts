@@ -7,6 +7,8 @@ import {
   assertOfferReferences,
   reservationReplay,
   applyStockDelta,
+  resolveSetForOffer,
+  validateSetOfferSnapshot,
 } from "../inventory/contract.ts";
 import { active as inventoryActive } from "../inventory/contract.ts";
 import {
@@ -19,6 +21,11 @@ import { z } from "zod";
 import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { contentLimits } from "../../../../../packages/schemas/src/inventory-content.ts";
+import {
+  bomQuery,
+  setSnapshot,
+  type SetSnapshot,
+} from "../../../../../packages/schemas/src/inventory-bundles.ts";
 import { languageCode } from "../../../../../packages/schemas/src/project-settings.ts";
 import { readCompanyData } from "../../platform/management/company-data.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
@@ -37,10 +44,24 @@ import {
   parseAmount,
 } from "../finance/contract.ts";
 import { assertPdfLineText, invoicePdf } from "./pdf.ts";
+import {
+  enableSetSalesWrites,
+  fulfilmentPositions,
+  physicalLine,
+} from "./set-fulfilment.ts";
 
 const text = z.string().trim().min(1).max(500);
 const key = z.string().trim().min(1).max(160);
 const qty = z.number().int().positive().max(1_000_000);
+const offerSetSnapshots = z.array(setSnapshot.nullable()).min(1).max(100);
+const omittedOfferFields = { requestHash: true, setSnapshots: true } as const;
+
+function readOfferSets(setSnapshots: unknown, lineCount: number) {
+  if (setSnapshots == null) return null;
+  const sets = offerSetSnapshots.parse(setSnapshots);
+  if (sets.length !== lineCount) fail("SET_OFFER_SNAPSHOT_INVALID");
+  return sets;
+}
 export const currency = z.enum(
   Object.keys(CURRENCY_DECIMALS) as [Currency, ...Currency[]],
 );
@@ -55,6 +76,7 @@ const found = <T>(v: T | null): T => {
 const offerLineFields = z.object({
   itemId: z.uuid().nullable().optional(),
   articleId: z.uuid().nullable().optional(),
+  setLocation: bomQuery.shape.location,
   quantity: qty,
   unitNet: text,
   taxBasisPoints: z.number().int().min(0).max(10000),
@@ -76,7 +98,7 @@ const salesDescription = z
   .max(contentLimits.salesDescription)
   .regex(/^[^\x00-\x08\x0b\x0c\x0e-\x1f\x7f]*$/u);
 const oneSource = {
-  message: "Choose an inventory position or a nonstock article",
+  message: "Choose an inventory position or an article",
 };
 const offerDraft = offerHeader.extend({
   lines: z
@@ -258,7 +280,11 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
       previous.companyId !== i.companyId
     )
       fail("RETRY_CONFLICT");
-    const { requestHash: _requestHash, ...view } = previous;
+    const {
+      requestHash: _requestHash,
+      setSnapshots: _setSnapshots,
+      ...view
+    } = previous;
     return view;
   }
   if (
@@ -272,8 +298,63 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
   )
     fail("OFFER_ALREADY_ACCEPTED");
   const references = offerReferences(i.snapshot.lines);
-  await assertOfferReferences(tx, s, references, "new");
+  const articleTypes = await assertOfferReferences(tx, s, references, "new");
+  const previousRevision =
+    i.revision > 1 && articleTypes.includes("bundle")
+      ? await tx.financeSaleOffer.findFirst({
+          where: {
+            projectId: s.projectId,
+            externalKey: i.externalKey,
+            companyId: i.companyId,
+            revision: { lt: i.revision },
+          },
+          orderBy: { revision: "desc" },
+          select: { setSnapshots: true, snapshot: true },
+        })
+      : null;
+  const previousSets = previousRevision?.setSnapshots
+    ? readOfferSets(
+        previousRevision.setSnapshots,
+        offerSnapshot.parse(previousRevision.snapshot).lines.length,
+      )
+    : null;
+  const pinnedSets = new Map<string, SetSnapshot>();
+  for (const set of previousSets ?? []) {
+    if (!set) continue;
+    const source = `${set.articleId}:${set.location}`;
+    const pinned = pinnedSets.get(source);
+    if (pinned && pinned.versionId !== set.versionId) {
+      fail("SET_OFFER_SNAPSHOT_INVALID");
+    }
+    pinnedSets.set(source, set);
+  }
+  const sets: Array<SetSnapshot | null> = [];
+  let setReferenceIndex = 0;
   for (const line of i.snapshot.lines) {
+    const articleType = lineReference(line)
+      ? articleTypes[setReferenceIndex++]
+      : null;
+    if (articleType === "bundle") {
+      const location = line.setLocation ?? fail("SET_LOCATION_REQUIRED");
+      const articleId = line.articleId!.toLowerCase();
+      const pinned = pinnedSets.get(`${articleId}:${location}`);
+      let set: SetSnapshot;
+      if (pinned) {
+        await validateSetOfferSnapshot(tx, s, pinned, true);
+        set = pinned;
+      } else {
+        set = await resolveSetForOffer(tx, s, articleId, location);
+      }
+      // Reject a commercial obligation the physical stock model cannot represent.
+      fulfilmentPositions(
+        { id: articleId, itemId: null, setSnapshot: set },
+        line.quantity,
+      );
+      sets.push(set);
+    } else {
+      if (line.setLocation) fail("SET_LOCATION_UNEXPECTED");
+      sets.push(null);
+    }
     if (line.categoryId) await assertIncomeCategory(tx, s, line.categoryId);
     if (parseAmount(line.unitNet, i.snapshot.currency) <= 0n)
       fail("PRICE_INVALID");
@@ -322,8 +403,9 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
       revision: i.revision,
       requestHash,
       snapshot: json(snapshot),
+      ...(sets.some(Boolean) ? { setSnapshots: json(sets) } : {}),
     },
-    omit: { requestHash: true },
+    omit: omittedOfferFields,
   });
   await audit(tx, s, "sales.offer.created", row.id, { revision: i.revision });
   return row;
@@ -336,7 +418,8 @@ export async function acceptOffer(tx: DbTx, s: Scope, id: string) {
       omit: { requestHash: true },
     }),
   );
-  if (offer.acceptedAt) return offer;
+  const { setSnapshots, ...view } = offer;
+  if (offer.acceptedAt) return view;
   const newer = await tx.financeSaleOffer.count({
     where: {
       projectId: s.projectId,
@@ -348,7 +431,31 @@ export async function acceptOffer(tx: DbTx, s: Scope, id: string) {
   // Acceptance converts an offer draft into a commitment. The portal already
   // authorized its exact offer for external buyers without Inventory roles.
   const { lines } = offerSnapshot.parse(offer.snapshot);
-  await assertOfferReferences(tx, s, offerReferences(lines), "accept");
+  const articleTypes = await assertOfferReferences(
+    tx,
+    s,
+    offerReferences(lines),
+    "accept",
+  );
+  const sets = readOfferSets(setSnapshots, lines.length);
+  let referenceIndex = 0;
+  for (const [position, line] of lines.entries()) {
+    const articleType = lineReference(line)
+      ? articleTypes[referenceIndex++]
+      : null;
+    const set = sets?.[position];
+    if (articleType === "bundle") {
+      if (
+        !set ||
+        set.articleId !== line.articleId?.toLowerCase() ||
+        set.location !== line.setLocation
+      )
+        throw new DomainError("SET_OFFER_SNAPSHOT_INVALID", 409);
+      await validateSetOfferSnapshot(tx, s, set);
+    } else if (set) {
+      fail("SET_OFFER_SNAPSHOT_INVALID");
+    }
+  }
   try {
     for (const line of lines)
       if (line.articleName)
@@ -356,10 +463,11 @@ export async function acceptOffer(tx: DbTx, s: Scope, id: string) {
   } catch {
     throw new DomainError("OFFER_TEXT_PDF_UNSUPPORTED", 422);
   }
+  if (sets?.some(Boolean)) await enableSetSalesWrites(tx);
   const accepted = await tx.financeSaleOffer.update({
     where: { id },
     data: { acceptedAt: new Date(), acceptedBy: s.userId },
-    omit: { requestHash: true },
+    omit: omittedOfferFields,
   });
   await audit(tx, s, "sales.offer.accepted", id, { revision: offer.revision });
   return accepted;
@@ -377,16 +485,26 @@ export async function createOrder(tx: DbTx, s: Scope, offerId: string) {
   });
   if (existing) return orderView(tx, s, existing.id);
   const snapshot = offerSnapshot.parse(offer.snapshot);
+  const sets = readOfferSets(offer.setSnapshots, snapshot.lines.length);
+  if (sets?.some(Boolean)) await enableSetSalesWrites(tx);
   const order = await tx.financeSaleOrder.create({
     data: { ...ids(s), offerId, externalKey: offer.externalKey },
   });
   await tx.financeSaleLine.createMany({
-    data: snapshot.lines.map((l, position) => ({
-      ...ids(s),
-      ...l,
-      orderId: order.id,
-      position,
-    })),
+    data: snapshot.lines.map(
+      ({ setLocation: _setLocation, ...line }, position) => {
+        const set = sets?.[position];
+        return {
+          ...ids(s),
+          ...line,
+          ...(set
+            ? { setVersionId: set.versionId, setSnapshot: json(set) }
+            : {}),
+          orderId: order.id,
+          position,
+        };
+      },
+    ),
   });
   await audit(tx, s, "sales.order.created", order.id, { offerId });
   return orderView(tx, s, order.id);
@@ -422,11 +540,37 @@ export async function orderView(tx: DbTx, s: Scope, id: string) {
     invoices,
   };
 }
+function uniqueLines(lines: Array<{ lineId: string }>) {
+  return (
+    new Set(lines.map(({ lineId }) => lineId.toLowerCase())).size ===
+    lines.length
+  );
+}
 const positions = z
   .array(z.object({ lineId: z.uuid(), quantity: qty }).strict())
   .min(1)
   .max(100)
-  .refine((x) => new Set(x.map((l) => l.lineId)).size === x.length);
+  .refine(uniqueLines);
+
+const reserveInput = z.union([
+  z.strictObject({ externalKey: key, lines: positions }),
+  z.strictObject({
+    externalKey: key,
+    mode: z.literal("target"),
+    lines: z
+      .array(
+        z.strictObject({
+          lineId: z.uuid(),
+          quantity: z.int().min(0).max(1_000_000),
+          expectedReserved: z.int().min(0).max(1_000_000),
+        }),
+      )
+      .min(1)
+      .max(100)
+      .refine(uniqueLines),
+  }),
+]);
+
 export async function reserve(
   tx: DbTx,
   s: Scope,
@@ -434,40 +578,52 @@ export async function reserve(
   raw: unknown,
 ) {
   await requireModule(tx, s);
-  const i = z
-    .object({ externalKey: key, lines: positions })
-    .strict()
-    .parse(raw);
-  await orderView(tx, s, orderId);
+  const i = reserveInput.parse(raw);
+  const order = await orderView(tx, s, orderId);
   const requestHash = hash({ orderId, ...i });
   const prefix = `reserve:${hash(i.externalKey)}:`;
-  if (await reservationReplay(tx, s, prefix, requestHash))
-    return orderView(tx, s, orderId);
-  for (const p of i.lines) {
+  if (await reservationReplay(tx, s, prefix, requestHash)) return order;
+
+  const changes = i.lines.map((p) => {
     const line = found(
-      await tx.financeSaleLine.findFirst({
-        where: { id: p.lineId, orderId, projectId: s.projectId },
-      }),
+      order.lines.find(({ id }) => id === p.lineId.toLowerCase()) ?? null,
     );
-    if (!line.itemId) fail("SERVICE_RESERVATION_NOT_REQUIRED");
-    if (
-      p.quantity >
-      line.quantity - line.delivered - line.reserved - line.canceled
-    )
-      fail("STOCK_UNAVAILABLE");
-    await applyStockDelta(tx, s, {
-      itemId: line.itemId!,
-      externalKey: prefix + line.id,
-      requestHash,
-      kind: "reservation",
-      delta: 0,
-      reservedDelta: p.quantity,
-      reason: orderId,
-    });
-    await tx.financeSaleLine.update({
-      where: { id: line.id },
-      data: { reserved: { increment: p.quantity } },
-    });
+    if (!physicalLine(line)) fail("SERVICE_RESERVATION_NOT_REQUIRED");
+    let delta = p.quantity;
+    if ("expectedReserved" in p) {
+      if (!line.setSnapshot) fail("SET_RESERVATION_REQUIRED");
+      if (line.reserved !== p.expectedReserved) fail("SET_RESERVATION_CHANGED");
+      delta -= line.reserved;
+    }
+    if (delta > line.outstanding - line.reserved) fail("STOCK_UNAVAILABLE");
+    return { line, delta, components: fulfilmentPositions(line, delta) };
+  });
+  if (changes.some(({ line }) => line.setSnapshot))
+    await enableSetSalesWrites(tx);
+  // Release first so an amendment can move units between lines of the same
+  // order. The project lock already serializes this complete stock transaction.
+  changes.sort(
+    (a, b) => a.delta - b.delta || a.line.id.localeCompare(b.line.id),
+  );
+  for (const { line, delta, components } of changes) {
+    // A no-op target still consumes its idempotency key in the stock ledger.
+    for (const component of delta ? components : components.slice(0, 1)) {
+      await applyStockDelta(tx, s, {
+        itemId: component.itemId,
+        externalKey: prefix + component.key,
+        requestHash,
+        kind: delta > 0 ? "reservation" : "cancellation",
+        delta: 0,
+        reservedDelta: component.quantity,
+        reason: orderId,
+      });
+    }
+    if (delta) {
+      await tx.financeSaleLine.update({
+        where: { id: line.id },
+        data: { reserved: { increment: delta } },
+      });
+    }
   }
   return orderView(tx, s, orderId);
 }
@@ -497,30 +653,33 @@ export async function deliver(
         where: { id: p.lineId, orderId, projectId: s.projectId },
       }),
     );
+    const isPhysical = physicalLine(line);
     if (
       p.quantity >
-      (line.itemId
+      (isPhysical
         ? line.reserved
         : line.quantity - line.delivered - line.canceled)
     )
       fail("QUANTITY_NOT_RESERVED");
+    for (const component of fulfilmentPositions(line, p.quantity)) {
+      await applyStockDelta(tx, s, {
+        itemId: component.itemId,
+        externalKey: `delivery:${i.externalKey}:${component.key}`,
+        requestHash,
+        kind: "delivery",
+        delta: -component.quantity,
+        reservedDelta: -component.quantity,
+        reason: orderId,
+      });
+    }
+    if (line.setSnapshot) await enableSetSalesWrites(tx);
     await tx.financeSaleLine.update({
       where: { id: line.id },
       data: {
-        reserved: { decrement: line.itemId ? p.quantity : 0 },
+        reserved: { decrement: isPhysical ? p.quantity : 0 },
         delivered: { increment: p.quantity },
       },
     });
-    if (line.itemId)
-      await applyStockDelta(tx, s, {
-        itemId: line.itemId,
-        externalKey: `delivery:${i.externalKey}:${line.id}`,
-        requestHash,
-        kind: "delivery",
-        delta: -p.quantity,
-        reservedDelta: -p.quantity,
-        reason: orderId,
-      });
   }
   const row = await tx.financeDelivery.create({
     data: {
@@ -529,36 +688,100 @@ export async function deliver(
       externalKey: i.externalKey,
       requestHash,
       deliveredOn: new Date(i.deliveredOn),
-      lines: json(i.lines),
+      lines: json(
+        i.lines.map(({ lineId, quantity }) => ({
+          lineId: lineId.toLowerCase(),
+          quantity,
+        })),
+      ),
     },
   });
   await audit(tx, s, "sales.delivered", row.id, { orderId });
   return row;
 }
-export async function cancelRemainder(tx: DbTx, s: Scope, orderId: string) {
+const cancellationInput = z
+  .union([
+    z.strictObject({ lineId: z.uuid().optional() }),
+    z.strictObject({
+      lineId: z.uuid(),
+      quantity: qty,
+      expectedCanceled: z.int().min(0).max(1_000_000),
+      externalKey: key,
+    }),
+  ])
+  .optional();
+
+export async function cancelRemainder(
+  tx: DbTx,
+  s: Scope,
+  orderId: string,
+  raw?: unknown,
+) {
   await requireModule(tx, s);
+  const i = cancellationInput.parse(raw);
+  const partial = i && "quantity" in i ? i : null;
+  const lineId = i?.lineId?.toLowerCase();
   const order = await orderView(tx, s, orderId);
-  for (const line of order.lines) {
-    if (!line.outstanding) continue;
-    if (line.itemId)
+  const requestHash = hash(partial ? { orderId, ...partial } : { orderId });
+  const prefix = partial
+    ? `cancel-partial:${hash(partial.externalKey)}:`
+    : "cancel:";
+  if (partial && (await reservationReplay(tx, s, prefix, requestHash)))
+    return order;
+
+  const selected = lineId
+    ? [found(order.lines.find(({ id }) => id === lineId) ?? null)]
+    : order.lines;
+  let remaining = order.lines.reduce((sum, line) => sum + line.outstanding, 0);
+  if (selected.some(({ setSnapshot }) => setSnapshot))
+    await enableSetSalesWrites(tx);
+  for (const line of selected) {
+    if (partial) {
+      if (!line.setSnapshot) fail("SET_CANCELLATION_REQUIRED");
+      if (line.canceled !== partial.expectedCanceled)
+        fail("SET_CANCELLATION_CHANGED");
+      if (partial.quantity > line.outstanding)
+        fail("SET_CANCELLATION_EXCEEDS_OUTSTANDING");
+    }
+    const canceled = partial?.quantity ?? line.outstanding;
+    if (!canceled) continue;
+    const released = Math.max(0, line.reserved - (line.outstanding - canceled));
+    const components = fulfilmentPositions(line, released);
+    // Persist the replay identity even when canceling an unreserved set.
+    for (const component of partial && !released
+      ? components.slice(0, 1)
+      : components) {
       await applyStockDelta(tx, s, {
-        itemId: line.itemId,
-        externalKey: `cancel:${line.id}`,
-        requestHash: hash({ orderId }),
+        itemId: component.itemId,
+        externalKey: prefix + component.key,
+        requestHash,
         kind: "cancellation",
         delta: 0,
-        reservedDelta: -line.reserved,
+        reservedDelta: -component.quantity,
         reason: orderId,
       });
+    }
     await tx.financeSaleLine.update({
       where: { id: line.id },
-      data: { reserved: 0, canceled: { increment: line.outstanding } },
+      data: {
+        reserved: { decrement: released },
+        canceled: { increment: canceled },
+      },
+    });
+    remaining -= canceled;
+    if (partial)
+      await audit(tx, s, "sales.bundle.quantity_cancelled", line.id, {
+        orderId,
+        canceled,
+        released,
+      });
+  }
+  if (!remaining) {
+    await tx.financeSaleOrder.update({
+      where: { id: orderId },
+      data: { status: "closed" },
     });
   }
-  await tx.financeSaleOrder.update({
-    where: { id: orderId },
-    data: { status: "closed" },
-  });
   return orderView(tx, s, orderId);
 }
 export async function issueDelivery(
@@ -610,7 +833,7 @@ export async function issueDelivery(
   );
   const original = offerSnapshot.parse(offer.snapshot);
   const lines = positions.parse(delivery.lines).map((p) => {
-    const l = order.lines.find((l) => l.id === p.lineId)!;
+    const l = order.lines.find((l) => l.id === p.lineId.toLowerCase())!;
     const net = parseAmount(l.unitNet, original.currency) * BigInt(p.quantity);
     const rate = (l.taxBasisPoints / 10000).toFixed(4);
     const tax = convert(net, rate, CURRENCY_DECIMALS[original.currency]);
@@ -743,6 +966,7 @@ export async function salesOverview(tx: DbTx, s: Scope) {
   let catalog: Awaited<ReturnType<typeof offerCatalog>> = {
     items: [],
     nonstockArticles: [],
+    setArticles: [],
   };
   if (await inventoryActive(tx, s)) {
     try {
@@ -759,7 +983,7 @@ export async function salesOverview(tx: DbTx, s: Scope) {
       where,
       orderBy: { createdAt: "desc" },
       take: 100,
-      omit: { requestHash: true },
+      omit: omittedOfferFields,
     }),
     orders: await Promise.all(
       (await tx.financeSaleOrder.findMany({ where, take: 100 })).map((o) =>

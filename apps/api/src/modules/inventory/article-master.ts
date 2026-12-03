@@ -20,6 +20,7 @@ import {
 } from "./article-policy.ts";
 import { effectiveArticleAttributes } from "./article-attributes.ts";
 import { effectiveBaseUnit } from "./units.ts";
+import { activeBundleVersion, bundleUsage } from "./bundles.ts";
 
 export const articleMasterColumnsSelect = {
   articleType: true,
@@ -240,10 +241,12 @@ export async function articleImpact(tx: DbTx, scope: Scope, articleId: string) {
        WHERE "workspaceId" = ${scope.workspaceId}::uuid
          AND "projectId" = ${scope.projectId}::uuid AND "articleId" = ${articleId}::uuid
     ), lines AS (
-      SELECT id, "orderId", "itemId", quantity > delivered + canceled AS outstanding
+      SELECT id, "orderId", ("itemId" IS NOT NULL OR "setVersionId" IS NOT NULL) AS physical,
+        quantity > delivered + canceled AS outstanding
         FROM "FinanceSaleLine"
        WHERE "workspaceId" = ${scope.workspaceId}::uuid AND "projectId" = ${scope.projectId}::uuid
-         AND ("articleId" = ${articleId}::uuid OR "itemId" IN (SELECT id FROM positions))
+         AND ("articleId" = ${articleId}::uuid OR "itemId" IN (SELECT id FROM positions)
+           OR "setSnapshot"->'components' @> jsonb_build_array(jsonb_build_object('articleId', ${articleId}::text)))
     ), deliveries AS (
       SELECT d.id FROM "FinanceDelivery" d
        WHERE d."workspaceId" = ${scope.workspaceId}::uuid AND d."projectId" = ${scope.projectId}::uuid
@@ -263,8 +266,10 @@ export async function articleImpact(tx: DbTx, scope: Scope, articleId: string) {
          ) AS awaiting_order
        FROM "FinanceSaleOffer" o
        WHERE o."workspaceId" = ${scope.workspaceId}::uuid AND o."projectId" = ${scope.projectId}::uuid
-         AND EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(o.snapshot->'lines')='array' THEN o.snapshot->'lines' ELSE '[]'::jsonb END) AS entry
+         AND (EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(o.snapshot->'lines')='array' THEN o.snapshot->'lines' ELSE '[]'::jsonb END) AS entry
            WHERE lower(entry->>'articleId') = lower(${articleId}::text) OR lower(entry->>'itemId') IN (SELECT id::text FROM positions))
+          OR EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(o."setSnapshots", '[]'::jsonb)) ss
+              WHERE ss->'components' @> jsonb_build_array(jsonb_build_object('articleId', ${articleId}::text))))
     )
     SELECT
       (SELECT count(*)::int FROM positions) AS positions,
@@ -272,14 +277,14 @@ export async function articleImpact(tx: DbTx, scope: Scope, articleId: string) {
       (SELECT count(*)::int FROM positions WHERE reserved <> 0) AS reservations,
       (SELECT count(DISTINCT "orderId")::int FROM lines WHERE outstanding) AS "openOrders",
       (SELECT count(*)::int FROM offers WHERE awaiting_order) AS "pendingAcceptedOffers",
-      (SELECT count(DISTINCT "orderId")::int FROM lines WHERE outstanding AND "itemId" IS NOT NULL) AS "pendingDeliveries",
+      (SELECT count(DISTINCT "orderId")::int FROM lines WHERE outstanding AND physical) AS "pendingDeliveries",
       (SELECT count(*)::int FROM shipments WHERE status <> 'delivered') AS shipments,
       ((SELECT count(*) FROM lines) + (SELECT count(*) FROM deliveries) + (SELECT count(*) FROM shipments)
         + (SELECT count(*) FROM offers)
         + (SELECT count(*) FROM "FinanceIssuedInvoice"
             WHERE "workspaceId" = ${scope.workspaceId}::uuid AND "projectId" = ${scope.projectId}::uuid
               AND "deliveryId" IN (SELECT id FROM deliveries)))::int AS "documentReferences",
-      (SELECT count(*)::int FROM lines WHERE "itemId" IS NOT NULL) AS "physicalLines",
+      (SELECT count(*)::int FROM lines WHERE physical) AS "physicalLines",
       EXISTS (SELECT 1 FROM "InventoryVariant"
         WHERE "workspaceId" = ${scope.workspaceId}::uuid AND "projectId" = ${scope.projectId}::uuid
           AND "articleId" = ${articleId}::uuid) AS "variantMembership"
@@ -320,13 +325,20 @@ export async function masterWrite(
   const { releaseDate, discontinueDate, ...fields } = raw;
   const articleType =
     raw.articleType ?? current?.articleType ?? masterDefaults.articleType;
+  if (
+    current &&
+    articleType !== current.articleType &&
+    [articleType, current.articleType].includes("bundle")
+  )
+    throw new DomainError("INVENTORY_BUNDLE_TYPE_IMMUTABLE", 409);
+  const virtual = articleType === "service" || articleType === "bundle";
   const stockMode =
     raw.stockMode ??
-    (raw.articleType === "service"
-      ? "none"
-      : (current?.stockMode ?? masterDefaults.stockMode));
-  if (articleType === "service" && stockMode !== "none")
+    (virtual ? "none" : (current?.stockMode ?? masterDefaults.stockMode));
+  if (virtual && stockMode !== "none")
     throw new DomainError("ARTICLE_TYPE_STOCK_MODE", 409);
+  if (articleType === "bundle" && raw.purchasingEnabled === true)
+    throw new DomainError("INVENTORY_BUNDLE_PURCHASING_DISABLED", 409);
   const release =
     releaseDate === undefined
       ? current?.releaseDate?.toISOString().slice(0, 10)
@@ -364,6 +376,11 @@ export async function masterWrite(
     (articleType !== current.articleType || stockMode !== current.stockMode)
   ) {
     const impact = await articleImpact(tx, scope, current.id);
+    if (canTrackStock(current)) {
+      const links = await bundleUsage(tx, scope, current.id);
+      if (links.items.some((set) => set.lifecycle !== "archived"))
+        throw new DomainError("INVENTORY_BOM_COMPONENT_IN_USE", 409);
+    }
     if (
       impact.nonzeroPositions ||
       impact.reservations ||
@@ -380,7 +397,8 @@ export async function masterWrite(
     ...(current ? {} : masterDefaults),
     ...fields,
     ...(raw.articleType === undefined && current ? {} : { articleType }),
-    ...(raw.stockMode === undefined && raw.articleType !== "service" && current
+    ...(articleType === "bundle" ? { purchasingEnabled: false } : {}),
+    ...(raw.stockMode === undefined && !virtual && current
       ? {}
       : { stockMode }),
     ...(releaseDate === undefined
@@ -442,8 +460,19 @@ async function activationBlockers(tx: DbTx, scope: Scope, article: Article) {
     !effectiveBaseUnit(article)
   )
     blockers.push("ARTICLE_ACTIVATION_MASTER");
+  if (
+    article.articleType === "bundle" &&
+    !(await activeBundleVersion(tx, scope, article.id))
+  )
+    blockers.push("INVENTORY_BOM_NO_ACTIVE_VERSION");
   const membership = await articleEffectiveCategories(tx, scope, article.id);
-  const { items } = await effectiveArticleAttributes(tx, scope, article.id, membership.categoryIds, membership.primaryCategoryId);
+  const { items } = await effectiveArticleAttributes(
+    tx,
+    scope,
+    article.id,
+    membership.categoryIds,
+    membership.primaryCategoryId,
+  );
   if (
     items.some(
       (item) => item.required && (item.issue !== null || item.conflict),
@@ -486,6 +515,11 @@ export async function articleLifecycleImpact(
       impact.shipments)
   )
     blockers.push("ARTICLE_LIFECYCLE_IMPACT");
+  if (["inactive", "archived"].includes(target) && canTrackStock(article)) {
+    const links = await bundleUsage(tx, scope, id);
+    if (links.items.some((set) => set.lifecycle !== "archived"))
+      blockers.push("INVENTORY_BOM_COMPONENT_IN_USE");
+  }
   if (target === "active")
     blockers.push(...(await activationBlockers(tx, scope, article)));
   return {

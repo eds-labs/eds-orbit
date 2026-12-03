@@ -1,4 +1,9 @@
-export const inventoryArticleTypes = ["stock", "packaging", "service"] as const;
+export const inventoryArticleTypes = [
+  "stock",
+  "packaging",
+  "service",
+  "bundle",
+] as const;
 export const inventoryArticleLifecycles = [
   "draft",
   "active",
@@ -62,7 +67,9 @@ export function articleOperations(article: ArticleOperatingFields) {
       unavailable ?? (article.salesEnabled ? null : "ARTICLE_SALE_DISABLED"),
     purchase:
       unavailable ??
-      (article.purchasingEnabled && article.lifecycle !== "discontinued"
+      (article.articleType !== "bundle" &&
+      article.purchasingEnabled &&
+      article.lifecycle !== "discontinued"
         ? null
         : "ARTICLE_PURCHASE_DISABLED"),
     stock:

@@ -589,6 +589,7 @@ try {
     "The four AP01.5c migrations preserve existing article, variant, stock and document history",
   );
   assert.deepEqual(await captureLegacyMedia(), originals);
+  await migrator.query(migrationSql("202612030001_inventory_trade_sets"));
 
   const grants = spawnSync(
     process.execPath,
@@ -924,7 +925,7 @@ try {
   );
   await assert.rejects(
     app.query('UPDATE "InventoryArticle" SET "articleType"=$1 WHERE id=$2', [
-      "bundle",
+      "unsupported",
       stockArticle,
     ]),
     { code: "23514", constraint: "inventory_article_type_check" },

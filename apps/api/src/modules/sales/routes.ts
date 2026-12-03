@@ -86,7 +86,7 @@ export const routes: RoutesContribution = ({ app, auth }) => {
   );
   app.post(b + "/sales/orders/:id/cancel", (req) =>
     inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
-      sales.cancelRemainder(tx, s, id(p)),
+      sales.cancelRemainder(tx, s, id(p), req.body),
     ),
   );
   app.post(b + "/sales/deliveries/:id/issue", (req) =>

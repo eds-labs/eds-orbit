@@ -2,7 +2,7 @@ import { patch, post } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import type { ArticleDetail } from "./api";
 
-export const articleTypes = ["stock", "packaging", "service"] as const;
+export const articleTypes = ["stock", "packaging", "service", "bundle"] as const;
 export type ArticleType = (typeof articleTypes)[number];
 export const articleLifecycles = [
   "draft",
@@ -240,6 +240,7 @@ const masterValues = {
   stock: { de: "Lagerartikel", en: "Stock item" },
   packaging: { de: "Verpackungsmaterial", en: "Packaging material" },
   service: { de: "Dienstleistung", en: "Service" },
+  bundle: { de: "Handelsset / Stückliste", en: "Trade bundle / bill of materials" },
   draft: { de: "Entwurf", en: "Draft" },
   active: { de: "Aktiv", en: "Active" },
   discontinued: { de: "Auslaufend", en: "Discontinuing" },
@@ -303,6 +304,14 @@ export function articleMasterMessage(code: string, locale: Locale) {
     ARTICLE_CUSTOMS_CODE_REQUIRED: L(
       "Gib für das Zollsystem eine Zolltarifnummer an.",
       "Enter a customs code for the selected classification system.",
+    ),
+    INVENTORY_BOM_NO_ACTIVE_VERSION: L(
+      "Aktiviere zuerst eine gültige Stücklistenversion.",
+      "Activate a valid bill of materials version first.",
+    ),
+    INVENTORY_BOM_COMPONENT_IN_USE: L(
+      "Dieser Artikel wird in einer aktiven Stückliste verwendet.",
+      "This item is used in an active bill of materials.",
     ),
     ARTICLE_ACTIVATION_QUALITY: L(
       "Prüfe die Basiseinheit und vervollständige die erforderlichen Merkmale.",

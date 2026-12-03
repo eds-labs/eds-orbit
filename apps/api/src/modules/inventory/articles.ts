@@ -209,6 +209,8 @@ export async function insertArticle(
   await validateNewArticleMakerLinks(tx, scope, fields);
   await validateNewItemGroup(tx, scope, fields.itemGroupId);
   const tagChanges = await planArticleTags(tx, scope, null, tagIds);
+  if (master?.articleType === "bundle" && baseUnitCode !== "piece")
+    throw new DomainError("INVENTORY_BUNDLE_BASE_UNIT", 422);
   if (baseUnitCode !== undefined) {
     if (legacyUnit !== undefined && legacyUnit !== baseUnitCode)
       throw new DomainError("INVENTORY_UNIT_INVALID", 400);

@@ -557,7 +557,7 @@ export function ArticleAdditionalMasterFields({
                 className="input"
                 {...scope("articleType")}
                 value={master.articleType}
-                disabled={disabled}
+                disabled={disabled || article.master.articleType === "bundle"}
                 onChange={(event) => {
                   const articleType = event.currentTarget.value as ArticleType;
                   draft.setMaster({
@@ -568,7 +568,9 @@ export function ArticleAdditionalMasterFields({
                   });
                 }}
               >
-                {articleTypes.map((choice) => (
+                {articleTypes.filter((choice) =>
+                  choice !== "bundle" || article.master.articleType === "bundle",
+                ).map((choice) => (
                   <option key={choice} value={choice}>
                     {masterValueLabel(choice, locale)}
                   </option>
@@ -645,7 +647,7 @@ export function ArticleAdditionalMasterFields({
                     type="checkbox"
                     {...scope(field)}
                     checked={master[field]}
-                    disabled={disabled}
+                    disabled={disabled || (field === "purchasingEnabled" && master.articleType === "bundle")}
                     onChange={(event) =>
                       draft.setMaster({ [field]: event.currentTarget.checked })
                     }
@@ -662,7 +664,7 @@ export function ArticleAdditionalMasterFields({
                 className="input"
                 {...scope("stockMode")}
                 value={master.stockMode}
-                disabled={disabled || master.articleType === "service"}
+                disabled={disabled || master.articleType === "service" || master.articleType === "bundle"}
                 onChange={(event) =>
                   draft.setMaster({
                     stockMode: event.currentTarget.value as ArticleStockMode,
@@ -674,6 +676,12 @@ export function ArticleAdditionalMasterFields({
                 </option>
                 <option value="none">{masterValueLabel("none", locale)}</option>
               </select>
+              {master.articleType === "bundle" && (
+                <p className="field-hint">
+                  {L("Der verfügbare Setbestand ergibt sich aus den Komponenten.",
+                    "Bundle availability comes from its components.")}
+                </p>
+              )}
               {master.articleType === "service" && (
                 <p className="field-hint">
                   {L(

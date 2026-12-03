@@ -1,3 +1,11 @@
+import {
+  bomActivation,
+  bomDraft,
+  bomQuery,
+  bomUsageView,
+  bomView,
+} from "../../../../../packages/schemas/src/inventory-bundles.ts";
+import { activateBom, bundleUsage, readBom, saveBomDraft } from "./bundles.ts";
 import { z } from "zod";
 import { contentLanguageConfig } from "../../../../../packages/schemas/src/inventory-content.ts";
 import { checkContentSlug, contentLanguages } from "./localized-content.ts";
@@ -160,6 +168,45 @@ export const routes: RoutesContribution = (context) => {
   );
   const preference = `${base}/article-list-preference`;
   const id = (p: { id?: string }) => uuid.parse(p.id);
+  const bom = `${articleBase}/:id/bom`;
+  app.get(bom, routeContract(bomView, { querystring: bomQuery }), (req) =>
+    inModule(auth, req, READ, (tx, scope, params) =>
+      readBom(
+        tx,
+        scope,
+        id(params).toLowerCase(),
+        bomQuery.parse(req.query).location,
+      ),
+    ),
+  );
+  app.put(bom, routeContract(bomView, { body: bomDraft }), (req) =>
+    inModule(auth, req, WRITE, (tx, scope, params) =>
+      saveBomDraft(
+        tx,
+        scope,
+        id(params).toLowerCase(),
+        bomDraft.parse(req.body),
+      ),
+    ),
+  );
+  app.post(
+    `${bom}/activate`,
+    routeContract(bomView, { body: bomActivation }),
+    (req) =>
+      inModule(auth, req, WRITE, (tx, scope, params) =>
+        activateBom(
+          tx,
+          scope,
+          id(params).toLowerCase(),
+          bomActivation.parse(req.body).version,
+        ),
+      ),
+  );
+  app.get(`${bom}-usage`, routeContract(bomUsageView), (req) =>
+    inModule(auth, req, READ, (tx, scope, params) =>
+      bundleUsage(tx, scope, id(params).toLowerCase()),
+    ),
+  );
   app.get(
     articleBase + "/:id/lifecycle-impact",
     routeContract(lifecycleImpactView, { querystring: lifecycleImpactQuery }),

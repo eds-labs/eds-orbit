@@ -3493,6 +3493,7 @@ companyId String @db.Uuid
 revision Int
 externalKey String
 snapshot Json
+setSnapshots Json?
 requestHash String?
 acceptedAt DateTime? @db.Timestamptz(3)
 acceptedBy String?
@@ -3544,6 +3545,60 @@ model InventoryArticle {
   @@index([projectId, lifecycle], map: "inventory_article_project_lifecycle_idx")
   @@index([projectId, successorArticleId], map: "inventory_article_project_successor_idx")
   @@index([projectId, taxClassId], map: "inventory_article_project_tax_class_idx")
+}
+
+/// Stable commercial recipe for a virtual set; versions are published independently.
+model InventorySetDefinition {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  articleId   String   @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  createdBy   String
+
+  @@unique([workspaceId, projectId, id, articleId], map: "inventory_set_definition_scope_key")
+  @@unique([projectId, articleId], map: "inventory_set_definition_article_key")
+}
+
+model InventorySetVersion {
+  id            String    @id @db.Uuid
+  workspaceId   String    @db.Uuid
+  projectId     String    @db.Uuid
+  articleId     String    @db.Uuid
+  definitionId  String    @db.Uuid
+  version       Int
+  revision      Int       @default(1)
+  description   String?
+  validFrom     DateTime? @db.Date
+  validUntil    DateTime? @db.Date
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  createdBy     String
+  updatedAt     DateTime  @default(now()) @db.Timestamptz(3)
+  updatedBy     String
+  activatedAt   DateTime? @db.Timestamptz(3)
+  activatedBy   String?
+
+  @@unique([workspaceId, projectId, id, articleId], map: "inventory_set_version_scope_key")
+  @@unique([projectId, articleId, version], map: "inventory_set_version_number_key")
+}
+
+model InventorySetComponent {
+  id              String @id @db.Uuid
+  workspaceId     String @db.Uuid
+  projectId       String @db.Uuid
+  setArticleId    String @db.Uuid
+  versionId       String @db.Uuid
+  articleId       String @db.Uuid
+  quantity        String
+  unitCode        String
+  baseUnitCode    String
+  quantityPerSet  Int
+  sortOrder       Int
+  note            String?
+
+  @@unique([projectId, versionId, articleId], map: "inventory_set_component_article_key")
+  @@index([projectId, articleId, versionId], map: "inventory_set_component_reverse_idx")
+  @@index([projectId, versionId, sortOrder], map: "inventory_set_component_order_idx")
 }
 
 /// A localized copy of an existing article. Null means missing and empty means intentional.
@@ -4325,6 +4380,8 @@ categoryId String? @db.Uuid
 description String
 articleName String?
 salesDescription String?
+setVersionId String? @db.Uuid
+setSnapshot Json?
 @@unique([projectId, id])
 @@unique([projectId, orderId, position])
 @@index([projectId, articleId], map: "finance_sale_line_project_article_idx")

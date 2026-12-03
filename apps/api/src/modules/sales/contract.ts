@@ -27,6 +27,8 @@ import { actorScope } from "../../platform/tenancy/member-scope.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { authorize } from "../../platform/tenancy/permissions.ts";
 import { READ } from "./permissions.ts";
+import { storedSetSnapshot } from "./set-fulfilment.ts";
+export { fulfilmentPositions } from "./set-fulfilment.ts";
 async function readReference(tx: DbTx, s: Scope) {
   await requireModule(tx, s);
   const actor = await actorScope(s.workspaceId, s.projectId, s.userId);
@@ -36,6 +38,29 @@ async function readReference(tx: DbTx, s: Scope) {
 const recordedPositions = z.array(
   z.object({ lineId: z.uuid(), quantity: z.int().positive() }),
 );
+
+function bundlePick(
+  row: Parameters<typeof storedSetSnapshot>[0],
+  quantity: number,
+) {
+  const snapshot = storedSetSnapshot(row);
+  return snapshot
+    ? {
+        lineId: row.id,
+        quantity,
+        version: snapshot.version,
+        location: snapshot.location,
+        components: snapshot.components.map(
+          ({ sku, name, baseUnitCode, quantityPerSet }) => ({
+            sku,
+            name,
+            baseUnitCode,
+            quantity: quantityPerSet * quantity,
+          }),
+        ),
+      }
+    : null;
+}
 
 async function physicalPositions(
   tx: DbTx,
@@ -52,21 +77,24 @@ async function physicalPositions(
           workspaceId: s.workspaceId,
           projectId: s.projectId,
           id: { in: lineIds },
-          itemId: { not: null },
+          OR: [{ itemId: { not: null } }, { setVersionId: { not: null } }],
         },
-        select: { id: true, orderId: true },
+        select: { id: true, orderId: true, itemId: true, setSnapshot: true },
       })
     : [];
-  const physicalOrderByLine = new Map(
-    rows.map(({ id, orderId }) => [id, orderId]),
-  );
-  return positions.map((lines, index) =>
-    lines.filter(
-      ({ lineId }) =>
-        physicalOrderByLine.get(lineId.toLowerCase()) ===
-        deliveries[index]!.orderId,
-    ),
-  );
+  const physicalByLine = new Map(rows.map((row) => [row.id, row]));
+  return positions.map((lines, index) => {
+    const shippable = [];
+    const setPicking = [];
+    for (const { lineId, quantity } of lines) {
+      const row = physicalByLine.get(lineId.toLowerCase());
+      if (!row || row.orderId !== deliveries[index]!.orderId) continue;
+      shippable.push({ lineId: row.id, quantity });
+      const pick = bundlePick(row, quantity);
+      if (pick) setPicking.push(pick);
+    }
+    return { shippable, setPicking };
+  });
 }
 
 export async function fulfilmentReference(tx: DbTx, s: Scope, id: string) {
@@ -85,8 +113,8 @@ export async function fulfilmentReference(tx: DbTx, s: Scope, id: string) {
       where: { projectId: s.projectId, id: order.offerId },
     }));
   if (!delivery || !order || !offer) throw new DomainError("NOT_FOUND", 404);
-  const [shippable] = await physicalPositions(tx, s, [delivery]);
-  return { delivery, order, offer, shippable: shippable! };
+  const [physical] = await physicalPositions(tx, s, [delivery]);
+  return { delivery, order, offer, ...physical! };
 }
 export async function saleLineReference(tx: DbTx, s: Scope, id: string) {
   await readReference(tx, s);
@@ -105,8 +133,42 @@ export async function listFulfilments(tx: DbTx, s: Scope) {
   });
   const shippable = await physicalPositions(tx, s, deliveries);
   return deliveries.flatMap((delivery, index) => {
-    const lines = shippable[index]!;
-    return lines.length ? [{ ...delivery, lines }] : [];
+    const { shippable: lines, setPicking } = shippable[index]!;
+    return lines.length
+      ? [{ ...delivery, lines, ...(setPicking.length ? { setPicking } : {}) }]
+      : [];
+  });
+}
+export async function listReservedBundlePicks(tx: DbTx, s: Scope) {
+  await readReference(tx, s);
+  const scope = { workspaceId: s.workspaceId, projectId: s.projectId };
+  const lines = await tx.financeSaleLine.findMany({
+    where: { ...scope, setVersionId: { not: null }, reserved: { gt: 0 } },
+    select: {
+      id: true,
+      orderId: true,
+      description: true,
+      articleName: true,
+      itemId: true,
+      setSnapshot: true,
+      reserved: true,
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+    take: 200,
+  });
+  const orders = await tx.financeSaleOrder.findMany({
+    where: { ...scope, id: { in: lines.map((row) => row.orderId) } },
+    select: { id: true, externalKey: true },
+  });
+  const orderKeys = new Map(
+    orders.map((order) => [order.id, order.externalKey]),
+  );
+  return lines.flatMap((line) => {
+    const pick = bundlePick(line, line.reserved);
+    const orderKey = orderKeys.get(line.orderId);
+    return pick && orderKey
+      ? [{ ...pick, orderKey, name: line.articleName ?? line.description }]
+      : [];
   });
 }
 export { handoffIssuedInvoice } from "./service.ts";

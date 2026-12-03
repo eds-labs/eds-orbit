@@ -1,0 +1,84 @@
+.scroll {
+  max-width: 100%;
+}
+
+.table th,
+.table td {
+  min-width: 6rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.table :is(th, td):nth-child(2) {
+  min-width: 10rem;
+}
+
+.table :global(.badge) {
+  white-space: nowrap;
+}
+
+.table th[scope="row"] {
+  overflow-wrap: anywhere;
+}
+
+.location,
+.search,
+.componentHeader {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.location,
+.search {
+  align-items: flex-end;
+}
+
+.location > :first-child,
+.search > :first-child {
+  flex: 1 1 12rem;
+  min-width: 0;
+  max-width: 25rem;
+}
+
+.editor,
+.components,
+.component {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+}
+
+.editor,
+.component {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+
+.components,
+.searchResults {
+  list-style: none;
+  padding: 0;
+}
+
+.componentHeader {
+  align-items: center;
+  justify-content: space-between;
+}
+
+.componentHeader a {
+  overflow-wrap: anywhere;
+}
+
+.searchResults {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+}
+
+.searchResults button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

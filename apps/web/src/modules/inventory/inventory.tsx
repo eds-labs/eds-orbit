@@ -55,6 +55,8 @@ import {
   type UnitCatalog,
 } from "./api";
 import { InventoryMediaFilter, MainArticleImage } from "./media-list";
+import { BundleListFilters, bundleListColumns } from "./bundle-list";
+import { useBundleDraft } from "./bundle-draft";
 import { ArticleDetails } from "./article-details";
 import { ArticleMakerPicker } from "./article-maker-fields";
 import { ArticleClassificationFilter } from "./classification-filter";
@@ -231,6 +233,10 @@ function ArticleWorkspace({
           withoutTags: context.withoutTags,
           attributeFilters: context.attributeFilters,
           masterFilters: context.masterFilters,
+          bundleFilters: {
+            ...context.bundleFilters,
+            bundleMissingComponents: context.location ? context.bundleFilters?.bundleMissingComponents : undefined,
+          },
           contentFilters: { ...context.contentFilters, contentLocale: selectedContentLocale },
           mediaFilters: context.mediaFilters,
           includeQuality: preference.view.columns.some(({ id, visible }) => visible && id === "attributeQuality"),
@@ -264,14 +270,26 @@ function ArticleWorkspace({
     base,
     onSaved: onChanged,
   });
+  const bundleDraft = useBundleDraft({
+    articleId: selectedId,
+    bundle: article?.master.articleType === "bundle",
+    scopeKey,
+    base,
+    location: context.location,
+    locale,
+    write: write && !detail.error && !list.error,
+    onChanged,
+  });
+  const dirty = draft.dirty || bundleDraft.dirty;
+  const saving = draft.saving || bundleDraft.saving;
   const selectedArticleHref = article
     ? articleHref(projectId, article.id)
     : undefined;
   const transition = useRecordTransition({
-    dirty: draft.dirty,
-    saving: draft.saving,
-    save: draft.save,
-    discard: draft.discard,
+    dirty,
+    saving,
+    save: async () => (!draft.dirty || await draft.save()) && (!bundleDraft.dirty || await bundleDraft.save()),
+    discard: () => { draft.discard(); bundleDraft.discard(); },
     preserveDraftOnPath: selectedArticleHref,
     locale,
   });
@@ -289,7 +307,7 @@ function ArticleWorkspace({
       setContext((previous) => ({ ...previous, page: maxPage }));
       return;
     }
-    if (draft.dirty || draft.saving) return;
+    if (dirty || saving) return;
     lastResult.current = result;
     if (!selectedId) return;
     if (result.items.some(({ id }) => id === selectedId)) {
@@ -300,7 +318,7 @@ function ArticleWorkspace({
     setContext((previous) => ({ ...previous, selectedId: null }));
     setNotice("missing");
     listHeading.current?.focus({ preventScroll: true });
-  }, [list.fresh, context.page, selectedId, draft.dirty, draft.saving]);
+  }, [list.fresh, context.page, selectedId, dirty, saving]);
 
   useEffect(() => {
     const visit = returning.current;
@@ -336,8 +354,8 @@ function ArticleWorkspace({
     if (
       q === context.q ||
       q === explicitSearch.current ||
-      draft.dirty ||
-      draft.saving ||
+      dirty ||
+      saving ||
       createOpen
     )
       return;
@@ -347,7 +365,7 @@ function ArticleWorkspace({
       setContext((previous) => ({ ...previous, q, page: 1 }));
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [search, context.q, draft.dirty, draft.saving, createOpen]);
+  }, [search, context.q, dirty, saving, createOpen]);
 
   function changeFilters(
     change: Partial<
@@ -367,6 +385,7 @@ function ArticleWorkspace({
         | "withoutTags"
         | "attributeFilters"
         | "masterFilters"
+        | "bundleFilters"
         | "contentFilters"
         | "mediaFilters"
       >
@@ -541,6 +560,7 @@ function ArticleWorkspace({
       withoutTags: false,
       attributeFilters: undefined,
       masterFilters: undefined,
+      bundleFilters: undefined,
       contentFilters: undefined,
       mediaFilters: undefined,
       category: "all",
@@ -566,19 +586,19 @@ function ArticleWorkspace({
     {
       id: "onHand",
       label: L("Bestand", "On hand"),
-      render: (row) => format.format(row.onHand),
+      render: (row) => row.master.articleType === "bundle" ? "—" : format.format(row.onHand),
       align: "end",
     },
     {
       id: "reserved",
       label: L("Reserviert", "Reserved"),
-      render: (row) => format.format(row.reserved),
+      render: (row) => row.master.articleType === "bundle" ? "—" : format.format(row.reserved),
       align: "end",
     },
     {
       id: "available",
       label: L("Verfügbar", "Available"),
-      render: (row) => format.format(row.available),
+      render: (row) => row.master.articleType === "bundle" ? "—" : format.format(row.available),
       align: "end",
     },
     { id: "ean", label: "EAN/GTIN", render: (row) => row.ean ?? "—" },
@@ -623,6 +643,7 @@ function ArticleWorkspace({
       render: (row) => <TagChips tags={row.tags ?? []} locale={locale} />,
     },
     ...articleMasterListColumns(locale),
+    ...bundleListColumns(locale),
     ...contentSummaryFields.map((id) => ({
       id,
       label: contentSummaryLabel(id, locale),
@@ -639,7 +660,7 @@ function ArticleWorkspace({
   const canAssign =
     write && !unavailable && !restrictedInventoryError(detail.error);
   const canDrag =
-    canAssign && !draft.dirty && !draft.saving && !assignment.pending;
+    canAssign && !dirty && !saving && !assignment.pending;
   const categoryNavigation = (
     <CategoryNavigation
       categories={categories}
@@ -727,7 +748,7 @@ function ArticleWorkspace({
                   onChange={(event) => {
                     const value = event.currentTarget.value;
                     explicitSearch.current =
-                      draft.dirty || draft.saving
+                      dirty || saving
                         ? trimInventoryCode(value)
                         : null;
                     setSearch(value);
@@ -871,6 +892,10 @@ function ArticleWorkspace({
           {!unavailable && (
             <ArticleMasterFilter base={base} locale={locale} value={context.masterFilters ?? {}}
               onChange={(masterFilters) => changeFilters({ masterFilters })} />
+          )}
+          {!unavailable && (
+            <BundleListFilters locale={locale} value={context.bundleFilters ?? {}} location={context.location}
+              onChange={(bundleFilters) => changeFilters({ bundleFilters })} />
           )}
           {!unavailable && (
             <details>
@@ -1149,6 +1174,8 @@ function ArticleWorkspace({
             attributeRevision={attributeRevision}
             detail={article}
             draft={draft}
+            bundleDraft={bundleDraft}
+            projectId={projectId}
             categories={categories}
             locations={locations}
             unitCatalog={unitCatalog}

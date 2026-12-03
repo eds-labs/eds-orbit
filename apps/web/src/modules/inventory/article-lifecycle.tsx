@@ -13,6 +13,7 @@ import {
 import { ApiError, useMutation } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import type { ArticleDetail } from "./api";
+import { BundleUsage } from "./bundle-panel";
 import {
   articleLifecycleImpactPath,
   articleMasterMessage,
@@ -30,6 +31,7 @@ import styles from "./article-details.module.css";
 export function ArticleLifecycleControls({
   article,
   base,
+  projectId,
   locale,
   write,
   draftDirty,
@@ -37,6 +39,7 @@ export function ArticleLifecycleControls({
 }: {
   article: ArticleDetail;
   base: string;
+  projectId: string;
   locale: Locale;
   write: boolean;
   draftDirty: boolean;
@@ -117,6 +120,7 @@ export function ArticleLifecycleControls({
           target={review}
           article={article}
           base={base}
+          projectId={projectId}
           locale={locale}
           draftDirty={draftDirty}
           onClose={() => setReview(null)}
@@ -137,6 +141,7 @@ function LifecycleReview({
   target,
   article,
   base,
+  projectId,
   locale,
   draftDirty,
   onClose,
@@ -146,6 +151,7 @@ function LifecycleReview({
   target: ArticleLifecycle;
   article: ArticleDetail;
   base: string;
+  projectId: string;
   locale: Locale;
   draftDirty: boolean;
   onClose: () => void;
@@ -211,6 +217,9 @@ function LifecycleReview({
         {response && (
           <>
             <ImpactSummary impact={response.impact} locale={locale} />
+            {response.blockers.includes("INVENTORY_BOM_COMPONENT_IN_USE") && (
+              <BundleUsage articleId={article.id} base={base} locale={locale} projectId={projectId} />
+            )}
             {!response.allowed && (
               <Alert kind="error">
                 <ul>

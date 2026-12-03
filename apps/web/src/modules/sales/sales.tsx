@@ -22,6 +22,7 @@ import { formatMoney } from "@/platform/ui/money";
 import { useFinanceAccess } from "./access";
 import { languageName } from "@/platform/project-settings/catalog";
 import { contentLimits } from "../../../../../packages/schemas/src/inventory-content";
+import type { SetSnapshot } from "../../../../../packages/schemas/src/inventory-bundles";
 type Item = {
   id: string;
   sku: string;
@@ -51,6 +52,7 @@ type Offer = {
         quantity: number;
         itemId?: string | null;
         articleId?: string | null;
+        setLocation?: string;
         unitNet: string;
         taxBasisPoints: number;
         categoryId?: string | null;
@@ -65,9 +67,11 @@ type Order = {
     LineText & {
       id: string;
       itemId: string | null;
+      setSnapshot?: SetSnapshot | null;
       quantity: number;
       reserved: number;
       delivered: number;
+      canceled?: number;
       outstanding: number;
     }
   >;
@@ -96,6 +100,12 @@ type Sales = {
   items: Item[];
   contentLanguages: { defaultLanguage: string; languages: string[] };
   nonstockArticles: Array<{ id: string; sku: string; name: string }>;
+  setArticles?: Array<{
+    id: string;
+    sku: string;
+    name: string;
+    locations: string[];
+  }>;
   offers: Offer[];
   orders: Order[];
   issuers: Array<{
@@ -103,6 +113,9 @@ type Sales = {
     snapshot: { legalName: string; contact: string };
   }>;
 };
+function isPhysicalLine(line: Order["lines"][number]) {
+  return Boolean(line.itemId || line.setSnapshot);
+}
 const today = () => new Date().toISOString().slice(0, 10);
 const salePolicyErrors = new Map<string, readonly [string, string]>([
   [
@@ -131,6 +144,55 @@ const salePolicyErrors = new Map<string, readonly [string, string]>([
     [
       "Der Artikel ist nicht bestandsführend.",
       "This article is not stock-tracked.",
+    ],
+  ],
+  [
+    "SET_LOCATION_REQUIRED",
+    [
+      "Wähle einen Lagerort für das Handelsset.",
+      "Choose a stock location for the bundle.",
+    ],
+  ],
+  [
+    "SALE_BUNDLE_TAX_CLASS_UNSUPPORTED",
+    [
+      "Verwende für das Set und alle Komponenten dieselbe aktive Steuerklasse.",
+      "Use the same active tax class for the bundle and its components.",
+    ],
+  ],
+  [
+    "SALE_BUNDLE_COMPONENT_POSITION_REQUIRED",
+    [
+      "Für mindestens eine Komponente fehlt eine Lagerposition am gewählten Ort.",
+      "At least one component has no stock position at the selected location.",
+    ],
+  ],
+  [
+    "SET_RESERVATION_CHANGED",
+    [
+      "Die Reservierung wurde inzwischen geändert. Lade den Auftrag erneut.",
+      "The reservation has changed. Reload the order.",
+    ],
+  ],
+  [
+    "SET_CANCELLATION_CHANGED",
+    [
+      "Die Position wurde inzwischen teilweise storniert. Lade den Auftrag erneut.",
+      "Part of this line has already been canceled. Reload the order.",
+    ],
+  ],
+  [
+    "SET_CANCELLATION_EXCEEDS_OUTSTANDING",
+    [
+      "Es können nur offene Sets storniert werden.",
+      "Only outstanding sets can be canceled.",
+    ],
+  ],
+  [
+    "SET_STOCK_QUANTITY_EXCEEDED",
+    [
+      "Die benötigte Komponentenmenge überschreitet die Buchungsgrenze.",
+      "The required component quantity exceeds the booking limit.",
     ],
   ],
   [
@@ -280,6 +342,34 @@ export function SalesView() {
             {L("Auftrag", "Order")} ·{" "}
             {offersById.get(o.offerId)?.recipient.name}
           </h2>
+          {write &&
+            o.lines.some(
+              (line) => line.setSnapshot && line.outstanding > 0,
+            ) && (
+              <details>
+                <summary>
+                  {L("Offenen Auftrag stornieren", "Cancel outstanding order")}
+                </summary>
+                <ActionForm
+                  title={L("Auftrag stornieren", "Cancel order")}
+                  submit={L(
+                    "Offenen Auftrag stornieren",
+                    "Cancel outstanding order",
+                  )}
+                  fields={[
+                    {
+                      name: "confirmed",
+                      type: "checkbox",
+                      label: L(
+                        "Alle offenen Positionen stornieren und Reservierungen freigeben.",
+                        "Cancel all outstanding lines and release reservations.",
+                      ),
+                    },
+                  ]}
+                  onSubmit={() => act(`/orders/${o.id}/cancel`)}
+                />
+              </details>
+            )}
           {o.lines.map((l) => (
             <article key={l.id}>
               <h3>{l.articleName ?? l.description}</h3>
@@ -289,73 +379,170 @@ export function SalesView() {
               />
               <p>
                 {L("Bestellt", "Ordered")}: {l.quantity} ·{" "}
-                {l.itemId
+                {isPhysicalLine(l)
                   ? L("Geliefert", "Delivered")
                   : L("Erbracht", "Completed")}
                 : {l.delivered} · {L("Offen", "Outstanding")}: {l.outstanding}
-                {l.itemId
+                {isPhysicalLine(l)
                   ? " · " + L("Reserviert", "Reserved") + " " + l.reserved
                   : ""}
+                {!!l.canceled &&
+                  " · " + L("Storniert", "Canceled") + " " + l.canceled}
               </p>
-              {write && l.outstanding > 0 && (
-                <ActionForm
-                  title={l.articleName ?? l.description}
-                  submit={L("Buchen", "Record")}
-                  fields={[
-                    {
-                      name: "action",
-                      label: L("Schritt", "Action"),
-                      options: [
-                        ...(l.itemId
-                          ? [
-                              {
-                                value: "reserve",
-                                label: L("Reservieren", "Reserve"),
-                              },
-                            ]
-                          : []),
-                        {
-                          value: "deliver",
-                          label: l.itemId
-                            ? L("Liefern", "Deliver")
-                            : L("Leistung erfassen", "Record service"),
-                        },
-                      ],
-                    },
-                    {
-                      name: "quantity",
-                      label: L("Menge", "Quantity"),
-                      type: "number",
-                      min: 1,
-                      max: l.outstanding,
-                      value: String(l.reserved || l.outstanding),
-                    },
-                    {
-                      name: "date",
-                      label: l.itemId
-                        ? L("Lieferdatum", "Delivery date")
-                        : L("Leistungsdatum", "Service date"),
-                      type: "date",
-                      value: today(),
-                    },
-                  ]}
-                  onSubmit={(f, requestKey) =>
-                    act(`/orders/${o.id}/${t(f, "action")}`, {
-                      externalKey: requestKey,
-                      lines: [{ lineId: l.id, quantity: n(f, "quantity") }],
-                      ...(t(f, "action") === "deliver"
-                        ? { deliveredOn: t(f, "date") }
-                        : {}),
-                    })
-                  }
-                />
+              {l.setSnapshot && (
+                <details>
+                  <summary>
+                    {L("Stückliste", "Bill of materials")} ·{" "}
+                    {L("Version", "Version")} {l.setSnapshot.version} ·{" "}
+                    {l.setSnapshot.location}
+                  </summary>
+                  <ul>
+                    {l.setSnapshot.components.map((component) => (
+                      <li key={component.articleId}>
+                        {component.sku} · {component.name} ·{" "}
+                        {component.quantityPerSet} {component.baseUnitCode}{" "}
+                        {L("je Set", "per set")} ·{" "}
+                        {component.quantityPerSet * l.reserved}{" "}
+                        {L("reserviert", "reserved")} ·{" "}
+                        {component.quantityPerSet * l.delivered}{" "}
+                        {L("geliefert", "delivered")}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+              {write &&
+                l.outstanding > 0 &&
+                (!l.setSnapshot || l.reserved > 0) && (
+                  <ActionForm
+                    title={l.articleName ?? l.description}
+                    submit={L("Buchen", "Record")}
+                    fields={[
+                      {
+                        name: "action",
+                        label: L("Schritt", "Action"),
+                        options: [
+                          ...(isPhysicalLine(l) && !l.setSnapshot
+                            ? [
+                                {
+                                  value: "reserve",
+                                  label: L("Reservieren", "Reserve"),
+                                },
+                              ]
+                            : []),
+                          {
+                            value: "deliver",
+                            label: isPhysicalLine(l)
+                              ? L("Liefern", "Deliver")
+                              : L("Leistung erfassen", "Record service"),
+                          },
+                        ],
+                      },
+                      {
+                        name: "quantity",
+                        label: L("Menge", "Quantity"),
+                        type: "number",
+                        min: 1,
+                        max: l.setSnapshot ? l.reserved : l.outstanding,
+                        value: String(l.reserved || l.outstanding),
+                      },
+                      {
+                        name: "date",
+                        label: isPhysicalLine(l)
+                          ? L("Lieferdatum", "Delivery date")
+                          : L("Leistungsdatum", "Service date"),
+                        type: "date",
+                        value: today(),
+                      },
+                    ]}
+                    onSubmit={(f, requestKey) =>
+                      act(`/orders/${o.id}/${t(f, "action")}`, {
+                        externalKey: requestKey,
+                        lines: [{ lineId: l.id, quantity: n(f, "quantity") }],
+                        ...(t(f, "action") === "deliver"
+                          ? { deliveredOn: t(f, "date") }
+                          : {}),
+                      })
+                    }
+                  />
+                )}
+              {write && l.setSnapshot && l.outstanding > 0 && (
+                <details>
+                  <summary>
+                    {L("Setreservierung ändern", "Change bundle reservation")}
+                  </summary>
+                  <ActionForm
+                    key={l.reserved}
+                    title={L("Setreservierung", "Bundle reservation")}
+                    submit={L("Reservierung speichern", "Save reservation")}
+                    fields={[
+                      {
+                        name: "quantity",
+                        label: L("Zu reservierende Sets", "Sets to reserve"),
+                        type: "number",
+                        min: 0,
+                        max: l.outstanding,
+                        value: String(l.reserved),
+                      },
+                    ]}
+                    onSubmit={(form, externalKey) =>
+                      act(`/orders/${o.id}/reserve`, {
+                        externalKey,
+                        mode: "target",
+                        lines: [
+                          {
+                            lineId: l.id,
+                            quantity: n(form, "quantity"),
+                            expectedReserved: l.reserved,
+                          },
+                        ],
+                      })
+                    }
+                  />
+                  <ActionForm
+                    key={`cancel:${l.canceled ?? 0}`}
+                    title={L(
+                      "Offene Setmenge stornieren",
+                      "Cancel outstanding sets",
+                    )}
+                    submit={L("Setmenge stornieren", "Cancel set quantity")}
+                    fields={[
+                      {
+                        name: "quantity",
+                        label: L("Zu stornierende Sets", "Sets to cancel"),
+                        type: "number",
+                        min: 1,
+                        max: l.outstanding,
+                        value: String(l.outstanding),
+                      },
+                      {
+                        name: "confirmed",
+                        type: "checkbox",
+                        label: L(
+                          "Stornierung und Freigabe bestätigen.",
+                          "Confirm cancellation and release.",
+                        ),
+                      },
+                    ]}
+                    onSubmit={(form, externalKey) =>
+                      act(`/orders/${o.id}/cancel`, {
+                        externalKey,
+                        lineId: l.id,
+                        quantity: n(form, "quantity"),
+                        expectedCanceled: l.canceled ?? 0,
+                      })
+                    }
+                  />
+                </details>
               )}
             </article>
           ))}
           {o.deliveries.map((d) => {
             const invoice = o.invoices.find((i) => i.deliveryId === d.id);
             const stockDelivery = d.lines.some(({ lineId }) =>
-              o.lines.some((line) => line.id === lineId && line.itemId),
+              o.lines.some(
+                (line) => line.id === lineId && isPhysicalLine(line),
+              ),
             );
             return (
               <article className="panel work-stack" key={d.id}>
@@ -528,6 +715,7 @@ function NewOffer({
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const [language, setLanguage] = useState<string>();
   const [source, setSource] = useState("");
+  const [location, setLocation] = useState("");
   const [manualText, setManualText] = useState("");
   const [drafts, setDrafts] = useState<
     Record<string, { articleName?: string; salesDescription?: string }>
@@ -535,6 +723,8 @@ function NewOffer({
   const contentLanguage =
     language ?? sales.contentLanguages?.defaultLanguage ?? "";
   const [kind, id] = source.split(":");
+  const bundle =
+    kind === "bundle" ? sales.setArticles?.find((row) => row.id === id) : null;
   const reference = id
     ? kind === "stock"
       ? { itemId: id }
@@ -626,6 +816,13 @@ function NewOffer({
       ]}
       onSubmit={(f, requestKey) => {
         const description = t(f, "description").trim();
+        if (bundle && !location)
+          throw new Error(
+            L(
+              "Wähle einen Lagerort für das Handelsset.",
+              "Choose a stock location for the bundle.",
+            ),
+          );
         if (reference && !resolved)
           throw new Error(
             L("Lade zuerst die Artikeltexte.", "Load the item texts first."),
@@ -653,6 +850,7 @@ function NewOffer({
             lines: [
               {
                 ...(reference ?? {}),
+                ...(bundle ? { setLocation: location } : {}),
                 quantity: n(f, "quantity"),
                 unitNet: t(f, "unitNet"),
                 taxBasisPoints: Math.round(n(f, "tax") * 100),
@@ -691,7 +889,10 @@ function NewOffer({
         <select
           className="input"
           value={source}
-          onChange={(event) => setSource(event.currentTarget.value)}
+          onChange={(event) => {
+            setSource(event.currentTarget.value);
+            setLocation("");
+          }}
         >
           <option value="">
             {L("Freie Leistungsposition", "Manual service line")}
@@ -701,6 +902,11 @@ function NewOffer({
               {item.sku} · {item.variant} · {item.location}
             </option>
           ))}
+          {(sales.setArticles ?? []).map((article) => (
+            <option key={article.id} value={`bundle:${article.id}`}>
+              {article.sku} · {article.name} ({L("Handelsset", "Bundle")})
+            </option>
+          ))}
           {(sales.nonstockArticles ?? []).map((article) => (
             <option key={article.id} value={`article:${article.id}`}>
               {article.sku} · {article.name} ({L("ohne Bestand", "nonstock")})
@@ -708,6 +914,24 @@ function NewOffer({
           ))}
         </select>
       </label>
+      {bundle && (
+        <label>
+          {L("Lager für Handelsset", "Bundle location")}
+          <select
+            className="input"
+            required
+            value={location}
+            onChange={(event) => setLocation(event.currentTarget.value)}
+          >
+            <option value="">{L("Lager wählen", "Choose a location")}</option>
+            {bundle.locations.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {reference ? (
         resolved ? (
           <>

@@ -118,6 +118,12 @@ describe("business navigation projection", () => {
       "CRM / Kunden",
       "Vertrieb",
       "Artikel & Lager",
+      "Hersteller",
+      "Marken",
+      "Warengruppen",
+      "Artikel-Tags",
+      "Artikelmerkmale",
+      "Variantengruppen",
       "Versand & Retouren",
     ]);
     expect(labels("finance-contracts", "de")).toEqual([
@@ -238,7 +244,17 @@ describe("business navigation projection", () => {
       nav.groups
         .find((group) => group.id === "erp-inventory")!
         .entries.map((entry) => entry.key),
-    ).toEqual(["crm", "inventory", "logistics"]);
+    ).toEqual([
+      "crm",
+      "inventory",
+      "inventory-manufacturers",
+      "inventory-brands",
+      "inventory-item-groups",
+      "inventory-article-tags",
+      "inventory-attributes",
+      "inventory-variant-groups",
+      "logistics",
+    ]);
     expect(businessActiveKey(nav.groups, route("content"))).toBeUndefined();
     expect(
       localModuleNavigation(nav.localModules, route("content")),

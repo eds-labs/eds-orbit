@@ -1,0 +1,147 @@
+import { useId, type FormEvent } from "react";
+import { Button, Field, FieldLabel } from "@/components/ui/primitives";
+import type { Locale } from "@/lib/i18n";
+import type { TableColumn } from "@/platform/ui/record-workspace";
+import type { ArticleColumn, ArticleRow } from "./api";
+import {
+  bundleStatusLabel,
+  type BundleFilters,
+  type BundleStatus,
+} from "./bundle-api";
+import styles from "./inventory.module.css";
+
+const statuses: BundleStatus[] = ["active", "draft", "missing", "expired"];
+
+export function bundleListColumns(
+  locale: Locale,
+): TableColumn<ArticleRow, ArticleColumn>[] {
+  const L = (de: string, en: string) => (locale === "de" ? de : en);
+  const format = new Intl.NumberFormat(locale);
+  const number = (value: number | null | undefined) =>
+    value == null ? "—" : format.format(value);
+  return [
+    {
+      id: "bundleStatus",
+      label: L("Stücklistenstatus", "Bill of materials status"),
+      render: (row) =>
+        row.bundleSummary
+          ? bundleStatusLabel(row.bundleSummary.status, locale)
+          : "—",
+    },
+    {
+      id: "bundleComponentCount",
+      label: L("Komponentenanzahl", "Component count"),
+      align: "end",
+      render: (row) => number(row.bundleSummary?.componentCount),
+    },
+    {
+      id: "bundleAvailable",
+      label: L("Berechneter Setbestand", "Calculated bundle stock"),
+      align: "end",
+      render: (row) => number(row.bundleSummary?.available),
+    },
+    {
+      id: "bundleMissingComponents",
+      label: L("Fehlende Komponenten", "Missing components"),
+      align: "end",
+      render: (row) => number(row.bundleSummary?.missingComponents),
+    },
+    {
+      id: "bundleCost",
+      label: L("Komponentenkosten", "Component costs"),
+      render: (row) =>
+        row.bundleSummary?.componentCount
+          ? L("Unvollständig", "Incomplete")
+          : "—",
+    },
+  ];
+}
+
+export function BundleListFilters({
+  locale,
+  value,
+  location,
+  onChange,
+}: {
+  locale: Locale;
+  value: BundleFilters;
+  location: string;
+  onChange: (filters: BundleFilters) => void;
+}) {
+  const L = (de: string, en: string) => (locale === "de" ? de : en);
+  const id = useId();
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const missing = data.get("missing");
+    onChange({
+      bundleStatus: statuses.find((choice) => choice === data.get("status")),
+      bundleMissingComponents:
+        location && typeof missing === "string" && missing !== ""
+          ? missing === "true"
+          : undefined,
+    });
+  }
+
+  return (
+    <details>
+      <summary>{L("Handelssets filtern", "Filter trade bundles")}</summary>
+      <form
+        className={styles.filters}
+        key={JSON.stringify([value, location])}
+        onSubmit={submit}
+      >
+        <Field>
+          <FieldLabel htmlFor={id + "-status"}>
+            {L("Stücklistenstatus", "Bill of materials status")}
+          </FieldLabel>
+          <select
+            className="input"
+            id={id + "-status"}
+            name="status"
+            defaultValue={value.bundleStatus ?? ""}
+          >
+            <option value="">{L("Alle", "All")}</option>
+            {statuses.map((status) => (
+              <option key={status} value={status}>
+                {bundleStatusLabel(status, locale)}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor={id + "-missing"}>
+            {L("Fehlende Komponenten", "Missing components")}
+          </FieldLabel>
+          <select
+            className="input"
+            id={id + "-missing"}
+            name="missing"
+            defaultValue={
+              value.bundleMissingComponents === undefined
+                ? ""
+                : String(value.bundleMissingComponents)
+            }
+            disabled={!location}
+            aria-describedby={!location ? id + "-hint" : undefined}
+          >
+            <option value="">{L("Alle", "All")}</option>
+            <option value="true">{L("Ja", "Yes")}</option>
+            <option value="false">{L("Nein", "No")}</option>
+          </select>
+          {!location && (
+            <p className="field-hint" id={id + "-hint"}>
+              {L(
+                "Wähle für den Bestandsfilter einen Lagerort.",
+                "Select a stock location to filter by stock.",
+              )}
+            </p>
+          )}
+        </Field>
+        <Button type="submit" variant="outline" size="sm">
+          {L("Filter anwenden", "Apply filters")}
+        </Button>
+      </form>
+    </details>
+  );
+}

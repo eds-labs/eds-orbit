@@ -3,6 +3,7 @@ import type { ArticleContent, CategoryContent, ContentLanguageConfig, VariantGro
 import { contentSummaryFields, type ArticleContentFilters, type ArticleContentSummary } from "./content-draft";
 import type { AttributeChange, AttributeFilter } from "../../../../../packages/module-contracts/src/item-attributes.ts";
 import { api, patch, post, remove } from "@/lib/api";
+import { bundleColumns, type BundleFilters, type BundleSummary } from "./bundle-api";
 import type { ErpTagColor } from "./classification-api";
 import type {
   ArticleUnitRole,
@@ -35,6 +36,7 @@ export const articleColumns = [
   "itemGroupName",
   "tags",
   ...articleMasterColumns,
+  ...bundleColumns,
   ...contentSummaryFields,
 ] as const;
 export type ArticleColumn = (typeof articleColumns)[number];
@@ -68,6 +70,7 @@ export type ArticleRow = ArticleIdentity &
   Quantity &
   ArticleClassification & {
     primaryCategoryName: string | null;
+    bundleSummary?: BundleSummary | null;
     contentSummary?: ArticleContentSummary;
     mediaSummary?: ArticleMediaSummary;
     master: Omit<ArticleMaster, "internalNote">;
@@ -180,6 +183,8 @@ export type ArticleListQuery = {
   withoutTags?: boolean;
   attributeFilters?: AttributeFilter[];
   masterFilters?: ArticleMasterFilters;
+  bundleFilters?: BundleFilters;
+  bundleComponent?: boolean;
   includeQuality?: boolean;
   contentFilters?: ArticleContentFilters;
   mediaFilters?: ArticleMediaFilters;
@@ -235,6 +240,8 @@ export function articleListPath(base: string, query: ArticleListQuery) {
     withoutTags,
     attributeFilters,
     masterFilters,
+    bundleFilters,
+    bundleComponent,
     includeQuality,
     contentFilters,
     mediaFilters,
@@ -253,7 +260,8 @@ export function articleListPath(base: string, query: ArticleListQuery) {
   if (withoutItemGroup) params.set("withoutItemGroup", "true");
   if (withoutTags) params.set("withoutTags", "true");
   if (attributeFilters?.length) params.set("attributeFilters", JSON.stringify(attributeFilters));
-  for (const [key, value] of Object.entries(masterFilters ?? {})) {
+  if (bundleComponent) params.set("bundleComponent", "true");
+  for (const [key, value] of Object.entries({ ...masterFilters, ...bundleFilters })) {
     if (value !== undefined && value !== "") params.set(key, String(value));
   }
   for (const [key, value] of Object.entries(contentFilters ?? {})) {

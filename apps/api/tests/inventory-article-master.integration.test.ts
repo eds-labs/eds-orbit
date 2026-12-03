@@ -1,10 +1,14 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { writeFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { authDb, scoped } from "../../../packages/db/src/index.ts";
 import { erpCountryCodes } from "../../../packages/module-contracts/src/countries.ts";
 import { makeAuth } from "../src/auth.ts";
 import { calendarDay } from "../src/modules/inventory/article-master.ts";
 import { buildServer } from "../src/server.ts";
+import type { BomView } from "../../../packages/schemas/src/inventory-bundles.ts";
+import { applyStockDelta } from "../src/modules/inventory/contract.ts";
+import { setAvailabilityContract } from "../src/modules/inventory/bundles.ts";
 
 type Role = "owner" | "editor";
 type Method = "GET" | "POST" | "PATCH" | "PUT";
@@ -202,6 +206,504 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         where: { id: { in: [...accounts.values()].map(({ id }) => id) } },
       });
     });
+
+    it("versions and derives BOMs for concrete stock including variants using exact units by location", async () => {
+      const taxonomy = await ok<Article>(
+        call("POST", "/attribute-groups", { code: "BOM", name: "BOM fixture" }),
+      );
+      const axis = await ok<Article>(
+        call("POST", "/attributes", {
+          code: "BOM_COLOR",
+          name: "BOM color",
+          groupId: taxonomy.id,
+          kind: "single",
+          variantAxis: true,
+        }),
+      );
+      const option = await ok<Article>(
+        call("POST", `/attributes/${axis.id}/options`, {
+          code: "BLUE",
+          name: "Blue",
+        }),
+      );
+      const { group } = await ok<{ group: Article }>(
+        call("POST", "/variant-groups", {
+          code: "BOM-VARIANT",
+          name: "BOM variant",
+          baseUnitCode: "piece",
+          axisIds: [axis.id],
+        }),
+      );
+      const { variants } = await ok<{ variants: { articleId: string }[] }>(
+        call("POST", `/variant-groups/${group.id}/apply`, {
+          version: group.version,
+          activate: true,
+          variants: [{ sku: "BOM-BLUE", optionIds: [option.id] }],
+        }),
+      );
+      const childId = variants[0]!.articleId;
+      const inA = await ok<Article>(
+        call("POST", `/articles/${childId}/positions`, { location: "BOM-A" }),
+      );
+      await ok(
+        call("POST", `/articles/${childId}/positions`, { location: "BOM-B" }),
+      );
+      const pack = await create("BOM-PACK", {
+        activate: true,
+        location: "BOM-A",
+        master: { articleType: "packaging", salesEnabled: false },
+      });
+      await edit(pack, {
+        units: [
+          {
+            unitCode: "carton",
+            roles: ["packaging"],
+            numerator: "4",
+            denominator: "1",
+          },
+        ],
+      });
+      const directMove = (itemId: string, delta: number) =>
+        call("POST", `/items/${itemId}/movements`, {
+          externalKey: randomUUID(),
+          reason: "Synthetic BOM stock",
+          kind: "adjustment",
+          delta,
+        });
+      await ok(directMove(inA.positions[0]!.id, 12));
+      await ok(directMove(pack.positions[0]!.id, 10));
+      const bundle = await create("BOM-SET", {
+        master: { articleType: "bundle" },
+      });
+      const path = `/articles/${bundle.id}/bom`;
+      expect(bundle).toMatchObject({
+        positions: [],
+        master: {
+          lifecycle: "draft",
+          stockMode: "none",
+          purchasingEnabled: false,
+        },
+      });
+      await fails(
+        change(bundle, "active"),
+        409,
+        "INVENTORY_BOM_NO_ACTIVE_VERSION",
+      );
+      await fails(
+        call("POST", `/articles/${bundle.id}/positions`, { location: "BOM-A" }),
+        409,
+      );
+      const component = (
+        articleId: string,
+        quantity = "2",
+        unitCode = "piece",
+      ) => ({ articleId, quantity, unitCode, note: null });
+      const draft = (components: object[], version?: number) => ({
+        components,
+        description: "Synthetic kit",
+        validUntil: null,
+        version,
+      });
+      await fails(
+        call("PUT", path, draft([component(bundle.id)])),
+        422,
+        "INVENTORY_BOM_SELF_REFERENCE",
+      );
+      await fails(
+        call("PUT", path, draft([component(childId), component(childId)])),
+        422,
+        "INVENTORY_BOM_DUPLICATE_COMPONENT",
+      );
+      await fails(
+        call("PUT", path, draft([component(group.id)])),
+        404,
+        "INVENTORY_BOM_COMPONENT_NOT_FOUND",
+      );
+      await fails(
+        call("PUT", path, draft([component(childId, "0")])),
+        422,
+        "INVENTORY_BOM_COMPONENT_QUANTITY",
+      );
+      await fails(
+        call("PUT", path, draft([component(childId, "1", "kg")])),
+        400,
+        "INVENTORY_UNIT_INCOMPATIBLE",
+      );
+      await fails(
+        call("PUT", path, draft([component(pack.id, "0.125", "carton")])),
+        422,
+        "INVENTORY_BOM_COMPONENT_QUANTITY",
+      );
+      const nested = await create("BOM-NESTED", {
+        master: { articleType: "bundle" },
+      });
+      await fails(
+        call("PUT", path, draft([component(nested.id)])),
+        409,
+        "INVENTORY_BOM_COMPONENT_INELIGIBLE",
+      );
+      await fails(
+        call(
+          "PUT",
+          `/articles/${nested.id}/bom`,
+          draft([component(bundle.id)]),
+        ),
+        409,
+        "INVENTORY_BOM_COMPONENT_INELIGIBLE",
+      );
+      const foreign = await create(
+        "BOM-FOREIGN",
+        { activate: true },
+        otherProject,
+      );
+      await fails(
+        call("PUT", path, draft([component(foreign.id)])),
+        404,
+        "INVENTORY_BOM_COMPONENT_NOT_FOUND",
+      );
+      await fails(
+        call("GET", path, undefined, "owner", otherProject),
+        404,
+        "NOT_FOUND",
+      );
+      const firstDraft = await ok<BomView>(
+        call(
+          "PUT",
+          path,
+          draft([component(pack.id, "0.5", "carton"), component(childId)]),
+        ),
+      );
+      const first = firstDraft.versions[0]!;
+      expect(
+        first.components.map(({ quantityPerSet }) => quantityPerSet),
+      ).toEqual([2, 2]);
+      const edited = await ok<BomView>(
+        call(
+          "PUT",
+          path,
+          draft(
+            [component(childId), component(pack.id, "0.5", "carton")],
+            first.revision,
+          ),
+        ),
+      );
+      expect(edited.versions[0]!.components[1]!.id).toBe(
+        first.components[0]!.id,
+      );
+      await fails(
+        call("POST", path + "/activate", { version: first.revision }),
+        409,
+        "INVENTORY_BOM_REVISION_CONFLICT",
+      );
+      const revision = edited.versions[0]!.revision;
+      const active = await ok<BomView>(
+        call("POST", path + "/activate", { version: revision }),
+      );
+      expect(
+        (
+          await ok<BomView>(
+            call("POST", path + "/activate", { version: revision }),
+          )
+        ).activeVersionId,
+      ).toBe(active.activeVersionId);
+      const saleReady = await ok<Article>(change(bundle, "active"));
+      expect(saleReady.master.lifecycle).toBe("active");
+      const scope = {
+        workspaceId,
+        projectId: project,
+        userId: accounts.get("owner")!.id,
+        role: "owner",
+      } as const;
+      await scoped(workspaceId, project, (tx) =>
+        applyStockDelta(tx, scope, {
+          itemId: pack.positions[0]!.id,
+          externalKey: randomUUID(),
+          requestHash: randomUUID(),
+          kind: "reservation",
+          delta: 0,
+          reservedDelta: 3,
+          reason: "Synthetic BOM reservation",
+        }),
+      );
+      const overview = await ok<BomView>(call("GET", path + "?location=BOM-A"));
+      expect(overview.availability).toMatchObject({
+        quantity: 3,
+        limitingArticleIds: [pack.id],
+        components: [
+          {
+            articleId: childId,
+            onHand: 12,
+            reserved: 0,
+            available: 12,
+            possibleSets: 6,
+          },
+          {
+            articleId: pack.id,
+            onHand: 10,
+            reserved: 3,
+            available: 7,
+            possibleSets: 3,
+          },
+        ],
+      });
+      expect(overview.cost).toMatchObject({
+        status: "incomplete",
+        total: null,
+        missingArticleIds: [childId, pack.id],
+      });
+      const split = await ok<BomView>(call("GET", path + "?location=BOM-B"));
+      expect(split.availability).toMatchObject({
+        quantity: 0,
+        components: [
+          { articleId: childId },
+          { articleId: pack.id, itemId: null },
+        ],
+      });
+      const projection = await scoped(workspaceId, project, (tx) =>
+        setAvailabilityContract(tx, scope, bundle.id, "BOM-A"),
+      );
+      expect(projection).toMatchObject({
+        version: 1,
+        sku: bundle.sku,
+        location: "BOM-A",
+        availability: { quantity: 3 },
+      });
+      expect(projection.stockRevisions).toHaveLength(2);
+      expect(
+        await ok(
+          call(
+            "GET",
+            "/articles?articleType=bundle&bundleStatus=active&sort=bundleAvailable&location=BOM-A",
+          ),
+        ),
+      ).toMatchObject({
+        items: [
+          {
+            id: bundle.id,
+            onHand: 0,
+            reserved: 0,
+            bundleSummary: {
+              componentCount: 2,
+              available: 3,
+              missingComponents: 0,
+            },
+          },
+        ],
+      });
+      expect(
+        await ok(
+          call("GET", "/articles?bundleMissingComponents=true&location=BOM-B"),
+        ),
+      ).toMatchObject({
+        items: [
+          {
+            id: bundle.id,
+            bundleSummary: { available: 0, missingComponents: 2 },
+          },
+        ],
+      });
+      expect(
+        await ok(call("GET", `/articles/${childId}/bom-usage`)),
+      ).toMatchObject({ items: [{ articleId: bundle.id, version: 1 }] });
+      await fails(
+        change(await read(childId), "inactive"),
+        409,
+        "INVENTORY_BOM_COMPONENT_IN_USE",
+      );
+      const replacement = await ok<BomView>(
+        call("PUT", path, draft([component(childId, "3")])),
+      );
+      expect(replacement.versions[0]!.revision).toBeGreaterThan(revision);
+      const second = await ok<BomView>(
+        call("POST", path + "/activate", {
+          version: replacement.versions[0]!.revision,
+        }),
+      );
+      expect(
+        second.versions.map(({ version, status }) => ({ version, status })),
+      ).toEqual([
+        { version: 2, status: "active" },
+        { version: 1, status: "historical" },
+      ]);
+      expect(second.versions[1]!.components).toEqual(
+        overview.versions[0]!.components,
+      );
+      expect(await ok(call("GET", `/articles/${pack.id}/bom-usage`))).toEqual({
+        items: [],
+      });
+      const changes = await scoped(workspaceId, project, (tx) =>
+        tx.domainEvent.findMany({
+          where: {
+            projectId: project,
+            type: "inventory.bundle.component_stock_changed",
+            subjectId: pack.id,
+          },
+        }),
+      );
+      expect(changes).toHaveLength(1);
+    });
+
+    it("retains the Inventory permission policy for BOM reads, drafts and activation", async () => {
+      const bundle = await create("BOM-VIEWER", {
+        master: { articleType: "bundle" },
+      });
+      const path = `/articles/${bundle.id}/bom`;
+      expect(
+        await ok<BomView>(call("GET", path, undefined, "editor")),
+      ).toMatchObject({ versions: [] });
+      const membership = {
+        projectId: project,
+        userId: accounts.get("editor")!.id,
+      };
+      await authDb.projectMember.updateMany({
+        where: membership,
+        data: { role: "viewer" },
+      });
+      try {
+        await fails(call("GET", path, undefined, "editor"), 403, "FORBIDDEN");
+        await fails(
+          call(
+            "PUT",
+            path,
+            {
+              description: null,
+              validUntil: null,
+              components: [
+                {
+                  articleId: bundle.id,
+                  unitCode: "piece",
+                  quantity: "1",
+                  note: null,
+                },
+              ],
+            },
+            "editor",
+          ),
+          403,
+        );
+        await fails(
+          call("POST", `${path}/activate`, { version: 1 }, "editor"),
+          403,
+        );
+      } finally {
+        await authDb.projectMember.updateMany({
+          where: membership,
+          data: { role: "editor" },
+        });
+      }
+    });
+
+    it.skipIf(!process.env.ORBIT_AP016A_BENCHMARK_OUTPUT)(
+      "measures filtered and sorted bundle availability over multiple pages",
+      async () => {
+        const projectId = otherProject;
+        const positions = [];
+        const requirements = [];
+        for (let index = 0; index < 3; index++) {
+          const article = await create(
+            `BOM-BENCH-C-${index}`,
+            { activate: true, location: "BOM-BENCH" },
+            projectId,
+          );
+          positions.push(article.positions[0]!.id);
+          requirements.push({
+            articleId: article.id,
+            quantity: String(index + 1),
+            unitCode: "piece",
+            note: null,
+          });
+        }
+        for (const [index, item] of positions.entries()) {
+          await ok(
+            call(
+              "POST",
+              `/items/${item}/movements`,
+              {
+                externalKey: randomUUID(),
+                reason: "Synthetic BOM benchmark",
+                kind: "adjustment",
+                delta: 100 * (index + 1),
+              },
+              "owner",
+              projectId,
+            ),
+          );
+        }
+        const count = 64;
+        for (let index = 0; index < count; index++) {
+          const article = await create(
+            `BOM-BENCH-SET-${index}`,
+            { master: { articleType: "bundle" } },
+            projectId,
+          );
+          const path = `/articles/${article.id}/bom`;
+          const draft = await ok<BomView>(
+            call(
+              "PUT",
+              path,
+              { description: null, validUntil: null, components: requirements },
+              "owner",
+              projectId,
+            ),
+          );
+          await ok(
+            call(
+              "POST",
+              path + "/activate",
+              { version: draft.versions[0]!.revision },
+              "owner",
+              projectId,
+            ),
+          );
+        }
+        const times: number[] = [];
+        const expected = new Set<string>();
+        for (let iteration = 0; iteration < 3; iteration++) {
+          const seen = new Set<string>();
+          for (let page = 1; page <= 4; page++) {
+            const before = performance.now();
+            const result = await ok<{
+              total: number;
+              items: { id: string; bundleSummary: { available: number } }[];
+            }>(
+              call(
+                "GET",
+                `/articles?q=BOM-BENCH-SET&location=BOM-BENCH&bundleStatus=active&sort=bundleAvailable&pageSize=16&page=${page}`,
+                undefined,
+                "owner",
+                projectId,
+              ),
+            );
+            times.push(performance.now() - before);
+            expect(result.total).toBe(count);
+            for (const item of result.items) {
+              expect(item.bundleSummary.available).toBe(100);
+              seen.add(item.id);
+              if (!iteration) expected.add(item.id);
+            }
+          }
+          expect(seen).toEqual(expected);
+          expect(seen.size).toBe(count);
+        }
+        times.sort((a, b) => a - b);
+        writeFileSync(
+          process.env.ORBIT_AP016A_BENCHMARK_OUTPUT!,
+          JSON.stringify(
+            {
+              sets: count,
+              sharedComponents: requirements.length,
+              pageSize: 16,
+              samples: times.length,
+              medianMs: (times[5]! + times[6]!) / 2,
+              maxMs: times.at(-1),
+            },
+            null,
+            2,
+          ) + "\n",
+        );
+      },
+      60_000,
+    );
 
     it("uses explicit activation, evaluates required typed values, and keeps purchasing and sales independent", async () => {
       const category = await ok<{ id: string }>(

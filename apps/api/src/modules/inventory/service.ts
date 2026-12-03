@@ -15,6 +15,10 @@ import { authorize } from "../../platform/tenancy/permissions.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { READ, WRITE } from "./permissions.ts";
 import { articleOperations, canTrackStock } from "./article-policy.ts";
+import {
+  availableSetLocations,
+  publishSetComponentStockChange,
+} from "./bundles.ts";
 const fail = (code: string): never => {
   throw new DomainError(code, 409);
 };
@@ -80,6 +84,7 @@ export async function createStockItem(tx: DbTx, s: Scope, raw: unknown) {
     omit: legacyStock,
   });
 }
+const MAX_STOCK_QUANTITY = 2_147_483_647;
 const stockMovement = z.strictObject({
   externalKey: key,
   kind: z.enum(["receipt", "return", "withdrawal", "adjustment"]),
@@ -109,7 +114,9 @@ export async function receiveCommittedReturn(
     tx,
     s,
     itemId,
-    stockMovement.parse({ ...input, kind: "return" }),
+    stockMovement
+      .extend({ delta: z.int().positive().max(MAX_STOCK_QUANTITY) })
+      .parse({ ...input, kind: "return" }),
     "committed",
   );
 }
@@ -147,7 +154,9 @@ async function recordStockMovement(
     (i.kind === "withdrawal" && i.delta > 0)
   )
     fail("MOVEMENT_INVALID");
-  if (item.onHand + i.delta < item.reserved) fail("STOCK_UNAVAILABLE");
+  const onHand = item.onHand + i.delta;
+  if (onHand < item.reserved || onHand > MAX_STOCK_QUANTITY)
+    fail("STOCK_UNAVAILABLE");
   await tx.financeStockItem.update({
     where: { id: itemId },
     data: { onHand: { increment: i.delta }, version: { increment: 1 } },
@@ -156,6 +165,11 @@ async function recordStockMovement(
     data: { ...ids(s), ...i, itemId, reservedDelta: 0, requestHash },
   });
   await audit(tx, s, "sales.stock.moved", row.id, { itemId, kind: i.kind });
+  await publishSetComponentStockChange(tx, s, {
+    articleId: item.articleId,
+    stockItemId: item.id,
+    movementId: row.id,
+  });
   return row;
 }
 
@@ -194,11 +208,13 @@ export async function assertOfferReferences(
   references: OfferReference[],
   operation: "new" | "accept",
 ) {
-  if (!references.length) return;
+  if (!references.length) return [];
   if (operation === "new") await requireInventoryAccess(tx, s);
   else await requireModule(tx, s);
+  const articleTypes: string[] = [];
   for (const reference of references)
-    await checkOfferReference(tx, s, reference);
+    articleTypes.push(await checkOfferReference(tx, s, reference));
+  return articleTypes;
 }
 
 async function checkOfferReference(
@@ -223,6 +239,7 @@ async function checkOfferReference(
   } else if (canTrackStock(article)) {
     fail("SALE_STOCK_POSITION_REQUIRED");
   }
+  return article.articleType;
 }
 
 export async function offerCatalog(tx: DbTx, s: Scope) {
@@ -237,6 +254,12 @@ export async function offerCatalog(tx: DbTx, s: Scope) {
     (article) => !articleOperations(article).sale,
   );
   const tracked = new Set(sellable.filter(canTrackStock).map(({ id }) => id));
+  const sets = sellable.filter((article) => article.articleType === "bundle");
+  const setLocations = await availableSetLocations(
+    tx,
+    s,
+    sets.map(({ id }) => id),
+  );
   const stock = await tx.financeStockItem.findMany({
     where,
     orderBy: [{ sku: "asc" }, { location: "asc" }, { id: "asc" }],
@@ -246,8 +269,15 @@ export async function offerCatalog(tx: DbTx, s: Scope) {
       .filter(({ articleId }) => tracked.has(articleId))
       .map(({ articleId: _articleId, ...row }) => row),
     nonstockArticles: sellable
-      .filter((article) => article.stockMode === "none")
+      .filter(
+        (article) =>
+          article.stockMode === "none" && article.articleType !== "bundle",
+      )
       .map(({ id, sku, name }) => ({ id, sku, name })),
+    setArticles: sets.flatMap(({ id, sku, name }) => {
+      const locations = setLocations.get(id);
+      return locations?.length ? [{ id, sku, name, locations }] : [];
+    }),
   };
 }
 
@@ -326,11 +356,28 @@ export async function applyStockDelta(
     fail("ARTICLE_STOCK_DISABLED");
   const onHand = item.onHand + input.delta,
     reserved = item.reserved + input.reservedDelta;
-  if (onHand < 0 || reserved < 0 || reserved > onHand)
+  if (
+    onHand < 0 ||
+    onHand > MAX_STOCK_QUANTITY ||
+    reserved < 0 ||
+    reserved > onHand
+  )
     fail("STOCK_UNAVAILABLE");
-  await tx.financeStockItem.update({
-    where: { id: item.id },
-    data: { onHand, reserved, version: { increment: 1 } },
+  if (input.delta || input.reservedDelta) {
+    await tx.financeStockItem.update({
+      where: { id: item.id },
+      data: { onHand, reserved, version: { increment: 1 } },
+    });
+  }
+  const row = await tx.financeStockMovement.create({
+    data: { ...ids(s), ...input },
   });
-  return tx.financeStockMovement.create({ data: { ...ids(s), ...input } });
+  if (input.delta || input.reservedDelta) {
+    await publishSetComponentStockChange(tx, s, {
+      articleId: item.articleId,
+      stockItemId: item.id,
+      movementId: row.id,
+    });
+  }
+  return row;
 }

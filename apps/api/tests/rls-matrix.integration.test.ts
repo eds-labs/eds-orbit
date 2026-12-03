@@ -44,6 +44,9 @@ const PROJECT_TABLES = [
   "BusinessPartnerAddress",
   "BusinessPartnerContact",
   "InventoryArticle",
+  "InventorySetDefinition",
+  "InventorySetVersion",
+  "InventorySetComponent",
   "InventoryArticleAttribute",
   "InventoryArticleContent",
   "InventoryArticleAttributeOption",
@@ -292,6 +295,9 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     BusinessPartnerAddress: [true, true, false, true],
     BusinessPartnerContact: [true, true, false, true],
     InventoryArticle: [true, true, true, false],
+    InventorySetDefinition: [true, true, false, false],
+    InventorySetVersion: [true, true, false, false],
+    InventorySetComponent: [true, true, false, true],
     InventoryArticleContent: [true, true, false, false],
     InventoryArticleAttribute: [true, true, false, true],
     InventoryArticleAttributeOption: [true, true, false, true],
@@ -922,6 +928,29 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
           baseUnitCode: variantUnit.code,
           itemGroupId: itemGroup.id,
           taxClassId: taxClass.id,
+        },
+      });
+      const set = await tx.inventoryArticle.create({
+        data: {
+          ...projectScope, id: randomUUID(), sku: "RLS-SET", name: "Synthetic set",
+          articleType: "bundle", stockMode: "none", lifecycle: "draft", purchasingEnabled: false,
+          unit: variantUnit.code, baseUnitCode: variantUnit.code,
+        },
+      });
+      const recipe = await tx.inventorySetDefinition.create({
+        data: { ...projectScope, id: randomUUID(), articleId: set.id, createdBy: s.userId },
+      });
+      const version = await tx.inventorySetVersion.create({
+        data: {
+          ...projectScope, id: randomUUID(), articleId: set.id, definitionId: recipe.id,
+          version: 1, createdBy: s.userId, updatedBy: s.userId,
+        },
+      });
+      await tx.inventorySetComponent.create({
+        data: {
+          ...projectScope, id: randomUUID(), articleId: article.id, setArticleId: set.id,
+          versionId: version.id, quantity: "1", unitCode: variantUnit.code, baseUnitCode: variantUnit.code,
+          quantityPerSet: 1, sortOrder: 0,
         },
       });
       await tx.inventoryArticleTag.create({
@@ -2330,6 +2359,9 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
     const expected = {
       ErpTag: ["active", "color", "description", "name"],
       ErpTaxClass: ["active", "name", "updatedAt", "version"],
+      InventorySetDefinition: [],
+      InventorySetVersion: ["activatedAt", "activatedBy", "description", "revision", "updatedAt", "updatedBy", "validFrom", "validUntil"],
+      InventorySetComponent: [],
       InventoryArticleAttribute: [
         "booleanValue",
         "numericValue",

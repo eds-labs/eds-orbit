@@ -47,6 +47,8 @@ import {
   type ArticleDraft,
   type ArticleDraftField,
 } from "./article-drafts";
+import { BundleOverview, BundlePanel, BundleUsage } from "./bundle-panel";
+import type { BundleDraft } from "./bundle-draft";
 import { unitLabel } from "./unit-label";
 import styles from "./article-details.module.css";
 
@@ -560,7 +562,7 @@ function Overview({
           <dd>{article.unit}</dd>
         </div>
       </dl>
-      <div>
+      {article.master.articleType !== "bundle" && <><div>
         <h3>
           {location
             ? L(
@@ -588,7 +590,7 @@ function Overview({
             <dd>{quantity(values[index], article.unit, locale)}</dd>
           </div>
         ))}
-      </dl>
+      </dl></>}
     </section>
   );
 }
@@ -1278,6 +1280,8 @@ const fullSections = [
       { id: "booking", label: { de: "Bestandsbuchung", en: "Stock booking" } },
     ],
   },
+  { id: "bom", label: { de: "Stückliste", en: "Bill of materials" } },
+  { id: "bomUsage", label: { de: "Verwendung in Stücklisten", en: "Bill of materials usage" } },
   { id: "media", label: { de: "Bilder und Medien", en: "Images and media" } },
   { id: "documents", label: { de: "Dokumente", en: "Documents" } },
   { id: "content", label: { de: "Beschreibungen und Texte", en: "Descriptions and text" } },
@@ -1297,6 +1301,8 @@ type FullArticleSection =
   | "units"
   | "positions"
   | "booking"
+  | "bom"
+  | "bomUsage"
   | "categories"
   | "attributes"
   | "variants";
@@ -1305,13 +1311,23 @@ function ArticleSections({
   active,
   locale,
   onChange,
+  bundle,
+  component,
 }: {
   active: FullArticleSection;
   locale: Locale;
+  bundle: boolean;
+  component: boolean;
   onChange: (section: FullArticleSection, moveFocus: boolean) => void;
 }) {
   const title = locale === "de" ? "Artikelbereiche" : "Article sections";
   const selector = useId();
+  const sections = fullSections.filter((section) => (
+    !("id" in section) || (section.id !== "bom" || bundle) && (section.id !== "bomUsage" || component)
+  ));
+  const positionsLabel = (label: string) => bundle
+    ? locale === "de" ? "Setverfügbarkeit" : "Bundle availability"
+    : label;
   function sectionLink(id: FullArticleSection, label: string) {
     return (
       <button
@@ -1329,7 +1345,7 @@ function ArticleSections({
       <nav className={styles.desktopSections} aria-label={title}>
         <h2>{title}</h2>
         <ul>
-          {fullSections.map((section) => (
+          {sections.map((section) => (
             <li key={section.label.en}>
               {"id" in section ? (
                 sectionLink(section.id, section.label[locale])
@@ -1339,8 +1355,8 @@ function ArticleSections({
                     {section.label[locale]}
                   </span>
                   <ul>
-                    {section.children.map(({ id, label }) => (
-                      <li key={id}>{sectionLink(id, label[locale])}</li>
+                    {section.children.filter(({ id }) => !bundle || id !== "booking").map(({ id, label }) => (
+                      <li key={id}>{sectionLink(id, id === "positions" ? positionsLabel(label[locale]) : label[locale])}</li>
                     ))}
                   </ul>
                 </>
@@ -1361,16 +1377,16 @@ function ArticleSections({
             onChange(event.currentTarget.value as FullArticleSection, false);
           }}
         >
-          {fullSections.map((section) =>
+          {sections.map((section) =>
             "id" in section ? (
               <option key={section.id} value={section.id}>
                 {section.label[locale]}
               </option>
             ) : (
               <optgroup key={section.label.en} label={section.label[locale]}>
-                {section.children.map(({ id, label }) => (
+                {section.children.filter(({ id }) => !bundle || id !== "booking").map(({ id, label }) => (
                   <option key={id} value={id}>
-                    {label[locale]}
+                    {id === "positions" ? positionsLabel(label[locale]) : label[locale]}
                   </option>
                 ))}
               </optgroup>
@@ -1386,6 +1402,8 @@ export function ArticleDetails({
   detail,
   attributeRevision = 0,
   draft,
+  bundleDraft,
+  projectId,
   locations,
   location,
   categories,
@@ -1401,6 +1419,8 @@ export function ArticleDetails({
   detail: ArticleDetail | null;
   attributeRevision?: number;
   draft: ArticleDraft;
+  bundleDraft: BundleDraft;
+  projectId: string;
   locations: string[];
   location: string;
   categories: ArticleCategory[];
@@ -1416,6 +1436,8 @@ export function ArticleDetails({
   const L: Localize = (de, en) => (locale === "de" ? de : en);
   const id = useId();
   const full = navigation?.kind === "full";
+  const bundle = detail?.master.articleType === "bundle";
+  const component = detail?.master.articleType === "stock" || detail?.master.articleType === "packaging";
   const heading = useRef<HTMLHeadingElement>(null);
   const sectionHeading = useRef<HTMLHeadingElement>(null);
   const booking = useArticleBooking({ scopeKey, base, onConfirmed: onChanged });
@@ -1428,9 +1450,13 @@ export function ArticleDetails({
   const selectedTab =
     tab?.articleId === articleId && tab?.tab
       ? tab.tab
-      : full
-        ? "master"
-        : "overview";
+      : bundleDraft.dirty || bundleDraft.error
+        ? "bom"
+        : full ? "master" : "overview";
+  useEffect(() => {
+    if (articleId && bundleDraft.dirty && tab?.articleId !== articleId)
+      setTab({ articleId, tab: "bom" });
+  }, [articleId, bundleDraft.dirty, tab?.articleId]);
   useEffect(() => {
     if (!full || !articleId) return;
     const frame = requestAnimationFrame(() =>
@@ -1469,14 +1495,21 @@ export function ArticleDetails({
   const tabs: { id: ArticleTab; label: string }[] = [
     { id: "overview", label: L("Übersicht", "Overview") },
     { id: "master", label: L("Stammdaten", "Master data") },
-    { id: "positions", label: L("Bestände", "Stock") },
+    { id: "positions", label: bundle ? L("Setverfügbarkeit", "Bundle availability") : L("Bestände", "Stock") },
     { id: "booking", label: L("Bestandsbuchung", "Stock booking") },
+    { id: "bom", label: L("Stückliste", "Bill of materials") },
+    { id: "bomUsage", label: L("Verwendung in Stücklisten", "Bill of materials usage") },
     { id: "media", label: L("Medien", "Media") },
     { id: "content", label: L("Texte", "Text") },
     { id: "categories", label: L("Kategorien", "Categories") },
     { id: "attributes", label: L("Merkmale", "Attributes") },
     { id: "variants", label: L("Varianten", "Variants") },
   ];
+  const visibleTabs = tabs.filter(({ id }) =>
+    (id !== "booking" || !bundle) &&
+    (id !== "bom" || bundle) &&
+    (id !== "bomUsage" || component)
+  );
   const showIdentifiers =
     active === "identifiers" || (!full && active === "master");
   const showUnits = active === "units" || (!full && active === "master");
@@ -1509,16 +1542,20 @@ export function ArticleDetails({
         <DraftFeedback draft={draft} id={id} categories={categoryMap} L={L} />
       )}
       {active === "overview" && (
-        <Overview article={detail} location={location} locale={locale} L={L} />
+        <>
+          <Overview article={detail} location={location} locale={locale} L={L} />
+          {bundle && <BundleOverview draft={bundleDraft} locale={locale} projectId={projectId} compact />}
+        </>
       )}
       {active === "master" && (
-        <ArticleLifecycleControls key={detail.id} article={detail} base={base} locale={locale}
-          draftDirty={draft.dirty || draft.saving} write={write} onChanged={onChanged} />
+        <ArticleLifecycleControls key={detail.id} article={detail} base={base} projectId={projectId} locale={locale}
+          draftDirty={draft.dirty || draft.saving || bundleDraft.dirty || bundleDraft.saving} write={write} onChanged={onChanged} />
       )}
-      {(active === "positions" || active === "booking") && stockRestriction && write && (
+      {!bundle && (active === "positions" || active === "booking") && stockRestriction && write && (
         <Alert kind="info">{articleMasterMessage(stockRestriction, locale)}</Alert>
       )}
-      {active === "positions" && (
+      {active === "positions" && bundle && <BundleOverview draft={bundleDraft} locale={locale} projectId={projectId} />}
+      {active === "positions" && !bundle && (
         <Positions
           key={detail.id}
           article={detail}
@@ -1530,7 +1567,7 @@ export function ArticleDetails({
           L={L}
         />
       )}
-      {active === "booking" && (
+      {active === "booking" && !bundle && (
         <BookingForm
           article={detail}
           booking={booking}
@@ -1538,6 +1575,12 @@ export function ArticleDetails({
           locale={locale}
           L={L}
         />
+      )}
+      {active === "bom" && bundle && (
+        <BundlePanel key={detail.id} draft={bundleDraft} base={base} projectId={projectId} locale={locale} write={write && detail.master.lifecycle !== "archived"} catalog={units} />
+      )}
+      {active === "bomUsage" && component && (
+        <BundleUsage key={detail.id} articleId={detail.id} base={base} projectId={projectId} locale={locale} />
       )}
       {active === "variants" && (
         <ArticleVariantInfo base={base} articleId={detail.id} locale={locale} editable={write} onSaved={onChanged} />
@@ -1727,6 +1770,8 @@ export function ArticleDetails({
           <ArticleSections
             active={section}
             locale={locale}
+            bundle={bundle}
+            component={component}
             onChange={(next, moveFocus) => {
               setTab({ articleId: detail.id, tab: next });
               if (moveFocus)
@@ -1778,7 +1823,7 @@ export function ArticleDetails({
         label={L("Höhe der Schnelldetails ändern", "Resize quick details")}
       >
         <RecordTabs
-          tabs={tabs}
+          tabs={visibleTabs}
           active={active}
           onChange={(next) => setTab({ articleId: detail.id, tab: next })}
           label={L("Artikelbereiche", "Article sections")}
