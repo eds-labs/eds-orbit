@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { purchaseFreightSnapshot } from "./purchasing-freight.ts";
 
 const version = z.int().positive().max(2_147_483_647);
 const currency = z
@@ -34,13 +35,19 @@ const orderMinimumSnapshot = supplierOrderMinimum.extend({
 export const purchaseOrderAmounts = z.strictObject({
   goodsNet: orderNet,
   minimumOrder: orderMinimumSnapshot.optional(),
+  freight: purchaseFreightSnapshot.optional(),
   totalNet: orderNet,
 });
 
 export const purchaseOrderReleasePreview = z.strictObject({
   supplierVersion: version,
   currency,
-  state: z.enum(["ready", "minimum_blocked", "currency_mismatch"]),
+  state: z.enum([
+    "ready",
+    "minimum_blocked",
+    "currency_mismatch",
+    "freight_currency_mismatch",
+  ]),
   amounts: purchaseOrderAmounts,
 });
 

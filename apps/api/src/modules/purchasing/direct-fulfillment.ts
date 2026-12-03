@@ -20,12 +20,15 @@ import {
 } from "../inventory/contract.ts";
 import { projectDropshippingFee } from "./dropshipping-fee.ts";
 import { effectiveDropshippingCountries } from "./dropshipping-policy.ts";
+import { projectSupplierFreight } from "./freight.ts";
+import {
+  requirePurchaseOrderCharges,
+  reviewPurchaseOrderCharges,
+  supplierOrderChargesSelect,
+} from "./order-charges.ts";
 import {
   projectSupplierOrderMinimum,
-  requirePurchaseOrderMinimum,
-  reviewPurchaseOrderMinimum,
   sumPurchaseGoodsNet,
-  supplierOrderMinimumSelect,
 } from "./order-minimum.ts";
 import { requirePurchaseOrderActor } from "./orders.ts";
 import { ORDER_ISSUE } from "./permissions.ts";
@@ -52,6 +55,7 @@ export type DirectPurchaseInput = {
 
 type SupplierFeeColumns = Parameters<typeof projectDropshippingFee>[0];
 type SupplierMinimumColumns = Parameters<typeof projectSupplierOrderMinimum>[0];
+type SupplierFreightColumns = Parameters<typeof projectSupplierFreight>[0];
 
 export type DirectPurchaseQuote = {
   supplierId: string;
@@ -99,6 +103,7 @@ export async function listDirectPurchaseCandidates(
   // The WHERE clause mirrors effectiveDropshippingCountries before paging.
   const rows = await tx.$queryRaw<
     (SupplierFeeColumns &
+      SupplierFreightColumns &
       SupplierMinimumColumns & {
         supplierId: string;
         supplierName: string;
@@ -111,6 +116,8 @@ export async function listDirectPurchaseCandidates(
       supplier."dropshipFeeNetMicros", supplier."dropshipFeeCurrency",
       supplier."orderMinimumCurrency", supplier."minimumOrderNetMicros",
       supplier."smallOrderSurchargeNetMicros",
+      supplier."freightCurrency", supplier."freightNetMicros",
+      supplier."freeFreightMinimumNetMicros",
       jsonb_agg(jsonb_build_object(
         'sourceId', source.id,
         'articleId', source."articleId",
@@ -150,6 +157,7 @@ export async function listDirectPurchaseCandidates(
       supplierVersion,
       fee: projectDropshippingFee(supplier),
       minimumOrder: projectSupplierOrderMinimum(supplier),
+      freight: projectSupplierFreight(supplier),
       lines: lines.map(({ lineId, articleId }) => ({
         lineId,
         sources: byArticle.get(articleId) ?? [],
@@ -183,7 +191,7 @@ async function approvedSources(
         dropshipCountries: true,
         dropshipFeeNetMicros: true,
         dropshipFeeCurrency: true,
-        ...supplierOrderMinimumSelect,
+        ...supplierOrderChargesSelect,
       },
     }),
     tx.purchasingSupplierSource.findMany({
@@ -243,21 +251,26 @@ async function evaluateDirectPurchase(
   );
   const fee = projectDropshippingFee(supplier);
   const minimum = projectSupplierOrderMinimum(supplier);
+  const freight = projectSupplierFreight(supplier);
   if (
     mode === "release" &&
-    (fee || minimum || expectedSupplierVersion !== undefined) &&
+    (fee || minimum || freight || expectedSupplierVersion !== undefined) &&
     supplier.version !== expectedSupplierVersion
   )
     throw new DomainError(
       minimum
         ? "PURCHASE_MINIMUM_VERSION_CONFLICT"
-        : "DROPSHIPPING_FEE_VERSION_CONFLICT",
+        : freight
+          ? "PURCHASE_FREIGHT_VERSION_CONFLICT"
+          : "DROPSHIPPING_FEE_VERSION_CONFLICT",
       409,
     );
   if (fee && fee.currency !== currency)
     throw new DomainError("DROPSHIPPING_FEE_CURRENCY_MISMATCH", 409);
   if (mode === "release" && minimum && minimum.currency !== currency)
     throw new DomainError("PURCHASE_MINIMUM_CURRENCY_MISMATCH", 409);
+  if (mode === "release" && freight && freight.currency !== currency)
+    throw new DomainError("PURCHASE_FREIGHT_CURRENCY_MISMATCH", 409);
 
   const { name: supplierName } = await requirePartnerIdentity(
     tx,
@@ -326,7 +339,7 @@ async function evaluateDirectPurchase(
   const goodsNetMicros = sumPurchaseGoodsNet(
     issuedLines.map(({ price, quantity }) => ({ net: price.net, quantity })),
   );
-  const review = reviewPurchaseOrderMinimum(
+  const review = reviewPurchaseOrderCharges(
     supplier,
     currency,
     goodsNetMicros,
@@ -364,9 +377,11 @@ export async function quoteDirectPurchase(
     input,
     "release",
   );
-  requirePurchaseOrderMinimum(review, input.expectedSupplierVersion);
+  requirePurchaseOrderCharges(review, input.expectedSupplierVersion);
   if (
-    (review.amounts.minimumOrder || input.expectedPreviewToken !== undefined) &&
+    (review.amounts.minimumOrder ||
+      review.amounts.freight ||
+      input.expectedPreviewToken !== undefined) &&
     input.expectedPreviewToken !== review.previewToken
   )
     throw new DomainError("PURCHASE_MINIMUM_PREVIEW_CHANGED", 409);

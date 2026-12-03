@@ -23,13 +23,13 @@ import {
   purchaseStockQuantity,
   purchasingPriceUnits,
 } from "../inventory/contract.ts";
-import { orderDraftDetail } from "./order-drafts.ts";
 import {
-  requirePurchaseOrderMinimum,
-  reviewPurchaseOrderMinimum,
-  sumPurchaseGoodsNet,
-  supplierOrderMinimumSelect,
-} from "./order-minimum.ts";
+  requirePurchaseOrderCharges,
+  reviewPurchaseOrderCharges,
+  supplierOrderChargesSelect,
+} from "./order-charges.ts";
+import { orderDraftDetail } from "./order-drafts.ts";
+import { sumPurchaseGoodsNet } from "./order-minimum.ts";
 import { ORDER_ISSUE } from "./permissions.ts";
 import { effectivePrice } from "./prices.ts";
 
@@ -293,10 +293,10 @@ async function reviewStockOrderAmounts(
 ): Promise<PurchaseOrderReleasePreview> {
   const supplier = await tx.purchasingSupplier.findFirst({
     where: { ...scopeWhere(scope), id: draft.supplierId },
-    select: { ...supplierOrderMinimumSelect, active: true },
+    select: { ...supplierOrderChargesSelect, active: true },
   });
   if (!supplier?.active) throw new DomainError("SUPPLIER_ARCHIVED", 409);
-  return reviewPurchaseOrderMinimum(
+  return reviewPurchaseOrderCharges(
     supplier,
     draft.currency,
     sumPurchaseGoodsNet(
@@ -443,7 +443,7 @@ export async function issuePurchaseOrder(
       };
     }),
   );
-  requirePurchaseOrderMinimum(review, expectedSupplierVersion);
+  requirePurchaseOrderCharges(review, expectedSupplierVersion);
   await assertProductOperation(tx, scope, {
     action: "order",
     items: draft.lines.map((line) => ({

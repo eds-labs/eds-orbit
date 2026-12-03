@@ -144,17 +144,22 @@ function ApproveOrder({
     terms?.state === "ready" && !termsChanged && !reloadingTerms;
   const termsState = termsChanged ? null : terms?.state;
   const termsWarning =
-    termsState === "minimum_blocked"
-      ? L(
-          "Der Warenwert liegt unter dem Mindestbestellwert des Lieferanten.",
-          "The goods subtotal is below the supplier’s minimum order value.",
-        )
-      : termsState === "currency_mismatch"
-        ? L(
-            "Die Währung der Bestellung muss mit der Währung des Mindestbestellwerts übereinstimmen.",
-            "The order and the supplier’s minimum order value must use the same currency.",
-          )
-        : null;
+    termsState &&
+    {
+      ready: null,
+      minimum_blocked: L(
+        "Der Warenwert liegt unter dem Mindestbestellwert des Lieferanten.",
+        "The goods subtotal is below the supplier’s minimum order value.",
+      ),
+      currency_mismatch: L(
+        "Die Währung der Bestellung muss mit der Währung des Mindestbestellwerts übereinstimmen.",
+        "The order and the supplier’s minimum order value must use the same currency.",
+      ),
+      freight_currency_mismatch: L(
+        "Die Währung der Bestellung muss mit der Währung der Frachtkondition übereinstimmen.",
+        "The order and the supplier’s freight must use the same currency.",
+      ),
+    }[termsState];
   const fields = [
     { name: "name", label: L("Empfänger", "Recipient"), maxLength: 250 },
     { name: "street", label: L("Straße", "Street"), maxLength: 250 },
@@ -218,6 +223,8 @@ function ApproveOrder({
           "PURCHASE_MINIMUM_VERSION_CONFLICT",
           "PURCHASE_MINIMUM_CURRENCY_MISMATCH",
           "PURCHASE_MINIMUM_ORDER_VALUE",
+          "PURCHASE_FREIGHT_VERSION_CONFLICT",
+          "PURCHASE_FREIGHT_CURRENCY_MISMATCH",
         ].includes(reason.code);
       if (staleTerms) setTermsChanged(true);
       setAttempt(retry ? input : null);

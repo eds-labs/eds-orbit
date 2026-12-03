@@ -7,6 +7,7 @@ import {
 import { dropshippingCountry } from "./purchasing-dropshipping.ts";
 import { sourcePrice } from "./purchasing.ts";
 import { dropshippingFee } from "./purchasing-dropshipping-fee.ts";
+import { supplierFreight } from "./purchasing-freight.ts";
 import {
   purchaseOrderAmounts,
   purchaseOrderReleasePreview,
@@ -165,6 +166,7 @@ export const directCandidates = z.strictObject({
       supplierVersion: version,
       fee: dropshippingFee.nullable(),
       minimumOrder: supplierOrderMinimum.nullable(),
+      freight: supplierFreight.nullable(),
       lines: z.array(
         z.strictObject({
           lineId: uuid,

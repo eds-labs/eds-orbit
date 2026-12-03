@@ -15914,6 +15914,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/purchasing/suppliers/{id}/freight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/purchasing/suppliers/:id/freight */
+        get: operations["GET__api_projects__projectId_purchasing_suppliers__id_freight"];
+        /** /api/projects/:projectId/purchasing/suppliers/:id/freight */
+        put: operations["PUT__api_projects__projectId_purchasing_suppliers__id_freight"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -162803,6 +162821,14 @@ export interface operations {
                                 supplierVersion: number;
                                 appliedSurchargeNet: string | null;
                             };
+                            freight?: {
+                                currency: string;
+                                net: string;
+                                freeFromNet: string | null;
+                                supplierVersion: number;
+                                waived: boolean;
+                                appliedFreightNet: string | null;
+                            };
                             totalNet: string;
                         };
                         /** Format: date */
@@ -162923,6 +162949,14 @@ export interface operations {
                                 surchargeNet: string | null;
                                 supplierVersion: number;
                                 appliedSurchargeNet: string | null;
+                            };
+                            freight?: {
+                                currency: string;
+                                net: string;
+                                freeFromNet: string | null;
+                                supplierVersion: number;
+                                waived: boolean;
+                                appliedFreightNet: string | null;
                             };
                             totalNet: string;
                         };
@@ -163312,6 +163346,14 @@ export interface operations {
                                 supplierVersion: number;
                                 appliedSurchargeNet: string | null;
                             };
+                            freight?: {
+                                currency: string;
+                                net: string;
+                                freeFromNet: string | null;
+                                supplierVersion: number;
+                                waived: boolean;
+                                appliedFreightNet: string | null;
+                            };
                             totalNet: string;
                         };
                         /** Format: date */
@@ -163432,6 +163474,14 @@ export interface operations {
                                 surchargeNet: string | null;
                                 supplierVersion: number;
                                 appliedSurchargeNet: string | null;
+                            };
+                            freight?: {
+                                currency: string;
+                                net: string;
+                                freeFromNet: string | null;
+                                supplierVersion: number;
+                                waived: boolean;
+                                appliedFreightNet: string | null;
                             };
                             totalNet: string;
                         };
@@ -164292,6 +164342,14 @@ export interface operations {
                                 supplierVersion: number;
                                 appliedSurchargeNet: string | null;
                             };
+                            freight?: {
+                                currency: string;
+                                net: string;
+                                freeFromNet: string | null;
+                                supplierVersion: number;
+                                waived: boolean;
+                                appliedFreightNet: string | null;
+                            };
                             totalNet: string;
                         };
                         /** Format: date */
@@ -164412,6 +164470,14 @@ export interface operations {
                                 surchargeNet: string | null;
                                 supplierVersion: number;
                                 appliedSurchargeNet: string | null;
+                            };
+                            freight?: {
+                                currency: string;
+                                net: string;
+                                freeFromNet: string | null;
+                                supplierVersion: number;
+                                waived: boolean;
+                                appliedFreightNet: string | null;
                             };
                             totalNet: string;
                         };
@@ -175278,6 +175344,14 @@ export interface operations {
                                         supplierVersion: number;
                                         appliedSurchargeNet: string | null;
                                     };
+                                    freight?: {
+                                        currency: string;
+                                        net: string;
+                                        freeFromNet: string | null;
+                                        supplierVersion: number;
+                                        waived: boolean;
+                                        appliedFreightNet: string | null;
+                                    };
                                     totalNet: string;
                                     fee: {
                                         currency: string;
@@ -175391,6 +175465,14 @@ export interface operations {
                                         surchargeNet: string | null;
                                         supplierVersion: number;
                                         appliedSurchargeNet: string | null;
+                                    };
+                                    freight?: {
+                                        currency: string;
+                                        net: string;
+                                        freeFromNet: string | null;
+                                        supplierVersion: number;
+                                        waived: boolean;
+                                        appliedFreightNet: string | null;
                                     };
                                     totalNet: string;
                                     fee: {
@@ -175737,6 +175819,11 @@ export interface operations {
                                 minimumNet: string;
                                 surchargeNet: string | null;
                             } | null;
+                            freight: {
+                                currency: string;
+                                net: string;
+                                freeFromNet: string | null;
+                            } | null;
                             lines: {
                                 /** Format: uuid */
                                 lineId: string;
@@ -175771,6 +175858,11 @@ export interface operations {
                                 currency: string;
                                 minimumNet: string;
                                 surchargeNet: string | null;
+                            } | null;
+                            freight: {
+                                currency: string;
+                                net: string;
+                                freeFromNet: string | null;
                             } | null;
                             lines: {
                                 /** Format: uuid */
@@ -176679,7 +176771,7 @@ export interface operations {
                         supplierVersion: number;
                         currency: string;
                         /** @enum {string} */
-                        state: "ready" | "minimum_blocked" | "currency_mismatch";
+                        state: "ready" | "minimum_blocked" | "currency_mismatch" | "freight_currency_mismatch";
                         amounts: {
                             goodsNet: string;
                             minimumOrder?: {
@@ -176688,6 +176780,14 @@ export interface operations {
                                 surchargeNet: string | null;
                                 supplierVersion: number;
                                 appliedSurchargeNet: string | null;
+                            };
+                            freight?: {
+                                currency: string;
+                                net: string;
+                                freeFromNet: string | null;
+                                supplierVersion: number;
+                                waived: boolean;
+                                appliedFreightNet: string | null;
                             };
                             totalNet: string;
                         };
@@ -176709,7 +176809,7 @@ export interface operations {
                         supplierVersion: number;
                         currency: string;
                         /** @enum {string} */
-                        state: "ready" | "minimum_blocked" | "currency_mismatch";
+                        state: "ready" | "minimum_blocked" | "currency_mismatch" | "freight_currency_mismatch";
                         amounts: {
                             goodsNet: string;
                             minimumOrder?: {
@@ -176718,6 +176818,14 @@ export interface operations {
                                 surchargeNet: string | null;
                                 supplierVersion: number;
                                 appliedSurchargeNet: string | null;
+                            };
+                            freight?: {
+                                currency: string;
+                                net: string;
+                                freeFromNet: string | null;
+                                supplierVersion: number;
+                                waived: boolean;
+                                appliedFreightNet: string | null;
                             };
                             totalNet: string;
                         };
@@ -176837,7 +176945,7 @@ export interface operations {
                         supplierVersion: number;
                         currency: string;
                         /** @enum {string} */
-                        state: "ready" | "minimum_blocked" | "currency_mismatch";
+                        state: "ready" | "minimum_blocked" | "currency_mismatch" | "freight_currency_mismatch";
                         amounts: {
                             goodsNet: string;
                             minimumOrder?: {
@@ -176846,6 +176954,14 @@ export interface operations {
                                 surchargeNet: string | null;
                                 supplierVersion: number;
                                 appliedSurchargeNet: string | null;
+                            };
+                            freight?: {
+                                currency: string;
+                                net: string;
+                                freeFromNet: string | null;
+                                supplierVersion: number;
+                                waived: boolean;
+                                appliedFreightNet: string | null;
                             };
                             totalNet: string;
                         };
@@ -176862,7 +176978,7 @@ export interface operations {
                         supplierVersion: number;
                         currency: string;
                         /** @enum {string} */
-                        state: "ready" | "minimum_blocked" | "currency_mismatch";
+                        state: "ready" | "minimum_blocked" | "currency_mismatch" | "freight_currency_mismatch";
                         amounts: {
                             goodsNet: string;
                             minimumOrder?: {
@@ -176871,6 +176987,14 @@ export interface operations {
                                 surchargeNet: string | null;
                                 supplierVersion: number;
                                 appliedSurchargeNet: string | null;
+                            };
+                            freight?: {
+                                currency: string;
+                                net: string;
+                                freeFromNet: string | null;
+                                supplierVersion: number;
+                                waived: boolean;
+                                appliedFreightNet: string | null;
                             };
                             totalNet: string;
                         };
@@ -177144,6 +177268,277 @@ export interface operations {
                             currency: string;
                             minimumNet: string;
                             surchargeNet: string | null;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_purchasing_suppliers__id_freight: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        freight: {
+                            currency: string;
+                            net: string;
+                            freeFromNet: string | null;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        freight: {
+                            currency: string;
+                            net: string;
+                            freeFromNet: string | null;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_purchasing_suppliers__id_freight: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    freight: {
+                        currency: string;
+                        net: string;
+                        freeFromNet: string | null;
+                    } | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        freight: {
+                            currency: string;
+                            net: string;
+                            freeFromNet: string | null;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        freight: {
+                            currency: string;
+                            net: string;
+                            freeFromNet: string | null;
                         } | null;
                     };
                 };

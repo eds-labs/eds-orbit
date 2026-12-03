@@ -10,6 +10,7 @@ import type {
   DirectSalesView,
 } from "../../../packages/schemas/src/direct-fulfillment.ts";
 import type { SupplierOrderMinimumView } from "../../../packages/schemas/src/purchasing-order-minimum.ts";
+import type { SupplierFreightView } from "../../../packages/schemas/src/purchasing-freight.ts";
 import type { SupplierDropshippingFeeView as FeeView } from "../../../packages/schemas/src/purchasing-dropshipping-fee.ts";
 import { buildServer } from "../src/server.ts";
 import {
@@ -1037,6 +1038,116 @@ describe.skipIf(
       ).toMatchObject({ state: "dispatched" });
     } finally {
       await setMinimum(null);
+      await setFee(null);
+    }
+  });
+
+  it("reviews and pins direct freight independently of the minimum and dropshipping fees", async () => {
+    const minimumPath = `/purchasing/suppliers/${supplierId}/order-minimum`;
+    const freightPath = `/purchasing/suppliers/${supplierId}/freight`;
+    const changeMinimum = async (
+      minimumOrder: SupplierOrderMinimumView["minimumOrder"],
+    ) => {
+      const { version } = await okay<SupplierOrderMinimumView>(
+        call("owner", "GET", minimumPath),
+      );
+      await okay(call("owner", "PUT", minimumPath, { version, minimumOrder }));
+    };
+    const changeFreight = async (freight: SupplierFreightView["freight"]) => {
+      const { version } = await okay<SupplierFreightView>(
+        call("owner", "GET", freightPath),
+      );
+      return okay<SupplierFreightView>(
+        call("owner", "PUT", freightPath, { version, freight }),
+      );
+    };
+    const source = await fixture.run((tx) =>
+      tx.purchasingSupplierSource.findUniqueOrThrow({
+        where: { id: sourceId },
+        select: { version: true },
+      }),
+    );
+    await okay(
+      call(
+        "owner",
+        "POST",
+        `/purchasing/suppliers/${supplierId}/sources/${sourceId}/prices`,
+        {
+          version: source.version,
+          unitCode: "piece",
+          currency: "EUR",
+          net: "7.125003",
+          validFrom: "2026-01-03",
+        },
+      ),
+    );
+    await setFee({ currency: "EUR", net: "5" });
+    await changeMinimum({
+      currency: "EUR",
+      minimumNet: "16",
+      surchargeNet: "2.000009",
+    });
+    const rate = await changeFreight({
+      currency: "EUR",
+      net: "3.500001",
+      freeFromNet: "15",
+    });
+    try {
+      const o = await order();
+      const row = await submit(o);
+      const path = purchasing(row.id);
+      const chosen = {
+        ...selection(row, o.lines),
+        expectedSupplierVersion: rate.version,
+      };
+      const preview = await okay<DirectPurchaseReleasePreview>(
+        call("owner", "POST", path + "/issue-amounts", chosen),
+      );
+      expect(preview).toMatchObject({
+        state: "ready",
+        fee: { currency: "EUR", net: "5.000000" },
+        amounts: {
+          goodsNet: "14.250006",
+          totalNet: "24.750016",
+          minimumOrder: { appliedSurchargeNet: "2.000009" },
+          freight: {
+            waived: false,
+            freeFromNet: "15.000000",
+            appliedFreightNet: "3.500001",
+          },
+        },
+      });
+      const confirmed = {
+        ...chosen,
+        expectedPreviewToken: preview.previewToken,
+      };
+      const released = await okay<DirectFulfillmentSummary>(
+        call("owner", "POST", path + "/release", confirmed),
+      );
+      await changeFreight({ currency: "USD", net: "100", freeFromNet: "0" });
+      const repeat = await okay<DirectFulfillmentSummary>(
+        call("owner", "POST", path + "/release", confirmed),
+      );
+      expect(repeat).toEqual(released);
+      expect(
+        (await okay<DirectPurchasingDetail>(call("owner", "GET", path)))
+          .released?.quote.amounts,
+      ).toEqual({ ...preview.amounts, fee: preview.fee });
+      expect(
+        await okay(
+          call(
+            "viewer",
+            "POST",
+            logistics(row.id) + "/dispatch",
+            dispatch(released.version),
+          ),
+        ),
+      ).toMatchObject({
+        state: "dispatched",
+      });
+    } finally {
+      await changeFreight(null);
+      await changeMinimum(null);
       await setFee(null);
     }
   });

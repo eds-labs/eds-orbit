@@ -7778,12 +7778,13 @@
     {
       "requirementId": "LIE-025",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-4-konditionen.md#supplier-freight-and-free-freight-threshold",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-025"
       ],
       "relatedIssues": [],
@@ -7791,19 +7792,21 @@
       "notes": [
         "Observed — Carrier booking cost records Logistics shipment cost. No rule for freight charged by supplier.",
         "Gap or follow-up — Model supplier inbound freight rule and settlement mapping separately from outgoing label cost.",
-        "Audit dependencies — LIE-026, LIE-043"
+        "Audit dependencies — LIE-026, LIE-043",
+        "AP02.4 supplier freight follow-up — Purchasing configures one optional fixed net freight charge per supplier and purchase currency. A same-currency charge applies once on warehouse or direct order release and is retained in the issued order."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T20:16:13Z"
     },
     {
       "requirementId": "LIE-026",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-4-konditionen.md#supplier-freight-and-free-freight-threshold",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-026"
       ],
       "relatedIssues": [],
@@ -7811,9 +7814,10 @@
       "notes": [
         "Observed — No procurement freight waiver threshold or ordering subtotal source.",
         "Gap or follow-up — Define eligible spend/currency/override; test boundary and invoice discrepancy handling.",
-        "Audit dependencies — LIE-023, LIE-025"
+        "Audit dependencies — LIE-023, LIE-025",
+        "AP02.4 supplier freight follow-up — Purchasing can waive freight from an exact discounted goods subtotal in the purchase currency. At the threshold or above, the order snapshot records the waiver and zero freight. Other charges do not contribute to eligible spend."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-03T20:16:13Z"
     },
     {
       "requirementId": "LIE-027",

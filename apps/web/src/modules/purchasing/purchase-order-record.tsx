@@ -68,6 +68,7 @@ export function PurchaseOrderAmountFields({
 }) {
   const L = label(locale);
   const minimum = amounts.minimumOrder;
+  const freight = amounts.freight;
   const money = (net: string, units = currency) =>
     `${locale === "de" ? net.replace(".", ",") : net} ${units}`;
   return (
@@ -96,6 +97,33 @@ export function PurchaseOrderAmountFields({
                   : L("Fällt nicht an", "Not charged")}
             </dd>
           </div>
+        </>
+      )}
+      {freight && (
+        <>
+          <div>
+            <dt>{L("Frachtkosten (netto)", "Freight (net)")}</dt>
+            <dd>
+              <span>
+                {money(
+                  freight.appliedFreightNet ?? freight.net,
+                  freight.currency,
+                )}
+              </span>
+              {freight.waived && (
+                <>
+                  {" · "}
+                  <span>{L("Frachtkosten entfallen", "Freight waived")}</span>
+                </>
+              )}
+            </dd>
+          </div>
+          {freight.freeFromNet !== null && (
+            <div>
+              <dt>{L("Frachtfrei ab (netto)", "Free freight from (net)")}</dt>
+              <dd>{money(freight.freeFromNet, freight.currency)}</dd>
+            </div>
+          )}
         </>
       )}
       {showTotal && (

@@ -4131,6 +4131,9 @@ model PurchasingSupplier {
   orderMinimumCurrency String?
   minimumOrderNetMicros BigInt?
   smallOrderSurchargeNetMicros BigInt?
+  freightCurrency String?
+  freightNetMicros BigInt?
+  freeFreightMinimumNetMicros BigInt?
 
   @@unique([workspaceId, projectId, id])
   @@unique([projectId, partnerId])

@@ -20,6 +20,14 @@ import {
   supplierOrderMinimumView,
 } from "../../../../../packages/schemas/src/purchasing-order-minimum.ts";
 import {
+  supplierFreightUpdate,
+  supplierFreightView,
+} from "../../../../../packages/schemas/src/purchasing-freight.ts";
+import {
+  readSupplierFreight,
+  updateSupplierFreight,
+} from "./supplier-freight.ts";
+import {
   readSupplierOrderMinimum,
   updateSupplierOrderMinimum,
 } from "./supplier-order-minimum.ts";
@@ -69,6 +77,7 @@ import {
 } from "./order-receipts.ts";
 import {
   DROPSHIPPING_MANAGE,
+  FREIGHT_MANAGE,
   ORDER_MINIMUM_MANAGE,
   ORDER_RECEIVE,
   PRICE_READ,
@@ -386,6 +395,24 @@ export const routes: RoutesContribution = ({ app, auth }) => {
           scope,
           id(req),
           supplierOrderMinimumUpdate.parse(req.body),
+        ),
+      ),
+  );
+  app.get(`${supplierPath}/:id/freight`, route(supplierFreightView), (req) =>
+    inPurchasing(req, FREIGHT_MANAGE, (tx, scope) =>
+      readSupplierFreight(tx, scope, id(req)),
+    ),
+  );
+  app.put(
+    `${supplierPath}/:id/freight`,
+    route(supplierFreightView, { body: supplierFreightUpdate }),
+    (req) =>
+      inPurchasing(req, FREIGHT_MANAGE, (tx, scope) =>
+        updateSupplierFreight(
+          tx,
+          scope,
+          id(req),
+          supplierFreightUpdate.parse(req.body),
         ),
       ),
   );

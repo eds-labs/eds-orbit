@@ -19,6 +19,7 @@ import type {
   PurchaseOrderReleasePreview,
   SupplierOrderMinimumView,
 } from "../../../packages/schemas/src/purchasing-order-minimum.ts";
+import type { SupplierFreightView } from "../../../packages/schemas/src/purchasing-freight.ts";
 import type { purchaseReceipt } from "../../../packages/schemas/src/purchasing-receipts.ts";
 import type {
   PurchaseReplacement,
@@ -523,6 +524,139 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         totalNet: "74.070000",
         minimumOrder: { appliedSurchargeNet: null },
       });
+    });
+
+    it("freezes a warehouse freight charge and waives it at the exact goods threshold", async () => {
+      const first = await createArticle("AP02-FREIGHT-ONE");
+      const second = await createArticle("AP02-FREIGHT-TWO");
+      const draft = await makeDraft("Freight vendor", [
+        { article: first, quantity: "2" },
+        { article: second, quantity: "3" },
+      ]);
+      const endpoint = `/purchasing/suppliers/${draft.supplierId}/freight`;
+      const previewPath = `${drafts}/${draft.id}/issue-amounts`;
+      const get = () => success<SupplierFreightView>(request("GET", endpoint));
+      const change = async (freight: SupplierFreightView["freight"]) => {
+        const { version } = await get();
+        return success<SupplierFreightView>(
+          request("PUT", endpoint, { version, freight }),
+        );
+      };
+      const inactive = await get();
+      expect(inactive.freight).toBeNull();
+      const fees = {
+        currency: "EUR",
+        net: "7.000009",
+        freeFromNet: "61.725001",
+      };
+      await failure(
+        request("GET", endpoint, undefined, "viewer"),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        request(
+          "PUT",
+          endpoint,
+          { version: inactive.version, freight: fees },
+          "editor",
+        ),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        request("GET", endpoint, undefined, "owner", sibling),
+        404,
+        "NOT_FOUND",
+      );
+      await failure(
+        request("PUT", endpoint, {
+          version: inactive.version,
+          freight: { ...fees, currency: "ZZZ" },
+        }),
+        422,
+        "CURRENCY_UNSUPPORTED",
+      );
+      const wrong = await change({ ...fees, currency: "USD" });
+      await failure(
+        request("PUT", endpoint, { version: inactive.version, freight: fees }),
+        409,
+        "VERSION_CONFLICT",
+      );
+      const issuePath = `${drafts}/${draft.id}/issue`;
+      const attempt = issueBody();
+      await failure(
+        request("POST", issuePath, {
+          ...attempt,
+          expectedSupplierVersion: wrong.version,
+        }),
+        409,
+        "PURCHASE_FREIGHT_CURRENCY_MISMATCH",
+      );
+      const rated = await change(fees);
+      await failure(
+        request("POST", issuePath, {
+          ...attempt,
+          expectedSupplierVersion: wrong.version,
+        }),
+        409,
+        "PURCHASE_FREIGHT_VERSION_CONFLICT",
+      );
+      const preview = await success<PurchaseOrderReleasePreview>(
+        request("GET", previewPath),
+      );
+      expect(preview).toMatchObject({
+        state: "ready",
+        amounts: {
+          goodsNet: "61.725000",
+          totalNet: "68.725009",
+          freight: {
+            supplierVersion: rated.version,
+            freeFromNet: "61.725001",
+            appliedFreightNet: "7.000009",
+            waived: false,
+          },
+        },
+      });
+      const confirmed = { ...attempt, expectedSupplierVersion: rated.version };
+      const [issued, duplicate] = await Promise.all([
+        success<Order>(request("POST", issuePath, confirmed)),
+        success<Order>(request("POST", issuePath, confirmed)),
+      ]);
+      expect(duplicate).toEqual(issued);
+      expect(issued.commercialAmounts).toEqual(preview.amounts);
+      expect(
+        issued.lines.map(({ orderedBaseQuantity }) => orderedBaseQuantity),
+      ).toEqual([2, 3]);
+      const waiver = await change({ ...fees, freeFromNet: "61.725" });
+      const secondDraft = await success<{ id: string }>(
+        request("POST", drafts, {
+          requestId: randomUUID(),
+          supplierId: draft.supplierId,
+          currency: "EUR",
+          priceOn: "2026-12-01",
+          language: "en",
+          lines: draft.references.map(({ line }) => line),
+        }),
+      );
+      const free = await issue(secondDraft.id, {
+        ...issueBody(),
+        expectedSupplierVersion: waiver.version,
+      });
+      expect(free.commercialAmounts).toMatchObject({
+        goodsNet: "61.725000",
+        totalNet: "61.725000",
+        freight: {
+          freeFromNet: "61.725000",
+          appliedFreightNet: "0.000000",
+          waived: true,
+        },
+      });
+      expect((await read(issued)).commercialAmounts).toEqual(preview.amounts);
+      expect(
+        (await success<Order>(request("POST", issuePath, confirmed)))
+          .commercialAmounts,
+      ).toEqual(preview.amounts);
     });
 
     it("validates the supplier package and receives exact whole units from the frozen conversion", async () => {

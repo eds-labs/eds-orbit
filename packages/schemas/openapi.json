@@ -361684,6 +361684,58 @@
                           ],
                           "additionalProperties": false
                         },
+                        "freight": {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3,4}$"
+                            },
+                            "net": {
+                              "type": "string",
+                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                            },
+                            "freeFromNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "supplierVersion": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 2147483647
+                            },
+                            "waived": {
+                              "type": "boolean"
+                            },
+                            "appliedFreightNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "net",
+                            "freeFromNet",
+                            "supplierVersion",
+                            "waived",
+                            "appliedFreightNet"
+                          ],
+                          "additionalProperties": false
+                        },
                         "totalNet": {
                           "type": "string",
                           "pattern": "^\\d{1,26}(?:\\.\\d{1,6})?$"
@@ -362238,6 +362290,58 @@
                             "surchargeNet",
                             "supplierVersion",
                             "appliedSurchargeNet"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "freight": {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3,4}$"
+                            },
+                            "net": {
+                              "type": "string",
+                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                            },
+                            "freeFromNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "supplierVersion": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 2147483647
+                            },
+                            "waived": {
+                              "type": "boolean"
+                            },
+                            "appliedFreightNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "net",
+                            "freeFromNet",
+                            "supplierVersion",
+                            "waived",
+                            "appliedFreightNet"
                           ],
                           "additionalProperties": false
                         },
@@ -363567,6 +363671,58 @@
                           ],
                           "additionalProperties": false
                         },
+                        "freight": {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3,4}$"
+                            },
+                            "net": {
+                              "type": "string",
+                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                            },
+                            "freeFromNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "supplierVersion": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 2147483647
+                            },
+                            "waived": {
+                              "type": "boolean"
+                            },
+                            "appliedFreightNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "net",
+                            "freeFromNet",
+                            "supplierVersion",
+                            "waived",
+                            "appliedFreightNet"
+                          ],
+                          "additionalProperties": false
+                        },
                         "totalNet": {
                           "type": "string",
                           "pattern": "^\\d{1,26}(?:\\.\\d{1,6})?$"
@@ -364121,6 +364277,58 @@
                             "surchargeNet",
                             "supplierVersion",
                             "appliedSurchargeNet"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "freight": {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3,4}$"
+                            },
+                            "net": {
+                              "type": "string",
+                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                            },
+                            "freeFromNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "supplierVersion": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 2147483647
+                            },
+                            "waived": {
+                              "type": "boolean"
+                            },
+                            "appliedFreightNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "net",
+                            "freeFromNet",
+                            "supplierVersion",
+                            "waived",
+                            "appliedFreightNet"
                           ],
                           "additionalProperties": false
                         },
@@ -366483,6 +366691,58 @@
                           ],
                           "additionalProperties": false
                         },
+                        "freight": {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3,4}$"
+                            },
+                            "net": {
+                              "type": "string",
+                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                            },
+                            "freeFromNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "supplierVersion": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 2147483647
+                            },
+                            "waived": {
+                              "type": "boolean"
+                            },
+                            "appliedFreightNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "net",
+                            "freeFromNet",
+                            "supplierVersion",
+                            "waived",
+                            "appliedFreightNet"
+                          ],
+                          "additionalProperties": false
+                        },
                         "totalNet": {
                           "type": "string",
                           "pattern": "^\\d{1,26}(?:\\.\\d{1,6})?$"
@@ -367037,6 +367297,58 @@
                             "surchargeNet",
                             "supplierVersion",
                             "appliedSurchargeNet"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "freight": {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3,4}$"
+                            },
+                            "net": {
+                              "type": "string",
+                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                            },
+                            "freeFromNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "supplierVersion": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 2147483647
+                            },
+                            "waived": {
+                              "type": "boolean"
+                            },
+                            "appliedFreightNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "net",
+                            "freeFromNet",
+                            "supplierVersion",
+                            "waived",
+                            "appliedFreightNet"
                           ],
                           "additionalProperties": false
                         },
@@ -398503,6 +398815,58 @@
                                       ],
                                       "additionalProperties": false
                                     },
+                                    "freight": {
+                                      "type": "object",
+                                      "properties": {
+                                        "currency": {
+                                          "type": "string",
+                                          "pattern": "^[A-Z]{3,4}$"
+                                        },
+                                        "net": {
+                                          "type": "string",
+                                          "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                        },
+                                        "freeFromNet": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "supplierVersion": {
+                                          "type": "integer",
+                                          "exclusiveMinimum": 0,
+                                          "maximum": 2147483647
+                                        },
+                                        "waived": {
+                                          "type": "boolean"
+                                        },
+                                        "appliedFreightNet": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "currency",
+                                        "net",
+                                        "freeFromNet",
+                                        "supplierVersion",
+                                        "waived",
+                                        "appliedFreightNet"
+                                      ],
+                                      "additionalProperties": false
+                                    },
                                     "totalNet": {
                                       "type": "string",
                                       "pattern": "^\\d{1,26}(?:\\.\\d{1,6})?$"
@@ -399035,6 +399399,58 @@
                                         "surchargeNet",
                                         "supplierVersion",
                                         "appliedSurchargeNet"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "freight": {
+                                      "type": "object",
+                                      "properties": {
+                                        "currency": {
+                                          "type": "string",
+                                          "pattern": "^[A-Z]{3,4}$"
+                                        },
+                                        "net": {
+                                          "type": "string",
+                                          "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                        },
+                                        "freeFromNet": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "supplierVersion": {
+                                          "type": "integer",
+                                          "exclusiveMinimum": 0,
+                                          "maximum": 2147483647
+                                        },
+                                        "waived": {
+                                          "type": "boolean"
+                                        },
+                                        "appliedFreightNet": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "currency",
+                                        "net",
+                                        "freeFromNet",
+                                        "supplierVersion",
+                                        "waived",
+                                        "appliedFreightNet"
                                       ],
                                       "additionalProperties": false
                                     },
@@ -400131,6 +400547,43 @@
                               }
                             ]
                           },
+                          "freight": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "currency": {
+                                    "type": "string",
+                                    "pattern": "^[A-Z]{3,4}$"
+                                  },
+                                  "net": {
+                                    "type": "string",
+                                    "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                  },
+                                  "freeFromNet": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "currency",
+                                  "net",
+                                  "freeFromNet"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "lines": {
                             "type": "array",
                             "items": {
@@ -400177,6 +400630,7 @@
                           "supplierVersion",
                           "fee",
                           "minimumOrder",
+                          "freight",
                           "lines"
                         ],
                         "additionalProperties": false
@@ -400291,6 +400745,43 @@
                               }
                             ]
                           },
+                          "freight": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "currency": {
+                                    "type": "string",
+                                    "pattern": "^[A-Z]{3,4}$"
+                                  },
+                                  "net": {
+                                    "type": "string",
+                                    "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                  },
+                                  "freeFromNet": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "currency",
+                                  "net",
+                                  "freeFromNet"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "lines": {
                             "type": "array",
                             "items": {
@@ -400337,6 +400828,7 @@
                           "supplierVersion",
                           "fee",
                           "minimumOrder",
+                          "freight",
                           "lines"
                         ],
                         "additionalProperties": false
@@ -402853,7 +403345,8 @@
                       "enum": [
                         "ready",
                         "minimum_blocked",
-                        "currency_mismatch"
+                        "currency_mismatch",
+                        "freight_currency_mismatch"
                       ]
                     },
                     "amounts": {
@@ -402908,6 +403401,58 @@
                             "surchargeNet",
                             "supplierVersion",
                             "appliedSurchargeNet"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "freight": {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3,4}$"
+                            },
+                            "net": {
+                              "type": "string",
+                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                            },
+                            "freeFromNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "supplierVersion": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 2147483647
+                            },
+                            "waived": {
+                              "type": "boolean"
+                            },
+                            "appliedFreightNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "net",
+                            "freeFromNet",
+                            "supplierVersion",
+                            "waived",
+                            "appliedFreightNet"
                           ],
                           "additionalProperties": false
                         },
@@ -402986,7 +403531,8 @@
                       "enum": [
                         "ready",
                         "minimum_blocked",
-                        "currency_mismatch"
+                        "currency_mismatch",
+                        "freight_currency_mismatch"
                       ]
                     },
                     "amounts": {
@@ -403041,6 +403587,58 @@
                             "surchargeNet",
                             "supplierVersion",
                             "appliedSurchargeNet"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "freight": {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3,4}$"
+                            },
+                            "net": {
+                              "type": "string",
+                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                            },
+                            "freeFromNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "supplierVersion": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 2147483647
+                            },
+                            "waived": {
+                              "type": "boolean"
+                            },
+                            "appliedFreightNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "net",
+                            "freeFromNet",
+                            "supplierVersion",
+                            "waived",
+                            "appliedFreightNet"
                           ],
                           "additionalProperties": false
                         },
@@ -403327,7 +403925,8 @@
                       "enum": [
                         "ready",
                         "minimum_blocked",
-                        "currency_mismatch"
+                        "currency_mismatch",
+                        "freight_currency_mismatch"
                       ]
                     },
                     "amounts": {
@@ -403385,6 +403984,58 @@
                           ],
                           "additionalProperties": false
                         },
+                        "freight": {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3,4}$"
+                            },
+                            "net": {
+                              "type": "string",
+                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                            },
+                            "freeFromNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "supplierVersion": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 2147483647
+                            },
+                            "waived": {
+                              "type": "boolean"
+                            },
+                            "appliedFreightNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "net",
+                            "freeFromNet",
+                            "supplierVersion",
+                            "waived",
+                            "appliedFreightNet"
+                          ],
+                          "additionalProperties": false
+                        },
                         "totalNet": {
                           "type": "string",
                           "pattern": "^\\d{1,26}(?:\\.\\d{1,6})?$"
@@ -403429,7 +404080,8 @@
                       "enum": [
                         "ready",
                         "minimum_blocked",
-                        "currency_mismatch"
+                        "currency_mismatch",
+                        "freight_currency_mismatch"
                       ]
                     },
                     "amounts": {
@@ -403484,6 +404136,58 @@
                             "surchargeNet",
                             "supplierVersion",
                             "appliedSurchargeNet"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "freight": {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3,4}$"
+                            },
+                            "net": {
+                              "type": "string",
+                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                            },
+                            "freeFromNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "supplierVersion": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 2147483647
+                            },
+                            "waived": {
+                              "type": "boolean"
+                            },
+                            "appliedFreightNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "net",
+                            "freeFromNet",
+                            "supplierVersion",
+                            "waived",
+                            "appliedFreightNet"
                           ],
                           "additionalProperties": false
                         },
@@ -404213,6 +404917,715 @@
                   "required": [
                     "version",
                     "minimumOrder"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{projectId}/purchasing/suppliers/{id}/freight": {
+      "get": {
+        "operationId": "GET__api_projects__projectId_purchasing_suppliers__id_freight",
+        "summary": "/api/projects/:projectId/purchasing/suppliers/:id/freight",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "projectId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 2147483647
+                    },
+                    "freight": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3,4}$"
+                            },
+                            "net": {
+                              "type": "string",
+                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                            },
+                            "freeFromNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "net",
+                            "freeFromNet"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "freight"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 2147483647
+                    },
+                    "freight": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3,4}$"
+                            },
+                            "net": {
+                              "type": "string",
+                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                            },
+                            "freeFromNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "net",
+                            "freeFromNet"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "freight"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "PUT__api_projects__projectId_purchasing_suppliers__id_freight",
+        "summary": "/api/projects/:projectId/purchasing/suppliers/:id/freight",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 2147483647
+                  },
+                  "freight": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "currency": {
+                            "type": "string",
+                            "pattern": "^[A-Z]{3,4}$"
+                          },
+                          "net": {
+                            "type": "string",
+                            "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                          },
+                          "freeFromNet": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "currency",
+                          "net",
+                          "freeFromNet"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "version",
+                  "freight"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "projectId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 2147483647
+                    },
+                    "freight": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3,4}$"
+                            },
+                            "net": {
+                              "type": "string",
+                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                            },
+                            "freeFromNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "net",
+                            "freeFromNet"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "freight"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 2147483647
+                    },
+                    "freight": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3,4}$"
+                            },
+                            "net": {
+                              "type": "string",
+                              "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                            },
+                            "freeFromNet": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^\\d{1,12}(?:\\.\\d{1,6})?$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "currency",
+                            "net",
+                            "freeFromNet"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "freight"
                   ],
                   "additionalProperties": false
                 }

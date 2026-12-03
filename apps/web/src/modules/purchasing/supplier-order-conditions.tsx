@@ -15,7 +15,9 @@ import {
   supplierOrderMinimumUpdate,
   type SupplierOrderMinimumView,
 } from "../../../../../packages/schemas/src/purchasing-order-minimum";
+import type { SupplierFreightView } from "../../../../../packages/schemas/src/purchasing-freight";
 import { label, purchasingError, useScopedResource } from "./requests";
+import { SupplierFreight } from "./supplier-freight";
 import styles from "./supplier-workspace.module.css";
 
 const formatNet = (net: string, locale: Locale) =>
@@ -83,7 +85,18 @@ export function SupplierOrderConditions({
   const terms = useScopedResource<SupplierOrderMinimumView>(
     visible ? path : null,
   );
+  const freightPath = `${base}/suppliers/${supplierId}/freight`;
+  const freight = useScopedResource<SupplierFreightView>(
+    visible ? freightPath : null,
+  );
   const [editor, setEditor] = useState<SupplierOrderMinimumView | null>(null);
+
+  function refreshConditions() {
+    terms.refresh();
+    freight.refresh();
+    onSaved();
+  }
+
   return (
     <section className={styles.stack}>
       <h3>{L("Bestellkonditionen", "Order conditions")}</h3>
@@ -120,6 +133,15 @@ export function SupplierOrderConditions({
           )}
         </>
       )}
+      <SupplierFreight
+        path={freightPath}
+        active={active}
+        locale={locale}
+        data={freight.data}
+        loading={freight.loading}
+        error={freight.error}
+        onSaved={refreshConditions}
+      />
       {editor && (
         <OrderConditionsDialog
           path={path}
@@ -129,8 +151,7 @@ export function SupplierOrderConditions({
           close={() => setEditor(null)}
           saved={() => {
             setEditor(null);
-            terms.refresh();
-            onSaved();
+            refreshConditions();
           }}
         />
       )}

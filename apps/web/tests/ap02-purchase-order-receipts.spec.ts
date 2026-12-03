@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
+import type { SupplierFreightView } from "../../../packages/schemas/src/purchasing-freight";
 import type { SupplierOrderMinimumView } from "../../../packages/schemas/src/purchasing-order-minimum";
 import { expect, test } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
@@ -12,7 +13,11 @@ test.skip(
 
 async function prepareOrder(
   page: Page,
-  scenario: "Receipt" | "Cancellation" | "Minimum",
+  scenario: "Receipt" | "Cancellation" | "Minimum" | "Freight",
+  beforeApproval?: (context: {
+    modal: Locator;
+    setFreight: (freight: SupplierFreightView["freight"]) => Promise<void>;
+  }) => Promise<void>,
 ) {
   const { projectId } = JSON.parse(readFileSync(SEED, "utf8")) as {
     projectId: string;
@@ -56,6 +61,22 @@ async function prepareOrder(
       data: { version, minimumOrder },
     });
     expect(response.status(), await response.text()).toBe(200);
+  }
+  const freightPath = `/purchasing/suppliers/${supplier.id}/freight`;
+  async function setFreight(freight: SupplierFreightView["freight"]) {
+    const { version } = (await read(freightPath)) as SupplierFreightView;
+    const response = await page.request.put(api + freightPath, {
+      headers: { origin },
+      data: { version, freight },
+    });
+    expect(response.status(), await response.text()).toBe(200);
+  }
+  if (scenario === "Freight") {
+    await setFreight({
+      currency: "EUR",
+      net: "4.125006",
+      freeFromNet: "235",
+    });
   }
   if (scenario === "Minimum") {
     await page.goto(`/p/${projectId}/purchasing?supplier=${supplier.id}`);
@@ -178,6 +199,7 @@ async function prepareOrder(
       modal.getByText("235.734577 EUR", { exact: true }),
     ).toBeVisible();
   }
+  await beforeApproval?.({ modal, setFreight });
   const approval = page.waitForResponse(
     (response) =>
       response.request().method() === "POST" &&
@@ -224,11 +246,13 @@ async function prepareOrder(
     location,
     modal,
     openDraft,
+    order,
     path,
     position,
     quantity,
     read,
     receive,
+    setFreight,
   };
 }
 
@@ -251,6 +275,119 @@ test("blocks a warehouse purchase below the minimum until the approved surcharge
       });
     }
   }
+});
+
+test("reviews warehouse freight, waives it at the exact threshold and keeps the released terms", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const waived = "Freight waived";
+  const freightAmount = (modal: Locator) =>
+    modal
+      .getByText("Freight (net)", { exact: true })
+      .locator("..")
+      .locator("dd");
+  const threshold = (modal: Locator) =>
+    modal
+      .getByText("Free freight from (net)", { exact: true })
+      .locator("..")
+      .locator("dd");
+  const total = (modal: Locator) =>
+    modal
+      .getByText("Order total (net)", { exact: true })
+      .locator("..")
+      .locator("dd");
+  async function capture(row: Locator, width: number) {
+    await page.setViewportSize({ width, height: 900 });
+    await row.scrollIntoViewIfNeeded();
+    await expect(row).toBeInViewport();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    if (width === 390 || width === 1440) {
+      await page.screenshot({
+        path: testInfo.outputPath(
+          `ap02-supplier-freight-warehouse-${width}.png`,
+        ),
+      });
+    }
+  }
+
+  const { modal, openDraft, order, path, read, setFreight } =
+    await prepareOrder(page, "Freight", async ({ modal, setFreight }) => {
+      await expect(freightAmount(modal)).toHaveText("4.125006 EUR");
+      await expect(threshold(modal)).toHaveText("235.000000 EUR");
+      await expect(total(modal)).toHaveText("238.625016 EUR");
+      await capture(freightAmount(modal), 1440);
+
+      await setFreight({
+        currency: "USD",
+        net: "4.125006",
+        freeFromNet: "234.500010",
+      });
+      const approve = modal.getByRole("button", {
+        name: "Approve order",
+        exact: true,
+      });
+      await approve.click();
+      await expect(
+        modal.getByText(
+          "The order terms have changed. Reload and review them before approving.",
+          { exact: true },
+        ),
+      ).toBeVisible();
+      await expect(approve).toBeDisabled();
+      const reload = modal.getByRole("button", {
+        name: "Reload order terms",
+        exact: true,
+      });
+      await reload.click();
+      await expect(
+        modal.getByText(
+          "The order and the supplier’s freight must use the same currency.",
+          { exact: true },
+        ),
+      ).toBeVisible();
+      await expect(approve).toBeDisabled();
+
+      await setFreight({
+        currency: "EUR",
+        net: "4.125006",
+        freeFromNet: "234.500010",
+      });
+      await reload.click();
+      await expect(
+        modal.getByRole("textbox", { name: "Recipient", exact: true }),
+      ).toHaveValue("Synthetic warehouse");
+      await expect(threshold(modal)).toHaveText("234.500010 EUR");
+      await expect(total(modal)).toHaveText("234.500010 EUR");
+      await expect(freightAmount(modal)).toContainText("0.000000 EUR");
+      const waiver = freightAmount(modal).getByText(waived, { exact: true });
+      for (const width of [761, 760, 390, 320]) {
+        await capture(waiver, width);
+      }
+    });
+
+  expect(order.commercialAmounts).toEqual({
+    goodsNet: "234.500010",
+    totalNet: "234.500010",
+    freight: {
+      supplierVersion: expect.any(Number),
+      currency: "EUR",
+      net: "4.125006",
+      freeFromNet: "234.500010",
+      waived: true,
+      appliedFreightNet: "0.000000",
+    },
+  });
+  await setFreight(null);
+  expect((await read(path)).commercialAmounts).toEqual(order.commercialAmounts);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openDraft();
+  await expect(
+    freightAmount(modal).getByText(waived, { exact: true }),
+  ).toBeVisible();
+  await expect(threshold(modal)).toHaveText("234.500010 EUR");
 });
 
 test("approves a scoped purchase order and receives four plus six pieces in the real UI", async ({

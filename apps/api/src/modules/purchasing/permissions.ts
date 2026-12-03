@@ -28,6 +28,12 @@ export const ORDER_MINIMUM_MANAGE = {
   ),
   sensitive: true,
 };
+export const FREIGHT_MANAGE = {
+  ...permission("purchasing.freight.manage", "Manage supplier freight terms", [
+    "owner",
+  ]),
+  sensitive: true,
+};
 export const PRICE_READ = {
   ...permission("purchasing.prices.read", "Read supplier prices", [
     "owner",
@@ -105,6 +111,7 @@ export const permissions = [
   SETTINGS,
   DROPSHIPPING_MANAGE,
   ORDER_MINIMUM_MANAGE,
+  FREIGHT_MANAGE,
   PRICE_READ,
   PRICE_WRITE,
   ORDER_ISSUE,

@@ -24,6 +24,10 @@ import type {
   DirectPurchasingRow,
 } from "../../../../../packages/schemas/src/direct-fulfillment";
 import type { SupplierDropshippingFeeView } from "../../../../../packages/schemas/src/purchasing-dropshipping-fee";
+import type {
+  SupplierFreight,
+  SupplierFreightView,
+} from "../../../../../packages/schemas/src/purchasing-freight";
 import type { SupplierOrderMinimumView } from "../../../../../packages/schemas/src/purchasing-order-minimum";
 import { label, purchasingError, useScopedResource } from "./requests";
 import styles from "./direct-fulfillment.module.css";
@@ -33,7 +37,7 @@ type Labels = ReturnType<typeof label>;
 type Released = NonNullable<DirectPurchasingDetail["released"]>;
 type SupplierTerms = Pick<
   DirectCandidates["suppliers"][number],
-  "supplierVersion" | "fee" | "minimumOrder"
+  "supplierVersion" | "fee" | "minimumOrder" | "freight"
 >;
 
 const route = "purchasing/direct-fulfillment";
@@ -442,6 +446,11 @@ function ReleaseForm({
   const minimumCurrencyMismatch = Boolean(
     minimumCurrency && currency && minimumCurrency !== currency,
   );
+  const freightCurrency = terms?.freight?.currency;
+  const freightCurrencyMismatch = Boolean(
+    freightCurrency && currency && freightCurrency !== currency,
+  );
+  const requiresPreview = Boolean(terms?.minimumOrder || terms?.freight);
   const cursor = more
     ? more.nextAfterSupplierId
     : initial.data?.nextAfterSupplierId;
@@ -456,11 +465,12 @@ function ReleaseForm({
     !needsTermsRefresh &&
     !feeCurrencyMismatch &&
     !minimumCurrencyMismatch &&
+    !freightCurrencyMismatch &&
     options.data?.currencies.includes(currency) &&
     details.lines.every(({ lineId }) => sources[lineId]),
   );
   const canRelease =
-    canCheckAmounts && (!terms?.minimumOrder || preview?.state === "ready");
+    canCheckAmounts && (!requiresPreview || preview?.state === "ready");
   useEffect(() => {
     if (preview) amountsPreview.current?.focus();
   }, [preview]);
@@ -528,11 +538,12 @@ function ReleaseForm({
     setPreview(null);
     try {
       const supplierPath = `${purchasing}/suppliers/${supplier.supplierId}`;
-      const [fee, minimum] = await Promise.all([
+      const [fee, minimum, freight] = await Promise.all([
         api<SupplierDropshippingFeeView>(`${supplierPath}/dropshipping-fee`),
         api<SupplierOrderMinimumView>(`${supplierPath}/order-minimum`),
+        api<SupplierFreightView>(`${supplierPath}/freight`),
       ]);
-      if (fee.version !== minimum.version) {
+      if (fee.version !== minimum.version || fee.version !== freight.version) {
         setError(
           L(
             "Die Lieferantenkonditionen wurden beim Laden geändert. Lade sie erneut.",
@@ -545,6 +556,7 @@ function ReleaseForm({
         supplierVersion: minimum.version,
         fee: fee.fee,
         minimumOrder: minimum.minimumOrder,
+        freight: freight.freight,
       });
       setNeedsTermsRefresh(false);
       termsPreview.current?.focus();
@@ -573,13 +585,15 @@ function ReleaseForm({
         supplierVersion: review.supplierVersion,
         fee: review.fee,
         minimumOrder: review.amounts.minimumOrder ?? null,
+        freight: review.amounts.freight ?? null,
       });
       setPreview(review);
     } catch (issue) {
       setError(directError(issue, locale));
       if (
         issue instanceof ApiError &&
-        issue.code === "DROPSHIPPING_FEE_CURRENCY_MISMATCH"
+        (issue.code === "DROPSHIPPING_FEE_CURRENCY_MISMATCH" ||
+          issue.code === "PURCHASE_FREIGHT_CURRENCY_MISMATCH")
       )
         setNeedsTermsRefresh(true);
     } finally {
@@ -607,7 +621,9 @@ function ReleaseForm({
       const code = issue instanceof ApiError ? issue.code : null;
       const termsChanged =
         code === "DROPSHIPPING_FEE_VERSION_CONFLICT" ||
-        code === "PURCHASE_MINIMUM_VERSION_CONFLICT";
+        code === "PURCHASE_MINIMUM_VERSION_CONFLICT" ||
+        code === "PURCHASE_FREIGHT_VERSION_CONFLICT" ||
+        code === "PURCHASE_FREIGHT_CURRENCY_MISMATCH";
       setNeedsTermsRefresh(termsChanged);
       if (
         termsChanged ||
@@ -690,13 +706,18 @@ function ReleaseForm({
                 required
                 disabled={disabled || pending || !options.data}
                 aria-invalid={
-                  feeCurrencyMismatch || minimumCurrencyMismatch || undefined
+                  feeCurrencyMismatch ||
+                  minimumCurrencyMismatch ||
+                  freightCurrencyMismatch ||
+                  undefined
                 }
                 aria-describedby={
                   [
                     feeCurrencyMismatch && "direct-fee-currency-mismatch",
                     minimumCurrencyMismatch &&
                       "direct-order-minimum-currency-mismatch",
+                    freightCurrencyMismatch &&
+                      "direct-freight-currency-mismatch",
                   ]
                     .filter(Boolean)
                     .join(" ") || undefined
@@ -776,6 +797,9 @@ function ReleaseForm({
                   </div>
                 </>
               )}
+              {terms.freight && (
+                <FreightAmounts freight={terms.freight} locale={locale} />
+              )}
             </dl>
           )}
           {feeCurrencyMismatch && (
@@ -794,6 +818,16 @@ function ReleaseForm({
                 {L(
                   `Der Mindestbestellwert lautet auf ${minimumCurrency}. Die Einkaufswährung muss übereinstimmen.`,
                   `The minimum order value is in ${minimumCurrency}. The purchase currency must match.`,
+                )}
+              </span>
+            </Alert>
+          )}
+          {freightCurrencyMismatch && (
+            <Alert kind="warning">
+              <span id="direct-freight-currency-mismatch">
+                {L(
+                  `Die Frachtkosten lauten auf ${freightCurrency}. Die Einkaufswährung muss übereinstimmen.`,
+                  `Freight charges are in ${freightCurrency}. The purchase currency must match.`,
                 )}
               </span>
             </Alert>
@@ -907,7 +941,7 @@ function ReleaseForm({
             </div>
           )}
           <div className={layout.actions}>
-            {terms?.minimumOrder && (
+            {requiresPreview && (
               <Button
                 variant="outline"
                 type="button"
@@ -953,7 +987,7 @@ function ReleaseForm({
                   "Lieferantenkonditionen werden geladen …",
                   "Loading supplier terms…",
                 )
-              : terms?.minimumOrder
+              : requiresPreview
                 ? L(
                     "Lieferantenkonditionen aktualisieren",
                     "Reload supplier terms",
@@ -1111,6 +1145,9 @@ function PurchaseAmounts({
           </dd>
         </div>
       )}
+      {amounts.freight && (
+        <FreightAmounts freight={amounts.freight} locale={locale} />
+      )}
       {showTotal && (
         <div>
           <dt>{L("Bestellsumme (netto)", "Order total (net)")}</dt>
@@ -1120,6 +1157,44 @@ function PurchaseAmounts({
         </div>
       )}
     </dl>
+  );
+}
+
+function FreightAmounts({
+  freight,
+  locale,
+}: {
+  freight:
+    | SupplierFreight
+    | NonNullable<DirectPurchaseReleasePreview["amounts"]["freight"]>;
+  locale: "de" | "en";
+}) {
+  const L = label(locale);
+  const snapshot = "appliedFreightNet" in freight ? freight : null;
+  const net = snapshot ? snapshot.appliedFreightNet : freight.net;
+  return (
+    <>
+      <div>
+        <dt>{L("Frachtkosten (netto)", "Freight (net)")}</dt>
+        <dd>
+          <span>
+            {net === null ? "—" : exactAmount(net, freight.currency, locale)}
+          </span>
+          {snapshot?.waived && (
+            <>
+              <span aria-hidden="true"> · </span>
+              <span className="muted">{L("Frachtfrei", "Freight waived")}</span>
+            </>
+          )}
+        </dd>
+      </div>
+      {freight.freeFromNet !== null && (
+        <div>
+          <dt>{L("Frachtfrei ab (netto)", "Free freight from (net)")}</dt>
+          <dd>{exactAmount(freight.freeFromNet, freight.currency, locale)}</dd>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -1226,7 +1301,11 @@ function directError(error: unknown, locale: "de" | "en") {
         "The configured dropshipping fee must use the purchase currency.",
       );
     }
-    if (error.code === "PURCHASE_MINIMUM_VERSION_CONFLICT") {
+    if (
+      error.code === "PURCHASE_MINIMUM_VERSION_CONFLICT" ||
+      error.code === "PURCHASE_FREIGHT_VERSION_CONFLICT" ||
+      error.code === "DROPSHIPPING_FEE_VERSION_CONFLICT"
+    ) {
       return L(
         "Die Lieferantenkonditionen wurden geändert. Lade sie vor der Freigabe erneut.",
         "The supplier terms changed. Reload them before releasing the order.",
@@ -1244,16 +1323,16 @@ function directError(error: unknown, locale: "de" | "en") {
         "The purchase currency must match the minimum order currency.",
       );
     }
+    if (error.code === "PURCHASE_FREIGHT_CURRENCY_MISMATCH") {
+      return L(
+        "Die hinterlegten Frachtkosten müssen dieselbe Währung wie die Bestellung haben.",
+        "The configured freight charges must use the purchase currency.",
+      );
+    }
     if (error.code === "PURCHASE_MINIMUM_ORDER_VALUE") {
       return L(
         "Der Warenwert liegt unter dem Mindestbestellwert und es ist kein Zuschlag hinterlegt.",
         "The goods subtotal is below the minimum order value and no surcharge is configured.",
-      );
-    }
-    if (error.code === "DROPSHIPPING_FEE_VERSION_CONFLICT") {
-      return L(
-        "Die Lieferantenkonditionen wurden geändert. Lade die aktuelle Gebühr und prüfe sie vor der Freigabe.",
-        "The supplier terms changed. Reload and review the current fee before releasing the order.",
       );
     }
   }

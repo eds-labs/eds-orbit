@@ -7,10 +7,10 @@ AP00 status is historical evidence. The package reports record checks run in thi
 
 | Layer | Verified | Implemented | Partial | Missing |
 | --- | ---: | ---: | ---: | ---: |
-| Database | 82 | 0 | 32 | 43 |
-| Backend | 82 | 0 | 32 | 43 |
-| Frontend | 81 | 0 | 30 | 46 |
-| Tests | 81 | 0 | 30 | 46 |
+| Database | 84 | 0 | 32 | 41 |
+| Backend | 84 | 0 | 32 | 41 |
+| Frontend | 83 | 0 | 30 | 44 |
+| Tests | 83 | 0 | 30 | 44 |
 
 ## AP02.1 — Gemeinsamer Geschäftspartnerstamm
 
@@ -116,8 +116,8 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | LIE-017 | Währung | partial | partial | partial | partial | Add supplier default and optional scope per source/price list with commercial history preserved. |
 | LIE-023 | Mindestbestellwert | verified | verified | verified | verified | The supplier profile sets the exact net minimum in a purchase currency. A server preview and both purchase release paths validate the discounted goods subtotal, the current supplier version and same-currency configuration. Below the threshold the order is held unless an explicit surcharge exception allows it. |
 | LIE-024 | Mindermengenzuschlag | verified | verified | verified | verified | A fixed supplier-level surcharge applies once below the net minimum on warehouse and direct purchases. Separate fees do not count toward the threshold. Issued purchases retain the supplier version, minimum, applied surcharge, merchandise subtotal and final total. |
-| LIE-025 | Frachtkosten | missing | missing | missing | missing | Model supplier inbound freight rule and settlement mapping separately from outgoing label cost. |
-| LIE-026 | Versandkostenfreie Bestellgrenze | missing | missing | missing | missing | Define eligible spend/currency/override; test boundary and invoice discrepancy handling. |
+| LIE-025 | Frachtkosten | verified | verified | verified | verified | Purchasing configures one optional fixed net freight charge per supplier and purchase currency. A same-currency charge applies once on warehouse or direct order release and is retained in the issued order. |
+| LIE-026 | Versandkostenfreie Bestellgrenze | verified | verified | verified | verified | Purchasing can waive freight from an exact discounted goods subtotal in the purchase currency. At the threshold or above, the order snapshot records the waiver and zero freight. Other charges do not contribute to eligible spend. |
 | LIE-027 | Standardlieferzeit | verified | verified | verified | verified | Purchasing stores standard calendar days with explicit zero and unset. A source override takes precedence and both source workspaces identify supplier fallback. |
 | LIE-028 | Liefertage | missing | missing | missing | missing | Define calendar timezone, business-day semantics and exception source. |
 | LIE-029 | Lieferbedingungen | missing | missing | missing | missing | Create reusable supplier delivery conditions with order snapshot where applicable. |
