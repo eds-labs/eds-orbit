@@ -8,21 +8,23 @@
 
 | Task | Status | Evidence and next step |
 |---|---|---|
-| AP02.1 | in_progress | Inventory and CRM writer audit. Implement the shared contact and address boundary with explicit operations. |
-| AP02.2 | pending | Depends on CRM identity and Sales authorization. |
-| AP02.3 | in_progress | Local Purchasing ADR and supplier foundation under review. |
-| AP02.4 | in_progress | Finance owns payment definition management. Check consumer availability before wiring defaults. |
-| AP02.5 | pending | Verify supplier profile, variant, purchasing unit and pricing revision contracts. |
-| AP02.6 | pending | Check Inventory-owner posting and recovery contracts. |
-| AP02.7 | pending | Audit feed, mapping, approval and retry dependencies. |
-| AP02.8 | in_progress | Audit source contracts and implement bounded Sales-owned history. |
-| AP02.9 | pending | Carry forward each open layer and execute integration gates. |
+| AP02.1 | partial | [CRM master](ap02-1-partnerstamm.md), commit `e29a850b`. CRM and Inventory audiences isolated. Authorized cross-module defaults and lifecycle open. |
+| AP02.2 | partial | [Sales profiles](ap02-2-kundenverwaltung.md), commit `e29a850b`. Customer numbering, groups and common identity verified. Finance/Marketing fields and territorial assignment open. |
+| AP02.3 | in_progress | [ADR 0031](../../adr/0031-optional-purchasing.md) and independent supplier module in local acceptance. |
+| AP02.4 | partial | [Finance conditions](ap02-4-konditionen.md), commit `8a26c680`. Explicit Sales snapshots verified. Profile defaults, procurement and dispatch conditions remain open. |
+| AP02.5 | in_progress | Source profiles and exact price revisions in local verification. |
+| AP02.6 | in_progress | Sourced draft in implementation. Inventory receipt and return ownership remain open. |
+| AP02.7 | in_progress | Read-only CSV matching preview in local verification. |
+| AP02.8 | partial | [Sales history projection](ap02-8-partnerakte.md), commit `d5bcff85`. Other source projections remain open. |
+| AP02.9 | in_progress | Current catalog agrees with package. Local upgrade passed first preservation scenario. Full quality gates and per-ID matrix in progress. |
 
 ## Baseline verification
 
 - `python3 docs/erp/requirements/orbit-erp-ap02/validate_plan.py .` passed. The manifest assigns 157 catalog IDs, once each, across nine tasks in dependency order. This measures plan coverage.
 - `pnpm install --frozen-lockfile --offline` passed under Node 24.18.0.
-- Baseline DB and application gates are pending. Use an AP02-specific loopback database, isolated from the existing Orbit local stack.
+- Fresh PostgreSQL 17/pgvector boot on the AP02-specific loopback database passed additive migrations and real-role grant checks.
+- Synthetic AP01.7b upgrade kept CRM/company and manufacturer references, canonical partner and historical Sales offer. The recorded browser flows use the dedicated AP02 fixture.
+- Full application gates are in progress. No earlier production reports are used as local evidence.
 
 ## Continuation
 
