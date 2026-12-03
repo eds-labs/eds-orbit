@@ -87,6 +87,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     const articlePath = (id: string) => `/inventory/articles/${id}`;
     const orderPath = (order: Order) => `${path}/${order.id}`;
     const receipts = (order: Order) => `${orderPath(order)}/receipts`;
+    const cancel = (order: Order) => `${orderPath(order)}/cancel`;
 
     beforeAll(async () => {
       for (const [key, value] of Object.entries({
@@ -471,6 +472,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         lines: [{ receivedBaseQuantity: 10, remainingBaseQuantity: 0 }],
       });
       expect(Number(complete.lines[0]!.remainingQuantity)).toBe(0);
+      await failure(
+        request("POST", cancel(order), {
+          requestId: randomUUID(),
+          reason: "Synthetic cancellation after full delivery",
+        }),
+        409,
+        "PURCHASE_ORDER_NOT_OPEN",
+      );
       expect(await success(request("POST", receipts(order), first))).toEqual(
         one,
       );
@@ -622,6 +631,181 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         "NOT_FOUND",
       );
       expect(await stock([firstPosition, extraPosition])).toEqual(before);
+    });
+
+    it("cancels the outstanding amount exactly once while retaining received stock and replay", async () => {
+      const article = await createArticle("AP02-CANCEL-REST");
+      const draft = await makeDraft("Cancellation supplier", [
+        { article, quantity: "10" },
+      ]);
+      const order = await issue(draft.id);
+      const position = article.positions[0]!.id;
+      const line = order.lines[0]!;
+      const firstReceipt = {
+        requestId: randomUUID(),
+        lines: [receiptLine(line, position, "4")],
+      };
+      const posted = await success<Receipt>(
+        request("POST", receipts(order), firstReceipt),
+      );
+      const before = await stock([position]);
+      expect(before.positions).toMatchObject([{ onHand: 4, reserved: 0 }]);
+      const input = {
+        requestId: randomUUID(),
+        reason: "Supplier confirmed cancellation of the balance",
+      };
+
+      await failure(
+        request("POST", cancel(order), input, "editor"),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        request("POST", cancel(order), input, "owner", sibling),
+        404,
+        "NOT_FOUND",
+      );
+      expect(await read(order)).toMatchObject({
+        status: "partial",
+        lines: [{ receivedBaseQuantity: 4, remainingBaseQuantity: 6 }],
+      });
+
+      let cancelled: Order;
+      await success(request("PUT", "/modules/inventory", { enabled: false }));
+      try {
+        cancelled = await success<Order>(request("POST", cancel(order), input));
+      } finally {
+        await success(request("PUT", "/modules/inventory", { enabled: true }));
+      }
+      expect(cancelled).toMatchObject({
+        id: order.id,
+        status: "cancelled",
+        cancellation: {
+          id: expect.any(String),
+          requestId: input.requestId,
+          reason: input.reason,
+          cancelledAt: expect.any(String),
+        },
+        lines: [
+          {
+            id: line.id,
+            orderedBaseQuantity: 10,
+            receivedBaseQuantity: 4,
+            cancelledBaseQuantity: 6,
+            cancelledQuantity: "6.000000",
+            remainingBaseQuantity: 0,
+            remainingQuantity: "0.000000",
+          },
+        ],
+      });
+      expect(await read(order)).toEqual(cancelled);
+      expect(await success(request("POST", cancel(order), input))).toEqual(
+        cancelled,
+      );
+      await failure(
+        request("POST", cancel(order), {
+          ...input,
+          reason: "Different reason",
+        }),
+        409,
+        "RETRY_CONFLICT",
+      );
+      await failure(
+        request("POST", cancel(order), { ...input, requestId: randomUUID() }),
+        409,
+        "PURCHASE_ORDER_NOT_OPEN",
+      );
+      await failure(
+        request("POST", receipts(order), {
+          ...firstReceipt,
+          requestId: randomUUID(),
+        }),
+        409,
+        "PURCHASE_ORDER_CANCELLED",
+      );
+      expect(
+        await success(request("POST", receipts(order), firstReceipt)),
+      ).toEqual(posted);
+      const params = new URLSearchParams({
+        status: "cancelled",
+        supplierId: draft.supplierId,
+        articleId: article.id,
+        pageSize: "1",
+      });
+      expect(await success(request("GET", `${path}?${params}`))).toMatchObject({
+        items: [{ id: order.id, status: "cancelled" }],
+        page: 1,
+        pageSize: 1,
+        total: 1,
+      });
+      params.set("status", "completed");
+      expect(await success(request("GET", `${path}?${params}`))).toMatchObject({
+        items: [],
+        total: 0,
+      });
+      expect(await stock([position])).toEqual(before);
+    });
+
+    it("serializes purchase cancellation against a receipt for the full outstanding quantity", async () => {
+      const article = await createArticle("AP02-CANCEL-RACE");
+      const draft = await makeDraft("Cancellation race supplier", [
+        { article, quantity: "10" },
+      ]);
+      const order = await issue(draft.id);
+      const line = order.lines[0]!;
+      const position = article.positions[0]!.id;
+      const data = {
+        requestId: randomUUID(),
+        lines: [receiptLine(line, position, "10")],
+      };
+      const input = {
+        requestId: randomUUID(),
+        reason: "Synthetic concurrent cancellation",
+      };
+      const baseline = await stock([position]);
+      const [cancellation, receipt] = await Promise.all([
+        request("POST", cancel(order), input),
+        request("POST", receipts(order), data),
+      ]);
+      const after = await read(order);
+      if (cancellation.statusCode === 200) {
+        expect(receipt.statusCode, receipt.body).toBe(409);
+        expect(receipt.json()).toMatchObject({
+          error: { code: "PURCHASE_ORDER_CANCELLED" },
+        });
+        expect(after).toMatchObject({
+          status: "cancelled",
+          lines: [
+            {
+              receivedBaseQuantity: 0,
+              cancelledBaseQuantity: 10,
+              remainingBaseQuantity: 0,
+            },
+          ],
+        });
+        expect(await stock([position])).toEqual(baseline);
+      } else {
+        expect(receipt.statusCode, receipt.body).toBe(200);
+        expect(cancellation.statusCode, cancellation.body).toBe(409);
+        expect(cancellation.json()).toMatchObject({
+          error: { code: "PURCHASE_ORDER_NOT_OPEN" },
+        });
+        expect(after).toMatchObject({
+          status: "completed",
+          lines: [
+            {
+              receivedBaseQuantity: 10,
+              cancelledBaseQuantity: 0,
+              remainingBaseQuantity: 0,
+            },
+          ],
+        });
+        const result = await stock([position]);
+        expect(result.positions).toMatchObject([{ onHand: 10, reserved: 0 }]);
+        expect(result.movements).toMatchObject([
+          { delta: 10, reservedDelta: 0 },
+        ]);
+      }
     });
 
     it("enforces issue authority, live Inventory authority, tenant scope and receipt holds", async () => {

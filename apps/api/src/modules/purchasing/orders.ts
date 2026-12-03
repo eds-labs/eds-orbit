@@ -77,6 +77,7 @@ export async function listPurchaseOrders(
   }: PurchaseOrderQuery,
 ): Promise<PurchaseOrderPage> {
   const state = Prisma.sql`CASE
+    WHEN cancellation.id IS NOT NULL THEN 'cancelled'
     WHEN NOT progress."anyReceived" THEN 'open'
     WHEN progress."allReceived" THEN 'completed'
     ELSE 'partial' END`;
@@ -85,6 +86,9 @@ export async function listPurchaseOrders(
     JOIN "PurchasingOrderDraft" draft ON
       (draft."workspaceId", draft."projectId", draft.id)
         = (issued."workspaceId", issued."projectId", issued."draftId")
+    LEFT JOIN "PurchasingOrderCancellation" cancellation
+      ON (cancellation."workspaceId", cancellation."projectId", cancellation."orderId")
+        = (issued."workspaceId", issued."projectId", issued.id)
     CROSS JOIN LATERAL (
       SELECT COALESCE(bool_or(received.quantity > 0), false) AS "anyReceived",
         COALESCE(bool_and(received.quantity = line."orderedBaseQuantity"), false) AS "allReceived"
@@ -138,21 +142,32 @@ export async function purchaseOrderDetail(tx: DbTx, scope: Scope, id: string) {
   const where = scopeWhere(scope);
   const row = await tx.purchasingOrder.findFirst({ where: { ...where, id } });
   if (!row) throw new DomainError("NOT_FOUND", 404);
-  const [draft, lines, totals] = await Promise.all([
-    orderDraftDetail(tx, scope, row.draftId),
-    tx.purchasingOrderLine.findMany({
-      where: { ...where, orderId: id },
-      orderBy: { position: "asc" },
-    }),
-    tx.purchasingReceiptLine.groupBy({
-      by: ["orderLineId"],
-      where: { ...where, orderId: id },
-      _sum: { quantity: true, stockQuantity: true },
-    }),
-  ]);
+  const [draft, lines, totals, cancellation, cancelledLines] =
+    await Promise.all([
+      orderDraftDetail(tx, scope, row.draftId),
+      tx.purchasingOrderLine.findMany({
+        where: { ...where, orderId: id },
+        orderBy: { position: "asc" },
+      }),
+      tx.purchasingReceiptLine.groupBy({
+        by: ["orderLineId"],
+        where: { ...where, orderId: id },
+        _sum: { quantity: true, stockQuantity: true },
+      }),
+      tx.purchasingOrderCancellation.findFirst({
+        where: { ...where, orderId: id },
+        select: { id: true, requestId: true, reason: true, cancelledAt: true },
+      }),
+      tx.purchasingOrderCancellationLine.findMany({
+        where: { ...where, orderId: id },
+      }),
+    ]);
   const draftById = new Map(draft.lines.map((line) => [line.id, line]));
   const receivedByLine = new Map(
     totals.map((line) => [line.orderLineId, line._sum]),
+  );
+  const cancelledByLine = new Map(
+    cancelledLines.map((line) => [line.orderLineId, line]),
   );
   const received = lines.map((line) => {
     const commercial = draftById.get(line.draftLineId);
@@ -160,20 +175,29 @@ export async function purchaseOrderDetail(tx: DbTx, scope: Scope, id: string) {
     const total = receivedByLine.get(line.id);
     const receivedQuantity = total?.quantity ?? new Prisma.Decimal(0);
     const receivedBaseQuantity = total?.stockQuantity ?? 0;
+    const cancelled = cancelledByLine.get(line.id);
+    const cancelledQuantity = cancelled?.quantity ?? new Prisma.Decimal(0);
+    const cancelledBaseQuantity = cancelled?.stockQuantity ?? 0;
     return {
       ...commercial,
       id: line.id,
       draftLineId: line.draftLineId,
       orderedBaseQuantity: line.orderedBaseQuantity,
       receivedBaseQuantity,
-      remainingBaseQuantity: line.orderedBaseQuantity - receivedBaseQuantity,
+      cancelledBaseQuantity,
+      remainingBaseQuantity:
+        line.orderedBaseQuantity - receivedBaseQuantity - cancelledBaseQuantity,
       receivedQuantity: receivedQuantity.toFixed(6),
+      cancelledQuantity: cancelledQuantity.toFixed(6),
       remainingQuantity: new Prisma.Decimal(commercial.quantity)
         .sub(receivedQuantity)
+        .sub(cancelledQuantity)
         .toFixed(6),
     };
   });
-  const status = received.every((line) => line.remainingBaseQuantity === 0)
+  const deliveryStatus = received.every(
+    (line) => line.remainingBaseQuantity === 0,
+  )
     ? "completed"
     : received.some((line) => line.receivedBaseQuantity > 0)
       ? "partial"
@@ -185,7 +209,7 @@ export async function purchaseOrderDetail(tx: DbTx, scope: Scope, id: string) {
       supplierId: row.supplierId,
       supplierName: draft.supplierName,
       number: row.number,
-      status,
+      status: cancellation ? "cancelled" : deliveryStatus,
       currency: draft.currency,
       issuedAt: row.issuedAt,
       promisedDeliveryOn: row.promisedDeliveryOn,
@@ -195,6 +219,9 @@ export async function purchaseOrderDetail(tx: DbTx, scope: Scope, id: string) {
     requestedDeliveryOn: draft.requestedDeliveryOn,
     contentLanguage: draft.contentLanguage,
     paymentTerm: draft.paymentTerm,
+    cancellation: cancellation
+      ? { ...cancellation, cancelledAt: cancellation.cancelledAt.toISOString() }
+      : null,
     lines: received,
   });
 }

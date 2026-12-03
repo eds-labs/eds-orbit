@@ -4,6 +4,7 @@ import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { PermissionDef } from "../../../../../packages/module-contracts/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
+  cancelPurchaseOrderInput,
   issuePurchaseOrderInput,
   purchaseOrder,
   purchaseOrderPage,
@@ -15,7 +16,8 @@ import {
   listPurchaseOrders,
   purchaseOrderDetail,
 } from "./orders.ts";
-import { ORDER_ISSUE, PRICE_READ } from "./permissions.ts";
+import { cancelPurchaseOrder } from "./order-cancellation.ts";
+import { ORDER_CANCEL, ORDER_ISSUE, PRICE_READ } from "./permissions.ts";
 
 function jsonSchema(schema: z.ZodType, io: "input" | "output") {
   const { $schema, ...contract } = z.toJSONSchema(schema, {
@@ -72,6 +74,22 @@ export function purchaseOrderRoutes(
           scope,
           parseId(req),
           issuePurchaseOrderInput.parse(req.body),
+        ),
+      ),
+  );
+  app.post(
+    `${root}/orders/:id/cancel`,
+    {
+      ...route(purchaseOrder, { body: cancelPurchaseOrderInput }),
+      bodyLimit: 4096,
+    },
+    (req) =>
+      inPurchasing(req, ORDER_CANCEL, (tx, scope) =>
+        cancelPurchaseOrder(
+          tx,
+          scope,
+          parseId(req),
+          cancelPurchaseOrderInput.parse(req.body),
         ),
       ),
   );

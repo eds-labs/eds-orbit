@@ -15,7 +15,21 @@ export const issuePurchaseOrderInput = z.strictObject({
   shipTo,
   promisedDeliveryOn: date.optional(),
 });
-export const purchaseOrderStatus = z.enum(["open", "partial", "completed"]);
+export const cancelPurchaseOrderInput = z.strictObject({
+  requestId: uuid,
+  reason: z
+    .string()
+    .trim()
+    .min(1)
+    .max(500)
+    .refine((value) => !value.includes("\0")),
+});
+export const purchaseOrderStatus = z.enum([
+  "open",
+  "partial",
+  "completed",
+  "cancelled",
+]);
 export const purchaseOrderQuery = z.strictObject({
   draftId: uuid.optional(),
   supplierId: uuid.optional(),
@@ -39,9 +53,11 @@ const purchaseOrderLine = orderDraft.shape.lines.element.extend({
   draftLineId: uuid,
   receivedQuantity: decimalQuantity,
   remainingQuantity: decimalQuantity,
+  cancelledQuantity: decimalQuantity,
   orderedBaseQuantity: physicalQuantity.min(1),
   receivedBaseQuantity: physicalQuantity,
   remainingBaseQuantity: physicalQuantity,
+  cancelledBaseQuantity: physicalQuantity,
 });
 export const purchaseOrder = purchaseOrderSummary.extend({
   shipTo,
@@ -49,6 +65,14 @@ export const purchaseOrder = purchaseOrderSummary.extend({
   requestedDeliveryOn: orderDraft.shape.requestedDeliveryOn,
   contentLanguage: orderDraft.shape.contentLanguage,
   paymentTerm: orderDraft.shape.paymentTerm,
+  cancellation: z
+    .strictObject({
+      id: uuid,
+      requestId: uuid,
+      reason: z.string(),
+      cancelledAt: z.iso.datetime(),
+    })
+    .nullable(),
   lines: z.array(purchaseOrderLine).min(1).max(20),
 });
 export const purchaseOrderPage = z.strictObject({
@@ -57,6 +81,7 @@ export const purchaseOrderPage = z.strictObject({
   page: z.int().positive(),
   pageSize: z.int().positive(),
 });
+export type CancelPurchaseOrder = z.output<typeof cancelPurchaseOrderInput>;
 export type IssuePurchaseOrder = z.output<typeof issuePurchaseOrderInput>;
 export type PurchaseOrder = z.output<typeof purchaseOrder>;
 export type PurchaseOrderPage = z.output<typeof purchaseOrderPage>;

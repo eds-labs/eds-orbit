@@ -37,6 +37,12 @@ export const ORDER_ISSUE = {
   ),
   sensitive: true,
 };
+export const ORDER_CANCEL = {
+  ...permission("purchasing.orders.cancel", "Cancel open purchase quantities", [
+    "owner",
+  ]),
+  sensitive: true,
+};
 export const ORDER_RECEIVE = {
   ...permission("purchasing.orders.receive", "Post purchase order receipts", [
     "owner",
@@ -51,5 +57,6 @@ export const permissions = [
   PRICE_READ,
   PRICE_WRITE,
   ORDER_ISSUE,
+  ORDER_CANCEL,
   ORDER_RECEIVE,
 ];

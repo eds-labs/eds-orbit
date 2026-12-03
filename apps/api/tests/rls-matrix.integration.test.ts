@@ -34,6 +34,7 @@ const AP02_TABLES = [
   "PurchasingOrderDraft", "PurchasingOrderDraftLine",
   "PurchasingOrderNumber", "PurchasingOrder", "PurchasingOrderLine",
   "PurchasingReceipt", "PurchasingReceiptLine",
+  "PurchasingOrderCancellation", "PurchasingOrderCancellationLine",
 ];
 const PROJECT_TABLES = [
   "AgentRun",
@@ -2642,6 +2643,8 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       PurchasingOrderLine: [],
       PurchasingReceipt: [],
       PurchasingReceiptLine: [],
+      PurchasingOrderCancellation: [],
+      PurchasingOrderCancellationLine: [],
       InventoryBrand: [
         "active",
         "description",

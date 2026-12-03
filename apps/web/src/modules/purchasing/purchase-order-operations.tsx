@@ -3,10 +3,17 @@
 import { useState, type FormEvent } from "react";
 import type { z } from "zod";
 import { useWorkspace } from "@/components/workspace-context";
-import { Alert, Button, Input, Loading } from "@/components/ui/primitives";
+import {
+  Alert,
+  Button,
+  Input,
+  Loading,
+  Textarea,
+} from "@/components/ui/primitives";
 import { ApiError, api, post } from "@/lib/api";
 import { useModuleAccess } from "@/platform/ui/module-access";
 import type {
+  CancelPurchaseOrder,
   IssuePurchaseOrder,
   PurchaseOrder,
   PurchaseOrderPage,
@@ -65,6 +72,7 @@ export function PurchaseOrderOperations({
           initialOrder={visibleOrder}
           path={path}
           canReceive={purchasing.write && inventory.write}
+          canCancel={purchasing.owner}
           onPending={onPending}
         />
       ) : orders.data && !orderId && purchasing.owner ? (
@@ -229,23 +237,32 @@ function persistRequestId(key: string, requestId: string | null) {
   }
 }
 
-function IssuedOrder({
+export function IssuedOrder({
   initialOrder,
   path,
   canReceive,
+  canCancel,
   onPending,
+  onChanged,
 }: {
   initialOrder: PurchaseOrder;
   path: string;
   canReceive: boolean;
+  canCancel: boolean;
   onPending: PendingChange;
+  onChanged?: () => void;
 }) {
   const { locale } = useWorkspace();
   const L = label(locale);
   const [current, setCurrent] = useState<PurchaseOrder | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState("");
+  const [busy, setBusy] = useState(false);
   const order = current ?? initialOrder;
+  const setPending = (pending: boolean) => {
+    setBusy(pending);
+    onPending(pending);
+  };
   const [page, setPage] = useState(1);
   const history = useScopedResource<ReceiptPage>(
     `${path}/receipts?page=${page}`,
@@ -254,6 +271,7 @@ function IssuedOrder({
     open: L("Offen", "Open"),
     partial: L("Teilweise erhalten", "Partially received"),
     completed: L("Vollständig erhalten", "Completed"),
+    cancelled: L("Storniert", "Cancelled"),
   }[order.status];
   const orderLines = new Map(order.lines.map((line) => [line.id, line]));
 
@@ -276,6 +294,17 @@ function IssuedOrder({
           {L("Bestellung", "Order")} {order.number}
         </strong>
         <span role="status">{status}</span>
+        {order.cancellation && (
+          <span>
+            <time dateTime={order.cancellation.cancelledAt}>
+              {new Date(order.cancellation.cancelledAt).toLocaleDateString(
+                locale,
+              )}
+            </time>
+            {" · "}
+            {order.cancellation.reason}
+          </span>
+        )}
         {order.promisedDeliveryOn && (
           <span>
             {L("Zugesagt", "Promised")} {order.promisedDeliveryOn}
@@ -294,6 +323,12 @@ function IssuedOrder({
               {L("Erhalten", "Received")}{" "}
               {decimal(line.receivedQuantity, locale)} {line.price.unitCode}
             </span>
+            {line.cancelledBaseQuantity > 0 && (
+              <span>
+                {L("Storniert", "Cancelled")}{" "}
+                {decimal(line.cancelledQuantity, locale)} {line.price.unitCode}
+              </span>
+            )}
             <span>
               {L("Restmenge", "Remaining")}{" "}
               {decimal(line.remainingQuantity, locale)} {line.price.unitCode}
@@ -311,14 +346,27 @@ function IssuedOrder({
           </div>
         </div>
       )}
+      {canCancel && (order.status === "open" || order.status === "partial") && (
+        <CancelOrderForm
+          path={path}
+          disabled={busy || refreshing || Boolean(refreshError)}
+          onPending={setPending}
+          onCancelled={(changed) => {
+            setCurrent(changed);
+            onChanged?.();
+          }}
+          onStale={refreshOrder}
+        />
+      )}
       {canReceive && (
         <ReceiptForm
           path={path}
           lines={order.lines}
-          refreshing={refreshing || Boolean(refreshError)}
-          onPending={onPending}
+          refreshing={busy || refreshing || Boolean(refreshError)}
+          onPending={setPending}
           onReceipt={() => {
             refreshOrder();
+            onChanged?.();
             history.refresh();
             setPage(1);
           }}
@@ -377,6 +425,99 @@ function IssuedOrder({
         </details>
       )}
     </div>
+  );
+}
+
+function CancelOrderForm({
+  path,
+  disabled,
+  onPending,
+  onCancelled,
+  onStale,
+}: {
+  path: string;
+  disabled: boolean;
+  onPending: PendingChange;
+  onCancelled: (order: PurchaseOrder) => void;
+  onStale: () => void;
+}) {
+  const { locale } = useWorkspace();
+  const L = label(locale);
+  const [attempt, setAttempt] = useState<CancelPurchaseOrder | null>(null);
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState("");
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (disabled || !reason.trim()) return;
+    const input = attempt ?? {
+      requestId: crypto.randomUUID(),
+      reason: reason.trim(),
+    };
+    setError("");
+    onPending(true);
+    try {
+      onCancelled(await post<PurchaseOrder>(`${path}/cancel`, input));
+    } catch (problem) {
+      const retry = uncertain(problem);
+      setAttempt(retry ? input : null);
+      setError(
+        retry
+          ? L(
+              "Die Bestätigung steht aus. Wiederhole dieselbe Stornierung.",
+              "Confirmation is pending. Retry the same cancellation.",
+            )
+          : purchasingError(problem, locale),
+      );
+      if (
+        problem instanceof ApiError &&
+        problem.code === "PURCHASE_ORDER_NOT_OPEN"
+      )
+        onStale();
+    } finally {
+      onPending(false);
+    }
+  }
+
+  return (
+    <details>
+      <summary>{L("Storno", "Cancellation")}</summary>
+      <form className={styles.stack} onSubmit={submit}>
+        <p>
+          {L(
+            "Beim Storno werden alle aktuell offenen Restmengen geschlossen. Gebuchte Wareneingänge bleiben erhalten.",
+            "Cancellation closes all current outstanding quantities. Posted goods receipts are retained.",
+          )}
+        </p>
+        <label className={styles.field}>
+          {L("Stornogrund", "Cancellation reason")}
+          <Textarea
+            required
+            maxLength={500}
+            rows={2}
+            value={reason}
+            readOnly={Boolean(attempt)}
+            disabled={disabled}
+            onChange={(event) => setReason(event.target.value)}
+          />
+        </label>
+        {error && <Alert kind="error">{error}</Alert>}
+        <div>
+          <Button
+            type="submit"
+            variant="destructive"
+            disabled={disabled || !reason.trim()}
+          >
+            {attempt
+              ? L("Storno erneut prüfen", "Retry cancellation")
+              : L(
+                  "Offene Restmengen stornieren",
+                  "Cancel outstanding quantities",
+                )}
+          </Button>
+        </div>
+      </form>
+    </details>
   );
 }
 

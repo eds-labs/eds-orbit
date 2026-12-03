@@ -34,6 +34,16 @@ export function purchasingError(error: unknown, locale: Locale) {
   const L = label(locale);
   const code = error instanceof ApiError ? error.code : "";
   switch (code) {
+    case "PURCHASE_ORDER_NOT_OPEN":
+      return L(
+        "Die Bestellung hat keine offene Restmenge mehr.",
+        "The order has no outstanding quantity.",
+      );
+    case "PURCHASE_ORDER_CANCELLED":
+      return L(
+        "Die offene Restmenge der Bestellung wurde storniert.",
+        "The order's outstanding quantity has been cancelled.",
+      );
     case "PURCHASE_OVER_RECEIPT":
       return L(
         "Die Menge überschreitet die offene Restmenge.",

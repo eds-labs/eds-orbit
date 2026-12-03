@@ -247,6 +247,13 @@ export async function recordPurchaseReceipt(
       select: { draftId: true },
     }),
   );
+  if (
+    await tx.purchasingOrderCancellation.findFirst({
+      where: { ...where, orderId },
+      select: { id: true },
+    })
+  )
+    throw new DomainError("PURCHASE_ORDER_CANCELLED", 409);
   const orderLineIds = lines.map(({ orderLineId }) => orderLineId);
   const [orderLines, previous] = await Promise.all([
     tx.purchasingOrderLine.findMany({

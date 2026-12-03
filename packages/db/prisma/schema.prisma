@@ -5400,3 +5400,32 @@ model PurchasingReceiptLine {
   @@unique([projectId, receiptId, orderLineId])
   @@index([projectId, orderId, orderLineId], map: "purchasing_receipt_line_order_idx")
 }
+
+model PurchasingOrderCancellation {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  orderId     String   @db.Uuid
+  requestId   String   @db.Uuid
+  requestHash String
+  reason      String
+  cancelledBy String
+  cancelledAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, orderId, id])
+  @@unique([projectId, orderId])
+  @@unique([projectId, requestId])
+}
+
+model PurchasingOrderCancellationLine {
+  workspaceId    String  @db.Uuid
+  projectId      String  @db.Uuid
+  orderId        String  @db.Uuid
+  cancellationId String @db.Uuid
+  orderLineId    String  @db.Uuid
+  quantity       Decimal @db.Decimal(18, 6)
+  stockQuantity  Int
+
+  @@id([projectId, cancellationId, orderLineId])
+  @@index([projectId, orderId, orderLineId], map: "purchasing_cancellation_line_order_idx")
+}
