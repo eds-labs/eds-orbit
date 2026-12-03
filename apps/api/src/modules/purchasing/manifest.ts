@@ -35,5 +35,6 @@ export const purchasingModule: ServerModule = {
     "PurchasingStockPolicy",
     "PurchasingStockObservationBatch",
     "PurchasingStockObservation",
+    "PurchasingSupplierFeedProfile",
   ],
 };

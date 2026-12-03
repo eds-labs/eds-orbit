@@ -5619,3 +5619,22 @@ model PurchasingStockObservation {
 
   @@unique([projectId, sourceId, observedAt], map: "purchasing_stock_source_time_key")
 }
+
+model PurchasingSupplierFeedProfile {
+  id              String    @id @db.Uuid
+  workspaceId     String    @db.Uuid
+  projectId       String    @db.Uuid
+  supplierId      String    @db.Uuid
+  kind            String
+  fileId          String    @db.Uuid
+  version         Int
+  enabled         Boolean
+  intervalMinutes Int
+  config          Json
+  configuredBy    String
+  updatedAt       DateTime  @default(now()) @db.Timestamptz(3)
+  nextFetchAt     DateTime? @db.Timestamptz(3)
+
+  @@unique([projectId, supplierId, kind])
+  @@index([projectId, enabled, nextFetchAt, id], map: "purchasing_supplier_feed_due_idx")
+}

@@ -24,12 +24,17 @@ import type {
   SupplierImportApplication,
   SupplierImportBatch,
 } from "../../../packages/schemas/src/supplier-import-batches.ts";
+import type {
+  SupplierFeedProfile,
+  SupplierFeedRun,
+} from "../../../packages/schemas/src/supplier-feed-profiles.ts";
 import { makeAuth } from "../src/auth.ts";
 import { buildServer } from "../src/server.ts";
 import { normalizeCounterpartyName } from "../src/modules/crm/contract.ts";
 import { moduleRegistry } from "../src/modules/registry.ts";
 import { installLicenseEvidence } from "../src/platform/entitlements/management.ts";
 import { setOrganizationModuleEnabled } from "../src/platform/modules/activation.ts";
+import { storeFile } from "../src/platform/files/files.ts";
 
 const installationId = "synthetic-purchasing-installation";
 const licenseKey = generateKeyPairSync("ed25519");
@@ -1828,6 +1833,238 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           }),
         ),
       ).toBe(2);
+    });
+
+    it("scopes owner-managed supplier feed profiles and reuses a durable queued run", async () => {
+      // The simulated adapter reads encrypted local fixture bytes from the database.
+      vi.stubEnv("ORBIT_FILES", "true");
+      vi.stubEnv("FILES_BACKEND", "database");
+      vi.stubEnv("FILES_ENCRYPTION_KEY", randomBytes(32).toString("hex"));
+
+      const target = await preparePriceImportFixture(
+        "Synthetic automatic feed supplier",
+      );
+      const another = await preparePriceImportFixture(
+        "Another automatic feed supplier",
+      );
+      const profiles = `/suppliers/${target.supplier.id}/feed-profiles`;
+      const foreignSupplier = `/suppliers/${another.supplier.id}/feed-profiles`;
+      const bytes = Buffer.from(
+        "SKU,Quantity,Unit\nSIM-001,3.250000,piece\n",
+        "utf8",
+      );
+      const observedAt = new Date(Date.now() - 3000).toISOString();
+      const scope = {
+        workspaceId,
+        projectId,
+        userId: accounts.get("owner")!.id,
+        role: "owner" as const,
+      };
+      const fixtureFile = {
+        moduleId: "purchasing",
+        bytes,
+        mime: "text/csv",
+        name: "supplier-feed-fixture.csv",
+      };
+      const [file, siblingFile, otherModuleFile] = await Promise.all([
+        storeFile(scope, fixtureFile),
+        storeFile({ ...scope, projectId: siblingId }, fixtureFile),
+        storeFile(scope, { ...fixtureFile, moduleId: "platform" }),
+      ]);
+      const initial = {
+        expectedVersion: 0,
+        enabled: false,
+        intervalMinutes: 45,
+        fileId: file.id,
+        config: {
+          delimiter: ",",
+          columns: {
+            supplierSku: "SKU",
+            quantity: "Quantity",
+            unitCode: "Unit",
+          },
+          observedAt,
+        },
+      };
+      await failure(
+        purchasing("GET", profiles, undefined, "viewer"),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        purchasing("PUT", `${profiles}/stock`, initial, "viewer"),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        purchasing("PUT", `${profiles}/stock`, initial, "editor"),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        purchasing("GET", profiles, undefined, "owner", siblingId),
+        404,
+        "NOT_FOUND",
+      );
+      await failure(
+        purchasing("PUT", `${profiles}/stock`, {
+          ...initial,
+          fileId: siblingFile.id,
+        }),
+        404,
+        "NOT_FOUND",
+      );
+      await failure(
+        purchasing("PUT", `${profiles}/stock`, {
+          ...initial,
+          fileId: otherModuleFile.id,
+        }),
+        404,
+        "NOT_FOUND",
+      );
+      expect(await success(purchasing("GET", profiles))).toEqual({
+        available: true,
+        profiles: [],
+      });
+
+      const first = await success<SupplierFeedProfile>(
+        purchasing("PUT", `${profiles}/stock`, initial),
+      );
+      expect(first).toMatchObject({
+        kind: "stock",
+        fileId: file.id,
+        fileName: fixtureFile.name,
+        version: 1,
+        enabled: false,
+        nextFetchAt: null,
+        lastRun: null,
+        config: initial.config,
+      });
+      const update = {
+        ...initial,
+        expectedVersion: first.version,
+        intervalMinutes: 30,
+      };
+      const second = await success<SupplierFeedProfile>(
+        purchasing("PUT", `${profiles}/stock`, update),
+      );
+      expect(second).toMatchObject({
+        id: first.id,
+        version: 2,
+        intervalMinutes: 30,
+      });
+      await failure(
+        purchasing("PUT", `${profiles}/stock`, update),
+        409,
+        "VERSION_CONFLICT",
+      );
+      expect(
+        await success(purchasing("GET", profiles, undefined, "editor")),
+      ).toEqual({ available: true, profiles: [second] });
+      expect(await success(purchasing("GET", foreignSupplier))).toEqual({
+        available: true,
+        profiles: [],
+      });
+
+      const runInput = {
+        expectedVersion: second.version,
+        requestId: randomUUID(),
+      };
+      await failure(
+        purchasing("POST", `${profiles}/stock/run`, runInput, "editor"),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        purchasing("POST", `${foreignSupplier}/stock/run`, runInput),
+        404,
+        "NOT_FOUND",
+      );
+
+      const [run, replay] = await Promise.all([
+        success<SupplierFeedRun>(
+          purchasing("POST", `${profiles}/stock/run`, runInput),
+        ),
+        success<SupplierFeedRun>(
+          purchasing("POST", `${profiles}/stock/run`, runInput),
+        ),
+      ]);
+      expect(replay.id).toBe(run.id);
+      expect(run).toMatchObject({
+        status: "queued",
+        attempts: 0,
+        errorCode: null,
+      });
+      await failure(
+        purchasing("POST", `${profiles}/stock/run`, {
+          ...runInput,
+          expectedVersion: first.version,
+        }),
+        409,
+        "RETRY_CONFLICT",
+      );
+      await failure(
+        purchasing("POST", `${profiles}/price/run`, runInput),
+        409,
+        "RETRY_CONFLICT",
+      );
+      await failure(
+        purchasing("POST", `${foreignSupplier}/stock/run`, runInput),
+        409,
+        "RETRY_CONFLICT",
+      );
+      expect(await success(purchasing("GET", profiles))).toMatchObject({
+        available: true,
+        profiles: [
+          { id: first.id, version: second.version, lastRun: { id: run.id } },
+        ],
+      });
+
+      const queued = await scoped(workspaceId, projectId, async (tx) => ({
+        jobs: await tx.entity.count({
+          where: {
+            workspaceId,
+            projectId,
+            kind: "jobs",
+            AND: [
+              { data: { path: ["topic"], equals: "purchasing_supplier_feed" } },
+              { data: { path: ["resourceId"], equals: first.id } },
+            ],
+          },
+        }),
+        messages: await tx.outbox.count({
+          where: {
+            workspaceId,
+            projectId,
+            entityId: run.id,
+            topic: "purchasing_supplier_feed",
+          },
+        }),
+      }));
+      expect(queued).toEqual({ jobs: 1, messages: 1 });
+
+      vi.stubEnv("EXECUTION_MODE", "live");
+      try {
+        expect(await success(purchasing("GET", profiles))).toMatchObject({
+          available: false,
+          profiles: [{ id: first.id }],
+        });
+        await failure(
+          purchasing("POST", `${profiles}/stock/run`, runInput),
+          404,
+          "SUPPLIER_FEED_UNAVAILABLE",
+        );
+        await failure(
+          purchasing("PUT", `${profiles}/stock`, {
+            ...update,
+            expectedVersion: second.version,
+          }),
+          404,
+          "SUPPLIER_FEED_UNAVAILABLE",
+        );
+      } finally {
+        vi.stubEnv("EXECUTION_MODE", "test");
+      }
     });
   },
 );
