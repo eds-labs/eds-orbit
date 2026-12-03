@@ -7,6 +7,7 @@ import { ArrowLeft } from "lucide-react";
 import { Button, Loading } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { useRecordTransition } from "@/platform/ui/record-transition";
+import { useModuleAccess } from "@/platform/ui/module-access";
 import { useInventoryAccess } from "./access";
 import {
   articlePath,
@@ -69,6 +70,7 @@ function ArticlePage({
   locale: "en" | "de";
 }) {
   const { settings, write } = useInventoryAccess();
+  const canReadOrders = useModuleAccess("purchasing").write;
   const safetyOrderLineId = useSearchParams().get("safetyOrderLineId");
   const router = useRouter();
   const base = inventoryPath(projectId);
@@ -199,7 +201,19 @@ function ArticlePage({
                 router.push(listHref);
               })
             }
-            navigation={{ kind: "full", action: back }}
+            navigation={{
+              kind: "full",
+              action: canReadOrders ? (
+                <div className="work-actions">
+                  {back}
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={`/p/${encodeURIComponent(projectId)}/purchasing/orders?${new URLSearchParams({ articleId })}`}>
+                      {de ? "Bestellungen zu diesem Artikel" : "Article purchase orders"}
+                    </Link>
+                  </Button>
+                </div>
+              ) : back,
+            }}
           />
         </>
       ) : (

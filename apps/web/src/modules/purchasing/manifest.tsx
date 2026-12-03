@@ -1,14 +1,15 @@
 import { ShoppingBasket } from "lucide-react";
 import type { WebModule } from "@/platform/shell/types";
 import { SupplierWorkspace } from "./supplier-workspace";
+import { PurchaseOrderWorkspace } from "./purchase-order-workspace";
 
 export const purchasingWeb: WebModule = {
   id: "purchasing",
   optIn: true,
   displayName: { en: "Purchasing", de: "Einkauf" },
   description: {
-    en: "Supplier profiles and supplier groups.",
-    de: "Lieferantenprofile und Lieferantengruppen.",
+    en: "Supplier profiles, sources and purchase orders.",
+    de: "Lieferantenprofile, Bezugsquellen und Bestellungen.",
   },
   views: [
     {
@@ -20,6 +21,13 @@ export const purchasingWeb: WebModule = {
         icon: ShoppingBasket,
         order: 0,
       },
+    },
+    {
+      key: "purchasing-orders",
+      path: "orders",
+      component: PurchaseOrderWorkspace,
+      navKey: "purchasing-suppliers",
+      title: { en: "Purchase orders", de: "Bestellungen" },
     },
   ],
 };

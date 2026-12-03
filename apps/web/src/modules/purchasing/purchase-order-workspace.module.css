@@ -1,0 +1,32 @@
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
+  gap: 8px 16px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.fields dt {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+
+.fields dd {
+  margin: 3px 0 0;
+}
+
+.address {
+  grid-column: 1 / -1;
+}
+
+.line {
+  display: grid;
+  gap: 8px;
+  padding-block: 10px;
+  border-block-end: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.line p {
+  margin: 0;
+}

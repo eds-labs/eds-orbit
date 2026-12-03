@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useWorkspace } from "@/components/workspace-context";
 import {
@@ -14,6 +15,7 @@ import {
 import { patch, put } from "@/lib/api";
 import { useShell } from "@/platform/shell/shell-context";
 import { PageHead } from "@/platform/ui/collection";
+import { useModuleAccess } from "@/platform/ui/module-access";
 import {
   ConfigurableTable,
   RecordTabs,
@@ -59,6 +61,7 @@ function Workspace() {
   const { project, locale, canEdit, isOwner } = useWorkspace();
   const module = useShell().modules.find(({ id }) => id === "purchasing");
   const access = module?.access;
+  const canReadOrders = useModuleAccess("purchasing").write;
   const canWrite =
     module?.enabled !== false &&
     (access ? ["owner", "editor"].includes(access) : canEdit);
@@ -66,6 +69,7 @@ function Workspace() {
     module?.enabled !== false && (access ? access === "owner" : isOwner);
   const L = label(locale);
   const base = `/projects/${project.id}/purchasing`;
+  const ordersHref = `/p/${encodeURIComponent(project.id)}/purchasing/orders`;
   const requested = useSearchParams()?.get("supplier");
   const full = !!requested && uuid.test(requested);
   const [selected, setSelected] = useState<string | null>(null);
@@ -126,6 +130,15 @@ function Workspace() {
     activeId ? `${base}/suppliers/${activeId}` : null,
   );
   const record = detail.data;
+  const supplierOrders = canReadOrders && record && (
+    <Button asChild size="sm" variant="outline">
+      <Link
+        href={`${ordersHref}?${new URLSearchParams({ supplierId: record.id })}`}
+      >
+        {L("Bestellungen dieses Lieferanten", "Supplier purchase orders")}
+      </Link>
+    </Button>
+  );
   const values = draft?.id === activeId ? draft : record;
   const dirty = draft !== null && draft.id === activeId;
 
@@ -588,12 +601,20 @@ function Workspace() {
             <h1 className={styles.fullHeading} ref={detailTitle} tabIndex={-1}>
               {record?.name ?? L("Lieferant", "Supplier")}
             </h1>
+            {supplierOrders && <div>{supplierOrders}</div>}
             {editor}
           </>
         ) : (
           <>
             <div ref={listHeading} tabIndex={-1}>
               <PageHead title={L("Lieferanten", "Suppliers")} description="">
+                {canReadOrders && (
+                  <Button asChild variant="outline">
+                    <Link href={ordersHref}>
+                      {L("Bestellungen", "Purchase orders")}
+                    </Link>
+                  </Button>
+                )}
                 {canWrite && (
                   <Button
                     type="button"
@@ -732,6 +753,7 @@ function Workspace() {
                     >
                       {L("Vollansicht öffnen", "Open full view")}
                     </Button>
+                    {supplierOrders}
                   </div>
                 )}
                 <RecordTabs
