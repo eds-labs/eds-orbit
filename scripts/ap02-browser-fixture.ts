@@ -6,6 +6,12 @@ import {
   defaultEntitlements,
   setEntitlementsResolver,
 } from "../apps/api/src/platform/entitlements/entitlements.ts";
+import { createInvoice } from "../apps/api/src/modules/finance/invoices.ts";
+import {
+  recordPayment,
+  voidPayment,
+} from "../apps/api/src/modules/finance/payments.ts";
+import { applyFinanceTemplate } from "../apps/api/src/modules/finance/setup.ts";
 import { insertArticle } from "../apps/api/src/modules/inventory/articles.ts";
 import { registerModules } from "../apps/api/src/modules/registry.ts";
 import { buildServer } from "../apps/api/src/server.ts";
@@ -78,6 +84,7 @@ async function seed() {
       projectId: string;
       workspaceId: string;
       userId: string;
+      partnerId: string;
     };
     if (
       await authDb.project.findUnique({
@@ -90,6 +97,7 @@ async function seed() {
         existing.projectId,
         existing.userId,
       );
+      await ensureFinanceHistory(existing);
       console.log("Preserved the existing isolated AP02 browser fixture");
       return;
     }
@@ -200,6 +208,12 @@ async function seed() {
     return partner;
   });
   await ensurePurchasingArticle(workspace.id, project.id, user.id);
+  await ensureFinanceHistory({
+    workspaceId: workspace.id,
+    projectId: project.id,
+    userId: user.id,
+    partnerId: partner.id,
+  });
   writeFileSync(
     seedFile,
     JSON.stringify({
@@ -240,6 +254,92 @@ async function ensurePurchasingArticle(
         activate: true,
       },
     );
+  });
+}
+
+async function ensureFinanceHistory({
+  workspaceId,
+  projectId,
+  userId,
+  partnerId,
+}: {
+  workspaceId: string;
+  projectId: string;
+  userId: string;
+  partnerId: string;
+}) {
+  await scoped(workspaceId, projectId, async (tx) => {
+    const number = "AP02-FH-USD";
+    const existing = await tx.financeInvoice.findFirst({
+      where: { workspaceId, projectId, counterpartyId: partnerId, number },
+      select: { id: true },
+    });
+    if (existing) return;
+
+    const scope = { workspaceId, projectId, userId, role: "owner" as const };
+    await applyFinanceTemplate(tx, scope);
+    const category = await tx.financeCategory.findFirstOrThrow({
+      where: { workspaceId, projectId, name: "Revenue", kind: "income" },
+      select: { id: true },
+    });
+    const bank = await tx.financeAccount.findFirstOrThrow({
+      where: { workspaceId, projectId, code: "1000" },
+      select: { id: true },
+    });
+    const document = (
+      number: string,
+      issueDate: string,
+      amount: string,
+      currency = "USD",
+      creditsInvoiceId?: string,
+    ) =>
+      createInvoice(tx, scope, {
+        kind: creditsInvoiceId ? "credit_note" : "invoice",
+        direction: "receivable",
+        counterpartyId: partnerId,
+        number,
+        issueDate,
+        currency,
+        ...(currency === "EUR" ? { rateOverride: "1.1" } : {}),
+        ...(creditsInvoiceId ? { creditsInvoiceId } : {}),
+        lines: [
+          {
+            description: "Synthetic partner history line",
+            amount,
+            tax: "0",
+            categoryId: category.id,
+            allocation: [],
+          },
+        ],
+      });
+
+    const invoice = await document(number, "2025-01-12", "100");
+    await document("AP02-FH-EUR", "2025-01-11", "25", "EUR");
+    for (let index = 1; index <= 9; index++) {
+      await document(`AP02-FH-PAGE-${index}`, "2025-01-10", "15");
+    }
+    await document(
+      "AP02-FH-CREDIT",
+      "2025-01-13",
+      "10",
+      "USD",
+      invoice.invoiceId,
+    );
+    const payment = (date: string, amountMicros: bigint) =>
+      recordPayment(tx, scope, {
+        direction: "incoming",
+        accountId: bank.id,
+        date,
+        currency: "USD",
+        amountMicros,
+        reference: "PRIVATE-SYNTHETIC-PAYMENT-REFERENCE",
+        allocations: [{ invoiceId: invoice.invoiceId, amountMicros }],
+      });
+    await payment("2025-01-14", 35_000_000n);
+    const corrected = await payment("2025-01-15", 5_000_000n);
+    await voidPayment(tx, scope, corrected.paymentId, {
+      reason: "Synthetic partner history correction",
+    });
   });
 }
 

@@ -14,6 +14,7 @@ import {
 import { api, post, put, useMutation, useResource } from "@/lib/api";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
 import { financePath } from "./api";
+import { PartnerFinanceHistory } from "./partner-finance-history";
 import { PartnerSalesHistory } from "./partner-sales-history";
 
 type Company = {
@@ -215,6 +216,7 @@ export function ClientRecords() {
               ?.name ?? c.externalKey}
           </p>
           <PartnerSalesHistory partnerId={c.counterpartyId} />
+          <PartnerFinanceHistory partnerId={c.counterpartyId} collapsible />
           {clients.contacts
             .filter((contact) => contact.companyId === c.id)
             .map((contact) => (

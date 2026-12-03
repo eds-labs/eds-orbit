@@ -22,6 +22,7 @@ import {
 } from "@/platform/ui/record-workspace";
 import { useRecordTransition } from "@/platform/ui/record-transition";
 import { useFinanceAccess } from "./access";
+import { PartnerFinanceHistory } from "./partner-finance-history";
 import {
   childLabel,
   newPartnerDraft,
@@ -35,6 +36,7 @@ import {
 
 const columns = ["name", "kind", "roles", "blockedAt", "updatedAt"] as const;
 type Column = (typeof columns)[number];
+type PartnerSection = Section | "finance";
 type ScopeFilter = "all" | "customer" | "supplier" | "multiple" | "blocked";
 const defaults: TableView<Column> = {
   columns: columns.map((id) => ({
@@ -105,7 +107,7 @@ function ScopedWorkspace() {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string | null>(null);
   const [full, setFull] = useState(false);
-  const [section, setSection] = useState<Section>("identity");
+  const [section, setSection] = useState<PartnerSection>("identity");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [snapshot, setSnapshot] = useState<Partner | null>(null);
   const [error, setError] = useState("");
@@ -230,10 +232,11 @@ function ScopedWorkspace() {
     });
   }
 
-  const tabs: { id: Section; label: string }[] = [
+  const tabs: { id: PartnerSection; label: string }[] = [
     { id: "identity", label: L("Allgemein", "General") },
     { id: "addresses", label: L("Adressen", "Addresses") },
     { id: "contacts", label: L("Ansprechpartner", "Contacts") },
+    { id: "finance", label: L("Finanzhistorie", "Finance history") },
   ];
   const contexts: { id: ScopeFilter; label: string }[] = [
     { id: "all", label: L("Alle Partner", "All partners") },
@@ -311,7 +314,9 @@ function ScopedWorkspace() {
   const body = partner ? (
     <div className="space-y-4">
       {!creating && !removing && feedback}
-      {draft?.section === section && write ? (
+      {section === "finance" ? (
+        <PartnerFinanceHistory partnerId={partner.id} />
+      ) : draft?.section === section && write ? (
         <PartnerEditor
           draft={draft}
           locale={locale}
