@@ -7,10 +7,10 @@ AP00 status is historical evidence. The package reports record checks run in thi
 
 | Layer | Verified | Implemented | Partial | Missing |
 | --- | ---: | ---: | ---: | ---: |
-| Database | 10 | 23 | 47 | 77 |
-| Backend | 10 | 17 | 53 | 77 |
-| Frontend | 4 | 21 | 52 | 80 |
-| Tests | 4 | 0 | 73 | 80 |
+| Database | 13 | 23 | 46 | 75 |
+| Backend | 13 | 17 | 52 | 75 |
+| Frontend | 5 | 21 | 53 | 78 |
+| Tests | 5 | 0 | 74 | 78 |
 
 ## AP02.1 — Gemeinsamer Geschäftspartnerstamm
 
@@ -164,11 +164,11 @@ AP00 status is historical evidence. The package reports record checks run in thi
 
 | ID | Requirement | Database | Backend | Frontend | Tests | Next work or evidence |
 | --- | --- | --- | --- | --- | --- | --- |
-| BEZ-019 | Lieferantenbestellungen zum Artikel | partial | partial | partial | partial | Scoped article-filtered draft query and live Purchasing draft UI are available. Confirmed purchase orders, article-workspace navigation and approved order lifecycle remain open. |
-| LIE-043 | Offene Bestellungen | partial | partial | partial | partial | Scoped article-filtered draft query and live Purchasing draft UI are available. Confirmed purchase orders, article-workspace navigation and approved order lifecycle remain open. |
-| LIE-044 | Abgeschlossene Bestellungen | missing | missing | missing | missing | Define completion/closure criteria for received/cancelled/invoiced quantities and retain completed orders. |
-| LIE-045 | Lieferungen | partial | partial | partial | partial | Link receipt lines to supplier order, enforce remaining-quantity and retry rules, reuse Inventory movements under scoped contract. |
-| LIE-046 | Ausstehende Mengen | missing | missing | missing | missing | Derive from ordered minus accepted receipts/cancellations; avoid manually maintaining two authorities. |
+| BEZ-019 | Lieferantenbestellungen zum Artikel | verified | verified | partial | partial | Issued orders support scoped article filtering. The dedicated Inventory article-workspace link remains open. |
+| LIE-043 | Offene Bestellungen | verified | verified | partial | partial | Numbered orders with open and partial states can be filtered by supplier, article and status. The dedicated order list, full filters and personal columns remain open. |
+| LIE-044 | Abgeschlossene Bestellungen | partial | partial | partial | partial | Fully received orders reach completed and retain their history in the API and draft detail. Cancellation and other closure paths remain open. |
+| LIE-045 | Lieferungen | verified | verified | verified | verified | Posted stock receipts are linked to approved orders and Inventory movements. PostgreSQL and Chromium verify partial receipts, exact replay, no duplicate movement and rollback. |
+| LIE-046 | Ausstehende Mengen | partial | partial | partial | partial | Remaining normal quantities derive from issued lines minus committed receipts and display in the purchase unit. Cancellation quantities remain open. |
 | LIE-047 | Lieferantenretouren | missing | missing | missing | missing | Define outbound supplier RMA/return workflow, source receipt, credit and inventory reconciliation. |
 | LIE-048 | Ersatzlieferungen | missing | missing | missing | missing | Represent replacement tied to approved supplier claim and receipt transaction with quantity/effect history. |
 
