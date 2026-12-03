@@ -299,6 +299,7 @@ describe("adaptModuleSections", () => {
         "finance/accounts",
         "finance/cost-centers",
         "finance/currencies",
+        "finance/payment-conditions",
         "finance/ai",
         "webmail/settings",
         "cms/sites",
