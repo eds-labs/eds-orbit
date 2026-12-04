@@ -7548,12 +7548,13 @@
     {
       "requirementId": "LIE-014",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-4-konditionen.md#default-supplier-payment-term",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-014"
       ],
       "relatedIssues": [],
@@ -7561,9 +7562,10 @@
       "notes": [
         "Observed — Payables retain per-invoice dueDate and Finance aging consumes it; no vendor term defaults.",
         "Gap or follow-up — Specify due-date source, effective term versions and PO/invoice snapshots.",
-        "Audit dependencies — LIE-015, KUN-037"
+        "Audit dependencies — LIE-015, KUN-037",
+        "AP02.4 supplier payment term follow-up — The versioned supplier profile stores an optional Finance payment term reference. Warehouse draft creation validates it for the pricing date, supports manual selection or none, and retains the Finance version and values in the draft and issued purchase order. Accounts payable remains Finance-owned."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-04T07:06:22Z"
     },
     {
       "requirementId": "LIE-015",

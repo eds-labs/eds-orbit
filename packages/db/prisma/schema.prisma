@@ -4123,6 +4123,7 @@ model PurchasingSupplier {
   defaultLeadTimeDays Int?
   deliveryWeekdayMask Int?
   defaultPurchaseCurrency String?
+  defaultPaymentTermId String? @db.Uuid
   groupId           String?  @db.Uuid
   active            Boolean  @default(true)
   version           Int      @default(1)

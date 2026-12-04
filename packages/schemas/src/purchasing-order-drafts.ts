@@ -26,7 +26,8 @@ export const createOrderDraft = z
     expectedDefaultCurrency: currency.optional(),
     priceOn: dateString,
     requestedDeliveryOn: dateString.optional(),
-    paymentTermId: uuid.optional(),
+    paymentTermId: uuid.nullable().optional(),
+    expectedDefaultPaymentTermId: uuid.nullable().optional(),
     language: z.string().trim().min(2).max(64).optional(),
     lines: z.array(draftLineInput).min(1).max(20),
   })
@@ -58,6 +59,7 @@ const orderDraftSummary = z.strictObject({
 });
 
 const paymentTermSnapshot = z.strictObject({
+  supplierVersion: version.optional(),
   id: uuid,
   name: z.string(),
   version,

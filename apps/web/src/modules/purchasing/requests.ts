@@ -134,6 +134,17 @@ export function purchasingError(error: unknown, locale: Locale) {
         "Die Beschaffungsgrundlage hat sich geändert. Prüfe Quelle, Preis und Konditionen vor einer erneuten Freigabe.",
         "The purchasing data has changed. Check the source, price and payment terms before approving another draft.",
       );
+    case "FINANCE_DISABLED":
+      return L(
+        "Zahlungsziele sind verfügbar, sobald Finance für dieses Projekt aktiv ist.",
+        "Payment terms are available when Finance is enabled for this project.",
+      );
+    case "PAYMENT_CONDITION_UNAVAILABLE":
+    case "PAYMENT_CONDITION_KIND_MISMATCH":
+      return L(
+        "Das Zahlungsziel ist für diese Auswahl nicht gültig. Wähle eine verfügbare Kondition.",
+        "The payment term is invalid for this selection. Choose an available term.",
+      );
     case "RETRY_CONFLICT":
       return L(
         "Diese Anfrage wurde bereits mit anderen Angaben verarbeitet. Prüfe die vorhandene Bestellung oder den Wareneingang.",

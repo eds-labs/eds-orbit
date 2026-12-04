@@ -70,6 +70,7 @@ export const supplier = z.strictObject({
   website: z.string().nullable(),
   defaultLeadTimeDays: leadTimeDays.nullable(),
   defaultPurchaseCurrency: currencyCode.nullable(),
+  defaultPaymentTermId: uuid.nullable(),
   active: z.boolean(),
   version,
 });
@@ -116,6 +117,7 @@ const supplierFields = {
   website: supplierWebsite.nullable().optional(),
   defaultLeadTimeDays: leadTimeDays.nullable().optional(),
   defaultPurchaseCurrency: currencyCode.nullable().optional(),
+  defaultPaymentTermId: uuid.nullable().optional(),
 };
 
 export const createSupplier = z.union([

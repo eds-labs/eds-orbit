@@ -43,6 +43,10 @@ import { SupplierDropshipping } from "./supplier-dropshipping";
 import { SupplierOrderConditions } from "./supplier-order-conditions";
 import { SupplierStock } from "./supplier-stock";
 import {
+  PurchasePaymentTermChoice,
+  usePurchasePaymentTerms,
+} from "./purchase-payment-term-choice";
+import {
   RegisterSupplierDialog,
   SupplierGroupDialog,
 } from "./supplier-dialogs";
@@ -73,6 +77,7 @@ type Draft = Pick<
   | "groupId"
   | "ownCustomerNumber"
   | "defaultPurchaseCurrency"
+  | "defaultPaymentTermId"
   | "legalForm"
   | "website"
 > & { defaultLeadTimeDays: string | number | null };
@@ -208,6 +213,12 @@ function Workspace() {
   );
   const values = draft?.id === activeId ? draft : record;
   const dirty = draft !== null && draft.id === activeId;
+  const paymentTerms = usePurchasePaymentTerms({
+    base,
+    supplierId: activeId ?? "",
+    currentId: values?.defaultPaymentTermId,
+    enabled: visible && section === "general" && Boolean(values) && canWrite,
+  });
 
   function edit(changes: Partial<Draft>) {
     if (!values) return;
@@ -218,6 +229,7 @@ function Workspace() {
       groupId,
       ownCustomerNumber,
       defaultPurchaseCurrency,
+      defaultPaymentTermId,
       legalForm,
       website,
       defaultLeadTimeDays,
@@ -229,6 +241,7 @@ function Workspace() {
       groupId,
       ownCustomerNumber,
       defaultPurchaseCurrency,
+      defaultPaymentTermId,
       legalForm,
       website,
       defaultLeadTimeDays,
@@ -299,6 +312,9 @@ function Workspace() {
         ...(website !== record.website ? { website } : {}),
         ...(draft.defaultPurchaseCurrency !== record.defaultPurchaseCurrency
           ? { defaultPurchaseCurrency: draft.defaultPurchaseCurrency }
+          : {}),
+        ...(draft.defaultPaymentTermId !== record.defaultPaymentTermId
+          ? { defaultPaymentTermId: draft.defaultPaymentTermId }
           : {}),
         ...(defaultLeadTimeDays !== record.defaultLeadTimeDays
           ? { defaultLeadTimeDays }
@@ -697,6 +713,18 @@ function Workspace() {
               ))}
             </select>
           </label>
+          <PurchasePaymentTermChoice
+            label={L("Standard-Zahlungsziel", "Default payment term")}
+            locale={locale}
+            value={values.defaultPaymentTermId}
+            options={paymentTerms}
+            disabled={isSaving}
+            change={
+              canWrite
+                ? (id) => edit({ defaultPaymentTermId: id ?? null })
+                : undefined
+            }
+          />
           <label className={styles.field}>
             <span className="field-label">
               {L(

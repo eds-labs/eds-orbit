@@ -134,6 +134,7 @@ const AP02_MIGRATIONS = [
   "202612030129_purchasing_supplier_freight",
   "202612030130_purchasing_supplier_delivery_days",
   "202612040131_purchasing_default_currency",
+  "202612040132_purchasing_default_payment_term",
 ] as const;
 
 export async function extendAp02GrantProbe(query: (statement: string) => Promise<unknown>) {

@@ -171,6 +171,37 @@ export function PurchaseOrderDeliveryDaysFields({
   );
 }
 
+export function PurchaseOrderPaymentTermFields({
+  term,
+  locale,
+}: {
+  term: PurchaseOrder["paymentTerm"];
+  locale: Locale;
+}) {
+  const L = label(locale);
+  const dueDays = term
+    ? new Intl.NumberFormat(locale, {
+        style: "unit",
+        unit: "day",
+        unitDisplay: "long",
+      }).format(term.dueDays)
+    : null;
+  return (
+    <>
+      <div>
+        <dt>{L("Zahlungsziel", "Payment term")}</dt>
+        <dd>{term?.name ?? "—"}</dd>
+      </div>
+      {dueDays && (
+        <div>
+          <dt>{L("Zahlungsfrist", "Payment period")}</dt>
+          <dd>{dueDays}</dd>
+        </div>
+      )}
+    </>
+  );
+}
+
 export function PurchaseOrderOverview({ order }: { order: PurchaseOrder }) {
   const { project, locale } = useWorkspace();
   const L = label(locale);
@@ -217,10 +248,10 @@ export function PurchaseOrderOverview({ order }: { order: PurchaseOrder }) {
         <dt>{L("Währung", "Currency")}</dt>
         <dd>{order.currency}</dd>
       </div>
-      <div>
-        <dt>{L("Zahlungskondition", "Payment term")}</dt>
-        <dd>{order.paymentTerm?.name ?? "—"}</dd>
-      </div>
+      <PurchaseOrderPaymentTermFields
+        term={order.paymentTerm}
+        locale={locale}
+      />
       {order.commercialAmounts && (
         <PurchaseOrderAmountFields
           amounts={order.commercialAmounts}

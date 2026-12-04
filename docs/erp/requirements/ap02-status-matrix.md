@@ -7,10 +7,10 @@ AP00 status is historical evidence. The package reports record checks run in thi
 
 | Layer | Verified | Implemented | Partial | Missing |
 | --- | ---: | ---: | ---: | ---: |
-| Database | 86 | 0 | 31 | 40 |
-| Backend | 86 | 0 | 31 | 40 |
-| Frontend | 85 | 0 | 29 | 43 |
-| Tests | 85 | 0 | 29 | 43 |
+| Database | 87 | 0 | 30 | 40 |
+| Backend | 87 | 0 | 30 | 40 |
+| Frontend | 86 | 0 | 28 | 43 |
+| Tests | 86 | 0 | 28 | 43 |
 
 ## AP02.1 — Gemeinsamer Geschäftspartnerstamm
 
@@ -110,7 +110,7 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | KUN-046 | Standardversandart | missing | missing | missing | missing | Bind an optional eligible service to the customer only after the logistics rule model is known. |
 | KUN-047 | Lieferbedingungen | missing | missing | missing | missing | Define default and per-order override; retain agreed terms on documents. |
 | KUN-048 | Versandhinweise | missing | missing | missing | missing | Define instructions with edit/view privacy and whether an order snapshots them. |
-| LIE-014 | Zahlungsziel | partial | partial | partial | partial | Specify due-date source, effective term versions and PO/invoice snapshots. |
+| LIE-014 | Zahlungsziel | verified | verified | verified | verified | The versioned supplier profile stores an optional Finance payment term reference. Warehouse draft creation validates it for the pricing date, supports manual selection or none, and retains the Finance version and values in the draft and issued purchase order. Accounts payable remains Finance-owned. |
 | LIE-015 | Skonto | missing | missing | missing | missing | Add effective skonto schedules plus amount/tax/accounting policy. |
 | LIE-016 | Zahlungsart | missing | missing | missing | missing | Decide instrument/method, validity and who is allowed to see/change it. |
 | LIE-017 | Währung | verified | verified | verified | verified | The versioned supplier profile stores an optional purchase currency. A new warehouse draft uses the explicit currency first, then the supplier default, and resolves exact same-currency pricing. Drafts retain the applied currency and, for inheritance, the supplier version. |

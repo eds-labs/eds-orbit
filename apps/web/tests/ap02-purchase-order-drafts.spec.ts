@@ -316,3 +316,261 @@ test("uses the supplier purchase currency and preserves an explicit alternative"
   expect(historical.status(), await historical.text()).toBe(200);
   expect(await historical.json()).toEqual(inherited);
 });
+
+test("uses a supplier payment term and supports an explicit override or no term", async ({
+  page,
+}, testInfo) => {
+  const { projectId } = JSON.parse(readFileSync(SEED, "utf8")) as {
+    projectId: string;
+  };
+  const suffix = Date.now();
+  const api = `/api/projects/${projectId}`;
+  const draftsPath = `${api}/purchasing/order-drafts`;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  const headers = { origin: new URL(page.url()).origin };
+  async function create<T>(path: string, data: object): Promise<T> {
+    const response = await page.request.post(api + path, { headers, data });
+    expect(response.status(), await response.text()).toBe(200);
+    return response.json();
+  }
+
+  async function createTerm(
+    name: string,
+    dueDays: number,
+    validFrom: string | null,
+  ) {
+    return await create<{
+      id: string;
+      version: number;
+      code: string;
+      name: string;
+    }>("/finance/payment-conditions", {
+      kind: "term",
+      code: `AP02-NET-${dueDays}-${suffix}`,
+      name: `${name} ${suffix}`,
+      validFrom,
+      validUntil: null,
+      dueDays,
+      discount: null,
+    });
+  }
+  const original = await createTerm("AP02 supplier Net 30", 30, "2026-12-01");
+  const alternate = await createTerm("AP02 updated supplier Net 20", 20, null);
+  const override = await createTerm("AP02 manual Net 45", 45, null);
+  const supplier = await create<{ id: string; version: number }>(
+    "/purchasing/suppliers",
+    {
+      partnerName: `AP02 Draft Terms Vendor ${suffix}`,
+      defaultPurchaseCurrency: "EUR",
+    },
+  );
+  const supplierPath = `${api}/purchasing/suppliers/${supplier.id}`;
+  async function setSupplierTerm(
+    version: number,
+    defaultPaymentTermId: string,
+  ) {
+    const response = await page.request.patch(supplierPath, {
+      headers,
+      data: { version, defaultPaymentTermId },
+    });
+    expect(response.status(), await response.text()).toBe(200);
+    return response.json();
+  }
+  const configured = await setSupplierTerm(supplier.version, original.id);
+  const article = await create<{ id: string }>("/inventory/articles", {
+    sku: `DRAFT-TERM-${suffix}`,
+    name: `Synthetic draft payment item ${suffix}`,
+    baseUnitCode: "piece",
+    location: "Receipt bay",
+    activate: true,
+  });
+  const sourcesPath = `/purchasing/suppliers/${supplier.id}/sources`;
+  const source = await create<{ id: string; version: number }>(sourcesPath, {
+    articleId: article.id,
+    supplierSku: "AP02-DRAFT-TERMS",
+  });
+  await create(`${sourcesPath}/${source.id}/prices`, {
+    version: source.version,
+    unitCode: "piece",
+    currency: "EUR",
+    net: "12.000001",
+    validFrom: "2026-01-01",
+  });
+
+  await page.goto(`/p/${projectId}/purchasing?supplier=${supplier.id}`);
+  const sections = page.getByRole("navigation", { name: "Detail sections" });
+  await sections.getByRole("button", { name: "Sources", exact: true }).click();
+  await page.getByRole("button", { name: "Prices", exact: true }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "Purchase prices",
+    exact: true,
+  });
+  await dialog.getByText("Purchase order drafts", { exact: true }).click();
+  const form = dialog.getByRole("form", {
+    name: "Purchase order draft",
+    exact: true,
+  });
+  const term = form.getByRole("combobox", {
+    name: "Payment term",
+    exact: true,
+  });
+  const selectedTerm = term.locator("option:checked");
+  const currency = form.getByRole("combobox", {
+    name: "Currency",
+    exact: true,
+  });
+  const unit = form.getByRole("combobox", {
+    name: "Purchasing unit",
+    exact: true,
+  });
+  const date = form.getByLabel("Price date", { exact: true });
+  const quantity = form.getByLabel("Quantity", { exact: true });
+  const submit = form.getByRole("button", {
+    name: "Save order draft",
+    exact: true,
+  });
+  async function saveDraft() {
+    const [response] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === draftsPath &&
+          response.request().method() === "POST",
+      ),
+      submit.click(),
+    ]);
+    return response;
+  }
+
+  await unit.selectOption("piece");
+  await quantity.fill("3");
+  await date.fill("2026-11-30");
+  await expect(
+    form.getByText("12.000001 EUR / piece", { exact: true }),
+  ).toBeVisible();
+  await expect(selectedTerm).toHaveText(
+    "Supplier default · Unavailable in Finance",
+  );
+  await expect(submit).toBeDisabled();
+
+  await date.fill("2026-12-01");
+  await expect(selectedTerm).toHaveText(
+    `Supplier default: ${original.name} (${original.code})`,
+  );
+  await expect(submit).toBeEnabled();
+  await term.scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: testInfo.outputPath("ap02-supplier-payment-term-draft-1440.png"),
+  });
+  const inherited = await saveDraft();
+  expect(inherited.status(), await inherited.text()).toBe(200);
+  expect(inherited.request().postDataJSON()).toMatchObject({
+    expectedDefaultPaymentTermId: original.id,
+  });
+  expect(inherited.request().postDataJSON()).not.toHaveProperty(
+    "paymentTermId",
+  );
+  const historical = await inherited.json();
+  expect(historical.paymentTerm).toMatchObject({
+    id: original.id,
+    version: original.version,
+    name: original.name,
+    dueDays: 30,
+  });
+  await expect(dialog.getByText("30 days", { exact: true })).toBeVisible();
+
+  await setSupplierTerm(configured.version, alternate.id);
+  const stale = await saveDraft();
+  expect(stale.status()).toBe(409);
+  expect(await stale.json()).toMatchObject({
+    error: { code: "PURCHASE_DEFAULT_PAYMENT_TERM_CHANGED" },
+  });
+  await expect(form.getByRole("alert")).toHaveText(
+    "The supplier’s default payment term changed. Review your selection again.",
+  );
+  await expect(selectedTerm).toHaveText(
+    `Supplier default: ${alternate.name} (${alternate.code})`,
+  );
+  await expect(currency.locator("option:checked")).toHaveText(
+    "Supplier default (EUR)",
+  );
+  await expect(unit).toHaveValue("piece");
+  await expect(date).toHaveValue("2026-12-01");
+  await expect(quantity).toHaveValue("3");
+
+  await term.selectOption(override.id);
+  await expect(submit).toBeEnabled();
+  for (const width of [761, 760, 320, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await term.scrollIntoViewIfNeeded();
+    await expect(term).toBeInViewport();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+  }
+  await page.screenshot({
+    path: testInfo.outputPath("ap02-supplier-payment-term-draft-390.png"),
+  });
+  const manual = await saveDraft();
+  expect(manual.status(), await manual.text()).toBe(200);
+  expect(manual.request().postDataJSON()).toMatchObject({
+    paymentTermId: override.id,
+  });
+  expect(manual.request().postDataJSON()).not.toHaveProperty(
+    "expectedDefaultPaymentTermId",
+  );
+  expect(await manual.json()).toMatchObject({
+    paymentTerm: { id: override.id, name: override.name, dueDays: 45 },
+  });
+
+  await term.selectOption({ label: "No payment term" });
+  const cleared = await saveDraft();
+  expect(cleared.status(), await cleared.text()).toBe(200);
+  expect(cleared.request().postDataJSON()).toMatchObject({
+    paymentTermId: null,
+  });
+  expect(await cleared.json()).toMatchObject({ paymentTerm: null });
+
+  const previousDraft = await page.request.get(
+    `${draftsPath}/${historical.id}`,
+  );
+  expect(previousDraft.status(), await previousDraft.text()).toBe(200);
+  expect(await previousDraft.json()).toEqual(historical);
+  await dialog
+    .getByRole("button", {
+      name: `Draft ${historical.id.slice(0, 8)}`,
+      exact: true,
+    })
+    .click();
+  await expect(dialog.getByText("30 days", { exact: true })).toBeVisible();
+  await dialog
+    .getByRole("textbox", { name: "Recipient", exact: true })
+    .fill("Synthetic Warehouse");
+  await dialog
+    .getByRole("textbox", { name: "Street", exact: true })
+    .fill("1 Synthetic Lane");
+  await dialog
+    .getByRole("textbox", { name: "Postal code", exact: true })
+    .fill("10115");
+  await dialog
+    .getByRole("textbox", { name: "City", exact: true })
+    .fill("Berlin");
+  await dialog
+    .getByRole("textbox", { name: "Country code", exact: true })
+    .fill("DE");
+  const [approval] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname ===
+          `${draftsPath}/${historical.id}/issue` &&
+        response.request().method() === "POST",
+    ),
+    dialog.getByRole("button", { name: "Approve order", exact: true }).click(),
+  ]);
+  expect(approval.status(), await approval.text()).toBe(200);
+  const order = await approval.json();
+  expect(order.paymentTerm).toEqual(historical.paymentTerm);
+  await page.goto(`/p/${projectId}/purchasing/orders?order=${order.id}`);
+  await expect(page.getByText(original.name, { exact: true })).toBeVisible();
+  await expect(page.getByText("30 days", { exact: true })).toBeVisible();
+});

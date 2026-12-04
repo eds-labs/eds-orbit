@@ -217,6 +217,7 @@ export async function saveOrderDraft(
       partnerId: true,
       version: true,
       defaultPurchaseCurrency: true,
+      defaultPaymentTermId: true,
     },
   });
   if (!supplier) throw new DomainError("NOT_FOUND", 404);
@@ -231,6 +232,17 @@ export async function saveOrderDraft(
   const currency = input.currency ?? supplier.defaultPurchaseCurrency;
   if (currency === null)
     throw new DomainError("PURCHASE_CURRENCY_REQUIRED", 422);
+  const inheritPaymentTerm = input.paymentTermId === undefined;
+  if (
+    inheritPaymentTerm &&
+    input.expectedDefaultPaymentTermId !== undefined &&
+    input.expectedDefaultPaymentTermId !== supplier.defaultPaymentTermId
+  ) {
+    throw new DomainError("PURCHASE_DEFAULT_PAYMENT_TERM_CHANGED", 409);
+  }
+  const paymentTermId = inheritPaymentTerm
+    ? supplier.defaultPaymentTermId
+    : input.paymentTermId;
   const { name: supplierName } = await requirePartnerIdentity(
     tx,
     scope,
@@ -247,9 +259,9 @@ export async function saveOrderDraft(
   const articles = await purchasingArticleReferences(tx, scope, articleIds);
   const byArticle = new Map(articles.map(({ id, sku }) => [id, sku]));
   let paymentTerm: OrderDraft["paymentTerm"] = null;
-  if (input.paymentTermId) {
+  if (paymentTermId) {
     const term = await resolvePaymentCondition(tx, scope, {
-      id: input.paymentTermId,
+      id: paymentTermId,
       kind: "term",
       on: input.priceOn,
     });
@@ -261,6 +273,7 @@ export async function saveOrderDraft(
       version: term.version,
       dueDays: term.dueDays,
       discount: term.discount,
+      ...(inheritPaymentTerm ? { supplierVersion: supplier.version } : {}),
     };
   }
   const id = randomUUID();

@@ -4,6 +4,7 @@ import { authDb, scoped } from "../../../packages/db/src/index.ts";
 import type { z } from "zod";
 import type { orderDraft } from "../../../packages/schemas/src/purchasing-order-drafts.ts";
 import type { PurchaseOrder } from "../../../packages/schemas/src/purchasing-orders.ts";
+import type { SupplierPaymentTermOptionsView } from "../../../packages/schemas/src/purchasing-payment-terms.ts";
 import type {
   SourcePrice,
   Supplier,
@@ -85,7 +86,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           : grant,
       );
       app = await buildServer();
-      for (const [index, role] of ["owner", "viewer"].entries()) {
+      for (const [index, role] of ["owner", "editor", "viewer"].entries()) {
         const email = `ap02-purchase-draft-${randomUUID()}@example.invalid`;
         const password = randomBytes(24).toString("base64url");
         const { user } = await makeAuth().api.signUpEmail({
@@ -126,7 +127,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             workspaceId,
             name,
             members: {
-              create: { userId: accounts.get("viewer")!.id, role: "viewer" },
+              create: ["editor", "viewer"].map((role) => ({
+                userId: accounts.get(role)!.id,
+                role,
+              })),
             },
           },
         });
@@ -145,6 +149,15 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       }
       projectId = await createProject("Order draft pilot");
       otherProjectId = await createProject("Sibling order drafts");
+      await authDb.projectMemberModuleRole.create({
+        data: {
+          workspaceId,
+          projectId,
+          moduleId: "finance",
+          userId: accounts.get("editor")!.id,
+          role: "none",
+        },
+      });
     });
 
     afterAll(async () => {
@@ -805,6 +818,377 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           tx.purchasingOrderDraft.count({ where: { supplierId: supplier.id } }),
         ),
       ).toBe(3);
+    });
+    it("inherits and pins a scoped Finance payment term with explicit overrides", async () => {
+      const suppliers = "/purchasing/suppliers";
+      const drafts = "/purchasing/order-drafts";
+      const conditions = "/finance/payment-conditions";
+      const termFields = {
+        kind: "term",
+        dueDays: 30,
+        discount: { days: 10, basisPoints: 200 },
+        validFrom: null,
+        validUntil: null,
+      };
+      const createTerm = (
+        code: string,
+        extra: object = {},
+        project = projectId,
+      ) =>
+        success<{ id: string; version: number }>(
+          request(
+            "POST",
+            conditions,
+            { ...termFields, code, name: code, ...extra },
+            "owner",
+            project,
+          ),
+        );
+      const original = await createTerm("DRAFT-DEFAULT-TERM");
+      const replacement = await createTerm("DRAFT-DEFAULT-ALTERNATE");
+      const priceOn = "2026-12-01";
+      const dated = await createTerm("DRAFT-DATED-TERM", {
+        dueDays: 14,
+        discount: null,
+        validFrom: priceOn,
+        validUntil: priceOn,
+      });
+      const foreign = await createTerm(
+        "DRAFT-FOREIGN-TERM",
+        {},
+        otherProjectId,
+      );
+      const method = await success<{ id: string }>(
+        request("POST", conditions, {
+          kind: "method",
+          code: "DRAFT-DEFAULT-METHOD",
+          name: "Synthetic transfer method",
+          validFrom: null,
+          validUntil: null,
+        }),
+      );
+      const supplierName = "Synthetic payment term supplier";
+      const supplier = await success<Supplier>(
+        request(
+          "POST",
+          suppliers,
+          { partnerName: supplierName, defaultPaymentTermId: original.id },
+          "editor",
+        ),
+      );
+      const supplierPath = `${suppliers}/${supplier.id}`;
+      const options = `${supplierPath}/payment-term-options`;
+      expect(supplier.defaultPaymentTermId).toBe(original.id);
+      await failure(
+        request("GET", `${conditions}?kind=term`, undefined, "editor"),
+        404,
+        "MODULE_NOT_AVAILABLE",
+      );
+      await failure(
+        request("GET", options, undefined, "viewer"),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        request("GET", options, undefined, "owner", otherProjectId),
+        404,
+        "NOT_FOUND",
+      );
+      await failure(
+        request(
+          "PATCH",
+          supplierPath,
+          { version: supplier.version, defaultPaymentTermId: replacement.id },
+          "viewer",
+        ),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        request(
+          "PATCH",
+          supplierPath,
+          { version: supplier.version, defaultPaymentTermId: method.id },
+          "editor",
+        ),
+        422,
+        "PAYMENT_CONDITION_KIND_MISMATCH",
+      );
+      await failure(
+        request(
+          "PATCH",
+          supplierPath,
+          { version: supplier.version, defaultPaymentTermId: foreign.id },
+          "editor",
+        ),
+        404,
+        "NOT_FOUND",
+      );
+      expect(
+        await success<SupplierPaymentTermOptionsView>(
+          request(
+            "GET",
+            `${options}?on=${priceOn}&q=DRAFT-DATED&currentId=${foreign.id}`,
+            undefined,
+            "editor",
+          ),
+        ),
+      ).toEqual({
+        defaultPaymentTermId: original.id,
+        payment: {
+          items: [
+            {
+              id: dated.id,
+              code: "DRAFT-DATED-TERM",
+              name: "DRAFT-DATED-TERM",
+            },
+          ],
+          current: null,
+          hasMore: false,
+        },
+      });
+      expect(
+        await success<SupplierPaymentTermOptionsView>(
+          request(
+            "GET",
+            `${options}?on=2026-12-02&q=DRAFT-DATED`,
+            undefined,
+            "editor",
+          ),
+        ),
+      ).toEqual({
+        defaultPaymentTermId: original.id,
+        payment: {
+          items: [],
+          current: {
+            id: original.id,
+            code: "DRAFT-DEFAULT-TERM",
+            name: "DRAFT-DEFAULT-TERM",
+          },
+          hasMore: false,
+        },
+      });
+
+      const { id: articleId } = await success<{ id: string }>(
+        request("POST", "/inventory/articles", {
+          sku: "AP02-DRAFT-PAYMENT-TERM",
+          name: "Synthetic payment term component",
+          baseUnitCode: "piece",
+          location: "Payment term fixture bay",
+          activate: true,
+        }),
+      );
+      const source = await success<{ id: string; version: number }>(
+        request("POST", `${supplierPath}/sources`, {
+          articleId,
+          supplierSku: "TERM-001",
+        }),
+      );
+      const price = await success<SourcePrice>(
+        request("POST", `${supplierPath}/sources/${source.id}/prices`, {
+          version: source.version,
+          unitCode: "piece",
+          currency: "EUR",
+          net: "12.123456",
+          validFrom: "2026-01-01",
+        }),
+      );
+      const input = {
+        supplierId: supplier.id,
+        currency: "EUR",
+        priceOn,
+        lines: [
+          {
+            sourceId: source.id,
+            expectedSourceVersion: price.sourceVersion,
+            expectedPriceId: price.id,
+            unitCode: "piece",
+            quantity: "1",
+          },
+        ],
+      };
+      type Draft = z.output<typeof orderDraft>;
+      const create = (override: object) =>
+        request(
+          "POST",
+          drafts,
+          { ...input, requestId: randomUUID(), ...override },
+          "editor",
+        );
+      const automatic = {
+        ...input,
+        requestId: randomUUID(),
+        expectedDefaultPaymentTermId: original.id,
+      };
+      const inherited = await success<Draft>(
+        request("POST", drafts, automatic, "editor"),
+      );
+      expect(inherited.paymentTerm).toEqual({
+        id: original.id,
+        name: "DRAFT-DEFAULT-TERM",
+        dueDays: 30,
+        discount: { days: 10, basisPoints: 200 },
+        version: original.version,
+        supplierVersion: supplier.version,
+      });
+      const manuallySelected = await success<Draft>(
+        create({
+          paymentTermId: dated.id,
+          expectedDefaultPaymentTermId: foreign.id,
+        }),
+      );
+      expect(manuallySelected.paymentTerm).toEqual({
+        id: dated.id,
+        name: "DRAFT-DATED-TERM",
+        dueDays: 14,
+        discount: null,
+        version: dated.version,
+      });
+      await failure(
+        create({ paymentTermId: dated.id, priceOn: "2026-12-02" }),
+        409,
+        "PAYMENT_CONDITION_UNAVAILABLE",
+      );
+      await failure(create({ paymentTermId: foreign.id }), 404, "NOT_FOUND");
+      expect(
+        (await success<Draft>(create({ paymentTermId: null }))).paymentTerm,
+      ).toBeNull();
+
+      const changed = await success<Supplier>(
+        request(
+          "PATCH",
+          supplierPath,
+          { version: supplier.version, defaultPaymentTermId: replacement.id },
+          "editor",
+        ),
+      );
+      for (const expected of [original.id, null]) {
+        await failure(
+          create({ expectedDefaultPaymentTermId: expected }),
+          409,
+          "PURCHASE_DEFAULT_PAYMENT_TERM_CHANGED",
+        );
+      }
+      const pending = await success<Draft>(
+        create({ expectedDefaultPaymentTermId: replacement.id }),
+      );
+      expect(pending.paymentTerm).toMatchObject({
+        id: replacement.id,
+        supplierVersion: changed.version,
+      });
+      const issue = {
+        requestId: randomUUID(),
+        shipTo: {
+          name: "Synthetic term consignee",
+          street: "7 Fixture Road",
+          postalCode: "10115",
+          city: "Berlin",
+          country: "DE",
+        },
+      };
+      const issued = await success<PurchaseOrder>(
+        request("POST", `${drafts}/${inherited.id}/issue`, issue),
+      );
+      expect(issued.paymentTerm).toEqual(inherited.paymentTerm);
+      await success(
+        request("PATCH", `${conditions}/${replacement.id}`, {
+          ...termFields,
+          version: replacement.version,
+          dueDays: 31,
+          name: "Revised alternate term",
+        }),
+      );
+      await failure(
+        request("POST", `${drafts}/${pending.id}/issue`, {
+          ...issue,
+          requestId: randomUUID(),
+        }),
+        409,
+        "PAYMENT_CONDITION_CHANGED",
+      );
+
+      const setFinanceEnabled = (enabled: boolean) =>
+        scoped(workspaceId, projectId, (tx) =>
+          tx.projectModule.updateMany({
+            where: { projectId, moduleId: "finance" },
+            data: { enabled },
+          }),
+        );
+      await setFinanceEnabled(false);
+      try {
+        expect(await success(request("GET", options))).toEqual({
+          defaultPaymentTermId: replacement.id,
+          payment: null,
+        });
+        expect(
+          await success(request("POST", drafts, automatic, "editor")),
+        ).toEqual(inherited);
+        expect(
+          await success(
+            request("GET", `${drafts}/${pending.id}`, undefined, "editor"),
+          ),
+        ).toEqual(pending);
+        expect(
+          await success(request("GET", `/purchasing/orders/${issued.id}`)),
+        ).toEqual(issued);
+        expect(
+          await success(
+            request("POST", `${drafts}/${inherited.id}/issue`, issue),
+          ),
+        ).toEqual(issued);
+        await failure(create({}), 404, "FINANCE_DISABLED");
+        await failure(
+          create({ paymentTermId: original.id }),
+          404,
+          "FINANCE_DISABLED",
+        );
+        expect(
+          (await success<Draft>(create({ paymentTermId: null }))).paymentTerm,
+        ).toBeNull();
+        await failure(
+          request(
+            "PATCH",
+            supplierPath,
+            { version: changed.version, defaultPaymentTermId: original.id },
+            "editor",
+          ),
+          404,
+          "FINANCE_DISABLED",
+        );
+        const updated = await success<Supplier>(
+          request(
+            "PATCH",
+            supplierPath,
+            {
+              version: changed.version,
+              ownCustomerNumber: "NO-FINANCE",
+              defaultPaymentTermId: replacement.id,
+            },
+            "editor",
+          ),
+        );
+        expect(updated.defaultPaymentTermId).toBe(replacement.id);
+        const cleared = await success<Supplier>(
+          request(
+            "PATCH",
+            supplierPath,
+            { version: updated.version, defaultPaymentTermId: null },
+            "editor",
+          ),
+        );
+        expect(cleared.defaultPaymentTermId).toBeNull();
+        await failure(
+          create({ expectedDefaultPaymentTermId: replacement.id }),
+          409,
+          "PURCHASE_DEFAULT_PAYMENT_TERM_CHANGED",
+        );
+        expect(
+          (await success<Draft>(create({ expectedDefaultPaymentTermId: null })))
+            .paymentTerm,
+        ).toBeNull();
+      } finally {
+        await setFinanceEnabled(true);
+      }
     });
   },
 );

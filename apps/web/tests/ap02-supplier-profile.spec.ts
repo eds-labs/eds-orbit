@@ -518,3 +518,153 @@ test("edits localized supplier delivery days, preserves a stale draft and clears
     deliveryWeekdays: null,
   });
 });
+
+test("stores the supplier default payment term and clears it when Finance is unavailable", async ({
+  page,
+  playwright,
+}, testInfo) => {
+  const { projectId } = JSON.parse(readFileSync(SEED, "utf8")) as {
+    projectId: string;
+  };
+  const id = randomUUID().slice(0, 8).toUpperCase();
+  const api = `/api/projects/${projectId}`;
+  const purchasing = `${api}/purchasing`;
+  const project = `/p/${projectId}`;
+  const supplierName = `AP02 Supplier Payment Term ${id}`;
+  const termName = `AP02 Supplier Net 30 ${id}`;
+  const termCode = `P-NET30-${id}`;
+  await signIn(page);
+  const headers = { origin: new URL(page.url()).origin };
+  const created = await page.request.post(`${purchasing}/suppliers`, {
+    headers,
+    data: { partnerName: supplierName },
+  });
+  expect(created.status(), await created.text()).toBe(200);
+  const supplier = (await created.json()) as {
+    id: string;
+    defaultPaymentTermId: string | null;
+  };
+  expect(supplier.defaultPaymentTermId).toBeNull();
+  const supplierPath = `${purchasing}/suppliers/${supplier.id}`;
+  const optionsPath = `${supplierPath}/payment-term-options`;
+  const term = await page.request.post(`${api}/finance/payment-conditions`, {
+    headers,
+    data: {
+      kind: "term",
+      code: termCode,
+      name: termName,
+      validFrom: null,
+      validUntil: null,
+      dueDays: 30,
+      discount: { days: 10, basisPoints: 150 },
+    },
+  });
+  expect(term.status(), await term.text()).toBe(200);
+  const { id: termId } = (await term.json()) as { id: string };
+
+  const anonymous = await playwright.request.newContext({
+    baseURL: headers.origin,
+  });
+  try {
+    expect((await anonymous.get(optionsPath)).status()).toBe(401);
+  } finally {
+    await anonymous.dispose();
+  }
+
+  await page.goto(`${project}/purchasing`);
+  await page
+    .getByRole("textbox", { name: "Find suppliers" })
+    .fill(supplierName);
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByRole("button", { name: supplierName, exact: true }).click();
+  const choice = page.getByRole("combobox", {
+    name: "Default payment term",
+    exact: true,
+  });
+  await expect(choice).toHaveValue("");
+  await choice.selectOption({ label: `${termName} (${termCode})` });
+  await page.getByRole("button", { name: "Open full view" }).click();
+  await expect(page.getByRole("heading", { name: supplierName })).toBeFocused();
+  await expect(choice).toHaveValue(termId);
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await save.click();
+  await expect(page.getByText("Supplier saved.")).toBeVisible();
+  expect(await (await page.request.get(supplierPath)).json()).toMatchObject({
+    defaultPaymentTermId: termId,
+  });
+  const options = await page.request.get(optionsPath);
+  expect(options.status(), await options.text()).toBe(200);
+  expect(options.headers()["cache-control"]).toContain("no-store");
+  expect(await options.json()).toMatchObject({
+    defaultPaymentTermId: termId,
+    payment: { current: { id: termId, name: termName, code: termCode } },
+  });
+  for (const width of [320, 390, 760, 761, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(choice).toHaveValue(termId);
+    await choice.scrollIntoViewIfNeeded();
+    await expect(choice).toBeInViewport();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+    if (width === 390) {
+      await choice.evaluate((select) =>
+        select.scrollIntoView({ block: "center" }),
+      );
+      await expect(choice).toBeInViewport({ ratio: 1 });
+      await page.screenshot({
+        path: testInfo.outputPath("ap02-supplier-payment-term-profile-390.png"),
+      });
+    }
+  }
+
+  const financeToggle = `${api}/modules/finance`;
+  const disableFinance = await page.request.put(financeToggle, {
+    headers,
+    data: { enabled: false },
+  });
+  expect(disableFinance.status(), await disableFinance.text()).toBe(200);
+  try {
+    await page.reload();
+    await expect(
+      choice.getByRole("option", {
+        name: "Saved payment term · Unavailable in Finance",
+        exact: true,
+      }),
+    ).toHaveAttribute("disabled", "");
+    await expect(choice).toHaveValue(termId);
+    await page
+      .getByRole("textbox", { name: "Supplier website" })
+      .fill("https://supplier-payment-term.example.invalid");
+    const saveWebsite = page.waitForRequest(
+      (request) =>
+        request.method() === "PATCH" &&
+        new URL(request.url()).pathname === supplierPath,
+    );
+    await save.click();
+    expect((await saveWebsite).postDataJSON()).not.toHaveProperty(
+      "defaultPaymentTermId",
+    );
+    await expect(page.getByText("Supplier saved.")).toBeVisible();
+    await expect(choice).toHaveValue(termId);
+
+    await page.getByRole("button", { name: "DE", exact: true }).click();
+    const germanChoice = page.getByRole("combobox", {
+      name: "Standard-Zahlungsziel",
+      exact: true,
+    });
+    await expect(germanChoice).toHaveValue(termId);
+    await germanChoice.selectOption({ label: "Nicht festgelegt" });
+    await page.getByRole("button", { name: "Speichern", exact: true }).click();
+    await expect(page.getByText("Lieferant gespeichert.")).toBeVisible();
+    const cleared = await page.request.get(supplierPath);
+    expect(cleared.status(), await cleared.text()).toBe(200);
+    expect(await cleared.json()).toMatchObject({ defaultPaymentTermId: null });
+  } finally {
+    const enableFinance = await page.request.put(financeToggle, {
+      headers,
+      data: { enabled: true },
+    });
+    expect(enableFinance.status(), await enableFinance.text()).toBe(200);
+  }
+});

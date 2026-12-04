@@ -9,7 +9,12 @@ import {
   partnerIdentityProjection,
   requirePartnerIdentity,
 } from "../crm/contract.ts";
+import {
+  listOfferPaymentConditionOptions,
+  resolvePaymentCondition,
+} from "../finance/contract.ts";
 import type * as schemas from "../../../../../packages/schemas/src/purchasing.ts";
+import type { supplierPaymentTermOptionsQuery } from "../../../../../packages/schemas/src/purchasing-payment-terms.ts";
 import { knownCurrency } from "./prices.ts";
 
 const scopeWhere = ({ workspaceId, projectId }: Scope) => ({
@@ -41,7 +46,7 @@ function supplierProjection(s: Scope) {
   return Prisma.sql`
     SELECT s.id, s."partnerId", p.name, s.number, s."groupId", g.name AS "groupName",
       s."ownCustomerNumber", s."legalForm", s.website, s."defaultLeadTimeDays",
-      s."defaultPurchaseCurrency", s.active, s.version
+      s."defaultPurchaseCurrency", s."defaultPaymentTermId", s.active, s.version
     FROM "PurchasingSupplier" s
     JOIN (${partnerIdentityProjection(s)}) p ON p.id = s."partnerId"
     LEFT JOIN "PurchasingSupplierGroup" g
@@ -88,6 +93,32 @@ export async function supplierDetails(tx: DbTx, s: Scope, id: string) {
   return found(row);
 }
 
+export async function supplierPaymentTermOptions(
+  tx: DbTx,
+  s: Scope,
+  id: string,
+  { q, currentId, on }: z.output<typeof supplierPaymentTermOptionsQuery>,
+) {
+  const { defaultPaymentTermId } = await supplierDetails(tx, s, id);
+  return {
+    defaultPaymentTermId,
+    payment: await listOfferPaymentConditionOptions(tx, s, {
+      kind: "term",
+      q,
+      currentId: currentId ?? defaultPaymentTermId ?? undefined,
+      on,
+    }),
+  };
+}
+
+async function assertAssignablePaymentTerm(tx: DbTx, s: Scope, id: string) {
+  await resolvePaymentCondition(tx, s, {
+    id,
+    kind: "term",
+    on: new Date().toISOString().slice(0, 10),
+  });
+}
+
 async function assertAssignableGroup(
   tx: DbTx,
   s: Scope,
@@ -115,8 +146,11 @@ export async function registerSupplier(
     website,
     defaultLeadTimeDays,
     defaultPurchaseCurrency,
+    defaultPaymentTermId,
   } = input;
   if (defaultPurchaseCurrency) knownCurrency(defaultPurchaseCurrency);
+  if (defaultPaymentTermId)
+    await assertAssignablePaymentTerm(tx, s, defaultPaymentTermId);
   const { id: partnerId } =
     "partnerId" in input
       ? await requirePartnerIdentity(tx, s, input.partnerId)
@@ -154,6 +188,7 @@ export async function registerSupplier(
       website,
       defaultLeadTimeDays,
       defaultPurchaseCurrency,
+      defaultPaymentTermId,
     },
   });
   await audit(tx, s, "purchasing.supplier.created", id, { partnerId });
@@ -172,6 +207,11 @@ export async function updateSupplier(
     throw new DomainError("VERSION_CONFLICT", 409);
   if (changes.defaultPurchaseCurrency)
     knownCurrency(changes.defaultPurchaseCurrency);
+  if (
+    changes.defaultPaymentTermId &&
+    changes.defaultPaymentTermId !== current.defaultPaymentTermId
+  )
+    await assertAssignablePaymentTerm(tx, s, changes.defaultPaymentTermId);
   if (changes.groupId !== current.groupId)
     await assertAssignableGroup(tx, s, changes.groupId);
   const result = await tx.purchasingSupplier.updateMany({

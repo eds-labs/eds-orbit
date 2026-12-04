@@ -103,7 +103,7 @@ export async function listPaymentConditions(tx: DbTx, s: Scope, raw: unknown) {
 }
 
 /**
- * A Sales-authorized editor may choose a scoped commercial definition while
+ * An authorized commercial editor may choose a scoped definition while
  * Finance is active. The option list excludes ledger and payment-execution data.
  */
 export async function listOfferPaymentConditionOptions(
@@ -113,21 +113,23 @@ export async function listOfferPaymentConditionOptions(
     kind,
     q,
     currentId,
+    on = new Date().toISOString().slice(0, 10),
   }: {
     kind: "method" | "term";
     q: string;
     currentId?: string;
+    on?: string;
   },
 ) {
   if (!(await financeActive(tx, s))) return null;
-  const on = utcDate(new Date().toISOString().slice(0, 10))!;
+  const effectiveDate = utcDate(on)!;
   const available = {
     ...scopeWhere(s),
     kind,
     archivedAt: null,
     AND: [
-      { OR: [{ validFrom: null }, { validFrom: { lte: on } }] },
-      { OR: [{ validUntil: null }, { validUntil: { gte: on } }] },
+      { OR: [{ validFrom: null }, { validFrom: { lte: effectiveDate } }] },
+      { OR: [{ validUntil: null }, { validUntil: { gte: effectiveDate } }] },
     ],
   } satisfies Prisma.FinancePaymentConditionWhereInput;
   const labels = { id: true, code: true, name: true } as const;
