@@ -19,6 +19,7 @@ import { actorScope } from "../../platform/tenancy/member-scope.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { authorize } from "../../platform/tenancy/permissions.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
+import { requireCommercialPartner } from "../crm/contract.ts";
 import { resolvePaymentCondition } from "../finance/contract.ts";
 import {
   assertProductOperation,
@@ -35,6 +36,11 @@ import { orderDraftDetail } from "./order-drafts.ts";
 import { sumPurchaseGoodsNet } from "./order-minimum.ts";
 import { ORDER_ISSUE } from "./permissions.ts";
 import { effectivePrice } from "./prices.ts";
+import {
+  readPurchaseOrderAgreement,
+  reviewPurchaseOrderAgreement,
+  supplierAgreementSelect,
+} from "./supplier-agreement.ts";
 import { projectDeliveryWeekdays } from "./supplier-delivery-days.ts";
 
 const scopeWhere = ({ workspaceId, projectId }: Scope) => ({
@@ -203,7 +209,7 @@ export async function purchaseOrderDetail(tx: DbTx, scope: Scope, id: string) {
   const where = scopeWhere(scope);
   const row = await tx.purchasingOrder.findFirst({ where: { ...where, id } });
   if (!row) throw new DomainError("NOT_FOUND", 404);
-  const [draft, lines, totals, cancellation, cancelledLines] =
+  const [draft, lines, totals, cancellation, cancelledLines, agreement] =
     await Promise.all([
       orderDraftDetail(tx, scope, row.draftId),
       tx.purchasingOrderLine.findMany({
@@ -222,6 +228,14 @@ export async function purchaseOrderDetail(tx: DbTx, scope: Scope, id: string) {
       tx.purchasingOrderCancellationLine.findMany({
         where: { ...where, orderId: id },
       }),
+      row.agreementSnapshot
+        ? readPurchaseOrderAgreement(
+            tx,
+            scope,
+            row.supplierId,
+            row.agreementSnapshot,
+          )
+        : undefined,
     ]);
   const draftById = new Map(draft.lines.map((line) => [line.id, line]));
   const receivedByLine = new Map(
@@ -282,6 +296,7 @@ export async function purchaseOrderDetail(tx: DbTx, scope: Scope, id: string) {
     paymentTerm: draft.paymentTerm,
     ...(draft.paymentMethod ? { paymentMethod: draft.paymentMethod } : {}),
     ...(draft.supplierDocument && { supplierDocument: draft.supplierDocument }),
+    ...(agreement && { agreement }),
     ...(row.commercialAmounts === null
       ? {}
       : { commercialAmounts: row.commercialAmounts }),
@@ -304,11 +319,19 @@ async function reviewStockOrderAmounts(
     where: { ...scopeWhere(scope), id: draft.supplierId },
     select: {
       ...supplierOrderChargesSelect,
+      ...supplierAgreementSelect,
       active: true,
       deliveryWeekdayMask: true,
     },
   });
   if (!supplier?.active) throw new DomainError("SUPPLIER_ARCHIVED", 409);
+  await requireCommercialPartner(tx, scope, supplier.partnerId);
+  const agreement = await reviewPurchaseOrderAgreement(
+    tx,
+    scope,
+    supplier,
+    draft.priceOn,
+  );
   return {
     ...reviewPurchaseOrderCharges(
       supplier,
@@ -321,6 +344,7 @@ async function reviewStockOrderAmounts(
       ),
     ),
     deliveryWeekdays: projectDeliveryWeekdays(supplier.deliveryWeekdayMask),
+    ...(agreement && { agreement }),
   };
 }
 
@@ -350,12 +374,14 @@ export async function issuePurchaseOrder(
     promisedDeliveryOn,
     expectedSupplierVersion,
     confirmOffSchedule,
+    agreementRevisionId,
   } = input;
   const requestHash = hash({
     draftId,
     shipTo,
     promisedDeliveryOn,
     ...(confirmOffSchedule && { confirmOffSchedule }),
+    ...(agreementRevisionId && { agreementRevisionId }),
     ...(expectedSupplierVersion === undefined
       ? {}
       : { expectedSupplierVersion }),
@@ -383,6 +409,12 @@ export async function issuePurchaseOrder(
   if (!isErpCountryCode(shipTo.country))
     throw new DomainError("PURCHASE_SHIP_TO_COUNTRY_INVALID", 422);
   const review = await reviewStockOrderAmounts(tx, scope, draft);
+  if (
+    agreementRevisionId &&
+    (review.agreement?.revisionId !== agreementRevisionId ||
+      expectedSupplierVersion !== review.supplierVersion)
+  )
+    throw new DomainError("PURCHASE_SUPPLIER_AGREEMENT_CHANGED", 409);
   if (draft.paymentTerm) {
     const term = await resolvePaymentCondition(tx, scope, {
       id: draft.paymentTerm.id,
@@ -524,6 +556,7 @@ export async function issuePurchaseOrder(
       issuedBy: scope.userId,
       shipTo,
       commercialAmounts: review.amounts,
+      ...(agreementRevisionId && { agreementSnapshot: review.agreement }),
       ...(deliveryWeekdays && {
         deliverySchedule: {
           supplierVersion,

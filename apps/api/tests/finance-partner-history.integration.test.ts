@@ -542,4 +542,120 @@ describeWithDb("AP02 Finance history by partner", () => {
       setEntitlementsResolver();
     }
   });
+  it("allocates separate immutable Finance party numbers and preserves the ledger", async () => {
+    const { id: first } = await party(
+      workspaceId,
+      primary,
+      "Accounting party A",
+    );
+    const { id: second } = await party(
+      workspaceId,
+      primary,
+      "Accounting party B",
+    );
+    const { id: legacy } = await party(
+      workspaceId,
+      primary,
+      "Accounting party C",
+    );
+    const request = (
+      method: "GET" | "POST",
+      id: string,
+      payload?: object,
+      actor: Actor = "owner",
+      projectId = primary,
+    ) =>
+      app.inject({
+        method,
+        url: `/api/projects/${projectId}/finance/partners/${id}/accounting-numbers`,
+        headers: {
+          origin: process.env.APP_ORIGIN!,
+          cookie: people.get(actor)!.cookie,
+        },
+        payload,
+      });
+    const accounts = () =>
+      scoped(workspaceId, primary, async (tx) => ({
+        invoices: await tx.financeInvoice.count({
+          where: { projectId: primary },
+        }),
+        entries: await tx.financeJournalEntry.count({
+          where: { projectId: primary },
+        }),
+        payments: await tx.financePayment.count({
+          where: { projectId: primary },
+        }),
+      }));
+    const before = await accounts();
+
+    expect((await request("GET", first, undefined, "editor")).json()).toEqual({
+      debtor: null,
+      creditor: null,
+    });
+    expect(
+      (await request("POST", first, { kind: "debtor" }, "editor")).statusCode,
+    ).toBe(403);
+    expect((await request("GET", first, undefined, "viewer")).statusCode).toBe(
+      403,
+    );
+    expect((await request("GET", siblingPartnerId)).statusCode).toBe(404);
+    expect((await request("GET", foreignPartnerId)).statusCode).toBe(404);
+    expect(
+      (await request("GET", first, undefined, "owner", disabled)).statusCode,
+    ).toBe(404);
+    expect(
+      (await request("POST", first, { kind: "debtor", code: "?" })).statusCode,
+    ).toBe(400);
+
+    const migrated = await request("POST", legacy, {
+      kind: "debtor",
+      code: "d-000042",
+    });
+    expect(migrated.statusCode, migrated.body).toBe(200);
+    expect(migrated.json()).toEqual({ debtor: "D-000042", creditor: null });
+
+    const assigned = await Promise.all(
+      [first, second].map((id) => request("POST", id, { kind: "debtor" })),
+    );
+    expect(assigned.map((response) => response.statusCode)).toEqual([200, 200]);
+    expect(assigned.map((response) => response.json().debtor).sort()).toEqual([
+      "D-000043",
+      "D-000044",
+    ]);
+    const firstNumber = assigned[0]!.json().debtor;
+    expect(
+      (await request("POST", first, { kind: "debtor" })).json().debtor,
+    ).toBe(firstNumber);
+    expect(
+      (await request("POST", first, { kind: "debtor", code: "NEW-IDENTIFIER" }))
+        .statusCode,
+    ).toBe(409);
+    expect(
+      (
+        await request("POST", second, { kind: "creditor", code: "000012" })
+      ).json().creditor,
+    ).toBe("000012");
+    expect(
+      (await request("POST", first, { kind: "creditor", code: "000012" }))
+        .statusCode,
+    ).toBe(409);
+    expect((await request("POST", first, { kind: "creditor" })).json()).toEqual(
+      { debtor: firstNumber, creditor: "C-000001" },
+    );
+    const read = await request("GET", first, undefined, "editor");
+    expect(read.headers["cache-control"]).toBe("private, no-store");
+    expect(read.json()).toEqual({ debtor: firstNumber, creditor: "C-000001" });
+
+    const events = await scoped(workspaceId, primary, (tx) =>
+      tx.auditEvent.findMany({
+        where: { resourceId: first, action: "finance.party_number.assigned" },
+        select: { metadata: true },
+      }),
+    );
+    expect(events.map(({ metadata }) => metadata)).toEqual(
+      expect.arrayContaining([{ kind: "debtor" }, { kind: "creditor" }]),
+    );
+    expect(events).toHaveLength(2);
+    expect(await accounts()).toEqual(before);
+  });
 });

@@ -16227,6 +16227,41 @@ export interface paths {
         patch: operations["PATCH__api_projects__projectId_sales_customer_territories__id"];
         trace?: never;
     };
+    "/api/projects/{projectId}/finance/partners/{id}/accounting-numbers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/partners/:id/accounting-numbers */
+        get: operations["GET__api_projects__projectId_finance_partners__id_accounting_numbers"];
+        put?: never;
+        /** /api/projects/:projectId/finance/partners/:id/accounting-numbers */
+        post: operations["POST__api_projects__projectId_finance_partners__id_accounting_numbers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/purchasing/orders/{id}/return-addresses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/purchasing/orders/:id/return-addresses */
+        get: operations["GET__api_projects__projectId_purchasing_orders__id_return_addresses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -163303,6 +163338,8 @@ export interface operations {
                     /** Format: uuid */
                     requestId: string;
                     expectedSupplierVersion?: number;
+                    /** Format: uuid */
+                    agreementRevisionId?: string;
                     shipTo: {
                         name: string;
                         street: string;
@@ -163369,6 +163406,20 @@ export interface operations {
                             supplierVersion: number;
                             deliveryWeekdays: (1 | 2 | 3 | 4 | 5 | 6 | 7)[];
                             exceptionAccepted: boolean;
+                        };
+                        agreement?: {
+                            /** Format: uuid */
+                            revisionId: string;
+                            title: string;
+                            number: number;
+                            /** Format: date-time */
+                            approvedAt: string;
+                            supplierVersion: number;
+                            /** Format: date */
+                            validFrom: string;
+                            validUntil: string | null;
+                            /** Format: date */
+                            priceOn: string;
                         };
                         /** Format: date */
                         priceOn: string;
@@ -163546,6 +163597,20 @@ export interface operations {
                             supplierVersion: number;
                             deliveryWeekdays: (1 | 2 | 3 | 4 | 5 | 6 | 7)[];
                             exceptionAccepted: boolean;
+                        };
+                        agreement?: {
+                            /** Format: uuid */
+                            revisionId: string;
+                            title: string;
+                            number: number;
+                            /** Format: date-time */
+                            approvedAt: string;
+                            supplierVersion: number;
+                            /** Format: date */
+                            validFrom: string;
+                            validUntil: string | null;
+                            /** Format: date */
+                            priceOn: string;
                         };
                         /** Format: date */
                         priceOn: string;
@@ -163991,6 +164056,20 @@ export interface operations {
                             deliveryWeekdays: (1 | 2 | 3 | 4 | 5 | 6 | 7)[];
                             exceptionAccepted: boolean;
                         };
+                        agreement?: {
+                            /** Format: uuid */
+                            revisionId: string;
+                            title: string;
+                            number: number;
+                            /** Format: date-time */
+                            approvedAt: string;
+                            supplierVersion: number;
+                            /** Format: date */
+                            validFrom: string;
+                            validUntil: string | null;
+                            /** Format: date */
+                            priceOn: string;
+                        };
                         /** Format: date */
                         priceOn: string;
                         requestedDeliveryOn: string | null;
@@ -164167,6 +164246,20 @@ export interface operations {
                             supplierVersion: number;
                             deliveryWeekdays: (1 | 2 | 3 | 4 | 5 | 6 | 7)[];
                             exceptionAccepted: boolean;
+                        };
+                        agreement?: {
+                            /** Format: uuid */
+                            revisionId: string;
+                            title: string;
+                            number: number;
+                            /** Format: date-time */
+                            approvedAt: string;
+                            supplierVersion: number;
+                            /** Format: date */
+                            validFrom: string;
+                            validUntil: string | null;
+                            /** Format: date */
+                            priceOn: string;
                         };
                         /** Format: date */
                         priceOn: string;
@@ -165083,6 +165176,20 @@ export interface operations {
                             deliveryWeekdays: (1 | 2 | 3 | 4 | 5 | 6 | 7)[];
                             exceptionAccepted: boolean;
                         };
+                        agreement?: {
+                            /** Format: uuid */
+                            revisionId: string;
+                            title: string;
+                            number: number;
+                            /** Format: date-time */
+                            approvedAt: string;
+                            supplierVersion: number;
+                            /** Format: date */
+                            validFrom: string;
+                            validUntil: string | null;
+                            /** Format: date */
+                            priceOn: string;
+                        };
                         /** Format: date */
                         priceOn: string;
                         requestedDeliveryOn: string | null;
@@ -165259,6 +165366,20 @@ export interface operations {
                             supplierVersion: number;
                             deliveryWeekdays: (1 | 2 | 3 | 4 | 5 | 6 | 7)[];
                             exceptionAccepted: boolean;
+                        };
+                        agreement?: {
+                            /** Format: uuid */
+                            revisionId: string;
+                            title: string;
+                            number: number;
+                            /** Format: date-time */
+                            approvedAt: string;
+                            supplierVersion: number;
+                            /** Format: date */
+                            validFrom: string;
+                            validUntil: string | null;
+                            /** Format: date */
+                            priceOn: string;
                         };
                         /** Format: date */
                         priceOn: string;
@@ -165501,6 +165622,23 @@ export interface operations {
                             requestId: string;
                             reason: string;
                             destinationCountry: string;
+                            destinationAddress?: {
+                                partnerVersion: number;
+                                address: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    /** @enum {string} */
+                                    kind: "returns";
+                                    label: null | string;
+                                    street: string;
+                                    houseNumber: null | string;
+                                    extra: null | string;
+                                    postalCode: string;
+                                    city: string;
+                                    region: null | string;
+                                    countryCode: string;
+                                };
+                            };
                             /** Format: date-time */
                             returnedAt: string;
                             lines: {
@@ -165540,6 +165678,23 @@ export interface operations {
                             requestId: string;
                             reason: string;
                             destinationCountry: string;
+                            destinationAddress?: {
+                                partnerVersion: number;
+                                address: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    /** @enum {string} */
+                                    kind: "returns";
+                                    label: null | string;
+                                    street: string;
+                                    houseNumber: null | string;
+                                    extra: null | string;
+                                    postalCode: string;
+                                    city: string;
+                                    region: null | string;
+                                    countryCode: string;
+                                };
+                            };
                             /** Format: date-time */
                             returnedAt: string;
                             lines: {
@@ -165666,6 +165821,11 @@ export interface operations {
                     requestId: string;
                     reason: string;
                     destinationCountry: string;
+                    destinationAddress?: {
+                        expectedPartnerVersion: number;
+                        /** Format: uuid */
+                        addressId: string;
+                    };
                     lines: {
                         /** Format: uuid */
                         sourceReceiptLineId: string;
@@ -165690,6 +165850,23 @@ export interface operations {
                         requestId: string;
                         reason: string;
                         destinationCountry: string;
+                        destinationAddress?: {
+                            partnerVersion: number;
+                            address: {
+                                /** Format: uuid */
+                                id: string;
+                                /** @enum {string} */
+                                kind: "returns";
+                                label: null | string;
+                                street: string;
+                                houseNumber: null | string;
+                                extra: null | string;
+                                postalCode: string;
+                                city: string;
+                                region: null | string;
+                                countryCode: string;
+                            };
+                        };
                         /** Format: date-time */
                         returnedAt: string;
                         lines: {
@@ -165724,6 +165901,23 @@ export interface operations {
                         requestId: string;
                         reason: string;
                         destinationCountry: string;
+                        destinationAddress?: {
+                            partnerVersion: number;
+                            address: {
+                                /** Format: uuid */
+                                id: string;
+                                /** @enum {string} */
+                                kind: "returns";
+                                label: null | string;
+                                street: string;
+                                houseNumber: null | string;
+                                extra: null | string;
+                                postalCode: string;
+                                city: string;
+                                region: null | string;
+                                countryCode: string;
+                            };
+                        };
                         /** Format: date-time */
                         returnedAt: string;
                         lines: {
@@ -165857,6 +166051,23 @@ export interface operations {
                         requestId: string;
                         reason: string;
                         destinationCountry: string;
+                        destinationAddress?: {
+                            partnerVersion: number;
+                            address: {
+                                /** Format: uuid */
+                                id: string;
+                                /** @enum {string} */
+                                kind: "returns";
+                                label: null | string;
+                                street: string;
+                                houseNumber: null | string;
+                                extra: null | string;
+                                postalCode: string;
+                                city: string;
+                                region: null | string;
+                                countryCode: string;
+                            };
+                        };
                         /** Format: date-time */
                         returnedAt: string;
                         lines: {
@@ -165891,6 +166102,23 @@ export interface operations {
                         requestId: string;
                         reason: string;
                         destinationCountry: string;
+                        destinationAddress?: {
+                            partnerVersion: number;
+                            address: {
+                                /** Format: uuid */
+                                id: string;
+                                /** @enum {string} */
+                                kind: "returns";
+                                label: null | string;
+                                street: string;
+                                houseNumber: null | string;
+                                extra: null | string;
+                                postalCode: string;
+                                city: string;
+                                region: null | string;
+                                countryCode: string;
+                            };
+                        };
                         /** Format: date-time */
                         returnedAt: string;
                         lines: {
@@ -177872,6 +178100,20 @@ export interface operations {
                             totalNet: string;
                         };
                         deliveryWeekdays: (1 | 2 | 3 | 4 | 5 | 6 | 7)[] | null;
+                        agreement?: {
+                            /** Format: uuid */
+                            revisionId: string;
+                            title: string;
+                            number: number;
+                            /** Format: date-time */
+                            approvedAt: string;
+                            supplierVersion: number;
+                            /** Format: date */
+                            validFrom: string;
+                            validUntil: string | null;
+                            /** Format: date */
+                            priceOn: string;
+                        };
                     };
                 };
             };
@@ -177906,6 +178148,20 @@ export interface operations {
                             totalNet: string;
                         };
                         deliveryWeekdays: (1 | 2 | 3 | 4 | 5 | 6 | 7)[] | null;
+                        agreement?: {
+                            /** Format: uuid */
+                            revisionId: string;
+                            title: string;
+                            number: number;
+                            /** Format: date-time */
+                            approvedAt: string;
+                            supplierVersion: number;
+                            /** Format: date */
+                            validFrom: string;
+                            validUntil: string | null;
+                            /** Format: date */
+                            priceOn: string;
+                        };
                     };
                 };
             };
@@ -179582,6 +179838,10 @@ export interface operations {
                             /** Format: date-time */
                             approvedAt: string;
                             active: boolean;
+                            validFrom: string | null;
+                            validUntil: string | null;
+                            /** @enum {string} */
+                            applicability: "undated" | "scheduled" | "effective" | "expired";
                         } | null;
                         choices: {
                             /** Format: uuid */
@@ -179614,6 +179874,10 @@ export interface operations {
                             /** Format: date-time */
                             approvedAt: string;
                             active: boolean;
+                            validFrom: string | null;
+                            validUntil: string | null;
+                            /** @enum {string} */
+                            applicability: "undated" | "scheduled" | "effective" | "expired";
                         } | null;
                         choices: {
                             /** Format: uuid */
@@ -179729,6 +179993,8 @@ export interface operations {
                 "application/json": {
                     version: number;
                     revisionId: string | null;
+                    validFrom?: string | null;
+                    validUntil?: string | null;
                 };
             };
         };
@@ -179751,6 +180017,10 @@ export interface operations {
                             /** Format: date-time */
                             approvedAt: string;
                             active: boolean;
+                            validFrom: string | null;
+                            validUntil: string | null;
+                            /** @enum {string} */
+                            applicability: "undated" | "scheduled" | "effective" | "expired";
                         } | null;
                         choices: {
                             /** Format: uuid */
@@ -179783,6 +180053,10 @@ export interface operations {
                             /** Format: date-time */
                             approvedAt: string;
                             active: boolean;
+                            validFrom: string | null;
+                            validUntil: string | null;
+                            /** @enum {string} */
+                            applicability: "undated" | "scheduled" | "effective" | "expired";
                         } | null;
                         choices: {
                             /** Format: uuid */
@@ -181776,6 +182050,412 @@ export interface operations {
                         name: string;
                         active: boolean;
                         version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_partners__id_accounting_numbers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        debtor: string | null;
+                        creditor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        debtor: string | null;
+                        creditor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_partners__id_accounting_numbers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "debtor" | "creditor";
+                    code?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        debtor: string | null;
+                        creditor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        debtor: string | null;
+                        creditor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_purchasing_orders__id_return_addresses: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        partnerVersion: number;
+                        addresses: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "returns";
+                            label: null | string;
+                            street: string;
+                            houseNumber: null | string;
+                            extra: null | string;
+                            postalCode: string;
+                            city: string;
+                            region: null | string;
+                            countryCode: string;
+                            isDefault: boolean;
+                        }[];
+                        hasMore: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        partnerVersion: number;
+                        addresses: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            kind: "returns";
+                            label: null | string;
+                            street: string;
+                            houseNumber: null | string;
+                            extra: null | string;
+                            postalCode: string;
+                            city: string;
+                            region: null | string;
+                            countryCode: string;
+                            isDefault: boolean;
+                        }[];
+                        hasMore: boolean;
                     };
                 };
             };

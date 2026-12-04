@@ -1,5 +1,5 @@
 import { requireModule } from "./gate.ts";
-import { companyReference } from "../crm/contract.ts";
+import { companyReference, requireCommercialPartner } from "../crm/contract.ts";
 import {
   offerCatalog,
   offerArticleTextDefaults,
@@ -368,6 +368,7 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
     })
   )
     fail("OFFER_ALREADY_ACCEPTED");
+  await requireCommercialPartner(tx, s, company.counterpartyId);
   const profile = await customerSalesProfile(tx, s, company.counterpartyId);
   if (profile?.active === false) fail("CUSTOMER_PROFILE_ARCHIVED");
   const references = offerReferences(i.snapshot.lines);
@@ -547,6 +548,7 @@ export async function acceptOffer(tx: DbTx, s: Scope, id: string) {
   });
   if (newer) fail("OFFER_SUPERSEDED");
   const { counterpartyId } = await companyReference(tx, s, offer.companyId);
+  await requireCommercialPartner(tx, s, counterpartyId);
   const profile = await customerSalesProfile(tx, s, counterpartyId);
   if (profile?.active === false) fail("CUSTOMER_PROFILE_ARCHIVED");
   // Acceptance converts an offer draft into a commitment. The portal already

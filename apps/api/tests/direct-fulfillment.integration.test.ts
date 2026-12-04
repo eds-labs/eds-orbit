@@ -1151,4 +1151,98 @@ describe.skipIf(
       await setFee(null);
     }
   });
+  it("rechecks the customer and supplier block at direct purchase release without changing past commitments", async () => {
+    const o = await order();
+    const untouched = await order();
+    const body = request(o);
+    const submitted = await okay<DirectSalesView>(
+      call("editor", "POST", sales(o.id), body),
+    );
+    const row = submitted.fulfillment!;
+    const path = purchasing(row.id);
+    const chosen = selection(row, o.lines);
+    const [buyer, supplier] = await fixture.run(async (tx) => {
+      const member = await tx.crmCompany.findUniqueOrThrow({
+        where: { id: fixture.offerInput.companyId },
+        select: { counterpartyId: true },
+      });
+      const vendor = await tx.purchasingSupplier.findUniqueOrThrow({
+        where: { id: supplierId },
+        select: { partnerId: true },
+      });
+      return [member.counterpartyId, vendor.partnerId] as const;
+    });
+    const setBlock = (id: string, blocked: boolean) =>
+      fixture.run((tx, scope) =>
+        tx.financeCounterparty.updateMany({
+          where: {
+            workspaceId: scope.workspaceId,
+            projectId: scope.projectId,
+            id,
+          },
+          data: {
+            blockedAt: blocked ? new Date() : null,
+            version: { increment: 1 },
+          },
+        }),
+      );
+    try {
+      await setBlock(buyer, true);
+      await denied(
+        call("editor", "POST", sales(untouched.id), request(untouched)),
+        409,
+        "PARTNER_BLOCKED",
+      );
+      expect(await okay(call("editor", "POST", sales(o.id), body))).toEqual(
+        submitted,
+      );
+      await denied(
+        call("owner", "POST", path + "/issue-amounts", chosen),
+        409,
+        "PARTNER_BLOCKED",
+      );
+      await denied(
+        call("owner", "POST", path + "/release", chosen),
+        409,
+        "PARTNER_BLOCKED",
+      );
+      await setBlock(buyer, false);
+      await setBlock(supplier, true);
+      expect(
+        (
+          await okay<DirectCandidates>(
+            call("owner", "GET", path + "/candidates"),
+          )
+        ).suppliers,
+      ).not.toContainEqual(expect.objectContaining({ supplierId }));
+      await denied(
+        call("owner", "POST", path + "/release", chosen),
+        409,
+        "PARTNER_BLOCKED",
+      );
+      await setBlock(supplier, false);
+      const released = await okay<DirectFulfillmentSummary>(
+        call("owner", "POST", path + "/release", chosen),
+      );
+      expect(released.state).toBe("released");
+
+      await setBlock(buyer, true);
+      await setBlock(supplier, true);
+      expect(
+        await okay(call("owner", "POST", path + "/release", chosen)),
+      ).toEqual(released);
+      const saved = await okay<DirectFulfillmentSummary>(
+        call(
+          "viewer",
+          "POST",
+          logistics(row.id) + "/dispatch",
+          dispatch(released.version),
+        ),
+      );
+      expect(saved.state).toBe("dispatched");
+    } finally {
+      await setBlock(buyer, false);
+      await setBlock(supplier, false);
+    }
+  });
 });

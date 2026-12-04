@@ -11,7 +11,7 @@ import {
 import { audit, DomainError, hash } from "../../shared.ts";
 import {
   canReadSupplierDocumentSnapshot,
-  requirePartnerIdentity,
+  requireCommercialPartner,
   requireSupplierDocumentAccess,
   supplierDocumentSnapshot,
 } from "../crm/contract.ts";
@@ -240,6 +240,11 @@ export async function saveOrderDraft(
   });
   if (!supplier) throw new DomainError("NOT_FOUND", 404);
   if (!supplier.active) throw new DomainError("SUPPLIER_ARCHIVED", 409);
+  const { name: supplierName } = await requireCommercialPartner(
+    tx,
+    scope,
+    supplier.partnerId,
+  );
   if (
     input.currency === undefined &&
     input.expectedDefaultCurrency !== undefined &&
@@ -272,11 +277,6 @@ export async function saveOrderDraft(
   const paymentMethodId = inheritPaymentMethod
     ? supplier.defaultPaymentMethodId
     : input.paymentMethodId;
-  const { name: supplierName } = await requirePartnerIdentity(
-    tx,
-    scope,
-    supplier.partnerId,
-  );
   const supplierDocument = input.supplierDocument
     ? await supplierDocumentSnapshot(
         tx,

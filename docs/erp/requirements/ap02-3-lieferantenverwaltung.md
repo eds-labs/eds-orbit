@@ -42,3 +42,5 @@ Deploy the additive fields before enabling writes. Existing records use the orig
 [Numbering integration](../../../apps/api/tests/purchasing.integration.test.ts) · [Numbering browser](../../../apps/web/tests/ap02-partner-numbering.spec.ts).
 
 [Supplier numbering at 390 px](../../evidence/ap02/ap02-purchasing-numbering-390.png).
+
+A supplier's optional creditor number is issued by Finance in the [authorized accounting-number section](ap02-2-kundenverwaltung.md#finance-debtor-and-creditor-numbers). The creditor number is separate from the Purchasing supplier number and renders only to Finance-authorized readers.

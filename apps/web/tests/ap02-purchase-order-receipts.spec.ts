@@ -55,6 +55,39 @@ async function prepareOrder(
   const supplier = await create("/purchasing/suppliers", {
     partnerId: partner.id,
   });
+  const returnStreet = "Synthetic supplier return road";
+  let returnAddress = { id: "", version: partner.version };
+  async function saveReturnAddress(street: string) {
+    const response = await page.request.patch(
+      `${api}/crm/partners/${partner.id}`,
+      {
+        headers: { origin },
+        data: {
+          version: returnAddress.version,
+          operation: "save_address",
+          ...(returnAddress.id && { id: returnAddress.id }),
+          address: {
+            kind: "returns",
+            street,
+            city: "Wien",
+            postalCode: "1010",
+            countryCode: "AT",
+            isDefault: true,
+          },
+        },
+      },
+    );
+    expect(response.status(), await response.text()).toBe(200);
+    const changed = await response.json();
+    returnAddress = {
+      version: changed.version,
+      id: changed.addresses.find(
+        (address: { kind: string }) => address.kind === "returns",
+      ).id,
+    };
+  }
+  if (scenario === "Cancellation") await saveReturnAddress(returnStreet);
+
   const minimumPath = `/purchasing/suppliers/${supplier.id}/order-minimum`;
   async function setMinimum(
     minimumOrder: SupplierOrderMinimumView["minimumOrder"],
@@ -284,6 +317,8 @@ async function prepareOrder(
     receive,
     setDeliveryDays,
     setFreight,
+    returnStreet,
+    saveReturnAddress,
   };
 }
 
@@ -690,6 +725,8 @@ test("cancels the balance, returns and replaces two pieces without reopening the
     quantity,
     read,
     receive,
+    returnStreet,
+    saveReturnAddress,
   } = await prepareOrder(page, "Cancellation");
   const posted = page.waitForResponse(
     (response) =>
@@ -788,8 +825,11 @@ test("cancels the balance, returns and replaces two pieces without reopening the
   ).toBeVisible();
   await modal.getByRole("textbox", { name: /^Return quantity/ }).fill("2");
   await modal
-    .getByRole("textbox", { name: "Return destination country code" })
-    .fill("DE");
+    .getByRole("combobox", { name: "Supplier return address", exact: true })
+    .selectOption({ label: `${returnStreet} · Wien` });
+  await expect(
+    modal.getByRole("textbox", { name: "Return destination country code" }),
+  ).toHaveValue("AT");
   await modal
     .getByRole("textbox", { name: "Return reason" })
     .fill(returnReason);
@@ -826,6 +866,7 @@ test("cancels the balance, returns and replaces two pieces without reopening the
     await page.unroute(routePattern);
   }
   expect((await read(returnPath)).total).toBe(1);
+  await saveReturnAddress("Changed synthetic supplier return road");
   const retryResponse = page.waitForResponse(
     (response) =>
       response.request().method() === "POST" &&
@@ -839,7 +880,10 @@ test("cancels the balance, returns and replaces two pieces without reopening the
   expect(returned).toEqual(lost.committed!.response);
   expect(returned).toMatchObject({
     reason: returnReason,
-    destinationCountry: "DE",
+    destinationCountry: "AT",
+    destinationAddress: {
+      address: { kind: "returns", street: returnStreet, countryCode: "AT" },
+    },
     lines: [{ quantity: "2.000000", stockQuantity: 2 }],
   });
 
@@ -852,6 +896,13 @@ test("cancels the balance, returns and replaces two pieces without reopening the
   });
   await expect(returnedQuantity).toBeVisible();
   await expect(modal.getByText(returnReason, { exact: false })).toBeVisible();
+  const returnRow = modal
+    .getByRole("listitem")
+    .filter({ hasText: returnReason });
+  await expect(returnRow).toContainText(returnStreet);
+  await expect(returnRow).not.toContainText(
+    "Changed synthetic supplier return road",
+  );
   expect(await read(path)).toMatchObject({
     status: "cancelled",
     lines: [

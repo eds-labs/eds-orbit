@@ -28,7 +28,7 @@ const OPERATIONS_TABLES = ["FinanceDocumentHandoff","FinanceShipment","FinanceTr
 // AP02 records are populated by their contract-specific HTTP fixtures.
 const AP02_TABLES = [
   "CrmPartnerNote",
-  "FinancePaymentCondition",
+  "FinancePaymentCondition", "FinancePartyNumber", "FinancePartyNumberCounter",
   "LogisticsDirectFulfillment",
   "SalesCustomerProfile", "SalesCustomerGroup", "SalesCustomerNumber", "SalesTerritory",
   "PurchasingSupplier", "PurchasingSupplierGroup", "PurchasingSupplierNumber",
@@ -2631,6 +2631,8 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         "department", "email", "firstName", "jobTitle", "kind", "lastName",
         "mobile", "name", "phone", "preferred", "preferredChannel", "salutation", "title",
       ],
+      FinancePartyNumber: [],
+      FinancePartyNumberCounter: ["lastNumber"],
       FinancePaymentCondition: [
         "archivedAt", "discountBasisPoints", "discountDays", "dueDays",
         "name", "updatedAt", "validFrom", "validUntil", "version",
@@ -2643,7 +2645,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       SalesTerritory: ["active", "name", "version"],
       SalesCustomerNumber: ["formatPrefix", "formatVersion", "formatWidth", "lastNumber"],
       CrmPartnerNote: ["body", "redactedAt"],
-      PurchasingSupplier: ["active", "agreementRevisionId", "defaultLeadTimeDays", "defaultPaymentMethodId", "defaultPaymentTermId", "defaultPurchaseCurrency", "deliveryWeekdayMask", "dropshipCountries", "dropshipEnabled", "dropshipFeeCurrency", "dropshipFeeNetMicros", "freeFreightMinimumNetMicros", "freightCurrency", "freightNetMicros", "groupId", "legacyNumber", "legalForm", "minimumOrderNetMicros", "orderMinimumCurrency", "ownCustomerNumber", "smallOrderSurchargeNetMicros", "version", "website"],
+      PurchasingSupplier: ["active", "agreementRevisionId", "agreementValidFrom", "agreementValidUntil", "defaultLeadTimeDays", "defaultPaymentMethodId", "defaultPaymentTermId", "defaultPurchaseCurrency", "deliveryWeekdayMask", "dropshipCountries", "dropshipEnabled", "dropshipFeeCurrency", "dropshipFeeNetMicros", "freeFreightMinimumNetMicros", "freightCurrency", "freightNetMicros", "groupId", "legacyNumber", "legalForm", "minimumOrderNetMicros", "orderMinimumCurrency", "ownCustomerNumber", "smallOrderSurchargeNetMicros", "version", "website"],
       PurchasingSupplierGroup: ["active", "name", "version"],
       PurchasingSupplierNumber: ["formatPrefix", "formatVersion", "formatWidth", "lastNumber"],
       PurchasingSupplierSource: ["active", "dropshipCountries", "dropshipEnabled", "leadTimeDays", "packagingUnitCode", "preferred", "productUrl", "supplierLabel", "version"],

@@ -14,7 +14,7 @@ Status: partial. Sales owns the customer profile and group and uses the existing
 
 ## Open requirements
 
-- Native customer numbering and explicit assignment of a sourced legacy number use the same project-local sequence and immutable native reference. Automatic legacy role conversion and debtor-number ownership remain open.
+- Native customer numbering and explicit assignment of a sourced legacy number use the same project-local sequence and immutable native reference. Finance owns its distinct debtor and creditor numbers. Automatic legacy role conversion remains open.
 - Optional registry jurisdiction and authority are now available on the Sales profile. Document projections for legal data remain open. Purchase, Finance and Sales records need their respective authorized tax reference contracts and snapshot policies.
 - KUN-015 needs an explicit data purpose, legal basis and retention decision. KUN-041 through KUN-045 need Finance-owned credit exposure, dunning, bank and mandate policies. KUN-051 is implemented with a Sales-owned reusable territory and a versioned optional assignment. KUN-068/069 need a governed consent and newsletter-status source.
 - The customer table currently offers server-side sorting and responsive rows. Persistent customer columns and expanded identity, address and contact sections depend on the shared partner projection.
@@ -23,7 +23,7 @@ Status: partial. Sales owns the customer profile and group and uses the existing
 
 The [profile field integration test](../../../apps/api/tests/sales-customer-profile.integration.test.ts) passed two cases. It verifies an ISO leap-day customer date, bounded optional legal form and industry text, an HTTP(S) website, explicit clears, independent Sales/CRM licensing, same-session Sales downgrade and project isolation. The [native Chromium case](../../../apps/web/tests/ap02-sales-customers.spec.ts) edits the same stable profile from quick to full view, saves and reopens its fields, and verifies the four values after group archival. [Full editor](../../evidence/ap02/sales-customer-profile-fields-1280.png).
 
-KUN-005, KUN-007, KUN-008 and KUN-009 are verified for the native profile. Jurisdiction-specific tax semantics, debtor accounts and the consent or restricted Finance contracts still require their owning scope. KUN-015 requires a documented purpose, authorization and retention policy.
+KUN-005, KUN-007, KUN-008 and KUN-009 are verified for the native profile. Jurisdiction-specific tax semantics and the consent or other restricted Finance contracts still require their owning scope. KUN-015 requires a documented purpose, authorization and retention policy.
 
 ## Sales employee and commercial register
 
@@ -44,3 +44,13 @@ A project owner manages reusable Sales territories with a normalized stable code
 [Numbering integration](../../../apps/api/tests/sales-customer-profile.integration.test.ts) · [Numbering browser](../../../apps/web/tests/ap02-partner-numbering.spec.ts) · [Territory integration](../../../apps/api/tests/sales-customer-profile.integration.test.ts) · [Territory browser](../../../apps/web/tests/ap02-sales-customers.spec.ts).
 
 [Customer numbering at 390 px](../../evidence/ap02/ap02-sales-numbering-390.png) · [Archived Sales territory at 390 px](../../evidence/ap02/ap02-sales-territory-390.png).
+
+## Finance debtor and creditor numbers
+
+Finance assigns separate immutable debtor and creditor identifiers on the existing canonical project partner. Finance editors can read them and only Finance owners can assign them. An owner may register an explicit legacy value or use the independent monotonic D and C series. An explicit import using the native series advances only that series to avoid a later collision. IDs and uniqueness are scoped by project and role. A concurrent assignment safely serializes with other project writes. An exact retry is idempotent and a conflicting identifier is refused.
+
+The accounting-number section sits in the source-authorized Finance area of the partner record. CRM, Sales and Purchasing identity pickers keep their existing projections. Creating an identifier creates no general-ledger account, posting, payment or export. Existing invoice and journal references remain on the canonical partner. Finance audit records the role and reference with no number value, and an assigned party retains the guarded historical identity.
+
+[Finance integration](../../../apps/api/tests/finance-partner-history.integration.test.ts) · [Accounting-number browser](../../../apps/web/tests/ap02-partner-accounting-numbers.spec.ts).
+
+[Accounting numbers at 390 px](../../evidence/ap02/ap02-accounting-numbers-390.png).

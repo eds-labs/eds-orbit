@@ -104,3 +104,9 @@ The isolated older database was upgraded from 100 to 102 migrations in two steps
 - The [transport Chromium spec](../../../apps/web/tests/supplier-feed-transports.spec.ts) saves a direct XML file, then saves and reopens a simulated SFTP profile. Changing source requires a matching file. A manual run shows the native queued job. [SFTP at 390 px](../../evidence/ap02/supplier-sftp-simulation-390.png).
 - [Fixture unit tests](../../../apps/api/tests/supplier-feed-transports.test.ts) exercise all transports, both payload formats, canonical encoding, fixture limits and error classification. The [native worker test](../../../apps/worker/tests/purchasing-supplier-feed.integration.test.ts) verifies scheduled API XML stock, SFTP and EDI replay from distinct encrypted envelopes, terminal refusal and bounded timeout retry.
 - The [progress log](ap02-progress.md) preserves local test outcomes, commits and the follow-up scope.
+
+## XML and mapping local acceptance
+
+LIE-036 and LIE-041 meet the original local acceptance within the supported, flat and bounded `supplierData/row` XML profile and the typed CSV/XML mapping. The mapping retains the source text of SKUs and GTINs, including leading zeroes, and rejects mismatched or ambiguous rows before the approval path. The exact native price application and external-stock worker are used by the local fixture. No concrete partner protocol is implied by these criteria. LIE-034, LIE-037, LIE-038, LIE-039 and LIE-040 retain their actual provider prerequisites.
+
+[XML parser](../../../apps/api/tests/supplier-import-xml.test.ts) · [Purchasing integration](../../../apps/api/tests/purchasing.integration.test.ts) · [Native worker integration](../../../apps/worker/tests/purchasing-supplier-feed.integration.test.ts) · [XML browser](../../../apps/web/tests/supplier-xml-import.spec.ts) · [Mapping browser](../../../apps/web/tests/supplier-import-preview.spec.ts).

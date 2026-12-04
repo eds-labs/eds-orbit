@@ -18,6 +18,7 @@ import { ResourceError } from "@/platform/ui/collection";
 import { formatMoney } from "@/platform/ui/money";
 import { accessReaches, moduleUsable } from "@/platform/shell/routes";
 import { useShell } from "@/platform/shell/shell-context";
+import { PartnerAccountingNumbers } from "./partner-accounting-numbers";
 import type {
   FinancePartnerHistory,
   FinancePartnerHistoryKind,
@@ -167,6 +168,7 @@ export function PartnerFinanceHistory({
     <FinanceHistory
       key={`${project.id}:${partnerId}:${finance.access}`}
       partnerId={partnerId}
+      canAssignNumbers={accessReaches(finance.access, "owner")}
     />
   ) : (
     <Alert>{text[locale].unavailable}</Alert>
@@ -190,7 +192,13 @@ function calendarYear(timeZone: string) {
   return { from: `${year}-01-01`, through: `${year}-12-31` };
 }
 
-function FinanceHistory({ partnerId }: { partnerId: string }) {
+function FinanceHistory({
+  partnerId,
+  canAssignNumbers,
+}: {
+  partnerId: string;
+  canAssignNumbers: boolean;
+}) {
   const { locale, project } = useWorkspace();
   const copy = text[locale];
   const id = useId();
@@ -235,6 +243,11 @@ function FinanceHistory({ partnerId }: { partnerId: string }) {
 
   return (
     <div className="work-stack">
+      <PartnerAccountingNumbers
+        base={basePath}
+        german={locale === "de"}
+        canAssign={canAssignNumbers}
+      />
       <Field>
         <FieldLabel htmlFor={id}>{copy.kind}</FieldLabel>
         <select

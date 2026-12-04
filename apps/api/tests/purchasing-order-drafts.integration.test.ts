@@ -555,6 +555,46 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         },
       ]);
 
+      const setBlock = (blocked: boolean) =>
+        scoped(workspaceId, projectId, (tx) =>
+          tx.financeCounterparty.updateMany({
+            where: { workspaceId, projectId, id: identity.id },
+            data: {
+              blockedAt: blocked ? new Date() : null,
+              version: { increment: 1 },
+            },
+          }),
+        );
+      await setBlock(true);
+      try {
+        await failure(
+          request("POST", path, draftInput("2.5")),
+          409,
+          "PARTNER_BLOCKED",
+        );
+        await failure(
+          request("GET", `${path}/${stale.id}/issue-amounts`),
+          409,
+          "PARTNER_BLOCKED",
+        );
+        await failure(
+          request("POST", `${path}/${stale.id}/issue`, {
+            ...approval,
+            requestId: randomUUID(),
+          }),
+          409,
+          "PARTNER_BLOCKED",
+        );
+        expect(await success(request("POST", path, boundaryInput))).toEqual(
+          boundary,
+        );
+        expect(await success(request("POST", issue, approval))).toEqual(order);
+        expect(
+          await success(request("GET", `/purchasing/orders/${order.id}`)),
+        ).toEqual(order);
+      } finally {
+        await setBlock(false);
+      }
       await success(
         request("POST", pricePath, {
           ...pricing,

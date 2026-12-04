@@ -738,6 +738,26 @@ model FinanceCostCenter {
   @@unique([projectId, code])
 }
 
+model FinancePartyNumber {
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  partnerId   String @db.Uuid
+  kind        String
+  code        String
+
+  @@id([projectId, partnerId, kind])
+  @@unique([projectId, kind, code])
+}
+
+model FinancePartyNumberCounter {
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  kind        String
+  lastNumber  Int
+
+  @@id([projectId, kind])
+}
+
 model FinancePaymentCondition {
   id                  String    @id @db.Uuid
   workspaceId         String    @db.Uuid
@@ -4132,6 +4152,8 @@ model PurchasingSupplier {
   defaultPaymentTermId String? @db.Uuid
   defaultPaymentMethodId String? @db.Uuid
   agreementRevisionId String? @db.Uuid
+  agreementValidFrom DateTime? @db.Date
+  agreementValidUntil DateTime? @db.Date
   groupId           String?  @db.Uuid
   active            Boolean  @default(true)
   version           Int      @default(1)
@@ -5488,6 +5510,7 @@ model PurchasingOrder {
   requestId          String   @db.Uuid
   requestHash        String
   issuedBy           String
+  agreementSnapshot Json?
   issuedAt           DateTime @default(now()) @db.Timestamptz(3)
   shipTo             Json
   commercialAmounts  Json?
@@ -5589,6 +5612,7 @@ model PurchasingSupplierReturn {
   returnedBy         String
   returnedAt         DateTime @default(now()) @db.Timestamptz(3)
   reason             String
+  destinationAddress Json?
   destinationCountry String
 
   @@unique([workspaceId, projectId, orderId, id])

@@ -10,6 +10,7 @@ import { actorScope } from "../../platform/tenancy/member-scope.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { authorize } from "../../platform/tenancy/permissions.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
+import { companyReference, requireCommercialPartner } from "../crm/contract.ts";
 import {
   assertOfferReferences,
   requirePurchasableArticle,
@@ -93,6 +94,23 @@ async function orderCompany(tx: DbTx, scope: Scope, offerId: string) {
   return offer.companyId;
 }
 
+async function requireDirectCompany(tx: DbTx, scope: Scope, offerId: string) {
+  const companyId = await orderCompany(tx, scope, offerId);
+  const { counterpartyId } = await companyReference(tx, scope, companyId);
+  await requireCommercialPartner(tx, scope, counterpartyId);
+  return companyId;
+}
+
+/** A trusted fulfillment caller already authorized the exact order. */
+export async function assertDirectOrderPartnerMayCommit(
+  tx: DbTx,
+  scope: Scope,
+  orderId: string,
+) {
+  const order = await directOrder(tx, scope, orderId);
+  await requireDirectCompany(tx, scope, order.offerId);
+}
+
 /** Use the existing project transaction. The caller creates the procurement handoff in that transaction. */
 export async function claimDirectOrder(
   tx: DbTx,
@@ -116,6 +134,7 @@ export async function claimDirectOrder(
     throw new DomainError("ORDER_DIRECT_FULFILLMENT", 409);
   if (order.status !== "open")
     throw new DomainError("ORDER_NOT_ELIGIBLE_FOR_DIRECT_FULFILLMENT", 409);
+  const companyId = await requireDirectCompany(tx, scope, order.offerId);
   const destination = await orderDestination(tx, scope, order);
   if (destination?.kind !== "delivery")
     throw new DomainError("ORDER_DIRECT_DESTINATION_REQUIRED", 409);
@@ -155,7 +174,6 @@ export async function claimDirectOrder(
   });
   for (const articleId of new Set(selections.map(({ articleId }) => articleId)))
     await requirePurchasableArticle(tx, scope, articleId);
-  const companyId = await orderCompany(tx, scope, order.offerId);
   const { count } = await tx.financeSaleOrder.updateMany({
     where: {
       ...tenant(scope),

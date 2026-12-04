@@ -11,8 +11,8 @@ import {
 import { assertModuleEnabled } from "../../platform/modules/enforcement.ts";
 import { DomainError, hash } from "../../shared.ts";
 import {
-  partnerIdentityProjection,
-  requirePartnerIdentity,
+  commercialPartnerIdentityProjection,
+  requireCommercialPartner,
 } from "../crm/contract.ts";
 import {
   purchasingPriceUnits,
@@ -127,7 +127,7 @@ export async function listDirectPurchaseCandidates(
     JOIN "PurchasingSupplier" supplier
       ON (supplier."workspaceId", supplier."projectId", supplier.id)
       = (source."workspaceId", source."projectId", source."supplierId")
-    JOIN (${partnerIdentityProjection(actor)}) partner ON partner.id = supplier."partnerId"
+    JOIN (${commercialPartnerIdentityProjection(actor)}) partner ON partner.id = supplier."partnerId"
     WHERE source."workspaceId" = ${actor.workspaceId}::uuid
       AND source."projectId" = ${actor.projectId}::uuid
       AND source."articleId" = ANY(${articles}::uuid[])
@@ -249,6 +249,11 @@ async function evaluateDirectPurchase(
     country,
     lines,
   );
+  const { name: supplierName } = await requireCommercialPartner(
+    tx,
+    actor,
+    supplier.partnerId,
+  );
   const fee = projectDropshippingFee(supplier);
   const minimum = projectSupplierOrderMinimum(supplier);
   const freight = projectSupplierFreight(supplier);
@@ -272,11 +277,6 @@ async function evaluateDirectPurchase(
   if (mode === "release" && freight && freight.currency !== currency)
     throw new DomainError("PURCHASE_FREIGHT_CURRENCY_MISMATCH", 409);
 
-  const { name: supplierName } = await requirePartnerIdentity(
-    tx,
-    actor,
-    supplier.partnerId,
-  );
   const asOf = new Date().toISOString().slice(0, 10);
   const sourceQuantities = new Map<string, number>();
   for (const { sourceId, quantity } of lines) {

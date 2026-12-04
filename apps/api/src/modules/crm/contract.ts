@@ -14,6 +14,10 @@ export * from "./client-records.ts";
 export * from "./counterparties.ts";
 export { releasedDocumentReference } from "./document-revision.ts";
 export { salesDocumentAddressProjection } from "./sales-document-addresses.ts";
+export {
+  commercialPartnerIdentityProjection,
+  requireCommercialPartner,
+} from "./partner-commitments.ts";
 /** Narrow shared master-data reference capability. Caller must authorize its owning business operation. */
 export async function companyReference(tx: DbTx, s: Scope, id: string) {
   const row = await tx.crmCompany.findFirst({
@@ -300,6 +304,8 @@ export function partnerIdentityProjection(s: Scope) {
 }
 
 export {
+  supplierReturnAddressChoices,
+  resolveSupplierReturnAddress,
   supplierDocumentDetails,
   supplierDocumentSnapshot,
   canReadSupplierDocumentSnapshot,

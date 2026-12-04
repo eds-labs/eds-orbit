@@ -3,8 +3,15 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { authDb, scoped } from "../../../packages/db/src/index.ts";
 import type { PurchaseOrder } from "../../../packages/schemas/src/purchasing-orders.ts";
 import type {
+  supplierReturn,
+  supplierReturnPage,
+} from "../../../packages/schemas/src/purchasing-returns.ts";
+import type { purchaseReceipt } from "../../../packages/schemas/src/purchasing-receipts.ts";
+import type { output } from "zod";
+import type {
   SupplierDocumentOptions,
   SupplierDocumentSnapshot,
+  SupplierReturnAddressOptions,
 } from "../../../packages/schemas/src/purchasing-supplier-document.ts";
 import { makeAuth } from "../src/auth.ts";
 import {
@@ -312,11 +319,15 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         "NOT_FOUND",
       );
 
-      const article = await success<{ id: string }>(
+      const article = await success<{
+        id: string;
+        positions: { id: string }[];
+      }>(
         request("POST", "/inventory/articles", {
           sku: "AP02-SUPPLIER-DOC-01",
           name: "Synthetic part",
           baseUnitCode: "piece",
+          location: "Supplier return fixture",
           activate: true,
         }),
       );
@@ -471,15 +482,171 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         (await success<PurchaseOrder>(request("POST", issuePath, issue))).id,
       ).toBe(order.id);
 
+      const returnAddressesPath = historical + "/return-addresses";
+      const returnAddressesResponse = await request("GET", returnAddressesPath);
+      expect(returnAddressesResponse.headers["cache-control"]).toContain(
+        "no-store",
+      );
+      expect(
+        returnAddressesResponse.statusCode,
+        returnAddressesResponse.body,
+      ).toBe(200);
+      const returnAddresses =
+        returnAddressesResponse.json<SupplierReturnAddressOptions>();
+      const [returnsAddress] = returnAddresses.addresses;
+      expect(returnAddresses.addresses).toEqual([
+        expect.objectContaining({
+          kind: "returns",
+          street: "Vendor returns street",
+          countryCode: "CH",
+        }),
+      ]);
+      await denied(
+        request("GET", returnAddressesPath, undefined, "buyer"),
+        403,
+        "FORBIDDEN",
+      );
+      await denied(
+        request("GET", returnAddressesPath, undefined, "owner", sibling),
+        404,
+        "NOT_FOUND",
+      );
+      expect(
+        (
+          await success<SupplierReturnAddressOptions>(
+            request("GET", returnAddressesPath + "?q=absent"),
+          )
+        ).addresses,
+      ).toEqual([]);
+
+      const receiving = await success<output<typeof purchaseReceipt>>(
+        request("POST", historical + "/receipts", {
+          requestId: randomUUID(),
+          lines: [
+            {
+              orderLineId: order.lines[0]!.id,
+              stockPositionId: article.positions[0]!.id,
+              quantity: "1",
+            },
+          ],
+        }),
+      );
+      const returnPath = historical + "/returns";
+      const returnInput = {
+        requestId: randomUUID(),
+        reason: "Synthetic damaged part",
+        destinationCountry: "CH",
+        destinationAddress: {
+          expectedPartnerVersion: returnAddresses.partnerVersion,
+          addressId: returnsAddress!.id,
+        },
+        lines: [
+          {
+            sourceReceiptLineId: receiving.lines[0]!.id,
+            quantity: "1",
+          },
+        ],
+      };
+      await denied(
+        request("POST", returnPath, {
+          ...returnInput,
+          destinationCountry: "AT",
+        }),
+        422,
+        "SUPPLIER_RETURN_ADDRESS_COUNTRY_MISMATCH",
+      );
+      await denied(
+        request("POST", returnPath, {
+          ...returnInput,
+          destinationAddress: {
+            ...returnInput.destinationAddress,
+            addressId: address!.id,
+          },
+        }),
+        404,
+        "NOT_FOUND",
+      );
+      await denied(
+        request("POST", returnPath, {
+          ...returnInput,
+          destinationAddress: {
+            ...returnInput.destinationAddress,
+            expectedPartnerVersion: returnAddresses.partnerVersion - 1,
+          },
+        }),
+        409,
+        "SUPPLIER_DOCUMENT_CHANGED",
+      );
+      const posted = await success<output<typeof supplierReturn>>(
+        request("POST", returnPath, returnInput),
+      );
+      const { isDefault: _isDefault, ...committedAddress } = returnsAddress!;
+      expect(posted.destinationAddress).toEqual({
+        partnerVersion: returnAddresses.partnerVersion,
+        address: committedAddress,
+      });
+      const returnHistoricalPath = returnPath + "/" + posted.requestId;
+      expect(
+        (
+          await success<output<typeof supplierReturn>>(
+            request("GET", returnHistoricalPath, undefined, "buyer"),
+          )
+        ).destinationAddress,
+      ).toBeUndefined();
+      partner = await success<Partner>(
+        request("GET", `/crm/partners/${partner.id}`),
+      );
+      await change(partner, {
+        operation: "save_address",
+        id: returnsAddress!.id,
+        address: {
+          kind: "returns",
+          street: "Updated supplier return street",
+          city: "Berne",
+          postalCode: "3027",
+          countryCode: "CH",
+          isDefault: true,
+        },
+      });
+      expect(await success(request("POST", returnPath, returnInput))).toEqual(
+        posted,
+      );
+      const history = await success<output<typeof supplierReturnPage>>(
+        request("GET", returnPath),
+      );
+      expect(history.items).toEqual([posted]);
+      await denied(
+        request("POST", returnPath, {
+          ...returnInput,
+          destinationAddress: undefined,
+        }),
+        409,
+        "RETRY_CONFLICT",
+      );
+
+      await success(request("PUT", togglePath, { enabled: false }));
+      try {
+        expect(
+          (
+            await success<output<typeof supplierReturn>>(
+              request("POST", returnPath, returnInput),
+            )
+          ).destinationAddress,
+        ).toBeUndefined();
+      } finally {
+        await success(request("PUT", togglePath, { enabled: true }));
+      }
+
       const leaked = await scoped(workspaceId, project.projectId, (tx) =>
         tx.auditEvent.findMany({
-          where: { resourceId: { in: [draft.id, order.id] } },
+          where: { resourceId: { in: [draft.id, order.id, posted.id] } },
         }),
       );
       expect(JSON.stringify(leaked)).not.toContain(
         "sales-contact@example.invalid",
       );
       expect(JSON.stringify(leaked)).not.toContain("Vendor ordering street");
+      expect(JSON.stringify(leaked)).not.toContain("Vendor returns street");
     });
   },
 );

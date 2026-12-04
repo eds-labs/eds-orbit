@@ -52,7 +52,7 @@ Project settings show the definitions under Finance → Payment methods and term
 | LIE-028 | [Supplier delivery days](#supplier-delivery-days) are managed on the supplier and reviewed and frozen on warehouse order approval. |
 | LIE-030, LIE-032 | [Direct supplier fulfillment](#direct-supplier-fulfillment) implements Sales handoff, the separately released purchase commitment, native direct delivery and supplier tracking with destination and transport checks. |
 | LIE-031 | [Supplier dropshipping fees](#supplier-dropshipping-fees) are configured and fixed in each released direct purchase order. Supplier invoice matching and settlement are separate workflows. |
-| LIE-051 | Exact approved Contracts revision association is implemented. Effective dates and enforceable agreement rules remain open. |
+| LIE-051 | Exact approved Contracts revision association and explicit date-effective order snapshots are verified. Finance and pricing behavior remain with their current owner. |
 
 ## Native follow-up
 
@@ -198,8 +198,18 @@ The [HTTP tests](../../../apps/api/tests/purchasing-order-drafts.integration.tes
 
 Sales shows the saved discounts on the offer and the native order and invoice views. Newly created immutable invoice PDFs include the saved rate and an exact deadline derived from the invoice date when available. Warehouse purchase drafts and issued orders show the Finance term version's rate and qualifying days. Historical documents continue reading their own snapshots. Zero days uses the issuing date where it supplies the deadline. Early payment accounting remains open until Finance has authorized payable-to-order matching, eligible amounts and taxes, partial settlements and exactly-once reversal.
 
-Purchasing owners manage one approved supplier-terms agreement in the supplier's order conditions. Contracts resolves the supplier's existing CRM company and applies both its module role and the exact contract reader list. The supplier stores a same-project foreign key to the approved revision. The link keeps that exact revision when a later revision becomes active, and a new assignment requires the current approved revision. A Purchasing owner can clear an existing association even if access to its source has ended. The record shows its source and approval date. Effective dates and enforcement at order release remain open.
+Purchasing owners manage one approved supplier-terms agreement in the supplier's order conditions. Contracts resolves the supplier's existing CRM company and applies both its module role and the exact contract reader list. The supplier stores a same-project foreign key to the approved revision. The link keeps that exact revision when a later revision becomes active, and a new assignment requires the current approved revision. A Purchasing owner can clear an existing association even if access to its source has ended. The record shows its source and approval date. The date-effective order approval path is documented below.
 
 [Finance term and invoice tests](../../../apps/api/tests/finance-payment-conditions.integration.test.ts) · [Purchasing agreement permissions and revision tests](../../../apps/api/tests/contracts-partner-history.integration.test.ts) · [Purchase terms browser](../../../apps/web/tests/ap02-purchase-order-drafts.spec.ts) · [Supplier agreement browser](../../../apps/web/tests/ap02-partner-contract-history.spec.ts).
 
 [Supplier agreement at 1440 px](../../evidence/ap02/ap02-supplier-agreement-1440.png) · [Supplier agreement at 390 px](../../evidence/ap02/ap02-supplier-agreement-390.png) · [Sales discount at 390 px](../../evidence/ap02/ap02-sales-skonto-390.png) · [Warehouse discount at 390 px](../../evidence/ap02/ap02-purchasing-skonto-390.png).
+
+## Date-effective supplier agreements
+
+The Purchasing owner can give the exact approved Contracts revision inclusive start and end dates. An undated link remains a documentary association. A reviewed warehouse order can explicitly opt in to capture an active agreement at the draft's pricing date. The operation validates the reviewed supplier version, the exact approved revision, both source rights and date eligibility before issuing. Other native releases keep the existing behavior.
+
+The issued order pins the selected title, source revision, agreement dates and commercial master version. A later supersession keeps the captured values. Current Contracts permission and the exact native reader list control historical display. The optional document association has no implicit price, discount or payable effect.
+
+[Agreement release integration](../../../apps/api/tests/contracts-partner-history.integration.test.ts) · [Agreement browser](../../../apps/web/tests/ap02-partner-contract-history.spec.ts).
+
+[Date-effective supplier agreement at 390 px](../../evidence/ap02/ap02-supplier-agreement-validity-390.png).

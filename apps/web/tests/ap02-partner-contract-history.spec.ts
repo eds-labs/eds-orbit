@@ -201,7 +201,7 @@ test("pages reader-authorized contracts and opens the protected native record", 
   }
 });
 
-test("links the supplier to an approved agreement and shows the saved revision", async ({
+test("links the supplier to an approved agreement and shows its saved validity", async ({
   page,
 }, testInfo) => {
   const { projectId, partnerId } = JSON.parse(readFileSync(SEED, "utf8")) as {
@@ -252,6 +252,11 @@ test("links the supplier to an approved agreement and shows the saved revision",
   await expect(option).toHaveCount(1);
   const revision = (await option.getAttribute("value"))!;
   await picker.selectOption(revision);
+  await page.getByLabel("Valid through").fill("2035-12-31");
+  await expect(
+    page.getByRole("button", { name: "Link agreement", exact: true }),
+  ).toBeDisabled();
+  await page.getByLabel("Valid from").fill("2035-01-01");
   await page
     .getByRole("button", { name: "Link agreement", exact: true })
     .click();
@@ -261,10 +266,24 @@ test("links the supplier to an approved agreement and shows the saved revision",
   expect(stored.ok()).toBeTruthy();
   expect(await stored.json()).toMatchObject({
     linked: true,
-    current: { revisionId: revision, title, active: true },
+    current: {
+      revisionId: revision,
+      title,
+      active: true,
+      validFrom: "2035-01-01",
+      validUntil: "2035-12-31",
+      applicability: "scheduled",
+    },
   });
   await openTerms();
   await expect(current).toBeVisible();
+  await expect(page.getByText("Starts later", { exact: false })).toBeVisible();
+  await expect(page.getByLabel("Valid from")).toHaveValue("2035-01-01");
+  await page.getByLabel("Valid through").fill("2036-12-31");
+  await page
+    .getByRole("button", { name: "Save validity", exact: true })
+    .click();
+  await expect(page.getByText("2036-12-31", { exact: true })).toBeVisible();
 
   for (const width of [1440, 761, 760, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });

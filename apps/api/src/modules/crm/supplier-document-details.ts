@@ -5,7 +5,10 @@ import {
   supplierDocumentOptions,
   supplierDocumentSnapshotSchema,
   supplierOrderingAddressKind,
+  supplierReturnAddressOptions,
+  supplierReturnAddressSnapshot,
   type SupplierDocumentSelection,
+  type SupplierReturnAddressSelection,
 } from "../../../../../packages/schemas/src/purchasing-supplier-document.ts";
 import { actorScope } from "../../platform/tenancy/member-scope.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
@@ -90,9 +93,10 @@ function queryScope(scope: Scope, partnerId: string) {
 async function currentPartnerVersion(
   tx: DbTx,
   where: ReturnType<typeof queryScope>["partner"],
+  allowBlocked = false,
 ) {
   const partner = await tx.financeCounterparty.findFirst({
-    where: { ...where, blockedAt: null },
+    where: { ...where, ...(!allowBlocked && { blockedAt: null }) },
     select: { version: true },
   });
   if (!partner) throw new DomainError("NOT_FOUND", 404);
@@ -184,4 +188,57 @@ export async function supplierDocumentSnapshot(
     ...(address && { address }),
     ...(contact && { contact }),
   });
+}
+
+export async function supplierReturnAddressChoices(
+  tx: DbTx,
+  scope: Scope,
+  partnerId: string,
+  q: string,
+) {
+  await requireSupplierDocumentAccess(tx, scope);
+  const where = queryScope(scope, partnerId);
+  const partnerVersion = await currentPartnerVersion(tx, where.partner, true);
+  const contains = { contains: q, mode: "insensitive" } as const;
+  const addresses = await tx.businessPartnerAddress.findMany({
+    where: {
+      ...where.address,
+      kind: "returns",
+      ...(q && {
+        OR: [{ label: contains }, { street: contains }, { city: contains }],
+      }),
+    },
+    select: addressFields,
+    orderBy: [{ isDefault: "desc" }, { id: "asc" }],
+    take: limit + 1,
+  });
+  if ((await currentPartnerVersion(tx, where.partner, true)) !== partnerVersion)
+    throw new DomainError("SUPPLIER_DOCUMENT_CHANGED", 409);
+  return supplierReturnAddressOptions.parse({
+    partnerVersion,
+    addresses: addresses.slice(0, limit),
+    hasMore: addresses.length > limit,
+  });
+}
+
+export async function resolveSupplierReturnAddress(
+  tx: DbTx,
+  scope: Scope,
+  partnerId: string,
+  { expectedPartnerVersion, addressId }: SupplierReturnAddressSelection,
+) {
+  await requireSupplierDocumentAccess(tx, scope);
+  const where = queryScope(scope, partnerId);
+  const partnerVersion = await currentPartnerVersion(tx, where.partner, true);
+  if (partnerVersion !== expectedPartnerVersion)
+    throw new DomainError("SUPPLIER_DOCUMENT_CHANGED", 409);
+  const selected = await tx.businessPartnerAddress.findFirst({
+    where: { ...where.address, id: addressId, kind: "returns" },
+    select: addressFields,
+  });
+  if ((await currentPartnerVersion(tx, where.partner, true)) !== partnerVersion)
+    throw new DomainError("SUPPLIER_DOCUMENT_CHANGED", 409);
+  if (!selected) throw new DomainError("NOT_FOUND", 404);
+  const { isDefault: _isDefault, ...address } = selected;
+  return supplierReturnAddressSnapshot.parse({ partnerVersion, address });
 }

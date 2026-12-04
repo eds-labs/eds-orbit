@@ -371,6 +371,8 @@ try {
   await migrator.query(
     'GRANT SELECT,INSERT,UPDATE,DELETE ON "InventoryUnit","InventoryArticleUnit","InventoryArticleIdentifier" TO orbit_app',
   );
+  await migrator.query('GRANT SELECT,INSERT ON "FinancePartyNumber","FinancePartyNumberCounter" TO orbit_app');
+  await migrator.query('GRANT UPDATE ("lastNumber") ON "FinancePartyNumberCounter" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "FinancePaymentCondition" TO orbit_app');
   await migrator.query(
     'GRANT UPDATE ("name","validFrom","validUntil","dueDays","discountDays","discountBasisPoints","version","updatedAt","archivedAt") ON "FinancePaymentCondition" TO orbit_app',
@@ -379,7 +381,7 @@ try {
     'GRANT SELECT,INSERT ON "PurchasingSupplier","PurchasingSupplierGroup","PurchasingSupplierNumber" TO orbit_app',
   );
   await migrator.query(
-    'GRANT UPDATE ("legacyNumber","ownCustomerNumber","legalForm","website","defaultLeadTimeDays","defaultPaymentMethodId","defaultPaymentTermId","defaultPurchaseCurrency","deliveryWeekdayMask","agreementRevisionId","groupId","active","version","dropshipEnabled","dropshipCountries","dropshipFeeNetMicros","dropshipFeeCurrency","orderMinimumCurrency","minimumOrderNetMicros","smallOrderSurchargeNetMicros","freightCurrency","freightNetMicros","freeFreightMinimumNetMicros") ON "PurchasingSupplier" TO orbit_app',
+    'GRANT UPDATE ("legacyNumber","ownCustomerNumber","legalForm","website","defaultLeadTimeDays","defaultPaymentMethodId","defaultPaymentTermId","defaultPurchaseCurrency","deliveryWeekdayMask","agreementRevisionId","agreementValidFrom","agreementValidUntil","groupId","active","version","dropshipEnabled","dropshipCountries","dropshipFeeNetMicros","dropshipFeeCurrency","orderMinimumCurrency","minimumOrderNetMicros","smallOrderSurchargeNetMicros","freightCurrency","freightNetMicros","freeFreightMinimumNetMicros") ON "PurchasingSupplier" TO orbit_app',
   );
   await migrator.query(
     'GRANT UPDATE ("name","active","version") ON "PurchasingSupplierGroup" TO orbit_app',

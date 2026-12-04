@@ -6,6 +6,9 @@ import {
   type ContractsPartnerHistory,
 } from "../../../packages/schemas/src/contracts-partner-history.ts";
 import type { Scope } from "../../../packages/schemas/src/index.ts";
+import type { StockPurchaseOrderReleasePreview } from "../../../packages/schemas/src/purchasing-delivery-days.ts";
+import type { PurchaseOrder } from "../../../packages/schemas/src/purchasing-orders.ts";
+import type { SupplierAgreementView } from "../../../packages/schemas/src/purchasing-supplier-agreement.ts";
 import { makeAuth } from "../src/auth.ts";
 import {
   approveContractRevision,
@@ -116,6 +119,7 @@ describe.skipIf(
       ORBIT_MODULE_ROLES: "true",
       ORBIT_CONTRACTS: "true",
       ORBIT_PURCHASING: "true",
+      ORBIT_INVENTORY: "true",
       ORBIT_CRM: "false",
       ORBIT_FINANCE: "false",
       ORBIT_ENTITLEMENT_MODE: "internal",
@@ -544,14 +548,24 @@ describe.skipIf(
         scope.workspaceId,
         scope.projectId,
         async (tx) => {
-          await tx.projectModule.create({
-            data: {
+          await tx.projectModule.createMany({
+            data: ["purchasing", "inventory"].map((moduleId) => ({
               projectId: scope.projectId,
               workspaceId: scope.workspaceId,
-              moduleId: "purchasing",
+              moduleId,
               moduleVersion: "1.0.0",
               enabled: true,
+            })),
+          });
+          // Earlier cases exercise history for a blocked party. The test
+          // below creates new warehouse commitments for the eligible supplier.
+          await tx.financeCounterparty.updateMany({
+            where: {
+              workspaceId: scope.workspaceId,
+              projectId: scope.projectId,
+              id: partner.partnerId,
             },
+            data: { blockedAt: null, version: { increment: 1 } },
           });
           await tx.purchasingSupplier.create({
             data: {
@@ -602,6 +616,161 @@ describe.skipIf(
         error: { code: "VERSION_CONFLICT" },
       });
 
+      const buying = (
+        method: "GET" | "POST",
+        pathname: string,
+        payload?: object,
+      ) =>
+        app.inject({
+          method,
+          url: `/api/projects/${scope.projectId}${pathname}`,
+          headers: {
+            origin: process.env.APP_ORIGIN!,
+            cookie: people.get("owner")!.cookie,
+          },
+          ...(payload && { payload }),
+        });
+      async function success<T>(
+        operation: ReturnType<typeof buying>,
+      ): Promise<T> {
+        const response = await operation;
+        expect(response.statusCode, response.body).toBe(200);
+        return response.json<T>();
+      }
+      const article = await success<{ id: string }>(
+        buying("POST", "/inventory/articles", {
+          sku: "AP02-DATED-AGREEMENT",
+          name: "Synthetic dated agreement article",
+          baseUnitCode: "piece",
+          location: "Agreement fixture bay",
+          activate: true,
+        }),
+      );
+      const sources = `/purchasing/suppliers/${purchasingId}/sources`;
+      const source = await success<{ id: string; version: number }>(
+        buying("POST", sources, {
+          articleId: article.id,
+          supplierSku: "AGREEMENT-01",
+        }),
+      );
+      const price = await success<{ id: string; sourceVersion: number }>(
+        buying("POST", `${sources}/${source.id}/prices`, {
+          version: source.version,
+          unitCode: "piece",
+          currency: "EUR",
+          net: "12",
+          validFrom: "2026-11-01",
+        }),
+      );
+      const draftInput = (priceOn: string) =>
+        success<{ id: string }>(
+          buying("POST", "/purchasing/order-drafts", {
+            requestId: randomUUID(),
+            supplierId: purchasingId,
+            currency: "EUR",
+            priceOn,
+            lines: [
+              {
+                sourceId: source.id,
+                expectedSourceVersion: price.sourceVersion,
+                expectedPriceId: price.id,
+                unitCode: "piece",
+                quantity: "1",
+              },
+            ],
+          }),
+        );
+      const preview = (id: string) =>
+        success<StockPurchaseOrderReleasePreview>(
+          buying("GET", `/purchasing/order-drafts/${id}/issue-amounts`),
+        );
+      const draft = await draftInput("2026-12-03");
+      expect((await preview(draft.id)).agreement).toBeUndefined();
+      const validFrom = "2026-12-01";
+      const validUntil = "2026-12-03";
+      const datedUpdate = {
+        version: version + 1,
+        revisionId: selected.revisionId,
+      };
+      expect(
+        (await request("PUT", { ...datedUpdate, validUntil })).json(),
+      ).toMatchObject({
+        error: { code: "SUPPLIER_AGREEMENT_VALIDITY_INVALID" },
+      });
+      expect(
+        (
+          await request("PUT", {
+            ...datedUpdate,
+            validFrom: validUntil,
+            validUntil: validFrom,
+          })
+        ).json(),
+      ).toMatchObject({
+        error: { code: "SUPPLIER_AGREEMENT_VALIDITY_INVALID" },
+      });
+      const dated = await success<SupplierAgreementView>(
+        request("PUT", { ...datedUpdate, validFrom, validUntil }),
+      );
+      expect(dated.current).toMatchObject({ validFrom, validUntil });
+      expect(
+        (await preview((await draftInput("2026-11-30")).id)).agreement,
+      ).toBeUndefined();
+      expect(
+        (await preview((await draftInput("2026-12-04")).id)).agreement,
+      ).toBeUndefined();
+      const firstDay = await draftInput(validFrom);
+      expect((await preview(firstDay.id)).agreement).toMatchObject({
+        validFrom,
+        validUntil,
+      });
+      const reviewed = await preview(draft.id);
+      expect(reviewed.agreement).toMatchObject({
+        revisionId: selected.revisionId,
+        validFrom,
+        validUntil,
+        priceOn: validUntil,
+      });
+      const latest = await success<SupplierAgreementView>(
+        request("PUT", {
+          version: dated.version,
+          revisionId: selected.revisionId,
+          validFrom: "2026-11-30",
+        }),
+      );
+      const issue = `/purchasing/order-drafts/${draft.id}/issue`;
+      const approval = {
+        requestId: randomUUID(),
+        expectedSupplierVersion: reviewed.supplierVersion,
+        agreementRevisionId: selected.revisionId,
+        shipTo: {
+          name: "Synthetic consignee",
+          street: "1 Fixture Road",
+          postalCode: "10115",
+          city: "Berlin",
+          country: "DE",
+        },
+      };
+      const stale = await buying("POST", issue, approval);
+      expect(stale.statusCode).toBe(409);
+      expect(stale.json()).toMatchObject({
+        error: { code: "PURCHASE_SUPPLIER_AGREEMENT_CHANGED" },
+      });
+      approval.expectedSupplierVersion = (
+        await preview(draft.id)
+      ).supplierVersion;
+      const issued = await success<PurchaseOrder>(
+        buying("POST", issue, approval),
+      );
+      expect(issued.agreement).toMatchObject({
+        revisionId: selected.revisionId,
+        title: selected.title,
+        validFrom: "2026-11-30",
+        validUntil,
+        supplierVersion: latest.version,
+      });
+      expect(issued.commercialAmounts?.goodsNet).toBe("12.000000");
+      expect(await success(buying("POST", issue, approval))).toEqual(issued);
+
       const after = await approve(supplierId, 3);
       const historical = await request("GET");
       expect(historical.json()).toMatchObject({
@@ -610,12 +779,28 @@ describe.skipIf(
           expect.objectContaining({ revisionId: after.id, number: 3 }),
         ]),
       });
+      expect(
+        await success(buying("GET", `/purchasing/orders/${issued.id}`)),
+      ).toEqual(issued);
+      expect((await preview(firstDay.id)).agreement).toBeUndefined();
       await scoped(scope.workspaceId, scope.projectId, (tx) =>
         tx.projectModule.updateMany({
           where: { projectId: scope.projectId, moduleId: "contracts" },
           data: { enabled: false },
         }),
       );
+      const hidden = await success<PurchaseOrder>(
+        buying("GET", `/purchasing/orders/${issued.id}`),
+      );
+      expect(hidden.id).toBe(issued.id);
+      expect(hidden.agreement).toBeUndefined();
+      const independent = await success<PurchaseOrder>(
+        buying("POST", `/purchasing/order-drafts/${firstDay.id}/issue`, {
+          requestId: randomUUID(),
+          shipTo: approval.shipTo,
+        }),
+      );
+      expect(independent.agreement).toBeUndefined();
       const unavailable = await request("GET");
       expect(unavailable.json()).toMatchObject({
         linked: true,
@@ -623,8 +808,8 @@ describe.skipIf(
         current: null,
         choices: [],
       });
-      expect((await update(version + 1, null)).json()).toMatchObject({
-        version: version + 2,
+      expect((await update(latest.version, null)).json()).toMatchObject({
+        version: latest.version + 1,
         linked: false,
       });
     } finally {

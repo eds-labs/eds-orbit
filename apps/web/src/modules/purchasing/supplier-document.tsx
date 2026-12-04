@@ -62,7 +62,11 @@ function addressLabel(address: SupplierOrderingAddress, locale: Locale) {
     .join(" · ");
 }
 
-function AddressBlock({ address }: { address: SupplierOrderingAddress }) {
+export function SupplierAddressBlock({
+  address,
+}: {
+  address: Omit<SupplierOrderingAddress, "id" | "kind" | "label" | "isDefault">;
+}) {
   return (
     <>
       {[address.street, address.houseNumber].filter(Boolean).join(" ")}
@@ -159,7 +163,7 @@ export function SupplierDocumentDirectory({
               <div key={address.id}>
                 <dt>{addressLabel(address, locale)}</dt>
                 <dd>
-                  <AddressBlock address={address} />
+                  <SupplierAddressBlock address={address} />
                 </dd>
               </div>
             ))}
@@ -327,7 +331,7 @@ export function SupplierDocumentSnapshotFields({
             )}
           </dt>
           <dd>
-            <AddressBlock address={snapshot.address} />
+            <SupplierAddressBlock address={snapshot.address} />
           </dd>
         </div>
       )}

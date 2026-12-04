@@ -10,6 +10,7 @@ import { EarlyPaymentDiscountFields } from "@/platform/ui/early-payment-discount
 import type { IsoWeekday } from "../../../../../packages/schemas/src/purchasing-delivery-days";
 import type { PurchaseOrder } from "../../../../../packages/schemas/src/purchasing-orders";
 import type { PurchaseOrderAmounts } from "../../../../../packages/schemas/src/purchasing-order-minimum";
+import type { PurchaseOrderAgreement } from "../../../../../packages/schemas/src/purchasing-supplier-agreement";
 import { deliveryWeekdayList } from "./delivery-weekday-labels";
 import { label } from "./requests";
 import { SupplierDocumentSnapshotFields } from "./supplier-document";
@@ -224,6 +225,28 @@ export function PurchaseOrderPaymentMethodField({
   );
 }
 
+export function PurchaseOrderAgreementFields({
+  agreement,
+  locale,
+}: {
+  agreement: PurchaseOrderAgreement;
+  locale: Locale;
+}) {
+  const L = label(locale);
+  return (
+    <div>
+      <dt>{L("Konditionsvereinbarung", "Terms agreement")}</dt>
+      <dd>
+        {agreement.title} · {L("Freigabe", "Revision")} {agreement.number}
+        <br />
+        {L("Gültig ab", "Valid from")} {orderDate(agreement.validFrom, locale)}
+        {agreement.validUntil &&
+          ` ${L("bis einschließlich", "through")} ${orderDate(agreement.validUntil, locale)}`}
+      </dd>
+    </div>
+  );
+}
+
 export function PurchaseOrderOverview({ order }: { order: PurchaseOrder }) {
   const { project, locale } = useWorkspace();
   const L = label(locale);
@@ -278,6 +301,12 @@ export function PurchaseOrderOverview({ order }: { order: PurchaseOrder }) {
       {order.paymentMethod && (
         <PurchaseOrderPaymentMethodField
           method={order.paymentMethod}
+          locale={locale}
+        />
+      )}
+      {order.agreement && (
+        <PurchaseOrderAgreementFields
+          agreement={order.agreement}
           locale={locale}
         />
       )}

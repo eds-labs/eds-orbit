@@ -1,6 +1,6 @@
 # AP02 local acceptance report
 
-The local branch is `codex/orbit-erp-ap02`. The [local closeout continuation](#ap02-local-closeout-continuation) records the latest verified change set. The implementation baseline is `61a2e92982f4fe27347eab8d4c47479413c8332c`. The imported plan referenced AP01.4d `18a184d9`, which is an ancestor. This report records the local acceptance checkpoint. The [progress file](ap02-progress.md) links the individual package evidence, and the [four-layer matrix](ap02-status-matrix.md) records per-ID review.
+The local branch is `codex/orbit-erp-ap02`. The [acceptance checkpoint](#ap02-acceptance-checkpoint) records the latest local change set. The implementation baseline is `61a2e92982f4fe27347eab8d4c47479413c8332c`. The imported plan referenced AP01.4d `18a184d9`, which is an ancestor. This report records the local acceptance checkpoint. The [progress file](ap02-progress.md) links the individual package evidence, and the [four-layer matrix](ap02-status-matrix.md) records per-ID review.
 
 ## AP02.9 acceptance on the corrected candidate
 
@@ -326,7 +326,7 @@ Lint, TypeScript, the optimized production build, framework alignment, AP02 plan
 
 ## AP02 local closeout continuation
 
-The continuation from `a49eb115` closes 11 additional primary IDs across all four layers. The [current matrix](ap02-status-matrix.md) records **104 fully verified**, 20 mixed and 33 missing across 157 IDs. Supplier warehouse ordering addresses are frozen and verified in their local workflow. LIE-006 remains partial for billing and returns. Each of the 53 remaining IDs appears once in the [remaining implementation ledger](ap02-remaining.md).
+The continuation from `a49eb115` closes 11 additional primary IDs across all four layers. At that checkpoint, the matrix recorded **104 fully verified**, 20 mixed and 33 missing across 157 IDs. Supplier warehouse ordering addresses are frozen and verified in their local workflow. LIE-006 remains partial for billing and returns. Each of the 53 remaining IDs appears once in the [remaining implementation ledger](ap02-remaining.md).
 
 Both isolated upgrade databases reached 130 SQL migrations with exact checksums. The probes compared previous counters, partner profiles, prices, payment conditions, 15 historic drafts with 15 lines, and eight issued purchase orders. Older profiles and drafts start with the new optional details unset. The new territory table requires the project and workspace scope for both the self-owned definition and its assigned profile. DELETE stays outside the application grant. Issued records retain their immutable references.
 
@@ -335,3 +335,13 @@ The local preview keeps supplier live protocols and outbound dispatch separate. 
 The targeted regression passed 169 tests across 21 files. Ten Chromium cases passed in one run, including direct fulfillment, native customer and supplier numbering, customer territory archival, mixed partner audit, Sales document addresses and the issue-stable warehouse supplier context. The new web-facing contract adds 10 paths with 13 operations, updates 11 operations across nine existing paths and preserves 1,136 existing generated operations. The machine API document remains byte-identical.
 
 The access and real PostgreSQL role and RLS matrices passed 33 tests across two files. Lint, TypeScript, the optimized production build, framework alignment, AP02 plan and ERP catalog validation passed. Logs are retained under `.runtime/ap02/finish/`, and representative synthetic screenshots are tracked with the package evidence.
+
+## AP02 acceptance checkpoint
+
+This continuation closes six more primary requirements from `b2d508b8`. The [current matrix](ap02-status-matrix.md) records **110 fully verified**, 16 partial and 31 missing across 157 primary IDs. The [remaining ledger](ap02-remaining.md) lists all 47 IDs with their exact prerequisites. Full AP02 functional acceptance remains open.
+
+The local behavior covers canonical partner blocking at the native Sales and Purchasing commitment boundaries, independent Finance debtor and creditor references, inclusive supplier agreement dates and authorized issue snapshots, and addressed supplier returns. Supported local XML import and deterministic SKU/GTIN field mapping satisfy their original generic criteria.
+
+Both isolated upgrade databases reached 133 migrations with exact checksums. The probes preserved previous supplier and customer profiles, existing Finance ledger records, Purchasing price, return, draft and order records, and earlier document references. New date and address snapshots remain nullable for existing entries. Finance party identifiers are granted for scoped read and insertion. The native application role cannot rewrite or delete an issued identifier.
+
+The focused regression passed 231 cases across 25 files. Thirteen distinct Chromium cases passed across the affected business flows and the separately enabled supplier-import cases. The new web contract has two added paths and changes seven existing paths. The machine API document remains byte-identical. Lint, TypeScript, the production build, framework alignment, Compose/PVE structural release checks and the ERP catalog and AP02 plan validators passed. Evidence uses synthetic fixtures. Logs are retained under `.runtime/ap02/complete/`.

@@ -190,6 +190,11 @@ export function purchasingError(error: unknown, locale: Locale) {
         "Die Lieferantenartikelnummer ist bereits vergeben.",
         "This supplier item number is already in use.",
       );
+    case "PARTNER_BLOCKED":
+      return L(
+        "Der Geschäftspartner ist für neue Bestellungen gesperrt.",
+        "This business partner is blocked from new purchase orders.",
+      );
     case "SUPPLIER_ARCHIVED":
       return L("Der Lieferant ist archiviert.", "This supplier is archived.");
     case "INVENTORY_DISABLED":

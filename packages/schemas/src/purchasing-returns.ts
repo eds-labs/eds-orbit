@@ -1,5 +1,9 @@
 import { z } from "zod";
 import { purchaseReceiptQuantity } from "./purchasing-receipts.ts";
+import {
+  supplierReturnAddressSelection,
+  supplierReturnAddressSnapshot,
+} from "./purchasing-supplier-document.ts";
 
 const uuid = z.uuid().toLowerCase();
 const reason = z
@@ -20,6 +24,7 @@ export const createSupplierReturn = z
     requestId: uuid,
     reason,
     destinationCountry,
+    destinationAddress: supplierReturnAddressSelection.optional(),
     lines: z.array(requestedLine).min(1).max(20),
   })
   .refine(
@@ -34,6 +39,7 @@ export const supplierReturn = z.strictObject({
   requestId: uuid,
   reason,
   destinationCountry,
+  destinationAddress: supplierReturnAddressSnapshot.optional(),
   returnedAt: z.iso.datetime(),
   lines: z
     .array(

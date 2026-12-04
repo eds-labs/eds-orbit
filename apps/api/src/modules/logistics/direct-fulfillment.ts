@@ -23,6 +23,7 @@ import {
   recheckDirectPurchase,
 } from "../purchasing/contract.ts";
 import {
+  assertDirectOrderPartnerMayCommit,
   claimDirectOrder,
   completeDirectOrder,
   releaseDirectOrder,
@@ -261,6 +262,7 @@ async function directPurchaseInput(
   requireTransition(row, input.expectedVersion, ["requested"]);
   await assertModuleEnabled(tx, scope, "logistics");
   await assertModuleEnabled(tx, scope, "sales");
+  await assertDirectOrderPartnerMayCommit(tx, scope, row.salesOrderId);
   const lines = directOrderLines.parse(row.lines);
   const byLine = new Map(
     input.lines.map(({ lineId, sourceId }) => [lineId, sourceId]),

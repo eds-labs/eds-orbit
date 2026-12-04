@@ -2,7 +2,7 @@
 
 The [local acceptance report](ap02-final-review.md) records the verified revisions, test runs and known gaps. The [four-layer matrix](ap02-status-matrix.md) is the source for requirement status. The [progress log](ap02-progress.md) records the sequence and local commits.
 
-**Status `done_local`.** The local acceptance and review handoff for AP02.9 are complete. AP02 implementation remains partial. The [local closeout continuation](ap02-final-review.md#ap02-local-closeout-continuation) brings four-layer verification to 104 of 157 AP02 primary requirements. The [remaining implementation ledger](ap02-remaining.md) records 53 outstanding IDs. AP02.5 remains complete locally.
+**Status `done_local`.** The local acceptance and review handoff for AP02.9 are complete. AP02 implementation remains partial. The [latest acceptance checkpoint](ap02-final-review.md#ap02-acceptance-checkpoint) brings four-layer verification to 110 of 157 AP02 primary requirements. The [remaining implementation ledger](ap02-remaining.md) records 47 outstanding IDs. AP02.5 remains complete locally.
 
 ## Review and scope
 
@@ -16,7 +16,7 @@ The 157-ID matrix and implementation-status JSON agree on all four layers. The 4
 
 | Priority / owner | Open dependency and next acceptance |
 | --- | --- |
-| P1, CRM and Finance | Resolve remaining supplier procurement defaults, CRM master blocking and archival, debtor/creditor policy, tax, credit limits and authorized bank or SEPA projections. Establish audit, retention and field-specific permissions before exposing sensitive values. |
+| P1, CRM and Finance | Resolve tax, credit limits, authorized bank or SEPA projections, and the remaining privacy retention and erasure policy. Native commitment blocking and Finance debtor and creditor numbers have local verification. |
 | P1, Finance and Purchasing | Keep Purchasing receipts, returns and replacement movements under Inventory. Define authorized payable and supplier-credit inputs and their idempotent reconciliation before permitting a financial handoff. Non-stock receipts need their own posting contract. |
 | P1, Purchasing and Inventory | Exact same-currency price comparison, quantity tiers, minimums, multiples and price validity are verified. Source-specific packaging, managed native price lists and quantity rebate schedules are verified. Source-level dropshipping eligibility is verified by destination. AP02.4 now covers the local Sales-to-Purchasing handoff, supplier dispatch and tracking. Direct purchase releases retain the exact supplier fee and net total. Warehouse and direct purchases enforce the supplier minimum and freeze the surcharge, freight amount and free-freight decision. Warehouse purchase release reviews and freezes regular delivery days and any explicitly confirmed exception. Warehouse drafts freeze the selected purchase currency and its supplier version when inherited. They also freeze the separate Finance payment term and method and their provenance when inherited. Cross-currency ranking requires an authorized FX source. Existing stock-tracked issuance and individual price revisions remain verified within their documented scope. |
 | P1, AP03 pricing | Define precedence and historical snapshots for price groups, discounts and price-list assignments. |

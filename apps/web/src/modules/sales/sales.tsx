@@ -198,6 +198,13 @@ const salePolicyErrors = new Map<string, readonly [string, string]>([
     ],
   ],
   [
+    "PARTNER_BLOCKED",
+    [
+      "Der Geschäftspartner ist für neue Angebote und Auftragsannahmen gesperrt.",
+      "This business partner is blocked from new offers and acceptances.",
+    ],
+  ],
+  [
     "CUSTOMER_PROFILE_ARCHIVED",
     [
       "Das Kundenprofil ist archiviert. Wähle einen aktiven Kunden oder reaktiviere das Profil.",

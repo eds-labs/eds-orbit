@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { purchaseOrderReleasePreview } from "./purchasing-order-minimum.ts";
+import { purchaseOrderAgreement } from "./purchasing-supplier-agreement.ts";
 
 export const isoWeekdays = [1, 2, 3, 4, 5, 6, 7] as const;
 export type IsoWeekday = (typeof isoWeekdays)[number];
@@ -21,6 +22,7 @@ export const supplierDeliveryDaysUpdate = supplierDeliveryDaysView;
 export const stockPurchaseOrderReleasePreview =
   purchaseOrderReleasePreview.extend({
     deliveryWeekdays: supplierDeliveryWeekdays.nullable(),
+    agreement: purchaseOrderAgreement.optional(),
   });
 
 export const purchaseDeliverySchedule = z.strictObject({

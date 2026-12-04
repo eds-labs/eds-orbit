@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import { isErpCountryCode } from "../../../../../packages/module-contracts/src/countries.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import { supplierReturnAddressSnapshot } from "../../../../../packages/schemas/src/purchasing-supplier-document.ts";
 import { shippingAddress } from "../../../../../packages/schemas/src/customer-shipping.ts";
 import { sourcePrice } from "../../../../../packages/schemas/src/purchasing.ts";
 import type {
@@ -10,6 +11,11 @@ import type {
   SupplierReturnPage,
 } from "../../../../../packages/schemas/src/purchasing-returns.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
+import {
+  canReadSupplierDocumentSnapshot,
+  resolveSupplierReturnAddress,
+  supplierReturnAddressChoices,
+} from "../crm/contract.ts";
 import {
   assertSupplierReturnAuthority,
   postCommittedSupplierReturn,
@@ -26,6 +32,33 @@ const scopedTo = ({ workspaceId, projectId }: Scope) => ({
 function found<T>(value: T | null | undefined): T {
   if (value == null) throw new DomainError("NOT_FOUND", 404);
   return value;
+}
+
+async function orderSupplierPartner(tx: DbTx, scope: Scope, orderId: string) {
+  const where = scopedTo(scope);
+  const order = found(
+    await tx.purchasingOrder.findFirst({
+      where: { ...where, id: orderId },
+      select: { supplierId: true },
+    }),
+  );
+  const supplier = found(
+    await tx.purchasingSupplier.findFirst({
+      where: { ...where, id: order.supplierId },
+      select: { partnerId: true },
+    }),
+  );
+  return supplier.partnerId;
+}
+
+export async function readSupplierReturnAddresses(
+  tx: DbTx,
+  scope: Scope,
+  orderId: string,
+  q: string,
+) {
+  const partnerId = await orderSupplierPartner(tx, scope, orderId);
+  return supplierReturnAddressChoices(tx, scope, partnerId, q);
 }
 
 async function orderReceiptLine(
@@ -87,8 +120,12 @@ export async function supplierReturnSource(
   };
 }
 
-type ReturnHeader = Omit<SupplierReturn, "returnedAt" | "lines"> & {
+type ReturnHeader = Omit<
+  SupplierReturn,
+  "returnedAt" | "lines" | "destinationAddress"
+> & {
   returnedAt: Date;
+  destinationAddress: Prisma.JsonValue | null;
 };
 
 async function projectSupplierReturns(
@@ -111,12 +148,27 @@ async function projectSupplierReturns(
     select: { id: true, orderLineId: true, stockPositionId: true },
   });
   const bySource = new Map(originals.map((line) => [line.id, line]));
+  const showAddresses =
+    returns.some(({ destinationAddress }) => destinationAddress !== null) &&
+    (await canReadSupplierDocumentSnapshot(tx, scope));
   return returns.map(
-    ({ id, requestId, destinationCountry, reason, returnedAt }) => ({
+    ({
+      id,
+      requestId,
+      destinationCountry,
+      destinationAddress,
+      reason,
+      returnedAt,
+    }) => ({
       id,
       orderId,
       requestId,
       destinationCountry,
+      ...(showAddresses &&
+        destinationAddress !== null && {
+          destinationAddress:
+            supplierReturnAddressSnapshot.parse(destinationAddress),
+        }),
       reason,
       returnedAt: returnedAt.toISOString(),
       lines: lines
@@ -285,8 +337,14 @@ export async function recordSupplierReturn(
       quantity: new Prisma.Decimal(quantity).toFixed(6),
     }))
     .sort((a, b) => a.sourceReceiptLineId.localeCompare(b.sourceReceiptLineId));
-  const { requestId, reason, destinationCountry } = input;
-  const requestHash = hash({ orderId, reason, destinationCountry, lines });
+  const { requestId, reason, destinationCountry, destinationAddress } = input;
+  const requestHash = hash({
+    orderId,
+    reason,
+    destinationCountry,
+    lines,
+    ...(destinationAddress && { destinationAddress }),
+  });
   const prior = await tx.purchasingSupplierReturn.findFirst({
     where: { ...where, requestId },
   });
@@ -299,6 +357,16 @@ export async function recordSupplierReturn(
   }
   if (!isErpCountryCode(destinationCountry))
     throw new DomainError("SUPPLIER_RETURN_COUNTRY_INVALID", 422);
+  const savedAddress = destinationAddress
+    ? await resolveSupplierReturnAddress(
+        tx,
+        actor,
+        await orderSupplierPartner(tx, actor, orderId),
+        destinationAddress,
+      )
+    : null;
+  if (savedAddress && savedAddress.address.countryCode !== destinationCountry)
+    throw new DomainError("SUPPLIER_RETURN_ADDRESS_COUNTRY_MISMATCH", 422);
   const returned = await returnedAmounts(
     tx,
     actor,
@@ -341,6 +409,7 @@ export async function recordSupplierReturn(
       requestHash,
       reason,
       destinationCountry,
+      ...(savedAddress && { destinationAddress: savedAddress }),
       returnedBy: actor.userId,
     },
   });

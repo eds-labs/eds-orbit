@@ -22,6 +22,10 @@ export function SupplierAgreement({
   const L = label(locale);
   const [query, setQuery] = useState("");
   const [selection, setSelection] = useState("");
+  const [dateDraft, setDateDraft] = useState<{
+    from: string;
+    through: string;
+  } | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const search = query.trim()
@@ -31,14 +35,42 @@ export function SupplierAgreement({
     path && path + search,
   );
   const { current, choices, available, linked, hasMore } = result.data ?? {};
+  const revisionToSave =
+    selection || (current?.active ? current.revisionId : "");
+  const editsCurrent = revisionToSave === current?.revisionId;
+  const dates = dateDraft ?? {
+    from: editsCurrent ? (current?.validFrom ?? "") : "",
+    through: editsCurrent ? (current?.validUntil ?? "") : "",
+  };
+  const invalidDates =
+    dates.through && (!dates.from || dates.through < dates.from);
+  const validityChanged =
+    dates.from !== (current?.validFrom ?? "") ||
+    dates.through !== (current?.validUntil ?? "");
+  const status =
+    current &&
+    {
+      undated: L("Ohne Bestellgültigkeit", "No order validity"),
+      scheduled: L("Beginnt später", "Starts later"),
+      effective: L("Heute gültig (UTC)", "Effective today (UTC)"),
+      expired: L("Abgelaufen", "Expired"),
+    }[current.applicability];
 
   async function save(revisionId: string | null) {
     if (!path || !result.data || pending) return;
     setPending(true);
     setError("");
     try {
-      await put(path, { version: result.data.version, revisionId });
+      await put(path, {
+        version: result.data.version,
+        revisionId,
+        ...(revisionId && {
+          validFrom: dates.from || null,
+          validUntil: dates.through || null,
+        }),
+      });
       setSelection("");
+      setDateDraft(null);
       result.refresh();
       onSaved();
     } catch (reason) {
@@ -74,6 +106,26 @@ export function SupplierAgreement({
                   )
                 : L("Keine Vereinbarung verknüpft.", "No agreement linked.")}
           </p>
+          {current && (
+            <p>
+              {status}
+              {current.validFrom && (
+                <>
+                  {" "}
+                  ·{" "}
+                  <time dateTime={current.validFrom}>{current.validFrom}</time>
+                  {" – "}
+                  {current.validUntil ? (
+                    <time dateTime={current.validUntil}>
+                      {current.validUntil}
+                    </time>
+                  ) : (
+                    L("offen", "open-ended")
+                  )}
+                </>
+              )}
+            </p>
+          )}
           {current && !current.active && (
             <small>
               {L(
@@ -102,6 +154,7 @@ export function SupplierAgreement({
                     onChange={(event) => {
                       setQuery(event.target.value);
                       setSelection("");
+                      setDateDraft(null);
                     }}
                   />
                 </label>
@@ -116,7 +169,10 @@ export function SupplierAgreement({
                     className="input"
                     value={selection}
                     disabled={pending}
-                    onChange={(event) => setSelection(event.target.value)}
+                    onChange={(event) => {
+                      setSelection(event.target.value);
+                      setDateDraft(null);
+                    }}
                   >
                     <option value="">{L("Auswählen", "Select")}</option>
                     {choices.map((choice) => (
@@ -128,16 +184,65 @@ export function SupplierAgreement({
                   </select>
                 </label>
               )}
+              {revisionToSave && (
+                <fieldset className={styles.formGrid} disabled={pending}>
+                  <label className={styles.field}>
+                    {L("Gültig ab", "Valid from")}
+                    <Input
+                      type="date"
+                      min="0001-01-01"
+                      max={dates.through || "9999-12-31"}
+                      value={dates.from}
+                      onChange={(event) =>
+                        setDateDraft({ ...dates, from: event.target.value })
+                      }
+                    />
+                  </label>
+                  <label className={styles.field}>
+                    {L("Gültig bis", "Valid through")}
+                    <Input
+                      type="date"
+                      min={dates.from || "0001-01-01"}
+                      max="9999-12-31"
+                      value={dates.through}
+                      onChange={(event) =>
+                        setDateDraft({ ...dates, through: event.target.value })
+                      }
+                    />
+                  </label>
+                  <small>
+                    {L(
+                      "Mit Startdatum kann die Vereinbarung bei der Bestellfreigabe ausgewählt werden. Das Enddatum ist optional und zählt zur Gültigkeit.",
+                      "A start date makes the agreement selectable during order approval. The optional end date is included in the validity period.",
+                    )}
+                  </small>
+                </fieldset>
+              )}
+              {!!invalidDates && (
+                <Alert kind="error">
+                  {L(
+                    "Gib ein Startdatum am oder vor dem Enddatum ein.",
+                    "Enter a start date on or before the end date.",
+                  )}
+                </Alert>
+              )}
             </>
           )}
           <div className={styles.actions}>
-            {active && available && !!choices?.length && (
+            {active && available && !!revisionToSave && (
               <Button
                 type="button"
-                disabled={!selection || pending || result.loading}
-                onClick={() => void save(selection)}
+                disabled={
+                  Boolean(invalidDates) ||
+                  (editsCurrent && !validityChanged) ||
+                  pending ||
+                  result.loading
+                }
+                onClick={() => void save(revisionToSave)}
               >
-                {L("Vereinbarung verknüpfen", "Link agreement")}
+                {editsCurrent
+                  ? L("Gültigkeit speichern", "Save validity")
+                  : L("Vereinbarung verknüpfen", "Link agreement")}
               </Button>
             )}
             {linked && (

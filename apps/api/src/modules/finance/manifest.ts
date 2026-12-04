@@ -18,6 +18,8 @@ export const financeModule: ServerModule = {
     "FinanceDocumentHandoff",
     "FinancePaymentNotice",
     "FinancePaymentCondition",
+    "FinancePartyNumber",
+    "FinancePartyNumberCounter",
 
     "FinanceAccount",
     "FinanceCategory",

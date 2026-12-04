@@ -97,7 +97,11 @@ export async function assertPartnerUnreferenced(
   if (
     (await tx.financeInvoice.count({ where })) ||
     (await tx.financePayment.count({ where })) ||
-    (await tx.financeRecurring.count({ where }))
+    (await tx.financeRecurring.count({ where })) ||
+    (await tx.financePartyNumber.findFirst({
+      where: { workspaceId: s.workspaceId, projectId: s.projectId, partnerId: id },
+      select: { kind: true },
+    }))
   )
     throw new DomainError("FINANCE_IN_USE", 409);
 }

@@ -1,3 +1,5 @@
+import { financePartyNumberInput, financePartyNumbers } from "../../../../../packages/schemas/src/finance-party-number.ts";
+import { assignFinancePartyNumber, financePartyNumberView } from "./party-numbers.ts";
 import { partnerReferences, createCounterparty } from "../crm/contract.ts";
 import { withModuleRecovery } from "../../platform/modules/recovery.ts";
 import { z } from "zod";
@@ -653,6 +655,38 @@ export const financeRoutes: RoutesContribution = ({ app, auth }) => {
         throw new DomainError("FINANCE_USE_VOID", 409);
       return reverseEntry(tx, scope, id, input.reason, input.date);
     }),
+  );
+
+  app.get(
+    `${BASE}/partners/:id/accounting-numbers`,
+    {
+      config: { openApiResponse: "declared" },
+      schema: { response: { 200: schema(financePartyNumbers, "output") } },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, scope, p) =>
+        financePartyNumberView(tx, scope, idOf(p)),
+      );
+    },
+  );
+
+  app.post(
+    `${BASE}/partners/:id/accounting-numbers`,
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        body: schema(financePartyNumberInput, "input"),
+        response: { 200: schema(financePartyNumbers, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_SETTINGS, (tx, scope, p) =>
+        assignFinancePartyNumber(tx, scope, idOf(p), req.body),
+      );
+    },
   );
 
   app.get(

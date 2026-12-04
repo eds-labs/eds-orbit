@@ -4,6 +4,7 @@ import {
   listFulfilments,
 } from "../src/modules/sales/contract.ts";
 import { createCounterparty } from "../src/modules/crm/contract.ts";
+import { changePartnerMaster } from "../src/modules/crm/partner-master.ts";
 import { reconcilePaymentNotice } from "../src/modules/finance/payment-notices.ts";
 import { randomUUID, randomBytes } from "node:crypto";
 import { extractDocument } from "../../../packages/knowledge/src/extract.ts";
@@ -2557,6 +2558,104 @@ describe.skipIf(!enabled)(
           }),
         );
       }
+    });
+    it("blocks new offers and unaccepted commitments while retaining accepted Sales history", async () => {
+      const current = await order("EUR", "B2B", 2, 4);
+      const original = await run((tx) =>
+        tx.financeSaleOffer.findUniqueOrThrow({
+          where: { id: current.offerId },
+        }),
+      );
+      const offer = {
+        companyId,
+        revision: 1,
+        externalKey: randomUUID(),
+        snapshot: original.snapshot,
+      };
+      const drafts = await run(async (tx, scope) => {
+        const pending = await sales.createOffer(tx, scope, offer);
+        const accepted = await sales.createOffer(tx, scope, {
+          ...offer,
+          externalKey: randomUUID(),
+        });
+        await sales.acceptOffer(tx, scope, accepted.id);
+        return { pending, accepted };
+      });
+      const setBlock = (blocked: boolean) =>
+        run(async (tx, scope) => {
+          const { version } = await tx.financeCounterparty.findUniqueOrThrow({
+            where: { id: partnerId },
+          });
+          return changePartnerMaster(tx, scope, partnerId, {
+            version,
+            operation: "update_identity",
+            blocked,
+          });
+        });
+      await setBlock(true);
+      try {
+        expect(
+          await run((tx, scope) => sales.createOffer(tx, scope, offer)),
+        ).toMatchObject({
+          id: drafts.pending.id,
+        });
+        for (const payload of [
+          { ...offer, externalKey: randomUUID() },
+          { ...offer, revision: 2 },
+        ]) {
+          const result = await call(
+            "owner",
+            "POST",
+            "/finance/sales/offers",
+            payload,
+          );
+          expect(result.statusCode, result.body).toBe(409);
+          expect(result.json()).toMatchObject({
+            error: { code: "PARTNER_BLOCKED" },
+          });
+        }
+        const attempt = await call(
+          "owner",
+          "POST",
+          `/finance/sales/offers/${drafts.pending.id}/accept`,
+        );
+        expect(attempt.statusCode, attempt.body).toBe(409);
+        expect(attempt.json()).toMatchObject({
+          error: { code: "PARTNER_BLOCKED" },
+        });
+
+        const replay = await run((tx, scope) =>
+          sales.acceptOffer(tx, scope, drafts.accepted.id),
+        );
+        expect(replay.acceptedAt).toBeInstanceOf(Date);
+        expect(
+          await run((tx, scope) =>
+            sales.createOrder(tx, scope, drafts.accepted.id),
+          ),
+        ).toMatchObject({
+          offerId: drafts.accepted.id,
+        });
+        expect(
+          await run((tx, scope) => sales.createOrder(tx, scope, original.id)),
+        ).toMatchObject({
+          id: current.id,
+        });
+        expect(
+          await run((tx, scope) => sales.orderView(tx, scope, current.id)),
+        ).toMatchObject({
+          id: current.id,
+        });
+      } finally {
+        await setBlock(false);
+      }
+      expect(
+        await run((tx, scope) =>
+          sales.acceptOffer(tx, scope, drafts.pending.id),
+        ),
+      ).toMatchObject({
+        id: drafts.pending.id,
+        acceptedAt: expect.any(Date),
+      });
     });
   },
 );

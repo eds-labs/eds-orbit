@@ -5590,12 +5590,13 @@
     {
       "requirementId": "KUN-002",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-2-kundenverwaltung.md#finance-debtor-and-creditor-numbers",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-002"
       ],
       "relatedIssues": [],
@@ -5603,9 +5604,10 @@
       "notes": [
         "Observed — The ledger links a receivable to counterpartyId; FinanceAccount.code belongs to the chart of accounts.",
         "Gap or follow-up — A customer-specific debtor account/number and migration from existing references are absent.",
-        "Audit dependencies — KUN-001, finance"
+        "Audit dependencies — KUN-001, finance",
+        "AP02 acceptance checkpoint — Finance manages distinct immutable debtor and creditor numbers on the same canonical project party. An owner may allocate a series number or register an explicit legacy number. Collision checks are project and role scoped. Native sales, purchasing and ledger IDs remain stable."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-04T09:40:02Z"
     },
     {
       "requirementId": "KUN-003",
@@ -5634,12 +5636,13 @@
     {
       "requirementId": "KUN-004",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-1-partnerstamm.md#canonical-blocks-and-historical-operations",
         "docs/erp/requirements/ap02-1-partnerstamm.md#sales-customer-business-type-and-archival",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-004"
@@ -5651,9 +5654,10 @@
         "Gap or follow-up — Define customer master lifecycle, validation and implications for new transactions while retaining document history.",
         "Audit dependencies — KUN-070",
         "AP02 local review — The Sales profile has an independent active state. New Sales order policy and legacy taxonomy integration remain open.",
-        "AP02 grouped continuation — The Sales profile archive prevents new offers, revisions and acceptance of an outstanding offer. Earlier accepted documents and write retries remain usable. Cross-domain status and legacy taxonomy are open."
+        "AP02 grouped continuation — The Sales profile archive prevents new offers, revisions and acceptance of an outstanding offer. Earlier accepted documents and write retries remain usable. Cross-domain status and legacy taxonomy are open.",
+        "AP02 acceptance checkpoint — The native Sales role lifecycle remains independent of the canonical partner block. The CRM block prevents fresh offers, acceptance and first warehouse or direct purchase commitments, preserving exact retries and historical operations."
       ],
-      "lastReviewedAt": "2026-12-04T07:57:47Z"
+      "lastReviewedAt": "2026-12-04T09:40:02Z"
     },
     {
       "requirementId": "KUN-005",
@@ -7124,6 +7128,7 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-1-partnerstamm.md#canonical-blocks-and-historical-operations",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-070"
       ],
@@ -7133,9 +7138,10 @@
         "Observed — Support privacy erases Support contacts and Portal can revoke member access while partner hard delete is refused when referenced.",
         "Gap or follow-up — No canonical ERP customer archive/lock/erasure lifecycle picking lawful retention across modules and documents.",
         "Audit dependencies — KUN-004, KUN-068",
-        "AP02 local review — CRM blocking metadata and independent profile archival exist. ERP-wide privacy handling, blocking effects and erasure policy remain open."
+        "AP02 local review — CRM blocking metadata and independent profile archival exist. ERP-wide privacy handling, blocking effects and erasure policy remain open.",
+        "AP02 acceptance checkpoint — CRM blocking now prevents fresh native Sales and Purchasing commitments while preserving existing records and controlled fulfillment. Privacy purpose, retention, erasure and policy for other source modules remain open."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-04T09:40:02Z"
     },
     {
       "requirementId": "KUN-071",
@@ -7304,12 +7310,13 @@
     {
       "requirementId": "LIE-002",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-2-kundenverwaltung.md#finance-debtor-and-creditor-numbers",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-002"
       ],
       "relatedIssues": [],
@@ -7317,9 +7324,10 @@
       "notes": [
         "Observed — Payables use counterpartyId; account code describes a ledger account rather than supplier's creditor number.",
         "Gap or follow-up — Create supplier creditor identity if bookkeeping requires it, linked to shared party.",
-        "Audit dependencies — LIE-001, finance"
+        "Audit dependencies — LIE-001, finance",
+        "AP02 acceptance checkpoint — Finance manages distinct immutable debtor and creditor numbers on the same canonical project party. An owner may allocate a series number or register an explicit legacy number. Collision checks are project and role scoped. Native sales, purchasing and ledger IDs remain stable."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-04T09:40:02Z"
     },
     {
       "requirementId": "LIE-003",
@@ -7400,6 +7408,7 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-6-beschaffung.md#supplier-return-destination-snapshot",
         "docs/erp/requirements/ap02-1-partnerstamm.md#document-addresses-and-local-source-history",
         "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
@@ -7413,9 +7422,10 @@
         "Audit dependencies — KUN-020, BEZ-019",
         "AP02 local review — CRM supports typed reusable addresses and atomic defaults; authorized purchasing and document address defaults remain open.",
         "AP02 native follow-up — CRM supports typed international addresses, independent defaults and multiple billing/shipping records with stable IDs. Owning document delivery and billing snapshot contracts remain open.",
-        "AP02 local closeout continuation — Warehouse purchase drafts and issued orders keep an optional frozen ordering, main or business supplier address. Warehouse ship-to has its own snapshot. Supplier billing and returns still need their Finance and dispatch contracts."
+        "AP02 local closeout continuation — Warehouse purchase drafts and issued orders keep an optional frozen ordering, main or business supplier address. Warehouse ship-to has its own snapshot. Supplier billing and returns still need their Finance and dispatch contracts.",
+        "AP02 acceptance checkpoint — Warehouse purchase and supplier-return records preserve their exact CRM address snapshots under current source authorization. The return destination country must match the selected address. A Finance payable address and purchase-invoice handoff remain open."
       ],
-      "lastReviewedAt": "2026-12-04T09:27:24Z"
+      "lastReviewedAt": "2026-12-04T09:40:02Z"
     },
     {
       "requirementId": "LIE-007",
@@ -8070,12 +8080,13 @@
     {
       "requirementId": "LIE-036",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-7-lieferantendaten.md#xml-and-mapping-local-acceptance",
         "docs/erp/requirements/ap02-7-lieferantendaten.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-036"
       ],
@@ -8085,9 +8096,10 @@
         "Observed — Verified intake accepts CRM CSV identity; no supplier XML schema/adapter and job flow present.",
         "Gap or follow-up — Define versioned XML contract, parser limits and staging; use same supplier import policy.",
         "Audit dependencies — LIE-034, LIE-041",
-        "AP02 local review — Local XML v1 preview and application share existing approval and pricing. Scheduled XML stock uses the native supplier observation path. Partner-specific layouts remain open."
+        "AP02 local review — Local XML v1 preview and application share existing approval and pricing. Scheduled XML stock uses the native supplier observation path. Partner-specific layouts remain open.",
+        "AP02 acceptance checkpoint — The bounded local XML supplierData/row profile previews and prepares price changes that use the native approval and idempotent application. The same supported XML profile supplies stock through the scoped worker."
       ],
-      "lastReviewedAt": "2026-12-03T13:49:00Z"
+      "lastReviewedAt": "2026-12-04T09:40:02Z"
     },
     {
       "requirementId": "LIE-037",
@@ -8180,12 +8192,13 @@
     {
       "requirementId": "LIE-041",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-7-lieferantendaten.md#xml-and-mapping-local-acceptance",
         "docs/erp/requirements/ap02-7-lieferantendaten.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-041"
       ],
@@ -8195,9 +8208,10 @@
         "Observed — InventoryArticle.ean provides one existing candidate identifier. No supplier-item number relation or source column map is present.",
         "Gap or follow-up — Define supplier number vs EAN precedence, ambiguity review and validated staging without overwriting canonical items.",
         "Audit dependencies — ART-003, BEZ-003, LIE-039",
-        "AP02 local review — Explicit CSV/XML mapping and scoped SKU/GTIN matching work in manual import and versioned local feed profiles. Provider-specific mapping rules remain open."
+        "AP02 local review — Explicit CSV/XML mapping and scoped SKU/GTIN matching work in manual import and versioned local feed profiles. Provider-specific mapping rules remain open.",
+        "AP02 acceptance checkpoint — A versioned local CSV/XML mapping resolves exact supplier SKU and GTIN, including leading zeroes, and rejects ambiguous or mismatched identities before approval. Provider-specific profiles are tracked with external adapters."
       ],
-      "lastReviewedAt": "2026-12-03T13:49:00Z"
+      "lastReviewedAt": "2026-12-04T09:40:02Z"
     },
     {
       "requirementId": "LIE-042",
@@ -8401,12 +8415,13 @@
     {
       "requirementId": "LIE-051",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-4-konditionen.md#date-effective-supplier-agreements",
         "docs/erp/requirements/ap02-4-konditionen.md#document-discount-and-approved-supplier-agreement",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-051"
       ],
@@ -8416,9 +8431,10 @@
         "Observed — Supplier Contract revisions store approved wording and pinned original evidence. No structured conditions document type/group in supplier profile.",
         "Gap or follow-up — Decide when a document is sufficient and when terms must be represented by enforceable rules linked to its approved revision.",
         "Audit dependencies — LIE-029, LIE-049",
-        "AP02 grouped continuation — Purchasing owners can link an approved Contracts revision belonging to the exact supplier company. The source checks its reader list and preserves the exact earlier revision on supersession. Effective dates and enforceable agreement rules remain open."
+        "AP02 grouped continuation — Purchasing owners can link an approved Contracts revision belonging to the exact supplier company. The source checks its reader list and preserves the exact earlier revision on supersession. Effective dates and enforceable agreement rules remain open.",
+        "AP02 acceptance checkpoint — Purchasing owners manage a supplier terms link with inclusive dates on the exact approved Contracts revision. An authorized approval can explicitly pin the still-current and date-effective revision on a warehouse order. Historical display retains the saved revision under current source rights."
       ],
-      "lastReviewedAt": "2026-12-04T07:57:47Z"
+      "lastReviewedAt": "2026-12-04T09:40:02Z"
     },
     {
       "requirementId": "LIE-052",

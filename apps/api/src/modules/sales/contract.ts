@@ -18,6 +18,7 @@ export {
   currency,
 } from "./service.ts";
 export {
+  assertDirectOrderPartnerMayCommit,
   claimDirectOrder,
   completeDirectOrder,
   releaseDirectOrder,

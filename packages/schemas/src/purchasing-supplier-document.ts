@@ -30,9 +30,7 @@ const supplierContact = z.strictObject({
   preferredChannel: z.string().nullable(),
 });
 
-const supplierOrderingAddress = z.strictObject({
-  id: z.uuid(),
-  kind: supplierOrderingAddressKind,
+const supplierAddressFields = {
   label: z.string().nullable(),
   street: z.string(),
   houseNumber: z.string().nullable(),
@@ -42,7 +40,42 @@ const supplierOrderingAddress = z.strictObject({
   region: z.string().nullable(),
   countryCode: z.string(),
   isDefault: z.boolean(),
+};
+
+const supplierOrderingAddress = z.strictObject({
+  id: z.uuid(),
+  kind: supplierOrderingAddressKind,
+  ...supplierAddressFields,
 });
+
+const supplierReturnAddress = z.strictObject({
+  id: z.uuid(),
+  kind: z.literal("returns"),
+  ...supplierAddressFields,
+});
+
+export const supplierReturnAddressOptions = z.strictObject({
+  partnerVersion,
+  addresses: z.array(supplierReturnAddress).max(25),
+  hasMore: z.boolean(),
+});
+
+export const supplierReturnAddressSelection = z.strictObject({
+  expectedPartnerVersion: partnerVersion,
+  addressId: z.uuid().toLowerCase(),
+});
+
+export const supplierReturnAddressSnapshot = z.strictObject({
+  partnerVersion,
+  address: supplierReturnAddress.omit({ isDefault: true }),
+});
+
+export type SupplierReturnAddressOptions = z.output<
+  typeof supplierReturnAddressOptions
+>;
+export type SupplierReturnAddressSelection = z.output<
+  typeof supplierReturnAddressSelection
+>;
 
 export const supplierDocumentQuery = z.strictObject({
   q: z.string().trim().max(120).default(""),

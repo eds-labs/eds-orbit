@@ -10,11 +10,16 @@ import {
   supplierReturnPage,
   supplierReturnQuery,
 } from "../../../../../packages/schemas/src/purchasing-returns.ts";
+import {
+  supplierDocumentQuery,
+  supplierReturnAddressOptions,
+} from "../../../../../packages/schemas/src/purchasing-supplier-document.ts";
 import type { RouteContext } from "../../platform/http/routes.ts";
 import { ORDER_RETURN, PRICE_READ } from "./permissions.ts";
 import {
   listSupplierReturns,
   readSupplierReturn,
+  readSupplierReturnAddresses,
   readSupplierReturnableQuantity,
   recordSupplierReturn,
 } from "./supplier-returns.ts";
@@ -64,20 +69,38 @@ export function purchaseSupplierReturnRoutes(
   app.get(
     returnsPath,
     route(supplierReturnPage, { querystring: supplierReturnQuery }),
-    (req) =>
-      inPurchasing(req, PRICE_READ, (tx, scope) =>
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inPurchasing(req, PRICE_READ, (tx, scope) =>
         listSupplierReturns(
           tx,
           scope,
           param(req, "id"),
           supplierReturnQuery.parse(req.query).page,
         ),
-      ),
+      );
+    },
   );
-  app.get(returnsPath + "/:requestId", route(supplierReturn), (req) =>
-    inPurchasing(req, PRICE_READ, (tx, scope) =>
+  app.get(returnsPath + "/:requestId", route(supplierReturn), (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inPurchasing(req, PRICE_READ, (tx, scope) =>
       readSupplierReturn(tx, scope, param(req, "id"), param(req, "requestId")),
-    ),
+    );
+  });
+  app.get(
+    path + "/return-addresses",
+    route(supplierReturnAddressOptions, { querystring: supplierDocumentQuery }),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inPurchasing(req, ORDER_RETURN, (tx, scope) =>
+        readSupplierReturnAddresses(
+          tx,
+          scope,
+          param(req, "id"),
+          supplierDocumentQuery.parse(req.query).q,
+        ),
+      );
+    },
   );
   app.get(
     path + "/receipt-lines/:lineId/returnable",
@@ -98,14 +121,16 @@ export function purchaseSupplierReturnRoutes(
       ...route(supplierReturn, { body: createSupplierReturn }),
       bodyLimit: 16_384,
     },
-    (req) =>
-      inPurchasing(req, ORDER_RETURN, (tx, scope) =>
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inPurchasing(req, ORDER_RETURN, (tx, scope) =>
         recordSupplierReturn(
           tx,
           scope,
           param(req, "id"),
           createSupplierReturn.parse(req.body),
         ),
-      ),
+      );
+    },
   );
 }

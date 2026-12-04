@@ -3,6 +3,7 @@ import { shippingAddress } from "./customer-shipping.ts";
 import { purchaseDeliverySchedule } from "./purchasing-delivery-days.ts";
 import { orderDraft } from "./purchasing-order-drafts.ts";
 import { purchaseOrderAmounts } from "./purchasing-order-minimum.ts";
+import { purchaseOrderAgreement } from "./purchasing-supplier-agreement.ts";
 
 const uuid = z.uuid().toLowerCase();
 const date = z.iso.date().refine((value) => !value.startsWith("0000-"));
@@ -15,6 +16,7 @@ const shipTo = shippingAddress.refine((value) =>
 export const issuePurchaseOrderInput = z.strictObject({
   requestId: uuid,
   expectedSupplierVersion: z.int().positive().max(2_147_483_647).optional(),
+  agreementRevisionId: uuid.optional(),
   shipTo,
   promisedDeliveryOn: date.optional(),
   confirmOffSchedule: z.literal(true).optional(),
@@ -97,6 +99,7 @@ export const purchaseOrder = purchaseOrderSummary.extend({
   shipTo,
   commercialAmounts: purchaseOrderAmounts.optional(),
   deliverySchedule: purchaseDeliverySchedule.optional(),
+  agreement: purchaseOrderAgreement.optional(),
   priceOn: orderDraft.shape.priceOn,
   requestedDeliveryOn: orderDraft.shape.requestedDeliveryOn,
   contentLanguage: orderDraft.shape.contentLanguage,

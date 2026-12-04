@@ -7,10 +7,10 @@ AP00 status is historical evidence. The package reports record checks run in thi
 
 | Layer | Verified | Implemented | Partial | Missing |
 | --- | ---: | ---: | ---: | ---: |
-| Database | 105 | 0 | 19 | 33 |
-| Backend | 105 | 0 | 19 | 33 |
-| Frontend | 104 | 0 | 17 | 36 |
-| Tests | 104 | 0 | 17 | 36 |
+| Database | 111 | 0 | 15 | 31 |
+| Backend | 111 | 0 | 15 | 31 |
+| Frontend | 110 | 0 | 13 | 34 |
+| Tests | 110 | 0 | 13 | 34 |
 
 ## AP02.1 — Gemeinsamer Geschäftspartnerstamm
 
@@ -19,7 +19,7 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | ID | Requirement | Database | Backend | Frontend | Tests | Next work or evidence |
 | --- | --- | --- | --- | --- | --- | --- |
 | KUN-003 | Kundentyp (B2B/B2C) | verified | verified | verified | verified | The optional, versioned Sales B2B/B2C classification supplies the first offer default. Explicit choices and prior revisions take precedence. Existing profiles retain an unset value. |
-| KUN-004 | Status | partial | partial | partial | partial | The Sales profile archive prevents new offers, revisions and acceptance of an outstanding offer. Earlier accepted documents and write retries remain usable. Cross-domain status and legacy taxonomy are open. |
+| KUN-004 | Status | verified | verified | verified | verified | The native Sales role lifecycle remains independent of the canonical partner block. The CRM block prevents fresh offers, acceptance and first warehouse or direct purchase commitments, preserving exact retries and historical operations. |
 | KUN-006 | Firmenname | verified | verified | verified | verified | The CRM rename retains the canonical partner ID and projects the new name in Sales, Purchasing and Inventory. Historical document values remain pinned. |
 | KUN-011 | Anrede | verified | verified | verified | verified | Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified. |
 | KUN-012 | Titel | verified | verified | verified | verified | Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified. |
@@ -37,10 +37,10 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | KUN-025 | Abteilung | verified | verified | verified | verified | Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified. |
 | KUN-026 | Position | verified | verified | verified | verified | Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified. |
 | KUN-027 | Kontaktdaten des Ansprechpartners | verified | verified | verified | verified | Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified. |
-| KUN-070 | Lösch- und Sperrstatus | partial | partial | partial | partial | CRM blocking metadata and independent profile archival exist. ERP-wide privacy handling, blocking effects and erasure policy remain open. |
+| KUN-070 | Lösch- und Sperrstatus | partial | partial | partial | partial | CRM blocking now prevents fresh native Sales and Purchasing commitments while preserving existing records and controlled fulfillment. Privacy purpose, retention, erasure and policy for other source modules remain open. |
 | KUN-074 | Änderungshistorie | verified | verified | verified | verified | The CRM owner history combines allowlisted CRM and native Sales/Purchasing profile events for the exact current partner. Source authorization precedes pagination. Returned data is limited to event ID, operation and timestamp. |
 | LIE-004 | Name | verified | verified | verified | verified | The CRM rename retains the canonical partner ID and projects the new name in Sales, Purchasing and Inventory. Historical document values remain pinned. |
-| LIE-006 | Adressen | partial | partial | partial | partial | Warehouse purchase drafts and issued orders keep an optional frozen ordering, main or business supplier address. Warehouse ship-to has its own snapshot. Supplier billing and returns still need their Finance and dispatch contracts. |
+| LIE-006 | Adressen | partial | partial | partial | partial | Warehouse purchase and supplier-return records preserve their exact CRM address snapshots under current source authorization. The return destination country must match the selected address. A Finance payable address and purchase-invoice handoff remain open. |
 | LIE-008 | Ansprechpartner Vertrieb | verified | verified | verified | verified | Purchasing writers with current CRM access can select a contact in the relevant CRM supplier role. The exact minimal contact snapshot remains in a prepared warehouse draft and its issued order, disabled for unauthorized readers. Supplier dispatch remains a separate action. |
 | LIE-009 | Ansprechpartner Innendienst | verified | verified | verified | verified | Purchasing writers with current CRM access can select a contact in the relevant CRM supplier role. The exact minimal contact snapshot remains in a prepared warehouse draft and its issued order, disabled for unauthorized readers. Supplier dispatch remains a separate action. |
 | LIE-010 | Ansprechpartner Buchhaltung | verified | verified | verified | verified | Purchasing writers with current CRM access can select a contact in the relevant CRM supplier role. The exact minimal contact snapshot remains in a prepared warehouse draft and its issued order, disabled for unauthorized readers. Supplier dispatch remains a separate action. |
@@ -53,7 +53,7 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | ID | Requirement | Database | Backend | Frontend | Tests | Next work or evidence |
 | --- | --- | --- | --- | --- | --- | --- |
 | KUN-001 | Kundennummer | verified | verified | verified | verified | The existing project-local customer counter supports a versioned prefix and padding for new profiles. Existing canonical IDs and numbers are immutable. Explicit, scope-checked legacy aliases can be previewed and applied without renumbering, with collision and version protection. |
-| KUN-002 | Debitorennummer | missing | missing | missing | missing | A customer-specific debtor account/number and migration from existing references are absent. |
+| KUN-002 | Debitorennummer | verified | verified | verified | verified | Finance manages distinct immutable debtor and creditor numbers on the same canonical project party. An owner may allocate a series number or register an explicit legacy number. Collision checks are project and role scoped. Native sales, purchasing and ledger IDs remain stable. |
 | KUN-005 | Kunde seit | verified | verified | verified | verified | Sales profile edits round-trip with scoped identity and authorization, including ISO leap-day dating, trimmed optional text and an HTTP(S) website. |
 | KUN-007 | Rechtsform | verified | verified | verified | verified | Sales profile edits round-trip with scoped identity and authorization, including ISO leap-day dating, trimmed optional text and an HTTP(S) website. |
 | KUN-008 | Branche | verified | verified | verified | verified | Sales profile edits round-trip with scoped identity and authorization, including ISO leap-day dating, trimmed optional text and an HTTP(S) website. |
@@ -83,7 +83,7 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | ID | Requirement | Database | Backend | Frontend | Tests | Next work or evidence |
 | --- | --- | --- | --- | --- | --- | --- |
 | LIE-001 | Lieferantennummer | verified | verified | verified | verified | The existing project-local supplier counter supports the versioned format and immutable issuance. A privileged preview and explicit apply bind stable legacy numbers to exact supplier profiles without changing existing native references. |
-| LIE-002 | Kreditorennummer | missing | missing | missing | missing | Create supplier creditor identity if bookkeeping requires it, linked to shared party. |
+| LIE-002 | Kreditorennummer | verified | verified | verified | verified | Finance manages distinct immutable debtor and creditor numbers on the same canonical project party. An owner may allocate a series number or register an explicit legacy number. Collision checks are project and role scoped. Native sales, purchasing and ledger IDs remain stable. |
 | LIE-003 | Eigene Kundennummer beim Lieferanten | verified | verified | verified | verified | The native Purchasing profile preserves the exact own-customer reference with leading zeros across quick/full drafts and persisted reads. |
 | LIE-005 | Rechtsform | verified | verified | verified | verified | Purchasing owns independent legal form and HTTP(S) website values, verified through native quick/full view, exact API reads, role and validation cases. |
 | LIE-007 | Website | verified | verified | verified | verified | Purchasing owns independent legal form and HTTP(S) website values, verified through native quick/full view, exact API reads, role and validation cases. |
@@ -124,7 +124,7 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | LIE-030 | Dropshipping aktiv | verified | verified | verified | verified | An authorized Sales order is handed to Purchasing, released with an exact supplier quote and completed by Logistics as a native Sales delivery and supplier-tracked shipment. Independent rights, order locks and replay protect the workflow without warehouse stock or receipts. |
 | LIE-031 | Dropshipping-Gebühren | verified | verified | verified | verified | Purchasing owners configure one exact net fee per supplier and direct order. The buyer reviews the fee, and the release pins the supplier version, fee, goods subtotal and same-currency net total. Retried or historical releases preserve their recorded terms. |
 | LIE-032 | Erlaubte Lieferländer | verified | verified | verified | verified | The native Sales destination fixes the handoff country. Purchasing enforces active supplier and source country policy at release and Logistics rechecks that policy and Inventory country and transport rules at dispatch. |
-| LIE-051 | Konditionsvereinbarungen | partial | partial | partial | partial | Purchasing owners can link an approved Contracts revision belonging to the exact supplier company. The source checks its reader list and preserves the exact earlier revision on supersession. Effective dates and enforceable agreement rules remain open. |
+| LIE-051 | Konditionsvereinbarungen | verified | verified | verified | verified | Purchasing owners manage a supplier terms link with inclusive dates on the exact approved Contracts revision. An authorized approval can explicitly pin the still-current and date-effective revision on a warehouse order. Historical display retains the saved revision under current source rights. |
 | STD-006 | Zahlungsarten | verified | verified | verified | verified | Finance condition definitions, explicit Sales snapshots, scoped permissions and browser editing passed isolated verification. |
 | STD-007 | Zahlungsbedingungen | partial | partial | partial | partial | Net terms and one early-discount schedule are implemented and tested. Installment schedules remain open. |
 | STD-016 | Incoterms | missing | missing | missing | missing | Agree coded version/term and named place, then carry them as a historical commercial snapshot to purchasing/sales. |
@@ -180,12 +180,12 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | --- | --- | --- | --- | --- | --- | --- |
 | LIE-034 | API-Anbindung | partial | partial | partial | partial | Versioned local API response fixtures are run by the native Purchasing scheduler and worker. Concrete provider API and live connectivity remain open. |
 | LIE-035 | CSV-Import | verified | verified | verified | verified | Bounded local CSV preview, exact price preparation, explicit approval and native application verified through real HTTP and Chromium flows. |
-| LIE-036 | XML-Import | partial | partial | partial | partial | Local XML v1 preview and application share existing approval and pricing. Scheduled XML stock uses the native supplier observation path. Partner-specific layouts remain open. |
+| LIE-036 | XML-Import | verified | verified | verified | verified | The bounded local XML supplierData/row profile previews and prepares price changes that use the native approval and idempotent application. The same supported XML profile supplies stock through the scoped worker. |
 | LIE-037 | FTP/SFTP | partial | partial | partial | partial | Versioned local SFTP fixtures exercise download, temporary failure and terminal refusal under the existing scoped scheduler. Real connection and authentication remain open. |
 | LIE-038 | EDI | partial | partial | partial | partial | Versioned local EDI delivery fixtures ingest normalized CSV or XML bytes through the native worker. Concrete message profiles and transport remain open. |
 | LIE-039 | Automatischer Import von Lieferantenpreislisten | partial | partial | partial | partial | Direct and simulated API/SFTP/EDI fixtures prepare scoped price packages with exact payload deduplication, separate approval and native application. Live fetch remains open. |
 | LIE-040 | Automatische Bestandsaktualisierung | partial | partial | partial | partial | Separate external stock records, freshness, ordering and automatic CSV/XML ingestion are verified with local transport fixtures. Live supplier connectivity remains open. |
-| LIE-041 | Feldzuordnung und Artikelabgleich nach EAN / Lieferantenartikelnummer | partial | partial | partial | partial | Explicit CSV/XML mapping and scoped SKU/GTIN matching work in manual import and versioned local feed profiles. Provider-specific mapping rules remain open. |
+| LIE-041 | Feldzuordnung und Artikelabgleich nach EAN / Lieferantenartikelnummer | verified | verified | verified | verified | A versioned local CSV/XML mapping resolves exact supplier SKU and GTIN, including leading zeroes, and rejects ambiguous or mismatched identities before approval. Provider-specific profiles are tracked with external adapters. |
 | LIE-042 | Prüfung und Freigabe von Preisänderungen | verified | verified | verified | verified | An owner can approve or reject the exact staged price diff. The approved batch is applied once with stale-version checks, existing price-history writes and rollback on failure. |
 
 ## AP02.8 — Geschäftspartnerakte und Integrationen

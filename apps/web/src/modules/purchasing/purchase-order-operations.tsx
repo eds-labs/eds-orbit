@@ -31,6 +31,7 @@ import {
   type purchaseReceiptPositions,
 } from "../../../../../packages/schemas/src/purchasing-receipts";
 import {
+  PurchaseOrderAgreementFields,
   PurchaseOrderAmountFields,
   PurchaseOrderDeliveryDaysFields,
 } from "./purchase-order-record";
@@ -150,7 +151,17 @@ function ApproveOrder({
   const [confirmedSupplierVersion, setConfirmedSupplierVersion] = useState<
     number | null
   >(null);
+  const [selectedAgreement, setSelectedAgreement] = useState<string | null>(
+    null,
+  );
   const terms = updatedTerms ?? initialTerms.data;
+  const agreement = terms?.agreement;
+  const agreementReview = agreement
+    ? `${agreement.revisionId}:${agreement.supplierVersion}`
+    : null;
+  const agreementConfirmed = Boolean(
+    agreementReview && selectedAgreement === agreementReview,
+  );
   const deliveryDate =
     issuePurchaseOrderInput.shape.promisedDeliveryOn.safeParse(
       promisedDeliveryOn || undefined,
@@ -205,6 +216,7 @@ function ApproveOrder({
     if (pending || reloadingTerms) return;
     setReloadingTerms(true);
     setConfirmedSupplierVersion(null);
+    setSelectedAgreement(null);
     onPending(true);
     setError("");
     try {
@@ -239,6 +251,10 @@ function ApproveOrder({
         },
         promisedDeliveryOn: deliveryDate.data,
         ...(exceptionConfirmed && { confirmOffSchedule: true as const }),
+        ...(agreementConfirmed &&
+          agreement && {
+            agreementRevisionId: agreement.revisionId,
+          }),
       });
     if (!input) return;
     setPending(true);
@@ -256,6 +272,7 @@ function ApproveOrder({
         "PURCHASE_FREIGHT_VERSION_CONFLICT",
         "PURCHASE_FREIGHT_CURRENCY_MISMATCH",
         "PURCHASE_DELIVERY_DAYS_VERSION_CONFLICT",
+        "PURCHASE_SUPPLIER_AGREEMENT_CHANGED",
       ].includes(code);
       setAttempt(retry ? input : null);
       if (staleTerms) {
@@ -369,6 +386,34 @@ function ApproveOrder({
             )}
           </span>
         </label>
+      )}
+      {agreement && !termsChanged && (
+        <>
+          <dl className={orderStyles.fields}>
+            <PurchaseOrderAgreementFields
+              agreement={agreement}
+              locale={locale}
+            />
+          </dl>
+          <label className="switch-row switch-compact">
+            <input
+              type="checkbox"
+              checked={agreementConfirmed}
+              disabled={pending || Boolean(attempt) || reloadingTerms}
+              onChange={(event) =>
+                setSelectedAgreement(
+                  event.target.checked ? agreementReview : null,
+                )
+              }
+            />
+            <span>
+              {L(
+                "Konditionsvereinbarung im Beleg festhalten",
+                "Record the terms agreement on the order",
+              )}
+            </span>
+          </label>
+        </>
       )}
       {terms && !termsChanged && (
         <dl className={orderStyles.fields} aria-live="polite">
@@ -519,8 +564,16 @@ export function IssuedOrder({
           </span>
         )}
       </div>
-      {(order.commercialAmounts || order.deliverySchedule) && (
+      {(order.commercialAmounts ||
+        order.deliverySchedule ||
+        order.agreement) && (
         <dl className={orderStyles.fields}>
+          {order.agreement && (
+            <PurchaseOrderAgreementFields
+              agreement={order.agreement}
+              locale={locale}
+            />
+          )}
           {order.deliverySchedule && (
             <PurchaseOrderDeliveryDaysFields
               deliveryWeekdays={order.deliverySchedule.deliveryWeekdays}

@@ -47,6 +47,11 @@ function trackingLabel(state: string, L: Localize) {
 
 function requestError(error: ApiError, L: Localize) {
   switch (error.code) {
+    case "PARTNER_BLOCKED":
+      return L(
+        "Der Geschäftspartner ist für neue Direktversandaufträge gesperrt.",
+        "This business partner is blocked from starting direct fulfillment.",
+      );
     case "ORDER_VERSION_CONFLICT":
       return L(
         "Der Auftrag wurde geändert. Lade die Auftragsübersicht neu und prüfe das Zielland.",
