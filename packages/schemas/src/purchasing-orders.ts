@@ -101,6 +101,7 @@ export const purchaseOrder = purchaseOrderSummary.extend({
   requestedDeliveryOn: orderDraft.shape.requestedDeliveryOn,
   contentLanguage: orderDraft.shape.contentLanguage,
   paymentTerm: orderDraft.shape.paymentTerm,
+  paymentMethod: orderDraft.shape.paymentMethod,
   cancellation: z
     .strictObject({
       id: uuid,

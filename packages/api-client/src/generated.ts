@@ -15967,6 +15967,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/purchasing/suppliers/{id}/payment-method-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/purchasing/suppliers/:id/payment-method-options */
+        get: operations["GET__api_projects__projectId_purchasing_suppliers__id_payment_method_options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -157691,6 +157708,7 @@ export interface operations {
                             defaultLeadTimeDays: number | null;
                             defaultPurchaseCurrency: string | null;
                             defaultPaymentTermId: string | null;
+                            defaultPaymentMethodId: string | null;
                             active: boolean;
                             version: number;
                         }[];
@@ -157722,6 +157740,7 @@ export interface operations {
                             defaultLeadTimeDays: number | null;
                             defaultPurchaseCurrency: string | null;
                             defaultPaymentTermId: string | null;
+                            defaultPaymentMethodId: string | null;
                             active: boolean;
                             version: number;
                         }[];
@@ -157838,6 +157857,7 @@ export interface operations {
                     defaultLeadTimeDays?: number | null;
                     defaultPurchaseCurrency?: string | null;
                     defaultPaymentTermId?: string | null;
+                    defaultPaymentMethodId?: string | null;
                 } | {
                     partnerName: string;
                     confirmDistinct?: boolean;
@@ -157848,6 +157868,7 @@ export interface operations {
                     defaultLeadTimeDays?: number | null;
                     defaultPurchaseCurrency?: string | null;
                     defaultPaymentTermId?: string | null;
+                    defaultPaymentMethodId?: string | null;
                 };
             };
         };
@@ -157873,6 +157894,7 @@ export interface operations {
                         defaultLeadTimeDays: number | null;
                         defaultPurchaseCurrency: string | null;
                         defaultPaymentTermId: string | null;
+                        defaultPaymentMethodId: string | null;
                         active: boolean;
                         version: number;
                     };
@@ -157899,6 +157921,7 @@ export interface operations {
                         defaultLeadTimeDays: number | null;
                         defaultPurchaseCurrency: string | null;
                         defaultPaymentTermId: string | null;
+                        defaultPaymentMethodId: string | null;
                         active: boolean;
                         version: number;
                     };
@@ -158023,6 +158046,7 @@ export interface operations {
                         defaultLeadTimeDays: number | null;
                         defaultPurchaseCurrency: string | null;
                         defaultPaymentTermId: string | null;
+                        defaultPaymentMethodId: string | null;
                         active: boolean;
                         version: number;
                     };
@@ -158049,6 +158073,7 @@ export interface operations {
                         defaultLeadTimeDays: number | null;
                         defaultPurchaseCurrency: string | null;
                         defaultPaymentTermId: string | null;
+                        defaultPaymentMethodId: string | null;
                         active: boolean;
                         version: number;
                     };
@@ -158161,6 +158186,7 @@ export interface operations {
                     defaultLeadTimeDays?: number | null;
                     defaultPurchaseCurrency?: string | null;
                     defaultPaymentTermId?: string | null;
+                    defaultPaymentMethodId?: string | null;
                     active?: boolean;
                 };
             };
@@ -158187,6 +158213,7 @@ export interface operations {
                         defaultLeadTimeDays: number | null;
                         defaultPurchaseCurrency: string | null;
                         defaultPaymentTermId: string | null;
+                        defaultPaymentMethodId: string | null;
                         active: boolean;
                         version: number;
                     };
@@ -158213,6 +158240,7 @@ export interface operations {
                         defaultLeadTimeDays: number | null;
                         defaultPurchaseCurrency: string | null;
                         defaultPaymentTermId: string | null;
+                        defaultPaymentMethodId: string | null;
                         active: boolean;
                         version: number;
                     };
@@ -160884,6 +160912,8 @@ export interface operations {
                     requestedDeliveryOn?: string;
                     paymentTermId?: string | null;
                     expectedDefaultPaymentTermId?: string | null;
+                    paymentMethodId?: string | null;
+                    expectedDefaultPaymentMethodId?: string | null;
                     language?: string;
                     lines: {
                         /** Format: uuid */
@@ -160930,6 +160960,14 @@ export interface operations {
                                 basisPoints: number;
                             } | null;
                         } | null;
+                        paymentMethod?: {
+                            supplierVersion?: number;
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            version: number;
+                        };
                         lines: {
                             /** Format: uuid */
                             id: string;
@@ -161011,6 +161049,14 @@ export interface operations {
                                 basisPoints: number;
                             } | null;
                         } | null;
+                        paymentMethod?: {
+                            supplierVersion?: number;
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            version: number;
+                        };
                         lines: {
                             /** Format: uuid */
                             id: string;
@@ -161190,6 +161236,14 @@ export interface operations {
                                 basisPoints: number;
                             } | null;
                         } | null;
+                        paymentMethod?: {
+                            supplierVersion?: number;
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            version: number;
+                        };
                         lines: {
                             /** Format: uuid */
                             id: string;
@@ -161271,6 +161325,14 @@ export interface operations {
                                 basisPoints: number;
                             } | null;
                         } | null;
+                        paymentMethod?: {
+                            supplierVersion?: number;
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            version: number;
+                        };
                         lines: {
                             /** Format: uuid */
                             id: string;
@@ -162922,6 +162984,14 @@ export interface operations {
                                 basisPoints: number;
                             } | null;
                         } | null;
+                        paymentMethod?: {
+                            supplierVersion?: number;
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            version: number;
+                        };
                         cancellation: {
                             /** Format: uuid */
                             id: string;
@@ -163057,6 +163127,14 @@ export interface operations {
                                 basisPoints: number;
                             } | null;
                         } | null;
+                        paymentMethod?: {
+                            supplierVersion?: number;
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            version: number;
+                        };
                         cancellation: {
                             /** Format: uuid */
                             id: string;
@@ -163459,6 +163537,14 @@ export interface operations {
                                 basisPoints: number;
                             } | null;
                         } | null;
+                        paymentMethod?: {
+                            supplierVersion?: number;
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            version: number;
+                        };
                         cancellation: {
                             /** Format: uuid */
                             id: string;
@@ -163594,6 +163680,14 @@ export interface operations {
                                 basisPoints: number;
                             } | null;
                         } | null;
+                        paymentMethod?: {
+                            supplierVersion?: number;
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            version: number;
+                        };
                         cancellation: {
                             /** Format: uuid */
                             id: string;
@@ -164467,6 +164561,14 @@ export interface operations {
                                 basisPoints: number;
                             } | null;
                         } | null;
+                        paymentMethod?: {
+                            supplierVersion?: number;
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            version: number;
+                        };
                         cancellation: {
                             /** Format: uuid */
                             id: string;
@@ -164602,6 +164704,14 @@ export interface operations {
                                 basisPoints: number;
                             } | null;
                         } | null;
+                        paymentMethod?: {
+                            supplierVersion?: number;
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            version: number;
+                        };
                         cancellation: {
                             /** Format: uuid */
                             id: string;
@@ -178038,6 +178148,160 @@ export interface operations {
                 content: {
                     "application/json": {
                         defaultPaymentTermId: string | null;
+                        payment: {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                name: string;
+                            }[];
+                            current: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                name: string;
+                            } | null;
+                            hasMore: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_purchasing_suppliers__id_payment_method_options: {
+        parameters: {
+            query?: {
+                q?: string;
+                currentId?: string;
+                on?: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        defaultPaymentMethodId: string | null;
+                        payment: {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                name: string;
+                            }[];
+                            current: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                name: string;
+                            } | null;
+                            hasMore: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        defaultPaymentMethodId: string | null;
                         payment: {
                             items: {
                                 /** Format: uuid */

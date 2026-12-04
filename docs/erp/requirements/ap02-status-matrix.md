@@ -7,10 +7,10 @@ AP00 status is historical evidence. The package reports record checks run in thi
 
 | Layer | Verified | Implemented | Partial | Missing |
 | --- | ---: | ---: | ---: | ---: |
-| Database | 87 | 0 | 30 | 40 |
-| Backend | 87 | 0 | 30 | 40 |
-| Frontend | 86 | 0 | 28 | 43 |
-| Tests | 86 | 0 | 28 | 43 |
+| Database | 88 | 0 | 30 | 39 |
+| Backend | 88 | 0 | 30 | 39 |
+| Frontend | 87 | 0 | 28 | 42 |
+| Tests | 87 | 0 | 28 | 42 |
 
 ## AP02.1 — Gemeinsamer Geschäftspartnerstamm
 
@@ -112,7 +112,7 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | KUN-048 | Versandhinweise | missing | missing | missing | missing | Define instructions with edit/view privacy and whether an order snapshots them. |
 | LIE-014 | Zahlungsziel | verified | verified | verified | verified | The versioned supplier profile stores an optional Finance payment term reference. Warehouse draft creation validates it for the pricing date, supports manual selection or none, and retains the Finance version and values in the draft and issued purchase order. Accounts payable remains Finance-owned. |
 | LIE-015 | Skonto | missing | missing | missing | missing | Add effective skonto schedules plus amount/tax/accounting policy. |
-| LIE-016 | Zahlungsart | missing | missing | missing | missing | Decide instrument/method, validity and who is allowed to see/change it. |
+| LIE-016 | Zahlungsart | verified | verified | verified | verified | The versioned supplier profile stores an optional Finance payment method reference. Warehouse drafts validate the method at the pricing date, support inheritance, explicit override or none, and retain the Finance code, name and version through issued-order history. Payment execution remains Finance-owned. |
 | LIE-017 | Währung | verified | verified | verified | verified | The versioned supplier profile stores an optional purchase currency. A new warehouse draft uses the explicit currency first, then the supplier default, and resolves exact same-currency pricing. Drafts retain the applied currency and, for inheritance, the supplier version. |
 | LIE-023 | Mindestbestellwert | verified | verified | verified | verified | The supplier profile sets the exact net minimum in a purchase currency. A server preview and both purchase release paths validate the discounted goods subtotal, the current supplier version and same-currency configuration. Below the threshold the order is held unless an explicit surcharge exception allows it. |
 | LIE-024 | Mindermengenzuschlag | verified | verified | verified | verified | A fixed supplier-level surcharge applies once below the net minimum on warehouse and direct purchases. Separate fees do not count toward the threshold. Issued purchases retain the supplier version, minimum, applied surcharge, merchandise subtotal and final total. |

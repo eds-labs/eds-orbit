@@ -1,6 +1,6 @@
 # AP02 local acceptance report
 
-The local branch is `codex/orbit-erp-ap02`. The [AP02.4 default supplier payment term checkpoint](#ap024-default-supplier-payment-term-checkpoint) records the latest local continuation. The implementation baseline is `61a2e92982f4fe27347eab8d4c47479413c8332c`. The imported plan referenced AP01.4d `18a184d9`, which is an ancestor. This report records the local acceptance checkpoint. The [progress file](ap02-progress.md) links the individual package evidence, and the [four-layer matrix](ap02-status-matrix.md) records per-ID review.
+The local branch is `codex/orbit-erp-ap02`. The [AP02.4 default supplier payment method checkpoint](#ap024-default-supplier-payment-method-checkpoint) records the latest local continuation. The implementation baseline is `61a2e92982f4fe27347eab8d4c47479413c8332c`. The imported plan referenced AP01.4d `18a184d9`, which is an ancestor. This report records the local acceptance checkpoint. The [progress file](ap02-progress.md) links the individual package evidence, and the [four-layer matrix](ap02-status-matrix.md) records per-ID review.
 
 ## AP02.9 acceptance on the corrected candidate
 
@@ -290,12 +290,24 @@ Lint, TypeScript, the optimized build, framework alignment, the AP02 plan and ER
 
 ## AP02.4 default supplier payment term checkpoint
 
-The continuation from `a845c788` verifies LIE-014 across all four layers. The [current matrix](ap02-status-matrix.md) records **86 fully verified**, 31 mixed or intermediate and 40 missing across 157 AP02 primary requirements. AP02.4 has fifteen of 28 primary requirements verified in all four layers. AP02.5 remains complete locally.
+The continuation from `a845c788` verifies LIE-014 across all four layers. This historical checkpoint recorded **86 fully verified**, 31 mixed or intermediate and 40 missing across 157 AP02 primary requirements. AP02.4 had fifteen of 28 primary requirements verified in all four layers. AP02.5 remains complete locally.
 
 The [package record](ap02-4-konditionen.md#default-supplier-payment-term) documents Finance definition ownership, date validity, authorization, supplier default precedence, order snapshots and replay. Both local upgrade checks matched all 120 migration checksums. The native web contract adds one supplier payment-term options path and extends seven existing Purchasing paths. The versioned machine API is byte-identical.
 
 The scoped regression passed 125 tests across 14 files, and the access and RLS matrices passed 33. The whole-repository suite result belongs to the earlier direct fulfillment checkpoint.
 
 All 17 Chromium cases passed in one run on the final candidate, including the supplier editor, warehouse draft and order, existing receipt and direct shipment flows, and native Finance and Sales regressions. Local logs and screenshots are retained under `.runtime/ap02/supplier-payment-term/`.
+
+Lint, TypeScript, the optimized build, framework alignment, the AP02 plan and ERP catalog validation passed.
+
+## AP02.4 default supplier payment method checkpoint
+
+The continuation from `3551de2b` verifies LIE-016 across all four layers. The [current matrix](ap02-status-matrix.md) records **87 fully verified**, 31 mixed or intermediate and 39 missing across 157 AP02 primary requirements. AP02.4 has sixteen of 28 primary requirements verified in all four layers. AP02.5 remains complete locally.
+
+The [package record](ap02-4-konditionen.md#default-supplier-payment-method) documents the separate method and term settings, selection rights, commercial precedence, order snapshots and replay. Both local upgrade checks matched all 121 migration checksums. The native web contract adds one supplier payment-method options path and extends seven existing Purchasing paths. The versioned machine API is byte-identical.
+
+The scoped regression passed 126 tests across 14 files, and the access and RLS matrices passed 33. The whole-repository suite result belongs to the earlier direct fulfillment checkpoint.
+
+All 19 Chromium cases passed in one run on the final candidate, including the supplier editor, warehouse draft and order, existing receipt and direct shipment flows, and native Finance and Sales regressions. Local logs and screenshots are retained under `.runtime/ap02/supplier-payment-method/`.
 
 Lint, TypeScript, the optimized build, framework alignment, the AP02 plan and ERP catalog validation passed.

@@ -28,6 +28,7 @@ import {
   supplierFreightView,
 } from "../../../../../packages/schemas/src/purchasing-freight.ts";
 import {
+  supplierPaymentMethodOptionsView,
   supplierPaymentTermOptionsQuery,
   supplierPaymentTermOptionsView,
 } from "../../../../../packages/schemas/src/purchasing-payment-terms.ts";
@@ -209,6 +210,21 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     (req) =>
       inPurchasing(req, PRICE_WRITE, (tx, scope) =>
         suppliers.supplierPaymentTermOptions(
+          tx,
+          scope,
+          id(req),
+          supplierPaymentTermOptionsQuery.parse(req.query),
+        ),
+      ),
+  );
+  app.get(
+    `${supplierPath}/:id/payment-method-options`,
+    route(supplierPaymentMethodOptionsView, {
+      querystring: supplierPaymentTermOptionsQuery,
+    }),
+    (req) =>
+      inPurchasing(req, PRICE_WRITE, (tx, scope) =>
+        suppliers.supplierPaymentMethodOptions(
           tx,
           scope,
           id(req),

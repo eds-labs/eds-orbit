@@ -24,7 +24,10 @@ import type {
 import { label, purchasingError, useScopedResource } from "./requests";
 import styles from "./supplier-workspace.module.css";
 import { PurchaseOrderOperations } from "./purchase-order-operations";
-import { PurchaseOrderPaymentTermFields } from "./purchase-order-record";
+import {
+  PurchaseOrderPaymentMethodField,
+  PurchaseOrderPaymentTermFields,
+} from "./purchase-order-record";
 import {
   PurchasePaymentTermChoice,
   usePurchasePaymentTerms,
@@ -36,6 +39,22 @@ type DraftPage = z.output<typeof orderDraftPage>;
 type Options = z.output<typeof priceOptions>;
 
 const supplierDefaultOption = "supplier-default";
+
+function paymentSelectionReady(
+  selection: string | null | undefined,
+  options: ReturnType<typeof usePurchasePaymentTerms>,
+) {
+  if (selection === null) return true;
+  if (options.loading || !options.data) return false;
+  const id = selection ?? options.defaultId;
+  const payment = options.data.payment;
+  return (
+    id === null ||
+    (id !== undefined &&
+      (payment?.current?.id === id ||
+        payment?.items.some((item) => item.id === id)))
+  );
+}
 
 type Props = {
   source: SupplierSource;
@@ -96,22 +115,20 @@ function DraftPanel({
     on: date,
     enabled: Boolean(options && sourceVersion && priceDateValid),
   });
-  const { data: termOptions, loading: termsLoading } = paymentTerms;
-  const resolvedPaymentTermId =
-    paymentTermId === undefined
-      ? termOptions?.defaultPaymentTermId
-      : paymentTermId;
-  const paymentOptions = termOptions?.payment;
-  const paymentTermReady =
-    paymentTermId === null ||
-    (!termsLoading &&
-      termOptions !== null &&
-      (resolvedPaymentTermId === null ||
-        (resolvedPaymentTermId !== undefined &&
-          (paymentOptions?.current?.id === resolvedPaymentTermId ||
-            paymentOptions?.items.some(
-              ({ id }) => id === resolvedPaymentTermId,
-            )))));
+  const [paymentMethodId, setPaymentMethodId] = useState<
+    string | null | undefined
+  >(undefined);
+  const paymentMethods = usePurchasePaymentTerms({
+    base: purchasingBase,
+    supplierId: source.supplierId,
+    currentId: paymentMethodId ?? undefined,
+    on: date,
+    enabled: Boolean(options && sourceVersion && priceDateValid),
+    kind: "method",
+  });
+  const paymentReady =
+    paymentSelectionReady(paymentTermId, paymentTerms) &&
+    paymentSelectionReady(paymentMethodId, paymentMethods);
   const [quantity, setQuantity] = useState("1");
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -158,7 +175,7 @@ function DraftPanel({
       !effective ||
       !currency ||
       !sourceVersion ||
-      !paymentTermReady ||
+      !paymentReady ||
       !quantityValid
     )
       return;
@@ -169,10 +186,12 @@ function DraftPanel({
         : { expectedDefaultCurrency: currency }),
       ...(paymentTermId === undefined
         ? {
-            expectedDefaultPaymentTermId:
-              termOptions?.defaultPaymentTermId ?? null,
+            expectedDefaultPaymentTermId: paymentTerms.defaultId ?? null,
           }
         : { paymentTermId }),
+      ...(paymentMethodId === undefined
+        ? { expectedDefaultPaymentMethodId: paymentMethods.defaultId ?? null }
+        : { paymentMethodId }),
       priceOn: date,
       lines: [
         {
@@ -226,15 +245,27 @@ function DraftPanel({
         );
       } else if (
         reason instanceof ApiError &&
+        reason.code === "PURCHASE_DEFAULT_PAYMENT_METHOD_CHANGED"
+      ) {
+        paymentMethods.refresh();
+        setError(
+          L(
+            "Die Standard-Zahlungsart des Lieferanten hat sich geändert. Prüfe deine Auswahl erneut.",
+            "The supplier’s default payment method changed. Review your selection again.",
+          ),
+        );
+      } else if (
+        reason instanceof ApiError &&
         ["PAYMENT_CONDITION_UNAVAILABLE", "FINANCE_DISABLED"].includes(
           reason.code,
         )
       ) {
         paymentTerms.refresh();
+        paymentMethods.refresh();
         setError(
           L(
-            "Das Zahlungsziel ist für diesen Entwurf nicht verfügbar. Wähle ein verfügbares Zahlungsziel oder speichere ohne Zahlungsziel.",
-            "This payment term is unavailable for the draft. Choose an available term or save without one.",
+            "Für diesen Entwurf ist eine ausgewählte Zahlungskondition nicht mehr verfügbar. Prüfe Zahlungsziel und Zahlungsart.",
+            "A selected payment condition is unavailable for this draft. Review the payment term and method.",
           ),
         );
       } else if (
@@ -343,6 +374,18 @@ function DraftPanel({
               locale={locale}
               allowInheritance
             />
+            <PurchasePaymentTermChoice
+              label={L("Zahlungsart", "Payment method")}
+              value={paymentMethodId}
+              change={(value) => {
+                setPaymentMethodId(value);
+                setError("");
+              }}
+              options={paymentMethods}
+              kind="method"
+              locale={locale}
+              allowInheritance
+            />
           </fieldset>
           {paymentTerms.error && (
             <div>
@@ -353,6 +396,18 @@ function DraftPanel({
                 onClick={paymentTerms.refresh}
               >
                 {L("Zahlungsziele neu laden", "Reload payment terms")}
+              </Button>
+            </div>
+          )}
+          {paymentMethods.error && (
+            <div>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={pending || operationsPending}
+                onClick={paymentMethods.refresh}
+              >
+                {L("Zahlungsarten neu laden", "Reload payment methods")}
               </Button>
             </div>
           )}
@@ -372,7 +427,10 @@ function DraftPanel({
                       </>
                     )}
                     {effective.appliedDiscountBasisPoints && (
-                      <>{" · "}{appliedSupplierDiscount(effective, locale)}</>
+                      <>
+                        {" · "}
+                        {appliedSupplierDiscount(effective, locale)}
+                      </>
                     )}
                   </>
                 ) : price.loading || !price.data ? (
@@ -394,7 +452,7 @@ function DraftPanel({
                 operationsPending ||
                 !effective ||
                 price.loading ||
-                !paymentTermReady ||
+                !paymentReady ||
                 !quantityValid
               }
             >
@@ -474,12 +532,20 @@ function DraftPanel({
           <strong>
             {L("Entwurf", "Draft")} {selected.data.id.slice(0, 8)}
           </strong>
-          {selected.data.paymentTerm && (
+          {(selected.data.paymentTerm || selected.data.paymentMethod) && (
             <dl className={styles.formGrid}>
-              <PurchaseOrderPaymentTermFields
-                term={selected.data.paymentTerm}
-                locale={locale}
-              />
+              {selected.data.paymentTerm && (
+                <PurchaseOrderPaymentTermFields
+                  term={selected.data.paymentTerm}
+                  locale={locale}
+                />
+              )}
+              {selected.data.paymentMethod && (
+                <PurchaseOrderPaymentMethodField
+                  method={selected.data.paymentMethod}
+                  locale={locale}
+                />
+              )}
             </dl>
           )}
           <ul className={styles.sourceList}>

@@ -28,6 +28,8 @@ export const createOrderDraft = z
     requestedDeliveryOn: dateString.optional(),
     paymentTermId: uuid.nullable().optional(),
     expectedDefaultPaymentTermId: uuid.nullable().optional(),
+    paymentMethodId: uuid.nullable().optional(),
+    expectedDefaultPaymentMethodId: uuid.nullable().optional(),
     language: z.string().trim().min(2).max(64).optional(),
     lines: z.array(draftLineInput).min(1).max(20),
   })
@@ -69,9 +71,18 @@ const paymentTermSnapshot = z.strictObject({
     .nullable(),
 });
 
+const paymentMethodSnapshot = z.strictObject({
+  supplierVersion: version.optional(),
+  id: uuid,
+  code: z.string(),
+  name: z.string(),
+  version,
+});
+
 export const orderDraft = orderDraftSummary.extend({
   defaultCurrencySupplierVersion: version.optional(),
   paymentTerm: paymentTermSnapshot.nullable(),
+  paymentMethod: paymentMethodSnapshot.optional(),
   lines: z.array(
     z.strictObject({
       id: uuid,

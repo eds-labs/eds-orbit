@@ -3,11 +3,15 @@
 import { useId, useState } from "react";
 import { Input } from "@/components/ui/primitives";
 import type { Locale } from "@/lib/i18n";
-import type { SupplierPaymentTermOptionsView } from "../../../../../packages/schemas/src/purchasing-payment-terms";
+import type {
+  SupplierPaymentMethodOptionsView,
+  SupplierPaymentTermOptionsView,
+} from "../../../../../packages/schemas/src/purchasing-payment-terms";
 import { label, purchasingError, useScopedResource } from "./requests";
 import styles from "./supplier-workspace.module.css";
 
 const inheritValue = "inherit";
+type PaymentKind = "term" | "method";
 
 export function usePurchasePaymentTerms({
   base,
@@ -15,12 +19,14 @@ export function usePurchasePaymentTerms({
   currentId,
   on,
   enabled = true,
+  kind = "term",
 }: {
   base: string;
   supplierId: string;
   currentId?: string | null;
   on?: string;
   enabled?: boolean;
+  kind?: PaymentKind;
 }) {
   const [query, setQuery] = useState("");
   const input = new URLSearchParams();
@@ -28,12 +34,25 @@ export function usePurchasePaymentTerms({
   if (currentId) input.set("currentId", currentId);
   if (on) input.set("on", on);
   const search = input.toString();
-  const result = useScopedResource<SupplierPaymentTermOptionsView>(
+  const result = useScopedResource<
+    SupplierPaymentTermOptionsView | SupplierPaymentMethodOptionsView
+  >(
     enabled && supplierId
-      ? `${base}/suppliers/${supplierId}/payment-term-options${search ? `?${search}` : ""}`
+      ? `${base}/suppliers/${supplierId}/payment-${kind}-options${search ? `?${search}` : ""}`
       : null,
   );
-  return { ...result, query, setQuery };
+  const data = result.data
+    ? {
+        defaultPaymentTermId: null,
+        defaultPaymentMethodId: null,
+        ...result.data,
+      }
+    : null;
+  const defaultId =
+    kind === "method"
+      ? data?.defaultPaymentMethodId
+      : data?.defaultPaymentTermId;
+  return { ...result, data, defaultId, query, setQuery };
 }
 
 export function PurchasePaymentTermChoice({
@@ -44,6 +63,7 @@ export function PurchasePaymentTermChoice({
   locale,
   allowInheritance = false,
   disabled = false,
+  kind = "term",
 }: {
   label: string;
   value: string | null | undefined;
@@ -52,10 +72,11 @@ export function PurchasePaymentTermChoice({
   locale: Locale;
   allowInheritance?: boolean;
   disabled?: boolean;
+  kind?: PaymentKind;
 }) {
   const L = label(locale);
   const statusId = useId();
-  const { data, loading, error, query, setQuery } = options;
+  const { data, defaultId, loading, error, query, setQuery } = options;
   const payment = data?.payment;
   const items = payment?.items ?? [];
   const selected = (id: string | null | undefined) =>
@@ -63,20 +84,24 @@ export function PurchasePaymentTermChoice({
       ? payment.current
       : items.find((item) => item.id === id);
   const current = selected(value);
-  const inherited = selected(data?.defaultPaymentTermId);
+  const inherited = selected(defaultId);
   const labelFor = (item: { name: string; code: string }) =>
     `${item.name} (${item.code})`;
   const unavailable = L("In Finance nicht verfügbar", "Unavailable in Finance");
-  const noTerm = allowInheritance
-    ? L("Ohne Zahlungsziel", "No payment term")
+  const method = kind === "method";
+  const emptyLabel = allowInheritance
+    ? method
+      ? L("Ohne Zahlungsart", "No payment method")
+      : L("Ohne Zahlungsziel", "No payment term")
     : L("Nicht festgelegt", "Not set");
-  const configured = L("Gespeichertes Zahlungsziel", "Saved payment term");
+  const configured = method
+    ? L("Gespeicherte Zahlungsart", "Saved payment method")
+    : L("Gespeichertes Zahlungsziel", "Saved payment term");
   const savedLabel =
     loading || error ? configured : `${configured} · ${unavailable}`;
   const supplierDefault = L("Lieferantenstandard", "Supplier default");
   const inheritedChecked =
-    data?.defaultPaymentTermId &&
-    (payment === null || value == null || value === data.defaultPaymentTermId);
+    defaultId && (payment === null || value == null || value === defaultId);
   const inheritLabel = inherited
     ? `${supplierDefault}: ${labelFor(inherited)}`
     : inheritedChecked
@@ -85,7 +110,9 @@ export function PurchasePaymentTermChoice({
   const status = error
     ? purchasingError(error, locale)
     : loading
-      ? L("Zahlungsziele werden geladen …", "Loading payment terms…")
+      ? method
+        ? L("Zahlungsarten werden geladen …", "Loading payment methods…")
+        : L("Zahlungsziele werden geladen …", "Loading payment terms…")
       : data?.payment === null
         ? unavailable
         : null;
@@ -94,7 +121,9 @@ export function PurchasePaymentTermChoice({
     return (
       <div className={styles.field}>
         <span className="field-label">{fieldLabel}</span>
-        <span>{current ? labelFor(current) : value ? configured : noTerm}</span>
+        <span>
+          {current ? labelFor(current) : value ? configured : emptyLabel}
+        </span>
       </div>
     );
   }
@@ -119,7 +148,7 @@ export function PurchasePaymentTermChoice({
           {allowInheritance && (
             <option value={inheritValue}>{inheritLabel}</option>
           )}
-          <option value="">{noTerm}</option>
+          <option value="">{emptyLabel}</option>
           {value && !items.some((item) => item.id === value) && (
             <option value={value} disabled={!current}>
               {current ? labelFor(current) : savedLabel}
@@ -135,7 +164,9 @@ export function PurchasePaymentTermChoice({
       {(payment?.hasMore || query) && (
         <label className={styles.field}>
           <span className="field-label">
-            {L("Zahlungsziele filtern", "Filter payment terms")}
+            {method
+              ? L("Zahlungsarten filtern", "Filter payment methods")
+              : L("Zahlungsziele filtern", "Filter payment terms")}
           </span>
           <Input
             type="search"

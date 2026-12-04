@@ -117,6 +117,9 @@ export async function orderDraftDetail(
       ? {}
       : { defaultCurrencySupplierVersion: row.defaultCurrencySupplierVersion }),
     paymentTerm: row.paymentTermSnapshot,
+    ...(row.paymentMethodSnapshot === null
+      ? {}
+      : { paymentMethod: row.paymentMethodSnapshot }),
     lines: lines.map((line) => ({
       id: line.id,
       position: line.position,
@@ -218,6 +221,7 @@ export async function saveOrderDraft(
       version: true,
       defaultPurchaseCurrency: true,
       defaultPaymentTermId: true,
+      defaultPaymentMethodId: true,
     },
   });
   if (!supplier) throw new DomainError("NOT_FOUND", 404);
@@ -243,6 +247,17 @@ export async function saveOrderDraft(
   const paymentTermId = inheritPaymentTerm
     ? supplier.defaultPaymentTermId
     : input.paymentTermId;
+  const inheritPaymentMethod = input.paymentMethodId === undefined;
+  if (
+    inheritPaymentMethod &&
+    input.expectedDefaultPaymentMethodId !== undefined &&
+    input.expectedDefaultPaymentMethodId !== supplier.defaultPaymentMethodId
+  ) {
+    throw new DomainError("PURCHASE_DEFAULT_PAYMENT_METHOD_CHANGED", 409);
+  }
+  const paymentMethodId = inheritPaymentMethod
+    ? supplier.defaultPaymentMethodId
+    : input.paymentMethodId;
   const { name: supplierName } = await requirePartnerIdentity(
     tx,
     scope,
@@ -274,6 +289,21 @@ export async function saveOrderDraft(
       dueDays: term.dueDays,
       discount: term.discount,
       ...(inheritPaymentTerm ? { supplierVersion: supplier.version } : {}),
+    };
+  }
+  let paymentMethod: OrderDraft["paymentMethod"];
+  if (paymentMethodId) {
+    const method = await resolvePaymentCondition(tx, scope, {
+      id: paymentMethodId,
+      kind: "method",
+      on: input.priceOn,
+    });
+    paymentMethod = {
+      id: method.id,
+      code: method.code,
+      name: method.name,
+      version: method.version,
+      ...(inheritPaymentMethod ? { supplierVersion: supplier.version } : {}),
     };
   }
   const id = randomUUID();
@@ -314,6 +344,7 @@ export async function saveOrderDraft(
         ? day(input.requestedDeliveryOn)
         : null,
       paymentTermSnapshot: paymentTerm ?? Prisma.DbNull,
+      paymentMethodSnapshot: paymentMethod ?? Prisma.DbNull,
     },
   });
   await tx.purchasingOrderDraftLine.createMany({ data: rows });

@@ -78,6 +78,7 @@ type Draft = Pick<
   | "ownCustomerNumber"
   | "defaultPurchaseCurrency"
   | "defaultPaymentTermId"
+  | "defaultPaymentMethodId"
   | "legalForm"
   | "website"
 > & { defaultLeadTimeDays: string | number | null };
@@ -213,11 +214,20 @@ function Workspace() {
   );
   const values = draft?.id === activeId ? draft : record;
   const dirty = draft !== null && draft.id === activeId;
+  const paymentChoicesEnabled =
+    visible && section === "general" && Boolean(values) && canWrite;
   const paymentTerms = usePurchasePaymentTerms({
     base,
     supplierId: activeId ?? "",
     currentId: values?.defaultPaymentTermId,
-    enabled: visible && section === "general" && Boolean(values) && canWrite,
+    enabled: paymentChoicesEnabled,
+  });
+  const paymentMethods = usePurchasePaymentTerms({
+    base,
+    supplierId: activeId ?? "",
+    currentId: values?.defaultPaymentMethodId,
+    enabled: paymentChoicesEnabled,
+    kind: "method",
   });
 
   function edit(changes: Partial<Draft>) {
@@ -230,6 +240,7 @@ function Workspace() {
       ownCustomerNumber,
       defaultPurchaseCurrency,
       defaultPaymentTermId,
+      defaultPaymentMethodId,
       legalForm,
       website,
       defaultLeadTimeDays,
@@ -242,6 +253,7 @@ function Workspace() {
       ownCustomerNumber,
       defaultPurchaseCurrency,
       defaultPaymentTermId,
+      defaultPaymentMethodId,
       legalForm,
       website,
       defaultLeadTimeDays,
@@ -315,6 +327,9 @@ function Workspace() {
           : {}),
         ...(draft.defaultPaymentTermId !== record.defaultPaymentTermId
           ? { defaultPaymentTermId: draft.defaultPaymentTermId }
+          : {}),
+        ...(draft.defaultPaymentMethodId !== record.defaultPaymentMethodId
+          ? { defaultPaymentMethodId: draft.defaultPaymentMethodId }
           : {}),
         ...(defaultLeadTimeDays !== record.defaultLeadTimeDays
           ? { defaultLeadTimeDays }
@@ -722,6 +737,19 @@ function Workspace() {
             change={
               canWrite
                 ? (id) => edit({ defaultPaymentTermId: id ?? null })
+                : undefined
+            }
+          />
+          <PurchasePaymentTermChoice
+            kind="method"
+            label={L("Standard-Zahlungsart", "Default payment method")}
+            locale={locale}
+            value={values.defaultPaymentMethodId}
+            options={paymentMethods}
+            disabled={isSaving}
+            change={
+              canWrite
+                ? (id) => edit({ defaultPaymentMethodId: id ?? null })
                 : undefined
             }
           />

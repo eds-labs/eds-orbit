@@ -280,6 +280,7 @@ export async function purchaseOrderDetail(tx: DbTx, scope: Scope, id: string) {
     requestedDeliveryOn: draft.requestedDeliveryOn,
     contentLanguage: draft.contentLanguage,
     paymentTerm: draft.paymentTerm,
+    ...(draft.paymentMethod ? { paymentMethod: draft.paymentMethod } : {}),
     ...(row.commercialAmounts === null
       ? {}
       : { commercialAmounts: row.commercialAmounts }),
@@ -388,6 +389,16 @@ export async function issuePurchaseOrder(
       on: draft.priceOn,
     });
     if (term.kind !== "term" || term.version !== draft.paymentTerm.version)
+      throw new DomainError("PAYMENT_CONDITION_CHANGED", 409);
+  }
+
+  if (draft.paymentMethod) {
+    const method = await resolvePaymentCondition(tx, scope, {
+      id: draft.paymentMethod.id,
+      kind: "method",
+      on: draft.priceOn,
+    });
+    if (method.version !== draft.paymentMethod.version)
       throw new DomainError("PAYMENT_CONDITION_CHANGED", 409);
   }
 

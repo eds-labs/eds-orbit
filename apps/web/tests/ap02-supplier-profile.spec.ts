@@ -668,3 +668,144 @@ test("stores the supplier default payment term and clears it when Finance is una
     expect(enableFinance.status(), await enableFinance.text()).toBe(200);
   }
 });
+
+test("stores the supplier default payment method independently of the payment term", async ({
+  page,
+}, testInfo) => {
+  const { projectId } = JSON.parse(readFileSync(SEED, "utf8")) as {
+    projectId: string;
+  };
+  const id = randomUUID().slice(0, 8).toUpperCase();
+  const api = `/api/projects/${projectId}`;
+  const purchasing = `${api}/purchasing`;
+  const supplierName = `AP02 Supplier Payment Method ${id}`;
+  const methodName = `AP02 Supplier Transfer ${id}`;
+  const methodCode = `P-TRANSFER-${id}`;
+  await signIn(page);
+  const headers = { origin: new URL(page.url()).origin };
+  const conditions = `${api}/finance/payment-conditions`;
+  const term = await page.request.post(conditions, {
+    headers,
+    data: {
+      kind: "term",
+      code: `P-NET45-${id}`,
+      name: `AP02 Supplier Net 45 ${id}`,
+      validFrom: null,
+      validUntil: null,
+      dueDays: 45,
+      discount: null,
+    },
+  });
+  expect(term.status(), await term.text()).toBe(200);
+  const { id: termId } = (await term.json()) as { id: string };
+  const method = await page.request.post(conditions, {
+    headers,
+    data: {
+      kind: "method",
+      code: methodCode,
+      name: methodName,
+      validFrom: null,
+      validUntil: null,
+    },
+  });
+  expect(method.status(), await method.text()).toBe(200);
+  const { id: methodId } = (await method.json()) as { id: string };
+  const created = await page.request.post(`${purchasing}/suppliers`, {
+    headers,
+    data: { partnerName: supplierName, defaultPaymentTermId: termId },
+  });
+  expect(created.status(), await created.text()).toBe(200);
+  const supplier = (await created.json()) as { id: string };
+  const supplierPath = `${purchasing}/suppliers/${supplier.id}`;
+
+  await page.goto(`/p/${projectId}/purchasing`);
+  await page
+    .getByRole("textbox", { name: "Find suppliers" })
+    .fill(supplierName);
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByRole("button", { name: supplierName, exact: true }).click();
+  const choice = page.getByRole("combobox", {
+    name: "Default payment method",
+    exact: true,
+  });
+  const termChoice = page.getByRole("combobox", {
+    name: "Default payment term",
+    exact: true,
+  });
+  await expect(choice).toHaveValue("");
+  await expect(termChoice).toHaveValue(termId);
+  await expect(choice.locator(`option[value="${termId}"]`)).toHaveCount(0);
+  await choice.selectOption({ label: `${methodName} (${methodCode})` });
+  await page.getByRole("button", { name: "Open full view" }).click();
+  await expect(page.getByRole("heading", { name: supplierName })).toBeFocused();
+  await expect(choice).toHaveValue(methodId);
+  await expect(termChoice).toHaveValue(termId);
+  const savedMethod = page.waitForRequest(
+    (request) =>
+      request.method() === "PATCH" &&
+      new URL(request.url()).pathname === supplierPath,
+  );
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const methodPatch = (await savedMethod).postDataJSON();
+  expect(methodPatch).toMatchObject({ defaultPaymentMethodId: methodId });
+  expect(methodPatch).not.toHaveProperty("defaultPaymentTermId");
+  await expect(page.getByText("Supplier saved.")).toBeVisible();
+
+  for (const width of [320, 390, 760, 761, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(choice).toHaveValue(methodId);
+    await choice.evaluate((select) =>
+      select.scrollIntoView({ block: "center" }),
+    );
+    await expect(choice).toBeInViewport({ ratio: 1 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+    if (width === 390) {
+      await page.screenshot({
+        path: testInfo.outputPath(
+          "ap02-supplier-payment-method-profile-390.png",
+        ),
+      });
+    }
+  }
+
+  const financeToggle = `${api}/modules/finance`;
+  const disableFinance = await page.request.put(financeToggle, {
+    headers,
+    data: { enabled: false },
+  });
+  expect(disableFinance.status(), await disableFinance.text()).toBe(200);
+  try {
+    await page.reload();
+    await expect(
+      choice.getByRole("option", {
+        name: "Saved payment method · Unavailable in Finance",
+        exact: true,
+      }),
+    ).toHaveAttribute("disabled", "");
+    await expect(choice).toHaveValue(methodId);
+
+    await page.getByRole("button", { name: "DE", exact: true }).click();
+    const germanChoice = page.getByRole("combobox", {
+      name: "Standard-Zahlungsart",
+      exact: true,
+    });
+    await expect(germanChoice).toHaveValue(methodId);
+    await germanChoice.selectOption({ label: "Nicht festgelegt" });
+    await page.getByRole("button", { name: "Speichern", exact: true }).click();
+    await expect(page.getByText("Lieferant gespeichert.")).toBeVisible();
+    const cleared = await page.request.get(supplierPath);
+    expect(cleared.status(), await cleared.text()).toBe(200);
+    expect(await cleared.json()).toMatchObject({
+      defaultPaymentMethodId: null,
+      defaultPaymentTermId: termId,
+    });
+  } finally {
+    const enableFinance = await page.request.put(financeToggle, {
+      headers,
+      data: { enabled: true },
+    });
+    expect(enableFinance.status(), await enableFinance.text()).toBe(200);
+  }
+});

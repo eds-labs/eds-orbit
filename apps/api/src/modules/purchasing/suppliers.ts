@@ -46,7 +46,8 @@ function supplierProjection(s: Scope) {
   return Prisma.sql`
     SELECT s.id, s."partnerId", p.name, s.number, s."groupId", g.name AS "groupName",
       s."ownCustomerNumber", s."legalForm", s.website, s."defaultLeadTimeDays",
-      s."defaultPurchaseCurrency", s."defaultPaymentTermId", s.active, s.version
+      s."defaultPurchaseCurrency", s."defaultPaymentTermId", s."defaultPaymentMethodId",
+      s.active, s.version
     FROM "PurchasingSupplier" s
     JOIN (${partnerIdentityProjection(s)}) p ON p.id = s."partnerId"
     LEFT JOIN "PurchasingSupplierGroup" g
@@ -111,10 +112,33 @@ export async function supplierPaymentTermOptions(
   };
 }
 
-async function assertAssignablePaymentTerm(tx: DbTx, s: Scope, id: string) {
+export async function supplierPaymentMethodOptions(
+  tx: DbTx,
+  s: Scope,
+  id: string,
+  { q, currentId, on }: z.output<typeof supplierPaymentTermOptionsQuery>,
+) {
+  const { defaultPaymentMethodId } = await supplierDetails(tx, s, id);
+  return {
+    defaultPaymentMethodId,
+    payment: await listOfferPaymentConditionOptions(tx, s, {
+      kind: "method",
+      q,
+      currentId: currentId ?? defaultPaymentMethodId ?? undefined,
+      on,
+    }),
+  };
+}
+
+async function assertAssignablePaymentCondition(
+  tx: DbTx,
+  s: Scope,
+  id: string,
+  kind: "term" | "method",
+) {
   await resolvePaymentCondition(tx, s, {
     id,
-    kind: "term",
+    kind,
     on: new Date().toISOString().slice(0, 10),
   });
 }
@@ -147,10 +171,18 @@ export async function registerSupplier(
     defaultLeadTimeDays,
     defaultPurchaseCurrency,
     defaultPaymentTermId,
+    defaultPaymentMethodId,
   } = input;
   if (defaultPurchaseCurrency) knownCurrency(defaultPurchaseCurrency);
   if (defaultPaymentTermId)
-    await assertAssignablePaymentTerm(tx, s, defaultPaymentTermId);
+    await assertAssignablePaymentCondition(tx, s, defaultPaymentTermId, "term");
+  if (defaultPaymentMethodId)
+    await assertAssignablePaymentCondition(
+      tx,
+      s,
+      defaultPaymentMethodId,
+      "method",
+    );
   const { id: partnerId } =
     "partnerId" in input
       ? await requirePartnerIdentity(tx, s, input.partnerId)
@@ -189,6 +221,7 @@ export async function registerSupplier(
       defaultLeadTimeDays,
       defaultPurchaseCurrency,
       defaultPaymentTermId,
+      defaultPaymentMethodId,
     },
   });
   await audit(tx, s, "purchasing.supplier.created", id, { partnerId });
@@ -211,7 +244,22 @@ export async function updateSupplier(
     changes.defaultPaymentTermId &&
     changes.defaultPaymentTermId !== current.defaultPaymentTermId
   )
-    await assertAssignablePaymentTerm(tx, s, changes.defaultPaymentTermId);
+    await assertAssignablePaymentCondition(
+      tx,
+      s,
+      changes.defaultPaymentTermId,
+      "term",
+    );
+  if (
+    changes.defaultPaymentMethodId &&
+    changes.defaultPaymentMethodId !== current.defaultPaymentMethodId
+  )
+    await assertAssignablePaymentCondition(
+      tx,
+      s,
+      changes.defaultPaymentMethodId,
+      "method",
+    );
   if (changes.groupId !== current.groupId)
     await assertAssignableGroup(tx, s, changes.groupId);
   const result = await tx.purchasingSupplier.updateMany({

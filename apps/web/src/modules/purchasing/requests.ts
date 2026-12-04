@@ -136,14 +136,14 @@ export function purchasingError(error: unknown, locale: Locale) {
       );
     case "FINANCE_DISABLED":
       return L(
-        "Zahlungsziele sind verfügbar, sobald Finance für dieses Projekt aktiv ist.",
-        "Payment terms are available when Finance is enabled for this project.",
+        "Zahlungskonditionen sind verfügbar, sobald Finance für dieses Projekt aktiv ist.",
+        "Payment conditions are available when Finance is enabled for this project.",
       );
     case "PAYMENT_CONDITION_UNAVAILABLE":
     case "PAYMENT_CONDITION_KIND_MISMATCH":
       return L(
-        "Das Zahlungsziel ist für diese Auswahl nicht gültig. Wähle eine verfügbare Kondition.",
-        "The payment term is invalid for this selection. Choose an available term.",
+        "Die Zahlungskondition ist für diese Auswahl nicht gültig. Wähle eine verfügbare Kondition.",
+        "The payment condition is invalid for this selection. Choose an available condition.",
       );
     case "RETRY_CONFLICT":
       return L(

@@ -1,10 +1,21 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { authDb, scoped } from "../../../packages/db/src/index.ts";
 import type { z } from "zod";
 import type { orderDraft } from "../../../packages/schemas/src/purchasing-order-drafts.ts";
 import type { PurchaseOrder } from "../../../packages/schemas/src/purchasing-orders.ts";
-import type { SupplierPaymentTermOptionsView } from "../../../packages/schemas/src/purchasing-payment-terms.ts";
+import type {
+  SupplierPaymentMethodOptionsView,
+  SupplierPaymentTermOptionsView,
+} from "../../../packages/schemas/src/purchasing-payment-terms.ts";
 import type {
   SourcePrice,
   Supplier,
@@ -24,6 +35,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     let projectId: string;
     let otherProjectId: string;
     const accounts = new Map<string, { id: string; cookie: string }>();
+    let requestAddress = 0;
+
+    beforeEach(() => {
+      requestAddress += 1;
+    });
 
     function request(
       method: "GET" | "POST" | "PATCH" | "PUT",
@@ -34,6 +50,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     ) {
       return app.inject({
         method,
+        remoteAddress: `198.18.96.${requestAddress}`,
         url: `/api/projects/${project}${path}`,
         headers: {
           origin: process.env.APP_ORIGIN!,
@@ -1186,6 +1203,313 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           (await success<Draft>(create({ expectedDefaultPaymentTermId: null })))
             .paymentTerm,
         ).toBeNull();
+      } finally {
+        await setFinanceEnabled(true);
+      }
+    });
+    it("inherits and pins a scoped Finance payment method with explicit overrides", async () => {
+      type Draft = z.output<typeof orderDraft>;
+      const suppliers = "/purchasing/suppliers";
+      const drafts = "/purchasing/order-drafts";
+      const conditions = "/finance/payment-conditions";
+      const priceOn = "2026-12-01";
+      const methodFields = {
+        kind: "method",
+        validFrom: null,
+        validUntil: null,
+      };
+      const createMethod = (
+        code: string,
+        extra: object = {},
+        project = projectId,
+      ) =>
+        success<{ id: string; version: number }>(
+          request(
+            "POST",
+            conditions,
+            { ...methodFields, code, name: code, ...extra },
+            "owner",
+            project,
+          ),
+        );
+      const original = await createMethod("METHOD-SUPPLIER-DEFAULT");
+      const alternate = await createMethod("METHOD-MANUAL-FOR-DATE", {
+        validFrom: priceOn,
+        validUntil: priceOn,
+      });
+      const replacement = await createMethod("METHOD-SUPPLIER-REPLACEMENT");
+      const foreign = await createMethod(
+        "METHOD-SUPPLIER-FOREIGN",
+        {},
+        otherProjectId,
+      );
+      const term = await success<{ id: string }>(
+        request("POST", conditions, {
+          kind: "term",
+          code: "METHOD-TEST-NET-30",
+          name: "Synthetic net 30",
+          dueDays: 30,
+          discount: null,
+          validFrom: null,
+          validUntil: null,
+        }),
+      );
+      const supplier = await success<Supplier>(
+        request(
+          "POST",
+          suppliers,
+          {
+            partnerName: "Synthetic payment method supplier",
+            defaultPaymentMethodId: original.id,
+          },
+          "editor",
+        ),
+      );
+      const supplierPath = `${suppliers}/${supplier.id}`;
+      const options = `${supplierPath}/payment-method-options`;
+      const setDefault = (
+        version: number,
+        defaultPaymentMethodId: string | null,
+      ) =>
+        request(
+          "PATCH",
+          supplierPath,
+          { version, defaultPaymentMethodId },
+          "editor",
+        );
+      expect(supplier.defaultPaymentMethodId).toBe(original.id);
+      await failure(
+        request("GET", `${conditions}?kind=method`, undefined, "editor"),
+        404,
+        "MODULE_NOT_AVAILABLE",
+      );
+      await failure(
+        request("GET", options, undefined, "viewer"),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        request("GET", options, undefined, "owner", otherProjectId),
+        404,
+        "NOT_FOUND",
+      );
+      await failure(
+        setDefault(supplier.version, term.id),
+        422,
+        "PAYMENT_CONDITION_KIND_MISMATCH",
+      );
+      await failure(setDefault(supplier.version, foreign.id), 404, "NOT_FOUND");
+
+      const matched = await success<SupplierPaymentMethodOptionsView>(
+        request(
+          "GET",
+          `${options}?on=${priceOn}&q=METHOD-MANUAL`,
+          undefined,
+          "editor",
+        ),
+      );
+      expect(matched).toEqual({
+        defaultPaymentMethodId: original.id,
+        payment: {
+          items: [
+            {
+              id: alternate.id,
+              code: "METHOD-MANUAL-FOR-DATE",
+              name: "METHOD-MANUAL-FOR-DATE",
+            },
+          ],
+          current: {
+            id: original.id,
+            code: "METHOD-SUPPLIER-DEFAULT",
+            name: "METHOD-SUPPLIER-DEFAULT",
+          },
+          hasMore: false,
+        },
+      });
+      expect(
+        await success<SupplierPaymentMethodOptionsView>(
+          request(
+            "GET",
+            `${options}?on=2026-12-02&q=METHOD-MANUAL&currentId=${foreign.id}`,
+            undefined,
+            "editor",
+          ),
+        ),
+      ).toEqual({
+        defaultPaymentMethodId: original.id,
+        payment: { items: [], current: null, hasMore: false },
+      });
+
+      const { id: articleId } = await success<{ id: string }>(
+        request("POST", "/inventory/articles", {
+          sku: "AP02-DRAFT-PAYMENT-METHOD",
+          name: "Synthetic payment method component",
+          baseUnitCode: "piece",
+          location: "Payment method fixture bay",
+          activate: true,
+        }),
+      );
+      const source = await success<{ id: string; version: number }>(
+        request("POST", `${supplierPath}/sources`, {
+          articleId,
+          supplierSku: "METHOD-001",
+        }),
+      );
+      const price = await success<SourcePrice>(
+        request("POST", `${supplierPath}/sources/${source.id}/prices`, {
+          version: source.version,
+          unitCode: "piece",
+          currency: "EUR",
+          net: "12.123456",
+          validFrom: "2026-01-01",
+        }),
+      );
+      const input = {
+        supplierId: supplier.id,
+        currency: "EUR",
+        priceOn,
+        lines: [
+          {
+            sourceId: source.id,
+            expectedSourceVersion: price.sourceVersion,
+            expectedPriceId: price.id,
+            unitCode: "piece",
+            quantity: "1",
+          },
+        ],
+      };
+      const create = (override: object) =>
+        request(
+          "POST",
+          drafts,
+          { ...input, requestId: randomUUID(), ...override },
+          "editor",
+        );
+      const automatic = {
+        ...input,
+        requestId: randomUUID(),
+        paymentTermId: term.id,
+        expectedDefaultPaymentMethodId: original.id,
+      };
+      const inherited = await success<Draft>(
+        request("POST", drafts, automatic, "editor"),
+      );
+      expect(inherited.paymentMethod).toEqual({
+        id: original.id,
+        code: "METHOD-SUPPLIER-DEFAULT",
+        name: "METHOD-SUPPLIER-DEFAULT",
+        version: original.version,
+        supplierVersion: supplier.version,
+      });
+      expect(inherited.paymentTerm).toMatchObject({ id: term.id, dueDays: 30 });
+      const manual = await success<Draft>(
+        create({
+          paymentMethodId: alternate.id,
+          expectedDefaultPaymentMethodId: foreign.id,
+        }),
+      );
+      expect(manual.paymentMethod).toEqual({
+        id: alternate.id,
+        code: "METHOD-MANUAL-FOR-DATE",
+        name: "METHOD-MANUAL-FOR-DATE",
+        version: alternate.version,
+      });
+      await failure(
+        create({ paymentMethodId: alternate.id, priceOn: "2026-12-02" }),
+        409,
+        "PAYMENT_CONDITION_UNAVAILABLE",
+      );
+      await failure(
+        create({ paymentMethodId: term.id }),
+        422,
+        "PAYMENT_CONDITION_KIND_MISMATCH",
+      );
+      expect(
+        await success<Draft>(create({ paymentMethodId: null })),
+      ).not.toHaveProperty("paymentMethod");
+
+      const changed = await success<Supplier>(
+        setDefault(supplier.version, replacement.id),
+      );
+      for (const expected of [original.id, null]) {
+        await failure(
+          create({ expectedDefaultPaymentMethodId: expected }),
+          409,
+          "PURCHASE_DEFAULT_PAYMENT_METHOD_CHANGED",
+        );
+      }
+      const issue = {
+        requestId: randomUUID(),
+        shipTo: {
+          name: "Synthetic method consignee",
+          street: "7 Fixture Road",
+          postalCode: "10115",
+          city: "Berlin",
+          country: "DE",
+        },
+      };
+      const issuePath = `${drafts}/${inherited.id}/issue`;
+      const issued = await success<PurchaseOrder>(
+        request("POST", issuePath, issue),
+      );
+      expect(issued.paymentMethod).toEqual(inherited.paymentMethod);
+      expect(issued.paymentTerm).toEqual(inherited.paymentTerm);
+      await success(
+        request("PATCH", `${conditions}/${alternate.id}`, {
+          ...methodFields,
+          version: alternate.version,
+          name: "Revised manual method",
+        }),
+      );
+      await failure(
+        request("POST", `${drafts}/${manual.id}/issue`, {
+          ...issue,
+          requestId: randomUUID(),
+        }),
+        409,
+        "PAYMENT_CONDITION_CHANGED",
+      );
+
+      const setFinanceEnabled = (enabled: boolean) =>
+        scoped(workspaceId, projectId, (tx) =>
+          tx.projectModule.updateMany({
+            where: { projectId, moduleId: "finance" },
+            data: { enabled },
+          }),
+        );
+      await setFinanceEnabled(false);
+      try {
+        expect(await success(request("GET", options))).toEqual({
+          defaultPaymentMethodId: replacement.id,
+          payment: null,
+        });
+        expect(
+          await success(request("POST", drafts, automatic, "editor")),
+        ).toEqual(inherited);
+        expect(
+          await success(request("GET", `/purchasing/orders/${issued.id}`)),
+        ).toEqual(issued);
+        expect(await success(request("POST", issuePath, issue))).toEqual(
+          issued,
+        );
+        await failure(create({}), 404, "FINANCE_DISABLED");
+        expect(
+          await success<Draft>(create({ paymentMethodId: null })),
+        ).not.toHaveProperty("paymentMethod");
+        const cleared = await success<Supplier>(
+          setDefault(changed.version, null),
+        );
+        expect(cleared.defaultPaymentMethodId).toBeNull();
+        await failure(
+          create({ expectedDefaultPaymentMethodId: replacement.id }),
+          409,
+          "PURCHASE_DEFAULT_PAYMENT_METHOD_CHANGED",
+        );
+        expect(
+          await success<Draft>(
+            create({ expectedDefaultPaymentMethodId: null }),
+          ),
+        ).not.toHaveProperty("paymentMethod");
       } finally {
         await setFinanceEnabled(true);
       }

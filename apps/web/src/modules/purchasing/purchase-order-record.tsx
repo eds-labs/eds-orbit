@@ -202,6 +202,24 @@ export function PurchaseOrderPaymentTermFields({
   );
 }
 
+export function PurchaseOrderPaymentMethodField({
+  method,
+  locale,
+}: {
+  method: NonNullable<PurchaseOrder["paymentMethod"]>;
+  locale: Locale;
+}) {
+  const L = label(locale);
+  return (
+    <div>
+      <dt>{L("Zahlungsart", "Payment method")}</dt>
+      <dd>
+        <span>{method.name}</span> <span>({method.code})</span>
+      </dd>
+    </div>
+  );
+}
+
 export function PurchaseOrderOverview({ order }: { order: PurchaseOrder }) {
   const { project, locale } = useWorkspace();
   const L = label(locale);
@@ -252,6 +270,12 @@ export function PurchaseOrderOverview({ order }: { order: PurchaseOrder }) {
         term={order.paymentTerm}
         locale={locale}
       />
+      {order.paymentMethod && (
+        <PurchaseOrderPaymentMethodField
+          method={order.paymentMethod}
+          locale={locale}
+        />
+      )}
       {order.commercialAmounts && (
         <PurchaseOrderAmountFields
           amounts={order.commercialAmounts}
