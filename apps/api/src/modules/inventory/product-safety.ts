@@ -506,6 +506,7 @@ export async function searchSafetyParties(tx: DbTx, scope: Scope, q: string) {
       where: {
         ...where,
         partnerId,
+        audience: "inventory",
         kind: { in: businessAddressTypes },
         countryCode: { in: [...euMemberStates] },
       },
@@ -524,6 +525,7 @@ export async function searchSafetyParties(tx: DbTx, scope: Scope, q: string) {
       where: {
         ...where,
         partnerId,
+        audience: "inventory",
         kind: { in: businessContactTypes },
         email: { not: null },
       },

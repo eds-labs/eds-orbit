@@ -104,8 +104,7 @@ async function partyDetails(
   selection?: { addressId: string; contactId: string },
 ) {
   const where = tenant(scope);
-  const addresses = { ...where, partnerId, kind: { in: businessAddressTypes } };
-  const contacts = { ...where, partnerId, kind: { in: businessContactTypes } };
+  const inventoryParty = { ...where, partnerId, audience: "inventory" };
   const [partner, address, contact] = await Promise.all([
     tx.financeCounterparty.findFirst({
       where: { ...where, id: partnerId },
@@ -113,7 +112,8 @@ async function partyDetails(
     }),
     tx.businessPartnerAddress.findFirst({
       where: {
-        ...addresses,
+        ...inventoryParty,
+        kind: { in: businessAddressTypes },
         ...(selection ? { id: selection.addressId } : {}),
       },
       orderBy: [{ kind: "asc" }, { id: "asc" }],
@@ -128,7 +128,8 @@ async function partyDetails(
     }),
     tx.businessPartnerContact.findFirst({
       where: {
-        ...contacts,
+        ...inventoryParty,
+        kind: { in: businessContactTypes },
         email: { not: null },
         ...(selection ? { id: selection.contactId } : {}),
       },

@@ -43,6 +43,17 @@ describe.skipIf(
     });
   }
 
+  function deleteAsEditor(partnerId: string) {
+    return app.inject({
+      method: "DELETE",
+      url: `/api/projects/${projectId}/crm/counterparties/${partnerId}`,
+      headers: {
+        origin: process.env.APP_ORIGIN!,
+        cookie: users.get("editor")!.cookie,
+      },
+    });
+  }
+
   beforeAll(async () => {
     vi.stubEnv("ORBIT_MODULES", "true");
     vi.stubEnv("ORBIT_MODULE_ROLES", "true");
@@ -268,6 +279,42 @@ describe.skipIf(
     expect((await request("GET", supplier)).json()).toStrictEqual(
       supplierResponse.json(),
     );
+  });
+
+  it("preserves owner-managed tax data on delete and allows deleting a cleared partner", async () => {
+    const id = randomUUID();
+    await scoped(workspaceId, projectId, (tx) =>
+      tx.financeCounterparty.create({
+        data: {
+          id,
+          workspaceId,
+          projectId,
+          name: "Unreferenced tax partner",
+          normalizedName: "unreferenced tax partner",
+          roles: ["customer"],
+        },
+      }),
+    );
+    const recorded = await request("PATCH", id, {
+      version: 0,
+      nationalTaxNumber,
+    });
+    expect(recorded.statusCode, recorded.body).toBe(200);
+    const denied = await deleteAsEditor(id);
+    expect(denied.statusCode, denied.body).toBe(409);
+    expect(denied.json().error.code).toBe("PARTNER_MASTER_IN_USE");
+    expect(denied.body).not.toContain(nationalTaxNumber.number);
+    expect((await request("GET", id)).json()).toEqual(recorded.json());
+
+    const cleared = await request("PATCH", id, {
+      version: 1,
+      nationalTaxNumber: null,
+    });
+    expect(cleared.statusCode, cleared.body).toBe(200);
+    const deleted = await deleteAsEditor(id);
+    expect(deleted.statusCode, deleted.body).toBe(200);
+    expect(deleted.json()).toEqual({ id, deleted: true });
+    expect((await request("GET", id)).statusCode).toBe(404);
   });
 
   it("denies anonymous and non-owner callers, cross-project objects and writes to blocked partners", async () => {

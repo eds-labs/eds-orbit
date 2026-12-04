@@ -163,20 +163,28 @@ export async function updateCounterparty(
 /** Hard delete, only for a counterparty nothing references. */
 export async function deleteCounterparty(tx: DbTx, scope: Scope, id: string) {
   await load(tx, scope, id);
-  const records = {
+  const partner = {
     workspaceId: scope.workspaceId,
     projectId: scope.projectId,
     partnerId: id,
-    audience: "crm",
   };
+  const crmRecords = { ...partner, audience: "crm" };
+  // CRM deletion and tax edits share the scoped project write lock.
   if (
     (await tx.businessPartnerAddress.findFirst({
-      where: records,
+      where: crmRecords,
       select: { id: true },
     })) ||
     (await tx.businessPartnerContact.findFirst({
-      where: records,
+      where: crmRecords,
       select: { id: true },
+    })) ||
+    (await tx.crmPartnerTaxIdentifiers.findFirst({
+      where: {
+        ...partner,
+        OR: [{ vatNumber: { not: null } }, { nationalTaxNumber: { not: null } }],
+      },
+      select: { partnerId: true },
     }))
   )
     throw new DomainError("PARTNER_MASTER_IN_USE", 409);

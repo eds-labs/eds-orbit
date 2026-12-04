@@ -372,3 +372,11 @@ The two isolated upgrade databases reached 137 migrations with exact checksums. 
 The focused regression passed 180 tests in 23 suites. The access and database role matrices passed 33 tests in two suites. All ten Chromium cases passed, covering both new and existing terms, tax record permissions, native dispatch details and direct fulfillment. The native contract and generated client agree for the eight new operations and eleven changed operations. The existing machine API contract is byte-identical. Logs are retained under `.runtime/ap02/standalone/`.
 
 Lint, root and Web typechecks, the production build and the full framework check all passed. The source manifest and the 598-entry ERP catalog validate. The AP02 Markdown and JSON agree for all 628 layer states, and the 41 distinct open IDs match the ledger. The full repository regression above records the preceding application candidate. This checkpoint has its own focused regression, browser and upgrade evidence.
+
+## AP02 production release review
+
+The release review closed two authorization gaps. Inventory product safety restricts party lookup and pinned evidence to Inventory-audience addresses and contacts, including when a known CRM record ID is supplied. CRM refuses deletion of a canonical partner with populated protected tax identifiers. The tax update and partner deletion share the scoped project transaction lock. CRM owners can clear the protected identifiers before an otherwise eligible deletion.
+
+The 11 Inventory product safety and regulatory tests and the 22 CRM/Finance tests passed on the release corrections. The 49 pending migrations and the reviewed PVE schema-input digest are unchanged. The production database advances from 88 to 137 migration entries. Once AP02 writes scoped CRM addresses or supplier dispatches, use a compatible forward correction. The old Inventory readers and replacement logic do not distinguish address audiences, and the old Logistics code does not recognize supplier dispatch as a separate fulfillment path.
+
+Deploying AP02 code does not grant Purchasing. Its installation switch, entitlement, organization and project activation, and member permissions remain governed by [the module activation contract](../../MODULE_ACTIVATION.md).

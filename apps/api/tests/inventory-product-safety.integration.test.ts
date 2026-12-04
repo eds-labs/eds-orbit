@@ -5,6 +5,7 @@ import type {
   ProductSafetyAssessment,
   SafetyArticle,
   SafetySettings,
+  safetyParties,
   safetyProfile,
   safetyProfileEdit,
 } from "../../../packages/schemas/src/inventory-safety.ts";
@@ -249,6 +250,34 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         "manufacturer",
         "responsible",
       ]);
+      const { crmAddress, crmContact } = await run(async (tx) => {
+        const crmParty = {
+          ...scope(),
+          partnerId: maker.partnerId,
+          audience: "crm",
+        };
+        const crmAddress = await tx.businessPartnerAddress.create({
+          data: {
+            ...crmParty,
+            id: randomUUID(),
+            kind: "business",
+            street: "Customer office",
+            postalCode: "10100",
+            city: "Fixture town",
+            countryCode: "DE",
+          },
+        });
+        const crmContact = await tx.businessPartnerContact.create({
+          data: {
+            ...crmParty,
+            id: randomUUID(),
+            kind: "general",
+            email: "private-crm@example.invalid",
+            preferred: true,
+          },
+        });
+        return { crmAddress, crmContact };
+      });
       const incomplete = await check(article, requirement);
       expect(incomplete.status).toBe("incomplete");
       expect(incomplete.issues.map(({ code }) => code)).toEqual([
@@ -298,7 +327,34 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         validFrom: null,
         validUntil: null,
       };
-      const saved = await edit(article, await read(article), {
+      const partySearch = await ok<z.infer<typeof safetyParties>>(
+        call("GET", "/safety-parties?q=Synthetic%20valve"),
+      );
+      expect(partySearch.items).toMatchObject([
+        {
+          id: maker.partnerId,
+          addresses: [{ id: assignment.addressId, street: "Fixture street" }],
+          contacts: [
+            { id: assignment.contactId, email: "products@example.invalid" },
+          ],
+        },
+      ]);
+      const prior = await read(article);
+      for (const crmOnly of [
+        { addressId: crmAddress.id },
+        { contactId: crmContact.id },
+      ]) {
+        await fails(
+          call("PUT", safetyPath(article), {
+            ...prior.settings,
+            responsible: { ...assignment, ...crmOnly },
+            version: prior.version,
+          }),
+          404,
+          "NOT_FOUND",
+        );
+      }
+      const saved = await edit(article, prior, {
         responsible: assignment,
       });
       const verified = await check(article, requirement);
