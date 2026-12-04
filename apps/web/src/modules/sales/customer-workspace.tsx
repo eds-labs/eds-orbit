@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useWorkspace } from "@/components/workspace-context";
 import {
   Alert,
@@ -19,6 +19,11 @@ import {
 import { useRecordTransition } from "@/platform/ui/record-transition";
 import { useFinanceAccess } from "./access";
 import { PaymentConditionChoice } from "./payment-condition-choice";
+import { erpCountryCodes } from "../../../../../packages/module-contracts/src/countries";
+import type {
+  CustomerEmployee,
+  CustomerEmployeeOptions,
+} from "../../../../../packages/schemas/src/sales-customer-assignee";
 import type { CustomerConditionOptions } from "../../../../../packages/schemas/src/sales-customer-conditions";
 
 type Customer = {
@@ -33,9 +38,13 @@ type Customer = {
   industry: string | null;
   website: string | null;
   registryNumber: string | null;
+  registryCountry: string | null;
+  registryAuthority: string | null;
   groupId: string | null;
   groupName: string | null;
   defaultCurrency: string | null;
+  defaultBusinessType: "B2B" | "B2C" | null;
+  assignedEmployee: CustomerEmployee;
   defaultPaymentMethodId: string | null;
   defaultPaymentTermId: string | null;
 };
@@ -54,12 +63,19 @@ type Draft = Record<
   | "industry"
   | "website"
   | "registryNumber"
+  | "registryCountry"
+  | "registryAuthority"
   | "groupId"
   | "defaultCurrency"
+  | "defaultBusinessType"
   | "defaultPaymentMethodId"
   | "defaultPaymentTermId",
   string
-> & { active: boolean; version: number };
+> & {
+  active: boolean;
+  version: number;
+  assignedEmployeeUserId?: string | null;
+};
 type Page<T> = { items: T[]; total: number; pageSize: number };
 
 const inputs = [
@@ -68,8 +84,10 @@ const inputs = [
   ["industry", "Branche", "Industry", "text"],
   ["website", "Website", "Website", "url"],
   ["registryNumber", "Handelsregisternummer", "Registration number", "text"],
+  ["registryAuthority", "Registerbehörde", "Register authority", "text"],
 ] as const;
 const selectClass = "min-h-11 rounded border border-border bg-background px-2";
+const unavailableEmployee = "__unavailable__";
 
 export function CustomerWorkspace() {
   const { project } = useWorkspace();
@@ -78,7 +96,7 @@ export function CustomerWorkspace() {
 
 function ScopedCustomers() {
   const { project, locale } = useWorkspace();
-  const { write } = useFinanceAccess();
+  const { owner, write } = useFinanceAccess();
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const base = `/projects/${project.id}/sales`;
   const [selected, setSelected] = useState<Customer | null>(null);
@@ -116,6 +134,9 @@ function ScopedCustomers() {
   const conditionOptions = useResource<CustomerConditionOptions>(
     draft && write ? base + "/customer-condition-options" : null,
   );
+  const employeeOptions = useResource<CustomerEmployeeOptions>(
+    owner && draft ? base + "/customer-assignees" : null,
+  );
   const partners = useResource<{ items: PartnerRef[] }>(
     creating && mode === "existing" && partnerQuery
       ? base + "/customer-partners?" + new URLSearchParams({ q: partnerQuery })
@@ -133,29 +154,35 @@ function ScopedCustomers() {
       return true;
     } catch (reason) {
       const code = reason instanceof ApiError ? reason.code : "";
+      if (code === "CUSTOMER_EMPLOYEE_NOT_AVAILABLE") employeeOptions.refresh();
       setError(
         code === "VERSION_CONFLICT"
           ? L(
               "Der Eintrag wurde geändert. Der Entwurf bleibt erhalten.",
               "The record changed. Your draft is still open.",
             )
-          : code === "PARTNER_NAME_CONFLICT"
+          : code === "CUSTOMER_EMPLOYEE_NOT_AVAILABLE"
             ? L(
-                "Ein ähnlich benannter Partner existiert bereits.",
-                "A similarly named partner already exists.",
+                "Die ausgewählte Person ist nicht mehr für den Vertrieb verfügbar.",
+                "The selected person is no longer available for Sales.",
               )
-            : code === "PAYMENT_CONDITION_UNAVAILABLE" ||
-                code === "PAYMENT_CONDITION_KIND_MISMATCH" ||
-                code === "FINANCE_DISABLED" ||
-                code === "MODULE_ENTITLEMENT_REQUIRED"
+            : code === "PARTNER_NAME_CONFLICT"
               ? L(
-                  "Die gewählte Zahlungskondition ist in Finance nicht verfügbar.",
-                  "The selected payment condition is unavailable in Finance.",
+                  "Ein ähnlich benannter Partner existiert bereits.",
+                  "A similarly named partner already exists.",
                 )
-              : L(
-                  "Speichern fehlgeschlagen. Prüfe die Eingaben.",
-                  "Could not save. Check the fields.",
-                ),
+              : code === "PAYMENT_CONDITION_UNAVAILABLE" ||
+                  code === "PAYMENT_CONDITION_KIND_MISMATCH" ||
+                  code === "FINANCE_DISABLED" ||
+                  code === "MODULE_ENTITLEMENT_REQUIRED"
+                ? L(
+                    "Die gewählte Zahlungskondition ist in Finance nicht verfügbar.",
+                    "The selected payment condition is unavailable in Finance.",
+                  )
+                : L(
+                    "Speichern fehlgeschlagen. Prüfe die Eingaben.",
+                    "Could not save. Check the fields.",
+                  ),
       );
       return false;
     } finally {
@@ -171,7 +198,12 @@ function ScopedCustomers() {
           version: draft.version,
           active: draft.active,
           groupId: draft.groupId || null,
+          registryCountry: draft.registryCountry || null,
           defaultCurrency: draft.defaultCurrency || null,
+          defaultBusinessType: draft.defaultBusinessType || null,
+          ...(owner && draft.assignedEmployeeUserId !== undefined
+            ? { assignedEmployeeUserId: draft.assignedEmployeeUserId }
+            : {}),
           defaultPaymentMethodId: draft.defaultPaymentMethodId || null,
           defaultPaymentTermId: draft.defaultPaymentTermId || null,
           ...Object.fromEntries(
@@ -214,9 +246,12 @@ function ScopedCustomers() {
       customerSince: selected.customerSince?.slice(0, 10) ?? "",
       legalForm: selected.legalForm ?? "",
       registryNumber: selected.registryNumber ?? "",
+      registryCountry: selected.registryCountry ?? "",
+      registryAuthority: selected.registryAuthority ?? "",
       industry: selected.industry ?? "",
       website: selected.website ?? "",
       defaultCurrency: selected.defaultCurrency ?? "",
+      defaultBusinessType: selected.defaultBusinessType ?? "",
       defaultPaymentMethodId: selected.defaultPaymentMethodId ?? "",
       defaultPaymentTermId: selected.defaultPaymentTermId ?? "",
     });
@@ -276,6 +311,35 @@ function ScopedCustomers() {
       {success && <Alert kind="success">{L("Gespeichert", "Saved")}</Alert>}
     </>
   );
+  const employeeName = (employee: CustomerEmployee) =>
+    employee && "name" in employee
+      ? employee.name
+      : employee
+        ? L("Nicht mehr verfügbar", "No longer available")
+        : "—";
+  const currentEmployee = selected?.assignedEmployee;
+  const currentEmployeeValue = !currentEmployee
+    ? ""
+    : "userId" in currentEmployee
+      ? currentEmployee.userId
+      : unavailableEmployee;
+  const employeeSelection =
+    draft?.assignedEmployeeUserId === undefined
+      ? currentEmployeeValue
+      : (draft.assignedEmployeeUserId ?? "");
+  const registryCountries = useMemo(() => {
+    const names = new Intl.DisplayNames(locale, { type: "region" });
+    return new Map(
+      erpCountryCodes
+        .map((code) => [code, `${names.of(code) ?? code} (${code})`] as const)
+        .sort(([, a], [, b]) => a.localeCompare(b, locale)),
+    );
+  }, [locale]);
+  const employees = employeeOptions.data?.items ?? [];
+  const employeeOptionMissing =
+    employeeSelection !== "" &&
+    !employees.some((employee) => employee.userId === employeeSelection);
+
   const details = selected && (
     <div className="space-y-3">
       {!creating && !groupEditor && feedback}
@@ -293,6 +357,7 @@ function ScopedCustomers() {
                 {L(de, en)}
                 <Input
                   type={type}
+                  maxLength={key === "registryAuthority" ? 160 : undefined}
                   value={draft[key]}
                   onChange={(event) =>
                     setDraft({ ...draft, [key]: event.target.value })
@@ -300,6 +365,28 @@ function ScopedCustomers() {
                 />
               </label>
             ))}
+            <label className="grid min-w-0 gap-1">
+              {L("Registerland", "Register country")}
+              <select
+                className={`${selectClass} w-full min-w-0`}
+                value={draft.registryCountry}
+                onChange={(event) =>
+                  setDraft({
+                    ...draft,
+                    registryCountry: event.currentTarget.value,
+                  })
+                }
+              >
+                <option value="">
+                  {L("Nicht angegeben", "Not specified")}
+                </option>
+                {[...registryCountries].map(([code, name]) => (
+                  <option key={code} value={code}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
             <label className="grid gap-1">
               {L("Gruppe", "Group")}
               <select
@@ -327,6 +414,61 @@ function ScopedCustomers() {
                   ))}
               </select>
             </label>
+            <label className="grid gap-1">
+              {L("Standard-Geschäftstyp", "Default business type")}
+              <select
+                className={selectClass}
+                value={draft.defaultBusinessType}
+                onChange={(event) =>
+                  setDraft({
+                    ...draft,
+                    defaultBusinessType: event.target.value,
+                  })
+                }
+              >
+                <option value="">{L("Keine Vorgabe", "No default")}</option>
+                <option value="B2B">B2B</option>
+                <option value="B2C">B2C</option>
+              </select>
+            </label>
+            {owner && (
+              <label className="grid gap-1">
+                {L("Vertriebsmitarbeiter", "Sales employee")}
+                <select
+                  className={selectClass}
+                  value={employeeSelection}
+                  disabled={employeeOptions.loading}
+                  onChange={(event) =>
+                    setDraft({
+                      ...draft,
+                      assignedEmployeeUserId: event.currentTarget.value || null,
+                    })
+                  }
+                >
+                  <option value="">{L("Keine Zuordnung", "Unassigned")}</option>
+                  {employeeOptionMissing && (
+                    <option value={employeeSelection} disabled>
+                      {employeeOptions.loading
+                        ? employeeName(currentEmployee ?? null)
+                        : L("Nicht mehr verfügbar", "No longer available")}
+                    </option>
+                  )}
+                  {employees.map(({ userId, name }) => (
+                    <option key={userId} value={userId}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+                {employeeOptions.error && (
+                  <span>
+                    {L(
+                      "Mitarbeiterliste konnte nicht geladen werden.",
+                      "Could not load eligible employees.",
+                    )}
+                  </span>
+                )}
+              </label>
+            )}
             <label className="grid gap-1">
               {L("Standardwährung", "Default currency")}
               <select
@@ -415,6 +557,14 @@ function ScopedCustomers() {
               </dd>
             </div>
             <div>
+              <dt>{L("Vertriebsmitarbeiter", "Sales employee")}</dt>
+              <dd>{employeeName(selected.assignedEmployee)}</dd>
+            </div>
+            <div>
+              <dt>{L("Standard-Geschäftstyp", "Default business type")}</dt>
+              <dd>{selected.defaultBusinessType ?? "—"}</dd>
+            </div>
+            <div>
               <dt>{L("Standardwährung", "Default currency")}</dt>
               <dd>{selected.defaultCurrency ?? "—"}</dd>
             </div>
@@ -442,6 +592,15 @@ function ScopedCustomers() {
                 </dd>
               </div>
             ))}
+            <div>
+              <dt>{L("Registerland", "Register country")}</dt>
+              <dd>
+                {selected.registryCountry
+                  ? (registryCountries.get(selected.registryCountry) ??
+                    selected.registryCountry)
+                  : "—"}
+              </dd>
+            </div>
           </dl>
           {write && (
             <Button type="button" onClick={startEdit}>
@@ -730,6 +889,9 @@ function ScopedCustomers() {
                         </Button>
                       </th>
                     ))}
+                    <th scope="col" role="columnheader">
+                      {L("Vertriebsmitarbeiter", "Sales employee")}
+                    </th>
                   </tr>
                 </thead>
                 <tbody role="rowgroup">
@@ -758,6 +920,15 @@ function ScopedCustomers() {
                         {row.active
                           ? L("Aktiv", "Active")
                           : L("Archiviert", "Archived")}
+                      </td>
+                      <td role="cell" className="wrap-anywhere">
+                        <span
+                          className="hidden max-[760px]:inline"
+                          aria-hidden="true"
+                        >
+                          {L("Vertriebsmitarbeiter", "Sales employee")}{" "}
+                        </span>
+                        {employeeName(row.assignedEmployee)}
                       </td>
                     </tr>
                   ))}

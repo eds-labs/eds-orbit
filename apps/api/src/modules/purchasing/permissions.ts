@@ -20,6 +20,12 @@ export const DROPSHIPPING_MANAGE = permission(
   "Approve supplier dropshipping destinations",
   ["owner"],
 );
+export const SUPPLIER_AGREEMENT_MANAGE = {
+  ...permission("purchasing.agreement.manage", "Manage supplier agreements", [
+    "owner",
+  ]),
+  sensitive: true,
+};
 export const ORDER_MINIMUM_MANAGE = {
   ...permission(
     "purchasing.order_minimum.manage",
@@ -119,6 +125,7 @@ export const permissions = [
   SETTINGS,
   DROPSHIPPING_MANAGE,
   ORDER_MINIMUM_MANAGE,
+  SUPPLIER_AGREEMENT_MANAGE,
   FREIGHT_MANAGE,
   DELIVERY_DAYS_MANAGE,
   PRICE_READ,

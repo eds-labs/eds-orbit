@@ -1,8 +1,18 @@
 import { z } from "zod";
 import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
+import { isErpCountryCode } from "../../../../../packages/module-contracts/src/countries.ts";
 import { ids } from "../../../../../packages/module-contracts/src/domain-values.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import {
+  customerEmployeeUserId,
+  type CustomerEmployee,
+} from "../../../../../packages/schemas/src/sales-customer-assignee.ts";
+import { salesBusinessType } from "../../../../../packages/schemas/src/sales-customer-conditions.ts";
 import { audit, DomainError } from "../../shared.ts";
+import { actorScope } from "../../platform/tenancy/member-scope.ts";
+import { moduleMembers } from "../../platform/tenancy/module-members.ts";
+import { effectiveRole } from "../../platform/tenancy/module-roles.ts";
+import { authorize, can } from "../../platform/tenancy/permissions.ts";
 import {
   createPartnerIdentity,
   partnerIdentityProjection,
@@ -12,6 +22,7 @@ import {
   currency,
   selectOfferPaymentConditions,
 } from "./customer-conditions.ts";
+import { SETTINGS, WRITE } from "./permissions.ts";
 
 const version = z.number().int().positive();
 const optionalText = (limit: number) =>
@@ -43,8 +54,25 @@ const profileFields = {
     .nullable()
     .optional(),
   registryNumber: optionalText(100),
+  registryCountry: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .refine(isErpCountryCode)
+    .nullable()
+    .optional(),
+  registryAuthority: z
+    .string()
+    .trim()
+    .min(1)
+    .max(160)
+    .regex(/^[^\x00-\x1f\x7f]+$/u)
+    .nullable()
+    .optional(),
   groupId: z.uuid().nullable().optional(),
   defaultCurrency: currency.nullable().optional(),
+  defaultBusinessType: salesBusinessType.nullable().optional(),
+  assignedEmployeeUserId: customerEmployeeUserId.nullable().optional(),
   defaultPaymentMethodId: z.uuid().nullable().optional(),
   defaultPaymentTermId: z.uuid().nullable().optional(),
 };
@@ -92,9 +120,10 @@ function customerRows(
   return Prisma.sql`
     WITH identities AS (${partnerIdentityProjection(s)})
     SELECT c.id, c."partnerId", p.name, c.number, c."customerSince",
-      c."legalForm", c.industry, c.website, c."registryNumber", c."groupId",
-      g.name AS "groupName", c.active, c.version, c."defaultCurrency",
-      c."defaultPaymentMethodId", c."defaultPaymentTermId"
+      c."legalForm", c.industry, c.website, c."registryNumber", c."registryCountry",
+      c."registryAuthority", c."groupId",
+      g.name AS "groupName", c.active, c.version, c."defaultCurrency", c."defaultBusinessType",
+      c."defaultPaymentMethodId", c."defaultPaymentTermId", c."assignedEmployeeUserId"
     FROM "SalesCustomerProfile" c
     JOIN identities p ON p.id = c."partnerId"
     LEFT JOIN "SalesCustomerGroup" g ON g.id = c."groupId"
@@ -107,6 +136,59 @@ function customerRows(
   `;
 }
 
+type CustomerProfileRow = {
+  id: string;
+  partnerId: string;
+  name: string;
+  number: number;
+  customerSince: Date | null;
+  legalForm: string | null;
+  industry: string | null;
+  website: string | null;
+  registryNumber: string | null;
+  registryCountry: string | null;
+  registryAuthority: string | null;
+  groupId: string | null;
+  groupName: string | null;
+  active: boolean;
+  version: number;
+  defaultCurrency: string | null;
+  defaultBusinessType: z.infer<typeof salesBusinessType> | null;
+  defaultPaymentMethodId: string | null;
+  defaultPaymentTermId: string | null;
+  assignedEmployeeUserId: string | null;
+};
+
+export async function customerEmployeeChoices(s: Scope) {
+  const members = await moduleMembers(s, "sales");
+  return members
+    .filter(({ role }) => can({ role }, WRITE))
+    .map(({ userId, name }) => ({ userId, name }));
+}
+
+async function validateEmployee(s: Scope, userId?: string | null) {
+  if (userId === undefined) return;
+  authorize(s, SETTINGS);
+  if (!userId) return;
+  const member = await actorScope(s.workspaceId, s.projectId, userId);
+  const role = member ? effectiveRole(member, "sales") : "none";
+  if (role === "none" || !can({ role }, WRITE))
+    throw new DomainError("CUSTOMER_EMPLOYEE_NOT_AVAILABLE", 422);
+}
+
+async function projectAssignedEmployees(s: Scope, rows: CustomerProfileRow[]) {
+  const choices = rows.some((row) => row.assignedEmployeeUserId)
+    ? await customerEmployeeChoices(s)
+    : [];
+  const byId = new Map(choices.map((item) => [item.userId, item]));
+  return rows.map(({ assignedEmployeeUserId, ...row }) => {
+    const assignedEmployee: CustomerEmployee = assignedEmployeeUserId
+      ? (byId.get(assignedEmployeeUserId) ?? { unavailable: true })
+      : null;
+    return { ...row, assignedEmployee };
+  });
+}
+
 const sortSql = {
   name: Prisma.sql`lower(name)`,
   number: Prisma.sql`number`,
@@ -117,7 +199,7 @@ export async function listCustomers(tx: DbTx, s: Scope, raw: unknown) {
   const rows = customerRows(s, query);
   const direction =
     query.direction === "desc" ? Prisma.sql`DESC` : Prisma.sql`ASC`;
-  const items = await tx.$queryRaw`
+  const rowsOnPage = await tx.$queryRaw<CustomerProfileRow[]>`
     SELECT * FROM (${rows}) customers ORDER BY ${sortSql[query.sort]} ${direction}, id
       OFFSET ${(query.page - 1) * query.pageSize} LIMIT ${query.pageSize}
   `;
@@ -125,7 +207,7 @@ export async function listCustomers(tx: DbTx, s: Scope, raw: unknown) {
     { total: number }[]
   >`SELECT count(*)::int AS total FROM (${rows}) customers`;
   return {
-    items,
+    items: await projectAssignedEmployees(s, rowsOnPage),
     total: count?.total ?? 0,
     page: query.page,
     pageSize: query.pageSize,
@@ -133,9 +215,12 @@ export async function listCustomers(tx: DbTx, s: Scope, raw: unknown) {
 }
 
 export async function customerDetail(tx: DbTx, s: Scope, id: string) {
-  const [row] = await tx.$queryRaw<unknown[]>(customerRows(s, { q: "" }, id));
-  if (!row) throw new DomainError("NOT_FOUND", 404);
-  return row;
+  const rows = await tx.$queryRaw<CustomerProfileRow[]>(
+    customerRows(s, { q: "" }, id),
+  );
+  if (!rows.length) throw new DomainError("NOT_FOUND", 404);
+  const [row] = await projectAssignedEmployees(s, rows);
+  return row!;
 }
 
 export async function listCustomerGroups(tx: DbTx, s: Scope, raw: unknown) {
@@ -175,8 +260,12 @@ export async function createCustomer(tx: DbTx, s: Scope, raw: unknown) {
     industry,
     website,
     registryNumber,
+    registryCountry,
+    registryAuthority,
     groupId,
     defaultCurrency,
+    defaultBusinessType,
+    assignedEmployeeUserId,
     defaultPaymentMethodId,
     defaultPaymentTermId,
   } = input;
@@ -186,11 +275,16 @@ export async function createCustomer(tx: DbTx, s: Scope, raw: unknown) {
     industry,
     website,
     registryNumber,
+    registryCountry,
+    registryAuthority,
     groupId,
     defaultCurrency,
+    defaultBusinessType,
+    assignedEmployeeUserId,
     defaultPaymentMethodId,
     defaultPaymentTermId,
   };
+  await validateEmployee(s, assignedEmployeeUserId);
   if (defaultPaymentMethodId || defaultPaymentTermId)
     await selectOfferPaymentConditions(tx, s, {
       methodId: defaultPaymentMethodId ?? undefined,
@@ -254,6 +348,7 @@ export async function updateCustomer(
   if (!existing) throw new DomainError("NOT_FOUND", 404);
   if (existing.version !== version)
     throw new DomainError("VERSION_CONFLICT", 409);
+  await validateEmployee(s, data.assignedEmployeeUserId);
   if (data.groupId !== existing.groupId)
     await validateGroup(tx, s, data.groupId);
   const methodId =

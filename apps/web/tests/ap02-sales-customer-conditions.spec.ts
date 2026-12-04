@@ -80,21 +80,35 @@ test("edits customer currency and payment defaults and freezes them in the Sales
   await page.getByRole("button", { name: customerName, exact: true }).click();
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   const currency = page.getByRole("combobox", { name: "Default currency" });
+  const businessType = page.getByRole("combobox", {
+    name: "Default business type",
+  });
+
   const paymentMethod = page.getByRole("combobox", {
     name: "Default payment method",
   });
   const paymentTerm = page.getByRole("combobox", {
     name: "Default payment term",
   });
+  const employee = page.getByRole("combobox", { name: "Sales employee" });
+  await employee.selectOption({ label: "Synthetic AP02 owner" });
   await currency.selectOption("CHF");
+  await businessType.selectOption("B2C");
   await paymentMethod.selectOption(methodId);
   await paymentTerm.selectOption(termId);
   await page.getByRole("button", { name: "Full record", exact: true }).click();
+  await expect(employee.locator("option:checked")).toHaveText(
+    "Synthetic AP02 owner",
+  );
   await expect(currency).toHaveValue("CHF");
+  await expect(businessType).toHaveValue("B2C");
   await expect(paymentMethod).toHaveValue(methodId);
   await expect(paymentTerm).toHaveValue(termId);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("definition").filter({ hasText: "Synthetic AP02 owner" }),
+  ).toBeVisible();
   await expect(
     page.getByText(`${termName} (NET30-${id})`, { exact: true }),
   ).toBeVisible();
@@ -110,6 +124,9 @@ test("edits customer currency and payment defaults and freezes them in the Sales
     .selectOption({ label: customerName });
   await expect(
     form.getByRole("option", { name: "CHF · Customer default" }),
+  ).toHaveCount(1);
+  await expect(
+    form.getByRole("option", { name: "B2C · Customer default" }),
   ).toHaveCount(1);
   await form.getByLabel("Recipient name", { exact: true }).fill(customerName);
   await form
@@ -130,8 +147,10 @@ test("edits customer currency and payment defaults and freezes them in the Sales
   await form.getByRole("button", { name: "Save offer", exact: true }).click();
   const created = await save;
   expect(created.status(), await created.text()).toBe(200);
-  expect(await created.json()).toMatchObject({
+  const offer = await created.json();
+  expect(offer).toMatchObject({
     snapshot: {
+      businessType: "B2C",
       currency: "CHF",
       paymentConditions: {
         method: { id: methodId, version: 1 },
@@ -145,9 +164,28 @@ test("edits customer currency and payment defaults and freezes them in the Sales
     },
   });
   await expect(
-    page.getByRole("heading", { name: `${customerName} · B2B · CHF` }),
+    page.getByRole("heading", { name: `${customerName} · B2C · CHF` }),
   ).toBeVisible();
   await expect(
     page.getByText(`Payment method: ${methodName}`, { exact: true }),
   ).toBeVisible();
+  const offerCard = page.getByRole("article").filter({ hasText: customerName });
+  await expect(offerCard.getByText("1.5%", { exact: true })).toBeVisible();
+  await expect(offerCard.getByText("0 days", { exact: true })).toBeVisible();
+
+  await page.goto(`${project}/sales/record?kind=offer&id=${offer.id}`);
+  const discount = page.getByText("1.5%", { exact: true });
+  await expect(discount).toBeVisible();
+  await expect(page.getByText("0 days", { exact: true })).toBeVisible();
+  for (const width of [1440, 761, 760, 320, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await discount.scrollIntoViewIfNeeded();
+    await expect(discount).toBeInViewport();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+  }
+  await page.screenshot({
+    path: testInfo.outputPath("ap02-sales-skonto-390.png"),
+  });
 });

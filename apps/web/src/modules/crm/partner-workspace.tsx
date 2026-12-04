@@ -25,6 +25,7 @@ import {
 import { useRecordTransition } from "@/platform/ui/record-transition";
 import { useFinanceAccess } from "./access";
 import { PartnerChangeHistory } from "./partner-change-history";
+import { PartnerNotes } from "./partner-notes";
 import { PartnerCalendarHistory } from "./partner-calendar-history";
 import { PartnerContractHistory } from "./partner-contract-history";
 import { PartnerFinanceHistory } from "./partner-finance-history";
@@ -57,7 +58,10 @@ type PartnerSection =
   | "changes"
   | "purchasing"
   | "tasks"
-  | "calendar";
+  | "calendar"
+  | "conversation"
+  | "customer_internal"
+  | "supplier_internal";
 type ScopeFilter = "all" | "customer" | "supplier" | "multiple" | "blocked";
 const defaults: TableView<Column> = {
   columns: columns.map((id) => ({
@@ -190,8 +194,6 @@ function ScopedWorkspace({
   const [selected, setSelected] = useState(initialPartnerId);
   const [full, setFull] = useState(initialPartnerId !== null);
   const [requestedSection, setSection] = useState<PartnerSection>("identity");
-  const section =
-    requestedSection === "changes" && !owner ? "identity" : requestedSection;
   const [draft, setDraft] = useState<Draft | null>(null);
   const [snapshot, setSnapshot] = useState<Partner | null>(null);
   const [error, setError] = useState("");
@@ -320,6 +322,26 @@ function ScopedWorkspace({
     { id: "identity", label: L("Allgemein", "General") },
     { id: "addresses", label: L("Adressen", "Addresses") },
     { id: "contacts", label: L("Ansprechpartner", "Contacts") },
+    ...(write && partner?.roles.includes("customer")
+      ? [
+          {
+            id: "conversation" as const,
+            label: L("Gesprächsnotizen", "Conversation notes"),
+          },
+          {
+            id: "customer_internal" as const,
+            label: L("Interne Kundenhinweise", "Internal customer notes"),
+          },
+        ]
+      : []),
+    ...(write && partner?.roles.includes("supplier")
+      ? [
+          {
+            id: "supplier_internal" as const,
+            label: L("Interne Lieferantennotizen", "Internal supplier notes"),
+          },
+        ]
+      : []),
     { id: "sales", label: L("Vertriebshistorie", "Sales history") },
     { id: "finance", label: L("Finanzhistorie", "Finance history") },
     { id: "logistics", label: L("Logistikhistorie", "Logistics history") },
@@ -337,6 +359,8 @@ function ScopedWorkspace({
         ]
       : []),
   ];
+  const activeTab = tabs.find(({ id }) => id === requestedSection) ?? tabs[0]!;
+  const section = activeTab.id;
   const contexts: { id: ScopeFilter; label: string }[] = [
     { id: "all", label: L("Alle Partner", "All partners") },
     { id: "customer", label: L("CRM-Kunden", "CRM customers") },
@@ -429,6 +453,15 @@ function ScopedWorkspace({
         <PartnerCalendarHistory partnerId={partner.id} />
       ) : section === "purchasing" ? (
         <PartnerPurchasingHistory partnerId={partner.id} />
+      ) : section === "conversation" ||
+        section === "customer_internal" ||
+        section === "supplier_internal" ? (
+        <PartnerNotes
+          key={`${partner.id}:${section}`}
+          partnerId={partner.id}
+          kind={section}
+          blocked={Boolean(partner.blockedAt)}
+        />
       ) : section === "changes" ? (
         owner ? (
           <PartnerChangeHistory partnerId={partner.id} />
@@ -597,7 +630,7 @@ function ScopedWorkspace({
           <h1 ref={heading} tabIndex={-1}>
             {partner?.name ?? listTitle}
           </h1>
-          <h2>{tabs.find((tab) => tab.id === section)?.label}</h2>
+          <h2>{activeTab.label}</h2>
           {body}
         </>
       ) : (

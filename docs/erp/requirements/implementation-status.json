@@ -5608,12 +5608,13 @@
     {
       "requirementId": "KUN-003",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-1-partnerstamm.md#sales-customer-business-type-and-archival",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-003"
       ],
@@ -5623,9 +5624,10 @@
         "Observed — B2B/B2C is accepted and snapshotted for an offer and invoice; Sales scenarios exercise both.",
         "Gap or follow-up — The classification belongs to each transaction today. No editable customer default or customer-type validation exists.",
         "Audit dependencies — KUN-028, sales",
-        "AP02 local review — CRM company/person identity is editable. Sales profile classification defaults and explicit transaction behavior remain open."
+        "AP02 local review — CRM company/person identity is editable. Sales profile classification defaults and explicit transaction behavior remain open.",
+        "AP02 grouped continuation — The optional, versioned Sales B2B/B2C classification supplies the first offer default. Explicit choices and prior revisions take precedence. Existing profiles retain an unset value."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-04T07:57:47Z"
     },
     {
       "requirementId": "KUN-004",
@@ -5636,6 +5638,7 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-1-partnerstamm.md#sales-customer-business-type-and-archival",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-004"
       ],
@@ -5645,9 +5648,10 @@
         "Observed — Partner has roles and version, and a Portal member can be revoked independently.",
         "Gap or follow-up — Define customer master lifecycle, validation and implications for new transactions while retaining document history.",
         "Audit dependencies — KUN-070",
-        "AP02 local review — The Sales profile has an independent active state. New Sales order policy and legacy taxonomy integration remain open."
+        "AP02 local review — The Sales profile has an independent active state. New Sales order policy and legacy taxonomy integration remain open.",
+        "AP02 grouped continuation — The Sales profile archive prevents new offers, revisions and acceptance of an outstanding offer. Earlier accepted documents and write retries remain usable. Cross-domain status and legacy taxonomy are open."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-04T07:57:47Z"
     },
     {
       "requirementId": "KUN-005",
@@ -5772,12 +5776,13 @@
     {
       "requirementId": "KUN-010",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-2-kundenverwaltung.md#sales-employee-and-commercial-register",
         "docs/erp/requirements/ap02-2-kundenverwaltung.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-010"
       ],
@@ -5787,9 +5792,10 @@
         "Observed — No company registry identifier/domicile pair; project issuer identity applies only to Orbit's own organization.",
         "Gap or follow-up — Define jurisdiction, register identifier and lawful disclosure before adding customer registration data.",
         "Audit dependencies — KUN-006, KUN-028",
-        "AP02 local review — Sales profiles store a registry number. Jurisdiction and typed register details remain open."
+        "AP02 local review — Sales profiles store a registry number. Jurisdiction and typed register details remain open.",
+        "AP02 grouped continuation — The optional commercial register country, authority and number round-trip in the versioned customer profile with international country validation and no company-registration requirement for a person."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-04T07:57:47Z"
     },
     {
       "requirementId": "KUN-011",
@@ -6414,6 +6420,7 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-4-konditionen.md#document-discount-and-approved-supplier-agreement",
         "docs/erp/requirements/ap02-4-konditionen.md#native-follow-up",
         "docs/erp/requirements/ap02-4-konditionen.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-038"
@@ -6425,9 +6432,10 @@
         "Gap or follow-up — Define discount base, eligibility and tax/settlement treatment with Finance ownership.",
         "Audit dependencies — KUN-037",
         "AP02 local review — Explicit Sales acceptance and invoice snapshots consume versioned Finance conditions. Customer default ownership, Sales picker and settlement behavior remain open.",
-        "AP02 native follow-up — The Finance term carries its signed-off discount schedule into immutable Sales and invoice snapshots. Dedicated discount output and early-payment accounting remain open."
+        "AP02 native follow-up — The Finance term carries its signed-off discount schedule into immutable Sales and invoice snapshots. Dedicated discount output and early-payment accounting remain open.",
+        "AP02 grouped continuation — The pinned Sales discount is visible in the offer, issued order and invoice, including new immutable invoice PDFs. The Finance settlement rule for actual early payments remains open."
       ],
-      "lastReviewedAt": "2026-12-03T15:56:02Z"
+      "lastReviewedAt": "2026-12-04T07:57:47Z"
     },
     {
       "requirementId": "KUN-039",
@@ -6658,12 +6666,13 @@
     {
       "requirementId": "KUN-050",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-2-kundenverwaltung.md#sales-employee-and-commercial-register",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-050"
       ],
       "relatedIssues": [],
@@ -6671,9 +6680,10 @@
       "notes": [
         "Observed — Work assignees are users on tasks, not assigned customer Sales owners.",
         "Gap or follow-up — Define scoped customer assignment and read-only views with effective sales membership.",
-        "Audit dependencies — KUN-049"
+        "Audit dependencies — KUN-049",
+        "AP02 grouped continuation — Sales owners can assign one eligible scoped Sales member. Existing project and module roles determine eligibility and a revoked assignment hides the former name and ID. Assignment confers no permissions."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-04T07:57:47Z"
     },
     {
       "requirementId": "KUN-051",
@@ -6698,12 +6708,13 @@
     {
       "requirementId": "KUN-052",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-8-partnerakte.md#typed-crm-partner-notes",
         "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-052"
       ],
@@ -6713,9 +6724,10 @@
         "Observed — Support stores ticket messages/notes by its own scoped contact; CRM has no activity/manual call note relation.",
         "Gap or follow-up — Decide CRM activity ownership and safe explicit Support links before showing customer conversation notes.",
         "Audit dependencies — KUN-053, KUN-073",
-        "AP02.8 closeout — A CRM-owned typed conversation note needs a defined audience, permission, retention and redaction policy. Support ticket content belongs to its own source."
+        "AP02.8 closeout — A CRM-owned typed conversation note needs a defined audience, permission, retention and redaction policy. Support ticket content belongs to its own source.",
+        "AP02 grouped continuation — CRM owns dated conversation and separate customer/supplier internal notes. Explicit audiences, redaction by author or CRM owner, body-free audit, exact project/partner scope, retention and native browser workflows are verified."
       ],
-      "lastReviewedAt": "2026-12-03T14:55:41Z"
+      "lastReviewedAt": "2026-12-04T07:57:47Z"
     },
     {
       "requirementId": "KUN-053",
@@ -7164,12 +7176,13 @@
     {
       "requirementId": "KUN-073",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-8-partnerakte.md#typed-crm-partner-notes",
         "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-073"
       ],
@@ -7179,9 +7192,10 @@
         "Observed — SupportContact.notes is scoped to Support contact data, not a partner note surface.",
         "Gap or follow-up — Add internal CRM note category and object rights with redaction/retention separation.",
         "Audit dependencies — KUN-052",
-        "AP02.8 closeout — Partner note ownership, author/audience rights, retention and redaction remain required before exposing internal text."
+        "AP02.8 closeout — Partner note ownership, author/audience rights, retention and redaction remain required before exposing internal text.",
+        "AP02 grouped continuation — CRM owns dated conversation and separate customer/supplier internal notes. Explicit audiences, redaction by author or CRM owner, body-free audit, exact project/partner scope, retention and native browser workflows are verified."
       ],
-      "lastReviewedAt": "2026-12-03T14:55:41Z"
+      "lastReviewedAt": "2026-12-04T07:57:47Z"
     },
     {
       "requirementId": "KUN-074",
@@ -7570,12 +7584,13 @@
     {
       "requirementId": "LIE-015",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-4-konditionen.md#document-discount-and-approved-supplier-agreement",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-015"
       ],
       "relatedIssues": [],
@@ -7583,9 +7598,10 @@
       "notes": [
         "Observed — Finance can settle and correct payable amounts, without stored vendor early-payment terms.",
         "Gap or follow-up — Add effective skonto schedules plus amount/tax/accounting policy.",
-        "Audit dependencies — LIE-014, KUN-038"
+        "Audit dependencies — LIE-014, KUN-038",
+        "AP02 grouped continuation — Warehouse purchase drafts and issued orders display the saved Finance rate and qualifying number of days. Payable and tax adjustment, matching against the native purchase and exactly-once settlement remain open."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-04T07:57:47Z"
     },
     {
       "requirementId": "LIE-016",
@@ -8367,6 +8383,7 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-4-konditionen.md#document-discount-and-approved-supplier-agreement",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-051"
       ],
       "relatedIssues": [],
@@ -8374,9 +8391,10 @@
       "notes": [
         "Observed — Supplier Contract revisions store approved wording and pinned original evidence. No structured conditions document type/group in supplier profile.",
         "Gap or follow-up — Decide when a document is sufficient and when terms must be represented by enforceable rules linked to its approved revision.",
-        "Audit dependencies — LIE-029, LIE-049"
+        "Audit dependencies — LIE-029, LIE-049",
+        "AP02 grouped continuation — Purchasing owners can link an approved Contracts revision belonging to the exact supplier company. The source checks its reader list and preserves the exact earlier revision on supersession. Effective dates and enforceable agreement rules remain open."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-04T07:57:47Z"
     },
     {
       "requirementId": "LIE-052",
@@ -8494,12 +8512,13 @@
     {
       "requirementId": "LIE-057",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-8-partnerakte.md#typed-crm-partner-notes",
         "docs/erp/requirements/ap02-8-partnerakte.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-057"
       ],
@@ -8509,9 +8528,10 @@
         "Observed — SupportContact notes and Contract wording have separate authority and audiences. No supplier note entity/editor.",
         "Gap or follow-up — Define internal audience/author and retention with audited partner reference.",
         "Audit dependencies — LIE-049, KUN-073",
-        "AP02.8 closeout — A typed supplier note needs independent author/audience rights and a retention and redaction policy."
+        "AP02.8 closeout — A typed supplier note needs independent author/audience rights and a retention and redaction policy.",
+        "AP02 grouped continuation — CRM owns dated conversation and separate customer/supplier internal notes. Explicit audiences, redaction by author or CRM owner, body-free audit, exact project/partner scope, retention and native browser workflows are verified."
       ],
-      "lastReviewedAt": "2026-12-03T14:55:41Z"
+      "lastReviewedAt": "2026-12-04T07:57:47Z"
     },
     {
       "requirementId": "HER-001",

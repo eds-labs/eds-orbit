@@ -28,7 +28,11 @@ export type CustomerConditionOptions = z.infer<
   typeof customerConditionOptionsView
 >;
 
+export const salesBusinessType = z.enum(["B2B", "B2C"]);
+
 export const customerOfferDefaultsView = z.strictObject({
+  defaultBusinessType: salesBusinessType.optional(),
+  customerArchived: z.literal(true).optional(),
   defaultCurrency: z.string().nullable(),
   defaultPaymentMethodId: z.uuid().nullable(),
   defaultPaymentTermId: z.uuid().nullable(),

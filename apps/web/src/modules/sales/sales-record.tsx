@@ -15,6 +15,7 @@ import { accessReaches, moduleUsable } from "@/platform/shell/routes";
 import { useShell } from "@/platform/shell/shell-context";
 import { AppLink } from "@/platform/ui/app-link";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
+import { EarlyPaymentDiscountFields } from "@/platform/ui/early-payment-discount";
 import {
   salesRecordParams,
   type SalesRecord,
@@ -202,6 +203,12 @@ function RecordContent({ id, kind }: { id: string; kind: SalesRecordKind }) {
                 <dt>{copy.due}</dt>
                 <dd>{date(record.dueDate)}</dd>
               </div>
+            )}
+            {record.earlyPaymentDiscount && (
+              <EarlyPaymentDiscountFields
+                discount={record.earlyPaymentDiscount}
+                locale={locale}
+              />
             )}
             {record.currency && (
               <div>

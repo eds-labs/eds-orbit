@@ -15,12 +15,22 @@ Status: partial. Sales owns the customer profile and group and uses the existing
 ## Open requirements
 
 - Customer numbering is a new local sequence. Legacy partner roles are retained and require explicit profile onboarding. Configurable number formats, legacy customer-number import and debtor-number ownership are open.
-- Register jurisdiction and document projections for legal data remain open. Purchase, Finance and Sales records need their respective authorized tax reference contracts and snapshot policies.
-- KUN-015 needs an explicit data purpose, legal basis and retention decision. KUN-041 through KUN-045 need Finance-owned credit exposure, dunning, bank and mandate policies. KUN-050/051 need authorized Sales member and territory assignments. KUN-068/069 need a governed consent and newsletter-status source.
+- Optional registry jurisdiction and authority are now available on the Sales profile. Document projections for legal data remain open. Purchase, Finance and Sales records need their respective authorized tax reference contracts and snapshot policies.
+- KUN-015 needs an explicit data purpose, legal basis and retention decision. KUN-041 through KUN-045 need Finance-owned credit exposure, dunning, bank and mandate policies. KUN-051 still needs a territory definition and assignment contract. KUN-068/069 need a governed consent and newsletter-status source.
 - The customer table currently offers server-side sorting and responsive rows. Persistent customer columns and expanded identity, address and contact sections depend on the shared partner projection.
 
 ## Native follow-up
 
 The [profile field integration test](../../../apps/api/tests/sales-customer-profile.integration.test.ts) passed two cases. It verifies an ISO leap-day customer date, bounded optional legal form and industry text, an HTTP(S) website, explicit clears, independent Sales/CRM licensing, same-session Sales downgrade and project isolation. The [native Chromium case](../../../apps/web/tests/ap02-sales-customers.spec.ts) edits the same stable profile from quick to full view, saves and reopens its fields, and verifies the four values after group archival. [Full editor](../../evidence/ap02/sales-customer-profile-fields-1280.png).
 
-KUN-005, KUN-007, KUN-008 and KUN-009 are verified for the native profile. Jurisdiction-specific registry and tax semantics, debtor accounts and the consent or restricted Finance contracts still require their owning scope. KUN-015 requires a documented purpose, authorization and retention policy.
+KUN-005, KUN-007, KUN-008 and KUN-009 are verified for the native profile. Jurisdiction-specific tax semantics, debtor accounts and the consent or restricted Finance contracts still require their owning scope. KUN-015 requires a documented purpose, authorization and retention policy.
+
+## Sales employee and commercial register
+
+Sales owners can select one current eligible project Sales owner or editor using the existing effective membership directory. Sales readers can see an eligible assignment; editors cannot write the field. Version checks cover changes and explicit clearing. A member whose effective Sales access ends is displayed only as unavailable. User deletion clears the link. A customer's assignment grants no additional access and belongs to Sales. Representatives and territories have independent models.
+
+The customer profile stores optional commercial register country, authority and number. The country uses the existing international alpha-2 catalog. Either text field can be omitted or cleared without removing the others. Existing number-only profiles and private customers remain valid. Registration details are Sales profile metadata. Issued documents keep their existing snapshots.
+
+[Sales assignment API](../../../apps/api/tests/sales-customer-master.integration.test.ts) · [Sales registry API](../../../apps/api/tests/sales-customer-profile.integration.test.ts) · [Customer conditions browser](../../../apps/web/tests/ap02-sales-customer-conditions.spec.ts) · [Customer profile browser](../../../apps/web/tests/ap02-sales-customers.spec.ts).
+
+[Customer register at 390 px](../../evidence/ap02/ap02-customer-register-390.png).

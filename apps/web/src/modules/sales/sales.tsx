@@ -12,6 +12,7 @@ import {
   formNumber as n,
 } from "@/platform/ui/action-form";
 import { financePath } from "./api";
+import { EarlyPaymentDiscountFields } from "@/platform/ui/early-payment-discount";
 import { formatMoney } from "@/platform/ui/money";
 import { useShell } from "@/platform/shell/shell-context";
 import { useFinanceAccess } from "./access";
@@ -196,6 +197,20 @@ const salePolicyErrors = new Map<string, readonly [string, string]>([
     ],
   ],
   [
+    "CUSTOMER_PROFILE_ARCHIVED",
+    [
+      "Das Kundenprofil ist archiviert. Wähle einen aktiven Kunden oder reaktiviere das Profil.",
+      "The customer profile is archived. Choose an active customer or reactivate the profile.",
+    ],
+  ],
+  [
+    "CUSTOMER_BUSINESS_TYPE_CHANGED",
+    [
+      "Der Standard-Geschäftstyp wurde geändert. Lade die Kundenvorgaben neu oder wähle einen Geschäftstyp aus.",
+      "The default business type changed. Reload the customer defaults or select a business type.",
+    ],
+  ],
+  [
     "PAYMENT_CONDITION_UNAVAILABLE",
     [
       "Die Zahlungskondition ist nicht mehr verfügbar. Wähle eine aktuelle Kondition für diesen Beleg.",
@@ -333,6 +348,14 @@ export function SalesView() {
                   {L("Zahlungsbedingung", "Payment term")}:{" "}
                   {o.snapshot.paymentConditions.term.name}
                 </p>
+              )}
+              {o.snapshot.paymentConditions?.term?.discount && (
+                <dl className="record-detail">
+                  <EarlyPaymentDiscountFields
+                    discount={o.snapshot.paymentConditions.term.discount}
+                    locale={locale}
+                  />
+                </dl>
               )}
               <p>
                 {o.acceptedAt
@@ -853,6 +876,8 @@ function InvoiceStatus({
     accountingStatus: "posted" | "pending";
     snapshot: {
       contentLanguage?: string;
+      paymentConditions?: Offer["snapshot"]["paymentConditions"];
+      discountUntil?: string | null;
       lines: Array<
         LineText & {
           lineId: string;
@@ -867,9 +892,21 @@ function InvoiceStatus({
       displayStatus: string;
     };
   }>(base + `/invoices/${id}`);
+  const discount = v.data?.snapshot.paymentConditions?.term?.discount;
   return v.data ? (
     <section className="panel">
       <h2>{v.data.number}</h2>
+      {discount && (
+        <dl className="record-detail">
+          <EarlyPaymentDiscountFields
+            discount={{
+              ...discount,
+              until: v.data.snapshot.discountUntil ?? undefined,
+            }}
+            locale={locale}
+          />
+        </dl>
+      )}
       <ul>
         {v.data.snapshot.lines.map((line) => (
           <li key={line.lineId} lang={v.data?.snapshot.contentLanguage}>

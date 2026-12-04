@@ -161,6 +161,9 @@ describe.skipIf(
       legalForm: null,
       industry: null,
       website: null,
+      registryNumber: null,
+      registryCountry: null,
+      registryAuthority: null,
     });
     const suffix = `/${profile.id}`;
     const fields = {
@@ -233,6 +236,80 @@ describe.skipIf(
       roles: ["supplier"],
       taxId: privateMarker,
     });
+  });
+
+  it("records optional international company register details with Sales permissions", async () => {
+    const name = "Synthetic international company";
+    const registered = {
+      registryNumber: "CHE-123.456.789",
+      registryCountry: "CH",
+      registryAuthority: "Registre du commerce de Genève",
+    };
+    const profile = await createCustomer({
+      partnerName: name,
+      registryNumber: `  ${registered.registryNumber}  `,
+      registryCountry: " ch ",
+      registryAuthority: `  ${registered.registryAuthority}  `,
+    });
+    expect(profile).toMatchObject(registered);
+    const suffix = `/${profile.id}`;
+
+    for (const invalid of [
+      { registryCountry: "ZZ" },
+      { registryCountry: "CHE" },
+      { registryAuthority: " " },
+      { registryAuthority: "A".repeat(161) },
+      { registryAuthority: "Registry\nSecond line" },
+    ]) {
+      const rejected = await request("PATCH", {
+        suffix,
+        payload: { version: profile.version, ...invalid },
+      });
+      expect(rejected.statusCode, rejected.body).toBe(400);
+    }
+
+    const denied = await request("PATCH", {
+      suffix,
+      actor: "viewer",
+      payload: { version: profile.version, registryCountry: "GB" },
+    });
+    expect(denied.statusCode).toBe(403);
+    for (const options of [
+      { actor: "viewer" },
+      { actor: "owner", project: siblingId },
+    ] as const) {
+      const hidden = await request("GET", { suffix, ...options });
+      expect(hidden.statusCode).toBe(options.actor === "viewer" ? 403 : 404);
+      expect(hidden.body).not.toContain(registered.registryAuthority);
+    }
+
+    const edited = await request("PATCH", {
+      suffix,
+      payload: { version: profile.version, website: "https://example.invalid" },
+    });
+    expect(edited.statusCode, edited.body).toBe(200);
+    expect(edited.json()).toMatchObject(registered);
+    const listed = await request("GET", {
+      suffix: `?${new URLSearchParams({ q: name })}`,
+    });
+    expect(listed.statusCode, listed.body).toBe(200);
+    expect(listed.json().items).toEqual([edited.json()]);
+
+    const cleared = await request("PATCH", {
+      suffix,
+      payload: {
+        version: edited.json().version,
+        registryCountry: null,
+        registryAuthority: null,
+      },
+    });
+    expect(cleared.statusCode, cleared.body).toBe(200);
+    expect(cleared.json()).toMatchObject({
+      registryNumber: registered.registryNumber,
+      registryCountry: null,
+      registryAuthority: null,
+    });
+    expect((await request("GET", { suffix })).json()).toEqual(cleared.json());
   });
 
   it("applies Sales roles, CRM activation and project isolation independently", async () => {

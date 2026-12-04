@@ -37,7 +37,7 @@ Project settings show the definitions under Finance → Payment methods and term
 | STD-006 | Local scoped definition management and explicit Sales reference verified. Payment processor mappings are Commerce/provider work. |
 | STD-007 | Local net payment and single-discount definition management and versioned Sales use. Installment schedules remain open. |
 | KUN-036, KUN-037 | Scoped customer choices default on a new Sales offer and pin active Finance definitions. An explicit selection or an earlier revision retains its own versions. |
-| KUN-038 | The pinned term includes its discount days and exact basis points. Dedicated document display and early-payment accounting remain open. |
+| KUN-038 | The pinned term includes its discount days and exact basis points. The document display is implemented. Early-payment accounting remains open. |
 | KUN-039 | Customer currency defaults the first offer revision when omitted. Explicit choice and recorded revisions retain the selected currency. |
 | LIE-017 | [Default purchase currency](#default-purchase-currency) is verified in the supplier profile, warehouse order drafts and issued-order history. |
 | KUN-033, KUN-034, KUN-035 | AP03 must supply the actual list/discount/special-price contract and price authority. |
@@ -52,7 +52,7 @@ Project settings show the definitions under Finance → Payment methods and term
 | LIE-028 | [Supplier delivery days](#supplier-delivery-days) are managed on the supplier and reviewed and frozen on warehouse order approval. |
 | LIE-030, LIE-032 | [Direct supplier fulfillment](#direct-supplier-fulfillment) implements Sales handoff, the separately released purchase commitment, native direct delivery and supplier tracking with destination and transport checks. |
 | LIE-031 | [Supplier dropshipping fees](#supplier-dropshipping-fees) are configured and fixed in each released direct purchase order. Supplier invoice matching and settlement are separate workflows. |
-| LIE-051 | Needs a supplier agreement binding to an authorized released Contracts document/version. |
+| LIE-051 | Exact approved Contracts revision association is implemented. Effective dates and enforceable agreement rules remain open. |
 
 ## Native follow-up
 
@@ -193,3 +193,13 @@ The populated AP02 database and the historical fixture upgraded from 120 to 121 
 The [HTTP tests](../../../apps/api/tests/purchasing-order-drafts.integration.test.ts) exercise scope, eligibility on the price date, stale defaults, separate method and term selection, the explicit no-method option, approval version changes and replay while Finance is inactive. The [supplier profile Chromium case](../../../apps/web/tests/ap02-supplier-profile.spec.ts) exercises quick and full editors, German and English, the method and term fields independently, and clearing a saved method while Finance is disabled. The [warehouse draft Chromium case](../../../apps/web/tests/ap02-purchase-order-drafts.spec.ts) exercises independent choices, inheritance, simultaneous supplier changes, manual override and the frozen issued order.
 
 [Supplier method at 390 px](../../evidence/ap02/ap02-supplier-payment-method-profile-390.png) · [Supplier default in the draft at 1440 px](../../evidence/ap02/ap02-supplier-payment-method-draft-1440.png) · [Explicit method and recorded draft at 390 px](../../evidence/ap02/ap02-supplier-payment-method-draft-390.png).
+
+## Document discount and approved supplier agreement
+
+Sales shows the saved discounts on the offer and the native order and invoice views. Newly created immutable invoice PDFs include the saved rate and an exact deadline derived from the invoice date when available. Warehouse purchase drafts and issued orders show the Finance term version's rate and qualifying days. Historical documents continue reading their own snapshots. Zero days uses the issuing date where it supplies the deadline. Early payment accounting remains open until Finance has authorized payable-to-order matching, eligible amounts and taxes, partial settlements and exactly-once reversal.
+
+Purchasing owners manage one approved supplier-terms agreement in the supplier's order conditions. Contracts resolves the supplier's existing CRM company and applies both its module role and the exact contract reader list. The supplier stores a same-project foreign key to the approved revision. The link keeps that exact revision when a later revision becomes active, and a new assignment requires the current approved revision. A Purchasing owner can clear an existing association even if access to its source has ended. The record shows its source and approval date. Effective dates and enforcement at order release remain open.
+
+[Finance term and invoice tests](../../../apps/api/tests/finance-payment-conditions.integration.test.ts) · [Purchasing agreement permissions and revision tests](../../../apps/api/tests/contracts-partner-history.integration.test.ts) · [Purchase terms browser](../../../apps/web/tests/ap02-purchase-order-drafts.spec.ts) · [Supplier agreement browser](../../../apps/web/tests/ap02-partner-contract-history.spec.ts).
+
+[Supplier agreement at 1440 px](../../evidence/ap02/ap02-supplier-agreement-1440.png) · [Supplier agreement at 390 px](../../evidence/ap02/ap02-supplier-agreement-390.png) · [Sales discount at 390 px](../../evidence/ap02/ap02-sales-skonto-390.png) · [Warehouse discount at 390 px](../../evidence/ap02/ap02-purchasing-skonto-390.png).

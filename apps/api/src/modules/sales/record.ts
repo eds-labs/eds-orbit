@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import { paymentTermSnapshot } from "../../../../../packages/schemas/src/payment-conditions.ts";
 import type {
   SalesRecord,
   SalesRecordKind,
@@ -22,6 +23,15 @@ const snapshot = z
       .catch(undefined),
     issueDate: z.iso.date().optional().catch(undefined),
     dueDate: z.iso.date().optional().catch(undefined),
+    discountUntil: z.iso.date().optional().catch(undefined),
+    paymentConditions: z
+      .object({
+        term: z
+          .object({ discount: paymentTermSnapshot.shape.discount })
+          .optional(),
+      })
+      .optional()
+      .catch(undefined),
     total: z
       .string()
       .regex(/^-?\d+(?:\.\d+)?$/)
@@ -69,7 +79,9 @@ export async function readSalesRecord(
           },
         }),
       );
-      const { currency, lines } = snapshot.parse(row.snapshot);
+      const { currency, lines, paymentConditions } = snapshot.parse(
+        row.snapshot,
+      );
       return {
         kind,
         id,
@@ -78,6 +90,7 @@ export async function readSalesRecord(
         revision: row.revision,
         ...(row.acceptedAt && { state: "accepted" }),
         currency,
+        earlyPaymentDiscount: paymentConditions?.term?.discount ?? undefined,
         lines,
       };
     }
@@ -107,7 +120,7 @@ export async function readSalesRecord(
         orderBy: { position: "asc" },
         take: 100,
       });
-      const { currency } = snapshot.parse(offer.snapshot);
+      const { currency, paymentConditions } = snapshot.parse(offer.snapshot);
       return {
         kind,
         id,
@@ -119,6 +132,7 @@ export async function readSalesRecord(
             : undefined,
         source: { kind: "offer", id: offer.id, reference: offer.externalKey },
         currency,
+        earlyPaymentDiscount: paymentConditions?.term?.discount ?? undefined,
         lines: positions.map((line) => ({
           ...line,
           outstanding: orderOutstanding(line),
@@ -190,9 +204,16 @@ export async function readSalesRecord(
           select: { id: true, externalKey: true },
         }),
       );
-      const { issueDate, dueDate, currency, total, lines } = snapshot.parse(
-        invoice.snapshot,
-      );
+      const {
+        issueDate,
+        dueDate,
+        currency,
+        total,
+        lines,
+        discountUntil,
+        paymentConditions,
+      } = snapshot.parse(invoice.snapshot);
+      const discount = paymentConditions?.term?.discount;
       return {
         kind,
         id,
@@ -200,6 +221,9 @@ export async function readSalesRecord(
         createdAt: invoice.createdAt.toISOString(),
         documentDate: issueDate,
         dueDate,
+        earlyPaymentDiscount: discount
+          ? { ...discount, until: discountUntil }
+          : undefined,
         currency,
         total,
         pdfAvailable: invoice.pdfAvailable,

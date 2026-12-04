@@ -561,7 +561,37 @@ describe.skipIf(
         discountUntil: "2028-02-29",
         paymentConditions: { term: { version: 1 }, method: { version: 1 } },
       });
-      expect((await sales(first, issue)).json().id).toBe(issued.json().id);
+      const invoiceId = issued.json().id;
+      function readSales(suffix: string, actor: Actor = "editor") {
+        return app.inject({
+          method: "GET",
+          url: `/api/projects/${sibling}/finance/sales/${suffix}`,
+          headers: { cookie: people.get(actor)!.cookie },
+        });
+      }
+      for (const [kind, id] of [
+        ["offer", revisionId],
+        ["order", orderId],
+        ["invoice", invoiceId],
+      ]) {
+        const document = await readSales(`records/${kind}/${id}`);
+        expect(document.statusCode).toBe(200);
+        expect(document.headers["cache-control"]).toBe("private, no-store");
+        expect(document.json().earlyPaymentDiscount).toEqual({
+          days: 0,
+          basisPoints: 150,
+          ...(kind === "invoice" ? { until: "2028-02-29" } : {}),
+        });
+      }
+      const denied = await readSales(`records/invoice/${invoiceId}`, "viewer");
+      expect(denied.statusCode).toBe(403);
+      const pdf = await readSales(`invoices/${invoiceId}/pdf`);
+      expect(pdf.statusCode).toBe(200);
+      expect(pdf.headers["content-type"]).toBe("application/pdf");
+      expect(pdf.rawPayload.toString("latin1")).toContain(
+        "Early-payment discount 1.5% until 2028-02-29",
+      );
+      expect((await sales(first, issue)).json().id).toBe(invoiceId);
       expect(
         (await sales(first, { ...issue, dueDate: "2028-03-30" })).statusCode,
       ).toBe(409);

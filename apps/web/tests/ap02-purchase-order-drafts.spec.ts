@@ -339,6 +339,7 @@ test("uses a supplier payment term and supports an explicit override or no term"
     name: string,
     dueDays: number,
     validFrom: string | null,
+    discount: { days: number; basisPoints: number } | null = null,
   ) {
     return await create<{
       id: string;
@@ -352,10 +353,13 @@ test("uses a supplier payment term and supports an explicit override or no term"
       validFrom,
       validUntil: null,
       dueDays,
-      discount: null,
+      discount,
     });
   }
-  const original = await createTerm("AP02 supplier Net 30", 30, "2026-12-01");
+  const original = await createTerm("AP02 supplier Net 30", 30, "2026-12-01", {
+    days: 0,
+    basisPoints: 175,
+  });
   const alternate = await createTerm("AP02 updated supplier Net 20", 20, null);
   const override = await createTerm("AP02 manual Net 45", 45, null);
   const supplier = await create<{ id: string; version: number }>(
@@ -476,8 +480,11 @@ test("uses a supplier payment term and supports an explicit override or no term"
     version: original.version,
     name: original.name,
     dueDays: 30,
+    discount: { days: 0, basisPoints: 175 },
   });
   await expect(dialog.getByText("30 days", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("1.75%", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("0 days", { exact: true })).toBeVisible();
 
   await setSupplierTerm(configured.version, alternate.id);
   const stale = await saveDraft();
@@ -530,6 +537,9 @@ test("uses a supplier payment term and supports an explicit override or no term"
     paymentTermId: null,
   });
   expect(await cleared.json()).toMatchObject({ paymentTerm: null });
+  await expect(
+    dialog.getByText("Early-payment discount", { exact: true }),
+  ).toHaveCount(0);
 
   const previousDraft = await page.request.get(
     `${draftsPath}/${historical.id}`,
@@ -543,6 +553,8 @@ test("uses a supplier payment term and supports an explicit override or no term"
     })
     .click();
   await expect(dialog.getByText("30 days", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("1.75%", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("0 days", { exact: true })).toBeVisible();
   await dialog
     .getByRole("textbox", { name: "Recipient", exact: true })
     .fill("Synthetic Warehouse");
@@ -573,6 +585,14 @@ test("uses a supplier payment term and supports an explicit override or no term"
   await page.goto(`/p/${projectId}/purchasing/orders?order=${order.id}`);
   await expect(page.getByText(original.name, { exact: true })).toBeVisible();
   await expect(page.getByText("30 days", { exact: true })).toBeVisible();
+  const discount = page.getByText("1.75%", { exact: true });
+  await expect(discount).toBeVisible();
+  await expect(page.getByText("0 days", { exact: true })).toBeVisible();
+  await discount.scrollIntoViewIfNeeded();
+  await expect(discount).toBeInViewport();
+  await page.screenshot({
+    path: testInfo.outputPath("ap02-purchasing-skonto-390.png"),
+  });
 });
 
 test("uses a supplier payment method and preserves independent payment terms", async ({

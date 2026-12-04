@@ -170,7 +170,7 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
     "licensable": true,
     "entitlementKey": "module:purchasing",
     "dependsOn": [],
-    "optionalIntegrations": ["inventory", "crm"],
+    "optionalIntegrations": ["inventory", "crm", "contracts"],
     "status": "implemented",
     "projectScoped": true,
     "installationFlag": "ORBIT_PURCHASING"

@@ -7,9 +7,10 @@ import {
   customerConditionOptionsView,
   customerOfferDefaultsView,
 } from "../../../../../packages/schemas/src/sales-customer-conditions.ts";
-import { activeCustomerConditions, currency } from "./customer-conditions.ts";
+import { customerEmployeeOptions } from "../../../../../packages/schemas/src/sales-customer-assignee.ts";
+import { customerSalesProfile, currency } from "./customer-conditions.ts";
 import { inModule } from "./http.ts";
-import { READ, WRITE } from "./permissions.ts";
+import { READ, SETTINGS, WRITE } from "./permissions.ts";
 import * as customers from "./customer-master.ts";
 
 export const customerMasterRoutes: RoutesContribution = ({ app, auth }) => {
@@ -71,14 +72,39 @@ export const customerMasterRoutes: RoutesContribution = ({ app, auth }) => {
       return inModule(auth, req, WRITE, async (tx, s) => {
         const { companyId } = offerDefaultsQuery.parse(req.query);
         const company = await companyReference(tx, s, companyId);
-        return (
-          (await activeCustomerConditions(tx, s, company.counterpartyId)) ?? {
-            defaultCurrency: null,
-            defaultPaymentMethodId: null,
-            defaultPaymentTermId: null,
-          }
+        const profile = await customerSalesProfile(
+          tx,
+          s,
+          company.counterpartyId,
         );
+        const active = profile?.active ? profile : null;
+        return {
+          defaultCurrency: active?.defaultCurrency ?? null,
+          defaultPaymentMethodId: active?.defaultPaymentMethodId ?? null,
+          defaultPaymentTermId: active?.defaultPaymentTermId ?? null,
+          ...(active?.defaultBusinessType
+            ? { defaultBusinessType: active.defaultBusinessType }
+            : {}),
+          ...(profile?.active === false ? { customerArchived: true } : {}),
+        };
       });
+    },
+  );
+  const { $schema: _employeeOptions, ...employeeOptions } = z.toJSONSchema(
+    customerEmployeeOptions,
+    { target: "draft-7" },
+  );
+  app.get(
+    base + "/customer-assignees",
+    {
+      config: { openApiResponse: "declared" },
+      schema: { response: { 200: employeeOptions } },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inModule(auth, req, SETTINGS, async (_tx, s) => ({
+        items: await customers.customerEmployeeChoices(s),
+      }));
     },
   );
   app.get(base + "/customers", (req) =>

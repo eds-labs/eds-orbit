@@ -126,9 +126,11 @@ test("pages reader-authorized contracts and opens the protected native record", 
   const partner = page.locator("section.panel").filter({
     has: page.getByRole("heading", { name: partnerName, exact: true }),
   });
-  const summary = page.getByText(historyTitle, { exact: true });
+  const account = partner.locator("details").filter({
+    has: page.getByText(historyTitle, { exact: true }),
+  });
+  const summary = account.locator("summary");
   await summary.click();
-  const account = partner.locator("details").filter({ has: summary });
   await showContract(account, supplier);
   const headers = { origin: new URL(page.url()).origin };
   const toggle = `/api/projects/${projectId}/modules/contracts`;
@@ -149,13 +151,12 @@ test("pages reader-authorized contracts and opens the protected native record", 
     await expect(account.getByText(supplier)).toHaveCount(0);
     await expect(account.getByRole("link")).toHaveCount(0);
 
-    const financeTitle = page.getByText("Finance history", { exact: true });
-    await financeTitle.click();
+    const finance = partner.locator("details").filter({
+      has: page.getByText("Finance history", { exact: true }),
+    });
+    await finance.locator("summary").click();
     await expect(
-      partner
-        .locator("details")
-        .filter({ has: financeTitle })
-        .getByText("AP02-FH-USD", { exact: true }),
+      finance.getByText("AP02-FH-USD", { exact: true }),
     ).toBeVisible();
 
     await page.goto(nativeHref);
@@ -198,4 +199,86 @@ test("pages reader-authorized contracts and opens the protected native record", 
         path: testInfo.outputPath("crm-contract-history-390.png"),
       });
   }
+});
+
+test("links the supplier to an approved agreement and shows the saved revision", async ({
+  page,
+}, testInfo) => {
+  const { projectId, partnerId } = JSON.parse(readFileSync(SEED, "utf8")) as {
+    projectId: string;
+    partnerId: string;
+  };
+  await signIn(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const supplierPath = `/api/projects/${projectId}/purchasing/suppliers`;
+  const result = await page.request.get(
+    `${supplierPath}?q=Synthetic%20Customer`,
+  );
+  expect(result.ok(), await result.text()).toBeTruthy();
+  const { items } = (await result.json()) as {
+    items: { id: string; partnerId: string }[];
+  };
+  const supplier = items.find((item) => item.partnerId === partnerId);
+  expect(supplier).toBeDefined();
+  const agreementPath = `${supplierPath}/${supplier!.id}/agreement`;
+  const title = "AP02-CH-SUPPLIER-01";
+
+  async function openTerms() {
+    await page.goto(`/p/${projectId}/purchasing?supplier=${supplier!.id}`);
+    await page
+      .getByRole("navigation", { name: "Detail sections" })
+      .getByRole("button", { name: "Order conditions", exact: true })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Terms agreement" }),
+    ).toBeVisible();
+  }
+  const previous = await page.request.get(agreementPath);
+  expect(previous.ok()).toBeTruthy();
+  const previousLink = (await previous.json()) as {
+    linked: boolean;
+    version: number;
+  };
+  if (previousLink.linked) {
+    const cleared = await page.request.put(agreementPath, {
+      headers: { origin: new URL(page.url()).origin },
+      data: { version: previousLink.version, revisionId: null },
+    });
+    expect(cleared.ok(), await cleared.text()).toBeTruthy();
+  }
+  await openTerms();
+  const picker = page.getByLabel("Select an approved agreement");
+  const option = picker.getByRole("option", { name: new RegExp(title) });
+  await expect(option).toHaveCount(1);
+  const revision = (await option.getAttribute("value"))!;
+  await picker.selectOption(revision);
+  await page
+    .getByRole("button", { name: "Link agreement", exact: true })
+    .click();
+  const current = page.getByText(new RegExp(`^${title} · Revision \\d+ · `));
+  await expect(current).toBeVisible();
+  const stored = await page.request.get(agreementPath);
+  expect(stored.ok()).toBeTruthy();
+  expect(await stored.json()).toMatchObject({
+    linked: true,
+    current: { revisionId: revision, title, active: true },
+  });
+  await openTerms();
+  await expect(current).toBeVisible();
+
+  for (const width of [1440, 761, 760, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await current.evaluate((node) => node.scrollIntoView({ block: "center" }));
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    if (width === 390 || width === 1440)
+      await page.screenshot({
+        path: testInfo.outputPath(`ap02-supplier-agreement-${width}.png`),
+      });
+  }
+  await page.getByRole("button", { name: "Remove agreement link" }).click();
+  await expect(
+    page.getByText("No agreement linked.", { exact: true }),
+  ).toBeVisible();
 });

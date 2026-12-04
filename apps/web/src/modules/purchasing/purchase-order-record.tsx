@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import type { Locale } from "@/lib/i18n";
 import { useShell } from "@/platform/shell/shell-context";
+import { EarlyPaymentDiscountFields } from "@/platform/ui/early-payment-discount";
 import type { IsoWeekday } from "../../../../../packages/schemas/src/purchasing-delivery-days";
 import type { PurchaseOrder } from "../../../../../packages/schemas/src/purchasing-orders";
 import type { PurchaseOrderAmounts } from "../../../../../packages/schemas/src/purchasing-order-minimum";
@@ -179,24 +180,25 @@ export function PurchaseOrderPaymentTermFields({
   locale: Locale;
 }) {
   const L = label(locale);
-  const dueDays = term
-    ? new Intl.NumberFormat(locale, {
-        style: "unit",
-        unit: "day",
-        unitDisplay: "long",
-      }).format(term.dueDays)
-    : null;
+  const days = new Intl.NumberFormat(locale, {
+    style: "unit",
+    unit: "day",
+    unitDisplay: "long",
+  });
   return (
     <>
       <div>
         <dt>{L("Zahlungsziel", "Payment term")}</dt>
         <dd>{term?.name ?? "—"}</dd>
       </div>
-      {dueDays && (
+      {term && (
         <div>
           <dt>{L("Zahlungsfrist", "Payment period")}</dt>
-          <dd>{dueDays}</dd>
+          <dd>{days.format(term.dueDays)}</dd>
         </div>
+      )}
+      {term?.discount && (
+        <EarlyPaymentDiscountFields discount={term.discount} locale={locale} />
       )}
     </>
   );

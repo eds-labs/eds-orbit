@@ -18,6 +18,7 @@ import {
 import type { SupplierDeliveryDaysView } from "../../../../../packages/schemas/src/purchasing-delivery-days";
 import type { SupplierFreightView } from "../../../../../packages/schemas/src/purchasing-freight";
 import { label, purchasingError, useScopedResource } from "./requests";
+import { SupplierAgreement } from "./supplier-agreement";
 import { SupplierDeliveryDays } from "./supplier-delivery-days";
 import { SupplierFreight } from "./supplier-freight";
 import styles from "./supplier-workspace.module.css";
@@ -156,6 +157,13 @@ export function SupplierOrderConditions({
         data={deliveryDays.data}
         loading={deliveryDays.loading}
         error={deliveryDays.error}
+        onSaved={refreshConditions}
+      />
+      <SupplierAgreement
+        key={supplierId}
+        path={visible ? `${base}/suppliers/${supplierId}/agreement` : null}
+        active={active}
+        locale={locale}
         onSaved={refreshConditions}
       />
       {editor && (

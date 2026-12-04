@@ -13,7 +13,24 @@ import { loadConfig } from "../../../../../packages/config/src/index.ts";
 import { DomainError } from "../../shared.ts";
 import { inModule } from "./http.ts";
 import { requireModule } from "./gate.ts";
-import { PARTNER_AUDIT_READ, READ, WRITE } from "./permissions.ts";
+import {
+  crmPartnerNote,
+  crmPartnerNoteCreate,
+  crmPartnerNotes,
+  crmPartnerNotesQuery,
+} from "../../../../../packages/schemas/src/crm-partner-notes.ts";
+import {
+  PARTNER_AUDIT_READ,
+  PARTNER_NOTE_READ,
+  PARTNER_NOTE_WRITE,
+  READ,
+  WRITE,
+} from "./permissions.ts";
+import {
+  createPartnerNote,
+  listPartnerNotes,
+  redactPartnerNote,
+} from "./partner-notes.ts";
 import { listPartnerChanges } from "./partner-change-history.ts";
 import * as clients from "./client-records.ts";
 import * as partners from "./counterparties.ts";
@@ -82,7 +99,83 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     (req, reply) => {
       reply.header("Cache-Control", "private, no-store");
       return inModule(auth, req, PARTNER_AUDIT_READ, (tx, s, p) =>
-        listPartnerChanges(tx, s, z.uuid().toLowerCase().parse(p.id), req.query),
+        listPartnerChanges(
+          tx,
+          s,
+          z.uuid().toLowerCase().parse(p.id),
+          req.query,
+        ),
+      );
+    },
+  );
+  const notePath = master + "/:id/notes";
+  app.get(
+    notePath,
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        querystring: z.toJSONSchema(crmPartnerNotesQuery, {
+          target: "draft-7",
+          io: "input",
+        }),
+        response: {
+          200: z.toJSONSchema(crmPartnerNotes, { target: "draft-7" }),
+        },
+      },
+      validatorCompiler: () => (value: unknown) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inModule(auth, req, PARTNER_NOTE_READ, (tx, s, p) =>
+        listPartnerNotes(tx, s, z.uuid().toLowerCase().parse(p.id), req.query),
+      );
+    },
+  );
+  app.post(
+    notePath,
+    {
+      bodyLimit: 26000,
+      config: { openApiResponse: "declared" },
+      schema: {
+        body: z.toJSONSchema(crmPartnerNoteCreate, {
+          target: "draft-7",
+          io: "input",
+        }),
+        response: {
+          200: z.toJSONSchema(crmPartnerNote, { target: "draft-7" }),
+        },
+      },
+      validatorCompiler: () => (value: unknown) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inModule(auth, req, PARTNER_NOTE_WRITE, (tx, s, p) =>
+        createPartnerNote(tx, s, z.uuid().toLowerCase().parse(p.id), req.body),
+      );
+    },
+  );
+  app.post(
+    notePath + "/:noteId/redact",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        response: {
+          200: z.toJSONSchema(crmPartnerNote, { target: "draft-7" }),
+        },
+      },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inModule(auth, req, PARTNER_NOTE_WRITE, (tx, s, p) =>
+        redactPartnerNote(
+          tx,
+          s,
+          z.uuid().toLowerCase().parse(p.id),
+          z
+            .uuid()
+            .toLowerCase()
+            .parse((req.params as { noteId: string }).noteId),
+        ),
       );
     },
   );

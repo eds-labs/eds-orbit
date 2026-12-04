@@ -13,6 +13,7 @@ describe.skipIf(
   let app: Awaited<ReturnType<typeof buildServer>>;
   const people = new Map<Actor, { id: string; cookie: string }>();
   const workspaces: string[] = [];
+  const additionalUsers: string[] = [];
   let workspaceId: string;
   let primary: string;
   let sibling: string;
@@ -179,7 +180,11 @@ describe.skipIf(
     await app?.close();
     await authDb.workspace.deleteMany({ where: { id: { in: workspaces } } });
     await authDb.user.deleteMany({
-      where: { id: { in: [...people.values()].map(({ id }) => id) } },
+      where: {
+        id: {
+          in: [...additionalUsers, ...[...people.values()].map(({ id }) => id)],
+        },
+      },
     });
   });
 
@@ -330,6 +335,345 @@ describe.skipIf(
       active: false,
       groupId,
       groupName: "Retail",
+    });
+  });
+
+  it("uses the scoped customer business type and fences new commitments after archival", async () => {
+    const profile = await request("editor", "POST", "customers", {
+      partnerName: "Synthetic customer default business type",
+      defaultBusinessType: "B2C",
+    });
+    expect(profile.statusCode).toBe(200);
+    const customer = profile.json();
+    expect(customer.defaultBusinessType).toBe("B2C");
+
+    const { company, legacy } = await scoped(
+      workspaceId,
+      primary,
+      async (tx) => {
+        const company = await tx.crmCompany.create({
+          data: {
+            id: randomUUID(),
+            workspaceId,
+            projectId: primary,
+            name: customer.name,
+            externalKey: "synthetic-sales-default-business-type",
+            counterpartyId: customer.partnerId,
+          },
+        });
+        const legacyPartner = await tx.financeCounterparty.create({
+          data: {
+            id: randomUUID(),
+            workspaceId,
+            projectId: primary,
+            name: "Synthetic legacy Sales company",
+            normalizedName: "synthetic legacy sales company",
+            roles: ["customer"],
+          },
+        });
+        const legacy = await tx.crmCompany.create({
+          data: {
+            id: randomUUID(),
+            workspaceId,
+            projectId: primary,
+            name: legacyPartner.name,
+            externalKey: "synthetic-legacy-sales-company",
+            counterpartyId: legacyPartner.id,
+          },
+        });
+        return { company, legacy };
+      },
+    );
+    const sales = (path: string, payload: object = {}) =>
+      app.inject({
+        method: "POST",
+        url: `/api/projects/${primary}/finance/sales/${path}`,
+        headers: {
+          origin: process.env.APP_ORIGIN!,
+          cookie: people.get("editor")!.cookie,
+        },
+        payload,
+      });
+    const update = (version: number, patch: object) =>
+      request("editor", "PATCH", `customers/${customer.id}`, {
+        version,
+        ...patch,
+      });
+    const defaults = () =>
+      request("editor", "GET", `offer-defaults?companyId=${company.id}`);
+    const status = (
+      response: Awaited<ReturnType<typeof sales>>,
+      code: string,
+    ) => {
+      expect(response.statusCode).toBe(409);
+      expect(response.json()).toMatchObject({ error: { code } });
+    };
+    const snapshot = {
+      currency: "EUR",
+      recipient: {
+        name: company.name,
+        address: "1 Synthetic Street",
+        country: "DE",
+      },
+      lines: [
+        {
+          description: "Synthetic service",
+          unitNet: "30.00",
+          quantity: 1,
+          taxBasisPoints: 0,
+        },
+      ],
+    };
+    const input = {
+      companyId: company.id,
+      externalKey: "synthetic-inherited-customer-type",
+      revision: 1,
+      snapshot,
+    };
+    const inheritedRequest = { ...input, expectedDefaultBusinessType: "B2C" };
+    expect((await defaults()).json()).toMatchObject({
+      defaultBusinessType: "B2C",
+    });
+    const initial = await sales("offers", inheritedRequest);
+    expect(initial.statusCode, initial.body).toBe(200);
+    expect(initial.json().snapshot.businessType).toBe("B2C");
+
+    const explicit = await sales("offers", {
+      ...input,
+      externalKey: "synthetic-explicit-customer-type",
+      expectedDefaultBusinessType: "B2C",
+      snapshot: { ...snapshot, businessType: "B2B" },
+    });
+    expect(explicit.statusCode, explicit.body).toBe(200);
+    expect(explicit.json().snapshot.businessType).toBe("B2B");
+
+    const legacyDraft = {
+      ...input,
+      companyId: legacy.id,
+      externalKey: "synthetic-legacy-offer",
+    };
+    const missing = await sales("offers", legacyDraft);
+    expect(missing.statusCode).toBe(422);
+    expect(missing.json()).toMatchObject({
+      error: { code: "OFFER_BUSINESS_TYPE_REQUIRED" },
+    });
+    const legacyOffer = await sales("offers", {
+      ...legacyDraft,
+      snapshot: { ...snapshot, businessType: "B2B" },
+    });
+    expect(legacyOffer.statusCode, legacyOffer.body).toBe(200);
+
+    const change = await update(customer.version, {
+      defaultBusinessType: "B2B",
+    });
+    expect(change.statusCode, change.body).toBe(200);
+    expect((await defaults()).json()).toMatchObject({
+      defaultBusinessType: "B2B",
+    });
+    status(
+      await sales("offers", {
+        ...inheritedRequest,
+        externalKey: "synthetic-stale-customer-default",
+      }),
+      "CUSTOMER_BUSINESS_TYPE_CHANGED",
+    );
+    const revision = await sales("offers", { ...input, revision: 2 });
+    expect(revision.statusCode, revision.body).toBe(200);
+    expect(revision.json().snapshot.businessType).toBe("B2C");
+    const revisionId = revision.json().id;
+    const committed = await sales(`offers/${explicit.json().id}/accept`);
+    expect(committed.statusCode, committed.body).toBe(200);
+
+    const archive = await update(change.json().version, { active: false });
+    expect(archive.statusCode, archive.body).toBe(200);
+    expect((await defaults()).json()).toMatchObject({ customerArchived: true });
+    status(
+      await sales("offers", {
+        ...input,
+        externalKey: "synthetic-archived-customer-offer",
+        snapshot: { ...snapshot, businessType: "B2B" },
+      }),
+      "CUSTOMER_PROFILE_ARCHIVED",
+    );
+    status(
+      await sales(`offers/${revisionId}/accept`),
+      "CUSTOMER_PROFILE_ARCHIVED",
+    );
+    const retry = await sales("offers", inheritedRequest);
+    expect(retry.statusCode, retry.body).toBe(200);
+    expect(retry.json().id).toBe(initial.json().id);
+    expect(retry.json().snapshot.businessType).toBe("B2C");
+
+    const confirmedId = committed.json().id;
+    expect((await sales(`offers/${confirmedId}/accept`)).statusCode).toBe(200);
+    const order = await sales(`offers/${confirmedId}/order`);
+    expect(order.statusCode, order.body).toBe(200);
+    const restored = await update(archive.json().version, {
+      active: true,
+      defaultBusinessType: null,
+    });
+    expect(restored.statusCode, restored.body).toBe(200);
+    expect(restored.json().defaultBusinessType).toBeNull();
+    expect((await sales(`offers/${revisionId}/accept`)).statusCode).toBe(200);
+  });
+
+  it("keeps employee assignment owner-managed and bound to live Sales project eligibility", async () => {
+    const editor = people.get("editor")!.id;
+    const owner = people.get("owner")!.id;
+    const viewer = people.get("viewer")!.id;
+    async function memberIn(projectId: string, banned = false) {
+      const id = randomUUID();
+      await authDb.user.create({
+        data: {
+          id,
+          name: "Private Synthetic employee candidate",
+          email: `sales-assignee-${id}@example.invalid`,
+          banned,
+        },
+      });
+      additionalUsers.push(id);
+      await authDb.workspaceMember.create({
+        data: { workspaceId, userId: id, role: "viewer" },
+      });
+      await authDb.projectMember.create({
+        data: { workspaceId, projectId, userId: id, role: "editor" },
+      });
+      return id;
+    }
+    const outOfProject = await memberIn(sibling);
+    const banned = await memberIn(primary, true);
+    const options = () => request("owner", "GET", "customer-assignees");
+    const eligible = await options();
+    expect(eligible.statusCode, eligible.body).toBe(200);
+    expect(eligible.json().items).toEqual([
+      { userId: editor, name: "Synthetic Sales editor" },
+      { userId: owner, name: "Synthetic Sales owner" },
+    ]);
+    expect(
+      (await request("editor", "GET", "customer-assignees")).statusCode,
+    ).toBe(403);
+    expect(
+      (await request("viewer", "GET", "customer-assignees")).statusCode,
+    ).toBe(403);
+    expect(
+      (await request("owner", "GET", "customer-assignees", undefined, foreign))
+        .statusCode,
+    ).toBe(404);
+
+    const unauthorizedCreate = await request("editor", "POST", "customers", {
+      partnerName: "Synthetic assigned customer",
+      assignedEmployeeUserId: editor,
+    });
+    expect(unauthorizedCreate.statusCode).toBe(403);
+    const created = await request("owner", "POST", "customers", {
+      partnerName: "Synthetic assigned customer",
+      assignedEmployeeUserId: editor,
+    });
+    expect(created.statusCode, created.body).toBe(200);
+    const { id, version } = created.json();
+    const customer = `customers/${id}`;
+    const expectedEmployee = { userId: editor, name: "Synthetic Sales editor" };
+    expect(created.json()).toMatchObject({
+      assignedEmployee: expectedEmployee,
+    });
+    expect(created.json()).not.toHaveProperty("assignedEmployeeUserId");
+    expect((await request("editor", "GET", customer)).json()).toMatchObject({
+      assignedEmployee: expectedEmployee,
+    });
+    expect(
+      (
+        await request(
+          "editor",
+          "GET",
+          "customers?q=Synthetic%20assigned%20customer",
+        )
+      ).json(),
+    ).toMatchObject({
+      items: [{ assignedEmployee: expectedEmployee }],
+    });
+    expect(
+      (
+        await request("editor", "PATCH", customer, {
+          version,
+          assignedEmployeeUserId: null,
+        })
+      ).statusCode,
+    ).toBe(403);
+    for (const userId of [outOfProject, viewer, banned, randomUUID()]) {
+      const blocked = await request("owner", "PATCH", customer, {
+        version,
+        assignedEmployeeUserId: userId,
+      });
+      expect(blocked.statusCode, blocked.body).toBe(422);
+      expect(blocked.json()).toMatchObject({
+        error: { code: "CUSTOMER_EMPLOYEE_NOT_AVAILABLE" },
+      });
+    }
+
+    await authDb.projectMemberModuleRole.createMany({
+      data: [
+        {
+          workspaceId,
+          projectId: primary,
+          userId: editor,
+          moduleId: "sales",
+          role: "viewer",
+        },
+        {
+          workspaceId,
+          projectId: primary,
+          userId: viewer,
+          moduleId: "sales",
+          role: "editor",
+        },
+      ],
+    });
+    expect((await options()).json().items).toEqual([
+      { userId: owner, name: "Synthetic Sales owner" },
+      { userId: viewer, name: "Synthetic Sales viewer" },
+    ]);
+    const stale = await request("owner", "GET", customer);
+    expect(stale.json()).toMatchObject({
+      version,
+      assignedEmployee: { unavailable: true },
+    });
+    expect(stale.body).not.toContain(editor);
+    expect(stale.body).not.toContain("Synthetic Sales editor");
+    expect((await request("editor", "GET", customer)).statusCode).toBe(403);
+    const unrelated = await request("viewer", "PATCH", customer, {
+      version,
+      legalForm: "Synthetic LLC",
+    });
+    expect(unrelated.statusCode, unrelated.body).toBe(200);
+    const conflicting = await request("owner", "PATCH", customer, {
+      version,
+      assignedEmployeeUserId: viewer,
+    });
+    expect(conflicting.statusCode).toBe(409);
+    const reassigned = await request("owner", "PATCH", customer, {
+      version: unrelated.json().version,
+      assignedEmployeeUserId: viewer,
+    });
+    expect(reassigned.statusCode, reassigned.body).toBe(200);
+    expect(reassigned.json()).toMatchObject({
+      assignedEmployee: { userId: viewer, name: "Synthetic Sales viewer" },
+    });
+    const clear = await request("owner", "PATCH", customer, {
+      version: reassigned.json().version,
+      assignedEmployeeUserId: null,
+    });
+    expect(clear.statusCode).toBe(200);
+    expect(clear.json()).toMatchObject({ assignedEmployee: null });
+
+    const replaceable = await memberIn(primary);
+    const assigned = await request("owner", "PATCH", customer, {
+      version: clear.json().version,
+      assignedEmployeeUserId: replaceable,
+    });
+    expect(assigned.statusCode, assigned.body).toBe(200);
+    await authDb.user.delete({ where: { id: replaceable } });
+    expect((await request("owner", "GET", customer)).json()).toMatchObject({
+      assignedEmployee: null,
     });
   });
 });

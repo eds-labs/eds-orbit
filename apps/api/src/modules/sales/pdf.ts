@@ -71,6 +71,8 @@ export function invoicePdf(snapshot: {
   contentLanguage?: string;
   issueDate: string;
   dueDate: string;
+  paymentConditions?: { term?: { discount: { basisPoints: number } | null } };
+  discountUntil?: string | null;
   deliveredOn: string;
   total: string;
   lines: Array<{
@@ -91,9 +93,24 @@ export function invoicePdf(snapshot: {
       );
     return [String(value)];
   };
+  const discount = snapshot.paymentConditions?.term?.discount;
+  const discountRows: string[] = [];
+  if (discount && snapshot.discountUntil) {
+    const german =
+      snapshot.contentLanguage?.split("-")[0].toLowerCase() === "de";
+    const rate = new Intl.NumberFormat(german ? "de" : "en", {
+      maximumFractionDigits: 2,
+    }).format(discount.basisPoints / 100);
+    discountRows.push(
+      german
+        ? `Skonto ${rate} % bis ${snapshot.discountUntil}`
+        : `Early-payment discount ${rate}% until ${snapshot.discountUntil}`,
+    );
+  }
   const lines = [
     `Invoice ${snapshot.number}`,
     `Issued ${snapshot.issueDate} | Due ${snapshot.dueDate}`,
+    ...discountRows,
     `Delivery ${snapshot.deliveredOn}`,
     "Issuer",
     ...flatten(snapshot.issuer),

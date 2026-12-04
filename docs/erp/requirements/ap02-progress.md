@@ -3,19 +3,19 @@
 - Branch: `codex/orbit-erp-ap02`.
 - Baseline: `61a2e92982f4fe27347eab8d4c47479413c8332c`, fetched `origin/main`, including AP01.7b. The package's AP01.4d reference is an ancestor.
 - Worktree: `~/.codex/worktrees/orbit-erp-ap02/EDS-Orbit`.
-- Last update: 2026-12-03. See local Git history for durable checkpoints.
+- Last update: 2026-12-04. See local Git history for durable checkpoints.
 - Working authorization: local implementation, synthetic fixtures, local commits. Production, publication and live providers require a separate mandate.
 
 | Task | Status | Evidence and next step |
 |---|---|---|
-| AP02.1 | partial | [CRM master](ap02-1-partnerstamm.md), commit `e29a850b`. Canonical rename and scoped contact fields verified. Typed default addresses are exercised in CRM. Owning document snapshots and cross-module lifecycle remain open. |
-| AP02.2 | partial | [Sales profiles](ap02-2-kundenverwaltung.md), commit `e29a850b`. Native profile fields and groups verified. Numbering format, Finance/Marketing fields and territorial assignment remain open. |
+| AP02.1 | partial | [CRM master](ap02-1-partnerstamm.md), commit `e29a850b`. Canonical rename, scoped contact fields and the B2B/B2C Sales default are verified. Typed default addresses are exercised in CRM. Owning document snapshots and cross-module lifecycle remain open. |
+| AP02.2 | partial | [Sales profiles](ap02-2-kundenverwaltung.md), commit `e29a850b`. Native profile fields, groups, employee assignment and international register details are verified. Numbering format, Finance and Marketing fields, and territory remain open. |
 | AP02.3 | partial | [Purchasing suppliers](ap02-3-lieferantenverwaltung.md), commit `31bcc7a0`. Independent signed license, legal form, website, exact customer reference and groups. Scoped tax and banking contracts remain open. |
-| AP02.4 | partial | [Payment and delivery conditions](ap02-4-konditionen.md). Sixteen of 28 primary requirements verified. Warehouse drafts can inherit the supplier currency, payment term and payment method, with explicit selections taking priority. Warehouse and direct releases retain the verified minimum and freight behavior. Warehouse release reviews and freezes delivery days and any accepted exception. |
+| AP02.4 | partial | [Payment and delivery conditions](ap02-4-konditionen.md). Sixteen of 28 primary requirements verified. Warehouse drafts can inherit the supplier currency, payment term and payment method, with explicit selections taking priority. Warehouse and direct releases retain the verified minimum and freight behavior. Warehouse release reviews and freezes delivery days and any accepted exception. Discount display and an approved supplier agreement link are available. |
 | AP02.5 | done_local | [Supplier sources](ap02-5-bezugsquellen.md). All 22 primary requirements are verified. Versioned sources and supplier policy control dropshipping eligibility by destination. |
 | AP02.6 | partial | [Purchase order lifecycle and evidence](ap02-6-beschaffung.md). Stock-tracked goods are verified. Approval and receipt `db522ebd`, cancellation `3fec859a`, returns and replacements `67086003`, order workspace `ab140501`. |
 | AP02.7 | partial | [Supplier data and scheduling](ap02-7-lieferantendaten.md). Approved CSV/XML price application, external stock observation and freshness, and native scheduled API/SFTP/EDI fixture reads. Concrete provider specifications and live connectivity remain open. |
-| AP02.8 | partial | [Partner histories and source permissions](ap02-8-partnerakte.md). Native Sales, Finance, Logistics, Contracts, Support, Purchasing, Work and Collaboration and redacted CRM master changes have local evidence. The closeout is `0d32cb8e`. Related provider and typed-field contracts remain open. |
+| AP02.8 | partial | [Partner histories and source permissions](ap02-8-partnerakte.md). Native Sales, Finance, Logistics, Contracts, Support, Purchasing, Work and Collaboration and redacted CRM master changes have local evidence. Three scoped native note types are verified. The closeout is `0d32cb8e`. Related provider and typed-field contracts remain open. |
 | AP02.9 | done_local | [Local acceptance report](ap02-final-review.md#ap029-acceptance-on-the-corrected-candidate), [handoff](ap02-9-gesamtabnahme.md) and [157-ID matrix](ap02-status-matrix.md). The local acceptance process is complete. Functional and provider gaps remain assigned to their owners. |
 
 ## Baseline verification
@@ -29,7 +29,7 @@
 
 ## Continuation
 
-Read the [start task](orbit-erp-ap02/START-TASK.md), the [implementation plan](ap02-plan.md) and the [local acceptance report](ap02-final-review.md). The local AP02.7 CSV/XML price and stock workflows and simulated API/SFTP/EDI ingestion have reproducible evidence. Continue with partner-specific mappings and approved production transport contracts when the provider specifications and authorization are available. AP02.6 stock workflows can be exercised with the [synthetic browser fixture](ap02-browser-fixture.md). Keep non-stock acceptance, regulated transport extensions and financial posting with their respective owner contracts. Re-run the manifest validator and recheck Main before the next migration.
+Start from the [remaining implementation ledger](ap02-remaining.md) and read the [start task](orbit-erp-ap02/START-TASK.md), the [implementation plan](ap02-plan.md) and the [local acceptance report](ap02-final-review.md). The local AP02.7 CSV/XML price and stock workflows and simulated API/SFTP/EDI ingestion have reproducible evidence. Continue with partner-specific mappings and approved production transport contracts when the provider specifications and authorization are available. AP02.6 stock workflows can be exercised with the [synthetic browser fixture](ap02-browser-fixture.md). Keep non-stock acceptance, regulated transport extensions and financial posting with their respective owner contracts. Re-run the manifest validator and recheck Main before the next migration.
 
 ### AP02.6 continuation checkpoint — 2026-12-03
 
@@ -336,3 +336,9 @@ All 19 Chromium scenarios passed in one run on the final candidate. The supplier
 The [four-layer matrix](ap02-status-matrix.md) now records sixteen of 28 AP02.4 requirements and 87 of 157 AP02 primary requirements verified in all four layers. The [remaining work table](ap02-4-konditionen.md#requirements-and-remaining-work) lists discount accounting, delivery terms and customer pricing dependencies. LIE-015 already has a pinned Finance discount definition in the purchase snapshot. Review the Finance payable, amount and tax contracts before wiring its use in supplier invoicing and settlement.
 
 Lint, TypeScript, the optimized build, framework alignment, the AP02 plan and ERP catalog validation passed.
+
+### AP02 grouped residual implementation — 2026-12-04
+
+Start from `170cd6b6` and the 70 unverified primary requirements. Parallel Sales, CRM and commercial work added a B2B/B2C default, a Sales archive gate, employee assignment, international register metadata, three CRM note kinds, saved discount information and a Purchasing link to an approved Contracts revision. Apply the existing owning-module rules and narrow project scopes. Reconcile all remaining IDs against their actual source contracts before the next checkpoint. Verify application paths, cross-project and source-role restrictions, historical reads, additive migrations and browser flows. Preserve the new records on rollback. External supplier transport, financial postings and provider activation require their specific source contracts and authorization.
+
+This checkpoint verifies **93 of 157** primary requirements across all four layers. Six IDs gained full verification. Four revised IDs retain partial coverage for broader lifecycle, applied early-payment accounting and agreement validity. The [remaining implementation ledger](ap02-remaining.md) contains all 64 outstanding IDs and their prerequisites. See the [acceptance checkpoint](ap02-final-review.md#ap02-grouped-implementation-checkpoint) for the scoped regression, migrations, contracts and browser evidence.

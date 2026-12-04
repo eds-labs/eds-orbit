@@ -17,4 +17,25 @@ export const PARTNER_AUDIT_READ = {
   ]),
   sensitive: true,
 };
-export const permissions = [READ, WRITE, SETTINGS, PARTNER_AUDIT_READ];
+export const PARTNER_NOTE_READ = {
+  ...permission("crm.partner.notes.read", "Read CRM partner notes", [
+    "owner",
+    "editor",
+  ]),
+  sensitive: true,
+};
+export const PARTNER_NOTE_WRITE = {
+  ...permission("crm.partner.notes.write", "Manage CRM partner notes", [
+    "owner",
+    "editor",
+  ]),
+  sensitive: true,
+};
+export const permissions = [
+  READ,
+  WRITE,
+  SETTINGS,
+  PARTNER_AUDIT_READ,
+  PARTNER_NOTE_READ,
+  PARTNER_NOTE_WRITE,
+];

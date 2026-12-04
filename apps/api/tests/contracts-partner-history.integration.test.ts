@@ -115,6 +115,7 @@ describe.skipIf(
       ORBIT_MODULES: "true",
       ORBIT_MODULE_ROLES: "true",
       ORBIT_CONTRACTS: "true",
+      ORBIT_PURCHASING: "true",
       ORBIT_CRM: "false",
       ORBIT_FINANCE: "false",
       ORBIT_ENTITLEMENT_MODE: "internal",
@@ -495,6 +496,137 @@ describe.skipIf(
     try {
       expect((await history()).statusCode).toBe(403);
       expect((await call(`/${supplierId}`)).statusCode).toBe(403);
+    } finally {
+      setEntitlementsResolver();
+    }
+  });
+
+  it("binds a supplier to an exact readable approved agreement revision", async () => {
+    const grant = defaultEntitlements();
+    setEntitlementsResolver(() => ({
+      ...grant,
+      modulesAllowed: new Set([...grant.modulesAllowed!, "purchasing"]),
+      license: {
+        ...grant.license!,
+        modules: { ...grant.license!.modules, purchasing: "active" },
+      },
+    }));
+    const purchasingId = randomUUID();
+    const update = (version: number, revisionId: string | null) =>
+      request("PUT", { version, revisionId });
+    const path = `/api/projects/${scope.projectId}/purchasing/suppliers/${purchasingId}/agreement`;
+    const request = (
+      method: "GET" | "PUT",
+      payload?: object,
+      actor: Actor = "owner",
+    ) =>
+      app.inject({
+        method,
+        url: path,
+        headers: {
+          origin: process.env.APP_ORIGIN!,
+          cookie: people.get(actor)!.cookie,
+        },
+        ...(payload && { payload }),
+      });
+    const approve = (contractId: string, version: number) =>
+      scoped(scope.workspaceId, scope.projectId, (tx) =>
+        approveContractRevision(tx, scope, contractId, {
+          version,
+          wording: privateWording,
+          deadlineLocal: "2027-01-30T12:00",
+          timeZone: "Europe/Berlin",
+          confirmed: true,
+        }),
+      );
+    try {
+      const earlier = await scoped(
+        scope.workspaceId,
+        scope.projectId,
+        async (tx) => {
+          await tx.projectModule.create({
+            data: {
+              projectId: scope.projectId,
+              workspaceId: scope.workspaceId,
+              moduleId: "purchasing",
+              moduleVersion: "1.0.0",
+              enabled: true,
+            },
+          });
+          await tx.purchasingSupplier.create({
+            data: {
+              id: purchasingId,
+              workspaceId: scope.workspaceId,
+              projectId: scope.projectId,
+              partnerId: partner.partnerId,
+              number: 1,
+            },
+          });
+          return tx.financeContractRevision.findFirstOrThrow({
+            where: {
+              projectId: scope.projectId,
+              contractId: supplierId,
+              number: 1,
+            },
+          });
+        },
+      );
+      const other = await approve(unrelatedId, 1);
+      const initial = await request("GET");
+      expect(initial.statusCode, initial.body).toBe(200);
+      expect(initial.headers["cache-control"]).toBe("private, no-store");
+      expect(initial.body).not.toContain(privateWording);
+      const { choices, version } = initial.json();
+      expect(choices.map((choice: { title: string }) => choice.title)).toEqual([
+        "Supplier agreement",
+        privateTitle,
+      ]);
+      const selected = choices.find(
+        (choice: { title: string }) => choice.title === "Supplier agreement",
+      );
+      expect(selected).toMatchObject({ number: 2, active: true });
+      expect((await request("GET", undefined, "editor")).statusCode).toBe(403);
+      expect((await update(version, earlier.id)).json()).toMatchObject({
+        error: { code: "SUPPLIER_AGREEMENT_SUPERSEDED" },
+      });
+      expect((await update(version, other.id)).statusCode).toBe(404);
+
+      const linked = await update(version, selected.revisionId);
+      expect(linked.statusCode, linked.body).toBe(200);
+      expect(linked.json()).toMatchObject({
+        version: version + 1,
+        linked: true,
+        current: selected,
+      });
+      expect((await update(version, null)).json()).toMatchObject({
+        error: { code: "VERSION_CONFLICT" },
+      });
+
+      const after = await approve(supplierId, 3);
+      const historical = await request("GET");
+      expect(historical.json()).toMatchObject({
+        current: { revisionId: selected.revisionId, number: 2, active: false },
+        choices: expect.arrayContaining([
+          expect.objectContaining({ revisionId: after.id, number: 3 }),
+        ]),
+      });
+      await scoped(scope.workspaceId, scope.projectId, (tx) =>
+        tx.projectModule.updateMany({
+          where: { projectId: scope.projectId, moduleId: "contracts" },
+          data: { enabled: false },
+        }),
+      );
+      const unavailable = await request("GET");
+      expect(unavailable.json()).toMatchObject({
+        linked: true,
+        available: false,
+        current: null,
+        choices: [],
+      });
+      expect((await update(version + 1, null)).json()).toMatchObject({
+        version: version + 2,
+        linked: false,
+      });
     } finally {
       setEntitlementsResolver();
     }

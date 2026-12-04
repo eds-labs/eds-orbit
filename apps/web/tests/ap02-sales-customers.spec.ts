@@ -159,3 +159,94 @@ test("registers a Sales customer using a CRM partner and retains archived group 
     });
   }
 });
+
+test("edits optional international customer registry fields", async ({
+  page,
+}, testInfo) => {
+  const { projectId } = JSON.parse(readFileSync(SEED, "utf8")) as {
+    projectId: string;
+  };
+  const partnerName = `AP02 Synthetic Registered Company ${Date.now()}`;
+  const api = `/api/projects/${projectId}/sales/customers`;
+  const registration = "CHE-123.456.789";
+  const authority = "Registre du commerce de Genève";
+  await signIn(page);
+  const created = await page.request.post(api, {
+    headers: { origin: new URL(page.url()).origin },
+    data: { partnerName },
+  });
+  expect(created.status(), await created.text()).toBe(200);
+  const profile = await created.json();
+  expect(profile).toMatchObject({
+    registryNumber: null,
+    registryCountry: null,
+    registryAuthority: null,
+  });
+
+  await page.goto(`/p/${projectId}/sales/customers`);
+  const search = page.getByRole("searchbox", {
+    name: "Name or customer number",
+  });
+  await search.fill(partnerName);
+  await search.press("Enter");
+  await page.getByRole("button", { name: partnerName, exact: true }).click();
+  const edit = page.getByRole("button", { name: "Edit", exact: true });
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  const country = page.getByRole("combobox", {
+    name: "Register country",
+    exact: true,
+  });
+  const registrationNumber = page.getByRole("textbox", {
+    name: "Registration number",
+    exact: true,
+  });
+  const registeringAuthority = page.getByRole("textbox", {
+    name: "Register authority",
+    exact: true,
+  });
+  await edit.click();
+  await registrationNumber.fill(registration);
+  await country.selectOption("CH");
+  await registeringAuthority.fill(authority);
+  await page.getByRole("button", { name: "Full record", exact: true }).click();
+  await expect(country).toHaveValue("CH");
+  await expect(registeringAuthority).toHaveValue(authority);
+  await save.click();
+  await expect(
+    page.getByText("Switzerland (CH)", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(registration, { exact: true })).toBeVisible();
+  const savedAuthority = page.getByText(authority, { exact: true });
+  await expect(savedAuthority).toBeVisible();
+
+  for (const width of [1440, 761, 760, 320, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await savedAuthority.scrollIntoViewIfNeeded();
+    await expect(savedAuthority).toBeInViewport();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+  }
+  await page.screenshot({
+    path: testInfo.outputPath("ap02-customer-register-390.png"),
+  });
+
+  await edit.click();
+  await expect(registrationNumber).toHaveValue(registration);
+  await expect(country).toHaveValue("CH");
+  await expect(registeringAuthority).toHaveValue(authority);
+  await country.selectOption("");
+  await registeringAuthority.clear();
+  await save.click();
+  await expect(page.getByText("Switzerland (CH)", { exact: true })).toHaveCount(
+    0,
+  );
+  await expect(savedAuthority).toHaveCount(0);
+  const read = await page.request.get(`${api}/${profile.id}`);
+  expect(read.status(), await read.text()).toBe(200);
+  expect(await read.json()).toMatchObject({
+    registryNumber: registration,
+    registryCountry: null,
+    registryAuthority: null,
+  });
+});

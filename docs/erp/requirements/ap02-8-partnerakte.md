@@ -1,6 +1,6 @@
 # AP02.8 — Partner record and source-module history
 
-The current local status is `partial`. The partner record projects native Sales, Finance, Logistics and Contracts history and explicitly linked Support tickets. CRM owns the company–partner relationship. Each source authorizes its own read and retains ownership of its records. No migration or backfill is required.
+The current local status is `partial`. The partner record projects native Sales, Finance, Logistics and Contracts history and explicitly linked Support tickets. CRM owns the company–partner relationship. Each source authorizes its own read and retains ownership of its records. The typed CRM notes use additive migrations on the same partner identity. Existing source history needs no backfill.
 
 ## Sales history
 
@@ -85,7 +85,7 @@ Calendar sessions use a separate explicit relation. The organizer confirms the e
 | KUN-040, KUN-060, KUN-076 | Native Finance shows scoped open items, accounting credit notes and payment allocations with correction states and document drilldowns. | An overall partner balance summary and reporting as of a historical date remain open. |
 | KUN-075 | Posted Finance net document turnover by partner, Finance booking period and native currency. Original and reversal events keep their own dates. | Unposted Sales activity and broader account analytics have separate source contracts. |
 | KUN-049 | [Module catalog](../../../packages/module-contracts/src/catalog.ts) reserves Representatives as planned. | AP07 must supply an authorized, effective-dated association. |
-| KUN-052, KUN-073, LIE-057 | [CRM client records](../../../apps/api/src/modules/crm/client-records.ts) own company/contact/document workflows. Support messages belong to separate Support objects. | Establish partner note authority, a distinct permission, retention/redaction and a scoped note/activity relation. |
+| KUN-052, KUN-073, LIE-057 | CRM owns separate conversation, customer-internal and supplier-internal note types. | Verified under the scoped note permission and content-removal policy described below. |
 | KUN-053 | [Webmail](../../../apps/api/src/modules/webmail/) and [Support](../../../apps/api/src/modules/support/) enforce distinct mailbox/inbox access. | Webmail can check mailbox capabilities and open a mailbox session. The partner integration still needs a stable authorized message reference and exact Roundcube open/validation contract that survives UID changes or removal. |
 | KUN-054, KUN-055 | [Work](../../../apps/api/src/modules/work/) and [Collaboration](../../../apps/api/src/modules/collaboration/) own tasks and meetings. | Scoped explicit project task and organizer-confirmed session associations are implemented. Private Work audiences and busy-only calendar readers remain outside CRM history. |
 | KUN-061 | Native Support tickets are explicitly associated with the scoped CRM partner, listed under both active read scopes, and opened at their native detail. | Support's existing project-level ticket read remains the source rule. |
@@ -130,3 +130,13 @@ The final backend regression passed 284 cases across 32 files and the seven sepa
 - `E2E_AP02=1 E2E_SEED=.runtime/ap02/browser-user.json PLAYWRIGHT_BASE_URL=http://localhost:4320 pnpm exec playwright test apps/web/tests/ap02-partner-sales-history.spec.ts --output .runtime/ap02/playwright-history`: one Chromium test passed against the isolated API and seeded PostgreSQL. Exercises native order, offers across both cursor pages, delivery and PDF access. Desktop, 320 px and 390 px screenshots are under `.runtime/ap02/playwright-history/`. See the [fixture guide](ap02-browser-fixture.md) to reproduce.
 - The AP02.8 four-layer status keeps the remaining Webmail, AP05, AP06, AP07 and supplier quality contracts visible. The current Finance document balance is observed at request time. A historical balance cutoff and portfolio aggregation remain separate reporting requirements.
 - Rollback is a code revert. The read-only routes and panels use existing tables and preserve historical records. Before broader rollout run source-permission regressions, access-matrix checks and a synthetic browser pass.
+
+## Typed CRM partner notes
+
+CRM provides a dated customer conversation note, a customer-internal note and a separate supplier-internal note under the canonical partner ID. Each section asks the server for exactly one kind and the corresponding customer or supplier role. The API filters by workspace, project and partner before stable cursor pagination. Only the current CRM owner and editor audiences can read or create note text. Portal users, Sales-only users and CRM viewers receive no note text or counts. Provider messages and Support tickets retain their respective source authority.
+
+Notes are append-only and use request IDs scoped to the author, partner and note kind. A matching retry returns the saved record. A different payload under the same request ID conflicts. The current CRM owner or the author with current permission can remove the content through an explicit confirmation. The note retains its date and a content-free redaction marker. A blocked partner retains notes and supports remediation, with new note creation disabled. The CRM audit contains operation and identifiers. Note text is excluded from audit, generic partner projections and external publication.
+
+Unredacted text remains while the project exists unless an authorized person removes content. The note lifecycle introduces no automated expiry. A foreign key prevents partner-row deletion from silently removing note history, while native project deletion can retain its existing cascade semantics. Source table RLS and application roles are covered by the [backend integration tests](../../../apps/api/tests/crm-partner-notes.integration.test.ts). The [Chromium case](../../../apps/web/tests/ap02-partner-notes.spec.ts) exercises independent sections, quick and full views, both languages, narrow screens and the confirmation.
+
+[Conversation notes at 1440 px](../../evidence/ap02/crm-conversation-notes-1440.png) · [Conversation notes at 390 px](../../evidence/ap02/crm-conversation-notes-390.png).

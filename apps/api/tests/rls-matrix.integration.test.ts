@@ -27,6 +27,7 @@ const enabled = Boolean(
 const OPERATIONS_TABLES = ["FinanceDocumentHandoff","FinanceShipment","FinanceTrackingEvent","FinanceReturnCase","CustomerPortalMember","CustomerPortalGrant","FinancePaymentNotice","FinanceIssuerRelease", "FinanceSaleOffer", "FinanceStockItem", "FinanceSaleOrder", "FinanceSaleLine", "FinanceStockMovement", "FinanceDelivery", "FinanceIssuedInvoice", "FinanceContract", "FinanceContractRevision", "FinanceSubscription", "FinanceLicenseSeat", "FinanceSubscriptionPeriod", "WorkHrGrant", "WorkEmployee", "WorkAttendance", "WorkTimeCorrection", "WorkAbsence", "WorkEquipment", "WorkEquipmentEvent", "WorkInstructionRevision", "WorkQualityCheck", "WorkQualityMeasure"];
 // AP02 records are populated by their contract-specific HTTP fixtures.
 const AP02_TABLES = [
+  "CrmPartnerNote",
   "FinancePaymentCondition",
   "LogisticsDirectFulfillment",
   "SalesCustomerProfile", "SalesCustomerGroup", "SalesCustomerNumber",
@@ -2635,12 +2636,13 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         "name", "updatedAt", "validFrom", "validUntil", "version",
       ],
       SalesCustomerProfile: [
-        "active", "customerSince", "defaultCurrency", "defaultPaymentMethodId", "defaultPaymentTermId",
-        "groupId", "industry", "legalForm", "registryNumber", "version", "website",
+        "active", "assignedEmployeeUserId", "customerSince", "defaultBusinessType", "defaultCurrency", "defaultPaymentMethodId", "defaultPaymentTermId",
+        "groupId", "industry", "legalForm", "registryAuthority", "registryCountry", "registryNumber", "version", "website",
       ],
       SalesCustomerGroup: ["active", "description", "name", "version"],
       SalesCustomerNumber: ["lastNumber"],
-      PurchasingSupplier: ["active", "defaultLeadTimeDays", "defaultPaymentMethodId", "defaultPaymentTermId", "defaultPurchaseCurrency", "deliveryWeekdayMask", "dropshipCountries", "dropshipEnabled", "dropshipFeeCurrency", "dropshipFeeNetMicros", "freeFreightMinimumNetMicros", "freightCurrency", "freightNetMicros", "groupId", "legalForm", "minimumOrderNetMicros", "orderMinimumCurrency", "ownCustomerNumber", "smallOrderSurchargeNetMicros", "version", "website"],
+      CrmPartnerNote: ["body", "redactedAt"],
+      PurchasingSupplier: ["active", "agreementRevisionId", "defaultLeadTimeDays", "defaultPaymentMethodId", "defaultPaymentTermId", "defaultPurchaseCurrency", "deliveryWeekdayMask", "dropshipCountries", "dropshipEnabled", "dropshipFeeCurrency", "dropshipFeeNetMicros", "freeFreightMinimumNetMicros", "freightCurrency", "freightNetMicros", "groupId", "legalForm", "minimumOrderNetMicros", "orderMinimumCurrency", "ownCustomerNumber", "smallOrderSurchargeNetMicros", "version", "website"],
       PurchasingSupplierGroup: ["active", "name", "version"],
       PurchasingSupplierNumber: ["lastNumber"],
       PurchasingSupplierSource: ["active", "dropshipCountries", "dropshipEnabled", "leadTimeDays", "packagingUnitCode", "preferred", "productUrl", "supplierLabel", "version"],

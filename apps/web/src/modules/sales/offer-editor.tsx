@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useWorkspace } from "@/components/workspace-context";
-import { Button } from "@/components/ui/primitives";
+import { Alert, Button } from "@/components/ui/primitives";
 import { useResource } from "@/lib/api";
 import type { CustomerOfferDefaults } from "../../../../../packages/schemas/src/sales-customer-conditions";
 import { PaymentConditionChoice } from "./payment-condition-choice";
@@ -75,6 +75,10 @@ export function OfferEditor({
   const defaults = useResource<CustomerOfferDefaults>(defaultsPath);
   const currentDefaults =
     defaults.path === defaultsPath && !defaults.error ? defaults.data : null;
+  const [businessTypeOverride, setBusinessTypeOverride] = useState("");
+  const inheritedBusinessType =
+    start?.businessType ?? currentDefaults?.defaultBusinessType;
+  const customerArchived = currentDefaults?.customerArchived === true;
   const [currencyOverride, setCurrencyOverride] = useState("");
   const inheritedCurrency =
     start?.currency ?? currentDefaults?.defaultCurrency ?? "EUR";
@@ -133,17 +137,16 @@ export function OfferEditor({
                 name: "country",
                 label: L("Ländercode", "Country code"),
               },
-              {
-                name: "businessType",
-                label: L("Geschäftstyp", "Business type"),
-                options: ["B2B", "B2C"].map((value) => ({
-                  value,
-                  label: value,
-                })),
-              },
             ]
       }
       onSubmit={(form, requestKey) => {
+        if (customerArchived)
+          throw new Error(
+            L(
+              "Das Kundenprofil ist archiviert.",
+              "The customer profile is archived.",
+            ),
+          );
         if (replacement)
           throw new Error(
             L(
@@ -158,11 +161,15 @@ export function OfferEditor({
               "Select at least one payment condition.",
             ),
           );
-        if (defaultsPath !== null && !currencyOverride && !currentDefaults)
+        if (
+          defaultsPath !== null &&
+          !currentDefaults &&
+          (!businessTypeOverride || !currencyOverride)
+        )
           throw new Error(
             L(
-              "Warte auf die Kundenvorgaben oder wähle eine Währung.",
-              "Wait for the customer defaults or choose a currency.",
+              "Warte auf die Kundenvorgaben oder wähle Geschäftstyp und Währung.",
+              "Wait for the customer defaults or choose a business type and currency.",
             ),
           );
         const destination = destinationFromForm(form);
@@ -173,10 +180,15 @@ export function OfferEditor({
         return save({
           companyId,
           ...(paymentMode === "default" ? {} : { paymentConditions }),
+          ...(!businessTypeOverride && inheritedBusinessType
+            ? { expectedDefaultBusinessType: inheritedBusinessType }
+            : {}),
           externalKey: offer?.externalKey ?? requestKey,
           revision: offer ? offer.revision + 1 : 1,
           snapshot: {
-            businessType: start?.businessType ?? t(form, "businessType"),
+            ...(businessTypeOverride || !inheritedBusinessType
+              ? { businessType: businessTypeOverride || "B2B" }
+              : {}),
             currency,
             ...(destination ? { destination } : {}),
             ...(language ? { contentLanguage: language } : {}),
@@ -212,6 +224,36 @@ export function OfferEditor({
           </select>
         </label>
       )}
+      {customerArchived && (
+        <Alert kind="warning">
+          {L(
+            "Dieses Kundenprofil ist archiviert. Wähle einen aktiven Kunden.",
+            "This customer profile is archived. Choose an active customer.",
+          )}
+        </Alert>
+      )}
+      <label>
+        {L("Geschäftstyp", "Business type")}
+        <select
+          className="input"
+          value={businessTypeOverride}
+          onChange={(event) =>
+            setBusinessTypeOverride(event.currentTarget.value)
+          }
+        >
+          <option value="">
+            {inheritedBusinessType ?? "B2B"}
+            {" · "}
+            {offer
+              ? L("Vorherige Fassung", "Previous revision")
+              : inheritedBusinessType
+                ? L("Kundenvorgabe", "Customer default")
+                : L("Standard", "Default")}
+          </option>
+          <option value="B2B">B2B</option>
+          <option value="B2C">B2C</option>
+        </select>
+      </label>
       <label>
         {L("Währung", "Currency")}
         <select

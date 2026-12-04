@@ -20,7 +20,7 @@ export const paymentConditionSelection = z
   })
   .refine((choice) => Boolean(choice.methodId || choice.termId));
 
-export async function activeCustomerConditions(
+export async function customerSalesProfile(
   tx: DbTx,
   scope: Scope,
   partnerId: string | null,
@@ -31,9 +31,10 @@ export async function activeCustomerConditions(
       workspaceId: scope.workspaceId,
       projectId: scope.projectId,
       partnerId,
-      active: true,
     },
     select: {
+      active: true,
+      defaultBusinessType: true,
       defaultCurrency: true,
       defaultPaymentMethodId: true,
       defaultPaymentTermId: true,

@@ -379,7 +379,7 @@ try {
     'GRANT SELECT,INSERT ON "PurchasingSupplier","PurchasingSupplierGroup","PurchasingSupplierNumber" TO orbit_app',
   );
   await migrator.query(
-    'GRANT UPDATE ("ownCustomerNumber","legalForm","website","defaultLeadTimeDays","defaultPaymentMethodId","defaultPaymentTermId","defaultPurchaseCurrency","deliveryWeekdayMask","groupId","active","version","dropshipEnabled","dropshipCountries","dropshipFeeNetMicros","dropshipFeeCurrency","orderMinimumCurrency","minimumOrderNetMicros","smallOrderSurchargeNetMicros","freightCurrency","freightNetMicros","freeFreightMinimumNetMicros") ON "PurchasingSupplier" TO orbit_app',
+    'GRANT UPDATE ("ownCustomerNumber","legalForm","website","defaultLeadTimeDays","defaultPaymentMethodId","defaultPaymentTermId","defaultPurchaseCurrency","deliveryWeekdayMask","agreementRevisionId","groupId","active","version","dropshipEnabled","dropshipCountries","dropshipFeeNetMicros","dropshipFeeCurrency","orderMinimumCurrency","minimumOrderNetMicros","smallOrderSurchargeNetMicros","freightCurrency","freightNetMicros","freeFreightMinimumNetMicros") ON "PurchasingSupplier" TO orbit_app',
   );
   await migrator.query(
     'GRANT UPDATE ("name","active","version") ON "PurchasingSupplierGroup" TO orbit_app',
@@ -391,7 +391,7 @@ try {
     'GRANT SELECT,INSERT ON "SalesCustomerProfile","SalesCustomerGroup","SalesCustomerNumber" TO orbit_app',
   );
   await migrator.query(
-    'GRANT UPDATE ("customerSince","legalForm","industry","website","registryNumber","defaultCurrency","defaultPaymentMethodId","defaultPaymentTermId","groupId","active","version") ON "SalesCustomerProfile" TO orbit_app',
+    'GRANT UPDATE ("customerSince","legalForm","industry","website","registryNumber","registryCountry","registryAuthority","defaultBusinessType","defaultCurrency","defaultPaymentMethodId","defaultPaymentTermId","groupId","assignedEmployeeUserId","active","version") ON "SalesCustomerProfile" TO orbit_app',
   );
   await migrator.query(
     'GRANT UPDATE ("name","description","active","version") ON "SalesCustomerGroup" TO orbit_app',
@@ -416,6 +416,8 @@ try {
   await migrator.query('GRANT UPDATE ("maxAgeMinutes") ON "PurchasingStockPolicy" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "PurchasingSupplierFeedProfile" TO orbit_app');
   await migrator.query('GRANT UPDATE ("fileId","version",enabled,"intervalMinutes",config,"configuredBy","updatedAt","nextFetchAt") ON "PurchasingSupplierFeedProfile" TO orbit_app');
+  await migrator.query('GRANT SELECT,INSERT ON "CrmPartnerNote" TO orbit_app');
+  await migrator.query('GRANT UPDATE ("body","redactedAt") ON "CrmPartnerNote" TO orbit_app');
   // AP01.3 keeps stable manufacturer/brand records and limits address and
   // document mutations to their owning API. Product binary contents stay in Files.
   await migrator.query(

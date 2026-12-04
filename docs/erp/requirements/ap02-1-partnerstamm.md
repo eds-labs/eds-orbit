@@ -29,3 +29,9 @@ The [CRM browser cases](../../../apps/web/tests/ap02-crm-partner-fields.spec.ts)
 Main addresses and multiple billing and shipping addresses have separate defaults. The browser verifies atomic switches across typed addresses with the same IDs and fixtures from Ireland, Canada and the United Kingdom. [CRM German at 390 px](../../evidence/ap02/crm-contact-fields-de-390.png) and [address defaults at 1280 px](../../evidence/ap02/crm-address-defaults-1280.png) use synthetic data.
 
 The [backend regression](../../../apps/api/tests/crm-partner-change-history.integration.test.ts) tests immediate CRM role downgrade and project denial. The two-file backend run passed 10 tests, including the independent Inventory manufacturer boundary. Scoped CRM fields and canonical names are verified. Supplier-audience dispatch, cross-domain document-address snapshots and ERP-wide lifecycle remain open.
+
+## Sales customer business type and archival
+
+The existing Sales profile accepts an optional B2B or B2C default. The first offer uses the stored value when the transaction omits a choice. An explicit B2B/B2C value and a prior offer revision retain their precedence. Existing profiles start with no value. The Sales role performs this update without requiring access to CRM's contact or address data.
+
+Archiving the customer profile prevents new offers, new revisions and acceptance of an outstanding offer. Earlier accepted orders, issued records and exact retries remain available through their existing native rights. Customer and supplier profiles retain independent lifecycles. Project-wide privacy, blocking and legacy role taxonomy remain open. The [Sales API run](../../../apps/api/tests/sales-customer-master.integration.test.ts) covers classification, policy and retention. The [browser case](../../../apps/web/tests/ap02-sales-customer-conditions.spec.ts) edits the profile and uses its default in a native offer.

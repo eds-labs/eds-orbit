@@ -6,6 +6,15 @@ import type {
 import { z } from "zod";
 import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import {
+  supplierAgreementQuery,
+  supplierAgreementUpdate,
+  supplierAgreementView,
+} from "../../../../../packages/schemas/src/purchasing-supplier-agreement.ts";
+import {
+  readSupplierAgreement,
+  updateSupplierAgreement,
+} from "./supplier-agreement.ts";
 import { purchaseOrderColumn } from "../../../../../packages/schemas/src/purchasing-orders.ts";
 import {
   supplierDeliveryDaysUpdate,
@@ -93,6 +102,7 @@ import {
   DROPSHIPPING_MANAGE,
   FREIGHT_MANAGE,
   ORDER_MINIMUM_MANAGE,
+  SUPPLIER_AGREEMENT_MANAGE,
   ORDER_RECEIVE,
   PRICE_READ,
   PRICE_WRITE,
@@ -201,6 +211,33 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     inPurchasing(req, READ, (tx, scope) =>
       suppliers.supplierDetails(tx, scope, id(req)),
     ),
+  );
+  const agreementPath = `${supplierPath}/:id/agreement`;
+  app.get(
+    agreementPath,
+    route(supplierAgreementView, { querystring: supplierAgreementQuery }),
+    (req) =>
+      inPurchasing(req, SUPPLIER_AGREEMENT_MANAGE, (tx, scope) =>
+        readSupplierAgreement(
+          tx,
+          scope,
+          id(req),
+          supplierAgreementQuery.parse(req.query).q,
+        ),
+      ),
+  );
+  app.put(
+    agreementPath,
+    route(supplierAgreementView, { body: supplierAgreementUpdate }),
+    (req) =>
+      inPurchasing(req, SUPPLIER_AGREEMENT_MANAGE, (tx, scope) =>
+        updateSupplierAgreement(
+          tx,
+          scope,
+          id(req),
+          supplierAgreementUpdate.parse(req.body),
+        ),
+      ),
   );
   app.get(
     `${supplierPath}/:id/payment-term-options`,

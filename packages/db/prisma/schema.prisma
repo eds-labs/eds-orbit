@@ -33,6 +33,7 @@ model User {
   oauthConsents      OauthConsent[]
   mcpGrants          McpGrant[]
   personalSpaces     Project[]         @relation("PersonalSpaces")
+  salesCustomerAssignments SalesCustomerProfile[]
 
   @@map("user")
 }
@@ -4125,6 +4126,7 @@ model PurchasingSupplier {
   defaultPurchaseCurrency String?
   defaultPaymentTermId String? @db.Uuid
   defaultPaymentMethodId String? @db.Uuid
+  agreementRevisionId String? @db.Uuid
   groupId           String?  @db.Uuid
   active            Boolean  @default(true)
   version           Int      @default(1)
@@ -4143,6 +4145,23 @@ model PurchasingSupplier {
   @@unique([projectId, partnerId])
   @@unique([projectId, number])
   @@index([projectId, groupId, active])
+}
+
+model CrmPartnerNote {
+  id         String    @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId  String    @db.Uuid
+  partnerId  String    @db.Uuid
+  requestId  String    @db.Uuid
+  kind       String
+  body       String?
+  occurredOn DateTime? @db.Date
+  createdBy  String
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  redactedAt DateTime? @db.Timestamptz(3)
+
+  @@unique([projectId, requestId], map: "crm_partner_note_request_key")
+  @@index([projectId, partnerId, kind, createdAt, id], map: "crm_partner_note_page_idx")
 }
 
 /// Inventory profile. The canonical legal party is the existing FinanceCounterparty.
@@ -5276,16 +5295,22 @@ model SalesCustomerProfile {
   industry        String?
   website         String?
   registryNumber  String?
+  registryCountry String?
+  registryAuthority String?
   defaultCurrency        String?
+  defaultBusinessType    String?
   defaultPaymentMethodId String? @db.Uuid
   defaultPaymentTermId    String? @db.Uuid
   groupId         String?   @db.Uuid
+  assignedEmployeeUserId String?
+  assignedEmployee User? @relation(fields: [assignedEmployeeUserId], references: [id], onDelete: SetNull)
   active          Boolean   @default(true)
   version         Int       @default(1)
 
   @@unique([projectId, partnerId])
   @@unique([projectId, number])
   @@index([projectId, groupId, active])
+  @@index([assignedEmployeeUserId])
 }
 
 model SalesCustomerNumber {

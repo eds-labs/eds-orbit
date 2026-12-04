@@ -54,9 +54,10 @@ import {
   formatMicros,
   parseAmount,
 } from "../finance/contract.ts";
+import { salesBusinessType } from "../../../../../packages/schemas/src/sales-customer-conditions.ts";
 import { assertPdfLineText, invoicePdf } from "./pdf.ts";
 import {
-  activeCustomerConditions,
+  customerSalesProfile,
   currency,
   paymentConditionSelection,
   selectOfferPaymentConditions,
@@ -97,7 +98,7 @@ const offerLineFields = z.object({
   categoryId: z.uuid().nullable().optional(),
 });
 const offerHeader = z.object({
-  businessType: z.enum(["B2B", "B2C"]),
+  businessType: salesBusinessType,
   currency,
   contentLanguage: languageCode.optional(),
   destination: saleDestination.optional(),
@@ -116,6 +117,7 @@ const oneSource = {
   message: "Choose an inventory position or an article",
 };
 const offerDraft = offerHeader.extend({
+  businessType: salesBusinessType.optional(),
   currency: currency.optional(),
   lines: z
     .array(
@@ -304,6 +306,7 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
       externalKey: key,
       revision: z.number().int().positive(),
       paymentConditions: paymentConditionSelection.nullable().optional(),
+      expectedDefaultBusinessType: salesBusinessType.optional(),
       snapshot: offerDraft,
     })
     .strict()
@@ -317,9 +320,14 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
     },
   });
   const requestHash = hash(
-    i.paymentConditions === undefined
+    i.paymentConditions === undefined &&
+      i.expectedDefaultBusinessType === undefined
       ? i.snapshot
-      : { snapshot: i.snapshot, paymentConditions: i.paymentConditions },
+      : {
+          snapshot: i.snapshot,
+          paymentConditions: i.paymentConditions,
+          expectedDefaultBusinessType: i.expectedDefaultBusinessType,
+        },
   );
   if (previous) {
     if (
@@ -345,13 +353,16 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
     })
   )
     fail("OFFER_ALREADY_ACCEPTED");
+  const profile = await customerSalesProfile(tx, s, company.counterpartyId);
+  if (profile?.active === false) fail("CUSTOMER_PROFILE_ARCHIVED");
   const references = offerReferences(i.snapshot.lines);
   const articleTypes = await assertOfferReferences(tx, s, references, "new");
   const previousRevision =
     i.revision > 1 &&
     (articleTypes.includes("bundle") ||
       i.paymentConditions === undefined ||
-      i.snapshot.currency === undefined)
+      i.snapshot.currency === undefined ||
+      i.snapshot.businessType === undefined)
       ? await tx.financeSaleOffer.findFirst({
           where: {
             projectId: s.projectId,
@@ -366,11 +377,17 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
   const previousSnapshot = previousRevision
     ? offerSnapshot.parse(previousRevision.snapshot)
     : null;
-  const customer =
-    !previousRevision &&
-    (i.snapshot.currency === undefined || i.paymentConditions === undefined)
-      ? await activeCustomerConditions(tx, s, company.counterpartyId)
-      : null;
+  const customer = previousRevision ? null : profile;
+  const inheritedBusinessType =
+    previousSnapshot?.businessType ?? customer?.defaultBusinessType;
+  if (
+    i.snapshot.businessType === undefined &&
+    i.expectedDefaultBusinessType !== undefined &&
+    i.expectedDefaultBusinessType !== inheritedBusinessType
+  )
+    fail("CUSTOMER_BUSINESS_TYPE_CHANGED");
+  const businessType = i.snapshot.businessType ?? inheritedBusinessType;
+  if (!businessType) throw new DomainError("OFFER_BUSINESS_TYPE_REQUIRED", 422);
   const offerCurrency =
     i.snapshot.currency ??
     previousSnapshot?.currency ??
@@ -448,6 +465,7 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
   let referenceIndex = 0;
   const snapshot = offerSnapshot.parse({
     ...i.snapshot,
+    businessType,
     currency: offerCurrency,
     ...(conditions ? { paymentConditions: conditions } : {}),
     ...(defaults ? { contentLanguage: defaults.language } : {}),
@@ -507,6 +525,9 @@ export async function acceptOffer(tx: DbTx, s: Scope, id: string) {
     },
   });
   if (newer) fail("OFFER_SUPERSEDED");
+  const { counterpartyId } = await companyReference(tx, s, offer.companyId);
+  const profile = await customerSalesProfile(tx, s, counterpartyId);
+  if (profile?.active === false) fail("CUSTOMER_PROFILE_ARCHIVED");
   // Acceptance converts an offer draft into a commitment. The portal already
   // authorized its exact offer for external buyers without Inventory roles.
   const { lines, destination } = offerSnapshot.parse(offer.snapshot);
