@@ -3,6 +3,13 @@
 import { useRef, useState, type FormEvent } from "react";
 import type { z } from "zod";
 import { useWorkspace } from "@/components/workspace-context";
+import { useModuleAccess } from "@/platform/ui/module-access";
+import type { SupplierDocumentSnapshot } from "../../../../../packages/schemas/src/purchasing-supplier-document";
+import {
+  SupplierDocumentPicker,
+  SupplierDocumentSnapshotFields,
+  useSupplierDocumentOptions,
+} from "./supplier-document";
 import {
   Alert,
   Button,
@@ -95,6 +102,22 @@ function DraftPanel({
   const L = label(locale);
   const purchasingBase = `/projects/${project.id}/purchasing`;
   const base = `${purchasingBase}/order-drafts`;
+  const crmAccess = useModuleAccess("crm");
+  const [showDocumentOptions, setShowDocumentOptions] = useState(false);
+  const [supplierDocument, setSupplierDocument] =
+    useState<SupplierDocumentSnapshot | null>(null);
+  const supplierDocumentOptions = useSupplierDocumentOptions(
+    crmAccess.write && (showDocumentOptions || supplierDocument)
+      ? `${purchasingBase}/suppliers/${source.supplierId}/document-options`
+      : null,
+  );
+  const supplierDocumentReady =
+    !supplierDocument ||
+    (crmAccess.write &&
+      !supplierDocumentOptions.loading &&
+      !supplierDocumentOptions.error &&
+      supplierDocument.partnerVersion ===
+        supplierDocumentOptions.data?.partnerVersion);
   const [currencyOverride, setCurrencyOverride] = useState<string | null>(null);
   const defaultCurrency = options?.defaultPurchaseCurrency;
   const currency = currencyOverride ?? defaultCurrency ?? "";
@@ -176,6 +199,7 @@ function DraftPanel({
       !currency ||
       !sourceVersion ||
       !paymentReady ||
+      !supplierDocumentReady ||
       !quantityValid
     )
       return;
@@ -193,6 +217,13 @@ function DraftPanel({
         ? { expectedDefaultPaymentMethodId: paymentMethods.defaultId ?? null }
         : { paymentMethodId }),
       priceOn: date,
+      ...(supplierDocument && {
+        supplierDocument: {
+          expectedPartnerVersion: supplierDocument.partnerVersion,
+          addressId: supplierDocument.address?.id,
+          contactId: supplierDocument.contact?.id,
+        },
+      }),
       lines: [
         {
           sourceId: source.id,
@@ -268,6 +299,12 @@ function DraftPanel({
             "A selected payment condition is unavailable for this draft. Review the payment term and method.",
           ),
         );
+      } else if (
+        reason instanceof ApiError &&
+        reason.code === "SUPPLIER_DOCUMENT_CHANGED"
+      ) {
+        supplierDocumentOptions.refresh();
+        setError(purchasingError(reason, locale));
       } else if (
         reason instanceof ApiError &&
         ["SOURCE_PRICE_CHANGED", "VERSION_CONFLICT"].includes(reason.code)
@@ -387,6 +424,48 @@ function DraftPanel({
               allowInheritance
             />
           </fieldset>
+          {crmAccess.write && (
+            <details
+              open={showDocumentOptions}
+              onToggle={(event) =>
+                setShowDocumentOptions(event.currentTarget.open)
+              }
+            >
+              <summary>
+                {L(
+                  "Bestellkontakt und Lieferantenadresse",
+                  "Order contact and supplier address",
+                )}
+              </summary>
+              {showDocumentOptions && (
+                <fieldset disabled={pending || operationsPending}>
+                  <SupplierDocumentPicker
+                    options={supplierDocumentOptions}
+                    selection={supplierDocument}
+                    onChange={(selected) => {
+                      setSupplierDocument(selected);
+                      setError("");
+                    }}
+                    locale={locale}
+                  />
+                </fieldset>
+              )}
+            </details>
+          )}
+          {!crmAccess.write && supplierDocument && (
+            <div>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setSupplierDocument(null)}
+              >
+                {L(
+                  "Kontaktauswahl zurücksetzen",
+                  "Clear contact and address selection",
+                )}
+              </Button>
+            </div>
+          )}
           {paymentTerms.error && (
             <div>
               <Button
@@ -453,6 +532,7 @@ function DraftPanel({
                 !effective ||
                 price.loading ||
                 !paymentReady ||
+                !supplierDocumentReady ||
                 !quantityValid
               }
             >
@@ -546,6 +626,14 @@ function DraftPanel({
                   locale={locale}
                 />
               )}
+            </dl>
+          )}
+          {crmAccess.write && selected.data.supplierDocument && (
+            <dl className={styles.priceRevisionDetails}>
+              <SupplierDocumentSnapshotFields
+                snapshot={selected.data.supplierDocument}
+                locale={locale}
+              />
             </dl>
           )}
           <ul className={styles.sourceList}>

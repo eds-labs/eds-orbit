@@ -1,5 +1,9 @@
 import { z } from "zod";
 import {
+  supplierDocumentSelection,
+  supplierDocumentSnapshotSchema,
+} from "./purchasing-supplier-document.ts";
+import {
   effectivePriceQuery,
   purchaseQuantity as quantity,
   sourcePrice,
@@ -31,6 +35,7 @@ export const createOrderDraft = z
     paymentMethodId: uuid.nullable().optional(),
     expectedDefaultPaymentMethodId: uuid.nullable().optional(),
     language: z.string().trim().min(2).max(64).optional(),
+    supplierDocument: supplierDocumentSelection.optional(),
     lines: z.array(draftLineInput).min(1).max(20),
   })
   .refine(
@@ -83,6 +88,7 @@ export const orderDraft = orderDraftSummary.extend({
   defaultCurrencySupplierVersion: version.optional(),
   paymentTerm: paymentTermSnapshot.nullable(),
   paymentMethod: paymentMethodSnapshot.optional(),
+  supplierDocument: supplierDocumentSnapshotSchema.optional(),
   lines: z.array(
     z.strictObject({
       id: uuid,

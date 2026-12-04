@@ -369,4 +369,211 @@ describe.skipIf(
       });
     }
   });
+  it("uses a versioned customer number format and retains earlier native identifiers", async () => {
+    const numbering = (
+      method: "GET" | "PATCH" | "POST",
+      suffix = "",
+      payload?: object,
+      actor: User = "owner",
+    ) =>
+      app.inject({
+        method,
+        url: `/api/projects/${projectId}/sales/customer-numbering${suffix}`,
+        headers: {
+          origin: process.env.APP_ORIGIN!,
+          cookie: sessions.get(actor)!.cookie,
+        },
+        ...(payload ? { payload } : {}),
+      });
+    const create = () =>
+      createCustomer({
+        partnerName: `Synthetic numbered customer ${randomUUID()}`,
+      });
+    const before = await create();
+    const settings = await numbering("GET");
+    expect(settings.statusCode, settings.body).toBe(200);
+    expect(settings.json()).toMatchObject({ prefix: "", width: 1, version: 1 });
+    expect((await numbering("GET", "", undefined, "editor")).statusCode).toBe(
+      403,
+    );
+    const changed = await numbering("PATCH", "", {
+      prefix: "ku",
+      width: 7,
+      version: 1,
+    });
+    expect(changed.statusCode, changed.body).toBe(200);
+    expect(changed.json()).toMatchObject({
+      prefix: "KU",
+      width: 7,
+      version: 2,
+    });
+    expect(
+      (await numbering("PATCH", "", { prefix: "NEW", width: 4, version: 1 }))
+        .statusCode,
+    ).toBe(409);
+
+    const profiles = await Promise.all([create(), create()]);
+    expect(new Set(profiles.map((profile) => profile.number)).size).toBe(2);
+    for (const profile of profiles)
+      expect(profile.formattedNumber).toBe(
+        `KU-${String(profile.number).padStart(7, "0")}`,
+      );
+
+    const input = {
+      entries: [
+        { profileNumber: before.number, legacyNumber: "old sales 001" },
+      ],
+    };
+    const preview = await numbering("POST", "/legacy-preview", input);
+    expect(preview.statusCode, preview.body).toBe(200);
+    const row = preview.json().rows[0];
+    expect(row).toMatchObject({
+      profileId: before.id,
+      status: "ready",
+      legacyNumber: "OLD SALES 001",
+    });
+    const payload = {
+      confirmed: true,
+      entries: input.entries.map((entry) => ({
+        ...entry,
+        profileId: row.profileId,
+        version: row.version,
+      })),
+    };
+    const applied = await numbering("POST", "/legacy-apply", payload);
+    expect(applied.statusCode, applied.body).toBe(200);
+    expect(applied.json().rows[0].status).toBe("applied");
+    const replay = await numbering("POST", "/legacy-apply", payload);
+    expect(replay.statusCode, replay.body).toBe(200);
+    expect(replay.json().rows[0]).toMatchObject({
+      status: "unchanged",
+      version: before.version + 1,
+    });
+    const detail = await request("GET", { suffix: "/" + before.id });
+    expect(detail.json()).toMatchObject({
+      id: before.id,
+      partnerId: before.partnerId,
+      number: before.number,
+      formattedNumber: null,
+      legacyNumber: "OLD SALES 001",
+    });
+    const found = await request("GET", { suffix: "?q=old%20sales%20001" });
+    expect(found.json().items.map(({ id }: { id: string }) => id)).toEqual([
+      before.id,
+    ]);
+  });
+  it("governs project territory definitions and retains archived assignments", async () => {
+    const territory = (
+      method: "GET" | "POST" | "PATCH",
+      suffix = "",
+      payload?: object,
+      actor: User = "owner",
+      project = projectId,
+    ) =>
+      app.inject({
+        method,
+        url: `/api/projects/${project}/sales/customer-territories${suffix}`,
+        headers: {
+          origin: process.env.APP_ORIGIN!,
+          cookie: sessions.get(actor)!.cookie,
+        },
+        payload,
+      });
+    const data = { code: "eu-west", name: "Synthetic Europe West" };
+    expect((await territory("POST", "", data, "editor")).statusCode).toBe(403);
+    expect((await territory("GET", "", undefined, "viewer")).statusCode).toBe(
+      403,
+    );
+    const created = await territory("POST", "", data);
+    expect(created.statusCode, created.body).toBe(200);
+    const area = created.json();
+    expect(area).toMatchObject({
+      code: "EU-WEST",
+      name: data.name,
+      version: 1,
+      active: true,
+    });
+    expect(
+      (await territory("POST", "", { ...data, code: "EU-WEST" })).statusCode,
+    ).toBe(409);
+    const source = await territory(
+      "POST",
+      "",
+      { code: "EU-WEST", name: "Sibling" },
+      "owner",
+      siblingId,
+    );
+    expect(source.statusCode).toBe(200);
+    const customer = await createCustomer({
+      partnerName: "Territory customer",
+    });
+    expect(customer.territoryId).toBeNull();
+    const suffix = `/${customer.id}`;
+    const assign = (id: string | null, version: number) =>
+      request("PATCH", {
+        suffix,
+        payload: { version, territoryId: id },
+      });
+    expect((await assign(source.json().id, customer.version)).statusCode).toBe(
+      422,
+    );
+    const assigned = await assign(area.id, customer.version);
+    expect(assigned.statusCode, assigned.body).toBe(200);
+    expect(assigned.json()).toMatchObject({
+      territoryId: area.id,
+      territoryName: area.name,
+      territoryActive: true,
+    });
+    expect((await assign(null, customer.version)).statusCode).toBe(409);
+
+    const archive = await territory("PATCH", `/${area.id}`, {
+      version: area.version,
+      name: area.name,
+      active: false,
+    });
+    expect(archive.statusCode, archive.body).toBe(200);
+    expect(
+      (
+        await territory("PATCH", `/${area.id}`, {
+          version: area.version,
+          name: area.name,
+          active: true,
+        })
+      ).statusCode,
+    ).toBe(409);
+    expect(
+      (
+        await territory("GET", "?q=EU-WEST&active=true", undefined, "editor")
+      ).json().items,
+    ).toEqual([]);
+    const historical = await request("GET", { suffix });
+    expect(historical.json()).toMatchObject({
+      territoryId: area.id,
+      territoryName: area.name,
+      territoryActive: false,
+    });
+    const another = await createCustomer({
+      partnerName: "Unassigned territory customer",
+    });
+    expect(
+      (
+        await request("PATCH", {
+          suffix: `/${another.id}`,
+          payload: { version: another.version, territoryId: area.id },
+        })
+      ).statusCode,
+    ).toBe(422);
+    const retained = await request("PATCH", {
+      suffix,
+      payload: {
+        version: historical.json().version,
+        territoryId: area.id,
+        industry: "Synthetic work",
+      },
+    });
+    expect(retained.statusCode, retained.body).toBe(200);
+    expect(
+      (await assign(null, retained.json().version)).json().territoryId,
+    ).toBeNull();
+  });
 });

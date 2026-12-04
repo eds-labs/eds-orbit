@@ -13,6 +13,7 @@ import {
 export * from "./client-records.ts";
 export * from "./counterparties.ts";
 export { releasedDocumentReference } from "./document-revision.ts";
+export { salesDocumentAddressProjection } from "./sales-document-addresses.ts";
 /** Narrow shared master-data reference capability. Caller must authorize its owning business operation. */
 export async function companyReference(tx: DbTx, s: Scope, id: string) {
   const row = await tx.crmCompany.findFirst({
@@ -297,3 +298,10 @@ export function partnerIdentityProjection(s: Scope) {
   return Prisma.sql`SELECT id, name FROM "FinanceCounterparty"
     WHERE "workspaceId" = ${s.workspaceId}::uuid AND "projectId" = ${s.projectId}::uuid`;
 }
+
+export {
+  supplierDocumentDetails,
+  supplierDocumentSnapshot,
+  canReadSupplierDocumentSnapshot,
+  requireSupplierDocumentAccess,
+} from "./supplier-document-details.ts";

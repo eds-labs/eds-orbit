@@ -4097,6 +4097,9 @@ model PurchasingSupplierNumber {
   projectId   String @id @db.Uuid
   workspaceId String @db.Uuid
   lastNumber  Int
+  formatPrefix String @default("")
+  formatWidth Int @default(1)
+  formatVersion Int @default(1)
 }
 
 model PurchasingSupplierGroup {
@@ -4117,6 +4120,8 @@ model PurchasingSupplier {
   workspaceId       String   @db.Uuid
   projectId         String   @db.Uuid
   partnerId         String   @db.Uuid
+  formattedNumber String?
+  legacyNumber String?
   number            Int
   ownCustomerNumber String?
   legalForm         String?
@@ -4144,6 +4149,7 @@ model PurchasingSupplier {
   @@unique([workspaceId, projectId, id])
   @@unique([projectId, partnerId])
   @@unique([projectId, number])
+  @@unique([projectId, legacyNumber])
   @@index([projectId, groupId, active])
 }
 
@@ -5284,11 +5290,27 @@ model SalesCustomerGroup {
   @@unique([projectId, code])
 }
 
+model SalesTerritory {
+  id          String  @id @db.Uuid
+  workspaceId String  @db.Uuid
+  projectId   String  @db.Uuid
+  code        String
+  name        String
+  active      Boolean @default(true)
+  version     Int     @default(1)
+
+  @@unique([workspaceId, projectId, id])
+  @@unique([projectId, code])
+  @@index([projectId, name, id])
+}
+
 model SalesCustomerProfile {
   id              String    @id @db.Uuid
   workspaceId     String    @db.Uuid
   projectId       String    @db.Uuid
   partnerId       String    @db.Uuid
+  formattedNumber String?
+  legacyNumber String?
   number          Int
   customerSince   DateTime? @db.Date
   legalForm       String?
@@ -5302,6 +5324,7 @@ model SalesCustomerProfile {
   defaultPaymentMethodId String? @db.Uuid
   defaultPaymentTermId    String? @db.Uuid
   groupId         String?   @db.Uuid
+  territoryId     String?   @db.Uuid
   assignedEmployeeUserId String?
   assignedEmployee User? @relation(fields: [assignedEmployeeUserId], references: [id], onDelete: SetNull)
   active          Boolean   @default(true)
@@ -5309,6 +5332,7 @@ model SalesCustomerProfile {
 
   @@unique([projectId, partnerId])
   @@unique([projectId, number])
+  @@unique([projectId, legacyNumber])
   @@index([projectId, groupId, active])
   @@index([assignedEmployeeUserId])
 }
@@ -5317,6 +5341,9 @@ model SalesCustomerNumber {
   projectId   String @id @db.Uuid
   workspaceId String @db.Uuid
   lastNumber  Int
+  formatPrefix String @default("")
+  formatWidth Int @default(1)
+  formatVersion Int @default(1)
 }
 
 model PurchasingSupplierSource {
@@ -5416,6 +5443,7 @@ model PurchasingOrderDraft {
   requestedDeliveryOn DateTime? @db.Date
   paymentTermSnapshot Json?
   paymentMethodSnapshot Json?
+  supplierDocumentSnapshot Json?
   createdAt           DateTime @default(now()) @db.Timestamptz(3)
 
   @@unique([workspaceId, projectId, id])

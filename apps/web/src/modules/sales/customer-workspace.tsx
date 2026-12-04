@@ -11,6 +11,7 @@ import {
   Modal,
 } from "@/components/ui/primitives";
 import { ApiError, patch, post, useResource } from "@/lib/api";
+import { PartnerNumberingDialog } from "@/platform/ui/partner-numbering-dialog";
 import { PageHead } from "@/platform/ui/collection";
 import {
   RecordWorkspace,
@@ -18,6 +19,7 @@ import {
 } from "@/platform/ui/record-workspace";
 import { useRecordTransition } from "@/platform/ui/record-transition";
 import { useFinanceAccess } from "./access";
+import { TerritoriesDialog, TerritoryChoice } from "./customer-territories";
 import { PaymentConditionChoice } from "./payment-condition-choice";
 import { erpCountryCodes } from "../../../../../packages/module-contracts/src/countries";
 import type {
@@ -31,6 +33,8 @@ type Customer = {
   partnerId: string;
   name: string;
   number: number;
+  formattedNumber?: string | null;
+  legacyNumber?: string | null;
   active: boolean;
   version: number;
   customerSince: string | null;
@@ -42,6 +46,9 @@ type Customer = {
   registryAuthority: string | null;
   groupId: string | null;
   groupName: string | null;
+  territoryId: string | null;
+  territoryName: string | null;
+  territoryActive: boolean | null;
   defaultCurrency: string | null;
   defaultBusinessType: "B2B" | "B2C" | null;
   assignedEmployee: CustomerEmployee;
@@ -66,6 +73,7 @@ type Draft = Record<
   | "registryCountry"
   | "registryAuthority"
   | "groupId"
+  | "territoryId"
   | "defaultCurrency"
   | "defaultBusinessType"
   | "defaultPaymentMethodId"
@@ -110,6 +118,8 @@ function ScopedCustomers() {
   const [sort, setSort] = useState("name");
   const [direction, setDirection] = useState<"asc" | "desc">("asc");
   const [creating, setCreating] = useState(false);
+  const [numbering, setNumbering] = useState(false);
+  const [territories, setTerritories] = useState(false);
   const [groupEditor, setGroupEditor] = useState<Group | "new" | null>(null);
   const [partnerQuery, setPartnerQuery] = useState("");
   const [partnerId, setPartnerId] = useState("");
@@ -198,6 +208,7 @@ function ScopedCustomers() {
           version: draft.version,
           active: draft.active,
           groupId: draft.groupId || null,
+          territoryId: draft.territoryId || null,
           registryCountry: draft.registryCountry || null,
           defaultCurrency: draft.defaultCurrency || null,
           defaultBusinessType: draft.defaultBusinessType || null,
@@ -243,6 +254,7 @@ function ScopedCustomers() {
       version: selected.version,
       active: selected.active,
       groupId: selected.groupId ?? "",
+      territoryId: selected.territoryId ?? "",
       customerSince: selected.customerSince?.slice(0, 10) ?? "",
       legalForm: selected.legalForm ?? "",
       registryNumber: selected.registryNumber ?? "",
@@ -414,6 +426,14 @@ function ScopedCustomers() {
                   ))}
               </select>
             </label>
+            <TerritoryChoice
+              path={base + "/customer-territories"}
+              value={draft.territoryId}
+              currentName={selected.territoryName}
+              currentArchived={selected.territoryActive === false}
+              onChange={(territoryId) => setDraft({ ...draft, territoryId })}
+              L={L}
+            />
             <label className="grid gap-1">
               {L("Standard-Geschäftstyp", "Default business type")}
               <select
@@ -542,11 +562,31 @@ function ScopedCustomers() {
           <dl className="grid gap-3 sm:grid-cols-2">
             <div>
               <dt>{L("Kundennummer", "Customer number")}</dt>
-              <dd>{selected.number}</dd>
+              <dd>{selected.formattedNumber ?? selected.number}</dd>
             </div>
+            {selected.formattedNumber && (
+              <div>
+                <dt>{L("Laufende Nummer", "Sequence number")}</dt>
+                <dd>{selected.number}</dd>
+              </div>
+            )}
+            {selected.legacyNumber && (
+              <div>
+                <dt>{L("Altnummer", "Legacy number")}</dt>
+                <dd className="wrap-anywhere">{selected.legacyNumber}</dd>
+              </div>
+            )}
             <div>
               <dt>{L("Gruppe", "Group")}</dt>
               <dd>{selected.groupName ?? "—"}</dd>
+            </div>
+            <div>
+              <dt>{L("Vertriebsgebiet", "Sales territory")}</dt>
+              <dd>
+                {selected.territoryName ?? "—"}
+                {selected.territoryActive === false &&
+                  L(" (archiviert)", " (archived)")}
+              </dd>
             </div>
             <div>
               <dt>{L("Status", "Status")}</dt>
@@ -664,6 +704,24 @@ function ScopedCustomers() {
                   <option value="false">{L("Archiviert", "Archived")}</option>
                 </select>
               </label>
+              {owner && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => transition.run(() => setNumbering(true))}
+                >
+                  {L("Kundennummernkreis", "Customer numbering")}
+                </Button>
+              )}
+              {owner && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => transition.run(() => setTerritories(true))}
+                >
+                  {L("Vertriebsgebiete verwalten", "Manage sales territories")}
+                </Button>
+              )}
               {write && (
                 <Button
                   type="button"
@@ -914,7 +972,7 @@ function ScopedCustomers() {
                         >
                           {L("Kundennr.", "Customer no.")}{" "}
                         </span>
-                        {row.number}
+                        {row.formattedNumber ?? row.number}
                       </td>
                       <td role="cell" className="stacked-table-status">
                         {row.active
@@ -982,6 +1040,26 @@ function ScopedCustomers() {
         </>
       )}
       {transition.dialog}
+      {territories && owner && (
+        <TerritoriesDialog
+          path={base + "/customer-territories"}
+          close={() => setTerritories(false)}
+          changed={customers.refresh}
+          L={L}
+        />
+      )}
+      {numbering && owner && (
+        <PartnerNumberingDialog
+          path={base + "/customer-numbering"}
+          title={L("Kundennummernkreis", "Customer numbering")}
+          locale={locale}
+          onClose={() => setNumbering(false)}
+          onApplied={() => {
+            customers.refresh();
+            setSelected(null);
+          }}
+        />
+      )}
       {creating && (
         <Modal
           title={L("Kundenprofil anlegen", "Create customer profile")}

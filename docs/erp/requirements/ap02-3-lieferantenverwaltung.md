@@ -32,3 +32,13 @@ Activation can be reversed by disabling Purchasing at the project, organization 
 The additive supplier columns preserve null for older records. Purchasing editors and owners can maintain the two fields in native quick and full views. The URL rejects credentials and non-HTTP(S) protocols. Audit records the field names, without the field values. Neither the narrow partner picker nor the canonical CRM identity includes the new Purchasing metadata. The [integration test](../../../apps/api/tests/purchasing.integration.test.ts) exercises field validation, scoped role and sibling denial, latest-version checks and null values.
 
 The [Chromium case](../../../apps/web/tests/ap02-supplier-profile.spec.ts) saves the exact supplier customer reference `000714` and profile metadata, moves the unsaved draft from quick to full view, checks invalid input retention, creates and filters a group, and retains the assignment after archive. It tests widths 320, 390, 760, 761 and 1440 px. [Mobile profile](../../evidence/ap02/purchasing-supplier-profile-fields-390.png).
+
+## Supplier numbering
+
+Purchasing owners manage a versioned display format on the existing project-local supplier counter. The prefix and padding apply to new profiles. Existing supplier references and numbers remain immutable. A scoped legacy assignment preview reports duplicate profile selections, occupied numbers, missing profiles and stale versions before an explicit all-or-nothing apply. Each exact confirmed legacy number becomes a separately labelled lookup value for its existing supplier profile.
+
+Deploy the additive fields before enabling writes. Existing records use the original integer display when no formatted value was saved. Before switching to an older binary, suspend customer and supplier creation while a custom format is configured. Retain all counters and snapshots so a compatible binary can resume without changing assigned numbers.
+
+[Numbering integration](../../../apps/api/tests/purchasing.integration.test.ts) · [Numbering browser](../../../apps/web/tests/ap02-partner-numbering.spec.ts).
+
+[Supplier numbering at 390 px](../../evidence/ap02/ap02-purchasing-numbering-390.png).

@@ -26,6 +26,14 @@ export const SUPPLIER_AGREEMENT_MANAGE = {
   ]),
   sensitive: true,
 };
+export const SUPPLIER_DOCUMENT_READ = {
+  ...permission(
+    "purchasing.supplier_document.read",
+    "Read supplier document contacts and addresses",
+    ["owner", "editor"],
+  ),
+  sensitive: true,
+};
 export const ORDER_MINIMUM_MANAGE = {
   ...permission(
     "purchasing.order_minimum.manage",
@@ -126,6 +134,7 @@ export const permissions = [
   DROPSHIPPING_MANAGE,
   ORDER_MINIMUM_MANAGE,
   SUPPLIER_AGREEMENT_MANAGE,
+  SUPPLIER_DOCUMENT_READ,
   FREIGHT_MANAGE,
   DELIVERY_DAYS_MANAGE,
   PRICE_READ,

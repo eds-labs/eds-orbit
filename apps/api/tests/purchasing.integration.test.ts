@@ -20,6 +20,7 @@ import type {
   SupplierGroup,
   SupplierSource,
 } from "../../../packages/schemas/src/purchasing.ts";
+import type { PartnerLegacyResult } from "../../../packages/schemas/src/partner-numbering.ts";
 import type { PriceComparisonView } from "../../../packages/schemas/src/purchasing-comparison.ts";
 import type {
   SupplierImportApplication,
@@ -3481,6 +3482,121 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         config,
       });
       expect(direct.config).not.toHaveProperty("transport");
+    });
+    it("formats future supplier numbers and applies only a collision-free reviewed legacy batch", async () => {
+      const path = "/supplier-numbering";
+      const before = await success<Supplier>(
+        purchasing("POST", "/suppliers", {
+          partnerName: `Old supplier ${randomUUID()}`,
+        }),
+      );
+      const saved = await success<{
+        prefix: string;
+        width: number;
+        version: number;
+      }>(purchasing("PATCH", path, { prefix: "li", width: 6, version: 1 }));
+      expect(saved).toEqual({ prefix: "LI", width: 6, version: 2 });
+      const newer = await success<Supplier>(
+        purchasing("POST", "/suppliers", {
+          partnerName: `New supplier ${randomUUID()}`,
+        }),
+      );
+      expect(newer.formattedNumber).toBe(
+        `LI-${String(newer.number).padStart(6, "0")}`,
+      );
+      await failure(
+        purchasing("GET", path, undefined, "editor"),
+        403,
+        "FORBIDDEN",
+      );
+
+      const collision = {
+        entries: [
+          { profileNumber: before.number, legacyNumber: "old-001" },
+          { profileNumber: newer.number, legacyNumber: "OLD-001" },
+        ],
+      };
+      const rejected = await success<PartnerLegacyResult>(
+        purchasing("POST", path + "/legacy-preview", collision),
+      );
+      expect(rejected.rows.map(({ status }) => status)).toEqual([
+        "duplicate_number",
+        "duplicate_number",
+      ]);
+
+      const conflictingPayload = {
+        confirmed: true,
+        entries: [
+          {
+            ...collision.entries[0]!,
+            profileId: before.id,
+            version: before.version,
+          },
+          {
+            profileNumber: newer.number,
+            legacyNumber: "OLD-002",
+            profileId: newer.id,
+            version: newer.version + 1,
+          },
+        ],
+      };
+      const conflicted = await success<PartnerLegacyResult>(
+        purchasing("POST", path + "/legacy-apply", conflictingPayload),
+      );
+      expect(conflicted.rows.map(({ status }) => status)).toEqual([
+        "ready",
+        "version_conflict",
+      ]);
+      expect(
+        (await success<Supplier>(purchasing("GET", "/suppliers/" + before.id)))
+          .legacyNumber,
+      ).toBeNull();
+
+      const applied = await success<PartnerLegacyResult>(
+        purchasing("POST", path + "/legacy-apply", {
+          ...conflictingPayload,
+          entries: conflictingPayload.entries.map((entry, index) =>
+            index ? { ...entry, version: newer.version } : entry,
+          ),
+        }),
+      );
+      expect(applied.rows.map(({ status }) => status)).toEqual([
+        "applied",
+        "applied",
+      ]);
+      expect(
+        await success<Supplier>(purchasing("GET", "/suppliers/" + before.id)),
+      ).toMatchObject({
+        id: before.id,
+        partnerId: before.partnerId,
+        number: before.number,
+        formattedNumber: null,
+        legacyNumber: "OLD-001",
+      });
+      const sibling = await success<PartnerLegacyResult>(
+        purchasing(
+          "POST",
+          path + "/legacy-preview",
+          { entries: [collision.entries[0]] },
+          "owner",
+          siblingId,
+        ),
+      );
+      expect(sibling.rows[0]).toMatchObject({
+        profileId: null,
+        status: "missing",
+      });
+
+      const auditEvents = await scoped(workspaceId, projectId, (tx) =>
+        tx.auditEvent.findMany({
+          where: {
+            projectId,
+            action: "purchasing.supplier.legacy_number_assigned",
+          },
+        }),
+      );
+      expect(auditEvents).toHaveLength(2);
+      expect(JSON.stringify(auditEvents)).not.toContain("OLD-001");
     });
   },
 );

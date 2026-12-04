@@ -71,7 +71,15 @@ import {
 import { assertModuleEnabled } from "../../platform/modules/enforcement.ts";
 import { scopeFor } from "../../platform/tenancy/auth.ts";
 import { userScoped } from "../../platform/tenancy/scope.ts";
-import { searchPartnerIdentities } from "../crm/contract.ts";
+import {
+  searchPartnerIdentities,
+  supplierDocumentDetails,
+} from "../crm/contract.ts";
+import { DomainError } from "../../shared.ts";
+import {
+  supplierDocumentOptions,
+  supplierDocumentQuery,
+} from "../../../../../packages/schemas/src/purchasing-supplier-document.ts";
 import { purchasingArticleSearch } from "../inventory/contract.ts";
 import * as sources from "./sources.ts";
 import * as prices from "./prices.ts";
@@ -103,6 +111,7 @@ import {
   FREIGHT_MANAGE,
   ORDER_MINIMUM_MANAGE,
   SUPPLIER_AGREEMENT_MANAGE,
+  SUPPLIER_DOCUMENT_READ,
   ORDER_RECEIVE,
   PRICE_READ,
   PRICE_WRITE,
@@ -194,6 +203,25 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       ? userScoped(scope, work)
       : scoped(scope.workspaceId, scope.projectId, work);
   }
+
+  app.get(
+    `${supplierPath}/:id/document-options`,
+    route(supplierDocumentOptions, { querystring: supplierDocumentQuery }),
+    (req) =>
+      inPurchasing(req, SUPPLIER_DOCUMENT_READ, async (tx, scope) => {
+        const supplier = await tx.purchasingSupplier.findFirst({
+          where: {
+            workspaceId: scope.workspaceId,
+            projectId: scope.projectId,
+            id: id(req),
+          },
+          select: { partnerId: true },
+        });
+        if (!supplier) throw new DomainError("NOT_FOUND", 404);
+        const { q } = supplierDocumentQuery.parse(req.query);
+        return supplierDocumentDetails(tx, scope, supplier.partnerId, q);
+      }),
+  );
 
   app.get(
     supplierPath,

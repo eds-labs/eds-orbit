@@ -19,8 +19,8 @@ Status: partial. CRM manages shared legal identity and a CRM-audience address/co
 ## Open requirements
 
 - Legacy CRM role tags support views, but the canonical directory lacks a live, least-privilege unified projection of separate Sales customer, Purchasing supplier and Inventory manufacturer profiles. The AP02.9 cross-flow verifies explicit native Sales and Purchasing profile attachment to a manufacturer’s existing partner ID. Automatic role conversion and unified cross-module profile editing remain open.
-- Address and contact operations cover CRM. Order/shipment snapshots, CRM or Finance consumers of defaults, audience delegation and full independent Purchasing customer/supplier address editing remain open.
-- CRM owners can page redacted master-data operations in the [partner change history](ap02-8-partnerakte.md#crm-change-history). ERP-wide blocking/deletion, consent enforcement and comprehensive activity across other source modules remain open.
+- Sales document addresses and the Purchasing warehouse supplier context preserve scoped CRM snapshots. Supplier billing, return dispatch, carrier labels and its associated document defaults have separate consumers.
+- CRM owners can page redacted master-data operations in the [partner change history](ap02-8-partnerakte.md#crm-change-history). ERP-wide blocking, deletion and consent enforcement remain open. The change history now includes authorized Sales and Purchasing profile events.
 
 ## Native follow-up
 
@@ -28,10 +28,22 @@ The [CRM browser cases](../../../apps/web/tests/ap02-crm-partner-fields.spec.ts)
 
 Main addresses and multiple billing and shipping addresses have separate defaults. The browser verifies atomic switches across typed addresses with the same IDs and fixtures from Ireland, Canada and the United Kingdom. [CRM German at 390 px](../../evidence/ap02/crm-contact-fields-de-390.png) and [address defaults at 1280 px](../../evidence/ap02/crm-address-defaults-1280.png) use synthetic data.
 
-The [backend regression](../../../apps/api/tests/crm-partner-change-history.integration.test.ts) tests immediate CRM role downgrade and project denial. The two-file backend run passed 10 tests, including the independent Inventory manufacturer boundary. Scoped CRM fields and canonical names are verified. Supplier-audience dispatch, cross-domain document-address snapshots and ERP-wide lifecycle remain open.
+The [backend regression](../../../apps/api/tests/crm-partner-change-history.integration.test.ts) tests immediate CRM role downgrade and project denial. The two-file backend run passed 10 tests, including the independent Inventory manufacturer boundary. Scoped CRM fields and canonical names are verified. Supplier outbound dispatch and ERP-wide lifecycle remain open.
 
 ## Sales customer business type and archival
 
 The existing Sales profile accepts an optional B2B or B2C default. The first offer uses the stored value when the transaction omits a choice. An explicit B2B/B2C value and a prior offer revision retain their precedence. Existing profiles start with no value. The Sales role performs this update without requiring access to CRM's contact or address data.
 
 Archiving the customer profile prevents new offers, new revisions and acceptance of an outstanding offer. Earlier accepted orders, issued records and exact retries remain available through their existing native rights. Customer and supplier profiles retain independent lifecycles. Project-wide privacy, blocking and legacy role taxonomy remain open. The [Sales API run](../../../apps/api/tests/sales-customer-master.integration.test.ts) covers classification, policy and retention. The [browser case](../../../apps/web/tests/ap02-sales-customer-conditions.spec.ts) edits the profile and uses its default in a native offer.
+
+## Document addresses and local source history
+
+Sales selects the exact customer's CRM main, billing and shipping addresses using a narrow read contract. The first billing default can fall back to the main address. An explicit selection or an earlier offer revision keeps its authority. The offer stores the reviewed address and the master version protects the initial pick. Order and delivery read their exact offer state. An issued invoice takes the pinned billing recipient and builds the immutable PDF from it. Existing offer and invoice snapshots keep their historical inputs. The logistics carrier label workflow keeps its independent recipient preparation, and the shipping country must agree with the existing regulated destination.
+
+Purchasing authors can look up ordering, main and business addresses and contacts of type sales, inside sales, accounting or support for the exact supplier under current CRM permission. An optional selection binds the exact address or contact with the reviewed master version and persists it once on the immutable warehouse draft. An issued order reads the pinned draft reference. The warehouse ship-to is a separate address. Losing CRM access suppresses the snapshot and its choices. Buying history, order lists and audit omit the personal values. Suppliers' Finance billing addresses and return dispatch remain open.
+
+CRM owners can browse their partner audit together with allowlisted native Sales customer or Purchasing supplier profile events. The contributing module must be available and its read permission held. Its exact scoped profile determines which audit rows may enter the page. Timestamp and ID provide the joint cursor. The response includes operation, timestamp and opaque audit event ID. The projection omits actor, resource IDs, commercial values and actor-entered text.
+
+[Sales document integration](../../../apps/api/tests/sales-operations.integration.test.ts) · [Sales addresses browser](../../../apps/web/tests/ap02-sales-document-addresses.spec.ts) · [Purchasing context integration](../../../apps/api/tests/purchasing-supplier-document.integration.test.ts) · [Warehouse browser](../../../apps/web/tests/ap02-supplier-document.spec.ts) · [Native history integration](../../../apps/api/tests/crm-partner-change-history.integration.test.ts).
+
+[Sales document addresses at 1440 px](../../evidence/ap02/ap02-sales-document-addresses-1440.png) · [Sales document addresses at 390 px](../../evidence/ap02/ap02-sales-document-addresses-390.png) · [Issued warehouse supplier context at 1440 px](../../evidence/ap02/ap02-supplier-document-order-1440.png) · [Issued warehouse supplier context at 390 px](../../evidence/ap02/ap02-supplier-document-order-390.png) · [Partner profile audit at 390 px](../../evidence/ap02/ap02-partner-cross-source-audit-390.png).

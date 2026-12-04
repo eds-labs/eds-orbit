@@ -14,9 +14,9 @@ Status: partial. Sales owns the customer profile and group and uses the existing
 
 ## Open requirements
 
-- Customer numbering is a new local sequence. Legacy partner roles are retained and require explicit profile onboarding. Configurable number formats, legacy customer-number import and debtor-number ownership are open.
+- Native customer numbering and explicit assignment of a sourced legacy number use the same project-local sequence and immutable native reference. Automatic legacy role conversion and debtor-number ownership remain open.
 - Optional registry jurisdiction and authority are now available on the Sales profile. Document projections for legal data remain open. Purchase, Finance and Sales records need their respective authorized tax reference contracts and snapshot policies.
-- KUN-015 needs an explicit data purpose, legal basis and retention decision. KUN-041 through KUN-045 need Finance-owned credit exposure, dunning, bank and mandate policies. KUN-051 still needs a territory definition and assignment contract. KUN-068/069 need a governed consent and newsletter-status source.
+- KUN-015 needs an explicit data purpose, legal basis and retention decision. KUN-041 through KUN-045 need Finance-owned credit exposure, dunning, bank and mandate policies. KUN-051 is implemented with a Sales-owned reusable territory and a versioned optional assignment. KUN-068/069 need a governed consent and newsletter-status source.
 - The customer table currently offers server-side sorting and responsive rows. Persistent customer columns and expanded identity, address and contact sections depend on the shared partner projection.
 
 ## Native follow-up
@@ -34,3 +34,13 @@ The customer profile stores optional commercial register country, authority and 
 [Sales assignment API](../../../apps/api/tests/sales-customer-master.integration.test.ts) · [Sales registry API](../../../apps/api/tests/sales-customer-profile.integration.test.ts) · [Customer conditions browser](../../../apps/web/tests/ap02-sales-customer-conditions.spec.ts) · [Customer profile browser](../../../apps/web/tests/ap02-sales-customers.spec.ts).
 
 [Customer register at 390 px](../../evidence/ap02/ap02-customer-register-390.png).
+
+## Customer numbering and sales territories
+
+Sales owners can configure a prefix and minimum width on the existing project-local customer counter. Creation freezes the applied display number. Native integer numbers, current references and historical formats continue to resolve. An optional legacy number uses a separately labelled lookup value. An operator previews a batch of up to 100 mappings by exact current profile number. Saving requires exact profile ID, version and confirmation. A collision, missing profile or stale version refuses the whole batch. A replay of an applied exact mapping preserves its state. Source legacy data still needs an operator-supplied mapping.
+
+A project owner manages reusable Sales territories with a normalized stable code, display name, version and archive state. Sales editors can optionally select one active territory on a customer profile. The profile preserves a historical archived assignment until it is explicitly cleared or replaced. Territory membership is organizational metadata with no effect on access, pricing, addresses, representatives or existing documents. Territory name changes are reflected in the current master read.
+
+[Numbering integration](../../../apps/api/tests/sales-customer-profile.integration.test.ts) · [Numbering browser](../../../apps/web/tests/ap02-partner-numbering.spec.ts) · [Territory integration](../../../apps/api/tests/sales-customer-profile.integration.test.ts) · [Territory browser](../../../apps/web/tests/ap02-sales-customers.spec.ts).
+
+[Customer numbering at 390 px](../../evidence/ap02/ap02-sales-numbering-390.png) · [Archived Sales territory at 390 px](../../evidence/ap02/ap02-sales-territory-390.png).

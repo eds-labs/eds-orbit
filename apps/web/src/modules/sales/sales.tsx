@@ -13,6 +13,7 @@ import {
 } from "@/platform/ui/action-form";
 import { financePath } from "./api";
 import { EarlyPaymentDiscountFields } from "@/platform/ui/early-payment-discount";
+import { DocumentAddressDetails } from "./document-address-fields";
 import { formatMoney } from "@/platform/ui/money";
 import { useShell } from "@/platform/shell/shell-context";
 import { useFinanceAccess } from "./access";
@@ -337,6 +338,10 @@ export function SalesView() {
                 {o.snapshot.recipient.name} · {o.snapshot.businessType} ·{" "}
                 {o.snapshot.currency}
               </h3>
+              <DocumentAddressDetails
+                addresses={o.snapshot.documentAddresses}
+                L={L}
+              />
               {o.snapshot.paymentConditions?.method && (
                 <p>
                   {L("Zahlungsart", "Payment method")}:{" "}

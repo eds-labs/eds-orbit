@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { paymentTermSnapshot } from "./payment-conditions.ts";
+import { salesDocumentAddresses } from "./sales-document-addresses.ts";
 
 export const salesRecordKind = z.enum([
   "offer",
@@ -35,6 +36,7 @@ export const salesRecordView = z.object({
   documentDate: z.iso.date().optional(),
   dueDate: z.iso.date().optional(),
   earlyPaymentDiscount: earlyPaymentDiscount.optional(),
+  documentAddresses: salesDocumentAddresses.optional(),
   currency: z.string().optional(),
   total: z.string().optional(),
   pdfAvailable: z.boolean().optional(),

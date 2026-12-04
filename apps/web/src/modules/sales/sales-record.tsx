@@ -22,6 +22,7 @@ import {
   type SalesRecordKind,
 } from "../../../../../packages/schemas/src/sales-record";
 import { financePath } from "./api";
+import { DocumentAddressDetails } from "./document-address-fields";
 
 const labels = {
   de: {
@@ -179,6 +180,10 @@ function RecordContent({ id, kind }: { id: string; kind: SalesRecordKind }) {
           {record.state && <Badge>{copy.state[record.state]}</Badge>}
         </div>
         <div className="panel-body work-stack">
+          <DocumentAddressDetails
+            addresses={record.documentAddresses}
+            L={(de, en) => (locale === "de" ? de : en)}
+          />
           <dl className="record-detail">
             <div>
               <dt>{copy.created}</dt>

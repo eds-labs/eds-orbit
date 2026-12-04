@@ -32,9 +32,17 @@ import {
 import { languageCode } from "../../../../../packages/schemas/src/project-settings.ts";
 import { offerRelationSuggestionsView } from "../../../../../packages/schemas/src/inventory-relations.ts";
 import { selectedPaymentConditions } from "../../../../../packages/schemas/src/payment-conditions.ts";
+import {
+  salesDocumentAddresses,
+  salesDocumentAddressSelection,
+} from "../../../../../packages/schemas/src/sales-document-addresses.ts";
+import {
+  assertDocumentShippingDestination,
+  resolveSalesDocumentAddresses,
+} from "./document-addresses.ts";
 import { saleTransportContext } from "../../../../../packages/schemas/src/customer-shipping.ts";
 import {
-  orderDestination,
+  orderDocumentContext,
   regulatoryItems,
   saleDestination,
 } from "./operations-context.ts";
@@ -104,7 +112,7 @@ const offerHeader = z.object({
   destination: saleDestination.optional(),
   recipient: z.object({
     name: text,
-    address: text,
+    address: z.string().trim().min(1).max(700),
     country: z.string().length(2),
   }),
 });
@@ -119,6 +127,7 @@ const oneSource = {
 const offerDraft = offerHeader.extend({
   businessType: salesBusinessType.optional(),
   currency: currency.optional(),
+  recipient: offerHeader.shape.recipient.extend({ address: text }).optional(),
   lines: z
     .array(
       offerLineFields
@@ -146,6 +155,7 @@ const offerDraft = offerHeader.extend({
 });
 export const offerSnapshot = offerHeader.extend({
   paymentConditions: selectedPaymentConditions.optional(),
+  documentAddresses: salesDocumentAddresses.optional(),
   lines: z
     .array(
       offerLineFields
@@ -307,6 +317,7 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
       revision: z.number().int().positive(),
       paymentConditions: paymentConditionSelection.nullable().optional(),
       expectedDefaultBusinessType: salesBusinessType.optional(),
+      addressSelection: salesDocumentAddressSelection.optional(),
       snapshot: offerDraft,
     })
     .strict()
@@ -321,12 +332,16 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
   });
   const requestHash = hash(
     i.paymentConditions === undefined &&
-      i.expectedDefaultBusinessType === undefined
+      i.expectedDefaultBusinessType === undefined &&
+      i.addressSelection === undefined
       ? i.snapshot
       : {
           snapshot: i.snapshot,
           paymentConditions: i.paymentConditions,
           expectedDefaultBusinessType: i.expectedDefaultBusinessType,
+          ...(i.addressSelection === undefined
+            ? {}
+            : { addressSelection: i.addressSelection }),
         },
   );
   if (previous) {
@@ -358,11 +373,7 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
   const references = offerReferences(i.snapshot.lines);
   const articleTypes = await assertOfferReferences(tx, s, references, "new");
   const previousRevision =
-    i.revision > 1 &&
-    (articleTypes.includes("bundle") ||
-      i.paymentConditions === undefined ||
-      i.snapshot.currency === undefined ||
-      i.snapshot.businessType === undefined)
+    i.revision > 1
       ? await tx.financeSaleOffer.findFirst({
           where: {
             projectId: s.projectId,
@@ -462,9 +473,19 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
     : i.paymentConditions === undefined
       ? previousSnapshot?.paymentConditions
       : undefined;
+  const addresses = await resolveSalesDocumentAddresses(
+    tx,
+    s,
+    i.companyId,
+    i.addressSelection,
+    i.snapshot.recipient,
+    i.snapshot.destination,
+    previousSnapshot,
+  );
   let referenceIndex = 0;
   const snapshot = offerSnapshot.parse({
     ...i.snapshot,
+    ...addresses,
     businessType,
     currency: offerCurrency,
     ...(conditions ? { paymentConditions: conditions } : {}),
@@ -683,7 +704,7 @@ export async function orderView(tx: DbTx, s: Scope, id: string) {
   });
   return {
     ...order,
-    destination: await orderDestination(tx, s, order),
+    ...(await orderDocumentContext(tx, s, order)),
     lines: lines.map((l) => ({
       ...l,
       outstanding: orderOutstanding(l),
@@ -710,6 +731,10 @@ export async function changeOrderDestination(
     })
     .parse(raw);
   requireWarehouseOrder(order);
+  assertDocumentShippingDestination(
+    order.documentAddresses?.shipping,
+    input.destination,
+  );
   if (order.version !== input.expectedVersion) fail("ORDER_VERSION_CONFLICT");
   if (
     order.status === "closed" ||
@@ -888,6 +913,10 @@ export async function deliver(
   const order = await orderView(tx, s, orderId);
   requireWarehouseOrder(order);
   const destination = i.destination ?? order.destination;
+  assertDocumentShippingDestination(
+    order.documentAddresses?.shipping,
+    destination,
+  );
   const deliveryId = randomUUID();
   const selected = i.lines.map((p) => {
     const line = found(
@@ -1165,6 +1194,9 @@ export async function issueDelivery(
     number,
     issuer: issuer.snapshot,
     recipient: original.recipient,
+    ...(original.documentAddresses?.billing
+      ? { documentAddresses: { billing: original.documentAddresses.billing } }
+      : {}),
     businessType: original.businessType,
     currency: original.currency,
     ...(original.contentLanguage

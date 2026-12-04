@@ -63,6 +63,8 @@ export const supplier = z.strictObject({
   partnerId: uuid,
   name: z.string(),
   number: z.int().positive(),
+  formattedNumber: z.string().nullable().optional(),
+  legacyNumber: z.string().nullable().optional(),
   groupId: uuid.nullable(),
   groupName: z.string().nullable(),
   ownCustomerNumber: z.string().nullable(),

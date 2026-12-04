@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Badge } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
+import { useModuleAccess } from "@/platform/ui/module-access";
 import type { Locale } from "@/lib/i18n";
 import { useShell } from "@/platform/shell/shell-context";
 import { EarlyPaymentDiscountFields } from "@/platform/ui/early-payment-discount";
@@ -11,6 +12,7 @@ import type { PurchaseOrder } from "../../../../../packages/schemas/src/purchasi
 import type { PurchaseOrderAmounts } from "../../../../../packages/schemas/src/purchasing-order-minimum";
 import { deliveryWeekdayList } from "./delivery-weekday-labels";
 import { label } from "./requests";
+import { SupplierDocumentSnapshotFields } from "./supplier-document";
 import { appliedSupplierDiscount } from "./supplier-prices-conditions";
 import styles from "./purchase-order-workspace.module.css";
 import supplierStyles from "./supplier-workspace.module.css";
@@ -225,6 +227,7 @@ export function PurchaseOrderPaymentMethodField({
 export function PurchaseOrderOverview({ order }: { order: PurchaseOrder }) {
   const { project, locale } = useWorkspace();
   const L = label(locale);
+  const crmAccess = useModuleAccess("crm");
   const address = order.shipTo;
   const supplierHref = `/p/${encodeURIComponent(project.id)}/purchasing?${new URLSearchParams({ supplier: order.supplierId })}`;
   return (
@@ -297,6 +300,12 @@ export function PurchaseOrderOverview({ order }: { order: PurchaseOrder }) {
           {address.country}
         </dd>
       </div>
+      {crmAccess.write && order.supplierDocument && (
+        <SupplierDocumentSnapshotFields
+          snapshot={order.supplierDocument}
+          locale={locale}
+        />
+      )}
       {order.cancellation && (
         <div className={styles.address}>
           <dt>{L("Stornogrund", "Cancellation reason")}</dt>

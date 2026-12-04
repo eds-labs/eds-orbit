@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import { freezePartnerNumber } from "../../platform/modules/partner-numbering.ts";
 import type { BusinessPartnerExtension } from "../../platform/modules/business-partner-extension.ts";
 import { audit, DomainError } from "../../shared.ts";
 import {
@@ -44,7 +45,7 @@ const sorts = {
 
 function supplierProjection(s: Scope) {
   return Prisma.sql`
-    SELECT s.id, s."partnerId", p.name, s.number, s."groupId", g.name AS "groupName",
+    SELECT s.id, s."partnerId", p.name, s.number, s."formattedNumber", s."legacyNumber", s."groupId", g.name AS "groupName",
       s."ownCustomerNumber", s."legalForm", s.website, s."defaultLeadTimeDays",
       s."defaultPurchaseCurrency", s."defaultPaymentTermId", s."defaultPaymentMethodId",
       s.active, s.version
@@ -75,6 +76,8 @@ export async function listSuppliers(
           ? Prisma.sql`AND (
         strpos(lower(p.name), lower(${q})) > 0
         OR strpos(s.number::text, ${q}) > 0
+        OR s."formattedNumber" = upper(${q})
+        OR s."legacyNumber" = upper(${q})
         OR strpos(lower(s."ownCustomerNumber"), lower(${q})) > 0
       )`
           : Prisma.empty
@@ -205,7 +208,7 @@ export async function registerSupplier(
     where: { projectId: scope.projectId },
     create: { ...scope, lastNumber: 1 },
     update: { lastNumber: { increment: 1 } },
-    select: { lastNumber: true },
+    select: { lastNumber: true, formatPrefix: true, formatWidth: true },
   });
   const id = randomUUID();
   await tx.purchasingSupplier.create({
@@ -214,6 +217,7 @@ export async function registerSupplier(
       ...scope,
       partnerId,
       number: counter.lastNumber,
+      formattedNumber: freezePartnerNumber(counter.lastNumber, counter),
       groupId,
       ownCustomerNumber,
       legalForm,

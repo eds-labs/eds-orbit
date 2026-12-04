@@ -78,3 +78,90 @@ test("searches the partner directory and preserves an address draft between CRM 
     });
   }
 });
+
+test("shows Sales and Purchasing profile events in the exact partner history", async ({
+  page,
+}, testInfo) => {
+  const { projectId } = JSON.parse(readFileSync(SEED, "utf8")) as {
+    projectId: string;
+  };
+  await signIn(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const base = `/api/projects/${projectId}`;
+  const headers = { origin: new URL(page.url()).origin };
+  const partnerName = `AP02 Audit Partner ${Date.now()}`;
+  const created = await page.request.post(`${base}/crm/partners`, {
+    headers,
+    data: { name: partnerName, kind: "business" },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  const { id: partnerId } = await created.json();
+  const sales = await page.request.post(`${base}/sales/customers`, {
+    headers,
+    data: { partnerId },
+  });
+  expect(sales.ok(), await sales.text()).toBeTruthy();
+  const buying = await page.request.post(`${base}/purchasing/suppliers`, {
+    headers,
+    data: { partnerId },
+  });
+  expect(buying.ok(), await buying.text()).toBeTruthy();
+  const { id, version } = await buying.json();
+  const edited = await page.request.patch(
+    `${base}/purchasing/suppliers/${id}`,
+    {
+      headers,
+      data: { version, ownCustomerNumber: "AP02-SYNTHETIC-PRIVATE-REFERENCE" },
+    },
+  );
+  expect(edited.ok(), await edited.text()).toBeTruthy();
+
+  await page.goto(`/p/${projectId}/crm/partners`);
+  await page
+    .getByRole("searchbox", { name: "Search partners" })
+    .fill(partnerName);
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByRole("button", { name: partnerName, exact: true }).click();
+  await page.getByRole("tab", { name: "Change history", exact: true }).click();
+  const history = page.getByRole("region", {
+    name: "Change history",
+    exact: true,
+  });
+  for (const label of [
+    "Sales customer profile created",
+    "Supplier profile created",
+    "Supplier profile updated",
+  ]) {
+    await expect(history.getByText(label, { exact: true })).toBeVisible();
+  }
+  await expect(
+    history.getByText(/AP02-SYNTHETIC-PRIVATE-REFERENCE/),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Full record", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: partnerName, exact: true }),
+  ).toBeFocused();
+  await expect(
+    history.getByText("Supplier profile updated", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "DE", exact: true }).click();
+  const localized = page.getByRole("region", {
+    name: "Änderungshistorie",
+    exact: true,
+  });
+  const change = localized.getByText("Lieferantenprofil aktualisiert", {
+    exact: true,
+  });
+  for (const width of [761, 760, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(change).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+      .toBeLessThanOrEqual(width);
+    if (width === 390) {
+      await page.screenshot({
+        path: testInfo.outputPath("ap02-partner-cross-source-audit-390.png"),
+      });
+    }
+  }
+});

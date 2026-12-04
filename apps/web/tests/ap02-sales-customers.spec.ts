@@ -250,3 +250,96 @@ test("edits optional international customer registry fields", async ({
     registryAuthority: null,
   });
 });
+
+test("manages a reusable sales territory and retains its archived assignment", async ({
+  page,
+}, testInfo) => {
+  const { projectId } = JSON.parse(readFileSync(SEED, "utf8")) as {
+    projectId: string;
+  };
+  await signIn(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const timestamp = Date.now();
+  const customerName = `AP02 Territory Customer ${timestamp}`;
+  const territoryName = `AP02 Metro ${timestamp}`;
+  const api = `/api/projects/${projectId}/sales`;
+  const origin = new URL(page.url()).origin;
+  const customer = await page.request.post(api + "/customers", {
+    headers: { origin },
+    data: { partnerName: customerName },
+  });
+  expect(customer.ok(), await customer.text()).toBeTruthy();
+  const customerId = (await customer.json()).id;
+  await page.goto(`/p/${projectId}/sales/customers`);
+  const manage = page.getByRole("button", {
+    name: "Manage sales territories",
+    exact: true,
+  });
+  await manage.click();
+  const dialog = page.getByRole("dialog", { name: "Manage sales territories" });
+  await dialog
+    .getByLabel("Territory code", { exact: true })
+    .fill(`METRO-${timestamp}`);
+  await dialog
+    .getByLabel("Territory name", { exact: true })
+    .fill(territoryName);
+  await dialog
+    .getByRole("button", { name: "Create territory", exact: true })
+    .click();
+  await expect(
+    dialog.getByRole("button", { name: new RegExp(territoryName) }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  const search = page.getByRole("searchbox", {
+    name: "Name or customer number",
+  });
+  await search.fill(customerName);
+  await search.press("Enter");
+  await page.getByRole("button", { name: customerName, exact: true }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page
+    .getByRole("searchbox", { name: "Find sales territory" })
+    .fill(territoryName);
+  await page
+    .getByRole("combobox", { name: "Sales territory", exact: true })
+    .selectOption({ label: `${territoryName} (METRO-${timestamp})` });
+  await page.getByRole("button", { name: "Full record", exact: true }).click();
+  await expect(
+    page.getByRole("combobox", { name: "Sales territory", exact: true }),
+  ).not.toHaveValue("");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText(territoryName, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Back to list", exact: true }).click();
+
+  await manage.click();
+  await dialog.getByRole("button", { name: new RegExp(territoryName) }).click();
+  await dialog
+    .getByRole("checkbox", { name: "Sales territory active" })
+    .uncheck();
+  await dialog
+    .getByRole("button", { name: "Save territory", exact: true })
+    .click();
+  await expect(dialog.getByRole("button", { name: /Archived/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await search.fill(customerName);
+  await search.press("Enter");
+  await page.getByRole("button", { name: customerName, exact: true }).click();
+  await expect(
+    page.getByText(`${territoryName} (archived)`, { exact: true }),
+  ).toBeVisible();
+  const stored = await page.request.get(`${api}/customers/${customerId}`);
+  expect(await stored.json()).toMatchObject({
+    territoryName,
+    territoryActive: false,
+  });
+  for (const width of [761, 760, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+      .toBeLessThanOrEqual(width);
+    if (width === 390)
+      await page.screenshot({
+        path: testInfo.outputPath("ap02-sales-territory-390.png"),
+      });
+  }
+});

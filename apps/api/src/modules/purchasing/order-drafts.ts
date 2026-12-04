@@ -9,7 +9,12 @@ import {
   type orderDraftQuery,
 } from "../../../../../packages/schemas/src/purchasing-order-drafts.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
-import { requirePartnerIdentity } from "../crm/contract.ts";
+import {
+  canReadSupplierDocumentSnapshot,
+  requirePartnerIdentity,
+  requireSupplierDocumentAccess,
+  supplierDocumentSnapshot,
+} from "../crm/contract.ts";
 import { resolvePaymentCondition } from "../finance/contract.ts";
 import {
   purchaseArticleTextDefaults,
@@ -101,12 +106,20 @@ export async function orderDraftDetail(
   tx: DbTx,
   scope: Scope,
   id: string,
+  forIssue = false,
 ): Promise<OrderDraft> {
   const where = scopeWhere(scope);
   const row = await tx.purchasingOrderDraft.findFirst({
     where: { ...where, id },
   });
   if (!row) throw new DomainError("NOT_FOUND", 404);
+  if (row.supplierDocumentSnapshot && forIssue)
+    await requireSupplierDocumentAccess(tx, scope);
+  const supplierDocument =
+    row.supplierDocumentSnapshot &&
+    (forIssue || (await canReadSupplierDocumentSnapshot(tx, scope)))
+      ? row.supplierDocumentSnapshot
+      : undefined;
   const lines = await tx.purchasingOrderDraftLine.findMany({
     where: { ...where, draftId: id },
     orderBy: { position: "asc" },
@@ -117,6 +130,7 @@ export async function orderDraftDetail(
       ? {}
       : { defaultCurrencySupplierVersion: row.defaultCurrencySupplierVersion }),
     paymentTerm: row.paymentTermSnapshot,
+    ...(supplierDocument && { supplierDocument }),
     ...(row.paymentMethodSnapshot === null
       ? {}
       : { paymentMethod: row.paymentMethodSnapshot }),
@@ -263,6 +277,14 @@ export async function saveOrderDraft(
     scope,
     supplier.partnerId,
   );
+  const supplierDocument = input.supplierDocument
+    ? await supplierDocumentSnapshot(
+        tx,
+        scope,
+        supplier.partnerId,
+        input.supplierDocument,
+      )
+    : undefined;
   const validated = await draftLines(tx, scope, input, currency);
   const articleIds = validated.map(({ source }) => source.articleId);
   const localized = await purchaseArticleTextDefaults(
@@ -345,6 +367,7 @@ export async function saveOrderDraft(
         : null,
       paymentTermSnapshot: paymentTerm ?? Prisma.DbNull,
       paymentMethodSnapshot: paymentMethod ?? Prisma.DbNull,
+      supplierDocumentSnapshot: supplierDocument ?? Prisma.DbNull,
     },
   });
   await tx.purchasingOrderDraftLine.createMany({ data: rows });

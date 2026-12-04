@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { Prisma } from "../../../../../packages/db/src/index.ts";
+import { registerPartnerNumberingRoutes } from "../../platform/modules/partner-numbering.ts";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
 import { companyReference, searchPartnerIdentities } from "../crm/contract.ts";
 import { listOfferPaymentConditionOptions } from "../finance/contract.ts";
@@ -15,6 +17,17 @@ import * as customers from "./customer-master.ts";
 
 export const customerMasterRoutes: RoutesContribution = ({ app, auth }) => {
   const base = "/api/projects/:projectId/sales";
+  registerPartnerNumberingRoutes(
+    app,
+    base + "/customer-numbering",
+    {
+      counter: Prisma.sql`"SalesCustomerNumber"`,
+      profiles: Prisma.sql`"SalesCustomerProfile"`,
+      configAction: "sales.customer_numbering.configured",
+      assignmentAction: "sales.customer_profile.legacy_number_assigned",
+    },
+    (request, work) => inModule(auth, request, SETTINGS, work),
+  );
   const id = (value: string | undefined) => z.uuid().parse(value);
   const { $schema: _optionsQuery, ...optionsQuery } = z.toJSONSchema(
     customerConditionOptionsQuery,

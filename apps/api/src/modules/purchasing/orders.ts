@@ -281,6 +281,7 @@ export async function purchaseOrderDetail(tx: DbTx, scope: Scope, id: string) {
     contentLanguage: draft.contentLanguage,
     paymentTerm: draft.paymentTerm,
     ...(draft.paymentMethod ? { paymentMethod: draft.paymentMethod } : {}),
+    ...(draft.supplierDocument && { supplierDocument: draft.supplierDocument }),
     ...(row.commercialAmounts === null
       ? {}
       : { commercialAmounts: row.commercialAmounts }),
@@ -369,7 +370,7 @@ export async function issuePurchaseOrder(
     return purchaseOrderDetail(tx, scope, previous.id);
   }
 
-  const draft = await orderDraftDetail(tx, scope, draftId);
+  const draft = await orderDraftDetail(tx, scope, draftId, true);
   if (!draft.lines.length)
     throw new DomainError("PURCHASE_ORDER_INCOMPLETE", 409);
   if (

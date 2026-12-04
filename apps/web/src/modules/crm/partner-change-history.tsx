@@ -16,6 +16,30 @@ const operationLabels = {
   remove_address: ["Adresse entfernt", "Address removed"],
   save_contact: ["Ansprechpartner gespeichert", "Contact saved"],
   remove_contact: ["Ansprechpartner entfernt", "Contact removed"],
+  create_sales_customer: [
+    "Kundenprofil angelegt",
+    "Sales customer profile created",
+  ],
+  update_sales_customer: [
+    "Kundenprofil aktualisiert",
+    "Sales customer profile updated",
+  ],
+  assign_sales_legacy_number: [
+    "Frühere Kundennummer zugeordnet",
+    "Legacy customer number assigned",
+  ],
+  create_purchasing_supplier: [
+    "Lieferantenprofil angelegt",
+    "Supplier profile created",
+  ],
+  update_purchasing_supplier: [
+    "Lieferantenprofil aktualisiert",
+    "Supplier profile updated",
+  ],
+  assign_supplier_legacy_number: [
+    "Frühere Lieferantennummer zugeordnet",
+    "Legacy supplier number assigned",
+  ],
 } as const;
 
 export function PartnerChangeHistory({ partnerId }: { partnerId: string }) {

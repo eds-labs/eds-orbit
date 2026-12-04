@@ -69,7 +69,7 @@ For a registered supplier, the source resolves the scoped CRM identity before re
 
 ## CRM change history
 
-Current CRM owners can open a bounded audit view for the exact partner record. A fixed action allowlist projects the operation and timestamp from the native CRM identity, address and contact audit events. The response omits audit payloads, actor identifiers, contact values and unrelated events. Blocked CRM records retain their history. The scope of KUN-074 now covers native CRM master operations. Audit coverage across Sales, Purchasing and external providers remains separate.
+Current CRM owners can open a bounded audit view for the exact partner record. A fixed action allowlist projects the operation and timestamp from the native CRM identity, address and contact audit events. The response omits audit payloads, actor identifiers, contact values and unrelated events. Blocked CRM records retain their history. KUN-074 also covers allowlisted native Sales and Purchasing profile events through the permissions and scope described in the partner master record. Provider activity stays in its own source.
 
 ## Work tasks and calendar sessions
 

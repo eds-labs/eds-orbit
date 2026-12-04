@@ -4,6 +4,7 @@ import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { isErpCountryCode } from "../../../../../packages/module-contracts/src/countries.ts";
 import type { SetSnapshot } from "../../../../../packages/schemas/src/inventory-bundles.ts";
 import { DomainError } from "../../shared.ts";
+import { salesDocumentAddresses } from "../../../../../packages/schemas/src/sales-document-addresses.ts";
 import { fulfilmentPositions, storedSetSnapshot } from "./set-fulfilment.ts";
 
 export const saleDestination = z.strictObject({
@@ -16,6 +17,7 @@ export const saleDestination = z.strictObject({
 export type SaleDestination = z.infer<typeof saleDestination>;
 const offeredDestination = z.object({
   destination: saleDestination.optional(),
+  documentAddresses: salesDocumentAddresses.optional().catch(undefined),
 });
 
 export async function orderDestination(
@@ -35,6 +37,30 @@ export async function orderDestination(
   });
   if (!offer) throw new DomainError("NOT_FOUND", 404);
   return offeredDestination.parse(offer.snapshot).destination ?? null;
+}
+
+export async function orderDocumentContext(
+  tx: DbTx,
+  s: Scope,
+  order: { offerId: string; destination: unknown },
+) {
+  const offer = await tx.financeSaleOffer.findFirst({
+    where: {
+      workspaceId: s.workspaceId,
+      projectId: s.projectId,
+      id: order.offerId,
+    },
+    select: { snapshot: true },
+  });
+  if (!offer) throw new DomainError("NOT_FOUND", 404);
+  const original = offeredDestination.parse(offer.snapshot);
+  return {
+    destination:
+      order.destination == null
+        ? (original.destination ?? null)
+        : saleDestination.parse(order.destination),
+    documentAddresses: original.documentAddresses,
+  };
 }
 
 type RegulatoryLine = {

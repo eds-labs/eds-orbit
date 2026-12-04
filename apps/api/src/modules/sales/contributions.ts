@@ -1,8 +1,10 @@
+import { salesCustomerChanges } from "./partner-master-changes.ts";
 import { offerProvider } from "./customer-objects.ts";
 import type { ModuleContributions } from "../../platform/modules/contributions.ts";
 import { routes } from "./routes.ts";
 import { productRecallTrace } from "./regulatory-recall-trace.ts";
 import { orderProductReference } from "./contract.ts";
+import { customerTerritoryRoutes } from "./customer-territories.ts";
 import { customerMasterRoutes } from "./customer-master-routes.ts";
 import { salesCustomerPartnerExtension } from "./customer-master.ts";
 export const salesContributions: ModuleContributions = {
@@ -10,8 +12,12 @@ export const salesContributions: ModuleContributions = {
   routes: (context) => {
     routes(context);
     customerMasterRoutes(context);
+    customerTerritoryRoutes(context);
   },
-  businessPartnerExtension: salesCustomerPartnerExtension,
+  businessPartnerExtension: {
+    ...salesCustomerPartnerExtension,
+    changeSource: salesCustomerChanges,
+  },
   productRecallTrace,
   orderProductReference,
   customerObjects: [offerProvider],

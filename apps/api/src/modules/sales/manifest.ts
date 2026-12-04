@@ -13,6 +13,7 @@ export const salesModule: ServerModule = {
     "SalesCustomerProfile",
     "SalesCustomerNumber",
     "SalesCustomerGroup",
+    "SalesTerritory",
     "FinanceSaleOffer",
     "FinanceSaleOrder",
     "FinanceSaleLine",

@@ -16,6 +16,7 @@ import { patch, put } from "@/lib/api";
 import { useDocumentVisible } from "@/lib/use-document-visible";
 import { moduleUsable } from "@/platform/shell/routes";
 import { useShell } from "@/platform/shell/shell-context";
+import { PartnerNumberingDialog } from "@/platform/ui/partner-numbering-dialog";
 import { PageHead } from "@/platform/ui/collection";
 import { useModuleAccess } from "@/platform/ui/module-access";
 import { CURRENCIES } from "@/platform/ui/money";
@@ -41,6 +42,7 @@ import { SupplierPriceRevision } from "./supplier-price-revision";
 import { SupplierPriceLists } from "./supplier-price-lists";
 import { SupplierDropshipping } from "./supplier-dropshipping";
 import { SupplierOrderConditions } from "./supplier-order-conditions";
+import { SupplierDocumentDirectory } from "./supplier-document";
 import { SupplierStock } from "./supplier-stock";
 import {
   PurchasePaymentTermChoice,
@@ -66,6 +68,7 @@ type Section =
   | "sources"
   | "dropshipping"
   | "order-conditions"
+  | "document-options"
   | "stock"
   | "import"
   | "price-lists";
@@ -126,11 +129,15 @@ function Workspace() {
   const priceListsAllowed =
     canReadPurchasingDetails && Boolean(inventory && moduleUsable(inventory));
   const canManageOrderConditions = purchasingAccess.owner;
+  const crmAccess = useModuleAccess("crm");
+  const canReadDocumentOptions = canReadPurchasingDetails && crmAccess.write;
   const section =
     priceRevision || linkedSources
       ? "sources"
       : (selectedSection === "price-lists" && !priceListsAllowed) ||
-          (selectedSection === "order-conditions" && !canManageOrderConditions)
+          (selectedSection === "order-conditions" &&
+            !canManageOrderConditions) ||
+          (selectedSection === "document-options" && !canReadDocumentOptions)
         ? "general"
         : selectedSection;
   const sections: { id: Section; label: string }[] = [
@@ -141,6 +148,17 @@ function Workspace() {
           {
             id: "order-conditions" as const,
             label: L("Bestellkonditionen", "Order conditions"),
+          },
+        ]
+      : []),
+    ...(canReadDocumentOptions
+      ? [
+          {
+            id: "document-options" as const,
+            label: L(
+              "Bestellkontakte und Adressen",
+              "Order contacts and addresses",
+            ),
           },
         ]
       : []),
@@ -165,6 +183,7 @@ function Workspace() {
   const errorSummary = useRef<HTMLDivElement>(null);
   const returnFocus = useRef(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const [numbering, setNumbering] = useState(false);
   const [groupEditor, setGroupEditor] = useState<{
     group: SupplierGroup | null;
   } | null>(null);
@@ -466,7 +485,7 @@ function Workspace() {
     {
       id: "number",
       label: L("Lieferantennr.", "Supplier no."),
-      render: (row) => row.number,
+      render: (row) => row.formattedNumber ?? row.number,
     },
     {
       id: "groupName",
@@ -554,6 +573,13 @@ function Workspace() {
           <Button
             type="button"
             variant="outline"
+            onClick={() => transition.run(() => setNumbering(true))}
+          >
+            {L("Lieferantennummernkreis", "Supplier numbering")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
             onClick={() => setGroupEditor({ group: null })}
           >
             {L("Gruppe anlegen", "Create group")}
@@ -585,6 +611,12 @@ function Workspace() {
       base={base}
       supplier={record}
       canWrite={canWrite}
+    />
+  ) : section === "document-options" && canReadDocumentOptions ? (
+    <SupplierDocumentDirectory
+      key={record.id}
+      path={visible ? `${base}/suppliers/${record.id}/document-options` : null}
+      locale={locale}
     />
   ) : section === "stock" && canReadPurchasingDetails ? (
     <SupplierStock
@@ -662,8 +694,24 @@ function Workspace() {
             <span className="field-label">
               {L("Lieferantennummer", "Supplier number")}
             </span>
-            <span>{record.number}</span>
+            <span>{record.formattedNumber ?? record.number}</span>
           </div>
+          {record.formattedNumber && (
+            <div className={styles.field}>
+              <span className="field-label">
+                {L("Laufende Nummer", "Sequence number")}
+              </span>
+              <span>{record.number}</span>
+            </div>
+          )}
+          {record.legacyNumber && (
+            <div className={styles.field}>
+              <span className="field-label">
+                {L("Altnummer", "Legacy number")}
+              </span>
+              <span className="wrap-anywhere">{record.legacyNumber}</span>
+            </div>
+          )}
           <label className={styles.field}>
             <span className="field-label">
               {L(
@@ -1090,6 +1138,18 @@ function Workspace() {
           </>
         )}
         {transition.dialog}
+        {numbering && canManageGroups && (
+          <PartnerNumberingDialog
+            path={base + "/supplier-numbering"}
+            title={L("Lieferantennummernkreis", "Supplier numbering")}
+            locale={locale}
+            onClose={() => setNumbering(false)}
+            onApplied={() => {
+              detail.refresh();
+              list.refresh();
+            }}
+          />
+        )}
         {createOpen && (
           <RegisterSupplierDialog
             base={base}

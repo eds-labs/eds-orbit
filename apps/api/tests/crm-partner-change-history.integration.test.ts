@@ -8,6 +8,10 @@ import {
   changePartnerMaster,
   createPartnerMaster,
 } from "../src/modules/crm/partner-master.ts";
+import {
+  defaultEntitlements,
+  setEntitlementsResolver,
+} from "../src/platform/entitlements/entitlements.ts";
 import { buildServer } from "../src/server.ts";
 
 const privateValue = "private-fixture-contact@example.invalid";
@@ -59,6 +63,8 @@ describe.skipIf(
     vi.stubEnv("ORBIT_MODULES", "true");
     vi.stubEnv("ORBIT_MODULE_ROLES", "true");
     vi.stubEnv("ORBIT_CRM", "true");
+    vi.stubEnv("ORBIT_SALES", "true");
+    vi.stubEnv("ORBIT_PURCHASING", "true");
     vi.stubEnv("ORBIT_ENTITLEMENT_MODE", "internal");
     vi.stubEnv("EXECUTION_MODE", "test");
     app = await buildServer();
@@ -263,6 +269,127 @@ describe.skipIf(
       await authDb.projectMemberModuleRole.delete({
         where: { projectId_userId_moduleId: member },
       });
+    }
+  });
+
+  it("merges exact native profile history and drops events from unauthorized sources before paging", async () => {
+    const defaults = defaultEntitlements();
+    let grantPurchasing = true;
+    setEntitlementsResolver(() => {
+      const modules = grantPurchasing
+        ? { ...defaults.license!.modules, purchasing: "active" as const }
+        : defaults.license!.modules;
+      return {
+        ...defaults,
+        modulesAllowed: new Set(Object.keys(modules)),
+        license: { ...defaults.license!, modules },
+      };
+    });
+    try {
+      const tenant = {
+        workspaceId: scope.workspaceId,
+        projectId: scope.projectId,
+      };
+      await scoped(scope.workspaceId, scope.projectId, async (tx) => {
+        await tx.projectModule.createMany({
+          data: ["sales", "purchasing"].map((moduleId) => ({
+            ...tenant,
+            moduleId,
+            moduleVersion: "1.0.0",
+            enabled: true,
+          })),
+        });
+      });
+      const base = `/api/projects/${scope.projectId}`;
+      const headers = {
+        origin: process.env.APP_ORIGIN!,
+        cookie: cookies.get(scope.userId)!,
+      };
+      const send = async (
+        method: "POST" | "PATCH",
+        path: string,
+        payload: object,
+      ) => {
+        const response = await app.inject({
+          method,
+          url: base + path,
+          headers,
+          payload,
+        });
+        expect(response.statusCode, response.body).toBeLessThan(300);
+        return response.json();
+      };
+      const customer = await send("POST", "/sales/customers", { partnerId });
+      const supplier = await send("POST", "/purchasing/suppliers", {
+        partnerId,
+      });
+      await send("PATCH", `/sales/customers/${customer.id}`, {
+        version: customer.version,
+        website: "https://private-sales.example.invalid",
+      });
+      await send("PATCH", `/purchasing/suppliers/${supplier.id}`, {
+        version: supplier.version,
+        ownCustomerNumber: "PRIVATE-PURCHASING-REFERENCE",
+      });
+      await send("POST", "/sales/customers", { partnerId: emptyPartnerId });
+
+      const first = await history({ query: "limit=2" });
+      expect(first.statusCode, first.body).toBe(200);
+      const page = crmPartnerChangeHistory.parse(first.json());
+      expect(page.items.map(({ operation }) => operation)).toEqual([
+        "update_purchasing_supplier",
+        "update_sales_customer",
+      ]);
+      for (const value of [
+        customer.id,
+        supplier.id,
+        scope.userId,
+        "private-sales",
+        "PRIVATE-PURCHASING-REFERENCE",
+        privateValue,
+      ])
+        expect(first.body).not.toContain(value);
+      expect(page.next).not.toBeNull();
+      const next = new URLSearchParams({
+        limit: "2",
+        afterCreatedAt: page.next!.createdAt,
+        afterId: page.next!.id,
+      });
+      const second = await history({ query: next.toString() });
+      expect(
+        crmPartnerChangeHistory
+          .parse(second.json())
+          .items.map(({ operation }) => operation),
+      ).toEqual(["create_purchasing_supplier", "create_sales_customer"]);
+      const distinct = await history({ id: emptyPartnerId });
+      expect(
+        crmPartnerChangeHistory
+          .parse(distinct.json())
+          .items.map(({ operation }) => operation),
+      ).toEqual(["create_sales_customer"]);
+
+      grantPurchasing = false;
+      const withoutPurchasing = await history({ query: "limit=2" });
+      expect(
+        crmPartnerChangeHistory
+          .parse(withoutPurchasing.json())
+          .items.map(({ operation }) => operation),
+      ).toEqual(["update_sales_customer", "create_sales_customer"]);
+      await scoped(scope.workspaceId, scope.projectId, (tx) =>
+        tx.projectModule.updateMany({
+          where: { ...tenant, moduleId: "sales" },
+          data: { enabled: false },
+        }),
+      );
+      const crmOnly = await history();
+      expect(
+        crmPartnerChangeHistory
+          .parse(crmOnly.json())
+          .items.map(({ operation }) => operation)
+          .sort(),
+      ).toEqual(["save_contact", "update_identity", "update_identity"]);
+    } finally {
+      setEntitlementsResolver();
     }
   });
 });

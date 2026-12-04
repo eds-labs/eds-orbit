@@ -1,4 +1,9 @@
-import { companyDirectory, documentReferences } from "../crm/contract.ts";
+import {
+  companyDirectory,
+  documentReferences,
+  salesDocumentAddressProjection,
+} from "../crm/contract.ts";
+import { salesDocumentAddressChoices } from "../../../../../packages/schemas/src/sales-document-addresses.ts";
 import {
   accountingReferenceOptions,
   CURRENCY_DECIMALS,
@@ -132,6 +137,31 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       inFinance(auth, req, FINANCE_WRITE, (tx, s) =>
         sales.previewOfferRelations(tx, s, req.query),
       ),
+  );
+
+  const documentAddressQuery = z.strictObject({ companyId: z.uuid() });
+  const { $schema: _addressQuery, ...addressQuery } = z.toJSONSchema(
+    documentAddressQuery,
+    { target: "draft-7", io: "input" },
+  );
+  const { $schema: _addressView, ...addressView } = z.toJSONSchema(
+    salesDocumentAddressChoices,
+    { target: "draft-7" },
+  );
+  app.get(
+    b + "/sales/offer-addresses",
+    {
+      config: { openApiResponse: "declared" },
+      schema: { querystring: addressQuery, response: { 200: addressView } },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s) => {
+        const { companyId } = documentAddressQuery.parse(req.query);
+        return salesDocumentAddressProjection(tx, s, companyId);
+      });
+    },
   );
 
   app.post(b + "/sales/offers", (req) =>

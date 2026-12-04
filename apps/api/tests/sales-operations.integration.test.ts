@@ -2259,6 +2259,265 @@ describe.skipIf(!enabled)(
       expect(stored.requestHash).toBeNull();
     });
 
+    it("freezes canonical customer billing and shipping selections in native Sales documents", async () => {
+      const companyId = randomUUID();
+      const otherPartnerId = partnerId;
+      const testPartnerId = randomUUID();
+      const mainId = randomUUID();
+      const billingId = randomUUID();
+      const shippingId = randomUUID();
+      const otherBillingId = randomUUID();
+      const tenant = { workspaceId, projectId };
+      await run(async (tx) => {
+        await tx.financeCounterparty.create({
+          data: {
+            ...tenant,
+            id: testPartnerId,
+            name: "Synthetic document addresses",
+            normalizedName: "synthetic document addresses",
+            roles: ["customer"],
+          },
+        });
+        await tx.crmCompany.create({
+          data: {
+            ...tenant,
+            id: companyId,
+            counterpartyId: testPartnerId,
+            name: "Synthetic document addresses",
+            externalKey: randomUUID(),
+          },
+        });
+        const base = {
+          ...tenant,
+          partnerId: testPartnerId,
+          audience: "crm",
+          city: "Ottawa",
+          countryCode: "CA",
+          postalCode: "K1A 0B1",
+          isDefault: true,
+        };
+        await tx.businessPartnerAddress.createMany({
+          data: [
+            {
+              ...base,
+              id: mainId,
+              kind: "main",
+              street: "Original Main Street",
+              houseNumber: "10",
+            },
+            {
+              ...base,
+              id: billingId,
+              kind: "billing",
+              street: "Original Billing Avenue",
+              extra: "Suite 301",
+              isDefault: false,
+            },
+            {
+              ...base,
+              id: shippingId,
+              kind: "shipping",
+              street: "Original Shipping Lane",
+              region: "Ontario",
+            },
+            {
+              ...base,
+              id: randomUUID(),
+              kind: "returns",
+              street: "Hidden Return Address",
+            },
+            {
+              ...base,
+              id: randomUUID(),
+              audience: "inventory",
+              kind: "shipping",
+              street: "Hidden Inventory Address",
+            },
+            {
+              ...base,
+              id: otherBillingId,
+              partnerId: otherPartnerId,
+              kind: "billing",
+              street: "Other Partner",
+              isDefault: false,
+            },
+          ],
+        });
+      });
+      const base = "/finance/sales";
+      const directoryUrl = `${base}/offer-addresses?companyId=${companyId}`;
+      const choices = await call("owner", "GET", directoryUrl);
+      expect(choices.statusCode, choices.body).toBe(200);
+      expect(choices.headers["cache-control"]).toContain("no-store");
+      expect(
+        choices
+          .json()
+          .items.map(({ id }: { id: string }) => id)
+          .sort(),
+      ).toEqual([mainId, billingId, shippingId].sort());
+      const { version } = choices.json();
+      expect((await call("viewer", "GET", directoryUrl)).statusCode).toBe(403);
+      expect(
+        (await call("owner", "GET", directoryUrl, undefined, otherProjectId))
+          .statusCode,
+      ).toBe(404);
+
+      const draft = {
+        companyId,
+        revision: 1,
+        externalKey: randomUUID(),
+        snapshot: {
+          businessType: "B2B",
+          currency: "EUR",
+          lines: [
+            {
+              quantity: 1,
+              unitNet: "1.00",
+              taxBasisPoints: 0,
+              description: "Synthetic service",
+            },
+          ],
+        },
+      };
+      const submit = (body: object) =>
+        call("owner", "POST", `${base}/offers`, body);
+      for (const id of [shippingId, otherBillingId]) {
+        const denied = await submit({
+          ...draft,
+          addressSelection: { version, billing: id },
+        });
+        expect(denied.statusCode, denied.body).toBe(422);
+      }
+      const wrongCountry = await submit({
+        ...draft,
+        addressSelection: { version, billing: "default", shipping: "default" },
+        snapshot: {
+          ...draft.snapshot,
+          destination: { kind: "delivery", country: "DE" },
+        },
+      });
+      expect(wrongCountry.statusCode, wrongCountry.body).toBe(409);
+
+      const originalRequest = {
+        ...draft,
+        addressSelection: { version, billing: "default", shipping: "default" },
+      };
+      const original = await submit(originalRequest);
+      expect(original.statusCode, original.body).toBe(200);
+      expect(original.json().snapshot).toMatchObject({
+        recipient: {
+          name: "Synthetic document addresses",
+          address: "Original Main Street 10\nK1A 0B1 Ottawa",
+          country: "CA",
+        },
+        documentAddresses: {
+          billing: { id: mainId },
+          shipping: { id: shippingId },
+        },
+        destination: { kind: "delivery", country: "CA" },
+      });
+      const alternate = await submit({
+        ...draft,
+        externalKey: randomUUID(),
+        addressSelection: { version, billing: billingId, shipping: null },
+      });
+      expect(alternate.statusCode, alternate.body).toBe(200);
+      expect(alternate.json().snapshot.recipient.address).toContain(
+        "Original Billing Avenue\nSuite 301",
+      );
+      expect(
+        alternate.json().snapshot.documentAddresses.shipping,
+      ).toBeUndefined();
+
+      await run(async (tx) => {
+        await tx.financeCounterparty.updateMany({
+          where: { ...tenant, id: testPartnerId },
+          data: { version: { increment: 1 } },
+        });
+        await tx.businessPartnerAddress.updateMany({
+          where: {
+            ...tenant,
+            partnerId: testPartnerId,
+            id: { in: [mainId, shippingId] },
+          },
+          data: { street: "Current changed address" },
+        });
+      });
+      const stale = await submit({
+        ...originalRequest,
+        externalKey: randomUUID(),
+      });
+      expect(stale.statusCode, stale.body).toBe(409);
+      const replay = await submit(originalRequest);
+      expect(replay.statusCode, replay.body).toBe(200);
+      expect(replay.json()).toEqual(original.json());
+      const next = await submit({ ...draft, revision: 2 });
+      expect(next.statusCode, next.body).toBe(200);
+      expect(next.json().snapshot).toEqual(original.json().snapshot);
+
+      const offerId = next.json().id as string;
+      expect(
+        (await call("owner", "POST", `${base}/offers/${offerId}/accept`))
+          .statusCode,
+      ).toBe(200);
+      const ordered = await call(
+        "owner",
+        "POST",
+        `${base}/offers/${offerId}/order`,
+      );
+      expect(ordered.statusCode, ordered.body).toBe(200);
+      const order = ordered.json();
+      expect(order.documentAddresses.shipping.street).toBe(
+        "Original Shipping Lane",
+      );
+      const delivery = await run((tx, s) =>
+        sales.deliver(tx, s, order.id, {
+          externalKey: randomUUID(),
+          deliveredOn: "2026-11-30",
+          lines: [{ lineId: order.lines[0].id, quantity: 1 }],
+        }),
+      );
+      const deliveryRecord = await call(
+        "owner",
+        "GET",
+        `${base}/records/delivery/${delivery.id}`,
+      );
+      expect(deliveryRecord.statusCode, deliveryRecord.body).toBe(200);
+      expect(deliveryRecord.json().documentAddresses).toMatchObject({
+        shipping: { street: "Original Shipping Lane" },
+      });
+      expect(deliveryRecord.json().documentAddresses.billing).toBeUndefined();
+
+      const invoice = await run((tx, s) =>
+        sales.issueDelivery(tx, s, delivery.id, {
+          issuerReleaseId: issuerId,
+          issueDate: "2026-11-30",
+          dueDate: "2026-12-30",
+          confirmed: true,
+        }),
+      );
+      const invoiceRecord = await call(
+        "owner",
+        "GET",
+        `${base}/records/invoice/${invoice.id}`,
+      );
+      expect(invoiceRecord.json().documentAddresses).toMatchObject({
+        billing: { street: "Original Main Street" },
+      });
+      const pdf = await call(
+        "owner",
+        "GET",
+        `${base}/invoices/${invoice.id}/pdf`,
+      );
+      expect(pdf.statusCode, pdf.body).toBe(200);
+      expect(
+        pdf.rawPayload.includes(Buffer.from("Original Main Street 10")),
+      ).toBe(true);
+      expect(
+        pdf.rawPayload.includes(Buffer.from("Current changed address")),
+      ).toBe(false);
+    });
+
     it("denies the legacy Sales API when the Sales module is disabled even while Finance is enabled", async () => {
       await run((tx) =>
         tx.projectModule.upsert({

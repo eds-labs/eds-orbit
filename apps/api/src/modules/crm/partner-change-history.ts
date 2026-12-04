@@ -2,15 +2,15 @@ import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
   crmPartnerChangeQuery,
-  crmPartnerChangeTypes,
+  crmMasterChangeTypes,
   type CrmPartnerChangeHistory,
 } from "../../../../../packages/schemas/src/crm-partner-history.ts";
+import { businessPartnerChangeSources } from "../../platform/modules/business-partner-extension.ts";
 import { requirePartnerIdentity } from "./contract.ts";
 
-const operationByAction = new Map<
-  string,
-  (typeof crmPartnerChangeTypes)[number]
->(crmPartnerChangeTypes.map((type) => [`crm.partner.${type}`, type] as const));
+const crmOperations = Object.fromEntries(
+  crmMasterChangeTypes.map((type) => [`crm.partner.${type}`, type]),
+);
 
 export async function listPartnerChanges(
   tx: DbTx,
@@ -21,18 +21,32 @@ export async function listPartnerChanges(
   const { limit, afterCreatedAt, afterId } =
     crmPartnerChangeQuery.parse(rawQuery);
   const partner = await requirePartnerIdentity(tx, scope, partnerId);
+  const sources = [
+    { resourceId: partner.id, operations: crmOperations },
+    ...(await businessPartnerChangeSources(tx, scope, partner.id)),
+  ];
+  const filters = sources.map(({ resourceId, operations }) => ({
+    resourceId,
+    action: { in: Object.keys(operations) },
+  }));
+  const operationsByAction = new Map(
+    sources.flatMap(({ operations }) => Object.entries(operations)),
+  );
   const before = afterCreatedAt ? new Date(afterCreatedAt) : undefined;
   const rows = await tx.auditEvent.findMany({
     where: {
       workspaceId: scope.workspaceId,
       projectId: scope.projectId,
-      resourceId: partner.id,
-      action: { in: [...operationByAction.keys()] },
+      OR: filters,
       ...(before && afterId
         ? {
-            OR: [
-              { createdAt: { lt: before } },
-              { createdAt: before, id: { lt: afterId } },
+            AND: [
+              {
+                OR: [
+                  { createdAt: { lt: before } },
+                  { createdAt: before, id: { lt: afterId } },
+                ],
+              },
             ],
           }
         : {}),
@@ -43,7 +57,7 @@ export async function listPartnerChanges(
   });
   const items = rows.slice(0, limit).map(({ id, action, createdAt }) => ({
     id,
-    operation: operationByAction.get(action)!,
+    operation: operationsByAction.get(action)!,
     createdAt: createdAt.toISOString(),
   }));
   const last = items.at(-1);

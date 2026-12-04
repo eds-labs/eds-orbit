@@ -379,25 +379,26 @@ try {
     'GRANT SELECT,INSERT ON "PurchasingSupplier","PurchasingSupplierGroup","PurchasingSupplierNumber" TO orbit_app',
   );
   await migrator.query(
-    'GRANT UPDATE ("ownCustomerNumber","legalForm","website","defaultLeadTimeDays","defaultPaymentMethodId","defaultPaymentTermId","defaultPurchaseCurrency","deliveryWeekdayMask","agreementRevisionId","groupId","active","version","dropshipEnabled","dropshipCountries","dropshipFeeNetMicros","dropshipFeeCurrency","orderMinimumCurrency","minimumOrderNetMicros","smallOrderSurchargeNetMicros","freightCurrency","freightNetMicros","freeFreightMinimumNetMicros") ON "PurchasingSupplier" TO orbit_app',
+    'GRANT UPDATE ("legacyNumber","ownCustomerNumber","legalForm","website","defaultLeadTimeDays","defaultPaymentMethodId","defaultPaymentTermId","defaultPurchaseCurrency","deliveryWeekdayMask","agreementRevisionId","groupId","active","version","dropshipEnabled","dropshipCountries","dropshipFeeNetMicros","dropshipFeeCurrency","orderMinimumCurrency","minimumOrderNetMicros","smallOrderSurchargeNetMicros","freightCurrency","freightNetMicros","freeFreightMinimumNetMicros") ON "PurchasingSupplier" TO orbit_app',
   );
   await migrator.query(
     'GRANT UPDATE ("name","active","version") ON "PurchasingSupplierGroup" TO orbit_app',
   );
   await migrator.query(
-    'GRANT UPDATE ("lastNumber") ON "PurchasingSupplierNumber" TO orbit_app',
+    'GRANT UPDATE ("lastNumber","formatPrefix","formatWidth","formatVersion") ON "PurchasingSupplierNumber" TO orbit_app',
   );
   await migrator.query(
-    'GRANT SELECT,INSERT ON "SalesCustomerProfile","SalesCustomerGroup","SalesCustomerNumber" TO orbit_app',
+    'GRANT SELECT,INSERT ON "SalesCustomerProfile","SalesCustomerGroup","SalesCustomerNumber","SalesTerritory" TO orbit_app',
   );
   await migrator.query(
-    'GRANT UPDATE ("customerSince","legalForm","industry","website","registryNumber","registryCountry","registryAuthority","defaultBusinessType","defaultCurrency","defaultPaymentMethodId","defaultPaymentTermId","groupId","assignedEmployeeUserId","active","version") ON "SalesCustomerProfile" TO orbit_app',
+    'GRANT UPDATE ("legacyNumber","customerSince","legalForm","industry","website","registryNumber","registryCountry","registryAuthority","defaultBusinessType","defaultCurrency","defaultPaymentMethodId","defaultPaymentTermId","groupId","assignedEmployeeUserId","territoryId","active","version") ON "SalesCustomerProfile" TO orbit_app',
   );
+  await migrator.query('GRANT UPDATE ("name","active","version") ON "SalesTerritory" TO orbit_app');
   await migrator.query(
     'GRANT UPDATE ("name","description","active","version") ON "SalesCustomerGroup" TO orbit_app',
   );
   await migrator.query(
-    'GRANT UPDATE ("lastNumber") ON "SalesCustomerNumber" TO orbit_app',
+    'GRANT UPDATE ("lastNumber","formatPrefix","formatWidth","formatVersion") ON "SalesCustomerNumber" TO orbit_app',
   );
   await migrator.query('GRANT SELECT,INSERT ON "PurchasingSupplierSource" TO orbit_app');
   await migrator.query(

@@ -1,9 +1,9 @@
 # AP02 remaining implementation
 
-The grouped checkpoint has 93 of 157 primary IDs verified across all four layers. 30 IDs have incomplete coverage and 34 have every layer missing.
-This ledger groups the outstanding work by the source that must own the implementation. The [four-layer matrix](ap02-status-matrix.md) retains the exact states and the [progress log](ap02-progress.md#ap02-grouped-residual-implementation--2026-12-04) links the running evidence.
+The latest local checkpoint has 104 of 157 primary IDs verified across all four layers. 20 IDs have incomplete coverage and 33 have every layer missing.
+This ledger groups the outstanding work by the source that must own the implementation. The [four-layer matrix](ap02-status-matrix.md) retains the exact states and the [progress log](ap02-progress.md#ap02-local-closeout-continuation--2026-12-04) links the running evidence.
 
-Start local follow-up with partner document snapshots and supplier contact audiences. Define authorized document snapshots at the issuing Sales and Purchasing writes and verify later address edits, legacy documents and the direct-fulfillment boundary. Resolve numbering and legacy import with collision reports before setting formats.
+The next local continuation starts with the remaining supplier billing and return snapshots and the cross-module privacy and status contract. The customer and supplier numbering tools accept an exact profile mapping. An operator must supply that mapping to convert any real legacy register.
 
 Finance settlements need authoritative invoice and receipt matching, amount and tax rounding, partial settlements and exactly-once corrections. Hold credit decisions and payment-instrument workflows until the owning policies and real consumers exist. For provider tests obtain endpoint and authentication details, a partner format, replay examples and operational authorization.
 
@@ -14,26 +14,8 @@ Source owners are CRM, Sales, Purchasing and Logistics.
 | Requirement | Outstanding work and acceptance prerequisite |
 | --- | --- |
 | KUN-004 Status | The Sales profile archive prevents new offers, revisions and acceptance of an outstanding offer. Earlier accepted documents and write retries remain usable. Cross-domain status and legacy taxonomy are open. |
-| KUN-020 Hauptadresse | CRM supports typed international addresses, independent defaults and multiple billing/shipping records with stable IDs. Owning document delivery and billing snapshot contracts remain open. |
-| KUN-021 Mehrere Rechnungsadressen | CRM supports typed international addresses, independent defaults and multiple billing/shipping records with stable IDs. Owning document delivery and billing snapshot contracts remain open. |
-| KUN-022 Mehrere Lieferadressen | CRM supports typed international addresses, independent defaults and multiple billing/shipping records with stable IDs. Owning document delivery and billing snapshot contracts remain open. |
 | KUN-070 Lösch- und Sperrstatus | CRM blocking metadata and independent profile archival exist. ERP-wide privacy handling, blocking effects and erasure policy remain open. |
-| KUN-074 Änderungshistorie | Current CRM owners can page redacted native identity, address and contact operations. Comprehensive Sales and other source changes remain separate. |
-| LIE-006 Adressen | CRM supports typed international addresses, independent defaults and multiple billing/shipping records with stable IDs. Owning document delivery and billing snapshot contracts remain open. |
-| LIE-008 Ansprechpartner Vertrieb | Four typed contact purposes round-trip under the CRM audience. Supplier-audience dispatch, purchase document use and independent Purchasing visibility remain open. |
-| LIE-009 Ansprechpartner Innendienst | Four typed contact purposes round-trip under the CRM audience. Supplier-audience dispatch, purchase document use and independent Purchasing visibility remain open. |
-| LIE-010 Ansprechpartner Buchhaltung | Four typed contact purposes round-trip under the CRM audience. Supplier-audience dispatch, purchase document use and independent Purchasing visibility remain open. |
-| LIE-011 Ansprechpartner Support | Four typed contact purposes round-trip under the CRM audience. Supplier-audience dispatch, purchase document use and independent Purchasing visibility remain open. |
-
-## Local identifiers and structured territory
-
-Source owners are Sales, Purchasing and AP05.
-
-| Requirement | Outstanding work and acceptance prerequisite |
-| --- | --- |
-| KUN-001 Kundennummer | Immutable project-local numbering works, including concurrent creation. Customer number import/backfill and configurable formatting remain open. |
-| KUN-051 Vertriebsgebiet | Set territory taxonomy, date/role requirements and whether derived from master address. |
-| LIE-001 Lieferantennummer | Purchasing allocates immutable supplier numbers with concurrency protection; format configuration and conversion of legacy data remain open. |
+| LIE-006 Adressen | Warehouse purchase drafts and issued orders keep an optional frozen ordering, main or business supplier address. Warehouse ship-to has its own snapshot. Supplier billing and returns still need their Finance and dispatch contracts. |
 
 ## Customer and supplier accounting and tax
 

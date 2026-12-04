@@ -7,6 +7,7 @@ import type {
   SalesRecordKind,
 } from "../../../../../packages/schemas/src/sales-record.ts";
 import { DomainError } from "../../shared.ts";
+import { salesDocumentAddresses } from "../../../../../packages/schemas/src/sales-document-addresses.ts";
 import { orderOutstanding } from "./service.ts";
 
 const snapshotLine = z.object({
@@ -24,6 +25,7 @@ const snapshot = z
     issueDate: z.iso.date().optional().catch(undefined),
     dueDate: z.iso.date().optional().catch(undefined),
     discountUntil: z.iso.date().optional().catch(undefined),
+    documentAddresses: salesDocumentAddresses.optional().catch(undefined),
     paymentConditions: z
       .object({
         term: z
@@ -79,9 +81,8 @@ export async function readSalesRecord(
           },
         }),
       );
-      const { currency, lines, paymentConditions } = snapshot.parse(
-        row.snapshot,
-      );
+      const { currency, lines, paymentConditions, documentAddresses } =
+        snapshot.parse(row.snapshot);
       return {
         kind,
         id,
@@ -91,6 +92,7 @@ export async function readSalesRecord(
         ...(row.acceptedAt && { state: "accepted" }),
         currency,
         earlyPaymentDiscount: paymentConditions?.term?.discount ?? undefined,
+        documentAddresses,
         lines,
       };
     }
@@ -120,7 +122,9 @@ export async function readSalesRecord(
         orderBy: { position: "asc" },
         take: 100,
       });
-      const { currency, paymentConditions } = snapshot.parse(offer.snapshot);
+      const { currency, paymentConditions, documentAddresses } = snapshot.parse(
+        offer.snapshot,
+      );
       return {
         kind,
         id,
@@ -133,6 +137,7 @@ export async function readSalesRecord(
         source: { kind: "offer", id: offer.id, reference: offer.externalKey },
         currency,
         earlyPaymentDiscount: paymentConditions?.term?.discount ?? undefined,
+        documentAddresses,
         lines: positions.map((line) => ({
           ...line,
           outstanding: orderOutstanding(line),
@@ -154,9 +159,15 @@ export async function readSalesRecord(
       const order = found(
         await tx.financeSaleOrder.findFirst({
           where: { ...tenant, id: delivery.orderId },
-          select: { id: true, externalKey: true },
+          select: { id: true, externalKey: true, offerId: true },
         }),
       );
+      const offer = await tx.financeSaleOffer.findFirst({
+        where: { ...tenant, id: order.offerId },
+        select: { snapshot: true },
+      });
+      const shipping = snapshot.parse(offer?.snapshot).documentAddresses
+        ?.shipping;
       const lines = deliveryLines.parse(delivery.lines);
       const positions = await tx.financeSaleLine.findMany({
         where: {
@@ -175,6 +186,7 @@ export async function readSalesRecord(
         reference: delivery.externalKey,
         createdAt: delivery.createdAt.toISOString(),
         documentDate: delivery.deliveredOn.toISOString().slice(0, 10),
+        ...(shipping ? { documentAddresses: { shipping } } : {}),
         source: { kind: "order", id: order.id, reference: order.externalKey },
         lines: lines.flatMap(({ lineId, quantity }) => {
           const description = descriptions.get(lineId);
@@ -212,6 +224,7 @@ export async function readSalesRecord(
         lines,
         discountUntil,
         paymentConditions,
+        documentAddresses,
       } = snapshot.parse(invoice.snapshot);
       const discount = paymentConditions?.term?.discount;
       return {
@@ -221,6 +234,7 @@ export async function readSalesRecord(
         createdAt: invoice.createdAt.toISOString(),
         documentDate: issueDate,
         dueDate,
+        documentAddresses,
         earlyPaymentDiscount: discount
           ? { ...discount, until: discountUntil }
           : undefined,

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useWorkspace } from "@/components/workspace-context";
-import { Alert, Button } from "@/components/ui/primitives";
+import { Alert, Button, Input, Loading } from "@/components/ui/primitives";
 import { useResource } from "@/lib/api";
 import type { CustomerOfferDefaults } from "../../../../../packages/schemas/src/sales-customer-conditions";
 import { PaymentConditionChoice } from "./payment-condition-choice";
@@ -11,6 +11,11 @@ import { languageName } from "@/platform/project-settings/catalog";
 import type { Localize, SuggestedSelection } from "./offer-suggestions";
 import { OfferPosition } from "./offer-line-editor";
 import { DestinationFields, destinationFromForm } from "./operation-fields";
+import {
+  defaultSalesDocumentAddress,
+  type SalesDocumentAddressChoices,
+} from "../../../../../packages/schemas/src/sales-document-addresses";
+import { DocumentAddressPicker } from "./document-address-fields";
 import {
   catalogChoices,
   manual,
@@ -75,6 +80,39 @@ export function OfferEditor({
   const defaults = useResource<CustomerOfferDefaults>(defaultsPath);
   const currentDefaults =
     defaults.path === defaultsPath && !defaults.error ? defaults.data : null;
+  const addressPath = companyId
+    ? `${base}/offer-addresses?${new URLSearchParams({ companyId })}`
+    : null;
+  const addresses = useResource<SalesDocumentAddressChoices>(addressPath);
+  const addressError =
+    addresses.errorPath === addressPath ? addresses.error : null;
+  const directory =
+    addresses.path === addressPath && !addressError ? addresses.data : null;
+  const addressLoading = addressPath !== null && !directory && !addressError;
+  const [addressChoices, setAddressChoices] = useState<{
+    companyId: string;
+    billing?: string;
+    shipping?: string;
+  } | null>(null);
+  const pickedAddresses =
+    addressChoices?.companyId === companyId ? addressChoices : undefined;
+  const billingAddress =
+    pickedAddresses?.billing ??
+    (start
+      ? "previous"
+      : defaultSalesDocumentAddress(directory?.items ?? [], "billing")
+        ? "default"
+        : "manual");
+  const shippingAddress =
+    pickedAddresses?.shipping ??
+    (start?.documentAddresses?.shipping
+      ? "previous"
+      : !start &&
+          defaultSalesDocumentAddress(directory?.items ?? [], "shipping")
+        ? "default"
+        : "manual");
+  const selectAddress = (purpose: "billing" | "shipping", selection: string) =>
+    setAddressChoices({ companyId, ...pickedAddresses, [purpose]: selection });
   const [businessTypeOverride, setBusinessTypeOverride] = useState("");
   const inheritedBusinessType =
     start?.businessType ?? currentDefaults?.defaultBusinessType;
@@ -121,24 +159,7 @@ export function OfferEditor({
           ? L("Neue Angebotsfassung speichern", "Save new offer revision")
           : L("Angebot speichern", "Save offer")
       }
-      fields={
-        offer
-          ? []
-          : [
-              {
-                name: "name",
-                label: L("Empfängername", "Recipient name"),
-              },
-              {
-                name: "address",
-                label: L("Rechnungsanschrift", "Billing address"),
-              },
-              {
-                name: "country",
-                label: L("Ländercode", "Country code"),
-              },
-            ]
-      }
+      fields={[]}
       onSubmit={(form, requestKey) => {
         if (customerArchived)
           throw new Error(
@@ -172,6 +193,39 @@ export function OfferEditor({
               "Wait for the customer defaults or choose a business type and currency.",
             ),
           );
+        if (addressLoading)
+          throw new Error(
+            L(
+              "Warte auf die Kundenadressen.",
+              "Wait for the customer addresses.",
+            ),
+          );
+        const choose = (value: string) =>
+          value === "manual" ? null : value === "previous" ? undefined : value;
+        const useBilling = choose(billingAddress);
+        const useShipping = choose(shippingAddress);
+        const reviewedSelection =
+          typeof useBilling === "string" || typeof useShipping === "string";
+        if (reviewedSelection && !directory)
+          throw new Error(
+            L(
+              "Lade die Kundenadressen erneut.",
+              "Reload the customer addresses.",
+            ),
+          );
+        const addressSelection = {
+          ...(reviewedSelection ? { version: directory?.version } : {}),
+          ...(useBilling !== undefined ? { billing: useBilling } : {}),
+          ...(useShipping !== undefined ? { shipping: useShipping } : {}),
+        };
+        const recipient =
+          billingAddress === "manual"
+            ? {
+                name: t(form, "name"),
+                address: t(form, "address"),
+                country: t(form, "country").toUpperCase(),
+              }
+            : undefined;
         const destination = destinationFromForm(form);
         const paymentConditions =
           paymentMode === "custom"
@@ -180,6 +234,7 @@ export function OfferEditor({
         return save({
           companyId,
           ...(paymentMode === "default" ? {} : { paymentConditions }),
+          ...(Object.keys(addressSelection).length ? { addressSelection } : {}),
           ...(!businessTypeOverride && inheritedBusinessType
             ? { expectedDefaultBusinessType: inheritedBusinessType }
             : {}),
@@ -192,11 +247,7 @@ export function OfferEditor({
             currency,
             ...(destination ? { destination } : {}),
             ...(language ? { contentLanguage: language } : {}),
-            recipient: start?.recipient ?? {
-              name: t(form, "name"),
-              address: t(form, "address"),
-              country: t(form, "country").toUpperCase(),
-            },
+            ...(recipient ? { recipient } : {}),
             lines: lines.map((line) => snapshotLine(form, line, ctx)),
           },
         });
@@ -335,7 +386,80 @@ export function OfferEditor({
           </select>
         </label>
       )}
-      <DestinationFields L={L} initial={start?.destination} />
+      {addressLoading ? (
+        <Loading
+          label={L(
+            "Kundenadressen werden geladen …",
+            "Loading customer addresses…",
+          )}
+        />
+      ) : (
+        <>
+          {addressError && (
+            <Alert kind="warning">
+              {L(
+                "Kundenadressen konnten nicht geladen werden.",
+                "Customer addresses could not be loaded.",
+              )}{" "}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={addresses.refresh}
+              >
+                {L("Erneut laden", "Reload addresses")}
+              </Button>
+            </Alert>
+          )}
+          <DocumentAddressPicker
+            purpose="billing"
+            directory={directory}
+            previous={Boolean(start)}
+            selection={billingAddress}
+            onChange={(selection) => selectAddress("billing", selection)}
+            L={L}
+          />
+          {billingAddress === "manual" && (
+            <>
+              <label>
+                {L("Empfängername", "Recipient name")}
+                <Input
+                  name="name"
+                  defaultValue={start?.recipient.name}
+                  required
+                />
+              </label>
+              <label>
+                {L("Rechnungsanschrift", "Billing address")}
+                <Input
+                  name="address"
+                  defaultValue={start?.recipient.address}
+                  required
+                />
+              </label>
+              <label>
+                {L("Ländercode", "Country code")}
+                <Input
+                  name="country"
+                  defaultValue={start?.recipient.country}
+                  required
+                />
+              </label>
+            </>
+          )}
+          <DocumentAddressPicker
+            purpose="shipping"
+            directory={directory}
+            previous={Boolean(start?.documentAddresses?.shipping)}
+            selection={shippingAddress}
+            onChange={(selection) => selectAddress("shipping", selection)}
+            L={L}
+          />
+          {shippingAddress === "manual" && (
+            <DestinationFields L={L} initial={start?.destination} />
+          )}
+        </>
+      )}
       <div className={styles.lines}>
         {lines.map((line, index) => (
           <OfferPosition

@@ -9,6 +9,7 @@ import {
 } from "../../../../../packages/schemas/src/sales-customer-assignee.ts";
 import { salesBusinessType } from "../../../../../packages/schemas/src/sales-customer-conditions.ts";
 import { audit, DomainError } from "../../shared.ts";
+import { freezePartnerNumber } from "../../platform/modules/partner-numbering.ts";
 import { actorScope } from "../../platform/tenancy/member-scope.ts";
 import { moduleMembers } from "../../platform/tenancy/module-members.ts";
 import { effectiveRole } from "../../platform/tenancy/module-roles.ts";
@@ -23,6 +24,7 @@ import {
   selectOfferPaymentConditions,
 } from "./customer-conditions.ts";
 import { SETTINGS, WRITE } from "./permissions.ts";
+import { assertActiveTerritory } from "./customer-territories.ts";
 
 const version = z.number().int().positive();
 const optionalText = (limit: number) =>
@@ -70,6 +72,7 @@ const profileFields = {
     .nullable()
     .optional(),
   groupId: z.uuid().nullable().optional(),
+  territoryId: z.uuid().nullable().optional(),
   defaultCurrency: currency.nullable().optional(),
   defaultBusinessType: salesBusinessType.nullable().optional(),
   assignedEmployeeUserId: customerEmployeeUserId.nullable().optional(),
@@ -119,20 +122,22 @@ function customerRows(
 ) {
   return Prisma.sql`
     WITH identities AS (${partnerIdentityProjection(s)})
-    SELECT c.id, c."partnerId", p.name, c.number, c."customerSince",
+    SELECT c.id, c."partnerId", p.name, c.number, c."formattedNumber", c."legacyNumber", c."customerSince",
       c."legalForm", c.industry, c.website, c."registryNumber", c."registryCountry",
       c."registryAuthority", c."groupId",
-      g.name AS "groupName", c.active, c.version, c."defaultCurrency", c."defaultBusinessType",
+      g.name AS "groupName", c."territoryId", t.name AS "territoryName", t.active AS "territoryActive", c.active, c.version, c."defaultCurrency", c."defaultBusinessType",
       c."defaultPaymentMethodId", c."defaultPaymentTermId", c."assignedEmployeeUserId"
     FROM "SalesCustomerProfile" c
     JOIN identities p ON p.id = c."partnerId"
     LEFT JOIN "SalesCustomerGroup" g ON g.id = c."groupId"
       AND g."workspaceId" = c."workspaceId" AND g."projectId" = c."projectId"
+    LEFT JOIN "SalesTerritory" t ON t.id = c."territoryId"
+      AND t."workspaceId" = c."workspaceId" AND t."projectId" = c."projectId"
     WHERE c."workspaceId" = ${s.workspaceId}::uuid AND c."projectId" = ${s.projectId}::uuid
     ${id ? Prisma.sql`AND c.id = ${id}::uuid` : Prisma.empty}
     ${query.groupId ? Prisma.sql`AND c."groupId" = ${query.groupId}::uuid` : Prisma.empty}
     ${query.active === undefined ? Prisma.empty : Prisma.sql`AND c.active = ${query.active === "true"}`}
-    ${query.q ? Prisma.sql`AND (strpos(lower(p.name), lower(${query.q})) > 0 OR c.number::text = ${query.q})` : Prisma.empty}
+    ${query.q ? Prisma.sql`AND (strpos(lower(p.name), lower(${query.q})) > 0 OR c.number::text = ${query.q} OR c."formattedNumber" = upper(${query.q}) OR c."legacyNumber" = upper(${query.q}))` : Prisma.empty}
   `;
 }
 
@@ -141,6 +146,8 @@ type CustomerProfileRow = {
   partnerId: string;
   name: string;
   number: number;
+  formattedNumber: string | null;
+  legacyNumber: string | null;
   customerSince: Date | null;
   legalForm: string | null;
   industry: string | null;
@@ -150,6 +157,9 @@ type CustomerProfileRow = {
   registryAuthority: string | null;
   groupId: string | null;
   groupName: string | null;
+  territoryId: string | null;
+  territoryName: string | null;
+  territoryActive: boolean | null;
   active: boolean;
   version: number;
   defaultCurrency: string | null;
@@ -263,6 +273,7 @@ export async function createCustomer(tx: DbTx, s: Scope, raw: unknown) {
     registryCountry,
     registryAuthority,
     groupId,
+    territoryId,
     defaultCurrency,
     defaultBusinessType,
     assignedEmployeeUserId,
@@ -278,6 +289,7 @@ export async function createCustomer(tx: DbTx, s: Scope, raw: unknown) {
     registryCountry,
     registryAuthority,
     groupId,
+    territoryId,
     defaultCurrency,
     defaultBusinessType,
     assignedEmployeeUserId,
@@ -291,6 +303,7 @@ export async function createCustomer(tx: DbTx, s: Scope, raw: unknown) {
       termId: defaultPaymentTermId ?? undefined,
     });
   await validateGroup(tx, s, input.groupId);
+  await assertActiveTerritory(tx, s, input.territoryId);
   const partner =
     "partnerId" in input
       ? await requirePartnerIdentity(tx, s, input.partnerId)
@@ -311,7 +324,7 @@ export async function createCustomer(tx: DbTx, s: Scope, raw: unknown) {
     where: { projectId: s.projectId },
     create: { ...scopeFields(s), lastNumber: 1 },
     update: { lastNumber: { increment: 1 } },
-    select: { lastNumber: true },
+    select: { lastNumber: true, formatPrefix: true, formatWidth: true },
   });
   const result = await tx.salesCustomerProfile.create({
     data: {
@@ -319,6 +332,7 @@ export async function createCustomer(tx: DbTx, s: Scope, raw: unknown) {
       ...data,
       partnerId: partner.id,
       number: counter.lastNumber,
+      formattedNumber: freezePartnerNumber(counter.lastNumber, counter),
     },
     select: { id: true },
   });
@@ -341,6 +355,7 @@ export async function updateCustomer(
     select: {
       version: true,
       groupId: true,
+      territoryId: true,
       defaultPaymentMethodId: true,
       defaultPaymentTermId: true,
     },
@@ -351,6 +366,12 @@ export async function updateCustomer(
   await validateEmployee(s, data.assignedEmployeeUserId);
   if (data.groupId !== existing.groupId)
     await validateGroup(tx, s, data.groupId);
+  if (
+    data.territoryId !== undefined &&
+    data.territoryId !== existing.territoryId
+  ) {
+    await assertActiveTerritory(tx, s, data.territoryId);
+  }
   const methodId =
     data.defaultPaymentMethodId !== existing.defaultPaymentMethodId
       ? (data.defaultPaymentMethodId ?? undefined)

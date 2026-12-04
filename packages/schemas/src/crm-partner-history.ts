@@ -1,12 +1,24 @@
 import { z } from "zod";
 
-export const crmPartnerChangeTypes = [
+export const crmMasterChangeTypes = [
   "update_identity",
   "save_address",
   "remove_address",
   "save_contact",
   "remove_contact",
 ] as const;
+
+export const crmPartnerChangeTypes = [
+  ...crmMasterChangeTypes,
+  "create_sales_customer",
+  "update_sales_customer",
+  "assign_sales_legacy_number",
+  "create_purchasing_supplier",
+  "update_purchasing_supplier",
+  "assign_supplier_legacy_number",
+] as const;
+
+export type PartnerChangeOperation = (typeof crmPartnerChangeTypes)[number];
 
 const cursor = z.strictObject({
   createdAt: z.iso.datetime().refine((value) => !value.startsWith("0000-")),

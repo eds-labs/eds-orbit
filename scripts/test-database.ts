@@ -142,6 +142,9 @@ const AP02_MIGRATIONS = [
   "202612040137_crm_partner_note_retention",
   "202612040138_sales_customer_assignee",
   "202612040139_sales_customer_registry",
+  "202612040140_purchasing_supplier_document_context",
+  "202612040141_partner_numbering",
+  "202612040142_sales_territory",
 ] as const;
 
 export async function extendAp02GrantProbe(query: (statement: string) => Promise<unknown>) {

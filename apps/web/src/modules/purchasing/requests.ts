@@ -47,6 +47,11 @@ export function purchasingError(error: unknown, locale: Locale) {
   const L = label(locale);
   const code = error instanceof ApiError ? error.code : "";
   switch (code) {
+    case "SUPPLIER_DOCUMENT_CHANGED":
+      return L(
+        "Die Bestellkontakte oder Adressen haben sich geändert. Prüfe deine Auswahl erneut.",
+        "The order contacts or supplier addresses changed. Review your selection again.",
+      );
     case "PURCHASE_REPLACEMENT_LIMIT":
       return L(
         "Die Menge überschreitet die noch freigebbare Retourenmenge.",

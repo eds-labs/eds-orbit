@@ -7,10 +7,10 @@ AP00 status is historical evidence. The package reports record checks run in thi
 
 | Layer | Verified | Implemented | Partial | Missing |
 | --- | ---: | ---: | ---: | ---: |
-| Database | 94 | 0 | 29 | 34 |
-| Backend | 94 | 0 | 29 | 34 |
-| Frontend | 93 | 0 | 27 | 37 |
-| Tests | 93 | 0 | 27 | 37 |
+| Database | 105 | 0 | 19 | 33 |
+| Backend | 105 | 0 | 19 | 33 |
+| Frontend | 104 | 0 | 17 | 36 |
+| Tests | 104 | 0 | 17 | 36 |
 
 ## AP02.1 — Gemeinsamer Geschäftspartnerstamm
 
@@ -29,22 +29,22 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | KUN-017 | Mobiltelefon | verified | verified | verified | verified | Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified. |
 | KUN-018 | E-Mail | verified | verified | verified | verified | Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified. |
 | KUN-019 | Bevorzugter Kontaktweg | verified | verified | verified | verified | Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified. |
-| KUN-020 | Hauptadresse | partial | partial | partial | partial | CRM supports typed international addresses, independent defaults and multiple billing/shipping records with stable IDs. Owning document delivery and billing snapshot contracts remain open. |
-| KUN-021 | Mehrere Rechnungsadressen | partial | partial | partial | partial | CRM supports typed international addresses, independent defaults and multiple billing/shipping records with stable IDs. Owning document delivery and billing snapshot contracts remain open. |
-| KUN-022 | Mehrere Lieferadressen | partial | partial | partial | partial | CRM supports typed international addresses, independent defaults and multiple billing/shipping records with stable IDs. Owning document delivery and billing snapshot contracts remain open. |
+| KUN-020 | Hauptadresse | verified | verified | verified | verified | Sales projects only versioned CRM document-address choices for the exact customer. The main address supplies the initial billing fallback, and new transactions can explicitly select or suppress it. The offer pins its chosen values. |
+| KUN-021 | Mehrere Rechnungsadressen | verified | verified | verified | verified | Sales can select individual CRM billing and shipping addresses with exact purpose and partner checks. The immutable offer retains the reviewed choices through native order and delivery, and the invoice renders its pinned billing address. Carrier labels keep their independent Logistics recipient input. |
+| KUN-022 | Mehrere Lieferadressen | verified | verified | verified | verified | Sales can select individual CRM billing and shipping addresses with exact purpose and partner checks. The immutable offer retains the reviewed choices through native order and delivery, and the invoice renders its pinned billing address. Carrier labels keep their independent Logistics recipient input. |
 | KUN-023 | Mehrere Ansprechpartner | verified | verified | verified | verified | Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified. |
 | KUN-024 | Name des Ansprechpartners | verified | verified | verified | verified | Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified. |
 | KUN-025 | Abteilung | verified | verified | verified | verified | Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified. |
 | KUN-026 | Position | verified | verified | verified | verified | Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified. |
 | KUN-027 | Kontaktdaten des Ansprechpartners | verified | verified | verified | verified | Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified. |
 | KUN-070 | Lösch- und Sperrstatus | partial | partial | partial | partial | CRM blocking metadata and independent profile archival exist. ERP-wide privacy handling, blocking effects and erasure policy remain open. |
-| KUN-074 | Änderungshistorie | partial | partial | partial | partial | Current CRM owners can page redacted native identity, address and contact operations. Comprehensive Sales and other source changes remain separate. |
+| KUN-074 | Änderungshistorie | verified | verified | verified | verified | The CRM owner history combines allowlisted CRM and native Sales/Purchasing profile events for the exact current partner. Source authorization precedes pagination. Returned data is limited to event ID, operation and timestamp. |
 | LIE-004 | Name | verified | verified | verified | verified | The CRM rename retains the canonical partner ID and projects the new name in Sales, Purchasing and Inventory. Historical document values remain pinned. |
-| LIE-006 | Adressen | partial | partial | partial | partial | CRM supports typed international addresses, independent defaults and multiple billing/shipping records with stable IDs. Owning document delivery and billing snapshot contracts remain open. |
-| LIE-008 | Ansprechpartner Vertrieb | partial | partial | partial | partial | Four typed contact purposes round-trip under the CRM audience. Supplier-audience dispatch, purchase document use and independent Purchasing visibility remain open. |
-| LIE-009 | Ansprechpartner Innendienst | partial | partial | partial | partial | Four typed contact purposes round-trip under the CRM audience. Supplier-audience dispatch, purchase document use and independent Purchasing visibility remain open. |
-| LIE-010 | Ansprechpartner Buchhaltung | partial | partial | partial | partial | Four typed contact purposes round-trip under the CRM audience. Supplier-audience dispatch, purchase document use and independent Purchasing visibility remain open. |
-| LIE-011 | Ansprechpartner Support | partial | partial | partial | partial | Four typed contact purposes round-trip under the CRM audience. Supplier-audience dispatch, purchase document use and independent Purchasing visibility remain open. |
+| LIE-006 | Adressen | partial | partial | partial | partial | Warehouse purchase drafts and issued orders keep an optional frozen ordering, main or business supplier address. Warehouse ship-to has its own snapshot. Supplier billing and returns still need their Finance and dispatch contracts. |
+| LIE-008 | Ansprechpartner Vertrieb | verified | verified | verified | verified | Purchasing writers with current CRM access can select a contact in the relevant CRM supplier role. The exact minimal contact snapshot remains in a prepared warehouse draft and its issued order, disabled for unauthorized readers. Supplier dispatch remains a separate action. |
+| LIE-009 | Ansprechpartner Innendienst | verified | verified | verified | verified | Purchasing writers with current CRM access can select a contact in the relevant CRM supplier role. The exact minimal contact snapshot remains in a prepared warehouse draft and its issued order, disabled for unauthorized readers. Supplier dispatch remains a separate action. |
+| LIE-010 | Ansprechpartner Buchhaltung | verified | verified | verified | verified | Purchasing writers with current CRM access can select a contact in the relevant CRM supplier role. The exact minimal contact snapshot remains in a prepared warehouse draft and its issued order, disabled for unauthorized readers. Supplier dispatch remains a separate action. |
+| LIE-011 | Ansprechpartner Support | verified | verified | verified | verified | Purchasing writers with current CRM access can select a contact in the relevant CRM supplier role. The exact minimal contact snapshot remains in a prepared warehouse draft and its issued order, disabled for unauthorized readers. Supplier dispatch remains a separate action. |
 
 ## AP02.2 — Kundenverwaltung
 
@@ -52,7 +52,7 @@ AP00 status is historical evidence. The package reports record checks run in thi
 
 | ID | Requirement | Database | Backend | Frontend | Tests | Next work or evidence |
 | --- | --- | --- | --- | --- | --- | --- |
-| KUN-001 | Kundennummer | partial | partial | partial | partial | Immutable project-local numbering works, including concurrent creation. Customer number import/backfill and configurable formatting remain open. |
+| KUN-001 | Kundennummer | verified | verified | verified | verified | The existing project-local customer counter supports a versioned prefix and padding for new profiles. Existing canonical IDs and numbers are immutable. Explicit, scope-checked legacy aliases can be previewed and applied without renumbering, with collision and version protection. |
 | KUN-002 | Debitorennummer | missing | missing | missing | missing | A customer-specific debtor account/number and migration from existing references are absent. |
 | KUN-005 | Kunde seit | verified | verified | verified | verified | Sales profile edits round-trip with scoped identity and authorization, including ISO leap-day dating, trimmed optional text and an HTTP(S) website. |
 | KUN-007 | Rechtsform | verified | verified | verified | verified | Sales profile edits round-trip with scoped identity and authorization, including ISO leap-day dating, trimmed optional text and an HTTP(S) website. |
@@ -71,7 +71,7 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | KUN-044 | Bankverbindungen | missing | missing | missing | missing | No customer bank-account relation. Assess access and need before collecting sensitive banking data. |
 | KUN-045 | SEPA-Mandate | missing | missing | missing | missing | Define separate mandate lifecycle, authority, version and revocation without widening access. |
 | KUN-050 | Vertriebsmitarbeiter | verified | verified | verified | verified | Sales owners can assign one eligible scoped Sales member. Existing project and module roles determine eligibility and a revoked assignment hides the former name and ID. Assignment confers no permissions. |
-| KUN-051 | Vertriebsgebiet | missing | missing | missing | missing | Set territory taxonomy, date/role requirements and whether derived from master address. |
+| KUN-051 | Vertriebsgebiet | verified | verified | verified | verified | Sales owners manage a project-scoped territory directory with stable code, name and archive state. Sales editors can associate one eligible territory in the versioned customer profile. Existing assignments to archived territory remain visible. |
 | KUN-068 | Einwilligungen | missing | missing | missing | missing | Design purpose, channel, consent evidence and revocation/access handling with applicable policy. |
 | KUN-069 | Newsletterstatus | missing | missing | missing | missing | Define external source, subscription purpose, effective source of truth and opt-out sync. |
 | STD-001 | Kundengruppen | verified | verified | verified | verified | Scoped unique groups, assignments, archived-group retention, project denial, UI management and filtering are covered. Pricing interpretation is a separate AP03 contract. |
@@ -82,7 +82,7 @@ AP00 status is historical evidence. The package reports record checks run in thi
 
 | ID | Requirement | Database | Backend | Frontend | Tests | Next work or evidence |
 | --- | --- | --- | --- | --- | --- | --- |
-| LIE-001 | Lieferantennummer | partial | partial | partial | partial | Purchasing allocates immutable supplier numbers with concurrency protection; format configuration and conversion of legacy data remain open. |
+| LIE-001 | Lieferantennummer | verified | verified | verified | verified | The existing project-local supplier counter supports the versioned format and immutable issuance. A privileged preview and explicit apply bind stable legacy numbers to exact supplier profiles without changing existing native references. |
 | LIE-002 | Kreditorennummer | missing | missing | missing | missing | Create supplier creditor identity if bookkeeping requires it, linked to shared party. |
 | LIE-003 | Eigene Kundennummer beim Lieferanten | verified | verified | verified | verified | The native Purchasing profile preserves the exact own-customer reference with leading zeros across quick/full drafts and persisted reads. |
 | LIE-005 | Rechtsform | verified | verified | verified | verified | Purchasing owns independent legal form and HTTP(S) website values, verified through native quick/full view, exact API reads, role and validation cases. |
