@@ -13,6 +13,11 @@ import type { z } from "zod";
 import type { orderDraft } from "../../../packages/schemas/src/purchasing-order-drafts.ts";
 import type { PurchaseOrder } from "../../../packages/schemas/src/purchasing-orders.ts";
 import type {
+  DeliveryTerm,
+  DeliveryTermPage,
+  SupplierDeliveryTermView,
+} from "../../../packages/schemas/src/purchasing-delivery-terms.ts";
+import type {
   SupplierPaymentMethodOptionsView,
   SupplierPaymentTermOptionsView,
 } from "../../../packages/schemas/src/purchasing-payment-terms.ts";
@@ -1552,6 +1557,275 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         ).not.toHaveProperty("paymentMethod");
       } finally {
         await setFinanceEnabled(true);
+      }
+    });
+
+    it("inherits native delivery terms, supports explicit alternatives and pins the reviewed revision through release", async () => {
+      const templates = "/purchasing/delivery-terms";
+      const drafts = "/purchasing/order-drafts";
+      type Draft = z.output<typeof orderDraft>;
+      const identity = await scoped(workspaceId, projectId, (tx) =>
+        tx.financeCounterparty.create({
+          data: {
+            id: randomUUID(),
+            workspaceId,
+            projectId,
+            name: "Synthetic delivery supplier",
+            normalizedName: "synthetic delivery supplier",
+          },
+        }),
+      );
+      const vendor = await success<Supplier>(
+        request("POST", "/purchasing/suppliers", { partnerId: identity.id }),
+      );
+      const supplierPath = `/purchasing/suppliers/${vendor.id}`;
+      const defaultPath = supplierPath + "/delivery-term";
+
+      const receiving = {
+        code: "bay-3",
+        name: "Receiving bay",
+        terms: "Deliver to bay 3. Include the purchase order number.",
+      };
+      await failure(
+        request("POST", templates, receiving, "editor"),
+        403,
+        "FORBIDDEN",
+      );
+      const original = await success<DeliveryTerm>(
+        request("POST", templates, receiving),
+      );
+      expect(original).toMatchObject({
+        code: "BAY-3",
+        version: 1,
+        active: true,
+      });
+      await failure(
+        request("POST", templates, receiving),
+        409,
+        "DELIVERY_TERM_CODE_TAKEN",
+      );
+      const concurrent = await Promise.all(
+        [1, 2].map(() =>
+          request("POST", templates, {
+            code: "CONCURRENT",
+            name: "Receiving office",
+            terms: "Report to the receiving office.",
+          }),
+        ),
+      );
+      expect(concurrent.map((response) => response.statusCode).sort()).toEqual([
+        200, 409,
+      ]);
+      expect(
+        concurrent.find((response) => response.statusCode === 409)?.json(),
+      ).toMatchObject({ error: { code: "DELIVERY_TERM_CODE_TAKEN" } });
+      const alt = await success<DeliveryTerm>(
+        request("POST", templates, {
+          code: "PICKUP",
+          name: "Warehouse pickup",
+          terms: "Pack for collection at the counter.",
+        }),
+      );
+      const foreign = await success<DeliveryTerm>(
+        request(
+          "POST",
+          templates,
+          { ...receiving, terms: "Elsewhere only" },
+          "owner",
+          otherProjectId,
+        ),
+      );
+      const list = await success<DeliveryTermPage>(
+        request("GET", templates + "?q=bay", undefined, "viewer"),
+      );
+      expect(list.items).toEqual([original]);
+      await failure(
+        request(
+          "PUT",
+          defaultPath,
+          { supplierVersion: vendor.version, termId: original.id },
+          "editor",
+        ),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        request("PUT", defaultPath, {
+          supplierVersion: vendor.version,
+          termId: foreign.id,
+        }),
+        409,
+        "PURCHASE_DELIVERY_TERM_UNAVAILABLE",
+      );
+      const assigned = await success<SupplierDeliveryTermView>(
+        request("PUT", defaultPath, {
+          supplierVersion: vendor.version,
+          termId: original.id,
+        }),
+      );
+      expect(assigned.defaultTerm).toEqual(original);
+      expect(assigned.supplierVersion).toBe(vendor.version + 1);
+      await failure(
+        request("PUT", defaultPath, {
+          supplierVersion: vendor.version,
+          termId: alt.id,
+        }),
+        409,
+        "VERSION_CONFLICT",
+      );
+
+      const article = await success<{ id: string }>(
+        request("POST", "/inventory/articles", {
+          sku: "AP02-DRAFT-DELIVERY-TERMS",
+          name: "Synthetic delivery item",
+          baseUnitCode: "piece",
+          location: "Fixture delivery bay",
+          activate: true,
+        }),
+      );
+      const source = await success<{ id: string; version: number }>(
+        request("POST", supplierPath + "/sources", {
+          articleId: article.id,
+          supplierSku: "DELIVERY-001",
+        }),
+      );
+      const price = await success<SourcePrice>(
+        request("POST", `${supplierPath}/sources/${source.id}/prices`, {
+          version: source.version,
+          unitCode: "piece",
+          currency: "EUR",
+          net: "9.50",
+          validFrom: "2026-01-01",
+        }),
+      );
+      const input = {
+        requestId: randomUUID(),
+        supplierId: vendor.id,
+        currency: "EUR",
+        priceOn: "2026-12-01",
+        expectedDeliveryTerm: { id: original.id, version: 1 },
+        lines: [
+          {
+            sourceId: source.id,
+            expectedSourceVersion: price.sourceVersion,
+            expectedPriceId: price.id,
+            unitCode: "piece",
+            quantity: "1",
+          },
+        ],
+      };
+      const save = (override: object) =>
+        request(
+          "POST",
+          drafts,
+          { ...input, requestId: randomUUID(), ...override },
+          "editor",
+        );
+      const inherited = await success<Draft>(
+        request("POST", drafts, input, "editor"),
+      );
+      expect(inherited.deliveryTerm).toEqual({
+        id: original.id,
+        code: original.code,
+        name: original.name,
+        terms: original.terms,
+        version: 1,
+      });
+      const manual = await success<Draft>(
+        save({
+          deliveryTermId: alt.id,
+          expectedDeliveryTerm: { id: alt.id, version: alt.version },
+        }),
+      );
+      expect(manual.deliveryTerm).toMatchObject({
+        id: alt.id,
+        terms: alt.terms,
+      });
+      expect(
+        await success<Draft>(
+          save({ deliveryTermId: null, expectedDeliveryTerm: null }),
+        ),
+      ).not.toHaveProperty("deliveryTerm");
+      await failure(
+        save({
+          deliveryTermId: foreign.id,
+          expectedDeliveryTerm: { id: foreign.id, version: foreign.version },
+        }),
+        409,
+        "PURCHASE_DELIVERY_TERM_UNAVAILABLE",
+      );
+      await failure(
+        save({ expectedDeliveryTerm: { id: alt.id, version: alt.version } }),
+        409,
+        "PURCHASE_DELIVERY_TERM_CHANGED",
+      );
+
+      const updated = await success<DeliveryTerm>(
+        request("PATCH", `${templates}/${original.id}`, {
+          name: original.name,
+          terms: "Changed after the draft was saved.",
+          active: true,
+          version: original.version,
+        }),
+      );
+      expect(updated.version).toBe(2);
+      await failure(save({}), 409, "PURCHASE_DELIVERY_TERM_CHANGED");
+      const latest = await success<Draft>(
+        save({ expectedDeliveryTerm: { id: original.id, version: 2 } }),
+      );
+      expect(latest.deliveryTerm).toMatchObject({
+        terms: updated.terms,
+        version: 2,
+      });
+      await success(
+        request("PATCH", `${templates}/${original.id}`, {
+          name: updated.name,
+          terms: updated.terms,
+          active: false,
+          version: updated.version,
+        }),
+      );
+      await failure(save({}), 409, "PURCHASE_DELIVERY_TERM_UNAVAILABLE");
+      expect(await success(request("POST", drafts, input, "editor"))).toEqual(
+        inherited,
+      );
+      expect(
+        (await success<SupplierDeliveryTermView>(request("GET", defaultPath)))
+          .defaultTerm,
+      ).toMatchObject({ id: original.id, active: false });
+
+      const finance = (enabled: boolean) =>
+        scoped(workspaceId, projectId, (tx) =>
+          tx.projectModule.updateMany({
+            where: { projectId, moduleId: "finance" },
+            data: { enabled },
+          }),
+        );
+      await finance(false);
+      try {
+        const issue = {
+          requestId: randomUUID(),
+          shipTo: {
+            name: "Synthetic delivery consignee",
+            street: "1 Fixture Road",
+            postalCode: "10115",
+            city: "Berlin",
+            country: "DE",
+          },
+        };
+        const issuePath = `${drafts}/${inherited.id}/issue`;
+        const issued = await success<PurchaseOrder>(
+          request("POST", issuePath, issue),
+        );
+        expect(issued.deliveryTerm).toEqual(inherited.deliveryTerm);
+        expect(await success(request("POST", issuePath, issue))).toEqual(
+          issued,
+        );
+        expect(
+          await success(request("GET", `/purchasing/orders/${issued.id}`)),
+        ).toEqual(issued);
+      } finally {
+        await finance(true);
       }
     });
   },

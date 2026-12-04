@@ -21,6 +21,8 @@ import {
 } from "../../../../../packages/module-contracts/src/domain-values.ts";
 import { randomUUID, createHash } from "node:crypto";
 import { z } from "zod";
+import { salesDeliverySelection } from "../../../../../packages/schemas/src/sales-delivery-details.ts";
+import { pinOfferDeliveryDetails } from "./delivery-details.ts";
 import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { contentLimits } from "../../../../../packages/schemas/src/inventory-content.ts";
@@ -54,6 +56,7 @@ import {
   invoiceDetail,
   assertIncomeCategory,
   paymentCalendarDeadline,
+  paymentInstallmentSchedule,
 } from "../finance/contract.ts";
 
 import {
@@ -318,6 +321,7 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
       paymentConditions: paymentConditionSelection.nullable().optional(),
       expectedDefaultBusinessType: salesBusinessType.optional(),
       addressSelection: salesDocumentAddressSelection.optional(),
+      deliverySelection: salesDeliverySelection.optional(),
       snapshot: offerDraft,
     })
     .strict()
@@ -333,7 +337,8 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
   const requestHash = hash(
     i.paymentConditions === undefined &&
       i.expectedDefaultBusinessType === undefined &&
-      i.addressSelection === undefined
+      i.addressSelection === undefined &&
+      i.deliverySelection === undefined
       ? i.snapshot
       : {
           snapshot: i.snapshot,
@@ -342,6 +347,9 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
           ...(i.addressSelection === undefined
             ? {}
             : { addressSelection: i.addressSelection }),
+          ...(i.deliverySelection === undefined
+            ? {}
+            : { deliverySelection: i.deliverySelection }),
         },
   );
   if (previous) {
@@ -383,7 +391,7 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
             revision: { lt: i.revision },
           },
           orderBy: { revision: "desc" },
-          select: { setSnapshots: true, snapshot: true },
+          select: { id: true, setSnapshots: true, snapshot: true },
         })
       : null;
   const previousSnapshot = previousRevision
@@ -526,6 +534,14 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
     },
     omit: omittedOfferFields,
   });
+  await pinOfferDeliveryDetails(
+    tx,
+    s,
+    row.id,
+    previousRevision?.id,
+    customer,
+    i.deliverySelection,
+  );
   await audit(tx, s, "sales.offer.created", row.id, { revision: i.revision });
   return row;
 }
@@ -1125,6 +1141,11 @@ export async function issueDelivery(
     (term
       ? paymentCalendarDeadline(i.issueDate, term.dueDays)
       : fail("DUE_DATE_REQUIRED"));
+  if (
+    term?.installments &&
+    dueDate !== paymentCalendarDeadline(i.issueDate, term.dueDays)
+  )
+    fail("PAYMENT_INSTALLMENT_DEADLINE_MISMATCH");
   const discountUntil = term?.discount
     ? paymentCalendarDeadline(i.issueDate, term.discount.days)
     : null;
@@ -1177,6 +1198,13 @@ export async function issueDelivery(
       }) => l,
     ),
   };
+  const total = lines.reduce(
+    (a, l) =>
+      a +
+      parseAmount(l.amount, original.currency) +
+      parseAmount(l.tax, original.currency),
+    0n,
+  );
   const booking =
     (await canPostIssuedDocument(tx, s)) && lines.every((l) => l.categoryId)
       ? await postIssuedDocument(tx, s, {
@@ -1185,13 +1213,17 @@ export async function issueDelivery(
           document: bookingInput,
         })
       : null;
-  const total = lines.reduce(
-    (a, l) =>
-      a +
-      parseAmount(l.amount, original.currency) +
-      parseAmount(l.tax, original.currency),
-    0n,
-  );
+  const installments = term?.installments
+    ? paymentInstallmentSchedule(
+        i.issueDate,
+        total,
+        CURRENCY_DECIMALS[original.currency],
+        term.installments,
+      ).map(({ dueOn, amountMicros }) => ({
+        dueOn,
+        amount: formatMicros(amountMicros, original.currency),
+      }))
+    : undefined;
   const snapshot = {
     number,
     issuer: issuer.snapshot,
@@ -1224,6 +1256,7 @@ export async function issueDelivery(
       return articleId ? { ...line, articleId } : line;
     }),
     total: formatMicros(total, original.currency),
+    ...(installments ? { installments } : {}),
   };
   let pdf: Buffer;
   try {

@@ -73,6 +73,7 @@ export function invoicePdf(snapshot: {
   dueDate: string;
   paymentConditions?: { term?: { discount: { basisPoints: number } | null } };
   discountUntil?: string | null;
+  installments?: { dueOn: string; amount: string }[];
   deliveredOn: string;
   total: string;
   lines: Array<{
@@ -95,9 +96,14 @@ export function invoicePdf(snapshot: {
   };
   const discount = snapshot.paymentConditions?.term?.discount;
   const discountRows: string[] = [];
+  const german = snapshot.contentLanguage?.split("-")[0].toLowerCase() === "de";
+  const installments =
+    snapshot.installments?.map(
+      ({ dueOn, amount }, index) =>
+        `${german ? "Rate" : "Installment"} ${index + 1}: ${amount} ${snapshot.currency} / ${dueOn}`,
+    ) ?? [];
+
   if (discount && snapshot.discountUntil) {
-    const german =
-      snapshot.contentLanguage?.split("-")[0].toLowerCase() === "de";
     const rate = new Intl.NumberFormat(german ? "de" : "en", {
       maximumFractionDigits: 2,
     }).format(discount.basisPoints / 100);
@@ -111,6 +117,7 @@ export function invoicePdf(snapshot: {
     `Invoice ${snapshot.number}`,
     `Issued ${snapshot.issueDate} | Due ${snapshot.dueDate}`,
     ...discountRows,
+    ...installments,
     `Delivery ${snapshot.deliveredOn}`,
     "Issuer",
     ...flatten(snapshot.issuer),

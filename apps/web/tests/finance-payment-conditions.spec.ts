@@ -74,3 +74,59 @@ test("manages versioned project payment definitions on desktop and mobile", asyn
   await panel.getByLabel("Show archived").check();
   await expect(panel.getByText(revisedName, { exact: true })).toBeVisible();
 });
+
+test("validates and reopens a versioned installment plan", async ({
+  page,
+}, testInfo) => {
+  const { projectId } = JSON.parse(readFileSync(SEED, "utf8")) as {
+    projectId: string;
+  };
+  const code = `PLAN-${randomUUID().slice(0, 8).toUpperCase()}`;
+  const name = `Synthetic installment term ${code}`;
+  await signIn(page);
+  await page.goto(`/manage/p/${projectId}/modules/finance/payment-conditions`);
+  const panel = page.getByRole("region", { name: "Payment methods and terms" });
+  await panel.getByLabel("Definition type").selectOption("term");
+  await panel.getByRole("button", { name: "New definition" }).click();
+  await panel.getByLabel("Code", { exact: true }).fill(code);
+  await panel.getByLabel("Name", { exact: true }).fill(name);
+  await panel
+    .getByRole("checkbox", { name: "Installment plan", exact: true })
+    .check();
+  await panel.getByLabel("2. Share (%)", { exact: true }).fill("40");
+  await panel.getByRole("button", { name: "Save definition" }).click();
+  await expect(
+    panel.getByText("Enter increasing due days and shares that total 100%."),
+  ).toBeVisible();
+  await panel.getByLabel("2. Share (%)", { exact: true }).fill("50");
+  const save = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      response.url().endsWith("/finance/payment-conditions"),
+  );
+  await panel.getByRole("button", { name: "Save definition" }).click();
+  const response = await save;
+  expect(response.ok(), await response.text()).toBeTruthy();
+  expect(await response.json()).toMatchObject({
+    dueDays: 30,
+    discount: null,
+    installments: [
+      { days: 0, basisPoints: 5000 },
+      { days: 30, basisPoints: 5000 },
+    ],
+  });
+  const row = panel.getByRole("listitem").filter({ hasText: name });
+  await row.getByRole("button", { name: `Edit ${name}`, exact: true }).click();
+  await expect(panel.getByLabel("2. Days", { exact: true })).toHaveValue("30");
+  for (const width of [1440, 761, 760, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+      .toBeLessThanOrEqual(width);
+    if (width === 390) {
+      await page.screenshot({
+        path: testInfo.outputPath("ap02-installment-plan-390.png"),
+      });
+    }
+  }
+});

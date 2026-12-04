@@ -44,6 +44,14 @@ export const paymentConditionText = {
     validUntil: "Valid until",
     dueDays: "Net payment days",
     discount: "Early-payment discount",
+    installments: "Installment plan",
+    installmentDays: "Days",
+    installmentPercent: "Share (%)",
+    addInstallment: "Add installment",
+    removeInstallment: "Remove last installment",
+    invalidInstallments:
+      "Enter increasing due days and shares that total 100%.",
+
     discountDays: "Discount deadline in days",
     percent: "Discount (%)",
     previous: "Previous page",
@@ -80,6 +88,14 @@ export const paymentConditionText = {
     validUntil: "Gültig bis",
     dueDays: "Netto-Zahlungsziel in Tagen",
     discount: "Skonto",
+    installments: "Ratenplan",
+    installmentDays: "Tage",
+    installmentPercent: "Anteil (%)",
+    addInstallment: "Rate hinzufügen",
+    removeInstallment: "Letzte Rate entfernen",
+    invalidInstallments:
+      "Gib aufsteigende Fristen und Anteile mit insgesamt 100 % ein.",
+
     discountDays: "Skontofrist in Tagen",
     percent: "Skonto (%)",
     previous: "Vorherige Seite",
@@ -107,6 +123,7 @@ type Draft = {
   hasDiscount: boolean;
   discountDays: string;
   discountPercent: string;
+  installments: { days: string; percent: string }[] | null;
 };
 
 function makeDraft(record?: PaymentCondition): Draft {
@@ -123,6 +140,11 @@ function makeDraft(record?: PaymentCondition): Draft {
     hasDiscount: Boolean(discount),
     discountDays: String(discount?.days ?? 0),
     discountPercent: discount ? String(discount.basisPoints / 100) : "",
+    installments:
+      terms?.installments?.map(({ days, basisPoints }) => ({
+        days: String(days),
+        percent: String(basisPoints / 100),
+      })) ?? null,
   };
 }
 
@@ -190,7 +212,12 @@ export function PaymentConditions() {
       validUntil: draft.validUntil || null,
       ...(kind === "term"
         ? {
-            dueDays: Number(draft.dueDays),
+            dueDays: Number(draft.installments?.at(-1)?.days ?? draft.dueDays),
+            installments:
+              draft.installments?.map(({ days, percent }) => ({
+                days: days.trim() ? Number(days) : NaN,
+                basisPoints: percentToBasisPoints(percent),
+              })) ?? null,
             discount: draft.hasDiscount
               ? {
                   days: Number(draft.discountDays),
@@ -250,7 +277,10 @@ export function PaymentConditions() {
   );
   function input(
     label: string,
-    key: Exclude<keyof Draft, "id" | "version" | "hasDiscount">,
+    key: Exclude<
+      keyof Draft,
+      "id" | "version" | "hasDiscount" | "installments"
+    >,
     props: React.ComponentProps<typeof Input> = {},
     name = key as string,
   ) {
@@ -355,6 +385,7 @@ export function PaymentConditions() {
                 min: draft.validFrom || undefined,
               })}
               {kind === "term" &&
+                !draft.installments &&
                 input(t.dueDays, "dueDays", {
                   type: "number",
                   min: 0,
@@ -367,14 +398,127 @@ export function PaymentConditions() {
                 <label className="settings-check">
                   <input
                     type="checkbox"
-                    checked={draft.hasDiscount}
-                    onChange={(event) =>
-                      setDraft({ ...draft, hasDiscount: event.target.checked })
-                    }
+                    checked={draft.installments !== null}
+                    onChange={(event) => {
+                      setInvalid(null);
+                      setDraft(
+                        event.currentTarget.checked
+                          ? {
+                              ...draft,
+                              hasDiscount: false,
+                              installments: [
+                                { days: "0", percent: "50" },
+                                {
+                                  days:
+                                    Number(draft.dueDays) > 0
+                                      ? draft.dueDays
+                                      : "30",
+                                  percent: "50",
+                                },
+                              ],
+                            }
+                          : { ...draft, installments: null },
+                      );
+                    }}
                   />
-                  {t.discount}
+                  {t.installments}
                 </label>
-                {draft.hasDiscount && (
+                {draft.installments && (
+                  <div className="grid gap-3">
+                    {invalid?.startsWith("installments") && (
+                      <Alert kind="error">{t.invalidInstallments}</Alert>
+                    )}
+                    {draft.installments.map((entry, index) => (
+                      <div className="grid grid-cols-2 gap-3" key={index}>
+                        {(["days", "percent"] as const).map((part) => (
+                          <label key={part} className="min-w-0">
+                            {index + 1}.{" "}
+                            {part === "days"
+                              ? t.installmentDays
+                              : t.installmentPercent}
+                            <Input
+                              name={
+                                index === 0 && part === "days"
+                                  ? "installments"
+                                  : `installments-${index}-${part}`
+                              }
+                              type={part === "days" ? "number" : "text"}
+                              inputMode={
+                                part === "days" ? "numeric" : "decimal"
+                              }
+                              min={part === "days" ? 0 : undefined}
+                              max={part === "days" ? 365 : undefined}
+                              required
+                              value={entry[part]}
+                              onChange={(event) => {
+                                const value = event.currentTarget.value;
+                                setInvalid(null);
+                                setDraft({
+                                  ...draft,
+                                  installments: draft.installments!.map(
+                                    (row, position) =>
+                                      position === index
+                                        ? { ...row, [part]: value }
+                                        : row,
+                                  ),
+                                });
+                              }}
+                            />
+                          </label>
+                        ))}
+                      </div>
+                    ))}
+                    <div className="flex flex-wrap gap-2">
+                      {draft.installments.length < 12 && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() =>
+                            setDraft({
+                              ...draft,
+                              installments: [
+                                ...draft.installments!,
+                                { days: "", percent: "" },
+                              ],
+                            })
+                          }
+                        >
+                          {t.addInstallment}
+                        </Button>
+                      )}
+                      {draft.installments.length > 2 && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() =>
+                            setDraft({
+                              ...draft,
+                              installments: draft.installments!.slice(0, -1),
+                            })
+                          }
+                        >
+                          {t.removeInstallment}
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                )}
+                {!draft.installments && (
+                  <label className="settings-check">
+                    <input
+                      type="checkbox"
+                      checked={draft.hasDiscount}
+                      onChange={(event) =>
+                        setDraft({
+                          ...draft,
+                          hasDiscount: event.target.checked,
+                        })
+                      }
+                    />
+                    {t.discount}
+                  </label>
+                )}
+                {!draft.installments && draft.hasDiscount && (
                   <div className="finance-inline">
                     {input(
                       t.discountDays,
@@ -427,6 +571,8 @@ export function PaymentConditions() {
                     {row.kind === "term" && (
                       <span>
                         {t.dueDays} {row.dueDays}
+                        {row.installments &&
+                          ` · ${t.installments} (${row.installments.length})`}
                         {row.discount &&
                           ` · ${t.discount} ${new Intl.NumberFormat(locale).format(row.discount.basisPoints / 100)} % · ${t.discountDays} ${row.discount.days}`}
                       </span>

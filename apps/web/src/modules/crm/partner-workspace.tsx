@@ -33,6 +33,7 @@ import { PartnerLogisticsHistory } from "./partner-logistics-history";
 import { PartnerPurchasingHistory } from "./partner-purchasing-history";
 import { PartnerSalesHistory } from "./partner-sales-history";
 import { PartnerSupportHistory } from "./partner-support-history";
+import { PartnerTaxIdentifiers } from "./partner-tax-identifiers";
 import { PartnerWorkHistory } from "./partner-work-history";
 import {
   childLabel,
@@ -52,6 +53,7 @@ type PartnerSection =
   | Section
   | "sales"
   | "finance"
+  | "tax"
   | "logistics"
   | "contracts"
   | "support"
@@ -344,6 +346,14 @@ function ScopedWorkspace({
       : []),
     { id: "sales", label: L("Vertriebshistorie", "Sales history") },
     { id: "finance", label: L("Finanzhistorie", "Finance history") },
+    ...(owner
+      ? [
+          {
+            id: "tax" as const,
+            label: L("Steuerkennzeichen", "Tax identifiers"),
+          },
+        ]
+      : []),
     { id: "logistics", label: L("Logistikhistorie", "Logistics history") },
     { id: "contracts", label: L("Vertragshistorie", "Contract history") },
     { id: "support", label: L("Supporttickets", "Support tickets") },
@@ -441,6 +451,15 @@ function ScopedWorkspace({
         <PartnerSalesHistory partnerId={partner.id} collapsible={false} />
       ) : section === "finance" ? (
         <PartnerFinanceHistory partnerId={partner.id} />
+      ) : section === "tax" ? (
+        owner ? (
+          <PartnerTaxIdentifiers
+            key={partner.id}
+            path={base + "/" + partner.id + "/tax-identifiers"}
+            locale={locale}
+            blocked={Boolean(partner.blockedAt)}
+          />
+        ) : null
       ) : section === "logistics" ? (
         <PartnerLogisticsHistory partnerId={partner.id} />
       ) : section === "contracts" ? (

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { salesDeliveryDefaultsView } from "./sales-delivery-details.ts";
 import { paymentConditionKind } from "./payment-conditions.ts";
 
 export const customerConditionOptionsQuery = z.strictObject({
@@ -33,6 +34,7 @@ export const salesBusinessType = z.enum(["B2B", "B2C"]);
 export const customerOfferDefaultsView = z.strictObject({
   defaultBusinessType: salesBusinessType.optional(),
   customerArchived: z.literal(true).optional(),
+  deliveryDefaults: salesDeliveryDefaultsView.optional(),
   defaultCurrency: z.string().nullable(),
   defaultPaymentMethodId: z.uuid().nullable(),
   defaultPaymentTermId: z.uuid().nullable(),

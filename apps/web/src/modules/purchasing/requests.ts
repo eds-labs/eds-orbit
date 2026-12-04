@@ -47,6 +47,17 @@ export function purchasingError(error: unknown, locale: Locale) {
   const L = label(locale);
   const code = error instanceof ApiError ? error.code : "";
   switch (code) {
+    case "PURCHASE_DELIVERY_TERM_CHANGED":
+    case "PURCHASE_DELIVERY_TERM_UNAVAILABLE":
+      return L(
+        "Die Lieferbedingungen haben sich geändert oder sind nicht mehr aktiv. Prüfe deine Auswahl erneut.",
+        "Delivery terms changed or are no longer active. Review your selection again.",
+      );
+    case "DELIVERY_TERM_CODE_TAKEN":
+      return L(
+        "Dieser Code wird bereits für Lieferbedingungen verwendet.",
+        "This delivery terms code is already in use.",
+      );
     case "SUPPLIER_DOCUMENT_CHANGED":
       return L(
         "Die Bestellkontakte oder Adressen haben sich geändert. Prüfe deine Auswahl erneut.",

@@ -22,6 +22,7 @@ import {
   purchasingPriceUnits,
 } from "../inventory/contract.ts";
 import { effectivePrice } from "./prices.ts";
+import { resolveDraftDeliveryTerm } from "./delivery-terms.ts";
 
 type DraftQuery = z.output<typeof orderDraftQuery>;
 type DraftInput = z.output<typeof createOrderDraft>;
@@ -131,6 +132,9 @@ export async function orderDraftDetail(
       : { defaultCurrencySupplierVersion: row.defaultCurrencySupplierVersion }),
     paymentTerm: row.paymentTermSnapshot,
     ...(supplierDocument && { supplierDocument }),
+    ...(row.deliveryTermSnapshot !== null && {
+      deliveryTerm: row.deliveryTermSnapshot,
+    }),
     ...(row.paymentMethodSnapshot === null
       ? {}
       : { paymentMethod: row.paymentMethodSnapshot }),
@@ -234,6 +238,7 @@ export async function saveOrderDraft(
       partnerId: true,
       version: true,
       defaultPurchaseCurrency: true,
+      defaultDeliveryTermId: true,
       defaultPaymentTermId: true,
       defaultPaymentMethodId: true,
     },
@@ -277,6 +282,14 @@ export async function saveOrderDraft(
   const paymentMethodId = inheritPaymentMethod
     ? supplier.defaultPaymentMethodId
     : input.paymentMethodId;
+  const deliveryTerm = await resolveDraftDeliveryTerm(
+    tx,
+    scope,
+    input.deliveryTermId === undefined
+      ? supplier.defaultDeliveryTermId
+      : input.deliveryTermId,
+    input.expectedDeliveryTerm,
+  );
   const supplierDocument = input.supplierDocument
     ? await supplierDocumentSnapshot(
         tx,
@@ -310,6 +323,7 @@ export async function saveOrderDraft(
       version: term.version,
       dueDays: term.dueDays,
       discount: term.discount,
+      ...(term.installments ? { installments: term.installments } : {}),
       ...(inheritPaymentTerm ? { supplierVersion: supplier.version } : {}),
     };
   }
@@ -368,6 +382,7 @@ export async function saveOrderDraft(
       paymentTermSnapshot: paymentTerm ?? Prisma.DbNull,
       paymentMethodSnapshot: paymentMethod ?? Prisma.DbNull,
       supplierDocumentSnapshot: supplierDocument ?? Prisma.DbNull,
+      deliveryTermSnapshot: deliveryTerm ?? Prisma.DbNull,
     },
   });
   await tx.purchasingOrderDraftLine.createMany({ data: rows });

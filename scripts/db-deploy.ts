@@ -375,13 +375,15 @@ try {
   await migrator.query('GRANT UPDATE ("lastNumber") ON "FinancePartyNumberCounter" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "FinancePaymentCondition" TO orbit_app');
   await migrator.query(
-    'GRANT UPDATE ("name","validFrom","validUntil","dueDays","discountDays","discountBasisPoints","version","updatedAt","archivedAt") ON "FinancePaymentCondition" TO orbit_app',
+    'GRANT UPDATE ("name","validFrom","validUntil","dueDays","discountDays","discountBasisPoints","installments","version","updatedAt","archivedAt") ON "FinancePaymentCondition" TO orbit_app',
   );
+  await migrator.query('GRANT SELECT,INSERT ON "PurchasingDeliveryTerm" TO orbit_app');
+  await migrator.query('GRANT UPDATE ("name","terms","version","active") ON "PurchasingDeliveryTerm" TO orbit_app');
   await migrator.query(
     'GRANT SELECT,INSERT ON "PurchasingSupplier","PurchasingSupplierGroup","PurchasingSupplierNumber" TO orbit_app',
   );
   await migrator.query(
-    'GRANT UPDATE ("legacyNumber","ownCustomerNumber","legalForm","website","defaultLeadTimeDays","defaultPaymentMethodId","defaultPaymentTermId","defaultPurchaseCurrency","deliveryWeekdayMask","agreementRevisionId","agreementValidFrom","agreementValidUntil","groupId","active","version","dropshipEnabled","dropshipCountries","dropshipFeeNetMicros","dropshipFeeCurrency","orderMinimumCurrency","minimumOrderNetMicros","smallOrderSurchargeNetMicros","freightCurrency","freightNetMicros","freeFreightMinimumNetMicros") ON "PurchasingSupplier" TO orbit_app',
+    'GRANT UPDATE ("legacyNumber","ownCustomerNumber","legalForm","website","defaultLeadTimeDays","defaultPaymentMethodId","defaultPaymentTermId","defaultPurchaseCurrency","defaultDeliveryTermId","deliveryWeekdayMask","agreementRevisionId","agreementValidFrom","agreementValidUntil","groupId","active","version","dropshipEnabled","dropshipCountries","dropshipFeeNetMicros","dropshipFeeCurrency","orderMinimumCurrency","minimumOrderNetMicros","smallOrderSurchargeNetMicros","freightCurrency","freightNetMicros","freeFreightMinimumNetMicros") ON "PurchasingSupplier" TO orbit_app',
   );
   await migrator.query(
     'GRANT UPDATE ("name","active","version") ON "PurchasingSupplierGroup" TO orbit_app',
@@ -393,7 +395,7 @@ try {
     'GRANT SELECT,INSERT ON "SalesCustomerProfile","SalesCustomerGroup","SalesCustomerNumber","SalesTerritory" TO orbit_app',
   );
   await migrator.query(
-    'GRANT UPDATE ("legacyNumber","customerSince","legalForm","industry","website","registryNumber","registryCountry","registryAuthority","defaultBusinessType","defaultCurrency","defaultPaymentMethodId","defaultPaymentTermId","groupId","assignedEmployeeUserId","territoryId","active","version") ON "SalesCustomerProfile" TO orbit_app',
+    'GRANT UPDATE ("legacyNumber","customerSince","legalForm","industry","website","registryNumber","registryCountry","registryAuthority","defaultBusinessType","defaultCurrency","defaultPaymentMethodId","defaultPaymentTermId","groupId","assignedEmployeeUserId","territoryId","deliveryTerms","dispatchInstructions","active","version") ON "SalesCustomerProfile" TO orbit_app',
   );
   await migrator.query('GRANT UPDATE ("name","active","version") ON "SalesTerritory" TO orbit_app');
   await migrator.query(
@@ -419,6 +421,8 @@ try {
   await migrator.query('GRANT UPDATE ("maxAgeMinutes") ON "PurchasingStockPolicy" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "PurchasingSupplierFeedProfile" TO orbit_app');
   await migrator.query('GRANT UPDATE ("fileId","version",enabled,"intervalMinutes",config,"configuredBy","updatedAt","nextFetchAt") ON "PurchasingSupplierFeedProfile" TO orbit_app');
+  await migrator.query('GRANT SELECT,INSERT ON "CrmPartnerTaxIdentifiers","SalesOfferDeliveryDetails" TO orbit_app');
+  await migrator.query('GRANT UPDATE ("vatCountryCode","vatNumber","nationalCountryCode","nationalTaxNumber","version") ON "CrmPartnerTaxIdentifiers" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "CrmPartnerNote" TO orbit_app');
   await migrator.query('GRANT UPDATE ("body","redactedAt") ON "CrmPartnerNote" TO orbit_app');
   // AP01.3 keeps stable manufacturer/brand records and limits address and

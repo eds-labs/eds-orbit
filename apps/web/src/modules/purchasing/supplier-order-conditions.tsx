@@ -21,6 +21,7 @@ import { label, purchasingError, useScopedResource } from "./requests";
 import { SupplierAgreement } from "./supplier-agreement";
 import { SupplierDeliveryDays } from "./supplier-delivery-days";
 import { SupplierFreight } from "./supplier-freight";
+import { SupplierDeliveryTerms } from "./delivery-terms";
 import styles from "./supplier-workspace.module.css";
 
 const formatNet = (net: string, locale: Locale) =>
@@ -157,6 +158,14 @@ export function SupplierOrderConditions({
         data={deliveryDays.data}
         loading={deliveryDays.loading}
         error={deliveryDays.error}
+        onSaved={refreshConditions}
+      />
+      <SupplierDeliveryTerms
+        base={base}
+        supplierId={supplierId}
+        visible={visible}
+        active={active}
+        locale={locale}
         onSaved={refreshConditions}
       />
       <SupplierAgreement

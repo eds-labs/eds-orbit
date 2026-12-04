@@ -2,7 +2,7 @@
 
 The [local acceptance report](ap02-final-review.md) records the verified revisions, test runs and known gaps. The [four-layer matrix](ap02-status-matrix.md) is the source for requirement status. The [progress log](ap02-progress.md) records the sequence and local commits.
 
-**Status `done_local`.** The local acceptance and review handoff for AP02.9 are complete. AP02 implementation remains partial. The [latest acceptance checkpoint](ap02-final-review.md#ap02-acceptance-checkpoint) brings four-layer verification to 110 of 157 AP02 primary requirements. The [remaining implementation ledger](ap02-remaining.md) records 47 outstanding IDs. AP02.5 remains complete locally.
+**Status `done_local`.** The local acceptance and review handoff for AP02.9 are complete. AP02 implementation remains partial. The [latest acceptance checkpoint](ap02-final-review.md#ap02-independent-local-requirements-checkpoint) brings four-layer verification to 116 of 157 AP02 primary requirements. The [remaining implementation ledger](ap02-remaining.md) records 41 outstanding IDs. AP02.5 remains complete locally.
 
 ## Review and scope
 

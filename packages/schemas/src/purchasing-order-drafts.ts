@@ -1,4 +1,9 @@
+import { paymentInstallments } from "./payment-conditions.ts";
 import { z } from "zod";
+import {
+  deliveryTermRevision,
+  deliveryTermSnapshot,
+} from "./purchasing-delivery-terms.ts";
 import {
   supplierDocumentSelection,
   supplierDocumentSnapshotSchema,
@@ -36,6 +41,8 @@ export const createOrderDraft = z
     expectedDefaultPaymentMethodId: uuid.nullable().optional(),
     language: z.string().trim().min(2).max(64).optional(),
     supplierDocument: supplierDocumentSelection.optional(),
+    deliveryTermId: uuid.nullable().optional(),
+    expectedDeliveryTerm: deliveryTermRevision.nullable().optional(),
     lines: z.array(draftLineInput).min(1).max(20),
   })
   .refine(
@@ -71,6 +78,7 @@ const paymentTermSnapshot = z.strictObject({
   name: z.string(),
   version,
   dueDays: z.number().int(),
+  installments: paymentInstallments.optional(),
   discount: z
     .object({ days: z.number().int(), basisPoints: z.number().int() })
     .nullable(),
@@ -89,6 +97,7 @@ export const orderDraft = orderDraftSummary.extend({
   paymentTerm: paymentTermSnapshot.nullable(),
   paymentMethod: paymentMethodSnapshot.optional(),
   supplierDocument: supplierDocumentSnapshotSchema.optional(),
+  deliveryTerm: deliveryTermSnapshot.optional(),
   lines: z.array(
     z.strictObject({
       id: uuid,

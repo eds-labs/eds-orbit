@@ -1,9 +1,11 @@
 import { ids } from "../../../../../packages/module-contracts/src/domain-values.ts";
-import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
+import { type DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
   paymentConditionArchive,
   paymentConditionCreate,
+  paymentInstallments,
+  type PaymentInstallments,
   paymentConditionQuery,
   paymentConditionUpdate,
   paymentConditionView,
@@ -29,6 +31,7 @@ const fields = {
   dueDays: true,
   discountDays: true,
   discountBasisPoints: true,
+  installments: true,
   version: true,
   archivedAt: true,
 } satisfies Prisma.FinancePaymentConditionSelect;
@@ -44,6 +47,7 @@ function view(row: Row): PaymentCondition {
     dueDays,
     discountDays,
     discountBasisPoints,
+    installments,
     validFrom,
     validUntil,
     archivedAt,
@@ -57,6 +61,7 @@ function view(row: Row): PaymentCondition {
     ...(record.kind === "term"
       ? {
           dueDays,
+          ...(installments !== null ? { installments } : {}),
           discount:
             discountDays === null
               ? null
@@ -76,6 +81,10 @@ function values(
     validFrom: utcDate(input.validFrom),
     validUntil: utcDate(input.validUntil),
     dueDays: input.kind === "term" ? input.dueDays : null,
+    installments:
+      input.kind === "term" && input.installments
+        ? input.installments
+        : Prisma.DbNull,
     discountDays: input.kind === "term" ? (input.discount?.days ?? null) : null,
     discountBasisPoints:
       input.kind === "term" ? (input.discount?.basisPoints ?? null) : null,
@@ -202,11 +211,23 @@ export async function updatePaymentCondition(
   id: string,
   raw: unknown,
 ) {
-  const input = paymentConditionUpdate.parse(raw);
+  let input = paymentConditionUpdate.parse(raw);
   const row = await getPaymentCondition(tx, s, id);
   if (row.kind !== input.kind)
     throw new DomainError("PAYMENT_CONDITION_KIND_MISMATCH", 422);
   if (row.archivedAt) throw new DomainError("PAYMENT_CONDITION_ARCHIVED", 409);
+  if (row.version !== input.version)
+    throw new DomainError("VERSION_CONFLICT", 409);
+  if (
+    input.kind === "term" &&
+    input.installments === undefined &&
+    row.installments
+  ) {
+    input = paymentConditionUpdate.parse({
+      ...input,
+      installments: paymentInstallments.parse(row.installments),
+    });
+  }
   const revised = await tx.financePaymentCondition.updateMany({
     where: { ...scopeWhere(s), id, version: input.version, archivedAt: null },
     data: { ...values(input), version: { increment: 1 } },
@@ -286,4 +307,28 @@ export async function resolvePaymentCondition(
   }
   const { archivedAt: _, ...snapshot } = record;
   return { ...snapshot, on, dueOn: null, discountUntil: null };
+}
+
+/** Distribute an invoice in smallest currency units by cumulative percentage. */
+export function paymentInstallmentSchedule(
+  issueDate: string,
+  totalMicros: bigint,
+  currencyDecimals: number,
+  installments: PaymentInstallments,
+) {
+  const quantum = 10n ** BigInt(6 - currencyDecimals);
+  if (totalMicros % quantum !== 0n)
+    throw new DomainError("PAYMENT_INSTALLMENT_AMOUNT_INVALID", 422);
+  const units = totalMicros / quantum;
+  let percentage = 0n;
+  let distributed = 0n;
+  return installments.map(({ days, basisPoints }) => {
+    percentage += BigInt(basisPoints);
+    const cumulative = (units * percentage) / 10_000n;
+    const amountMicros = (cumulative - distributed) * quantum;
+    if (amountMicros <= 0n)
+      throw new DomainError("PAYMENT_INSTALLMENT_AMOUNT_TOO_SMALL", 422);
+    distributed = cumulative;
+    return { dueOn: paymentCalendarDeadline(issueDate, days), amountMicros };
+  });
 }

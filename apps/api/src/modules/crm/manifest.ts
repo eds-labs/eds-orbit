@@ -13,6 +13,7 @@ export const crmModule: ServerModule = {
     "BusinessPartnerAddress",
     "BusinessPartnerContact",
     "CrmPartnerNote",
+    "CrmPartnerTaxIdentifiers",
     "CrmCompany",
     "CrmContact",
     "ClientDocument",

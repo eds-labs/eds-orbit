@@ -8,6 +8,7 @@ import {
   type CustomerEmployee,
 } from "../../../../../packages/schemas/src/sales-customer-assignee.ts";
 import { salesBusinessType } from "../../../../../packages/schemas/src/sales-customer-conditions.ts";
+import { salesDeliveryDetails } from "../../../../../packages/schemas/src/sales-delivery-details.ts";
 import { audit, DomainError } from "../../shared.ts";
 import { freezePartnerNumber } from "../../platform/modules/partner-numbering.ts";
 import { actorScope } from "../../platform/tenancy/member-scope.ts";
@@ -43,6 +44,7 @@ const groupFields = {
 } as const;
 
 const profileFields = {
+  ...salesDeliveryDetails.partial().shape,
   customerSince: z.iso
     .date()
     .transform((value) => new Date(value + "T00:00:00.000Z"))
@@ -279,6 +281,8 @@ export async function createCustomer(tx: DbTx, s: Scope, raw: unknown) {
     assignedEmployeeUserId,
     defaultPaymentMethodId,
     defaultPaymentTermId,
+    deliveryTerms,
+    dispatchInstructions,
   } = input;
   const data = {
     customerSince,
@@ -295,6 +299,8 @@ export async function createCustomer(tx: DbTx, s: Scope, raw: unknown) {
     assignedEmployeeUserId,
     defaultPaymentMethodId,
     defaultPaymentTermId,
+    deliveryTerms,
+    dispatchInstructions,
   };
   await validateEmployee(s, assignedEmployeeUserId);
   if (defaultPaymentMethodId || defaultPaymentTermId)

@@ -1,13 +1,17 @@
 import { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
-import { paymentTermSnapshot } from "../../../../../packages/schemas/src/payment-conditions.ts";
+import {
+  issuedInstallment,
+  paymentTermSnapshot,
+} from "../../../../../packages/schemas/src/payment-conditions.ts";
 import type {
   SalesRecord,
   SalesRecordKind,
 } from "../../../../../packages/schemas/src/sales-record.ts";
 import { DomainError } from "../../shared.ts";
 import { salesDocumentAddresses } from "../../../../../packages/schemas/src/sales-document-addresses.ts";
+import { offerDeliveryDetails } from "./delivery-details.ts";
 import { orderOutstanding } from "./service.ts";
 
 const snapshotLine = z.object({
@@ -23,6 +27,12 @@ const snapshot = z
       .optional()
       .catch(undefined),
     issueDate: z.iso.date().optional().catch(undefined),
+    installments: z
+      .array(issuedInstallment)
+      .min(2)
+      .max(12)
+      .optional()
+      .catch(undefined),
     dueDate: z.iso.date().optional().catch(undefined),
     discountUntil: z.iso.date().optional().catch(undefined),
     documentAddresses: salesDocumentAddresses.optional().catch(undefined),
@@ -93,6 +103,7 @@ export async function readSalesRecord(
         currency,
         earlyPaymentDiscount: paymentConditions?.term?.discount ?? undefined,
         documentAddresses,
+        deliveryDetails: (await offerDeliveryDetails(tx, s, id)) ?? undefined,
         lines,
       };
     }
@@ -138,6 +149,8 @@ export async function readSalesRecord(
         currency,
         earlyPaymentDiscount: paymentConditions?.term?.discount ?? undefined,
         documentAddresses,
+        deliveryDetails:
+          (await offerDeliveryDetails(tx, s, offer.id)) ?? undefined,
         lines: positions.map((line) => ({
           ...line,
           outstanding: orderOutstanding(line),
@@ -187,6 +200,8 @@ export async function readSalesRecord(
         createdAt: delivery.createdAt.toISOString(),
         documentDate: delivery.deliveredOn.toISOString().slice(0, 10),
         ...(shipping ? { documentAddresses: { shipping } } : {}),
+        deliveryDetails:
+          (await offerDeliveryDetails(tx, s, order.offerId)) ?? undefined,
         source: { kind: "order", id: order.id, reference: order.externalKey },
         lines: lines.flatMap(({ lineId, quantity }) => {
           const description = descriptions.get(lineId);
@@ -219,6 +234,7 @@ export async function readSalesRecord(
       const {
         issueDate,
         dueDate,
+        installments,
         currency,
         total,
         lines,
@@ -234,6 +250,7 @@ export async function readSalesRecord(
         createdAt: invoice.createdAt.toISOString(),
         documentDate: issueDate,
         dueDate,
+        installments,
         documentAddresses,
         earlyPaymentDiscount: discount
           ? { ...discount, until: discountUntil }

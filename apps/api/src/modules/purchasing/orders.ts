@@ -296,6 +296,7 @@ export async function purchaseOrderDetail(tx: DbTx, scope: Scope, id: string) {
     paymentTerm: draft.paymentTerm,
     ...(draft.paymentMethod ? { paymentMethod: draft.paymentMethod } : {}),
     ...(draft.supplierDocument && { supplierDocument: draft.supplierDocument }),
+    ...(draft.deliveryTerm && { deliveryTerm: draft.deliveryTerm }),
     ...(agreement && { agreement }),
     ...(row.commercialAmounts === null
       ? {}

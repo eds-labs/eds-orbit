@@ -34,6 +34,9 @@ export async function customerSalesProfile(
     },
     select: {
       active: true,
+      version: true,
+      deliveryTerms: true,
+      dispatchInstructions: true,
       defaultBusinessType: true,
       defaultCurrency: true,
       defaultPaymentMethodId: true,

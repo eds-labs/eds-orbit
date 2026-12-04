@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { authDb, scoped } from "../../../packages/db/src/index.ts";
 import { makeAuth } from "../src/auth.ts";
 import { buildServer } from "../src/server.ts";
+import { offerProvider } from "../src/modules/sales/customer-objects.ts";
 
 const actors = ["owner", "editor", "viewer"] as const;
 type Actor = (typeof actors)[number];
@@ -515,6 +516,243 @@ describe.skipIf(
     expect(restored.statusCode, restored.body).toBe(200);
     expect(restored.json().defaultBusinessType).toBeNull();
     expect((await sales(`offers/${revisionId}/accept`)).statusCode).toBe(200);
+  });
+
+  it("pins private delivery details through offer revisions, orders and delivery records", async () => {
+    const deliveryTerms = "Use the staffed receiving point";
+    const dispatchInstructions = "Private note: call internal receiving desk";
+    const created = await request("editor", "POST", "customers", {
+      partnerName: "Synthetic delivery customer",
+      deliveryTerms,
+      dispatchInstructions,
+    });
+    expect(created.statusCode, created.body).toBe(200);
+    const customer = created.json();
+    const company = await scoped(workspaceId, primary, (tx) =>
+      tx.crmCompany.create({
+        data: {
+          id: randomUUID(),
+          workspaceId,
+          projectId: primary,
+          name: customer.name,
+          externalKey: "synthetic-delivery-details",
+          counterpartyId: customer.partnerId,
+        },
+      }),
+    );
+    const sales = (
+      method: "GET" | "POST",
+      path: string,
+      payload?: object,
+      actor: Actor = "editor",
+    ) =>
+      app.inject({
+        method,
+        url: `/api/projects/${primary}/finance/sales/${path}`,
+        headers: {
+          origin: process.env.APP_ORIGIN!,
+          cookie: people.get(actor)!.cookie,
+        },
+        ...(payload ? { payload } : {}),
+      });
+    const endpoint = `customers/${customer.id}/delivery-defaults`;
+    const editable = await request("editor", "GET", endpoint);
+    expect(editable.statusCode, editable.body).toBe(200);
+    expect(editable.headers["cache-control"]).toBe("private, no-store");
+    expect(editable.json()).toEqual({
+      version: customer.version,
+      deliveryTerms,
+      dispatchInstructions,
+    });
+    expect((await request("viewer", "GET", endpoint)).statusCode).toBe(403);
+    expect(
+      (await request("owner", "GET", endpoint, undefined, sibling)).statusCode,
+    ).toBe(404);
+    expect(
+      (await request("owner", "GET", endpoint, undefined, disabled)).statusCode,
+    ).toBe(404);
+    expect((await request("editor", "GET", "customers")).body).not.toContain(
+      dispatchInstructions,
+    );
+    expect(
+      (
+        await request("editor", "GET", `offer-defaults?companyId=${company.id}`)
+      ).json().deliveryDefaults,
+    ).toEqual(editable.json());
+
+    const input = {
+      companyId: company.id,
+      externalKey: "synthetic-private-delivery-details",
+      revision: 1,
+      deliverySelection: { expectedProfileVersion: customer.version },
+      snapshot: {
+        businessType: "B2B",
+        currency: "EUR",
+        recipient: {
+          name: customer.name,
+          address: "1 Synthetic Street",
+          country: "DE",
+        },
+        lines: [
+          {
+            description: "Synthetic service",
+            unitNet: "30.00",
+            quantity: 1,
+            taxBasisPoints: 0,
+          },
+        ],
+      },
+    };
+    const first = await sales("POST", "offers", input);
+    expect(first.statusCode, first.body).toBe(200);
+    const firstId = first.json().id;
+    expect(first.body).not.toContain(dispatchInstructions);
+    const detail = await sales("GET", `records/offer/${firstId}`);
+    expect(detail.statusCode, detail.body).toBe(200);
+    expect(detail.json().deliveryDetails).toEqual({
+      deliveryTerms,
+      dispatchInstructions,
+    });
+    expect(
+      (await sales("GET", `records/offer/${firstId}`, undefined, "viewer"))
+        .statusCode,
+    ).toBe(403);
+
+    const updated = await request(
+      "editor",
+      "PATCH",
+      `customers/${customer.id}`,
+      {
+        version: customer.version,
+        dispatchInstructions: "Changed customer note",
+        deliveryTerms: null,
+      },
+    );
+    expect(updated.statusCode, updated.body).toBe(200);
+    const retry = await sales("POST", "offers", input);
+    expect(retry.statusCode, retry.body).toBe(200);
+    expect(retry.json().id).toBe(firstId);
+    expect(
+      (
+        await sales("POST", "offers", {
+          ...input,
+          deliverySelection: { dispatchInstructions: null },
+        })
+      ).statusCode,
+    ).toBe(409);
+    const stale = await sales("POST", "offers", {
+      ...input,
+      externalKey: "synthetic-stale-delivery-defaults",
+    });
+    expect(stale.statusCode, stale.body).toBe(409);
+    expect(stale.json().error.code).toBe("CUSTOMER_DELIVERY_DEFAULTS_CHANGED");
+    expect(
+      (
+        await sales("POST", "offers", {
+          ...input,
+          externalKey: "synthetic-bad-delivery-text",
+          deliverySelection: { dispatchInstructions: "x".repeat(1001) },
+        })
+      ).statusCode,
+    ).toBe(400);
+    expect(
+      (
+        await sales("POST", "offers", {
+          ...input,
+          externalKey: "synthetic-empty-delivery-text",
+          deliverySelection: { dispatchInstructions: "   " },
+        })
+      ).statusCode,
+    ).toBe(400);
+    const newCustomerDefaults = await sales("POST", "offers", {
+      ...input,
+      externalKey: "synthetic-new-delivery-defaults",
+      deliverySelection: { expectedProfileVersion: updated.json().version },
+    });
+    expect(newCustomerDefaults.statusCode, newCustomerDefaults.body).toBe(200);
+    expect(
+      (
+        await sales("GET", `records/offer/${newCustomerDefaults.json().id}`)
+      ).json().deliveryDetails,
+    ).toEqual({
+      deliveryTerms: null,
+      dispatchInstructions: "Changed customer note",
+    });
+
+    const second = await sales("POST", "offers", {
+      ...input,
+      revision: 2,
+      deliverySelection: { deliveryTerms: "Use the north gate" },
+    });
+    expect(second.statusCode, second.body).toBe(200);
+    const secondId = second.json().id;
+    expect(
+      (await sales("GET", `records/offer/${secondId}`)).json().deliveryDetails,
+    ).toEqual({ deliveryTerms: "Use the north gate", dispatchInstructions });
+    const third = await sales("POST", "offers", {
+      ...input,
+      revision: 3,
+      deliverySelection: { dispatchInstructions: null },
+    });
+    expect(third.statusCode, third.body).toBe(200);
+    const thirdId = third.json().id;
+    expect(
+      (await sales("GET", `records/offer/${thirdId}`)).json().deliveryDetails,
+    ).toEqual({
+      deliveryTerms: "Use the north gate",
+      dispatchInstructions: null,
+    });
+
+    const orderOffer = await sales("POST", "offers", {
+      ...input,
+      externalKey: "synthetic-order-delivery-details",
+      deliverySelection: { deliveryTerms, dispatchInstructions },
+    });
+    expect(orderOffer.statusCode, orderOffer.body).toBe(200);
+    const orderOfferId = orderOffer.json().id;
+    const portalView = await scoped(workspaceId, primary, (tx) =>
+      offerProvider.resolve(
+        tx,
+        {
+          workspaceId,
+          projectId: primary,
+          userId: people.get("editor")!.id,
+          role: "editor",
+        },
+        company.id,
+        orderOfferId,
+        people.get("owner")!.id,
+      ),
+    );
+    expect(JSON.stringify(portalView)).not.toContain(dispatchInstructions);
+    expect(JSON.stringify(portalView)).not.toContain(deliveryTerms);
+    expect(
+      (await sales("POST", `offers/${orderOfferId}/accept`)).statusCode,
+    ).toBe(200);
+    const order = await sales("POST", `offers/${orderOfferId}/order`);
+    expect(order.statusCode, order.body).toBe(200);
+    const { id: orderId } = order.json();
+    const orderView = await sales("GET", `orders/${orderId}`);
+    expect(orderView.statusCode, orderView.body).toBe(200);
+    const orderDetail = await sales("GET", `records/order/${orderId}`);
+    expect(orderDetail.json().deliveryDetails).toEqual({
+      deliveryTerms,
+      dispatchInstructions,
+    });
+    const delivery = await sales("POST", `orders/${orderId}/deliver`, {
+      externalKey: "synthetic-delivery-details-delivery",
+      deliveredOn: "2026-11-25",
+      lines: [{ lineId: orderView.json().lines[0].id, quantity: 1 }],
+    });
+    expect(delivery.statusCode, delivery.body).toBe(200);
+    const deliveryDetail = await sales(
+      "GET",
+      `records/delivery/${delivery.json().id}`,
+    );
+    expect(deliveryDetail.json().deliveryDetails).toEqual({
+      deliveryTerms,
+      dispatchInstructions,
+    });
   });
 
   it("keeps employee assignment owner-managed and bound to live Sales project eligibility", async () => {

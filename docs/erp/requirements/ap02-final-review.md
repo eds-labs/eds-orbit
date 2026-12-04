@@ -1,6 +1,6 @@
 # AP02 local acceptance report
 
-The local branch is `codex/orbit-erp-ap02`. The [acceptance checkpoint](#ap02-acceptance-checkpoint) records the latest local change set. The implementation baseline is `61a2e92982f4fe27347eab8d4c47479413c8332c`. The imported plan referenced AP01.4d `18a184d9`, which is an ancestor. This report records the local acceptance checkpoint. The [progress file](ap02-progress.md) links the individual package evidence, and the [four-layer matrix](ap02-status-matrix.md) records per-ID review.
+The local branch is `codex/orbit-erp-ap02`. The [independent local requirements checkpoint](#ap02-independent-local-requirements-checkpoint) records the latest local change set. The implementation baseline is `61a2e92982f4fe27347eab8d4c47479413c8332c`. The imported plan referenced AP01.4d `18a184d9`, which is an ancestor. This report records the local acceptance checkpoint. The [progress file](ap02-progress.md) links the individual package evidence, and the [four-layer matrix](ap02-status-matrix.md) records per-ID review.
 
 ## AP02.9 acceptance on the corrected candidate
 
@@ -338,7 +338,7 @@ The access and real PostgreSQL role and RLS matrices passed 33 tests across two 
 
 ## AP02 acceptance checkpoint
 
-This continuation closes six more primary requirements from `b2d508b8`. The [current matrix](ap02-status-matrix.md) records **110 fully verified**, 16 partial and 31 missing across 157 primary IDs. The [remaining ledger](ap02-remaining.md) lists all 47 IDs with their exact prerequisites. Full AP02 functional acceptance remains open.
+This continuation closes six more primary requirements from `b2d508b8`. At that checkpoint, the matrix recorded **110 fully verified**, 16 partial and 31 missing across 157 primary IDs, leaving 47 IDs open. Full AP02 functional acceptance remains open.
 
 The local behavior covers canonical partner blocking at the native Sales and Purchasing commitment boundaries, independent Finance debtor and creditor references, inclusive supplier agreement dates and authorized issue snapshots, and addressed supplier returns. Supported local XML import and deterministic SKU/GTIN field mapping satisfy their original generic criteria.
 
@@ -362,3 +362,13 @@ Application and test candidate `c6a4441b` passed **8,960 tests, with zero failur
 | 8/8 | 908 | 0 |
 
 The full-run logs and exit codes are in `.runtime/ap02/complete/full/`. This records local repository acceptance. The 47 remaining requirements still need the identified Finance, privacy, external supplier or module contracts and their end-to-end acceptance.
+
+## AP02 independent local requirements checkpoint
+
+The continuation from `6262a335` closes six additional primary requirements. The [current matrix](ap02-status-matrix.md) records **116 fully verified**, 13 partial and 28 missing across 157 primary IDs. KUN-047 now has native Sales coverage and remains partial for shared approved definitions and logistics usage. The [remaining ledger](ap02-remaining.md) lists all 41 outstanding IDs. This iteration uses existing module boundaries and synthetic fixtures.
+
+The two isolated upgrade databases reached 137 migrations with exact checksums. Existing partner profiles, terms, Finance journal rows, supplier reports, order drafts, issued orders and returns retain their values. The new identifiers have restricted project role grants, the Sales offer details are append-only and the new purchasing terms support archival. Older records start without added settings. New Sales and Purchasing commitments keep their saved text and Finance term versions.
+
+The focused regression passed 180 tests in 23 suites. The access and database role matrices passed 33 tests in two suites. All ten Chromium cases passed, covering both new and existing terms, tax record permissions, native dispatch details and direct fulfillment. The native contract and generated client agree for the eight new operations and eleven changed operations. The existing machine API contract is byte-identical. Logs are retained under `.runtime/ap02/standalone/`.
+
+Lint, root and Web typechecks, the production build and the full framework check all passed. The source manifest and the 598-entry ERP catalog validate. The AP02 Markdown and JSON agree for all 628 layer states, and the 41 distinct open IDs match the ledger. The full repository regression above records the preceding application candidate. This checkpoint has its own focused regression, browser and upgrade evidence.

@@ -430,6 +430,68 @@ describe.skipIf(
     const defined = await request("owner", "POST", "", openTerm, sibling);
     expect(defined.statusCode).toBe(200);
     const termId = defined.json().id;
+    const plan = [
+      { days: 0, basisPoints: 3333 },
+      { days: 15, basisPoints: 3333 },
+      { days: 30, basisPoints: 3334 },
+    ];
+    const installmentTerm = {
+      ...openTerm,
+      code: "INSTALLMENT-TERMS",
+      discount: null,
+      installments: plan,
+    };
+    const installed = await request(
+      "owner",
+      "POST",
+      "",
+      installmentTerm,
+      sibling,
+    );
+    expect(installed.statusCode, installed.body).toBe(200);
+    const installmentTermId = installed.json().id;
+    for (const bad of [
+      {
+        installments: [
+          { days: 0, basisPoints: 5000 },
+          { days: 30, basisPoints: 4999 },
+        ],
+      },
+      {
+        installments: [
+          { days: 30, basisPoints: 5000 },
+          { days: 30, basisPoints: 5000 },
+        ],
+      },
+      { dueDays: 29 },
+      { discount: { days: 5, basisPoints: 100 } },
+    ]) {
+      expect(
+        (
+          await request(
+            "owner",
+            "POST",
+            "",
+            { ...installmentTerm, ...bad, code: "BAD-PLAN" },
+            sibling,
+          )
+        ).statusCode,
+      ).toBe(400);
+    }
+    const {
+      code: _installmentCode,
+      installments: _plan,
+      ...legacyFields
+    } = installmentTerm;
+    const legacyUpdate = await request(
+      "owner",
+      "PATCH",
+      `/${installmentTermId}`,
+      { ...legacyFields, name: "Installments renamed", version: 1 },
+      sibling,
+    );
+    expect(legacyUpdate.statusCode, legacyUpdate.body).toBe(200);
+    expect(legacyUpdate.json().installments).toEqual(plan);
     const sales = (suffix: string, payload: object) =>
       app.inject({
         method: "POST",
@@ -500,6 +562,43 @@ describe.skipIf(
         )
       ).statusCode,
     ).toBe(200);
+    const installmentsOffer = await sales("offers", {
+      ...offer,
+      externalKey: "synthetic-ap02-installments",
+      paymentConditions: { termId: installmentTermId },
+    });
+    expect(installmentsOffer.statusCode, installmentsOffer.body).toBe(200);
+    expect(
+      installmentsOffer.json().snapshot.paymentConditions.term.installments,
+    ).toEqual(plan);
+    const planUpdated = await request(
+      "owner",
+      "PATCH",
+      `/${installmentTermId}`,
+      {
+        ...legacyFields,
+        version: 2,
+        installments: [
+          { days: 10, basisPoints: 5000 },
+          { days: 30, basisPoints: 5000 },
+        ],
+      },
+      sibling,
+    );
+    expect(planUpdated.statusCode, planUpdated.body).toBe(200);
+    const planOfferId = installmentsOffer.json().id;
+    expect((await sales(`offers/${planOfferId}/accept`, {})).statusCode).toBe(
+      200,
+    );
+    const planOrder = await sales(`offers/${planOfferId}/order`, {});
+    expect(planOrder.statusCode).toBe(200);
+    const planDelivery = await sales(`orders/${planOrder.json().id}/deliver`, {
+      externalKey: "installment-invoice",
+      deliveredOn: "2028-02-29",
+      lines: [{ lineId: planOrder.json().lines[0].id, quantity: 1 }],
+    });
+    expect(planDelivery.statusCode).toBe(200);
+
     const replay = await sales("offers", input);
     expect(replay.statusCode).toBe(200);
     expect(replay.json().id).toBe(draft.json().id);
@@ -553,6 +652,26 @@ describe.skipIf(
         issueDate: "2028-02-29",
         confirmed: true,
       };
+      const planPath = `deliveries/${planDelivery.json().id}/issue`;
+      const mismatched = await sales(planPath, {
+        ...issue,
+        dueDate: "2028-03-29",
+      });
+      expect(mismatched.statusCode, mismatched.body).toBe(409);
+      const issuedPlan = await sales(planPath, issue);
+      expect(issuedPlan.statusCode, issuedPlan.body).toBe(200);
+      const schedule = [
+        { dueOn: "2028-02-29", amount: "4.75" },
+        { dueOn: "2028-03-15", amount: "4.76" },
+        { dueOn: "2028-03-30", amount: "4.77" },
+      ];
+      expect(issuedPlan.json().snapshot.installments).toEqual(schedule);
+      expect(
+        issuedPlan.json().snapshot.paymentConditions.term.installments,
+      ).toEqual(plan);
+      expect((await sales(planPath, issue)).json().id).toBe(
+        issuedPlan.json().id,
+      );
       const issued = await sales(first, issue);
       expect(issued.statusCode).toBe(200);
       expect(issued.json().snapshot).toMatchObject({
@@ -583,6 +702,15 @@ describe.skipIf(
           ...(kind === "invoice" ? { until: "2028-02-29" } : {}),
         });
       }
+      const planRead = await readSales(
+        `records/invoice/${issuedPlan.json().id}`,
+      );
+      expect(planRead.json().installments).toEqual(schedule);
+      const planPdf = await readSales(`invoices/${issuedPlan.json().id}/pdf`);
+      expect(planPdf.statusCode).toBe(200);
+      expect(planPdf.rawPayload.toString("latin1")).toContain(
+        "Installment 1: 4.75 EUR / 2028-02-29",
+      );
       const denied = await readSales(`records/invoice/${invoiceId}`, "viewer");
       expect(denied.statusCode).toBe(403);
       const pdf = await readSales(`invoices/${invoiceId}/pdf`);

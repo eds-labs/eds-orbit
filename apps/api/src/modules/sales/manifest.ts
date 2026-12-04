@@ -15,6 +15,7 @@ export const salesModule: ServerModule = {
     "SalesCustomerGroup",
     "SalesTerritory",
     "FinanceSaleOffer",
+    "SalesOfferDeliveryDetails",
     "FinanceSaleOrder",
     "FinanceSaleLine",
     "FinanceDelivery",

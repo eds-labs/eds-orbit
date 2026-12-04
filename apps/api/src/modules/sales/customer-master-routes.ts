@@ -9,6 +9,11 @@ import {
   customerConditionOptionsView,
   customerOfferDefaultsView,
 } from "../../../../../packages/schemas/src/sales-customer-conditions.ts";
+import { salesDeliveryDefaultsView } from "../../../../../packages/schemas/src/sales-delivery-details.ts";
+import {
+  configuredDeliveryDefaults,
+  customerDeliveryDefaults,
+} from "./delivery-details.ts";
 import { customerEmployeeOptions } from "../../../../../packages/schemas/src/sales-customer-assignee.ts";
 import { customerSalesProfile, currency } from "./customer-conditions.ts";
 import { inModule } from "./http.ts";
@@ -91,7 +96,9 @@ export const customerMasterRoutes: RoutesContribution = ({ app, auth }) => {
           company.counterpartyId,
         );
         const active = profile?.active ? profile : null;
+        const deliveryDefaults = configuredDeliveryDefaults(active);
         return {
+          ...(deliveryDefaults ? { deliveryDefaults } : {}),
           defaultCurrency: active?.defaultCurrency ?? null,
           defaultPaymentMethodId: active?.defaultPaymentMethodId ?? null,
           defaultPaymentTermId: active?.defaultPaymentTermId ?? null,
@@ -124,6 +131,21 @@ export const customerMasterRoutes: RoutesContribution = ({ app, auth }) => {
     inModule(auth, req, READ, (tx, s) =>
       customers.listCustomers(tx, s, req.query),
     ),
+  );
+  const { $schema: _deliveryDefaultsSchema, ...deliveryDefaultsResponse } =
+    z.toJSONSchema(salesDeliveryDefaultsView, { target: "draft-7" });
+  app.get(
+    base + "/customers/:id/delivery-defaults",
+    {
+      config: { openApiResponse: "declared" },
+      schema: { response: { 200: deliveryDefaultsResponse } },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inModule(auth, req, READ, (tx, s, p) =>
+        customerDeliveryDefaults(tx, s, id(p.id)),
+      );
+    },
   );
   app.get(base + "/customers/:id", (req) =>
     inModule(auth, req, READ, (tx, s, p) =>

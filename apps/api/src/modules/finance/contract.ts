@@ -12,6 +12,7 @@ export * from "./money.ts";
 export {
   listOfferPaymentConditionOptions,
   paymentCalendarDeadline,
+  paymentInstallmentSchedule,
   resolvePaymentCondition,
 } from "./payment-conditions.ts";
 export { invoiceDetail } from "./queries.ts";

@@ -31,11 +31,20 @@ export const PARTNER_NOTE_WRITE = {
   ]),
   sensitive: true,
 };
+export const PARTNER_TAX_MANAGE = {
+  ...permission(
+    "crm.partner.tax.manage",
+    "Manage confidential partner tax identifiers",
+    ["owner"],
+  ),
+  sensitive: true,
+};
 export const permissions = [
   READ,
   WRITE,
   SETTINGS,
   PARTNER_AUDIT_READ,
+  PARTNER_TAX_MANAGE,
   PARTNER_NOTE_READ,
   PARTNER_NOTE_WRITE,
 ];

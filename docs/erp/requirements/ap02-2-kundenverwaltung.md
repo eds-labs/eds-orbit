@@ -54,3 +54,11 @@ The accounting-number section sits in the source-authorized Finance area of the 
 [Finance integration](../../../apps/api/tests/finance-partner-history.integration.test.ts) · [Accounting-number browser](../../../apps/web/tests/ap02-partner-accounting-numbers.spec.ts).
 
 [Accounting numbers at 390 px](../../evidence/ap02/ap02-accounting-numbers-390.png).
+
+## Scoped tax identifiers
+
+Project owners can maintain the VAT identifier and the national tax number independently under the canonical CRM partner with an issuing country per value. The same record is used for a customer, a supplier and a dual-role partner. An explicit clear affects only the selected identifier. The native CRM aggregate keeps its own version and an unrelated CRM master save cannot replace tax identifiers. The legacy `taxId` remains a separate historical field. There is no implicit migration, document-tax calculation or transmission to a tax authority.
+
+The scoped API and the dedicated CRM section require current CRM activation and the explicit sensitive owner permission. General search, native Sales/Purchasing projections and audit do not include the identifier values. Audit records the operation and changed field names. Validation checks the supported issuing prefix and text format. DE and XI use their supported nine-digit shape. Other configured jurisdictions receive local syntax checks. The stored identifiers carry no verification status from an authority.
+
+[API rights and mutation test](../../../apps/api/tests/crm-partner-tax-identifiers.integration.test.ts) · [Customer/supplier shared browser record](../../../apps/web/tests/ap02-partner-tax-identifiers.spec.ts) · [EU VAT identification numbers](https://taxation-customs.ec.europa.eu/taxation/vat/vat-directive/vat-identification-numbers_en) · [BZSt structure reference](https://www.bzst.de/SharedDocs/Downloads/DE/Merkblaetter/ust_idnr_aufbau.pdf?__blob=publicationFile&v=2) · [HMRC Northern Ireland VAT numbers](https://www.gov.uk/hmrc-internal-manuals/vat-northern-ireland-and-the-eu/vatnieu2100).

@@ -770,6 +770,7 @@ model FinancePaymentCondition {
   dueDays             Int?
   discountDays        Int?
   discountBasisPoints Int?
+  installments        Json?
   version             Int       @default(1)
   createdAt           DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt           DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
@@ -4135,6 +4136,20 @@ model PurchasingSupplierGroup {
   @@unique([projectId, code])
 }
 
+model PurchasingDeliveryTerm {
+  id          String @id @db.Uuid
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  code        String
+  name        String
+  terms       String
+  version     Int @default(1)
+  active      Boolean @default(true)
+
+  @@unique([workspaceId, projectId, id])
+  @@unique([projectId, code])
+}
+
 model PurchasingSupplier {
   id                String   @id @db.Uuid
   workspaceId       String   @db.Uuid
@@ -4150,6 +4165,7 @@ model PurchasingSupplier {
   deliveryWeekdayMask Int?
   defaultPurchaseCurrency String?
   defaultPaymentTermId String? @db.Uuid
+  defaultDeliveryTermId String? @db.Uuid
   defaultPaymentMethodId String? @db.Uuid
   agreementRevisionId String? @db.Uuid
   agreementValidFrom DateTime? @db.Date
@@ -4173,6 +4189,19 @@ model PurchasingSupplier {
   @@unique([projectId, number])
   @@unique([projectId, legacyNumber])
   @@index([projectId, groupId, active])
+}
+
+model CrmPartnerTaxIdentifiers {
+  workspaceId         String @db.Uuid
+  projectId           String @db.Uuid
+  partnerId           String @db.Uuid
+  vatCountryCode      String?
+  vatNumber           String?
+  nationalCountryCode String?
+  nationalTaxNumber   String?
+  version             Int @default(1)
+
+  @@id([projectId, partnerId])
 }
 
 model CrmPartnerNote {
@@ -5326,6 +5355,16 @@ model SalesTerritory {
   @@index([projectId, name, id])
 }
 
+model SalesOfferDeliveryDetails {
+  workspaceId          String @db.Uuid
+  projectId            String @db.Uuid
+  offerId              String @db.Uuid
+  deliveryTerms        String?
+  dispatchInstructions String?
+
+  @@id([projectId, offerId])
+}
+
 model SalesCustomerProfile {
   id              String    @id @db.Uuid
   workspaceId     String    @db.Uuid
@@ -5345,6 +5384,8 @@ model SalesCustomerProfile {
   defaultBusinessType    String?
   defaultPaymentMethodId String? @db.Uuid
   defaultPaymentTermId    String? @db.Uuid
+  deliveryTerms String?
+  dispatchInstructions String?
   groupId         String?   @db.Uuid
   territoryId     String?   @db.Uuid
   assignedEmployeeUserId String?
@@ -5464,6 +5505,7 @@ model PurchasingOrderDraft {
   priceOn             DateTime @db.Date
   requestedDeliveryOn DateTime? @db.Date
   paymentTermSnapshot Json?
+  deliveryTermSnapshot Json?
   paymentMethodSnapshot Json?
   supplierDocumentSnapshot Json?
   createdAt           DateTime @default(now()) @db.Timestamptz(3)

@@ -44,3 +44,5 @@ Deploy the additive fields before enabling writes. Existing records use the orig
 [Supplier numbering at 390 px](../../evidence/ap02/ap02-purchasing-numbering-390.png).
 
 A supplier's optional creditor number is issued by Finance in the [authorized accounting-number section](ap02-2-kundenverwaltung.md#finance-debtor-and-creditor-numbers). The creditor number is separate from the Purchasing supplier number and renders only to Finance-authorized readers.
+
+Suppliers use the canonical partner's protected [tax identifier section](ap02-2-kundenverwaltung.md#scoped-tax-identifiers). The supplier VAT number has one owner and one stored value even when the party also has a customer role. Applied purchase tax classification stays with the tax rule owner.

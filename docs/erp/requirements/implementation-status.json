@@ -6216,12 +6216,13 @@
     {
       "requirementId": "KUN-028",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-2-kundenverwaltung.md#scoped-tax-identifiers",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-028"
       ],
       "relatedIssues": [],
@@ -6229,19 +6230,21 @@
       "notes": [
         "Observed — FinanceCounterparty.taxId accepts an optional untyped string via CRM create/patch. Document issuer VAT ID is a separate profile.",
         "Gap or follow-up — Distinguish VAT ID from national tax number, jurisdiction, verification and user entry; current CRM UI posts only name/roles.",
-        "Audit dependencies — KUN-029, KUN-030"
+        "Audit dependencies — KUN-029, KUN-030",
+        "AP02 independent local requirements — The protected canonical CRM partner record stores separate VAT and national tax identifiers with the issuing country. Explicit per-field edits, syntactic validation and current owner authorization apply for customer and supplier roles. Existing legacy taxId, tax rules and authority validation remain separate."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-04T10:22:32Z"
     },
     {
       "requirementId": "KUN-029",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-2-kundenverwaltung.md#scoped-tax-identifiers",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-029"
       ],
       "relatedIssues": [],
@@ -6249,9 +6252,10 @@
       "notes": [
         "Observed — Generic taxId persists but cannot distinguish a national tax number from VAT ID or registry references.",
         "Gap or follow-up — Define tax-number type, tenant access, validation and CRM editor without overloading taxId.",
-        "Audit dependencies — KUN-028"
+        "Audit dependencies — KUN-028",
+        "AP02 independent local requirements — The protected canonical CRM partner record stores separate VAT and national tax identifiers with the issuing country. Explicit per-field edits, syntactic validation and current owner authorization apply for customer and supplier roles. Existing legacy taxId, tax rules and authority validation remain separate."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-04T10:22:32Z"
     },
     {
       "requirementId": "KUN-030",
@@ -6616,12 +6620,13 @@
     {
       "requirementId": "KUN-047",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-4-konditionen.md#native-delivery-defaults-and-installments",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-047"
       ],
       "relatedIssues": [],
@@ -6629,19 +6634,21 @@
       "notes": [
         "Observed — Sales and Logistics snapshots do not model customer-specific delivery terms or Incoterm version.",
         "Gap or follow-up — Define default and per-order override; retain agreed terms on documents.",
-        "Audit dependencies — KUN-046"
+        "Audit dependencies — KUN-046",
+        "AP02 independent local requirements — Sales can store an optional customer delivery-terms default and explicitly override or clear it in a native offer. Authorized Sales order and delivery readers see the frozen values. The shared approved terms and customer-facing logistics and Incoterms projections remain open."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-04T10:22:32Z"
     },
     {
       "requirementId": "KUN-048",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-4-konditionen.md#native-delivery-defaults-and-installments",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-048"
       ],
       "relatedIssues": [],
@@ -6649,9 +6656,10 @@
       "notes": [
         "Observed — Parcel fields and return reason are transaction-specific; no reusable customer shipment instructions.",
         "Gap or follow-up — Define instructions with edit/view privacy and whether an order snapshots them.",
-        "Audit dependencies — KUN-046"
+        "Audit dependencies — KUN-046",
+        "AP02 independent local requirements — Sales editors can set and clear internal dispatch instructions as customer defaults or explicit offer choices. The saved offer carries a private immutable result for authorized Sales records of offers, orders and deliveries. Portal and unrelated module consumers receive no instruction text."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-04T10:22:32Z"
     },
     {
       "requirementId": "KUN-049",
@@ -7556,12 +7564,13 @@
     {
       "requirementId": "LIE-012",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-2-kundenverwaltung.md#scoped-tax-identifiers",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-012"
       ],
       "relatedIssues": [],
@@ -7569,9 +7578,10 @@
       "notes": [
         "Observed — Business partner taxId is available via strict CRM API regardless of role but type/jurisdiction are unspecified.",
         "Gap or follow-up — Validate VAT ID with country/type; supplier view/editor and exact evidence missing.",
-        "Audit dependencies — KUN-028, LIE-013"
+        "Audit dependencies — KUN-028, LIE-013",
+        "AP02 independent local requirements — The protected canonical CRM partner record stores separate VAT and national tax identifiers with the issuing country. Explicit per-field edits, syntactic validation and current owner authorization apply for customer and supplier roles. Existing legacy taxId, tax rules and authority validation remain separate."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-04T10:22:32Z"
     },
     {
       "requirementId": "LIE-013",
@@ -7922,12 +7932,13 @@
     {
       "requirementId": "LIE-029",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-4-konditionen.md#native-delivery-defaults-and-installments",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-029"
       ],
       "relatedIssues": [],
@@ -7935,9 +7946,10 @@
       "notes": [
         "Observed — Contracts can store wording; no structured delivery term links to supplier order or receipt.",
         "Gap or follow-up — Create reusable supplier delivery conditions with order snapshot where applicable.",
-        "Audit dependencies — LIE-025, LIE-043"
+        "Audit dependencies — LIE-025, LIE-043",
+        "AP02 independent local requirements — Purchasing owners manage project delivery terms, including archive and version guards. Warehouse drafts use an eligible supplier default, an explicit override or none and preserve the reviewed text and version on the issued order."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-04T10:22:32Z"
     },
     {
       "requirementId": "LIE-030",
@@ -11075,12 +11087,13 @@
     {
       "requirementId": "STD-007",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-4-konditionen.md#native-delivery-defaults-and-installments",
         "docs/erp/requirements/ap02-4-konditionen.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#std-007"
       ],
@@ -11090,9 +11103,10 @@
         "Observed — Sales issue and Finance invoice paths retain assigned due dates. Due dates are explicitly entered, not resolved from a documented term.",
         "Gap or follow-up — Define supported term rules, defaults/override order and store the accepted term or dates on the historical document.",
         "Audit dependencies — ARC-006, STD-006, finance, sales",
-        "AP02 local review — Net terms and one early-discount schedule are implemented and tested. Installment schedules remain open."
+        "AP02 local review — Net terms and one early-discount schedule are implemented and tested. Installment schedules remain open.",
+        "AP02 independent local requirements — Finance manages project-scoped versioned payment terms with calendar due days, discounts or qualified installment plans. Sales and Purchasing preserve selected installment definitions and Sales invoices show exact scheduled amounts and dates. Ledger allocations and payment execution retain their native behavior."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-04T10:22:32Z"
     },
     {
       "requirementId": "STD-008",

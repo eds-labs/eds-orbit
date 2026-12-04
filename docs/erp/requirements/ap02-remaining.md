@@ -1,11 +1,11 @@
 # AP02 remaining implementation
 
-The latest local checkpoint has 110 of 157 primary IDs verified across all four layers. 16 IDs have incomplete coverage and 31 have every layer missing.
-This ledger groups the outstanding work by the source that must own the implementation. The [four-layer matrix](ap02-status-matrix.md) retains the exact states and the [progress log](ap02-progress.md#ap02-acceptance-checkpoint--2026-12-04) links the running evidence.
+The latest local checkpoint has 116 of 157 primary IDs verified across all four layers. 13 IDs have incomplete coverage and 28 have every layer missing.
+This ledger groups the outstanding work by the source that must own the implementation. The [four-layer matrix](ap02-status-matrix.md) retains the exact states and the [progress log](ap02-progress.md#ap02-independent-local-requirements--2026-12-04) links the running evidence.
 
 The supplier billing snapshot requires an authorized Finance payable source and exact purchase-to-invoice handoff. The customer, supplier, debtor and creditor number tools accept explicit legacy assignments. Existing customer and supplier returns keep their saved addresses and issued records.
 
-Finance settlements need authoritative invoice and receipt matching, amount and tax rounding, partial settlements and exactly-once corrections. Hold credit decisions and payment-instrument workflows until the owning policies and real consumers exist. For provider tests obtain endpoint and authentication details, a partner format, replay examples and operational authorization.
+Finance settlements need authoritative invoice and receipt matching, amount and tax rounding, partial settlements and exactly-once corrections. Hold credit decisions and payment-instrument workflows until the owning policies and real consumers exist. Partner tax identifiers are handled in the authorized CRM master; jurisdiction-specific tax classifications and applied exemption logic still need the owning rule contract. For provider tests obtain endpoint and authentication details, a partner format, replay examples and operational authorization.
 
 ## Partner lifecycle, document snapshots and contact audiences
 
@@ -22,18 +22,14 @@ Source owners are Finance, Sales and Purchasing.
 
 | Requirement | Outstanding work and acceptance prerequisite |
 | --- | --- |
-| KUN-028 USt-IdNr. | Distinguish VAT ID from national tax number, jurisdiction, verification and user entry; current CRM UI posts only name/roles. |
-| KUN-029 Steuernummer | Define tax-number type, tenant access, validation and CRM editor without overloading taxId. |
 | KUN-030 Steuerkategorie | Define authorized tax classifications, versioned rule inputs and defaults without mutating issued snapshots. |
 | KUN-031 Steuerbefreiungsgrund | Persist validated reason and freeze it in documents where required; design different jurisdictions separately. |
 | KUN-041 Kreditlimit | Decide cap currency, effective dates, role and authorization of release/override. |
 | KUN-042 Kreditsperre | Define customer order gate with reason, concurrent exposure check, approvals and audit. |
 | KUN-043 Mahnstopp | Define reminder/hold workflow, reason, expiry and notification boundary. |
-| LIE-012 USt-IdNr. | Validate VAT ID with country/type; supplier view/editor and exact evidence missing. |
 | LIE-013 Steuerkategorie | Define supplier tax rules/defaults and freeze applied tax in procurement/finance documents. |
 | KUN-038 Skonto | The pinned Sales discount is visible in the offer, issued order and invoice, including new immutable invoice PDFs. The Finance settlement rule for actual early payments remains open. |
 | LIE-015 Skonto | Warehouse purchase drafts and issued orders display the saved Finance rate and qualifying number of days. Payable and tax adjustment, matching against the native purchase and exactly-once settlement remain open. |
-| STD-007 Zahlungsbedingungen | Net terms and one early-discount schedule are implemented and tested. Installment schedules remain open. |
 
 ## Personal, tax-adjacent and payment-instrument data
 
@@ -67,9 +63,7 @@ Source owners are AP04 Logistics, Sales, Purchasing and Contracts.
 | Requirement | Outstanding work and acceptance prerequisite |
 | --- | --- |
 | KUN-046 Standardversandart | Bind an optional eligible service to the customer only after the logistics rule model is known. |
-| KUN-047 Lieferbedingungen | Define default and per-order override; retain agreed terms on documents. |
-| KUN-048 Versandhinweise | Define instructions with edit/view privacy and whether an order snapshots them. |
-| LIE-029 Lieferbedingungen | Create reusable supplier delivery conditions with order snapshot where applicable. |
+| KUN-047 Lieferbedingungen | Sales can store an optional customer delivery-terms default and explicitly override or clear it in a native offer. Authorized Sales order and delivery readers see the frozen values. The shared approved terms and customer-facing logistics and Incoterms projections remain open. |
 | STD-016 Incoterms | Agree coded version/term and named place, then carry them as a historical commercial snapshot to purchasing/sales. |
 
 ## External supplier feeds

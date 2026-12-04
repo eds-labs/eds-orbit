@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { paymentTermSnapshot } from "./payment-conditions.ts";
+import {
+  issuedInstallment,
+  paymentTermSnapshot,
+} from "./payment-conditions.ts";
+import { salesDeliveryDetails } from "./sales-delivery-details.ts";
 import { salesDocumentAddresses } from "./sales-document-addresses.ts";
 
 export const salesRecordKind = z.enum([
@@ -36,7 +40,9 @@ export const salesRecordView = z.object({
   documentDate: z.iso.date().optional(),
   dueDate: z.iso.date().optional(),
   earlyPaymentDiscount: earlyPaymentDiscount.optional(),
+  installments: z.array(issuedInstallment).min(2).max(12).optional(),
   documentAddresses: salesDocumentAddresses.optional(),
+  deliveryDetails: salesDeliveryDetails.optional(),
   currency: z.string().optional(),
   total: z.string().optional(),
   pdfAvailable: z.boolean().optional(),

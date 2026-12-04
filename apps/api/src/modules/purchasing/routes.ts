@@ -1,3 +1,19 @@
+import {
+  deliveryTerm,
+  deliveryTermCreate,
+  deliveryTermPage,
+  deliveryTermQuery,
+  deliveryTermUpdate,
+  supplierDeliveryTermUpdate,
+  supplierDeliveryTermView,
+} from "../../../../../packages/schemas/src/purchasing-delivery-terms.ts";
+import {
+  createDeliveryTerm,
+  getSupplierDeliveryTerm,
+  listDeliveryTerms,
+  updateDeliveryTerm,
+  updateSupplierDeliveryTerm,
+} from "./delivery-terms.ts";
 import type {
   FastifyReply,
   FastifyRequest,
@@ -203,6 +219,56 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       ? userScoped(scope, work)
       : scoped(scope.workspaceId, scope.projectId, work);
   }
+
+  const deliveryTermsPath = `${base}/delivery-terms`;
+  app.get(
+    deliveryTermsPath,
+    route(deliveryTermPage, { querystring: deliveryTermQuery }),
+    (req) =>
+      inPurchasing(req, READ, (tx, scope) =>
+        listDeliveryTerms(tx, scope, deliveryTermQuery.parse(req.query)),
+      ),
+  );
+  app.post(
+    deliveryTermsPath,
+    route(deliveryTerm, { body: deliveryTermCreate }),
+    (req) =>
+      inPurchasing(req, SETTINGS, (tx, scope) =>
+        createDeliveryTerm(tx, scope, deliveryTermCreate.parse(req.body)),
+      ),
+  );
+  app.patch(
+    `${deliveryTermsPath}/:id`,
+    route(deliveryTerm, { body: deliveryTermUpdate }),
+    (req) =>
+      inPurchasing(req, SETTINGS, (tx, scope) =>
+        updateDeliveryTerm(
+          tx,
+          scope,
+          id(req),
+          deliveryTermUpdate.parse(req.body),
+        ),
+      ),
+  );
+  const supplierDeliveryTermPath = `${supplierPath}/:id/delivery-term`;
+  app.get(supplierDeliveryTermPath, route(supplierDeliveryTermView), (req) =>
+    inPurchasing(req, READ, (tx, scope) =>
+      getSupplierDeliveryTerm(tx, scope, id(req)),
+    ),
+  );
+  app.put(
+    supplierDeliveryTermPath,
+    route(supplierDeliveryTermView, { body: supplierDeliveryTermUpdate }),
+    (req) =>
+      inPurchasing(req, SETTINGS, (tx, scope) =>
+        updateSupplierDeliveryTerm(
+          tx,
+          scope,
+          id(req),
+          supplierDeliveryTermUpdate.parse(req.body),
+        ),
+      ),
+  );
 
   app.get(
     `${supplierPath}/:id/document-options`,

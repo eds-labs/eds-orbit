@@ -4,6 +4,14 @@ import {
   crmPartnerChangeHistory,
   crmPartnerChangeQuery,
 } from "../../../../../packages/schemas/src/crm-partner-history.ts";
+import {
+  crmPartnerTaxIdentifiers,
+  crmPartnerTaxIdentifiersPatch,
+} from "../../../../../packages/schemas/src/crm-partner-tax-identifiers.ts";
+import {
+  readPartnerTaxIdentifiers,
+  updatePartnerTaxIdentifiers,
+} from "./partner-tax-identifiers.ts";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
 import { scoped } from "../../../../../packages/db/src/index.ts";
 import { scopeFor } from "../../platform/tenancy/auth.ts";
@@ -23,6 +31,7 @@ import {
   PARTNER_AUDIT_READ,
   PARTNER_NOTE_READ,
   PARTNER_NOTE_WRITE,
+  PARTNER_TAX_MANAGE,
   READ,
   WRITE,
 } from "./permissions.ts";
@@ -104,6 +113,53 @@ export const routes: RoutesContribution = ({ app, auth }) => {
           s,
           z.uuid().toLowerCase().parse(p.id),
           req.query,
+        ),
+      );
+    },
+  );
+  const taxPath = master + "/:id/tax-identifiers";
+  const taxResponse = {
+    200: z.toJSONSchema(crmPartnerTaxIdentifiers, { target: "draft-7" }),
+  };
+  app.get(
+    taxPath,
+    {
+      config: { openApiResponse: "declared" },
+      schema: { response: taxResponse },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inModule(auth, req, PARTNER_TAX_MANAGE, (tx, scope, p) =>
+        readPartnerTaxIdentifiers(
+          tx,
+          scope,
+          z.uuid().toLowerCase().parse(p.id),
+        ),
+      );
+    },
+  );
+  app.patch(
+    taxPath,
+    {
+      bodyLimit: 1024,
+      config: { openApiResponse: "declared" },
+      schema: {
+        body: z.toJSONSchema(crmPartnerTaxIdentifiersPatch, {
+          target: "draft-7",
+          io: "input",
+        }),
+        response: taxResponse,
+      },
+      validatorCompiler: () => (value: unknown) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inModule(auth, req, PARTNER_TAX_MANAGE, (tx, scope, p) =>
+        updatePartnerTaxIdentifiers(
+          tx,
+          scope,
+          z.uuid().toLowerCase().parse(p.id),
+          req.body,
         ),
       );
     },

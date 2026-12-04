@@ -9,6 +9,7 @@ import {
   Input,
   Loading,
   Modal,
+  Textarea,
 } from "@/components/ui/primitives";
 import { ApiError, patch, post, useResource } from "@/lib/api";
 import { PartnerNumberingDialog } from "@/platform/ui/partner-numbering-dialog";
@@ -20,6 +21,12 @@ import {
 import { useRecordTransition } from "@/platform/ui/record-transition";
 import { useFinanceAccess } from "./access";
 import { TerritoriesDialog, TerritoryChoice } from "./customer-territories";
+import { DeliveryDetailsReadout, deliveryFields } from "./delivery-details";
+import {
+  SALES_DELIVERY_TEXT_LIMIT,
+  type SalesDeliveryDefaults,
+  type SalesDeliveryDetails,
+} from "../../../../../packages/schemas/src/sales-delivery-details";
 import { PaymentConditionChoice } from "./payment-condition-choice";
 import { erpCountryCodes } from "../../../../../packages/module-contracts/src/countries";
 import type {
@@ -83,6 +90,7 @@ type Draft = Record<
   active: boolean;
   version: number;
   assignedEmployeeUserId?: string | null;
+  delivery?: Partial<SalesDeliveryDetails>;
 };
 type Page<T> = { items: T[]; total: number; pageSize: number };
 
@@ -138,6 +146,15 @@ function ScopedCustomers() {
   const customers = useResource<Page<Customer>>(
     base + "/customers?" + queryParams,
   );
+  const deliveryDefaultsPath = selected
+    ? `${base}/customers/${selected.id}/delivery-defaults`
+    : null;
+  const deliveryDefaults =
+    useResource<SalesDeliveryDefaults>(deliveryDefaultsPath);
+  const currentDeliveryDefaults =
+    deliveryDefaults.path === deliveryDefaultsPath && !deliveryDefaults.error
+      ? deliveryDefaults.data
+      : null;
   const groups = useResource<Page<Group>>(
     base + "/customer-groups?pageSize=100&page=" + pageGroups,
   );
@@ -215,6 +232,12 @@ function ScopedCustomers() {
           ...(owner && draft.assignedEmployeeUserId !== undefined
             ? { assignedEmployeeUserId: draft.assignedEmployeeUserId }
             : {}),
+          ...Object.fromEntries(
+            Object.entries(draft.delivery ?? {}).map(([key, value]) => [
+              key,
+              value?.trim() || null,
+            ]),
+          ),
           defaultPaymentMethodId: draft.defaultPaymentMethodId || null,
           defaultPaymentTermId: draft.defaultPaymentTermId || null,
           ...Object.fromEntries(
@@ -225,6 +248,7 @@ function ScopedCustomers() {
         setSelected(row);
         setDraft(null);
         customers.refresh();
+        deliveryDefaults.refresh();
       },
     );
   }
@@ -542,6 +566,30 @@ function ScopedCustomers() {
               />
               {L("Kundenprofil aktiv", "Customer profile active")}
             </label>
+            {currentDeliveryDefaults &&
+              deliveryFields.map(([key, de, en]) => (
+                <label key={key} className="grid min-w-0 gap-1">
+                  {L(de, en)}
+                  <Textarea
+                    rows={3}
+                    maxLength={SALES_DELIVERY_TEXT_LIMIT}
+                    value={
+                      draft.delivery?.[key] === undefined
+                        ? (currentDeliveryDefaults[key] ?? "")
+                        : (draft.delivery[key] ?? "")
+                    }
+                    onChange={(event) =>
+                      setDraft({
+                        ...draft,
+                        delivery: {
+                          ...draft.delivery,
+                          [key]: event.currentTarget.value || null,
+                        },
+                      })
+                    }
+                  />
+                </label>
+              ))}
           </fieldset>
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={saving}>
@@ -559,6 +607,7 @@ function ScopedCustomers() {
         </form>
       ) : (
         <>
+          <DeliveryDetailsReadout details={currentDeliveryDefaults} L={L} />
           <dl className="grid gap-3 sm:grid-cols-2">
             <div>
               <dt>{L("Kundennummer", "Customer number")}</dt>

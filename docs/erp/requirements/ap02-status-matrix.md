@@ -7,10 +7,10 @@ AP00 status is historical evidence. The package reports record checks run in thi
 
 | Layer | Verified | Implemented | Partial | Missing |
 | --- | ---: | ---: | ---: | ---: |
-| Database | 111 | 0 | 15 | 31 |
-| Backend | 111 | 0 | 15 | 31 |
-| Frontend | 110 | 0 | 13 | 34 |
-| Tests | 110 | 0 | 13 | 34 |
+| Database | 117 | 0 | 12 | 28 |
+| Backend | 117 | 0 | 12 | 28 |
+| Frontend | 116 | 0 | 13 | 28 |
+| Tests | 116 | 0 | 13 | 28 |
 
 ## AP02.1 — Gemeinsamer Geschäftspartnerstamm
 
@@ -60,8 +60,8 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | KUN-009 | Website | verified | verified | verified | verified | Sales profile edits round-trip with scoped identity and authorization, including ISO leap-day dating, trimmed optional text and an HTTP(S) website. |
 | KUN-010 | Handelsregisterdaten | verified | verified | verified | verified | The optional commercial register country, authority and number round-trip in the versioned customer profile with international country validation and no company-registration requirement for a person. |
 | KUN-015 | Geburtsdatum (optional, Zweck und Rechtsgrundlage prüfen) | missing | missing | missing | missing | Confirm need, purpose, access and retention before adding optional birth date. |
-| KUN-028 | USt-IdNr. | partial | partial | missing | missing | Distinguish VAT ID from national tax number, jurisdiction, verification and user entry; current CRM UI posts only name/roles. |
-| KUN-029 | Steuernummer | partial | partial | missing | missing | Define tax-number type, tenant access, validation and CRM editor without overloading taxId. |
+| KUN-028 | USt-IdNr. | verified | verified | verified | verified | The protected canonical CRM partner record stores separate VAT and national tax identifiers with the issuing country. Explicit per-field edits, syntactic validation and current owner authorization apply for customer and supplier roles. Existing legacy taxId, tax rules and authority validation remain separate. |
+| KUN-029 | Steuernummer | verified | verified | verified | verified | The protected canonical CRM partner record stores separate VAT and national tax identifiers with the issuing country. Explicit per-field edits, syntactic validation and current owner authorization apply for customer and supplier roles. Existing legacy taxId, tax rules and authority validation remain separate. |
 | KUN-030 | Steuerkategorie | missing | missing | missing | missing | Define authorized tax classifications, versioned rule inputs and defaults without mutating issued snapshots. |
 | KUN-031 | Steuerbefreiungsgrund | missing | missing | missing | missing | Persist validated reason and freeze it in documents where required; design different jurisdictions separately. |
 | KUN-032 | Kundengruppe | verified | verified | verified | verified | Scoped unique groups, assignments, archived-group retention, project denial, UI management and filtering are covered. Pricing interpretation is a separate AP03 contract. |
@@ -87,7 +87,7 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | LIE-003 | Eigene Kundennummer beim Lieferanten | verified | verified | verified | verified | The native Purchasing profile preserves the exact own-customer reference with leading zeros across quick/full drafts and persisted reads. |
 | LIE-005 | Rechtsform | verified | verified | verified | verified | Purchasing owns independent legal form and HTTP(S) website values, verified through native quick/full view, exact API reads, role and validation cases. |
 | LIE-007 | Website | verified | verified | verified | verified | Purchasing owns independent legal form and HTTP(S) website values, verified through native quick/full view, exact API reads, role and validation cases. |
-| LIE-012 | USt-IdNr. | partial | partial | missing | missing | Validate VAT ID with country/type; supplier view/editor and exact evidence missing. |
+| LIE-012 | USt-IdNr. | verified | verified | verified | verified | The protected canonical CRM partner record stores separate VAT and national tax identifiers with the issuing country. Explicit per-field edits, syntactic validation and current owner authorization apply for customer and supplier roles. Existing legacy taxId, tax rules and authority validation remain separate. |
 | LIE-013 | Steuerkategorie | missing | missing | missing | missing | Define supplier tax rules/defaults and freeze applied tax in procurement/finance documents. |
 | LIE-018 | IBAN | missing | missing | missing | missing | Define protected supplier bank account relation, verified change workflow and audit, before collecting IBAN. |
 | LIE-019 | BIC | missing | missing | missing | missing | Add optional verified BIC with relevant country/instrument constraints if required. |
@@ -108,8 +108,8 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | KUN-038 | Skonto | verified | verified | partial | partial | The pinned Sales discount is visible in the offer, issued order and invoice, including new immutable invoice PDFs. The Finance settlement rule for actual early payments remains open. |
 | KUN-039 | Währung | verified | verified | verified | verified | A supported customer currency defaults only the first offer revision when omitted. Explicit choice and historical values persist without a conversion or inferred currency. |
 | KUN-046 | Standardversandart | missing | missing | missing | missing | Bind an optional eligible service to the customer only after the logistics rule model is known. |
-| KUN-047 | Lieferbedingungen | missing | missing | missing | missing | Define default and per-order override; retain agreed terms on documents. |
-| KUN-048 | Versandhinweise | missing | missing | missing | missing | Define instructions with edit/view privacy and whether an order snapshots them. |
+| KUN-047 | Lieferbedingungen | partial | partial | partial | partial | Sales can store an optional customer delivery-terms default and explicitly override or clear it in a native offer. Authorized Sales order and delivery readers see the frozen values. The shared approved terms and customer-facing logistics and Incoterms projections remain open. |
+| KUN-048 | Versandhinweise | verified | verified | verified | verified | Sales editors can set and clear internal dispatch instructions as customer defaults or explicit offer choices. The saved offer carries a private immutable result for authorized Sales records of offers, orders and deliveries. Portal and unrelated module consumers receive no instruction text. |
 | LIE-014 | Zahlungsziel | verified | verified | verified | verified | The versioned supplier profile stores an optional Finance payment term reference. Warehouse draft creation validates it for the pricing date, supports manual selection or none, and retains the Finance version and values in the draft and issued purchase order. Accounts payable remains Finance-owned. |
 | LIE-015 | Skonto | partial | partial | partial | partial | Warehouse purchase drafts and issued orders display the saved Finance rate and qualifying number of days. Payable and tax adjustment, matching against the native purchase and exactly-once settlement remain open. |
 | LIE-016 | Zahlungsart | verified | verified | verified | verified | The versioned supplier profile stores an optional Finance payment method reference. Warehouse drafts validate the method at the pricing date, support inheritance, explicit override or none, and retain the Finance code, name and version through issued-order history. Payment execution remains Finance-owned. |
@@ -120,13 +120,13 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | LIE-026 | Versandkostenfreie Bestellgrenze | verified | verified | verified | verified | Purchasing can waive freight from an exact discounted goods subtotal in the purchase currency. At the threshold or above, the order snapshot records the waiver and zero freight. Other charges do not contribute to eligible spend. |
 | LIE-027 | Standardlieferzeit | verified | verified | verified | verified | Purchasing stores standard calendar days with explicit zero and unset. A source override takes precedence and both source workspaces identify supplier fallback. |
 | LIE-028 | Liefertage | verified | verified | verified | verified | Purchasing owners manage recurring ISO delivery weekdays. Warehouse approval checks an explicit promised date, allows an acknowledged exception and retains the reviewed weekdays and exception in the issued order. An omitted date remains unspecified. |
-| LIE-029 | Lieferbedingungen | missing | missing | missing | missing | Create reusable supplier delivery conditions with order snapshot where applicable. |
+| LIE-029 | Lieferbedingungen | verified | verified | verified | verified | Purchasing owners manage project delivery terms, including archive and version guards. Warehouse drafts use an eligible supplier default, an explicit override or none and preserve the reviewed text and version on the issued order. |
 | LIE-030 | Dropshipping aktiv | verified | verified | verified | verified | An authorized Sales order is handed to Purchasing, released with an exact supplier quote and completed by Logistics as a native Sales delivery and supplier-tracked shipment. Independent rights, order locks and replay protect the workflow without warehouse stock or receipts. |
 | LIE-031 | Dropshipping-Gebühren | verified | verified | verified | verified | Purchasing owners configure one exact net fee per supplier and direct order. The buyer reviews the fee, and the release pins the supplier version, fee, goods subtotal and same-currency net total. Retried or historical releases preserve their recorded terms. |
 | LIE-032 | Erlaubte Lieferländer | verified | verified | verified | verified | The native Sales destination fixes the handoff country. Purchasing enforces active supplier and source country policy at release and Logistics rechecks that policy and Inventory country and transport rules at dispatch. |
 | LIE-051 | Konditionsvereinbarungen | verified | verified | verified | verified | Purchasing owners manage a supplier terms link with inclusive dates on the exact approved Contracts revision. An authorized approval can explicitly pin the still-current and date-effective revision on a warehouse order. Historical display retains the saved revision under current source rights. |
 | STD-006 | Zahlungsarten | verified | verified | verified | verified | Finance condition definitions, explicit Sales snapshots, scoped permissions and browser editing passed isolated verification. |
-| STD-007 | Zahlungsbedingungen | partial | partial | partial | partial | Net terms and one early-discount schedule are implemented and tested. Installment schedules remain open. |
+| STD-007 | Zahlungsbedingungen | verified | verified | verified | verified | Finance manages project-scoped versioned payment terms with calendar due days, discounts or qualified installment plans. Sales and Purchasing preserve selected installment definitions and Sales invoices show exact scheduled amounts and dates. Ledger allocations and payment execution retain their native behavior. |
 | STD-016 | Incoterms | missing | missing | missing | missing | Agree coded version/term and named place, then carry them as a historical commercial snapshot to purchasing/sales. |
 
 ## AP02.5 — Bezugsquellen und Lieferantenartikel

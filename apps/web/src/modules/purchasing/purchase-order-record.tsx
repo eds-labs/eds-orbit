@@ -12,6 +12,7 @@ import type { PurchaseOrder } from "../../../../../packages/schemas/src/purchasi
 import type { PurchaseOrderAmounts } from "../../../../../packages/schemas/src/purchasing-order-minimum";
 import type { PurchaseOrderAgreement } from "../../../../../packages/schemas/src/purchasing-supplier-agreement";
 import { deliveryWeekdayList } from "./delivery-weekday-labels";
+import { DeliveryTermFields } from "./delivery-terms";
 import { label } from "./requests";
 import { SupplierDocumentSnapshotFields } from "./supplier-document";
 import { appliedSupplierDiscount } from "./supplier-prices-conditions";
@@ -200,6 +201,24 @@ export function PurchaseOrderPaymentTermFields({
           <dd>{days.format(term.dueDays)}</dd>
         </div>
       )}
+      {term?.installments && (
+        <div>
+          <dt>{L("Ratenplan", "Installment plan")}</dt>
+          <dd>
+            <ol>
+              {term.installments.map(({ days: offset, basisPoints }) => (
+                <li key={offset}>
+                  {new Intl.NumberFormat(locale, {
+                    style: "percent",
+                    maximumFractionDigits: 2,
+                  }).format(basisPoints / 10000)}{" "}
+                  · {days.format(offset)}
+                </li>
+              ))}
+            </ol>
+          </dd>
+        </div>
+      )}
       {term?.discount && (
         <EarlyPaymentDiscountFields discount={term.discount} locale={locale} />
       )}
@@ -303,6 +322,9 @@ export function PurchaseOrderOverview({ order }: { order: PurchaseOrder }) {
           method={order.paymentMethod}
           locale={locale}
         />
+      )}
+      {order.deliveryTerm && (
+        <DeliveryTermFields term={order.deliveryTerm} locale={locale} />
       )}
       {order.agreement && (
         <PurchaseOrderAgreementFields

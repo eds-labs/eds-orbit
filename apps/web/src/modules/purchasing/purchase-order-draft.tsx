@@ -2,6 +2,12 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import type { z } from "zod";
+import type { DeliveryTerm } from "../../../../../packages/schemas/src/purchasing-delivery-terms";
+import {
+  DeliveryTermFields,
+  DraftDeliveryTermChoice,
+  useSupplierDeliveryTerm,
+} from "./delivery-terms";
 import { useWorkspace } from "@/components/workspace-context";
 import { useModuleAccess } from "@/platform/ui/module-access";
 import type { SupplierDocumentSnapshot } from "../../../../../packages/schemas/src/purchasing-supplier-document";
@@ -152,6 +158,22 @@ function DraftPanel({
   const paymentReady =
     paymentSelectionReady(paymentTermId, paymentTerms) &&
     paymentSelectionReady(paymentMethodId, paymentMethods);
+  const [deliveryTerm, setDeliveryTerm] = useState<
+    DeliveryTerm | null | undefined
+  >(undefined);
+  const supplierDeliveryTerm = useSupplierDeliveryTerm(
+    options && sourceVersion
+      ? `${purchasingBase}/suppliers/${source.supplierId}/delivery-term`
+      : null,
+  );
+  const appliedDeliveryTerm =
+    deliveryTerm === undefined
+      ? supplierDeliveryTerm.data?.defaultTerm
+      : deliveryTerm;
+  const deliveryTermReady =
+    (deliveryTerm !== undefined ||
+      (!supplierDeliveryTerm.loading && !supplierDeliveryTerm.error)) &&
+    (appliedDeliveryTerm === null || appliedDeliveryTerm?.active === true);
   const [quantity, setQuantity] = useState("1");
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -199,6 +221,7 @@ function DraftPanel({
       !currency ||
       !sourceVersion ||
       !paymentReady ||
+      !deliveryTermReady ||
       !supplierDocumentReady ||
       !quantityValid
     )
@@ -216,6 +239,12 @@ function DraftPanel({
       ...(paymentMethodId === undefined
         ? { expectedDefaultPaymentMethodId: paymentMethods.defaultId ?? null }
         : { paymentMethodId }),
+      ...(deliveryTerm === undefined
+        ? {}
+        : { deliveryTermId: deliveryTerm?.id ?? null }),
+      expectedDeliveryTerm: appliedDeliveryTerm
+        ? { id: appliedDeliveryTerm.id, version: appliedDeliveryTerm.version }
+        : null,
       priceOn: date,
       ...(supplierDocument && {
         supplierDocument: {
@@ -299,6 +328,15 @@ function DraftPanel({
             "A selected payment condition is unavailable for this draft. Review the payment term and method.",
           ),
         );
+      } else if (
+        reason instanceof ApiError &&
+        [
+          "PURCHASE_DELIVERY_TERM_CHANGED",
+          "PURCHASE_DELIVERY_TERM_UNAVAILABLE",
+        ].includes(reason.code)
+      ) {
+        supplierDeliveryTerm.refresh();
+        setError(purchasingError(reason, locale));
       } else if (
         reason instanceof ApiError &&
         reason.code === "SUPPLIER_DOCUMENT_CHANGED"
@@ -424,6 +462,18 @@ function DraftPanel({
               allowInheritance
             />
           </fieldset>
+          <fieldset disabled={pending || operationsPending}>
+            <DraftDeliveryTermChoice
+              path={`${purchasingBase}/delivery-terms`}
+              resource={supplierDeliveryTerm}
+              selection={deliveryTerm}
+              locale={locale}
+              change={(term) => {
+                setDeliveryTerm(term);
+                setError("");
+              }}
+            />
+          </fieldset>
           {crmAccess.write && (
             <details
               open={showDocumentOptions}
@@ -532,6 +582,7 @@ function DraftPanel({
                 !effective ||
                 price.loading ||
                 !paymentReady ||
+                !deliveryTermReady ||
                 !supplierDocumentReady ||
                 !quantityValid
               }
@@ -626,6 +677,14 @@ function DraftPanel({
                   locale={locale}
                 />
               )}
+            </dl>
+          )}
+          {selected.data.deliveryTerm && (
+            <dl className={styles.priceRevisionDetails}>
+              <DeliveryTermFields
+                term={selected.data.deliveryTerm}
+                locale={locale}
+              />
             </dl>
           )}
           {crmAccess.write && selected.data.supplierDocument && (

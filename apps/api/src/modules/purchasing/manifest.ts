@@ -12,6 +12,7 @@ export const purchasingModule: ServerModule = {
   tables: [
     "PurchasingSupplier",
     "PurchasingSupplierGroup",
+    "PurchasingDeliveryTerm",
     "PurchasingSupplierNumber",
     "PurchasingSupplierSource",
     "PurchasingSourcePrice",

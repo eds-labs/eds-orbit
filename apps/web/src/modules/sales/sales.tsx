@@ -219,6 +219,20 @@ const salePolicyErrors = new Map<string, readonly [string, string]>([
     ],
   ],
   [
+    "PAYMENT_INSTALLMENT_DEADLINE_MISMATCH",
+    [
+      "Das Rechnungsziel muss bei einem Ratenplan dem Datum der letzten Rate entsprechen.",
+      "For an installment plan the invoice due date must match the final installment.",
+    ],
+  ],
+  [
+    "PAYMENT_INSTALLMENT_AMOUNT_TOO_SMALL",
+    [
+      "Der Rechnungsbetrag ist zu klein für die gewählte Aufteilung in Raten.",
+      "The invoice amount is too small for the selected installment plan.",
+    ],
+  ],
+  [
     "PAYMENT_CONDITION_UNAVAILABLE",
     [
       "Die Zahlungskondition ist nicht mehr verfügbar. Wähle eine aktuelle Kondition für diesen Beleg.",

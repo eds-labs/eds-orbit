@@ -22,6 +22,7 @@ import {
   type SalesRecordKind,
 } from "../../../../../packages/schemas/src/sales-record";
 import { financePath } from "./api";
+import { DeliveryDetailsReadout } from "./delivery-details";
 import { DocumentAddressDetails } from "./document-address-fields";
 
 const labels = {
@@ -184,6 +185,10 @@ function RecordContent({ id, kind }: { id: string; kind: SalesRecordKind }) {
             addresses={record.documentAddresses}
             L={(de, en) => (locale === "de" ? de : en)}
           />
+          <DeliveryDetailsReadout
+            details={record.deliveryDetails}
+            L={(de, en) => (locale === "de" ? de : en)}
+          />
           <dl className="record-detail">
             <div>
               <dt>{copy.created}</dt>
@@ -207,6 +212,20 @@ function RecordContent({ id, kind }: { id: string; kind: SalesRecordKind }) {
               <div>
                 <dt>{copy.due}</dt>
                 <dd>{date(record.dueDate)}</dd>
+              </div>
+            )}
+            {record.installments && (
+              <div>
+                <dt>{locale === "de" ? "Ratenplan" : "Installment plan"}</dt>
+                <dd>
+                  <ol>
+                    {record.installments.map(({ dueOn, amount }) => (
+                      <li key={dueOn}>
+                        {date(dueOn)} · {amount} {record.currency}
+                      </li>
+                    ))}
+                  </ol>
+                </dd>
               </div>
             )}
             {record.earlyPaymentDiscount && (

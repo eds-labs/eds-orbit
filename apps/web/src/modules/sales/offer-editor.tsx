@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useWorkspace } from "@/components/workspace-context";
 import { Alert, Button, Input, Loading } from "@/components/ui/primitives";
-import { useResource } from "@/lib/api";
+import { ApiError, useResource } from "@/lib/api";
 import type { CustomerOfferDefaults } from "../../../../../packages/schemas/src/sales-customer-conditions";
 import { PaymentConditionChoice } from "./payment-condition-choice";
 import { ActionForm, formText as t } from "@/platform/ui/action-form";
@@ -15,6 +15,12 @@ import {
   defaultSalesDocumentAddress,
   type SalesDocumentAddressChoices,
 } from "../../../../../packages/schemas/src/sales-document-addresses";
+import type { SalesRecord } from "../../../../../packages/schemas/src/sales-record";
+import {
+  deliveryFields,
+  DeliverySelectionField,
+  deliverySelectionFromForm,
+} from "./delivery-details";
 import { DocumentAddressPicker } from "./document-address-fields";
 import {
   catalogChoices,
@@ -80,6 +86,13 @@ export function OfferEditor({
   const defaults = useResource<CustomerOfferDefaults>(defaultsPath);
   const currentDefaults =
     defaults.path === defaultsPath && !defaults.error ? defaults.data : null;
+  const previousRecordPath = offer ? `${base}/records/offer/${offer.id}` : null;
+  const previousRecord = useResource<SalesRecord>(previousRecordPath);
+  const inheritedDeliveryDetails = offer
+    ? previousRecord.path === previousRecordPath && !previousRecord.error
+      ? previousRecord.data?.deliveryDetails
+      : undefined
+    : currentDefaults?.deliveryDefaults;
   const addressPath = companyId
     ? `${base}/offer-addresses?${new URLSearchParams({ companyId })}`
     : null;
@@ -160,7 +173,7 @@ export function OfferEditor({
           : L("Angebot speichern", "Save offer")
       }
       fields={[]}
-      onSubmit={(form, requestKey) => {
+      onSubmit={async (form, requestKey) => {
         if (customerArchived)
           throw new Error(
             L(
@@ -231,26 +244,65 @@ export function OfferEditor({
           paymentMode === "custom"
             ? { methodId: methodId || undefined, termId: termId || undefined }
             : null;
-        return save({
-          companyId,
-          ...(paymentMode === "default" ? {} : { paymentConditions }),
-          ...(Object.keys(addressSelection).length ? { addressSelection } : {}),
-          ...(!businessTypeOverride && inheritedBusinessType
-            ? { expectedDefaultBusinessType: inheritedBusinessType }
-            : {}),
-          externalKey: offer?.externalKey ?? requestKey,
-          revision: offer ? offer.revision + 1 : 1,
-          snapshot: {
-            ...(businessTypeOverride || !inheritedBusinessType
-              ? { businessType: businessTypeOverride || "B2B" }
+        const deliverySelection = deliverySelectionFromForm(form);
+        if (
+          !offer &&
+          defaultsPath !== null &&
+          !currentDefaults &&
+          (deliverySelection.deliveryTerms === undefined ||
+            deliverySelection.dispatchInstructions === undefined)
+        )
+          throw new Error(
+            L(
+              "Warte auf die Kundenvorgaben oder wähle für beide Lieferfelder einen Eintrag.",
+              "Wait for the customer defaults or choose a value for both delivery fields.",
+            ),
+          );
+        if (!offer && currentDefaults) {
+          deliverySelection.expectedProfileVersion =
+            currentDefaults.deliveryDefaults?.version ?? null;
+        }
+        try {
+          await save({
+            companyId,
+            ...(paymentMode === "default" ? {} : { paymentConditions }),
+            ...(Object.keys(addressSelection).length
+              ? { addressSelection }
               : {}),
-            currency,
-            ...(destination ? { destination } : {}),
-            ...(language ? { contentLanguage: language } : {}),
-            ...(recipient ? { recipient } : {}),
-            lines: lines.map((line) => snapshotLine(form, line, ctx)),
-          },
-        });
+            ...(Object.keys(deliverySelection).length
+              ? { deliverySelection }
+              : {}),
+            ...(!businessTypeOverride && inheritedBusinessType
+              ? { expectedDefaultBusinessType: inheritedBusinessType }
+              : {}),
+            externalKey: offer?.externalKey ?? requestKey,
+            revision: offer ? offer.revision + 1 : 1,
+            snapshot: {
+              ...(businessTypeOverride || !inheritedBusinessType
+                ? { businessType: businessTypeOverride || "B2B" }
+                : {}),
+              currency,
+              ...(destination ? { destination } : {}),
+              ...(language ? { contentLanguage: language } : {}),
+              ...(recipient ? { recipient } : {}),
+              lines: lines.map((line) => snapshotLine(form, line, ctx)),
+            },
+          });
+        } catch (error) {
+          if (
+            error instanceof ApiError &&
+            error.code === "CUSTOMER_DELIVERY_DEFAULTS_CHANGED"
+          ) {
+            defaults.refresh();
+            throw new Error(
+              L(
+                "Die Liefervorgaben wurden aktualisiert. Prüfe sie und speichere das Angebot erneut.",
+                "The delivery defaults changed. Review them and save the offer again.",
+              ),
+            );
+          }
+          throw error;
+        }
       }}
     >
       {!offer && (
@@ -370,6 +422,21 @@ export function OfferEditor({
           />
         </>
       )}
+      <fieldset key={offer?.id ?? companyId} className="grid min-w-0 gap-3">
+        <legend className="sr-only">
+          {L("Lieferdetails", "Delivery details")}
+        </legend>
+        {deliveryFields.map(([name, de, en]) => (
+          <DeliverySelectionField
+            key={name}
+            name={name}
+            label={L(de, en)}
+            inherited={inheritedDeliveryDetails?.[name]}
+            previous={Boolean(offer)}
+            L={L}
+          />
+        ))}
+      </fieldset>
       {sales.contentLanguages && (
         <label>
           {L("Belegsprache", "Document language")}

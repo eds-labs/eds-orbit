@@ -18,11 +18,29 @@ const fields = {
   validFrom: day.nullable(),
   validUntil: day.nullable(),
 };
+export const paymentInstallments = z
+  .array(
+    z.strictObject({
+      days: z.int().min(0).max(365),
+      basisPoints: z.int().min(1).max(10_000),
+    }),
+  )
+  .min(2)
+  .max(12);
+
+export const issuedInstallment = z.strictObject({
+  dueOn: day,
+  amount: z.string().regex(/^\d+(?:\.\d+)?$/),
+});
+
+export type PaymentInstallments = z.output<typeof paymentInstallments>;
+
 const method = z.strictObject({ kind: z.literal("method"), ...fields });
 const term = z.strictObject({
   kind: z.literal("term"),
   ...fields,
   dueDays: z.int().min(0).max(365),
+  installments: paymentInstallments.nullable().optional(),
   discount: z
     .strictObject({
       days: z.int().min(0).max(365),
@@ -56,6 +74,24 @@ function checkConditions(
       path: ["discount", "days"],
       message: "Discount deadline cannot exceed the net payment term",
     });
+  }
+  if (input.kind === "term" && input.installments) {
+    const rows = input.installments;
+    if (
+      input.discount ||
+      rows.at(-1)?.days !== input.dueDays ||
+      rows.some(
+        (row, index) => index > 0 && row.days <= rows[index - 1]!.days,
+      ) ||
+      rows.reduce((total, row) => total + row.basisPoints, 0) !== 10_000
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["installments"],
+        message:
+          "Installments must total 100%, have increasing days, and end on the net deadline without an early discount",
+      });
+    }
   }
 }
 
