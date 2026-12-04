@@ -358,3 +358,5 @@ Start from `b2d508b8`. Canonical partner blocking, Finance debtor/creditor numbe
 Use the existing Fullstack SaaS, Backend API and Web Frontend stack. This is high-risk local reference, tenancy and ledger-adjacent work. Apply the three additive migrations before opening feature writes. Preserve immutable stock, order, Finance and party-number references on rollback. Suspend writes that require return address snapshots and date-effective agreement selection before reverting to a binary without those fields. Preserve numbered partners and disable old-code unlink of dated associations until a compatible migration or binary is available.
 
 The [acceptance report](ap02-final-review.md#ap02-acceptance-checkpoint) records the current candidate tests and the owner contracts for outstanding items.
+
+The reviewed application candidate `c6a4441b` passed all eight repository test shards with 8,960 passing tests and nine opt-in skips. The [full regression result](ap02-final-review.md#full-repository-regression-on-the-acceptance-candidate) records the exact candidate and shard totals.

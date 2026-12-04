@@ -345,3 +345,20 @@ The local behavior covers canonical partner blocking at the native Sales and Pur
 Both isolated upgrade databases reached 133 migrations with exact checksums. The probes preserved previous supplier and customer profiles, existing Finance ledger records, Purchasing price, return, draft and order records, and earlier document references. New date and address snapshots remain nullable for existing entries. Finance party identifiers are granted for scoped read and insertion. The native application role cannot rewrite or delete an issued identifier.
 
 The focused regression passed 231 cases across 25 files. Thirteen distinct Chromium cases passed across the affected business flows and the separately enabled supplier-import cases. The new web contract has two added paths and changes seven existing paths. The machine API document remains byte-identical. Lint, TypeScript, the production build, framework alignment, Compose/PVE structural release checks and the ERP catalog and AP02 plan validators passed. Evidence uses synthetic fixtures. Logs are retained under `.runtime/ap02/complete/`.
+
+### Full repository regression on the acceptance candidate
+
+Application and test candidate `c6a4441b` passed **8,960 tests, with zero failures and nine opt-in skips**, across 805 discovered suites in eight isolated Vitest shards. Each shard used a separate empty PostgreSQL database cloned from a 133-migration checksum-verified template and an isolated fixture Redis database. All eight exit codes were zero. The test-generated Knowledge evaluation result was archived with the logs, and the tracked baseline was restored.
+
+| Shard | Passed | Skipped |
+| --- | ---: | ---: |
+| 1/8 | 1,635 | 1 |
+| 2/8 | 1,051 | 0 |
+| 3/8 | 1,153 | 0 |
+| 4/8 | 1,063 | 0 |
+| 5/8 | 1,097 | 7 |
+| 6/8 | 1,091 | 0 |
+| 7/8 | 962 | 1 |
+| 8/8 | 908 | 0 |
+
+The full-run logs and exit codes are in `.runtime/ap02/complete/full/`. This records local repository acceptance. The 47 remaining requirements still need the identified Finance, privacy, external supplier or module contracts and their end-to-end acceptance.
