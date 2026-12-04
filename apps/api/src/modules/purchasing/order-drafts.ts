@@ -113,6 +113,9 @@ export async function orderDraftDetail(
   });
   return orderDraft.parse({
     ...summary(row),
+    ...(row.defaultCurrencySupplierVersion === null
+      ? {}
+      : { defaultCurrencySupplierVersion: row.defaultCurrencySupplierVersion }),
     paymentTerm: row.paymentTermSnapshot,
     lines: lines.map((line) => ({
       id: line.id,
@@ -129,7 +132,12 @@ export async function orderDraftDetail(
   });
 }
 
-async function draftLines(tx: DbTx, scope: Scope, input: DraftInput) {
+async function draftLines(
+  tx: DbTx,
+  scope: Scope,
+  input: DraftInput,
+  currency: string,
+) {
   const where = scopeWhere(scope);
   const sources = await tx.purchasingSupplierSource.findMany({
     where: {
@@ -160,7 +168,7 @@ async function draftLines(tx: DbTx, scope: Scope, input: DraftInput) {
         input.supplierId,
         source.id,
         {
-          currency: input.currency,
+          currency,
           unitCode: line.unitCode,
           asOf: input.priceOn,
           quantity: line.quantity,
@@ -203,16 +211,32 @@ export async function saveOrderDraft(
   }
   const supplier = await tx.purchasingSupplier.findFirst({
     where: { ...where, id: input.supplierId },
-    select: { id: true, active: true, partnerId: true },
+    select: {
+      id: true,
+      active: true,
+      partnerId: true,
+      version: true,
+      defaultPurchaseCurrency: true,
+    },
   });
   if (!supplier) throw new DomainError("NOT_FOUND", 404);
   if (!supplier.active) throw new DomainError("SUPPLIER_ARCHIVED", 409);
+  if (
+    input.currency === undefined &&
+    input.expectedDefaultCurrency !== undefined &&
+    input.expectedDefaultCurrency !== supplier.defaultPurchaseCurrency
+  ) {
+    throw new DomainError("PURCHASE_DEFAULT_CURRENCY_CHANGED", 409);
+  }
+  const currency = input.currency ?? supplier.defaultPurchaseCurrency;
+  if (currency === null)
+    throw new DomainError("PURCHASE_CURRENCY_REQUIRED", 422);
   const { name: supplierName } = await requirePartnerIdentity(
     tx,
     scope,
     supplier.partnerId,
   );
-  const validated = await draftLines(tx, scope, input);
+  const validated = await draftLines(tx, scope, input, currency);
   const articleIds = validated.map(({ source }) => source.articleId);
   const localized = await purchaseArticleTextDefaults(
     tx,
@@ -268,7 +292,9 @@ export async function saveOrderDraft(
       requestHash,
       supplierId: supplier.id,
       supplierName,
-      currency: input.currency,
+      currency,
+      defaultCurrencySupplierVersion:
+        input.currency === undefined ? supplier.version : null,
       priceOn: day(input.priceOn),
       contentLanguage: localized.language,
       requestedDeliveryOn: input.requestedDeliveryOn

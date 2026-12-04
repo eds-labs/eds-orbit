@@ -7608,12 +7608,13 @@
     {
       "requirementId": "LIE-017",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-4-konditionen.md#default-purchase-currency",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-017"
       ],
       "relatedIssues": [],
@@ -7621,9 +7622,10 @@
       "notes": [
         "Observed — Payable or subscription document can carry transaction currency; supplier role lacks a currency default.",
         "Gap or follow-up — Add supplier default and optional scope per source/price list with commercial history preserved.",
-        "Audit dependencies — PRE-016, BEZ-006"
+        "Audit dependencies — PRE-016, BEZ-006",
+        "AP02.4 default purchase currency follow-up — The versioned supplier profile stores an optional purchase currency. A new warehouse draft uses the explicit currency first, then the supplier default, and resolves exact same-currency pricing. Drafts retain the applied currency and, for inheritance, the supplier version."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-04T06:22:36Z"
     },
     {
       "requirementId": "LIE-018",

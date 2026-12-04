@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import type { z } from "zod";
 import {
   Alert,
   Button,
@@ -11,7 +12,7 @@ import {
 import { post } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import type {
-  PurchasePriceUnit,
+  priceOptions,
   SourcePrice,
   SupplierSource,
 } from "../../../../../packages/schemas/src/purchasing";
@@ -63,10 +64,9 @@ export function SupplierPricesDialog({
   const history = useScopedResource<
     Page<SourcePrice> & { sourceVersion: number }
   >(`${path}/prices?page=${page}`);
-  const options = useScopedResource<{
-    currencies: string[];
-    units: PurchasePriceUnit[];
-  }>(writeAvailable ? `${path}/price-options` : null);
+  const options = useScopedResource<z.output<typeof priceOptions>>(
+    writeAvailable ? `${path}/price-options` : null,
+  );
   const preferredPackage = options.data?.units.find(
     (unit) => unit.unitCode === source.packagingUnit?.unitCode,
   );
@@ -314,6 +314,7 @@ export function SupplierPricesDialog({
           sourceVersion={history.data?.sourceVersion ?? null}
           options={options.data}
           refreshSource={history.refresh}
+          refreshOptions={options.refresh}
           onPending={setDraftPending}
         />
       </div>

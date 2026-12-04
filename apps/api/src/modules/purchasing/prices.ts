@@ -177,8 +177,14 @@ export async function priceOptions(
   sourceId: string,
 ) {
   const current = await sourceReference(tx, scope, supplierId, sourceId);
+  const supplier = await tx.purchasingSupplier.findFirst({
+    where: { ...scopeWhere(scope), id: current.supplierId },
+    select: { defaultPurchaseCurrency: true },
+  });
+  if (!supplier) throw new DomainError("NOT_FOUND", 404);
   return {
     currencies: Object.keys(CURRENCY_DECIMALS),
+    defaultPurchaseCurrency: supplier.defaultPurchaseCurrency,
     units: await purchasingPriceUnits(tx, scope, current.articleId),
   };
 }

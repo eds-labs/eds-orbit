@@ -1,8 +1,13 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { authDb, scoped } from "../../../packages/db/src/index.ts";
+import type { z } from "zod";
+import type { orderDraft } from "../../../packages/schemas/src/purchasing-order-drafts.ts";
 import type { PurchaseOrder } from "../../../packages/schemas/src/purchasing-orders.ts";
-import type { SourcePrice } from "../../../packages/schemas/src/purchasing.ts";
+import type {
+  SourcePrice,
+  Supplier,
+} from "../../../packages/schemas/src/purchasing.ts";
 import { makeAuth } from "../src/auth.ts";
 import {
   defaultEntitlements,
@@ -556,6 +561,250 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         orders: await tx.purchasingOrder.count({ where: { supplierId } }),
       }));
       expect(persisted).toEqual({ drafts: 3, orders: 2 });
+    });
+
+    it("inherits the supplier currency, honors manual selections and preserves draft history", async () => {
+      const suppliers = "/purchasing/suppliers";
+      const drafts = "/purchasing/order-drafts";
+      const identity = await scoped(workspaceId, projectId, (tx) =>
+        tx.financeCounterparty.create({
+          data: {
+            id: randomUUID(),
+            workspaceId,
+            projectId,
+            name: "Synthetic currency supplier",
+            normalizedName: "synthetic currency supplier",
+          },
+        }),
+      );
+      const registration = { partnerId: identity.id };
+      await failure(
+        request("POST", suppliers, {
+          ...registration,
+          defaultPurchaseCurrency: "ZZZ",
+        }),
+        422,
+        "CURRENCY_UNSUPPORTED",
+      );
+      const supplier = await success<Supplier>(
+        request("POST", suppliers, {
+          ...registration,
+          defaultPurchaseCurrency: " chf ",
+        }),
+      );
+      expect(supplier.defaultPurchaseCurrency).toBe("CHF");
+      const supplierPath = `${suppliers}/${supplier.id}`;
+      expect(
+        await success<Supplier>(
+          request("GET", supplierPath, undefined, "viewer"),
+        ),
+      ).toMatchObject({ defaultPurchaseCurrency: "CHF" });
+      await failure(
+        request("PATCH", supplierPath, {
+          version: supplier.version,
+          defaultPurchaseCurrency: "ZZZ",
+        }),
+        422,
+        "CURRENCY_UNSUPPORTED",
+      );
+      await failure(
+        request(
+          "PATCH",
+          supplierPath,
+          { version: supplier.version, defaultPurchaseCurrency: "EUR" },
+          "viewer",
+        ),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        request(
+          "PATCH",
+          supplierPath,
+          { version: supplier.version, defaultPurchaseCurrency: "EUR" },
+          "owner",
+          otherProjectId,
+        ),
+        404,
+        "NOT_FOUND",
+      );
+
+      const { id: articleId } = await success<{ id: string }>(
+        request("POST", "/inventory/articles", {
+          sku: "AP02-DRAFT-CURRENCY",
+          name: "Synthetic currency component",
+          baseUnitCode: "piece",
+          location: "Currency fixture bay",
+          activate: true,
+        }),
+      );
+      const source = await success<{ id: string; version: number }>(
+        request("POST", `${supplierPath}/sources`, {
+          articleId,
+          supplierSku: "CH-0001",
+        }),
+      );
+      const sourcePath = `${supplierPath}/sources/${source.id}`;
+      const options = `${sourcePath}/price-options`;
+      expect(await success(request("GET", options))).toMatchObject({
+        defaultPurchaseCurrency: "CHF",
+        currencies: expect.arrayContaining(["CHF", "EUR"]),
+      });
+      await failure(
+        request("GET", options, undefined, "viewer"),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        request("GET", options, undefined, "owner", otherProjectId),
+        404,
+        "NOT_FOUND",
+      );
+
+      const basePrice = { unitCode: "piece", validFrom: "2026-01-01" };
+      const chf = await success<SourcePrice>(
+        request("POST", `${sourcePath}/prices`, {
+          ...basePrice,
+          version: source.version,
+          currency: "CHF",
+          net: "12.123456",
+        }),
+      );
+      const eur = await success<SourcePrice>(
+        request("POST", `${sourcePath}/prices`, {
+          ...basePrice,
+          version: chf.sourceVersion,
+          currency: "EUR",
+          net: "19.654321",
+        }),
+      );
+      const draftInput = (price: SourcePrice) => ({
+        requestId: randomUUID(),
+        supplierId: supplier.id,
+        priceOn: "2026-12-01",
+        lines: [
+          {
+            sourceId: source.id,
+            expectedSourceVersion: eur.sourceVersion,
+            expectedPriceId: price.id,
+            unitCode: "piece",
+            quantity: "1.25",
+          },
+        ],
+      });
+      const automatic = { ...draftInput(chf), expectedDefaultCurrency: "CHF" };
+      type Draft = z.output<typeof orderDraft>;
+      await failure(
+        request("POST", drafts, automatic, "viewer"),
+        403,
+        "FORBIDDEN",
+      );
+      await failure(
+        request("POST", drafts, automatic, "owner", otherProjectId),
+        404,
+        "NOT_FOUND",
+      );
+      const [inherited, duplicate] = await Promise.all([
+        success<Draft>(request("POST", drafts, automatic)),
+        success<Draft>(request("POST", drafts, automatic)),
+      ]);
+      expect(inherited).toMatchObject({
+        currency: "CHF",
+        defaultCurrencySupplierVersion: supplier.version,
+        lines: [{ price: { id: chf.id, currency: "CHF", net: "12.123456" } }],
+      });
+      expect(duplicate).toEqual(inherited);
+      await failure(
+        request("POST", drafts, { ...draftInput(chf), currency: "EUR" }),
+        409,
+        "SOURCE_PRICE_CHANGED",
+      );
+      await failure(
+        request("POST", drafts, { ...draftInput(chf), currency: "ZZZ" }),
+        422,
+        "CURRENCY_UNSUPPORTED",
+      );
+      const manualInput = {
+        ...draftInput(eur),
+        currency: " eur ",
+        expectedDefaultCurrency: "GBP",
+      };
+      const manual = await success<Draft>(request("POST", drafts, manualInput));
+      expect(manual).toMatchObject({
+        currency: "EUR",
+        lines: [{ price: { id: eur.id, currency: "EUR", net: "19.654321" } }],
+      });
+      expect(manual).not.toHaveProperty("defaultCurrencySupplierVersion");
+
+      const changed = await success<Supplier>(
+        request("PATCH", supplierPath, {
+          version: supplier.version,
+          defaultPurchaseCurrency: "EUR",
+        }),
+      );
+      expect(changed.defaultPurchaseCurrency).toBe("EUR");
+      expect(await success(request("GET", options))).toMatchObject({
+        defaultPurchaseCurrency: "EUR",
+      });
+      await failure(
+        request("POST", drafts, {
+          ...draftInput(chf),
+          expectedDefaultCurrency: "CHF",
+        }),
+        409,
+        "PURCHASE_DEFAULT_CURRENCY_CHANGED",
+      );
+      const current = await success<Draft>(
+        request("POST", drafts, draftInput(eur)),
+      );
+      expect(current).toMatchObject({
+        currency: "EUR",
+        defaultCurrencySupplierVersion: changed.version,
+        lines: [{ price: { id: eur.id } }],
+      });
+
+      const cleared = await success<Supplier>(
+        request("PATCH", supplierPath, {
+          version: changed.version,
+          defaultPurchaseCurrency: null,
+        }),
+      );
+      expect(cleared.defaultPurchaseCurrency).toBeNull();
+      expect(await success(request("GET", options))).toMatchObject({
+        defaultPurchaseCurrency: null,
+      });
+      await failure(
+        request("POST", drafts, {
+          ...draftInput(eur),
+          expectedDefaultCurrency: "EUR",
+        }),
+        409,
+        "PURCHASE_DEFAULT_CURRENCY_CHANGED",
+      );
+      await failure(
+        request("POST", drafts, draftInput(eur)),
+        422,
+        "PURCHASE_CURRENCY_REQUIRED",
+      );
+      expect(
+        await success(request("GET", `${drafts}/${inherited.id}`)),
+      ).toEqual(inherited);
+      expect(await success(request("POST", drafts, automatic))).toEqual(
+        inherited,
+      );
+      expect(await success(request("POST", drafts, manualInput))).toEqual(
+        manual,
+      );
+      await failure(
+        request("POST", drafts, { ...automatic, currency: "CHF" }),
+        409,
+        "RETRY_CONFLICT",
+      );
+      expect(
+        await scoped(workspaceId, projectId, (tx) =>
+          tx.purchasingOrderDraft.count({ where: { supplierId: supplier.id } }),
+        ),
+      ).toBe(3);
     });
   },
 );

@@ -50,6 +50,12 @@ export const supplierWebsite = z
     return url.username === "" && url.password === "";
   });
 
+const currencyCode = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z]{3,4}$/);
+
 export const leadTimeDays = z.int().min(0).max(2_147_483_647);
 
 export const supplier = z.strictObject({
@@ -63,6 +69,7 @@ export const supplier = z.strictObject({
   legalForm: z.string().nullable(),
   website: z.string().nullable(),
   defaultLeadTimeDays: leadTimeDays.nullable(),
+  defaultPurchaseCurrency: currencyCode.nullable(),
   active: z.boolean(),
   version,
 });
@@ -108,6 +115,7 @@ const supplierFields = {
   legalForm: supplierLegalForm.nullable().optional(),
   website: supplierWebsite.nullable().optional(),
   defaultLeadTimeDays: leadTimeDays.nullable().optional(),
+  defaultPurchaseCurrency: currencyCode.nullable().optional(),
 };
 
 export const createSupplier = z.union([
@@ -235,11 +243,6 @@ export type SupplierSource = z.output<typeof source>;
 export type ArticleSourcingPage = z.output<typeof articleSourcingPage>;
 export type PurchasingArticle = z.output<typeof articleReference>;
 
-const currencyCode = z
-  .string()
-  .trim()
-  .toUpperCase()
-  .regex(/^[A-Z]{3,4}$/);
 const priceDate = z.iso.date().refine((value) => !value.startsWith("0000-"));
 const netDecimal = z
   .string()
@@ -273,7 +276,10 @@ export const sourcePriceConditions = z
       .array(z.strictObject({ minQuantity: purchaseQuantity, net: netDecimal }))
       .min(1)
       .max(20)
-      .refine(orderedTierThresholds, "Tier thresholds must be strictly increasing")
+      .refine(
+        orderedTierThresholds,
+        "Tier thresholds must be strictly increasing",
+      )
       .optional(),
     discountTiers: z
       .array(
@@ -302,6 +308,7 @@ export const purchasePriceUnit = z.strictObject({
   denominator: ratioPart,
 });
 export const priceOptions = z.strictObject({
+  defaultPurchaseCurrency: currencyCode.nullable(),
   currencies: z.array(currencyCode),
   units: z.array(purchasePriceUnit),
 });

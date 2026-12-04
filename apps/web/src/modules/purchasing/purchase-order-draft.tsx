@@ -16,7 +16,7 @@ import type {
   orderDraftPage,
 } from "../../../../../packages/schemas/src/purchasing-order-drafts";
 import type {
-  PurchasePriceUnit,
+  priceOptions,
   SourcePrice,
   SupplierSource,
 } from "../../../../../packages/schemas/src/purchasing";
@@ -27,7 +27,9 @@ import { appliedSupplierDiscount } from "./supplier-prices-conditions";
 
 type Draft = z.output<typeof orderDraft>;
 type DraftPage = z.output<typeof orderDraftPage>;
-type Options = { currencies: string[]; units: PurchasePriceUnit[] };
+type Options = z.output<typeof priceOptions>;
+
+const supplierDefaultOption = "supplier-default";
 
 type Props = {
   source: SupplierSource;
@@ -35,6 +37,7 @@ type Props = {
   sourceVersion: number | null;
   options: Options | null;
   refreshSource: () => void;
+  refreshOptions: () => void;
   onPending: (pending: boolean) => void;
 };
 
@@ -60,12 +63,15 @@ function DraftPanel({
   sourceVersion,
   options,
   refreshSource,
+  refreshOptions,
   onPending,
 }: Props) {
   const { locale, project } = useWorkspace();
   const L = label(locale);
   const base = `/projects/${project.id}/purchasing/order-drafts`;
-  const [currency, setCurrency] = useState("");
+  const [currencyOverride, setCurrencyOverride] = useState<string | null>(null);
+  const defaultCurrency = options?.defaultPurchaseCurrency;
+  const currency = currencyOverride ?? defaultCurrency ?? "";
   const [unitOverride, setUnit] = useState<string | null>(null);
   const preferredPackage = options?.units.find(
     (unit) => unit.unitCode === source.packagingUnit?.unitCode,
@@ -116,13 +122,16 @@ function DraftPanel({
       pending ||
       operationsPending ||
       !effective ||
+      !currency ||
       !sourceVersion ||
       !quantityValid
     )
       return;
     const draft = {
       supplierId: source.supplierId,
-      currency,
+      ...(currencyOverride
+        ? { currency: currencyOverride }
+        : { expectedDefaultCurrency: currency }),
       priceOn: date,
       lines: [
         {
@@ -153,6 +162,17 @@ function DraftPanel({
       list.refresh();
     } catch (reason) {
       if (
+        reason instanceof ApiError &&
+        reason.code === "PURCHASE_DEFAULT_CURRENCY_CHANGED"
+      ) {
+        refreshOptions();
+        setError(
+          L(
+            "Die Standard-Einkaufswährung hat sich geändert. Prüfe Währung und Preis erneut.",
+            "The supplier’s default purchase currency changed. Review the currency and price again.",
+          ),
+        );
+      } else if (
         reason instanceof ApiError &&
         ["SOURCE_PRICE_CHANGED", "VERSION_CONFLICT"].includes(reason.code)
       ) {
@@ -188,10 +208,26 @@ function DraftPanel({
               <select
                 className="input"
                 required
-                value={currency}
-                onChange={(event) => setCurrency(event.target.value)}
+                value={
+                  currencyOverride ??
+                  (defaultCurrency ? supplierDefaultOption : "")
+                }
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setCurrencyOverride(
+                    value && value !== supplierDefaultOption ? value : null,
+                  );
+                  setError("");
+                }}
               >
-                <option value="">{L("Auswählen", "Select")}</option>
+                {defaultCurrency ? (
+                  <option value={supplierDefaultOption}>
+                    {L("Lieferantenstandard", "Supplier default")} (
+                    {defaultCurrency})
+                  </option>
+                ) : (
+                  <option value="">{L("Auswählen", "Select")}</option>
+                )}
                 {options.currencies.map((code) => (
                   <option key={code}>{code}</option>
                 ))}

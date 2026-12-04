@@ -7,10 +7,10 @@ AP00 status is historical evidence. The package reports record checks run in thi
 
 | Layer | Verified | Implemented | Partial | Missing |
 | --- | ---: | ---: | ---: | ---: |
-| Database | 85 | 0 | 32 | 40 |
-| Backend | 85 | 0 | 32 | 40 |
-| Frontend | 84 | 0 | 30 | 43 |
-| Tests | 84 | 0 | 30 | 43 |
+| Database | 86 | 0 | 31 | 40 |
+| Backend | 86 | 0 | 31 | 40 |
+| Frontend | 85 | 0 | 29 | 43 |
+| Tests | 85 | 0 | 29 | 43 |
 
 ## AP02.1 — Gemeinsamer Geschäftspartnerstamm
 
@@ -113,7 +113,7 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | LIE-014 | Zahlungsziel | partial | partial | partial | partial | Specify due-date source, effective term versions and PO/invoice snapshots. |
 | LIE-015 | Skonto | missing | missing | missing | missing | Add effective skonto schedules plus amount/tax/accounting policy. |
 | LIE-016 | Zahlungsart | missing | missing | missing | missing | Decide instrument/method, validity and who is allowed to see/change it. |
-| LIE-017 | Währung | partial | partial | partial | partial | Add supplier default and optional scope per source/price list with commercial history preserved. |
+| LIE-017 | Währung | verified | verified | verified | verified | The versioned supplier profile stores an optional purchase currency. A new warehouse draft uses the explicit currency first, then the supplier default, and resolves exact same-currency pricing. Drafts retain the applied currency and, for inheritance, the supplier version. |
 | LIE-023 | Mindestbestellwert | verified | verified | verified | verified | The supplier profile sets the exact net minimum in a purchase currency. A server preview and both purchase release paths validate the discounted goods subtotal, the current supplier version and same-currency configuration. Below the threshold the order is held unless an explicit surcharge exception allows it. |
 | LIE-024 | Mindermengenzuschlag | verified | verified | verified | verified | A fixed supplier-level surcharge applies once below the net minimum on warehouse and direct purchases. Separate fees do not count toward the threshold. Issued purchases retain the supplier version, minimum, applied surcharge, merchandise subtotal and final total. |
 | LIE-025 | Frachtkosten | verified | verified | verified | verified | Purchasing configures one optional fixed net freight charge per supplier and purchase currency. A same-currency charge applies once on warehouse or direct order release and is retained in the issued order. |

@@ -157672,6 +157672,7 @@ export interface operations {
                             legalForm: null | string;
                             website: null | string;
                             defaultLeadTimeDays: number | null;
+                            defaultPurchaseCurrency: string | null;
                             active: boolean;
                             version: number;
                         }[];
@@ -157701,6 +157702,7 @@ export interface operations {
                             legalForm: null | string;
                             website: null | string;
                             defaultLeadTimeDays: number | null;
+                            defaultPurchaseCurrency: string | null;
                             active: boolean;
                             version: number;
                         }[];
@@ -157815,6 +157817,7 @@ export interface operations {
                     legalForm?: string | null;
                     website?: string | null;
                     defaultLeadTimeDays?: number | null;
+                    defaultPurchaseCurrency?: string | null;
                 } | {
                     partnerName: string;
                     confirmDistinct?: boolean;
@@ -157823,6 +157826,7 @@ export interface operations {
                     legalForm?: string | null;
                     website?: string | null;
                     defaultLeadTimeDays?: number | null;
+                    defaultPurchaseCurrency?: string | null;
                 };
             };
         };
@@ -157846,6 +157850,7 @@ export interface operations {
                         legalForm: null | string;
                         website: null | string;
                         defaultLeadTimeDays: number | null;
+                        defaultPurchaseCurrency: string | null;
                         active: boolean;
                         version: number;
                     };
@@ -157870,6 +157875,7 @@ export interface operations {
                         legalForm: null | string;
                         website: null | string;
                         defaultLeadTimeDays: number | null;
+                        defaultPurchaseCurrency: string | null;
                         active: boolean;
                         version: number;
                     };
@@ -157992,6 +157998,7 @@ export interface operations {
                         legalForm: null | string;
                         website: null | string;
                         defaultLeadTimeDays: number | null;
+                        defaultPurchaseCurrency: string | null;
                         active: boolean;
                         version: number;
                     };
@@ -158016,6 +158023,7 @@ export interface operations {
                         legalForm: null | string;
                         website: null | string;
                         defaultLeadTimeDays: number | null;
+                        defaultPurchaseCurrency: string | null;
                         active: boolean;
                         version: number;
                     };
@@ -158126,6 +158134,7 @@ export interface operations {
                     legalForm?: string | null;
                     website?: string | null;
                     defaultLeadTimeDays?: number | null;
+                    defaultPurchaseCurrency?: string | null;
                     active?: boolean;
                 };
             };
@@ -158150,6 +158159,7 @@ export interface operations {
                         legalForm: null | string;
                         website: null | string;
                         defaultLeadTimeDays: number | null;
+                        defaultPurchaseCurrency: string | null;
                         active: boolean;
                         version: number;
                     };
@@ -158174,6 +158184,7 @@ export interface operations {
                         legalForm: null | string;
                         website: null | string;
                         defaultLeadTimeDays: number | null;
+                        defaultPurchaseCurrency: string | null;
                         active: boolean;
                         version: number;
                     };
@@ -159773,6 +159784,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        defaultPurchaseCurrency: string | null;
                         currencies: string[];
                         units: {
                             unitCode: string;
@@ -159790,6 +159802,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        defaultPurchaseCurrency: string | null;
                         currencies: string[];
                         units: {
                             unitCode: string;
@@ -160835,7 +160848,8 @@ export interface operations {
                     requestId: string;
                     /** Format: uuid */
                     supplierId: string;
-                    currency: string;
+                    currency?: string;
+                    expectedDefaultCurrency?: string;
                     /** Format: date */
                     priceOn: string;
                     /** Format: date */
@@ -160875,6 +160889,7 @@ export interface operations {
                         requestedDeliveryOn: string | null;
                         /** Format: date-time */
                         createdAt: string;
+                        defaultCurrencySupplierVersion?: number;
                         paymentTerm: {
                             /** Format: uuid */
                             id: string;
@@ -160954,6 +160969,7 @@ export interface operations {
                         requestedDeliveryOn: string | null;
                         /** Format: date-time */
                         createdAt: string;
+                        defaultCurrencySupplierVersion?: number;
                         paymentTerm: {
                             /** Format: uuid */
                             id: string;
@@ -161131,6 +161147,7 @@ export interface operations {
                         requestedDeliveryOn: string | null;
                         /** Format: date-time */
                         createdAt: string;
+                        defaultCurrencySupplierVersion?: number;
                         paymentTerm: {
                             /** Format: uuid */
                             id: string;
@@ -161210,6 +161227,7 @@ export interface operations {
                         requestedDeliveryOn: string | null;
                         /** Format: date-time */
                         createdAt: string;
+                        defaultCurrencySupplierVersion?: number;
                         paymentTerm: {
                             /** Format: uuid */
                             id: string;

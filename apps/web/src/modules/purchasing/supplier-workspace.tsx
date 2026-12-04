@@ -18,6 +18,7 @@ import { moduleUsable } from "@/platform/shell/routes";
 import { useShell } from "@/platform/shell/shell-context";
 import { PageHead } from "@/platform/ui/collection";
 import { useModuleAccess } from "@/platform/ui/module-access";
+import { CURRENCIES } from "@/platform/ui/money";
 import {
   ConfigurableTable,
   RecordTabs,
@@ -71,6 +72,7 @@ type Draft = Pick<
   | "active"
   | "groupId"
   | "ownCustomerNumber"
+  | "defaultPurchaseCurrency"
   | "legalForm"
   | "website"
 > & { defaultLeadTimeDays: string | number | null };
@@ -215,6 +217,7 @@ function Workspace() {
       active,
       groupId,
       ownCustomerNumber,
+      defaultPurchaseCurrency,
       legalForm,
       website,
       defaultLeadTimeDays,
@@ -225,6 +228,7 @@ function Workspace() {
       active,
       groupId,
       ownCustomerNumber,
+      defaultPurchaseCurrency,
       legalForm,
       website,
       defaultLeadTimeDays,
@@ -293,6 +297,9 @@ function Workspace() {
         ownCustomerNumber: draft.ownCustomerNumber?.trim() || null,
         ...(legalForm !== record.legalForm ? { legalForm } : {}),
         ...(website !== record.website ? { website } : {}),
+        ...(draft.defaultPurchaseCurrency !== record.defaultPurchaseCurrency
+          ? { defaultPurchaseCurrency: draft.defaultPurchaseCurrency }
+          : {}),
         ...(defaultLeadTimeDays !== record.defaultLeadTimeDays
           ? { defaultLeadTimeDays }
           : {}),
@@ -667,6 +674,28 @@ function Workspace() {
               maxLength={2048}
               onChange={(event) => edit({ website: event.target.value })}
             />
+          </label>
+          <label className={styles.field}>
+            <span className="field-label">
+              {L("Standard-Einkaufswährung", "Default purchase currency")}
+            </span>
+            <select
+              className="input"
+              disabled={!canWrite || isSaving}
+              value={values.defaultPurchaseCurrency ?? ""}
+              onChange={(event) =>
+                edit({
+                  defaultPurchaseCurrency: event.currentTarget.value || null,
+                })
+              }
+            >
+              <option value="">{L("Nicht festgelegt", "Not set")}</option>
+              {CURRENCIES.map((currency) => (
+                <option key={currency} value={currency}>
+                  {currency}
+                </option>
+              ))}
+            </select>
           </label>
           <label className={styles.field}>
             <span className="field-label">

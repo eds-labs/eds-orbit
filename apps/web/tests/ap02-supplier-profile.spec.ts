@@ -29,7 +29,12 @@ test("edits supplier profile fields across quick and full views and maintains su
     data: { partnerName: supplierName },
   });
   expect(created.status(), await created.text()).toBe(200);
-  const supplier = (await created.json()) as { id: string };
+  const supplier = (await created.json()) as {
+    id: string;
+    defaultPurchaseCurrency: string | null;
+  };
+  expect(supplier.defaultPurchaseCurrency).toBeNull();
+  const supplierPath = `${api}/suppliers/${supplier.id}`;
   await page.goto(`/p/${projectId}/purchasing`);
 
   const groups = page.getByRole("navigation", { name: "Supplier groups" });
@@ -74,6 +79,12 @@ test("edits supplier profile fields across quick and full views and maintains su
   const leadTime = page.getByRole("textbox", {
     name: "Standard lead time (calendar days)",
   });
+  const defaultCurrency = page.getByRole("combobox", {
+    name: "Default purchase currency",
+    exact: true,
+  });
+  await expect(defaultCurrency).toHaveValue("");
+  await defaultCurrency.selectOption("CHF");
   await expect(leadTime).toHaveValue("");
   await leadTime.fill("0");
   await customerNumber.fill("000714");
@@ -85,6 +96,7 @@ test("edits supplier profile fields across quick and full views and maintains su
     page.getByText("Enter an HTTP or HTTPS address without credentials."),
   ).toBeVisible();
   await expect(customerNumber).toHaveValue("000714");
+  await expect(defaultCurrency).toHaveValue("CHF");
   await websiteInput.fill(website);
 
   await page.getByRole("button", { name: "Open full view" }).click();
@@ -93,24 +105,40 @@ test("edits supplier profile fields across quick and full views and maintains su
   await expect(legalForm).toHaveValue("GmbH");
   await expect(websiteInput).toHaveValue(website);
   await expect(leadTime).toHaveValue("0");
+  await expect(defaultCurrency).toHaveValue("CHF");
   await save.click();
   await expect(page.getByText("Supplier saved.")).toBeVisible();
   for (const width of [320, 390, 760, 761, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(legalForm).toBeVisible();
     await expect(websiteInput).toHaveValue(website);
+    await expect(defaultCurrency).toHaveValue("CHF");
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(width);
-    if (width === 390)
+    if (width === 390) {
       await page.screenshot({
         path: testInfo.outputPath("ap02-supplier-profile-390.png"),
       });
+      await defaultCurrency.scrollIntoViewIfNeeded();
+      await expect(defaultCurrency).toBeInViewport();
+      await page.screenshot({
+        path: testInfo.outputPath("ap02-supplier-currency-profile-390.png"),
+      });
+    }
   }
   await page.getByRole("button", { name: "Group", exact: true }).click();
   const groupPicker = page.getByRole("combobox", { name: "Supplier group" });
   await groupPicker.selectOption(group.id);
+  const groupUpdate = page.waitForRequest(
+    (request) =>
+      request.method() === "PATCH" &&
+      new URL(request.url()).pathname === supplierPath,
+  );
   await save.click();
+  expect((await groupUpdate).postDataJSON()).not.toHaveProperty(
+    "defaultPurchaseCurrency",
+  );
   await expect(page.getByText("Supplier saved.")).toBeVisible();
 
   await page.getByRole("button", { name: "Back to suppliers" }).click();
@@ -133,16 +161,52 @@ test("edits supplier profile fields across quick and full views and maintains su
   ).toBeVisible();
   await expect(supplierRow).toBeVisible();
 
-  const stored = await page.request.get(`${api}/suppliers/${supplier.id}`);
+  const stored = await page.request.get(supplierPath);
   expect(stored.status(), await stored.text()).toBe(200);
-  expect(await stored.json()).toMatchObject({
+  const savedProfile = await stored.json();
+  expect(savedProfile).toMatchObject({
     legalForm: "GmbH",
     website,
     ownCustomerNumber: "000714",
     defaultLeadTimeDays: 0,
+    defaultPurchaseCurrency: "CHF",
     groupId: group.id,
     groupName: archivedName,
   });
+
+  await page.goto(`/p/${projectId}/purchasing?supplier=${supplier.id}`);
+  await page.getByRole("button", { name: "DE", exact: true }).click();
+  const germanCurrency = page.getByRole("combobox", {
+    name: "Standard-Einkaufswährung",
+    exact: true,
+  });
+  await expect(germanCurrency).toHaveValue("CHF");
+  await germanCurrency.selectOption({ label: "Nicht festgelegt" });
+
+  const competingChange = await page.request.patch(supplierPath, {
+    headers: { origin },
+    data: { version: savedProfile.version, defaultPurchaseCurrency: "USD" },
+  });
+  expect(competingChange.status(), await competingChange.text()).toBe(200);
+  const germanSave = page.getByRole("button", {
+    name: "Speichern",
+    exact: true,
+  });
+  await germanSave.click();
+  await expect(
+    page.getByText(/Die gespeicherte Version hat sich geändert/),
+  ).toBeVisible();
+  await expect(germanCurrency).toHaveValue("");
+  await page
+    .getByRole("button", { name: "Entwurf verwerfen", exact: true })
+    .click();
+  await expect(germanCurrency).toHaveValue("USD");
+  await germanCurrency.selectOption({ label: "Nicht festgelegt" });
+  await germanSave.click();
+  await expect(page.getByText("Lieferant gespeichert.")).toBeVisible();
+  const cleared = await page.request.get(supplierPath);
+  expect(cleared.status(), await cleared.text()).toBe(200);
+  expect(await cleared.json()).toMatchObject({ defaultPurchaseCurrency: null });
 });
 
 test("edits precise freight terms and preserves draft after shared version conflict", async ({

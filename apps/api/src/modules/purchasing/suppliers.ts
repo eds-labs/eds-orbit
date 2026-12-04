@@ -10,6 +10,7 @@ import {
   requirePartnerIdentity,
 } from "../crm/contract.ts";
 import type * as schemas from "../../../../../packages/schemas/src/purchasing.ts";
+import { knownCurrency } from "./prices.ts";
 
 const scopeWhere = ({ workspaceId, projectId }: Scope) => ({
   workspaceId,
@@ -39,7 +40,8 @@ const sorts = {
 function supplierProjection(s: Scope) {
   return Prisma.sql`
     SELECT s.id, s."partnerId", p.name, s.number, s."groupId", g.name AS "groupName",
-      s."ownCustomerNumber", s."legalForm", s.website, s."defaultLeadTimeDays", s.active, s.version
+      s."ownCustomerNumber", s."legalForm", s.website, s."defaultLeadTimeDays",
+      s."defaultPurchaseCurrency", s.active, s.version
     FROM "PurchasingSupplier" s
     JOIN (${partnerIdentityProjection(s)}) p ON p.id = s."partnerId"
     LEFT JOIN "PurchasingSupplierGroup" g
@@ -112,7 +114,9 @@ export async function registerSupplier(
     legalForm,
     website,
     defaultLeadTimeDays,
+    defaultPurchaseCurrency,
   } = input;
+  if (defaultPurchaseCurrency) knownCurrency(defaultPurchaseCurrency);
   const { id: partnerId } =
     "partnerId" in input
       ? await requirePartnerIdentity(tx, s, input.partnerId)
@@ -149,6 +153,7 @@ export async function registerSupplier(
       legalForm,
       website,
       defaultLeadTimeDays,
+      defaultPurchaseCurrency,
     },
   });
   await audit(tx, s, "purchasing.supplier.created", id, { partnerId });
@@ -165,6 +170,8 @@ export async function updateSupplier(
   const { version, ...changes } = input;
   if (current.version !== version)
     throw new DomainError("VERSION_CONFLICT", 409);
+  if (changes.defaultPurchaseCurrency)
+    knownCurrency(changes.defaultPurchaseCurrency);
   if (changes.groupId !== current.groupId)
     await assertAssignableGroup(tx, s, changes.groupId);
   const result = await tx.purchasingSupplier.updateMany({
