@@ -1,7 +1,7 @@
 "use client";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useResource } from "@/lib/api";
+import { onApiEvent, useResource } from "@/lib/api";
 import { Button, Loading, Tabs } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
@@ -131,8 +131,22 @@ export function CalendarView() {
   const kept = useRef<Kept<CalendarResponse>>({ path: null, data: null });
   kept.current = keep(kept.current, calendarPath, calendar.data, calendar.path);
   const shown = kept.current.data;
-  // A move restarts the list view from its first page.
+  // A write can add, remove or move a row. Restart the list from its first page.
   const [revision, setRevision] = useState(0);
+  const refreshCalendar = calendar.refresh;
+  useEffect(() => onApiEvent((event) => {
+    if (event.type !== "write" || !event.path.endsWith("/decide")) return;
+    const match = /^\/projects\/([^/]+)\/action-requests\/[^/]+\/decide$/.exec(event.path);
+    if (!match) return;
+    const affectedProject = match[1];
+    if (affectedProject !== project.id && (
+      !organization || !identity.projects.some((candidate) =>
+        candidate.id === affectedProject && candidate.workspaceId === project.workspaceId
+      )
+    )) return;
+    refreshCalendar();
+    setRevision((n) => n + 1);
+  }), [identity.projects, organization, project.id, project.workspaceId, refreshCalendar]);
   const accounts = useResource<SocialAccounts>(
     socialPath(project.id, "/accounts"),
   );

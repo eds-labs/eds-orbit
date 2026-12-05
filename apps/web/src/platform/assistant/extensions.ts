@@ -42,6 +42,8 @@ export type ChatExtension = {
 export type ActionRequestRenderer = {
   /** False to fall back to the generic request view. */
   accepts(item: Record<string, any>): boolean;
+  /** Optional module view after the inbox receives a consumed approval. */
+  approvedResult?: ComponentType<{ item: Record<string, any>; de: boolean }>;
   component: ComponentType<{
     item: Record<string, any>;
     de: boolean;

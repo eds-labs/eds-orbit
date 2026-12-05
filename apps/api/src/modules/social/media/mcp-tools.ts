@@ -90,7 +90,7 @@ export const socialMediaListTool = readOperation({
   ...shared,
   name: "social_media_list",
   description:
-    "The project's Social media library: images with mediaId (use in social_draft_create baseMedia or per-account media), name, type, size, dimensions. Filter by name (query), type, mimeTypes; sort newest/oldest; limit and cursor page. Videos are not supported yet.",
+    "The project's Social media library: images with mediaId, name, type, size and dimensions. Reuse these IDs in baseMedia or per-account media for social_create_and_publish or social_draft_create. Filter by name (query), type, mimeTypes; sort newest/oldest; limit and cursor page. Videos are not supported yet.",
   input: listInput,
   permission: SOCIAL_READ,
   async run(tx, scope, args: z.infer<typeof listInput>) {

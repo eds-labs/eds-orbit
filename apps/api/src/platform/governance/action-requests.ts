@@ -175,6 +175,8 @@ export type ActionDefinition<P> = {
   approvalMode: "approval_required";
   /** Present only for types an agent mandate may cover (ADR 0019). */
   mandate?: ActionMandateDescriptor<P>;
+  /** Only a person deciding in Orbit may approve this operation. */
+  humanApprovalOnly?: boolean;
   deciderRole: "owner" | "editor";
   /**
    * `editors`: an editor-decided type the approvals list shows to the
@@ -220,7 +222,7 @@ export type ActionDefinition<P> = {
   mayDecide?: (member: Scope, payload: P) => boolean;
   /** Rechecked at decision time; throws when the request no longer matches. */
   revalidate: (tx: DbTx, scope: Scope, payload: P) => Promise<void>;
-  onApproved: (tx: DbTx, scope: Scope, request: Row) => Promise<void>;
+  onApproved: (tx: DbTx, scope: Scope, request: Row) => Promise<Row | void>;
   /** Module-owned projection of a durable result, e.g. current delivery state. */
   executionResult?: (tx: DbTx, scope: Scope, request: Row) => Promise<unknown>;
 };
@@ -287,6 +289,14 @@ export async function createActionRequest(
     throw new DomainError("ACTION_TYPE_NOT_PROPOSABLE", 403);
   if (requester.kind === "api_key" && type.apiProposable !== true)
     throw new DomainError("ACTION_TYPE_NOT_PROPOSABLE", 403);
+  if (
+    type.humanApprovalOnly && requester.kind === "mcp" &&
+    !(await mcpGrantStillProposes(requester, scope, new Date(), {
+      module: registeredActionTypeOwner(input.actionType),
+      scopes: type.mcpScopes,
+    }))
+  )
+    throw new DomainError("MCP_GRANT_ENDED", 409);
   const payload = type.payload.parse(input.payload);
   // Types that spend nothing and need no automation may run without one;
   // the error code stays the same for every missing requirement.
@@ -626,6 +636,12 @@ export async function decideActionRequest(
   if (Date.parse(d.expiresAt) <= Date.now())
     throw new DomainError("ACTION_REQUEST_EXPIRED", 409);
   const approve = input.decision === "approve";
+  if (approve && type.humanApprovalOnly) {
+    if (source.channel !== "web")
+      throw new DomainError("DECISION_USER_REQUIRED", 403);
+    if (d.packageHash !== hash({ actionType: d.actionType, payload: d.payload }))
+      throw new DomainError("ACTION_REQUEST_STALE", 409);
+  }
   // An approval executes: it needs the proposing grant to still stand. This
   // holds even when the cancellation at revocation did not run (D-M4-10).
   if (
@@ -686,7 +702,7 @@ export async function decideActionRequest(
         : { decisionSource: source.channel, ...sourceFields(source) }),
     },
   );
-  if (approve) await type.onApproved(tx, scope, decided);
+  if (approve) return (await type.onApproved(tx, scope, decided)) ?? decided;
   return decided;
 }
 

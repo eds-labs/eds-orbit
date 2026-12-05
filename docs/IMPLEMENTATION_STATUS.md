@@ -1,5 +1,32 @@
 # Implementation status
 
+## SOCIAL-SAF-01 single approval for new Social publications (2026-12-05, local)
+
+Orbit Assistant and external MCP can propose a complete Social post with
+`social_create_and_publish`. Orbit stores one W2 ActionRequest with a reserved
+post ID and the exact package. The owner reviews the full package in Decisions.
+Approval revalidates the requester, targets, timing and media, and commits the
+post, the dispatch job and the execution receipt together. The existing worker
+handles immediate and scheduled delivery. The Social calendar shows a scheduled
+post, and per-account publications show the delivery outcome.
+
+Local browser acceptance used isolated sign-in and synthetic Social API
+responses. Both single-approval scenarios passed in Chromium and WebKit.
+The three existing calendar scenarios passed in Chromium against the local API.
+The API integration runs verify the approval transaction, task and grant
+boundaries, legacy Social and Marketing flows, and test-mode delivery with
+synthetic records. No production provider was used.
+
+With Social enabled, the project-chat static request uses 79,173 bytes
+against the existing 80,000-byte budget. Assistant tool definitions retain
+the UUID format and omit Zod's standard UUID regex. Version-specific
+patterns, MCP definitions and server-side validation are preserved.
+The budget regression test explicitly enables Social.
+
+This change uses the existing data model. See [Social tool schema, client
+refresh and rollout](SOCIAL.md#one-owner-approval-for-a-new-publication-social-saf-01)
+and [requirements and scenarios](REQUIREMENTS_TRACEABILITY.md#social-saf-01-single-approval-for-new-social-publications).
+
 ## Full Inventory article editor (2026-12-01, local)
 
 The article list opens a dedicated project-scoped record page for General,
