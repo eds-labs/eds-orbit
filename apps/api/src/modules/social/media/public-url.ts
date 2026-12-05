@@ -6,6 +6,7 @@ import { readFile } from "../../../platform/files/files.ts";
 import { publicIngressEnabled } from "../../../platform/http/webhooks.ts";
 import { audit, DomainError } from "../../../shared.ts";
 import { mediaAssetByFile } from "./library.ts";
+import { boundPublicationMedia, SINGLE_APPROVAL_ORIGIN } from "../posts/approval-media.ts";
 
 // Signed public media URLs (ADR 0020, S3). A platform that fetches media by
 // URL (Instagram) gets `/api/public/social/media/<token>`. The token names
@@ -96,7 +97,7 @@ export async function servePublicMedia(token: string): Promise<{ bytes: Uint8Arr
     if (!publication || !SERVABLE.has(publication.status)) return false;
     const asset = await mediaAssetByFile(tx, scope, claims.fileId);
     if (!asset) return false;
-    const used = await tx.socialPostMedia.count({
+    const used = await tx.socialPostMedia.findFirst({
       where: {
         projectId: scope.projectId,
         variantId: publication.variantId,
@@ -104,11 +105,20 @@ export async function servePublicMedia(token: string): Promise<{ bytes: Uint8Arr
       },
     });
     if (!used) return false;
+    const variant = await tx.socialPostVariant.findFirstOrThrow({ where: { id: publication.variantId, projectId: scope.projectId } });
+    const post = await tx.socialPost.findFirstOrThrow({ where: { id: variant.postId, projectId: scope.projectId } });
+    let sha256: string | undefined;
+    if (post.originType === SINGLE_APPROVAL_ORIGIN) {
+      const media = await boundPublicationMedia(tx, scope, "instagram", [used], [asset]);
+      const approved = media?.[0];
+      if (!approved || approved.fileId !== claims.fileId) return false;
+      sha256 = approved.sha256;
+    }
     await audit(tx, scope, "social.media.public_served", publication.id, {});
-    return true;
+    return { sha256 };
   });
   if (!allowed) throw notFound();
   const { file, bytes } = await readFile(scope, claims.fileId);
-  if (file.moduleId !== "social") throw notFound();
+  if (file.moduleId !== "social" || (allowed.sha256 && file.sha256 !== allowed.sha256)) throw notFound();
   return { bytes, mime: file.mime, name: file.name ?? "media" };
 }

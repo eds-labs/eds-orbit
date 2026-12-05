@@ -26,6 +26,10 @@ export type Presentation = {
 type Text = { en: string; de: string };
 
 const TITLES: Record<string, Text> = {
+  "social.mcp.social_create_and_publish": {
+    en: "Create and publish social post",
+    de: "Social-Beitrag erstellen und veröffentlichen",
+  },
   "image.generate": { en: "Generate image", de: "Bild erzeugen" },
   "content.schedule": { en: "Schedule post", de: "Beitrag terminieren" },
   "content_package.start": {

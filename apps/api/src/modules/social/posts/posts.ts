@@ -5,6 +5,7 @@ import type { Scope } from "../../../../../../packages/schemas/src/index.ts";
 import { cancelActionRequest } from "../../../platform/governance/action-requests.ts";
 import { audit, data, DomainError, hash } from "../../../shared.ts";
 import type { SocialPlatform } from "../accounts/store.ts";
+import { publicationMedia, publicationMediaHash, SINGLE_APPROVAL_ORIGIN } from "./approval-media.ts";
 import { computePackage, type SocialPackage } from "./package-hash.ts";
 import { cancelDelivery } from "../dispatch/control.ts";
 import { stopDelivery } from "../dispatch/dispatch.ts";
@@ -222,7 +223,7 @@ export async function packageWith(
   tx: DbTx,
   scope: Scope,
   id: string,
-  schedule: { scheduleMode: string; scheduledAt: Date | null },
+  schedule: Partial<Pick<SocialPostRow, "scheduleMode" | "scheduledAt" | "scheduleLocal" | "scheduleTimezone" | "scheduleFold">>,
 ): Promise<{ hash: string; package: SocialPackage }> {
   const post = await tx.socialPost.findFirst({ where: { id, projectId: scope.projectId } });
   if (!post) throw notFound();
@@ -473,7 +474,7 @@ export async function refreshIssues(tx: DbTx, scope: Scope, postId: string) {
 }
 
 /** Every variant of `input` as it would be stored: text and images resolved, checked. */
-async function resolveContent(tx: DbTx, scope: Scope, input: z.infer<typeof postInput>) {
+export async function resolveContent(tx: DbTx, scope: Scope, input: z.infer<typeof postInput>) {
   const accountIds = input.variants.map((v) => v.accountId);
   const accounts = await tx.socialAccount.findMany({ where: { projectId: scope.projectId, id: { in: accountIds } } });
   if (accounts.length !== accountIds.length) throw notFound();
@@ -502,7 +503,7 @@ async function resolveContent(tx: DbTx, scope: Scope, input: z.infer<typeof post
       media: images.map((a) => ({ ...a, aiLabelMissing: unlabeled.has(a.id) })),
       options,
     }, validationContext(account.platform as SocialPlatform));
-    return { input: v, platform: account.platform as SocialPlatform, body, images, options, issues };
+    return { input: v, account, platform: account.platform as SocialPlatform, body, images, options, issues };
   });
 }
 
@@ -535,7 +536,12 @@ async function writeContent(tx: DbTx, scope: Scope, post: SocialPostRow, input: 
   const resolved = await resolveContent(tx, scope, input);
   const existing = await tx.socialPostVariant.findMany({ where: { postId: post.id, projectId: scope.projectId } });
   const existingOf = new Map(existing.map((v) => [v.accountId, v]));
-  for (const { input: v, body, images, options, issues } of resolved) {
+  const bound = post.originType === SINGLE_APPROVAL_ORIGIN ? await publicationMedia(tx, scope, resolved) : null;
+  for (const [index, { input: v, body, images, options, issues }] of resolved.entries()) {
+    const mediaHashes = bound?.[index].map((item) => {
+      if (!item) throw new DomainError("SOCIAL_MEDIA_MISSING", 409);
+      return publicationMediaHash(item);
+    });
     const fields = {
       body,
       inheritsText: v.text === null || v.text === undefined,
@@ -573,7 +579,7 @@ async function writeContent(tx: DbTx, scope: Scope, post: SocialPostRow, input: 
           altText: a.altText,
           width: a.width,
           height: a.height,
-          sha256: a.sha256,
+          sha256: mediaHashes?.[position] ?? a.sha256,
         })),
       });
   }
@@ -607,6 +613,8 @@ export async function createPost(
   raw: unknown,
   options: {
     origin?: "manual" | "mcp" | "assistant" | "marketing";
+    /** Reserved by an exact approval before the post exists. */
+    reservedPublicationId?: string;
     /** The record of another module this post publishes (S9 contract). */
     originRef?: { module: string; type: string; id: string; version: number };
   } = {},
@@ -615,7 +623,7 @@ export async function createPost(
   const project = await tx.project.findUnique({ where: { id: scope.projectId }, select: { timezone: true } });
   const post = await tx.socialPost.create({
     data: {
-      id: randomUUID(),
+      id: options.reservedPublicationId ?? randomUUID(),
       workspaceId: scope.workspaceId,
       projectId: scope.projectId,
       title: input.title || null,
@@ -630,7 +638,7 @@ export async function createPost(
             originId: options.originRef.id,
             originVersion: options.originRef.version,
           }
-        : {}),
+        : options.reservedPublicationId ? { originType: SINGLE_APPROVAL_ORIGIN } : {}),
       createdBy: scope.userId,
     },
   });

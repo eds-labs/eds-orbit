@@ -1,5 +1,17 @@
 # Requirements traceability
 
+## SOCIAL-SAF-01 single approval for new Social publications
+
+| Requirement | Implementation / verification |
+|---|---|
+| A complete proposal creates a single W2 ActionRequest before any Social post or dispatch | `social/tools.ts`, `posts/create-and-publish.ts`, `social-mcp.integration.test.ts` |
+| One owner decision binds the full package and commits the post, schedule or immediate dispatch, and receipt | `posts/approval.ts`, `posts/package-hash.ts`, governance and operation tool handlers, `social-mcp.integration.test.ts` |
+| Facebook and Instagram support inherited content, per-account overrides and a square Media Library image | `posts/approval-media.ts`, multi-platform synthetic fixture in `social-mcp.integration.test.ts` |
+| Request and decision retries deduplicate, even concurrently. Changed arguments, stale media and expired slots fail closed | Social and ActionRequest version, hash and idempotency checks, `social-mcp.integration.test.ts` |
+| Current project, module, account, permission and grant checks apply. Mandates cannot approve the action | `posts/create-and-publish.ts`, central ActionRequest rules, `social-mcp.integration.test.ts`, `agent-mandates.integration.test.ts` |
+| Expose the tool through the existing MCP and Assistant registries. Report actual publication status per account | Social module contributions, tool descriptions and Assistant instructions, `social-mcp.integration.test.ts`, `personal-turn.unit.test.ts` |
+| The decision shows platform/account, texts, media previews, dimensions, options, time zone and checks. Scheduled posts appear on the calendar | Decisions Social renderer, Social calendar, `action-requests.test.tsx`, `social-single-approval.spec.ts`, [Social workflow and actions](SOCIAL.md#one-owner-approval-for-a-new-publication-social-saf-01) |
+
 ## Inventory article workspace (local, 2026-12-01)
 
 | Requirement | Implementation / verification |

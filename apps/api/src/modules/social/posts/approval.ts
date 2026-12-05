@@ -332,10 +332,22 @@ export type ProposedSchedule = {
   variants: SocialApprovalPayload["variants"];
 };
 
-async function resolveProposed(tx: DbTx, scope: Scope, when: ProposedTime): Promise<ResolvedSchedule | null> {
+export async function resolveProposed(tx: DbTx, scope: Scope, when: ProposedTime): Promise<ResolvedSchedule | null> {
   if (when.mode === "now") return null;
   if ((when.at === undefined) === (when.local === undefined)) throw new DomainError("SOCIAL_SCHEDULE_INVALID", 422);
   return resolveFor(tx, scope, { version: 1, at: when.at, local: when.local, timeZone: when.timeZone, fold: when.fold });
+}
+
+function proposedScheduleFields(resolved: ResolvedSchedule | null) {
+  return resolved
+    ? {
+        scheduleMode: "at",
+        scheduledAt: resolved.at,
+        scheduleLocal: resolved.local,
+        scheduleTimezone: resolved.timeZone,
+        scheduleFold: resolved.fold,
+      }
+    : { scheduleMode: "now", scheduledAt: null, scheduleLocal: null, scheduleFold: null };
 }
 
 /**
@@ -354,10 +366,7 @@ export async function proposedSchedule(
   await requireSubmittable(tx, scope, post, version);
   const resolved = await resolveProposed(tx, scope, when);
   await requireValid(tx, scope, post);
-  const { hash } = await packageWith(tx, scope, id, {
-    scheduleMode: when.mode,
-    scheduledAt: resolved?.at ?? null,
-  });
+  const { hash } = await packageWith(tx, scope, id, proposedScheduleFields(resolved));
   const view = await getPost(tx, scope, id);
   return {
     packageHash: hash,
@@ -393,17 +402,7 @@ export async function applyApprovedSchedule(
   await requireSubmittable(tx, scope, post, version);
   const resolved = await resolveProposed(tx, scope, when);
   await requireValid(tx, scope, post);
-  const schedule =
-    resolved
-      ? {
-          scheduleMode: "at",
-          scheduledAt: resolved.at,
-          scheduleLocal: resolved.local,
-          scheduleTimezone: resolved.timeZone,
-          scheduleFold: resolved.fold,
-        }
-      : { scheduleMode: "now", scheduledAt: null, scheduleLocal: null, scheduleFold: null };
-  await tx.socialPost.update({ where: { id: post.id }, data: schedule });
+  await tx.socialPost.update({ where: { id: post.id }, data: proposedScheduleFields(resolved) });
   if ((await packageOf(tx, scope, post.id)).hash !== approval.packageHash) throw stale();
   await tx.socialPost.update({
     where: { id: post.id },

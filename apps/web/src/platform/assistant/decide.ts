@@ -17,7 +17,7 @@ export function decideActionRequest(
   decision: "approve" | "reject",
   imageRightsConsent?: boolean,
 ) {
-  return post(
+  return post<{ id: string; version: number; status: string }>(
     collectionPath(projectId, `action-requests/${request.id}/decide`),
     {
       version: request.version,

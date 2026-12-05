@@ -1,10 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { approvedOperation, readOperation } from "../../platform/tasks/operation-tools.ts";
 import type { RequestedBy } from "../action-requests.ts";
 import { SOCIAL_SCOPE } from "../../platform/mcp/scopes.ts";
-import { data, DomainError, entity } from "../../shared.ts";
+import { data, DomainError, entity, hash } from "../../shared.ts";
 import { listAccounts } from "./accounts/accounts.ts";
 import { calendarItems } from "./calendar/calendar.ts";
 import { SOCIAL_COMPOSE, SOCIAL_PUBLISH, SOCIAL_READ } from "./permissions.ts";
@@ -20,7 +21,13 @@ import {
   updatePost,
   type PostView,
 } from "./posts/posts.ts";
-import { TEXT_LIMITS } from "./posts/validation.ts";
+import { TEXT_LIMITS, youtubeOptions } from "./posts/validation.ts";
+import {
+  preparedPublication,
+  publicationInput,
+  publicationTime,
+  type PreparedPublication,
+} from "./posts/create-and-publish.ts";
 import { socialDriveFilesTool, socialMediaImportTool, socialMediaListTool, socialMediaUploadTool } from "./media/mcp-tools.ts";
 
 // The social module's assistant and MCP tools (ADR 0020 §6.5, S7): reads of
@@ -206,7 +213,7 @@ export const socialPostStatusTool = readOperation({
   ...shared,
   name: "social_post_status",
   description:
-    "Status of up to 20 posts and their publications, with links; unknown ids under missing.",
+    "Status and publication links for up to 20 posts; unknown IDs under missing. Use the postId from the execution receipt. Report each target's publication status, and label test results as simulated.",
   input: z.object({ postIds: z.array(id).min(1).max(20) }).strict(),
   permission: SOCIAL_READ,
   async run(tx, scope, args) {
@@ -315,7 +322,7 @@ export const socialDraftCreate = approvedOperation({
   name: "social_draft_create",
   agent: { title: { en: "Prepare social draft", de: "Social-Entwurf vorbereiten" }, summary: { en: "Proposes a saved draft for approval; does not publish.", de: "Legt einen gespeicherten Entwurf zur Freigabe vor; veröffentlicht nicht." } },
   description:
-    "Propose a draft post: baseText and baseMedia (media ids) for all accounts, per account optional text, media, options. Saved only; publishing is social_schedule.",
+    "Propose a draft only: baseText and baseMedia (media IDs) for all accounts, with optional text, media and options per account. For a new post ready for publication, use social_create_and_publish.",
   input: draftInput,
   permission: SOCIAL_COMPOSE,
   summary: draftSummary("create"),
@@ -455,8 +462,76 @@ function publishing(name: "social_schedule" | "social_publish_now", timed: boole
 export const socialSchedule = publishing("social_schedule", true);
 export const socialPublishNow = publishing("social_publish_now", false);
 
+// Keep a finite, strict schema for MCP and Assistant while the account's
+// platform validator checks which options the target actually accepts.
+const publicationOptions = optionsInput.extend({
+  title: youtubeOptions.shape.title.optional(),
+  privacy: youtubeOptions.shape.privacy.optional(),
+  madeForKids: youtubeOptions.shape.madeForKids.optional(),
+});
+const createAndPublishInput = draftInput.extend({
+  variants: z.array(draftInput.shape.variants.element.extend({ options: publicationOptions.optional() })).min(1).max(10),
+  publication: publicationInput,
+}).strict();
+
+function publicationReceipt(post: PostView) {
+  return {
+    postId: post.id,
+    version: post.version,
+    status: post.status,
+    publications: post.publications.map(publicationOut),
+  };
+}
+
+export const socialCreateAndPublish = approvedOperation({
+  ...proposal,
+  humanApprovalOnly: true,
+  riskClass: "W2",
+  name: "social_create_and_publish",
+  description:
+    "Use for a complete new post: shared text and library media, per-account overrides, and publication mode schedule or now. One owner approval creates the post and queues dispatch. After approval, read the execution receipt with orbit_get_action_result (MCP) or retry with the same key (Assistant). Use social_post_status for actual publication results.",
+  input: createAndPublishInput,
+  permission: SOCIAL_PUBLISH,
+  summary: (_args, context?: PreparedPublication) => ({
+    operation: context
+      ? {
+          kind: "social_post",
+          ...context,
+          variants: context.variants.map((v) => ({
+            ...v,
+            media: v.media.map(({ mediaId, rendition, mime, width, height, altText }) =>
+              ({ mediaId, rendition, mime, width, height, altText })),
+          })),
+        }
+      : { kind: "social_post_unreadable" },
+  }),
+  async approvalContext(tx, scope, { publication, ...content }) {
+    return preparedPublication(tx, scope, randomUUID(), content, publicationTime(publication));
+  },
+  async revalidateContext(tx, scope, { publication, ...content }, saved) {
+    const context = saved as PreparedPublication | undefined;
+    if (!context?.postId) throw new DomainError("SOCIAL_APPROVAL_STALE", 409);
+    const current = await preparedPublication(tx, scope, context.postId, content, publicationTime(publication));
+    if (hash(current) !== hash(context)) throw new DomainError("SOCIAL_APPROVAL_STALE", 409);
+  },
+  async run(tx, scope, { publication, ...content }, requester, request) {
+    const row = await entity(tx, scope, "action_requests", request!.actionRequestId);
+    const stored = data(row);
+    const context = stored.payload.approvalContext as PreparedPublication;
+    const post = await createPost(tx, scope, content, { reservedPublicationId: context.postId, origin: originOf(requester) });
+    return publicationReceipt(await applyApprovedSchedule(tx, scope, post.id, post.version, publicationTime(publication), {
+      packageHash: context.packageHash,
+      requestId: row.id,
+      deciderId: stored.decision.userId,
+    }));
+  },
+  async executionResult(tx, scope, receipt: ReturnType<typeof publicationReceipt>) {
+    return publicationReceipt(await getPost(tx, scope, receipt.postId));
+  },
+});
+
 const reads = [socialAccountsTool, socialCalendarTool, socialPostGetTool, socialPostStatusTool, socialValidateTool, socialMediaListTool, socialDriveFilesTool];
-const proposals = [socialDraftCreate, socialDraftUpdate, socialCancel, socialSchedule, socialPublishNow];
+const proposals = [socialDraftCreate, socialDraftUpdate, socialCancel, socialSchedule, socialPublishNow, socialCreateAndPublish];
 // Library writes (media/mcp-tools.ts): internal, MCP only, need orbit:write.
 const internalWrites = [socialMediaImportTool, socialMediaUploadTool];
 
@@ -464,6 +539,7 @@ export const socialTools = [...reads, ...proposals.map((p) => p.tool), ...intern
 export const socialMcpActionTypes = Object.fromEntries(proposals.map((p) => [p.actionType, p.action]));
 
 export const socialInstructions = [
-  "Social (module social): posts go to connected accounts (X, Facebook Pages, Instagram, Telegram channels). Read accounts with social_accounts and posts with social_calendar or social_post_get before proposing; check drafts with social_validate. Every publication needs the owner's approval in Orbit; never claim a post is published unless its publication says published.",
-  "Images: find library images with social_media_list; add new ones with social_media_import (project Google Drive, see social_drive_files; https URL; Orbit file) or social_media_upload, then use the returned mediaId in baseMedia or per-account media (a different image per account is fine). Instagram needs 4:5 to 1.91:1; social_validate reports image problems.",
+  "Social: read connected accounts with social_accounts and existing posts with social_calendar or social_post_get. For a new post with complete content, targets and timing, prefer social_create_and_publish. Use social_draft_create for a draft only, or social_schedule / social_publish_now for an existing post.",
+  "Images: reuse IDs from social_media_list in baseMedia or per-account media. Use the project's media library for new assets (external MCP: social_media_import or social_media_upload). Use social_validate for draft checks.",
+  "For social_create_and_publish, give the owner the approveUrl for one decision in Orbit. To read the execution receipt, retry the same arguments and idempotencyKey. Use its postId with social_post_status to confirm each published target. Label any test result as simulated. Never open a second approval for the same post.",
 ];
