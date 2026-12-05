@@ -63,6 +63,48 @@ describe("tool registry", () => {
       },
     });
   });
+  it("omits only the standard UUID pattern from model tool definitions", () => {
+    const versionedId = z.uuidv4();
+    const parameters = z
+      .object({
+        ids: z.array(z.uuid()).nullable(),
+        versionedId,
+        customId: z.string().regex(/^[A-Z]{4}$/),
+      })
+      .strict();
+    const definition = responsesTool(defineTool(tool({ parameters })));
+
+    expect(definition.parameters.properties).toEqual({
+      ids: {
+        anyOf: [
+          { type: "array", items: { type: "string", format: "uuid" } },
+          { type: "null" },
+        ],
+      },
+      versionedId: {
+        type: "string",
+        format: "uuid",
+        pattern: z.toJSONSchema(versionedId).pattern,
+      },
+      customId: { type: "string", pattern: "^[A-Z]{4}$" },
+    });
+    expect(z.toJSONSchema(parameters).properties).toMatchObject({
+      ids: {
+        anyOf: [
+          { items: { format: "uuid", pattern: expect.any(String) } },
+          { type: "null" },
+        ],
+      },
+    });
+    expect(
+      parameters.safeParse({
+        ids: ["invalid"],
+        versionedId: "123e4567-e89b-42d3-a456-426614174000",
+        customId: "ABCD",
+      }).success,
+    ).toBe(false);
+  });
+
   it("rejects a schema the strict API mode cannot express", () => {
     expect(() =>
       defineTool(

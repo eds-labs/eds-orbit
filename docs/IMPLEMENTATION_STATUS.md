@@ -17,11 +17,11 @@ The API integration runs verify the approval transaction, task and grant
 boundaries, legacy Social and Marketing flows, and test-mode delivery with
 synthetic records. No production provider was used.
 
-With Social enabled in the browser test configuration, the broader unit run
-passed 245 tests with one failure in the project-chat static-byte budget.
-The same assertion fails on main (81,052 bytes versus the 80,000-byte target).
-This change brings the measurement to 83,827 bytes. The separately tested
-default configuration passed the Assistant unit suite.
+With Social enabled, the project-chat static request uses 79,173 bytes
+against the existing 80,000-byte budget. Assistant tool definitions retain
+the UUID format and omit Zod's standard UUID regex. Version-specific
+patterns, MCP definitions and server-side validation are preserved.
+The budget regression test explicitly enables Social.
 
 This change uses the existing data model. See [Social tool schema, client
 refresh and rollout](SOCIAL.md#one-owner-approval-for-a-new-publication-social-saf-01)

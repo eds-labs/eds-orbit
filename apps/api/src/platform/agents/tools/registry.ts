@@ -179,6 +179,20 @@ export type ToolCatalogEntry = {
 // The function API accepts [a-zA-Z0-9_-]{1,64}; Orbit uses lower snake case.
 export const TOOL_NAME = /^[a-z][a-z0-9_]{0,63}$/;
 
+const standardUuidPattern = z.toJSONSchema(z.uuid()).pattern;
+
+/** The model gets the UUID format; Zod still checks the exact input on the server. */
+function omitStandardUuidPatterns(schema: unknown): void {
+  if (!schema || typeof schema !== "object") return;
+  const node = schema as Record<string, unknown>;
+  if (node.format === "uuid" && node.pattern === standardUuidPattern)
+    delete node.pattern;
+  if (node.properties && typeof node.properties === "object")
+    Object.values(node.properties).forEach(omitStandardUuidPatterns);
+  omitStandardUuidPatterns(node.items);
+  if (Array.isArray(node.anyOf)) node.anyOf.forEach(omitStandardUuidPatterns);
+}
+
 export function responsesTool(tool: OrbitTool) {
   const generated = zodResponsesFunction({
     name: tool.name,
@@ -189,6 +203,8 @@ export function responsesTool(tool: OrbitTool) {
     string,
     unknown
   >;
+  if (exposedToAssistant(tool) || exposedToPersonal(tool))
+    omitStandardUuidPatterns(parameters);
   return {
     type: "function" as const,
     name: tool.name,
