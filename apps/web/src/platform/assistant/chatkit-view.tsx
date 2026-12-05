@@ -138,10 +138,6 @@ export function ChatKitConversation(props: ChatKitViewProps) {
           level: 2,
         },
         grayscale: { hue: 218, tint: 3 },
-        surface: {
-          background: scheme === "dark" ? "#132638" : "#ffffff",
-          foreground: scheme === "dark" ? "#e6f1fa" : "#071522",
-        },
       },
       typography: { fontFamily: "Inter, system-ui, sans-serif", baseSize: 16 },
       radius: "soft",

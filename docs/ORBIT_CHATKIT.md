@@ -101,8 +101,10 @@ Only saved assistant messages can be spoken, and unavailable TTS controls are
 omitted. Project chats do not gain voice access.
 
 English/German labels, Orbit light/dark appearance, blue accents, responsive
-layouts, existing history controls and message templates are retained. Cancellation
-and readable failure/budget messages remain outside the iframe. Existing dialogs
+layouts, existing history controls and message templates are retained. ChatKit's
+scheme-based surface defaults keep composer text readable. The hosted renderer
+uses the custom surface foreground as the composer background. Cancellation and
+readable failure/budget messages remain outside the iframe. Existing dialogs
 continue to provide full action previews. Panel focus enters the composer and
 returns to the opener on close; Tab sentinels connect the external frame to the
 panel controls. Escape within the cross-origin frame is controlled by ChatKit;

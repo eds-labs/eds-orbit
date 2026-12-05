@@ -147,6 +147,87 @@ test("cancel uses the existing run endpoint and flag off restores the existing U
   await expect(page.getByLabel("Message Orbit", { exact: true })).toBeVisible();
 });
 
+test("keeps typed drafts readable in light and dark mode", async ({ page }) => {
+  const a = await login(page);
+  await page.goto(`/p/${a.projectId}/assistant`);
+  const project = page
+    .locator("main openai-chatkit")
+    .frameLocator("iframe")
+    .getByRole("textbox");
+  const personal = page
+    .locator("#orbit-personal-chatkit openai-chatkit")
+    .frameLocator("iframe")
+    .getByRole("textbox");
+
+  for (const [surface, composer] of [
+    ["project", project],
+    ["personal", personal],
+  ] as const) {
+    if (surface === "personal") {
+      await page
+        .getByRole("button", { name: "Open Orbit Assistant", exact: true })
+        .click();
+    }
+    await composer.fill(`${surface} draft`);
+    for (const scheme of ["light", "dark"]) {
+      await page.evaluate((mode) => {
+        document.documentElement.dataset.appearance = mode;
+      }, scheme);
+      await composer.click();
+      await expect(composer).toHaveText(`${surface} draft`);
+      await expect(composer).toBeFocused();
+      await expect
+        .poll(
+          () =>
+            composer.evaluate((input, mode) => {
+              const style = getComputedStyle(input);
+              if (style.colorScheme !== mode) return 0;
+
+              // Paint ancestor backgrounds under the transparent editor.
+              const canvas = document.createElement("canvas");
+              canvas.width = canvas.height = 1;
+              const pixel = canvas.getContext("2d")!;
+              const backgrounds: string[] = [];
+              for (
+                let node: Element | null = input;
+                node;
+                node = node.parentElement
+              ) {
+                backgrounds.unshift(getComputedStyle(node).backgroundColor);
+              }
+              const luminance = () => {
+                const [r, g, b] = Array.from(
+                  pixel.getImageData(0, 0, 1, 1).data,
+                )
+                  .slice(0, 3)
+                  .map((channel) => {
+                    const srgb = channel / 255;
+                    return srgb <= 0.04045
+                      ? srgb / 12.92
+                      : ((srgb + 0.055) / 1.055) ** 2.4;
+                  });
+                return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+              };
+              for (const color of backgrounds) {
+                pixel.fillStyle = color;
+                pixel.fillRect(0, 0, 1, 1);
+              }
+              const background = luminance();
+              pixel.fillStyle = style.color;
+              pixel.fillRect(0, 0, 1, 1);
+              const foreground = luminance();
+              return (
+                (Math.max(foreground, background) + 0.05) /
+                (Math.min(foreground, background) + 0.05)
+              );
+            }, scheme),
+          { message: `${surface} composer contrast in ${scheme} mode` },
+        )
+        .toBeGreaterThanOrEqual(4.5);
+    }
+  }
+});
+
 test("fits small screens and follows Orbit appearance", async ({ page }) => {
   const a = await login(page);
   await page.goto(`/assistant?conversation=${a.conversations.personal}`);
