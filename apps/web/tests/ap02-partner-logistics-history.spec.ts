@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
+import { openPartnerSection } from "./ap02-partner-helpers";
 
 test.skip(
   process.env.E2E_AP02 !== "1" || !existsSync(SEED),
@@ -23,9 +24,7 @@ test("opens authorized shipment and return history and stops reads after Logisti
     .fill(partnerName);
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await page.getByRole("button", { name: partnerName, exact: true }).click();
-  await page
-    .getByRole("tab", { name: "Logistics history", exact: true })
-    .click();
+  await openPartnerSection(page, "Logistics history");
 
   const history = page.getByRole("region", { name: "Logistics history" });
   const shipments = history.getByRole("list", { name: "Shipments" });

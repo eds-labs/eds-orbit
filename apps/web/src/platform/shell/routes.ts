@@ -285,7 +285,7 @@ export function locate(pathname: string, table: RouteTable): Place {
   }
   const page = table.standalone.find((v) => v.path === parts.join("/"));
   if (page) return { kind: "standalone", view: page };
-  const legacy = parts.length === 1 && table.legacy.get(`/${first}`);
+  const legacy = table.legacy.get(`/${parts.join("/")}`);
   return legacy ? { kind: "legacy", route: legacy } : { kind: "notFound" };
 }
 

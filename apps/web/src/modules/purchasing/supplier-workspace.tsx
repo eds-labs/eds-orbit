@@ -14,7 +14,8 @@ import {
 } from "@/components/ui/primitives";
 import { patch, put } from "@/lib/api";
 import { useDocumentVisible } from "@/lib/use-document-visible";
-import { moduleUsable } from "@/platform/shell/routes";
+import { accessReaches, moduleUsable } from "@/platform/shell/routes";
+import { BusinessWorkspaceNavigation } from "@/platform/shell/business-workspace-navigation";
 import { useShell } from "@/platform/shell/shell-context";
 import { PartnerNumberingDialog } from "@/platform/ui/partner-numbering-dialog";
 import { PageHead } from "@/platform/ui/collection";
@@ -110,6 +111,9 @@ function Workspace() {
   const base = `/projects/${project.id}/purchasing`;
   const ordersHref = `/p/${encodeURIComponent(project.id)}/purchasing/orders`;
   const searchParams = useSearchParams();
+  const supplierPartner = searchParams?.get("addSupplier");
+  const initialPartnerId =
+    supplierPartner && uuid.test(supplierPartner) ? supplierPartner : undefined;
   const requested = searchParams?.get("supplier");
   const requestedSource = searchParams?.get("source");
   const requestedPrice = searchParams?.get("price");
@@ -182,7 +186,7 @@ function Workspace() {
   const listHeading = useRef<HTMLDivElement>(null);
   const errorSummary = useRef<HTMLDivElement>(null);
   const returnFocus = useRef(false);
-  const [createOpen, setCreateOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(Boolean(initialPartnerId));
   const [numbering, setNumbering] = useState(false);
   const [groupEditor, setGroupEditor] = useState<{
     group: SupplierGroup | null;
@@ -377,6 +381,19 @@ function Workspace() {
     locale,
   });
 
+  const crm = shellModules.find(({ id }) => id === "crm");
+  const partnerHref =
+    record && crm && moduleUsable(crm) && accessReaches(crm.access, "editor")
+      ? `/p/${encodeURIComponent(project.id)}/crm/partners?partner=${record.partnerId}`
+      : undefined;
+  const sharedPartner = partnerHref && (
+    <Button asChild size="sm" variant="outline">
+      <Link href={partnerHref}>
+        {L("Geschäftspartner öffnen", "Open business partner")}
+      </Link>
+    </Button>
+  );
+
   useEffect(() => {
     if (!full || !record) return;
     detailTitle.current?.focus();
@@ -392,11 +409,20 @@ function Workspace() {
     (row ?? listHeading.current)?.focus();
   }, [full, list.loading, list.data, activeId]);
 
+  function closeRegistration() {
+    setCreateOpen(false);
+    if (!initialPartnerId) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("addSupplier");
+    window.history.replaceState(null, "", url);
+  }
+
   function switchMode(next: string | null) {
     const url = new URL(window.location.href);
     url.searchParams.delete("section");
     url.searchParams.delete("source");
     url.searchParams.delete("price");
+    url.searchParams.delete("addSupplier");
     if (next) url.searchParams.set("supplier", next);
     else {
       url.searchParams.delete("supplier");
@@ -908,6 +934,14 @@ function Workspace() {
     </form>
   );
 
+  function resetSupplierFilters() {
+    setSearch("");
+    setQ("");
+    setStatus("");
+    setGroupId("");
+    setPage(1);
+  }
+
   function searchSuppliers(event: FormEvent) {
     event.preventDefault();
     setQ(search.trim());
@@ -960,7 +994,10 @@ function Workspace() {
             </label>
           </nav>
         ) : (
-          groupContext
+          <div className={styles.stack}>
+            <BusinessWorkspaceNavigation activeKey="purchasing-suppliers" />
+            {groupContext}
+          </div>
         )
       }
     >
@@ -970,7 +1007,22 @@ function Workspace() {
             <h1 className={styles.fullHeading} ref={detailTitle} tabIndex={-1}>
               {record?.name ?? L("Lieferant", "Supplier")}
             </h1>
-            {supplierOrders && <div>{supplierOrders}</div>}
+            {record && (
+              <div className={styles.actions}>
+                <Badge>
+                  {record.active
+                    ? L("Lieferant aktiv", "Supplier active")
+                    : L("Lieferant archiviert", "Supplier archived")}
+                </Badge>
+                {record.blocked && (
+                  <Badge>
+                    {L("Geschäftspartner gesperrt", "Business partner blocked")}
+                  </Badge>
+                )}
+                {sharedPartner}
+                {supplierOrders}
+              </div>
+            )}
             {editor}
           </>
         ) : (
@@ -989,7 +1041,7 @@ function Workspace() {
                     type="button"
                     onClick={() => transition.run(() => setCreateOpen(true))}
                   >
-                    {L("Lieferant registrieren", "Register supplier")}
+                    {L("Lieferant anlegen", "Create supplier")}
                   </Button>
                 )}
               </PageHead>
@@ -1065,8 +1117,42 @@ function Workspace() {
                 locale={locale}
                 scrollKey={`${project.id}:suppliers`}
                 empty={
-                  list.error ? null : (
-                    <Empty title={L("Keine Lieferanten", "No suppliers")} />
+                  list.error ? null : q || groupId || status ? (
+                    <Empty
+                      title={L(
+                        "Keine Treffer für diese Filter",
+                        "No matches for these filters",
+                      )}
+                    >
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={resetSupplierFilters}
+                      >
+                        {L("Filter zurücksetzen", "Reset filters")}
+                      </Button>
+                    </Empty>
+                  ) : (
+                    <Empty
+                      title={L(
+                        "Noch keine Lieferanten angelegt",
+                        "No suppliers yet",
+                      )}
+                    >
+                      {canWrite && (
+                        <Button
+                          type="button"
+                          onClick={() =>
+                            transition.run(() => setCreateOpen(true))
+                          }
+                        >
+                          {L(
+                            "Ersten Lieferanten anlegen",
+                            "Create first supplier",
+                          )}
+                        </Button>
+                      )}
+                    </Empty>
                   )
                 }
               />
@@ -1097,6 +1183,9 @@ function Workspace() {
                 {L("Weiter", "Next")}
               </Button>
             </div>
+            {!activeId && Boolean(list.data?.items.length) && (
+              <Empty title={L("Lieferanten auswählen", "Select a supplier")} />
+            )}
             {activeId && (
               <ResizableRecordPane
                 title={record?.name ?? L("Lieferant", "Supplier")}
@@ -1122,6 +1211,7 @@ function Workspace() {
                     >
                       {L("Vollansicht öffnen", "Open full view")}
                     </Button>
+                    {sharedPartner}
                     {supplierOrders}
                   </div>
                 )}
@@ -1150,22 +1240,26 @@ function Workspace() {
             }}
           />
         )}
-        {createOpen && (
+        {createOpen && canWrite && (
           <RegisterSupplierDialog
             base={base}
             locale={locale}
-            onClose={() => setCreateOpen(false)}
+            initialPartnerId={initialPartnerId}
+            onClose={closeRegistration}
+            onOpen={(id) => {
+              closeRegistration();
+              setSelected(id);
+              setSection("general");
+              switchMode(id);
+            }}
             onCreated={(created) => {
               discard();
-              setCreateOpen(false);
+              closeRegistration();
               setSelected(created.id);
               setSection("general");
-              setQ("");
-              setSearch("");
-              setStatus("");
-              setGroupId("");
-              setPage(1);
+              resetSupplierFilters();
               list.refresh();
+              switchMode(created.id);
             }}
           />
         )}

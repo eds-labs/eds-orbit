@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
+import { legacyCrmHistory, openPartnerSection } from "./ap02-partner-helpers";
 
 test.skip(
   process.env.E2E_AP02 !== "1" || !existsSync(SEED),
@@ -22,11 +23,13 @@ test("opens exact authorized Sales documents from both CRM partner entry points"
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(crm);
   await expect(
-    page.getByRole("heading", { name: "Customer records", exact: true }),
+    page.getByRole("heading", { name: "Contacts & documents", exact: true }),
   ).toBeVisible();
-  const history = page
-    .locator("details")
-    .filter({ has: page.getByText("Sales history", { exact: true }) });
+  const history = legacyCrmHistory(
+    page,
+    "AP02 Synthetic Customer",
+    "Sales history",
+  );
   await history.getByText("Sales history", { exact: true }).click();
   await expect(
     history.getByText("AP02-SALES-ORDER-01", { exact: true }),
@@ -128,7 +131,7 @@ test("opens exact authorized Sales documents from both CRM partner entry points"
     page.getByRole("heading", { name: "AP02 Synthetic Customer", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Back to list", exact: true }).click();
-  await page.getByRole("tab", { name: "Sales history", exact: true }).click();
+  await openPartnerSection(page, "Sales history");
   const panel = page.getByRole("region", {
     name: "Sales history",
     exact: true,
@@ -150,11 +153,21 @@ test("opens exact authorized Sales documents from both CRM partner entry points"
         .getByRole("button", { name: "Back to list", exact: true })
         .click();
     }
-    await page.getByRole("tab", { name: "Sales history", exact: true }).click();
+    await page.getByRole("tab", { name: "More", exact: true }).click();
+    const availableSections = page.getByRole("combobox", {
+      name: "More partner sections",
+      exact: true,
+    });
+    await expect(availableSections).toBeVisible();
     await expect(
-      panel.getByText("Sales history is unavailable to you in this project."),
+      availableSections.locator('option[value="sales"]'),
+    ).toHaveCount(0);
+    await page.goto(crm);
+    await history.getByText("Sales history", { exact: true }).click();
+    await expect(
+      history.getByText("Sales history is unavailable to you in this project."),
     ).toBeVisible();
-    await expect(panel.getByRole("link")).toHaveCount(0);
+    await expect(history.getByRole("link")).toHaveCount(0);
     await page.goto(invoiceHref);
     await expect(
       page.getByText("Module turned off", { exact: true }),

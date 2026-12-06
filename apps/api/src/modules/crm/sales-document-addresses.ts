@@ -33,12 +33,27 @@ export async function salesDocumentAddressProjection(
     where: { ...tenant, id: companyId },
     select: { counterpartyId: true },
   });
-  const partner =
-    company &&
-    (await tx.financeCounterparty.findFirst({
-      where: { ...tenant, id: company.counterpartyId },
-      select: { id: true, name: true, version: true },
-    }));
+  if (!company) throw new DomainError("NOT_FOUND", 404);
+  return salesPartnerDocumentAddressProjection(
+    tx,
+    s,
+    company.counterpartyId,
+    explicitIds,
+  );
+}
+
+/** Same document projection after Sales resolves a native customer profile. */
+export async function salesPartnerDocumentAddressProjection(
+  tx: DbTx,
+  s: Scope,
+  partnerId: string,
+  explicitIds: string[] = [],
+): Promise<SalesDocumentAddressChoices> {
+  const tenant = { workspaceId: s.workspaceId, projectId: s.projectId };
+  const partner = await tx.financeCounterparty.findFirst({
+    where: { ...tenant, id: partnerId },
+    select: { id: true, name: true, version: true },
+  });
   if (!partner) throw new DomainError("NOT_FOUND", 404);
 
   const items = await tx.businessPartnerAddress.findMany({

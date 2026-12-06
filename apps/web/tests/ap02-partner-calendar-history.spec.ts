@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
+import { legacyCrmHistory, openPartnerSection } from "./ap02-partner-helpers";
 
 test.skip(
   process.env.E2E_AP02 !== "1" || !existsSync(SEED),
@@ -28,7 +29,7 @@ test("links an exact authorized meeting, unlinks it, and clears native links aft
     page.getByRole("heading", { name: "AP02 Synthetic Customer", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Back to list", exact: true }).click();
-  await page.getByRole("tab", { name: historyTitle, exact: true }).click();
+  await openPartnerSection(page, historyTitle);
   const panel = page.getByRole("region", { name: historyTitle, exact: true });
   const list = panel.getByRole("list", { name: historyTitle, exact: true });
   const items = list.getByRole("listitem");
@@ -122,9 +123,13 @@ test("links an exact authorized meeting, unlinks it, and clears native links aft
   ).toHaveAttribute("href", sourceHref);
 
   await page.goto(crm);
-  const summary = page.getByText(historyTitle, { exact: true });
+  const disclosure = legacyCrmHistory(
+    page,
+    "AP02 Synthetic Customer",
+    historyTitle,
+  );
+  const summary = disclosure.getByText(historyTitle, { exact: true });
   await summary.click();
-  const disclosure = page.locator("details").filter({ has: summary });
   await expect(
     disclosure.getByRole("link", { name: "Open meeting" }),
   ).toHaveAttribute("href", sourceHref);
@@ -160,11 +165,10 @@ test("links an exact authorized meeting, unlinks it, and clears native links aft
   }
 
   await page.goto(crm);
-  await expect(page.getByText(historyTitle, { exact: true })).toBeVisible();
+  await expect(summary).toBeVisible();
   await page.getByRole("button", { name: "DE", exact: true }).click();
-  const germanTitle = page.getByText("Termine", { exact: true });
-  await germanTitle.click();
-  const german = page.locator("details").filter({ has: germanTitle });
+  const german = legacyCrmHistory(page, "AP02 Synthetic Customer", "Termine");
+  await german.getByText("Termine", { exact: true }).click();
   for (const width of [320, 390, 760, 761, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(

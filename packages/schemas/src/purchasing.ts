@@ -4,6 +4,8 @@ import {
   sourceDropshippingView,
 } from "./purchasing-dropshipping.ts";
 
+import { partnerIdentityKind } from "./partner-profile-picker.ts";
+
 export const uuid = z.uuid();
 const version = z.int().positive();
 const text = (max: number) =>
@@ -62,6 +64,7 @@ export const supplier = z.strictObject({
   id: uuid,
   partnerId: uuid,
   name: z.string(),
+  blocked: z.boolean().optional(),
   number: z.int().positive(),
   formattedNumber: z.string().nullable().optional(),
   legacyNumber: z.string().nullable().optional(),
@@ -80,6 +83,7 @@ export const supplier = z.strictObject({
 
 export const supplierQuery = z.strictObject({
   q: search.optional(),
+  partnerId: uuid.optional(),
   groupId: uuid.optional(),
   state: state.optional(),
   sort: supplierColumn.default("name"),
@@ -128,6 +132,7 @@ export const createSupplier = z.union([
   z.strictObject({ partnerId: uuid, ...supplierFields }),
   z.strictObject({
     partnerName: text(160),
+    partnerKind: partnerIdentityKind.optional(),
     confirmDistinct: z.boolean().optional(),
     ...supplierFields,
   }),

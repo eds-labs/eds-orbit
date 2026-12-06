@@ -93,7 +93,12 @@ export function listCounterparties(tx: DbTx, scope: Scope) {
   });
 }
 
-export async function createCounterparty(tx: DbTx, scope: Scope, raw: unknown) {
+export async function createCounterparty(
+  tx: DbTx,
+  scope: Scope,
+  raw: unknown,
+  identityKind?: "business" | "person",
+) {
   const input = createCounterpartyInput.parse(raw);
   const normalizedName = normalizeCounterpartyName(input.name);
   if (!normalizedName) throw new DomainError("FINANCE_NAME_INVALID", 422);
@@ -109,6 +114,7 @@ export async function createCounterparty(tx: DbTx, scope: Scope, raw: unknown) {
       roles: [...new Set(input.roles ?? [])],
       name: input.name,
       normalizedName,
+      ...(identityKind ? { kind: identityKind } : {}),
       taxId: input.taxId ?? null,
       emailDomains: input.emailDomains ?? [],
       defaultCategoryId: input.defaultCategoryId ?? null,
@@ -182,7 +188,10 @@ export async function deleteCounterparty(tx: DbTx, scope: Scope, id: string) {
     (await tx.crmPartnerTaxIdentifiers.findFirst({
       where: {
         ...partner,
-        OR: [{ vatNumber: { not: null } }, { nationalTaxNumber: { not: null } }],
+        OR: [
+          { vatNumber: { not: null } },
+          { nationalTaxNumber: { not: null } },
+        ],
       },
       select: { partnerId: true },
     }))

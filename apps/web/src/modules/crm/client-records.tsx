@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { ActionForm, formText } from "@/platform/ui/action-form";
 import { useFinanceAccess } from "./access";
 import { useState } from "react";
@@ -13,6 +14,9 @@ import {
 } from "@/components/ui/primitives";
 import { api, post, put, useMutation, useResource } from "@/lib/api";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
+import { RecordWorkspace } from "@/platform/ui/record-workspace";
+import { BusinessWorkspaceNavigation } from "@/platform/shell/business-workspace-navigation";
+import { useShell } from "@/platform/shell/shell-context";
 import { financePath } from "./api";
 import { PartnerCalendarHistory } from "./partner-calendar-history";
 import { PartnerContractHistory } from "./partner-contract-history";
@@ -25,7 +29,6 @@ import { PartnerWorkHistory } from "./partner-work-history";
 type Company = {
   id: string;
   name: string;
-  externalKey: string;
   counterpartyId: string;
 };
 type Contact = { id: string; name: string; email: string; companyId: string };
@@ -54,13 +57,34 @@ type ImportRow = {
 };
 
 export function ClientRecords() {
+  const { locale } = useWorkspace();
+  const de = locale === "de";
+  return (
+    <RecordWorkspace
+      navigation={<BusinessWorkspaceNavigation activeKey="crm" />}
+    >
+      <PageHead
+        title={de ? "Kontakte & Dokumente" : "Contacts & documents"}
+        description={
+          de
+            ? "Importierte CRM-Kontakte und freigegebene Dokumente je Geschäftspartner."
+            : "Imported CRM contacts and released documents for each business partner."
+        }
+      />
+      <ClientRecordContent />
+    </RecordWorkspace>
+  );
+}
+
+function ClientRecordContent() {
   const { locale, project } = useWorkspace();
+  const { hrefOf } = useShell();
   const { write } = useFinanceAccess();
   const de = locale === "de";
   const base = financePath(project.id);
   const records = useResource<Records>(base + "/clients");
   const partners = useResource<{
-    items: { id: string; name: string; roles: string[]; version: number }[];
+    items: { id: string; name: string }[];
   }>(base + "/counterparties");
   const [csv, setCsv] = useState("");
   const [preview, setPreview] = useState<{
@@ -75,65 +99,8 @@ export function ClientRecords() {
   const clients = records.data;
   if (!clients) return null;
   return (
-    <div className="support-page">
-      <PageHead
-        title={de ? "Kundenakten" : "Customer records"}
-        description={
-          de
-            ? "Ansprechpartner und freigegebene Dokumente je Geschäftspartner."
-            : "Contacts and released documents for each business partner."
-        }
-      />
-      <section className="panel work-stack">
-        <h2>{de ? "Geschäftspartner" : "Business partners"}</h2>
-        {partners.data?.items.map((p) => (
-          <article key={p.id} className="panel work-stack">
-            <h3>{p.name}</h3>
-            <p>
-              {p.roles
-                ?.map((r) =>
-                  r === "customer"
-                    ? de
-                      ? "Kunde"
-                      : "Customer"
-                    : de
-                      ? "Lieferant"
-                      : "Supplier",
-                )
-                .join(" · ")}
-            </p>
-          </article>
-        ))}
-        {write && (
-          <ActionForm
-            title="business-partner"
-            submit={de ? "Geschäftspartner anlegen" : "Create business partner"}
-            fields={[
-              { name: "name", label: de ? "Name" : "Name" },
-              {
-                name: "role",
-                label: de ? "Rolle" : "Role",
-                options: [
-                  { value: "customer", label: de ? "Kunde" : "Customer" },
-                  { value: "supplier", label: de ? "Lieferant" : "Supplier" },
-                  {
-                    value: "both",
-                    label: de ? "Kunde und Lieferant" : "Customer and supplier",
-                  },
-                ],
-              },
-            ]}
-            onSubmit={async (f) => {
-              const role = formText(f, "role");
-              await post(base + "/counterparties", {
-                name: formText(f, "name"),
-                roles: role === "both" ? ["customer", "supplier"] : [role],
-              });
-              partners.refresh();
-            }}
-          />
-        )}
-      </section>
+    <div className="work-stack">
+      {mutation.error && <Alert kind="error">{mutation.error}</Alert>}
       <details className="panel">
         <summary>
           {de
@@ -169,6 +136,10 @@ export function ClientRecords() {
             <summary>
               {de ? "Kennungen der Geschäftspartner" : "Business partner IDs"}
             </summary>
+            {partners.loading && <Loading />}
+            {partners.error && (
+              <ResourceError error={partners.error} retry={partners.refresh} />
+            )}
             {partners.data?.items.map((p) => (
               <p key={p.id}>
                 {p.name} · <code>{p.id}</code>
@@ -209,24 +180,68 @@ export function ClientRecords() {
           </div>
         )}
       </details>
+      {write && (
+        <details className="panel">
+          <summary>
+            {de
+              ? "Partner mit CRM-Kennzeichnung anlegen"
+              : "Create a partner with CRM labels"}
+          </summary>
+          <ActionForm
+            title="business-partner"
+            submit={de ? "Geschäftspartner anlegen" : "Create business partner"}
+            fields={[
+              { name: "name", label: "Name" },
+              {
+                name: "role",
+                label: de ? "CRM-Kennzeichnung" : "CRM label",
+                options: [
+                  { value: "customer", label: de ? "Kunde" : "Customer" },
+                  { value: "supplier", label: de ? "Lieferant" : "Supplier" },
+                  {
+                    value: "both",
+                    label: de ? "Kunde und Lieferant" : "Customer and supplier",
+                  },
+                ],
+              },
+            ]}
+            onSubmit={async (f) => {
+              const role = formText(f, "role");
+              await post(base + "/counterparties", {
+                name: formText(f, "name"),
+                roles: role === "both" ? ["customer", "supplier"] : [role],
+              });
+              partners.refresh();
+            }}
+          />
+        </details>
+      )}
       {!clients.companies.length && (
-        <Empty title={de ? "Keine Kundenakten" : "No customer records"} />
+        <Empty
+          title={de ? "Noch keine CRM-Akten vorhanden" : "No CRM records yet"}
+          description={
+            de
+              ? "Importiere Firmen und Kontakte, um CRM-Akten anzulegen."
+              : "Import companies and contacts to create CRM records."
+          }
+        />
       )}
       {clients.companies.map((c) => (
-        <section className="panel" key={c.id}>
-          <h2>{c.name}</h2>
-          <p>
-            {de ? "Geschäftspartner" : "Business partner"} ·{" "}
-            {partners.data?.items.find((p) => p.id === c.counterpartyId)
-              ?.name ?? c.externalKey}
-          </p>
-          <PartnerSalesHistory partnerId={c.counterpartyId} />
-          <PartnerFinanceHistory partnerId={c.counterpartyId} collapsible />
-          <PartnerLogisticsHistory partnerId={c.counterpartyId} collapsible />
-          <PartnerContractHistory partnerId={c.counterpartyId} collapsible />
-          <PartnerSupportHistory partnerId={c.counterpartyId} collapsible />
-          <PartnerWorkHistory partnerId={c.counterpartyId} collapsible />
-          <PartnerCalendarHistory partnerId={c.counterpartyId} collapsible />
+        <section
+          className="panel"
+          key={c.id}
+          aria-labelledby={`crm-company-${c.id}`}
+        >
+          <h2 id={`crm-company-${c.id}`}>{c.name}</h2>
+          <Link
+            href={`${hrefOf("crm-partners")}?partner=${encodeURIComponent(c.counterpartyId)}`}
+          >
+            {de ? "Geschäftspartner öffnen" : "Open business partner"}
+          </Link>
+          <h3>{de ? "CRM-Kontakte" : "CRM contacts"}</h3>
+          {!clients.contacts.some((contact) => contact.companyId === c.id) && (
+            <p>{de ? "Noch keine CRM-Kontakte." : "No CRM contacts yet."}</p>
+          )}
           {clients.contacts
             .filter((contact) => contact.companyId === c.id)
             .map((contact) => (
@@ -234,6 +249,10 @@ export function ClientRecords() {
                 {contact.name} · {contact.email}
               </p>
             ))}
+          <h3>{de ? "Dokumente" : "Documents"}</h3>
+          {!clients.documents.some((doc) => doc.companyId === c.id) && (
+            <p>{de ? "Noch keine Dokumente." : "No documents yet."}</p>
+          )}
           {clients.documents
             .filter((doc) => doc.companyId === c.id)
             .map((doc) => (
@@ -347,9 +366,15 @@ export function ClientRecords() {
               {de ? "Dokument anlegen" : "Create document"}
             </Button>
           </form>
+          <PartnerSalesHistory partnerId={c.counterpartyId} />
+          <PartnerFinanceHistory partnerId={c.counterpartyId} collapsible />
+          <PartnerLogisticsHistory partnerId={c.counterpartyId} collapsible />
+          <PartnerContractHistory partnerId={c.counterpartyId} collapsible />
+          <PartnerSupportHistory partnerId={c.counterpartyId} collapsible />
+          <PartnerWorkHistory partnerId={c.counterpartyId} collapsible />
+          <PartnerCalendarHistory partnerId={c.counterpartyId} collapsible />
         </section>
       ))}
-      {mutation.error && <Alert kind="error">{mutation.error}</Alert>}
     </div>
   );
 }

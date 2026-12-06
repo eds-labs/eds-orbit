@@ -92,7 +92,7 @@ test("selects customer addresses and reads their frozen values on the Sales offe
   await page.getByText("Create offer", { exact: true }).click();
   const form = page.getByRole("form", { name: "offer", exact: true });
   await form
-    .getByRole("combobox", { name: "CRM customer", exact: true })
+    .getByRole("combobox", { name: "Customer", exact: true })
     .selectOption({ label: customerName });
   const billing = form.getByRole("combobox", {
     name: "Customer billing address",

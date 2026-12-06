@@ -368,3 +368,7 @@ Start from `6262a335` and restrict work to requirements that can be delivered th
 Treat this as a high-risk local Fullstack SaaS change with Backend API, Web Frontend and migration review. The complement includes personal master data and durable document commitments. Apply the four new additive migrations first. No pre-existing values are backfilled. Rollback must preserve the separate private tax records, the exact delivery terms and the issued installment schedule. Suspend new installment-bearing drafts and affected source writes before reverting to a binary that cannot interpret those values.
 
 See the [independent requirements checkpoint](ap02-final-review.md#ap02-independent-local-requirements-checkpoint) for tests and acceptance scope.
+
+### Customer and supplier UX follow-up
+
+The [AP02-UX verification report](ap02-ux-verification.md) covers the common entry, native customer-to-offer flow, partner-to-profile links, and customer workspace. The report records local evidence and the read-only production observation separately. The existing requirement and commercial release states remain in the AP02 matrix.

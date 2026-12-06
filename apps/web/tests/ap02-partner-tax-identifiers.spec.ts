@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
+import { openPartnerSection } from "./ap02-partner-helpers";
 
 test.skip(
   process.env.E2E_AP02 !== "1" || !existsSync(SEED),
@@ -42,7 +43,7 @@ test("updates one protected set of tax identifiers for a shared customer and sup
   await page.getByRole("searchbox", { name: "Search partners" }).fill(name);
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await page.getByRole("button", { name, exact: true }).click();
-  await page.getByRole("tab", { name: "Tax identifiers", exact: true }).click();
+  await openPartnerSection(page, "Tax identifiers");
   const region = page.getByRole("region", { name: "Tax identifiers" });
 
   await region

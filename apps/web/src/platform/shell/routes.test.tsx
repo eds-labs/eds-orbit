@@ -64,6 +64,25 @@ describe("Web route registry", () => {
     }
   });
 
+  it("keeps both finance client bookmarks and their suffixes", () => {
+    const destination = `/p/${P}/crm`;
+    const global = "/finance/clients";
+    const project = `/p/${P}/finance/clients`;
+    expect(locate(global, table)).toMatchObject({
+      kind: "legacy",
+      route: { key: "crm" },
+    });
+    expect(locate(project, table)).toMatchObject({
+      kind: "redirect",
+      projectId: P,
+      route: { key: "crm" },
+    });
+    for (const url of [global, project])
+      expect(rewriteLegacyHref(table, P, url + "?view=contacts#record")).toBe(
+        destination + "?view=contacts#record",
+      );
+  });
+
   it("resolves every project page from its own URL", () => {
     for (const route of table.routes) {
       const place = locate(projectHref(P, route), table);

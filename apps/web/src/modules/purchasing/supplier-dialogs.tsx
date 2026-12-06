@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   Alert,
   Button,
@@ -14,57 +14,65 @@ import type {
   Supplier,
   SupplierGroup,
 } from "../../../../../packages/schemas/src/purchasing";
+import type { PartnerProfileChoice } from "../../../../../packages/schemas/src/partner-profile-picker";
 import { label, purchasingError, useScopedResource } from "./requests";
 import styles from "./supplier-workspace.module.css";
-
-type Partner = { id: string; name: string };
 
 export function RegisterSupplierDialog({
   base,
   locale,
+  initialPartnerId,
   onClose,
   onCreated,
+  onOpen,
 }: {
   base: string;
   locale: Locale;
+  initialPartnerId?: string;
   onClose: () => void;
   onCreated: (record: Supplier) => void;
+  onOpen: (id: string) => void;
 }) {
   const L = label(locale);
-  const [query, setQuery] = useState("");
-  const [search, setSearch] = useState("");
-  const [partnerId, setPartnerId] = useState("");
-  const [mode, setMode] = useState<"existing" | "new">("existing");
   const [partnerName, setPartnerName] = useState("");
+  const [search, setSearch] = useState("");
+  const [partnerKind, setPartnerKind] = useState<"business" | "person">(
+    "business",
+  );
+  const [chosenId, setChosenId] = useState(initialPartnerId ?? "");
   const [nameConflict, setNameConflict] = useState(false);
   const [confirmDistinct, setConfirmDistinct] = useState(false);
   const [ownCustomerNumber, setOwnCustomerNumber] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const partners = useScopedResource<{ items: Partner[] }>(
-    mode === "existing"
-      ? `${base}/partners?${new URLSearchParams({ q: search })}`
-      : null,
-  );
-  const allowSubmit =
-    mode === "existing"
-      ? !!partnerId
-      : !!partnerName.trim() && (!nameConflict || confirmDistinct);
-  const duplicateNames = new Set(
-    partners.data?.items
-      .filter(
-        (partner, index, list) =>
-          list.findIndex(({ name }) => name === partner.name) !== index,
-      )
-      .map(({ name }) => name),
-  );
+  const name = partnerName.trim();
+  const linked = Boolean(initialPartnerId) && !name;
 
-  function chooseMode(next: "existing" | "new") {
-    setMode(next);
-    setError(null);
-    setNameConflict(false);
-    setConfirmDistinct(false);
-  }
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearch(name), 220);
+    return () => window.clearTimeout(timer);
+  }, [name]);
+
+  const query =
+    linked && initialPartnerId
+      ? new URLSearchParams({ partnerId: initialPartnerId })
+      : name && name === search
+        ? new URLSearchParams({ q: search })
+        : null;
+  const partners = useScopedResource<{ items: PartnerProfileChoice[] }>(
+    query ? base + "/partner-choices?" + query : null,
+  );
+  const items = partners.data?.items ?? [];
+  const chosen = items.find((item) => item.id === chosenId);
+  const conflict = nameConflict || items.some((item) => item.exactMatch);
+  const checking =
+    Boolean(name && name !== search) ||
+    Boolean(query && !partners.data && !partners.error);
+  const allowSubmit = chosen
+    ? !chosen.profile
+    : Boolean(
+        name && !checking && !partners.error && (!conflict || confirmDistinct),
+      );
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -73,18 +81,22 @@ export function RegisterSupplierDialog({
     setError(null);
     try {
       onCreated(
-        await post<Supplier>(`${base}/suppliers`, {
-          ...(mode === "existing"
-            ? { partnerId }
-            : { partnerName, confirmDistinct }),
+        await post<Supplier>(base + "/suppliers", {
+          ...(chosen
+            ? { partnerId: chosen.id }
+            : { partnerName: name, partnerKind, confirmDistinct }),
           ownCustomerNumber: ownCustomerNumber.trim() || null,
         }),
       );
     } catch (reason) {
-      setNameConflict(
-        reason instanceof ApiError && reason.code === "PARTNER_NAME_CONFLICT",
-      );
+      const code = reason instanceof ApiError ? reason.code : "";
+      setNameConflict(code === "PARTNER_NAME_CONFLICT");
       setConfirmDistinct(false);
+      if (
+        code === "PARTNER_NAME_CONFLICT" ||
+        code === "SUPPLIER_ALREADY_REGISTERED"
+      )
+        partners.refresh();
       setError(purchasingError(reason, locale));
     } finally {
       setPending(false);
@@ -93,126 +105,156 @@ export function RegisterSupplierDialog({
 
   return (
     <Modal
-      title={L("Lieferant registrieren", "Register supplier")}
+      title={L("Lieferant anlegen", "Create supplier")}
       onClose={() => {
         if (!pending) onClose();
       }}
     >
-      <div className={styles.stack}>
-        <div className={styles.actions}>
-          <Button
-            type="button"
-            variant={mode === "existing" ? "outline" : "ghost"}
+      <form className={styles.stack} onSubmit={submit}>
+        <label className={styles.field}>
+          <span className="field-label">{L("Name", "Name")}</span>
+          <Input
+            value={partnerName}
+            maxLength={160}
             disabled={pending}
-            aria-pressed={mode === "existing"}
-            onClick={() => chooseMode("existing")}
-          >
-            {L("Bestehenden Partner auswählen", "Select existing partner")}
-          </Button>
-          <Button
-            type="button"
-            variant={mode === "new" ? "outline" : "ghost"}
-            disabled={pending}
-            aria-pressed={mode === "new"}
-            onClick={() => chooseMode("new")}
-          >
-            {L("Neuen Partner anlegen", "Create new partner")}
-          </Button>
-        </div>
-        {mode === "existing" && (
-          <form
-            className={styles.search}
-            onSubmit={(event) => {
-              event.preventDefault();
-              setPartnerId("");
-              setSearch(query.trim());
+            onChange={(event) => {
+              setPartnerName(event.target.value);
+              setChosenId("");
+              setNameConflict(false);
+              setConfirmDistinct(false);
+              setError(null);
             }}
-          >
-            <label className={styles.field}>
-              <span className="field-label">
-                {L("Geschäftspartner suchen", "Find business partner")}
-              </span>
-              <Input
-                value={query}
-                maxLength={120}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </label>
-            <Button type="submit" variant="outline" disabled={pending}>
-              {L("Suchen", "Search")}
-            </Button>
-          </form>
-        )}
-        {mode === "existing" && partners.loading && (
-          <Loading label={L("Lädt …", "Loading…")} />
-        )}
-        {!partners.loading && partners.error && (
-          <Alert kind="error">{purchasingError(partners.error, locale)}</Alert>
-        )}
-        {!partners.loading && partners.data?.items.length === 0 && (
-          <Alert>
-            {L(
-              "Keine passenden Geschäftspartner gefunden.",
-              "No matching business partners found.",
+          />
+        </label>
+        {checking && (
+          <Loading
+            label={L(
+              "Suche nach Geschäftspartnern …",
+              "Looking for business partners…",
             )}
+          />
+        )}
+        {!checking && partners.error && (
+          <Alert kind="error">
+            {purchasingError(partners.error, locale)}
+            <Button type="button" variant="outline" onClick={partners.refresh}>
+              {L("Erneut versuchen", "Try again")}
+            </Button>
           </Alert>
         )}
-        <form className={styles.stack} onSubmit={submit}>
-          {mode === "existing" ? (
-            <label className={styles.field}>
-              <span className="field-label">
-                {L("Geschäftspartner", "Business partner")}
-              </span>
-              <select
-                className="input"
-                disabled={partners.loading || pending}
-                required
-                value={partnerId}
-                onChange={(event) => setPartnerId(event.target.value)}
+        {!checking && partners.data && !items.length && (
+          <p role="status">
+            {linked
+              ? L(
+                  "Der Geschäftspartner ist nicht verfügbar.",
+                  "The business partner is unavailable.",
+                )
+              : L(
+                  "Keine passenden Geschäftspartner gefunden.",
+                  "No matching business partners found.",
+                )}
+          </p>
+        )}
+        {!checking && items.length > 0 && (
+          <fieldset className={styles.stack}>
+            <legend>
+              {L("Vorhandene Geschäftspartner", "Existing business partners")}
+            </legend>
+            {items.map((partner) => (
+              <div key={partner.id} className={styles.actions}>
+                <span>
+                  <strong>{partner.name}</strong>
+                  {partner.kind === "business" &&
+                    " · " + L("Unternehmen", "Business")}
+                  {partner.kind === "person" && " · " + L("Person", "Person")}
+                  {items.some(
+                    (item) =>
+                      item.id !== partner.id && item.name === partner.name,
+                  ) && " · " + partner.id.slice(-8)}
+                  {partner.profile &&
+                    " · " +
+                      (partner.profile.formattedNumber ??
+                        partner.profile.legacyNumber ??
+                        partner.profile.number)}
+                  {partner.profile &&
+                    !partner.profile.active &&
+                    " · " + L("Lieferant archiviert", "Supplier archived")}
+                  {partner.blocked &&
+                    " · " +
+                      L(
+                        "Geschäftspartner gesperrt",
+                        "Business partner blocked",
+                      )}
+                </span>
+                {partner.profile ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => onOpen(partner.profile!.id)}
+                    disabled={pending}
+                  >
+                    {L("Lieferant öffnen", "Open supplier")}
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    aria-pressed={chosenId === partner.id}
+                    onClick={() => setChosenId(partner.id)}
+                    disabled={pending}
+                  >
+                    {chosenId === partner.id
+                      ? L("Ausgewählt", "Selected")
+                      : L("Als Lieferant übernehmen", "Use as supplier")}
+                  </Button>
+                )}
+              </div>
+            ))}
+            {chosen && !linked && (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setChosenId("")}
+                disabled={pending}
               >
-                <option value="">
-                  {L("Partner auswählen", "Select partner")}
-                </option>
-                {partners.data?.items.map((partner) => (
-                  <option key={partner.id} value={partner.id}>
-                    {duplicateNames.has(partner.name)
-                      ? `${partner.name} · ${partner.id.slice(-8)}`
-                      : partner.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : (
-            <label className={styles.field}>
-              <span className="field-label">
-                {L("Name des Geschäftspartners", "Business partner name")}
-              </span>
-              <Input
-                required
-                value={partnerName}
-                maxLength={160}
-                onChange={(event) => {
-                  setPartnerName(event.target.value);
-                  setNameConflict(false);
-                  setConfirmDistinct(false);
-                  setError(null);
-                }}
-              />
-            </label>
-          )}
-          {mode === "new" && nameConflict && (
-            <label>
-              <input
-                type="checkbox"
-                checked={confirmDistinct}
-                onChange={(event) => setConfirmDistinct(event.target.checked)}
-              />{" "}
-              {L(
-                "Dies ist ein anderer Geschäftspartner.",
-                "This is a different business partner.",
-              )}
-            </label>
-          )}
+                {L("Auswahl aufheben", "Clear selection")}
+              </Button>
+            )}
+          </fieldset>
+        )}
+        {!chosen && name && (
+          <label className={styles.field}>
+            <span className="field-label">{L("Typ", "Type")}</span>
+            <select
+              className="input"
+              value={partnerKind}
+              disabled={pending}
+              onChange={(event) =>
+                setPartnerKind(
+                  event.target.value === "person" ? "person" : "business",
+                )
+              }
+            >
+              <option value="business">{L("Unternehmen", "Business")}</option>
+              <option value="person">{L("Person", "Person")}</option>
+            </select>
+          </label>
+        )}
+        {!chosen && conflict && !checking && (
+          <label>
+            <input
+              type="checkbox"
+              checked={confirmDistinct}
+              disabled={pending}
+              onChange={(event) => setConfirmDistinct(event.target.checked)}
+            />{" "}
+            {L(
+              "Das ist ein anderer Geschäftspartner mit ähnlichem Namen.",
+              "This is a different business partner with a similar name.",
+            )}
+          </label>
+        )}
+        {!chosen?.profile && (
           <label className={styles.field}>
             <span className="field-label">
               {L(
@@ -223,25 +265,26 @@ export function RegisterSupplierDialog({
             <Input
               value={ownCustomerNumber}
               maxLength={80}
+              disabled={pending}
               onChange={(event) => setOwnCustomerNumber(event.target.value)}
             />
           </label>
-          {error && <Alert kind="error">{error}</Alert>}
-          <div className={styles.actions}>
-            <Button type="submit" disabled={pending || !allowSubmit}>
-              {L("Registrieren", "Register")}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={pending}
-              onClick={onClose}
-            >
-              {L("Abbrechen", "Cancel")}
-            </Button>
-          </div>
-        </form>
-      </div>
+        )}
+        {error && <Alert kind="error">{error}</Alert>}
+        <div className={styles.actions}>
+          <Button type="submit" disabled={pending || !allowSubmit}>
+            {L("Lieferant anlegen", "Create supplier")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={pending}
+            onClick={onClose}
+          >
+            {L("Abbrechen", "Cancel")}
+          </Button>
+        </div>
+      </form>
     </Modal>
   );
 }

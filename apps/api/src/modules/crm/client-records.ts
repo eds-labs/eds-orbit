@@ -6,6 +6,7 @@ import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { deleteFile, fileRow, storeFile } from "../../platform/files/files.ts";
 import { audit, DomainError } from "../../shared.ts";
 import { requireModule as requireFinance } from "./gate.ts";
+import { provisionalOfferCompanyKey } from "./offer-company.ts";
 
 const cell = z.string().trim().min(1).max(160);
 const contactInput = z
@@ -69,35 +70,46 @@ export async function importContacts(tx: DbTx, scope: Scope, raw: unknown) {
       where: { projectId: scope.projectId, id: record.counterpartyId },
     });
     if (!partner) throw new DomainError("CRM_COUNTERPARTY_UNKNOWN", 422);
-    const existing = await tx.crmCompany.findFirst({
+    const matches = await tx.crmCompany.findMany({
       where: {
-        projectId: scope.projectId,
+        ...ids,
         OR: [
           { externalKey: record.externalKey },
           { counterpartyId: partner.id },
         ],
       },
     });
+    const existing = matches.find(
+      (company) => company.counterpartyId === partner.id,
+    );
+    const provisional =
+      existing?.externalKey === provisionalOfferCompanyKey(partner.id);
     if (
-      existing &&
-      (existing.externalKey !== record.externalKey ||
-        existing.counterpartyId !== partner.id ||
-        existing.name !== record.company)
+      matches.some((company) => company.counterpartyId !== partner.id) ||
+      (existing &&
+        !provisional &&
+        (existing.externalKey !== record.externalKey ||
+          existing.name !== record.company))
     )
       throw new DomainError("CRM_COMPANY_CONFLICT", 409);
-    const company =
-      existing ??
-      (confirm
-        ? await tx.crmCompany.create({
-            data: {
-              ...ids,
-              id: randomUUID(),
-              name: record.company,
-              externalKey: record.externalKey,
-              counterpartyId: partner.id,
-            },
-          })
-        : null);
+    let company = existing ?? null;
+    if (confirm && existing && provisional) {
+      // Claim the reference in place: offers and published CRM documents keep its ID.
+      company = await tx.crmCompany.update({
+        where: { id: existing.id },
+        data: { externalKey: record.externalKey, name: record.company },
+      });
+    } else if (confirm && !existing) {
+      company = await tx.crmCompany.create({
+        data: {
+          ...ids,
+          id: randomUUID(),
+          name: record.company,
+          externalKey: record.externalKey,
+          counterpartyId: partner.id,
+        },
+      });
+    }
     const contact =
       company &&
       (await tx.crmContact.findFirst({

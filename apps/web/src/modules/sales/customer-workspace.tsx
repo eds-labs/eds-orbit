@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
+import { z } from "zod";
 import { useWorkspace } from "@/components/workspace-context";
 import {
   Alert,
@@ -9,252 +11,387 @@ import {
   Input,
   Loading,
   Modal,
-  Textarea,
 } from "@/components/ui/primitives";
-import { ApiError, patch, post, useResource } from "@/lib/api";
+import { ApiError, patch, post, put, useResource } from "@/lib/api";
+import { BusinessWorkspaceNavigation } from "@/platform/shell/business-workspace-navigation";
+import { accessReaches, moduleUsable } from "@/platform/shell/routes";
+import { useShell } from "@/platform/shell/shell-context";
+import { AppLink } from "@/platform/ui/app-link";
 import { PartnerNumberingDialog } from "@/platform/ui/partner-numbering-dialog";
-import { PageHead } from "@/platform/ui/collection";
 import {
+  ConfigurableTable,
+  RecordTabs,
   RecordWorkspace,
   ResizableRecordPane,
+  type TableColumn,
+  type TableView,
 } from "@/platform/ui/record-workspace";
 import { useRecordTransition } from "@/platform/ui/record-transition";
 import { useFinanceAccess } from "./access";
-import { TerritoriesDialog, TerritoryChoice } from "./customer-territories";
-import { DeliveryDetailsReadout, deliveryFields } from "./delivery-details";
+import { CustomerCreateDialog } from "./customer-create-dialog";
 import {
-  SALES_DELIVERY_TEXT_LIMIT,
-  type SalesDeliveryDefaults,
-  type SalesDeliveryDetails,
-} from "../../../../../packages/schemas/src/sales-delivery-details";
-import { PaymentConditionChoice } from "./payment-condition-choice";
-import { erpCountryCodes } from "../../../../../packages/module-contracts/src/countries";
-import type {
-  CustomerEmployee,
-  CustomerEmployeeOptions,
-} from "../../../../../packages/schemas/src/sales-customer-assignee";
+  CustomerProfile,
+  customerChanges,
+  customerStatus,
+  newCustomerDraft,
+  selectClass,
+  type Customer,
+  type CustomerDraft,
+  type CustomerSection,
+  type Group,
+} from "./customer-profile";
+import { TerritoriesDialog } from "./customer-territories";
+import type { SalesDeliveryDefaults } from "../../../../../packages/schemas/src/sales-delivery-details";
+import type { CustomerEmployeeOptions } from "../../../../../packages/schemas/src/sales-customer-assignee";
 import type { CustomerConditionOptions } from "../../../../../packages/schemas/src/sales-customer-conditions";
 
-type Customer = {
-  id: string;
-  partnerId: string;
-  name: string;
-  number: number;
-  formattedNumber?: string | null;
-  legacyNumber?: string | null;
-  active: boolean;
-  version: number;
-  customerSince: string | null;
-  legalForm: string | null;
-  industry: string | null;
-  website: string | null;
-  registryNumber: string | null;
-  registryCountry: string | null;
-  registryAuthority: string | null;
-  groupId: string | null;
-  groupName: string | null;
-  territoryId: string | null;
-  territoryName: string | null;
-  territoryActive: boolean | null;
-  defaultCurrency: string | null;
-  defaultBusinessType: "B2B" | "B2C" | null;
-  assignedEmployee: CustomerEmployee;
-  defaultPaymentMethodId: string | null;
-  defaultPaymentTermId: string | null;
-};
-type Group = {
-  id: string;
-  code: string;
-  name: string;
-  description: string | null;
-  active: boolean;
-  version: number;
-};
-type PartnerRef = { id: string; name: string };
-type Draft = Record<
-  | "customerSince"
-  | "legalForm"
-  | "industry"
-  | "website"
-  | "registryNumber"
-  | "registryCountry"
-  | "registryAuthority"
-  | "groupId"
-  | "territoryId"
-  | "defaultCurrency"
-  | "defaultBusinessType"
-  | "defaultPaymentMethodId"
-  | "defaultPaymentTermId",
-  string
-> & {
-  active: boolean;
-  version: number;
-  assignedEmployeeUserId?: string | null;
-  delivery?: Partial<SalesDeliveryDetails>;
-};
 type Page<T> = { items: T[]; total: number; pageSize: number };
-
-const inputs = [
-  ["customerSince", "Kunde seit", "Customer since", "date"],
-  ["legalForm", "Rechtsform", "Legal form", "text"],
-  ["industry", "Branche", "Industry", "text"],
-  ["website", "Website", "Website", "url"],
-  ["registryNumber", "Handelsregisternummer", "Registration number", "text"],
-  ["registryAuthority", "Registerbehörde", "Register authority", "text"],
+const columns = [
+  "number",
+  "name",
+  "groupName",
+  "active",
+  "territoryName",
 ] as const;
-const selectClass = "min-h-11 rounded border border-border bg-background px-2";
-const unavailableEmployee = "__unavailable__";
+type Column = (typeof columns)[number];
+const defaults: TableView<Column> = {
+  columns: columns.map((id) => ({
+    id,
+    visible: id !== "territoryName",
+    width: id === "name" ? 255 : 140,
+  })),
+  sort: { id: "name", direction: "asc" },
+};
+
+function useCustomerPreferences(path: string) {
+  const resource = useResource<{ preference: TableView<Column> | null }>(path);
+  const [optimistic, setOptimistic] = useState<TableView<Column> | null>(null);
+  const [saveError, setSaveError] = useState(false);
+  const queue = useRef(Promise.resolve());
+  const serial = useRef(0);
+  const saved = resource.data?.preference;
+  const view =
+    optimistic ??
+    (saved
+      ? {
+          columns: [
+            ...saved.columns.filter(({ id }) => columns.includes(id)),
+            ...defaults.columns.filter(
+              ({ id }) => !saved.columns.some((column) => column.id === id),
+            ),
+          ],
+          sort: columns.includes(saved.sort.id) ? saved.sort : defaults.sort,
+        }
+      : defaults);
+
+  function update(next: TableView<Column>) {
+    setOptimistic(next);
+    setSaveError(false);
+    const revision = ++serial.current;
+    queue.current = queue.current.then(async () => {
+      if (revision !== serial.current) return;
+      try {
+        await put(path, { preference: next });
+      } catch {
+        if (revision === serial.current) setSaveError(true);
+      }
+    });
+  }
+  return { view, update, saveError, resource };
+}
+
+function customerUrl(
+  parameter: "customer" | "addCustomer",
+  value: string | null,
+) {
+  const url = new URL(window.location.href);
+  url.searchParams.delete("customer");
+  url.searchParams.delete("addCustomer");
+  if (value) url.searchParams.set(parameter, value);
+  window.history.replaceState(null, "", url);
+}
 
 export function CustomerWorkspace() {
-  const { project } = useWorkspace();
-  return <ScopedCustomers key={project.id} />;
+  const { project, identity } = useWorkspace();
+  return <ScopedCustomers key={`${identity.user.id}:${project.id}`} />;
 }
 
 function ScopedCustomers() {
   const { project, locale } = useWorkspace();
+  const { modules, hrefOf } = useShell();
   const { owner, write } = useFinanceAccess();
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const base = `/projects/${project.id}/sales`;
-  const [selected, setSelected] = useState<Customer | null>(null);
-  const [draft, setDraft] = useState<Draft | null>(null);
-  const [full, setFull] = useState(false);
+  const params = useSearchParams();
+  const requestedCustomer = params?.get("customer");
+  const requestedPartner = params?.get("addCustomer");
+  const full = Boolean(requestedCustomer);
+  const fullId = z.uuid().safeParse(requestedCustomer).data ?? null;
+  const addPartner = z.uuid().safeParse(requestedPartner).data ?? null;
+  const crm = modules.find((module) => module.id === "crm");
+  const canOpenPartner =
+    Boolean(crm?.access) &&
+    moduleUsable(crm) &&
+    accessReaches(crm?.access, "editor");
+  const title = L("Kunden", "Customers");
+  const preferences = useCustomerPreferences(
+    base + "/customers/list-preference",
+  );
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const activeId = full ? fullId : selectedId;
+  const [snapshot, setSnapshot] = useState<Customer | null>(null);
+  const [draft, setDraft] = useState<CustomerDraft | null>(null);
+  const [section, setSection] = useState<CustomerSection>("general");
   const [group, setGroup] = useState("");
   const [active, setActive] = useState("");
+  const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [pageGroups, setPageGroups] = useState(1);
-  const [sort, setSort] = useState("name");
-  const [direction, setDirection] = useState<"asc" | "desc">("asc");
   const [creating, setCreating] = useState(false);
   const [numbering, setNumbering] = useState(false);
   const [territories, setTerritories] = useState(false);
   const [groupEditor, setGroupEditor] = useState<Group | "new" | null>(null);
-  const [partnerQuery, setPartnerQuery] = useState("");
-  const [partnerId, setPartnerId] = useState("");
-  const [mode, setMode] = useState<"existing" | "new">("existing");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState(false);
+  const lock = useRef(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const tableRegion = useRef<HTMLDivElement>(null);
+  const returnFocus = useRef(false);
+  const needsErrorFocus = useRef<false | true | string>(false);
+  const recordContent = useRef<HTMLDivElement>(null);
+  const errorFocus = useRef<HTMLDivElement>(null);
+
   const queryParams = new URLSearchParams({
     q: query,
-    sort,
-    direction,
+    sort: preferences.view.sort.id,
+    direction: preferences.view.sort.direction,
     page: String(page),
   });
   if (group) queryParams.set("groupId", group);
   if (active) queryParams.set("active", active);
-  const customers = useResource<Page<Customer>>(
-    base + "/customers?" + queryParams,
-  );
-  const deliveryDefaultsPath = selected
-    ? `${base}/customers/${selected.id}/delivery-defaults`
-    : null;
-  const deliveryDefaults =
-    useResource<SalesDeliveryDefaults>(deliveryDefaultsPath);
-  const currentDeliveryDefaults =
-    deliveryDefaults.path === deliveryDefaultsPath && !deliveryDefaults.error
-      ? deliveryDefaults.data
+  const listPath = `${base}/customers?${queryParams}`;
+  const customers = useResource<Page<Customer>>(listPath);
+  const list = customers.path === listPath ? customers.data : null;
+  const detailPath = activeId ? `${base}/customers/${activeId}` : null;
+  const detail = useResource<Customer>(detailPath);
+  const currentDetail = detail.path === detailPath ? detail.data : null;
+  const detailError =
+    detailPath && detail.errorPath === detailPath ? detail.error : null;
+  const activeDraft = draft?.record.id === activeId ? draft : null;
+  const currentSnapshot = snapshot?.id === activeId ? snapshot : null;
+  const selected = detailError
+    ? null
+    : (activeDraft?.record ??
+      (currentSnapshot &&
+      (!currentDetail || currentSnapshot.version > currentDetail.version)
+        ? currentSnapshot
+        : currentDetail));
+  const deliveryPath =
+    selected && section === "terms"
+      ? `${base}/customers/${selected.id}/delivery-defaults`
       : null;
+  const delivery = useResource<SalesDeliveryDefaults>(deliveryPath);
+  const deliveryError =
+    deliveryPath && delivery.errorPath === deliveryPath ? delivery.error : null;
+  const currentDelivery =
+    delivery.path === deliveryPath && !deliveryError ? delivery.data : null;
   const groups = useResource<Page<Group>>(
     base + "/customer-groups?pageSize=100&page=" + pageGroups,
   );
+  const groupItems = groups.data?.items ?? [];
   const conditionOptions = useResource<CustomerConditionOptions>(
-    draft && write ? base + "/customer-condition-options" : null,
-  );
-  const employeeOptions = useResource<CustomerEmployeeOptions>(
-    owner && draft ? base + "/customer-assignees" : null,
-  );
-  const partners = useResource<{ items: PartnerRef[] }>(
-    creating && mode === "existing" && partnerQuery
-      ? base + "/customer-partners?" + new URLSearchParams({ q: partnerQuery })
+    activeDraft && write && section === "terms"
+      ? base + "/customer-condition-options"
       : null,
   );
+  const employeeOptions = useResource<CustomerEmployeeOptions>(
+    owner && activeDraft && section === "sales"
+      ? base + "/customer-assignees"
+      : null,
+  );
+  const showCreate = write && (creating || Boolean(addPartner));
+  const chosenGroup = groupItems.find((item) => item.id === group);
+  const tabs: { id: CustomerSection; label: string }[] = [
+    { id: "general", label: L("Allgemein", "General") },
+    { id: "sales", label: L("Vertrieb", "Sales") },
+    { id: "terms", label: L("Konditionen", "Terms") },
+  ];
 
-  async function mutate<T>(task: () => Promise<T>, handle: (row: T) => void) {
-    if (saving) return false;
-    setSaving(true);
+  useEffect(() => {
+    if (full) heading.current?.focus();
+    else if (returnFocus.current) {
+      returnFocus.current = false;
+      const opener = selectedId
+        ? tableRegion.current?.querySelector<HTMLButtonElement>(
+            `[data-record-row-id="${selectedId}"]`,
+          )
+        : null;
+      (opener ?? heading.current)?.focus();
+    }
+  }, [full, fullId, selectedId]);
+
+  useEffect(() => {
+    const target = needsErrorFocus.current;
+    if (!error || !target) return;
+    needsErrorFocus.current = false;
+    const field =
+      typeof target === "string"
+        ? recordContent.current?.querySelector<HTMLElement>(
+            `[name="${target}"]`,
+          )
+        : null;
+    (field ?? errorFocus.current)?.focus();
+  }, [error, section]);
+
+  function clearFeedback() {
     setError("");
     setSuccess(false);
+  }
+
+  async function mutate<T>(
+    task: () => Promise<T>,
+    handle: (row: T) => void,
+    profile = false,
+  ) {
+    if (lock.current) return false;
+    lock.current = true;
+    setSaving(true);
+    clearFeedback();
     try {
       handle(await task());
       setSuccess(true);
       return true;
     } catch (reason) {
       const code = reason instanceof ApiError ? reason.code : "";
-      if (code === "CUSTOMER_EMPLOYEE_NOT_AVAILABLE") employeeOptions.refresh();
+      const denied = reason instanceof ApiError && reason.status === 403;
+      const payment = [
+        "PAYMENT_CONDITION_UNAVAILABLE",
+        "PAYMENT_CONDITION_KIND_MISMATCH",
+        "FINANCE_DISABLED",
+        "MODULE_ENTITLEMENT_REQUIRED",
+      ].includes(code);
+      const employeeUnavailable = code === "CUSTOMER_EMPLOYEE_NOT_AVAILABLE";
+      const territoryUnavailable = code === "SALES_TERRITORY_UNAVAILABLE";
+      const groupUnavailable = code === "CUSTOMER_GROUP_NOT_AVAILABLE";
+      if (profile) {
+        needsErrorFocus.current = true;
+        if (employeeUnavailable || territoryUnavailable) {
+          needsErrorFocus.current = employeeUnavailable
+            ? "assignedEmployeeUserId"
+            : "territoryId";
+          setSection("sales");
+        } else if (groupUnavailable) {
+          needsErrorFocus.current = "groupId";
+          setSection("general");
+        } else if (payment && !denied) {
+          needsErrorFocus.current =
+            activeDraft &&
+            activeDraft.defaultPaymentMethodId !==
+              activeDraft.record.defaultPaymentMethodId
+              ? "payment-method"
+              : "payment-term";
+          setSection("terms");
+        }
+      }
+      if (employeeUnavailable) employeeOptions.refresh();
+      const reasonText: Record<string, string> = {
+        VERSION_CONFLICT: L(
+          "Der Eintrag wurde inzwischen geändert. Dein Entwurf bleibt erhalten.",
+          "The record has changed. Your draft is still open.",
+        ),
+        CUSTOMER_EMPLOYEE_NOT_AVAILABLE: L(
+          "Die ausgewählte Person ist nicht mehr für den Vertrieb verfügbar.",
+          "The selected person is no longer available for Sales.",
+        ),
+        SALES_TERRITORY_UNAVAILABLE: L(
+          "Das ausgewählte Vertriebsgebiet ist nicht mehr verfügbar.",
+          "The selected sales territory is unavailable.",
+        ),
+        CUSTOMER_GROUP_NOT_AVAILABLE: L(
+          "Die ausgewählte Kundengruppe ist nicht mehr verfügbar.",
+          "The selected customer group is unavailable.",
+        ),
+      };
       setError(
-        code === "VERSION_CONFLICT"
+        denied
           ? L(
-              "Der Eintrag wurde geändert. Der Entwurf bleibt erhalten.",
-              "The record changed. Your draft is still open.",
+              "Deine Berechtigung hat sich geändert. Dein Entwurf bleibt erhalten.",
+              "Your permissions changed. Your draft is still open.",
             )
-          : code === "CUSTOMER_EMPLOYEE_NOT_AVAILABLE"
+          : payment
             ? L(
-                "Die ausgewählte Person ist nicht mehr für den Vertrieb verfügbar.",
-                "The selected person is no longer available for Sales.",
+                "Die gewählte Zahlungskondition ist in Finance nicht verfügbar.",
+                "The selected payment condition is unavailable in Finance.",
               )
-            : code === "PARTNER_NAME_CONFLICT"
-              ? L(
-                  "Ein ähnlich benannter Partner existiert bereits.",
-                  "A similarly named partner already exists.",
-                )
-              : code === "PAYMENT_CONDITION_UNAVAILABLE" ||
-                  code === "PAYMENT_CONDITION_KIND_MISMATCH" ||
-                  code === "FINANCE_DISABLED" ||
-                  code === "MODULE_ENTITLEMENT_REQUIRED"
-                ? L(
-                    "Die gewählte Zahlungskondition ist in Finance nicht verfügbar.",
-                    "The selected payment condition is unavailable in Finance.",
-                  )
-                : L(
-                    "Speichern fehlgeschlagen. Prüfe die Eingaben.",
-                    "Could not save. Check the fields.",
-                  ),
+            : (reasonText[code] ??
+              L(
+                "Speichern fehlgeschlagen. Prüfe die Eingaben.",
+                "Could not save. Check the fields.",
+              )),
       );
       return false;
     } finally {
+      lock.current = false;
       setSaving(false);
     }
   }
 
-  function save() {
-    if (!selected || !draft) return Promise.resolve(false);
-    return mutate(
-      () =>
-        patch<Customer>(`${base}/customers/${selected.id}`, {
-          version: draft.version,
-          active: draft.active,
-          groupId: draft.groupId || null,
-          territoryId: draft.territoryId || null,
-          registryCountry: draft.registryCountry || null,
-          defaultCurrency: draft.defaultCurrency || null,
-          defaultBusinessType: draft.defaultBusinessType || null,
-          ...(owner && draft.assignedEmployeeUserId !== undefined
-            ? { assignedEmployeeUserId: draft.assignedEmployeeUserId }
-            : {}),
-          ...Object.fromEntries(
-            Object.entries(draft.delivery ?? {}).map(([key, value]) => [
-              key,
-              value?.trim() || null,
-            ]),
-          ),
-          defaultPaymentMethodId: draft.defaultPaymentMethodId || null,
-          defaultPaymentTermId: draft.defaultPaymentTermId || null,
-          ...Object.fromEntries(
-            inputs.map(([key]) => [key, draft[key].trim() || null]),
-          ),
-        }),
-      (row) => {
-        setSelected(row);
-        setDraft(null);
-        customers.refresh();
-        deliveryDefaults.refresh();
-      },
-    );
-  }
   function discard() {
     setDraft(null);
-    setError("");
+    clearFeedback();
+    detail.refresh();
+    delivery.refresh();
+  }
+
+  function save() {
+    if (!activeDraft || !detailPath) return Promise.resolve(false);
+    if (
+      !write ||
+      (!owner && activeDraft.assignedEmployeeUserId !== undefined)
+    ) {
+      needsErrorFocus.current = true;
+      setError(
+        L(
+          "Deine Berechtigung hat sich geändert. Dein Entwurf bleibt erhalten.",
+          "Your permissions changed. Your draft is still open.",
+        ),
+      );
+      return Promise.resolve(false);
+    }
+    const website = activeDraft.website.trim();
+    if (website && (!URL.canParse(website) || !/^https?:\/\//i.test(website))) {
+      needsErrorFocus.current = "website";
+      setSection("general");
+      setError(
+        L(
+          "Gib für die Website eine HTTP- oder HTTPS-Adresse an.",
+          "Enter an HTTP or HTTPS address for the website.",
+        ),
+      );
+      return Promise.resolve(false);
+    }
+    const changes = customerChanges(activeDraft);
+    if (!Object.keys(changes).length) {
+      discard();
+      return Promise.resolve(true);
+    }
+    return mutate(
+      () =>
+        patch<Customer>(detailPath, {
+          version: activeDraft.version,
+          ...changes,
+        }),
+      (row) => {
+        setSnapshot(row);
+        setDraft(null);
+        customers.refresh();
+        detail.refresh();
+        delivery.refresh();
+      },
+      true,
+    );
   }
   const transition = useRecordTransition({
     dirty: Boolean(draft),
@@ -265,52 +402,50 @@ function ScopedCustomers() {
   });
 
   function selectCustomer(row: Customer) {
+    if (row.id === selectedId) return;
     transition.run(() => {
-      setSelected(row);
-      setError("");
-      setSuccess(false);
+      setSelectedId(row.id);
+      setSnapshot(null);
+      setSection("general");
+      clearFeedback();
     });
   }
 
-  function startEdit() {
-    if (!selected) return;
-    setDraft({
-      version: selected.version,
-      active: selected.active,
-      groupId: selected.groupId ?? "",
-      territoryId: selected.territoryId ?? "",
-      customerSince: selected.customerSince?.slice(0, 10) ?? "",
-      legalForm: selected.legalForm ?? "",
-      registryNumber: selected.registryNumber ?? "",
-      registryCountry: selected.registryCountry ?? "",
-      registryAuthority: selected.registryAuthority ?? "",
-      industry: selected.industry ?? "",
-      website: selected.website ?? "",
-      defaultCurrency: selected.defaultCurrency ?? "",
-      defaultBusinessType: selected.defaultBusinessType ?? "",
-      defaultPaymentMethodId: selected.defaultPaymentMethodId ?? "",
-      defaultPaymentTermId: selected.defaultPaymentTermId ?? "",
+  function openCustomer(id: string, created?: Customer) {
+    setCreating(false);
+    setSelectedId(id);
+    setSnapshot(created ?? null);
+    setSection("general");
+    clearFeedback();
+    if (created) customers.refresh();
+    customerUrl("customer", id);
+  }
+
+  function closeCreate() {
+    setCreating(false);
+    if (addPartner) customerUrl("addCustomer", null);
+  }
+
+  function openCreate() {
+    transition.run(() => {
+      clearFeedback();
+      setCreating(true);
     });
   }
 
-  function createCustomer(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const payload =
-      mode === "existing"
-        ? { partnerId }
-        : {
-            partnerName: data.get("partnerName"),
-            confirmDistinct: data.has("confirmDistinct"),
-          };
-    void mutate(
-      () => post<Customer>(base + "/customers", payload),
-      (row) => {
-        setSelected(row);
-        setCreating(false);
-        customers.refresh();
-      },
-    );
+  function resetFilters() {
+    setGroup("");
+    setActive("");
+    setSearch("");
+    setQuery("");
+    setPage(1);
+  }
+
+  function configure(task: () => void) {
+    transition.run(() => {
+      clearFeedback();
+      task();
+    });
   }
 
   function submitGroup(event: FormEvent<HTMLFormElement>) {
@@ -338,479 +473,258 @@ function ScopedCustomers() {
       setGroupEditor(null);
       groups.refresh();
       customers.refresh();
+      detail.refresh();
     });
   }
 
+  const tableColumns: TableColumn<Customer, Column>[] = [
+    {
+      id: "number",
+      label: L("Kundennummer", "Customer number"),
+      render: (row) => row.formattedNumber ?? row.number,
+    },
+    {
+      id: "name",
+      label: L("Name", "Name"),
+      primary: true,
+      render: (row) => row.name,
+    },
+    {
+      id: "groupName",
+      label: L("Gruppe", "Group"),
+      render: (row) => row.groupName ?? "—",
+    },
+    {
+      id: "active",
+      label: L("Kundenstatus", "Customer status"),
+      render: (row) => customerStatus(row.active, L),
+    },
+    {
+      id: "territoryName",
+      label: L("Vertriebsgebiet", "Sales territory"),
+      render: (row) => row.territoryName ?? "—",
+    },
+  ];
+  const partnerLink = selected && canOpenPartner && (
+    <AppLink
+      className="text-link"
+      href={`${hrefOf("crm-partners")}?${new URLSearchParams({ partner: selected.partnerId })}`}
+    >
+      {L("Geschäftspartner öffnen", "Open business partner")}
+    </AppLink>
+  );
+  const readonly = detailError?.status === 403;
+  const missing = detailError?.status === 404 || (full && !fullId);
+  const detailContent = selected ? (
+    <div ref={recordContent}>
+      <CustomerProfile
+        base={base}
+        projectId={project.id}
+        selected={selected}
+        section={section}
+        groups={groupItems}
+        draft={activeDraft}
+        setDraft={setDraft}
+        locale={locale}
+        owner={owner}
+        write={write}
+        saving={saving}
+        currencies={conditionOptions.data?.currencies}
+        employeeOptions={employeeOptions.data}
+        employeeLoading={employeeOptions.loading}
+        employeeError={Boolean(employeeOptions.error)}
+        delivery={{
+          current: currentDelivery,
+          loading: Boolean(deliveryPath && !currentDelivery && !deliveryError),
+          message: deliveryError && (
+            <Alert kind="error">
+              <p>
+                {L(
+                  "Liefervorgaben sind nicht verfügbar.",
+                  "Delivery defaults are unavailable.",
+                )}
+              </p>
+              {deliveryError.status !== 403 && (
+                <Button
+                  variant="outline"
+                  type="button"
+                  onClick={delivery.refresh}
+                >
+                  {L("Erneut versuchen", "Try again")}
+                </Button>
+              )}
+            </Alert>
+          ),
+        }}
+        onEdit={() => {
+          clearFeedback();
+          setDraft(newCustomerDraft(selected));
+        }}
+        onSave={() => void save()}
+        onCancel={discard}
+      />
+      {activeDraft && !write && (
+        <Alert kind="error">
+          <p>
+            {L(
+              "Deine Berechtigung hat sich geändert. Dein Entwurf bleibt erhalten.",
+              "Your permissions changed. Your draft is still open.",
+            )}
+          </p>
+          <Button type="button" variant="outline" onClick={discard}>
+            {L("Entwurf verwerfen", "Discard draft")}
+          </Button>
+        </Alert>
+      )}
+    </div>
+  ) : readonly || missing ? (
+    <Alert>
+      {readonly
+        ? L(
+            "Du hast keinen Zugriff auf dieses Kundenprofil.",
+            "You do not have access to this customer profile.",
+          )
+        : L(
+            "Dieses Kundenprofil ist nicht verfügbar.",
+            "This customer profile is unavailable.",
+          )}
+    </Alert>
+  ) : detailError ? (
+    <Alert kind="error">
+      <p>
+        {L(
+          "Kundenprofil konnte nicht geladen werden.",
+          "Could not load the customer profile.",
+        )}
+      </p>
+      <Button variant="outline" type="button" onClick={detail.refresh}>
+        {L("Erneut versuchen", "Try again")}
+      </Button>
+    </Alert>
+  ) : (
+    <Loading />
+  );
+
+  const changeSection = (next: CustomerSection) => setSection(next);
+  const sectionName = L("Kundenabschnitte", "Customer sections");
+  const listError = customers.errorPath === listPath ? customers.error : null;
+  const listLoading = !listError && (customers.loading || !list);
+  const hasFilters = Boolean(group || active || query);
   const feedback = (
     <>
-      {error && <Alert kind="error">{error}</Alert>}
+      {error && (
+        <div tabIndex={-1} ref={errorFocus}>
+          <Alert kind="error">{error}</Alert>
+        </div>
+      )}
       {success && <Alert kind="success">{L("Gespeichert", "Saved")}</Alert>}
     </>
   );
-  const employeeName = (employee: CustomerEmployee) =>
-    employee && "name" in employee
-      ? employee.name
-      : employee
-        ? L("Nicht mehr verfügbar", "No longer available")
-        : "—";
-  const currentEmployee = selected?.assignedEmployee;
-  const currentEmployeeValue = !currentEmployee
-    ? ""
-    : "userId" in currentEmployee
-      ? currentEmployee.userId
-      : unavailableEmployee;
-  const employeeSelection =
-    draft?.assignedEmployeeUserId === undefined
-      ? currentEmployeeValue
-      : (draft.assignedEmployeeUserId ?? "");
-  const registryCountries = useMemo(() => {
-    const names = new Intl.DisplayNames(locale, { type: "region" });
-    return new Map(
-      erpCountryCodes
-        .map((code) => [code, `${names.of(code) ?? code} (${code})`] as const)
-        .sort(([, a], [, b]) => a.localeCompare(b, locale)),
-    );
-  }, [locale]);
-  const employees = employeeOptions.data?.items ?? [];
-  const employeeOptionMissing =
-    employeeSelection !== "" &&
-    !employees.some((employee) => employee.userId === employeeSelection);
-
-  const details = selected && (
-    <div className="space-y-3">
-      {!creating && !groupEditor && feedback}
-      {draft && write ? (
-        <form
-          className="space-y-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save();
-          }}
-        >
-          <fieldset disabled={saving} className="grid gap-3 md:grid-cols-2">
-            {inputs.map(([key, de, en, type]) => (
-              <label key={key} className="grid gap-1">
-                {L(de, en)}
-                <Input
-                  type={type}
-                  maxLength={key === "registryAuthority" ? 160 : undefined}
-                  value={draft[key]}
-                  onChange={(event) =>
-                    setDraft({ ...draft, [key]: event.target.value })
-                  }
-                />
-              </label>
-            ))}
-            <label className="grid min-w-0 gap-1">
-              {L("Registerland", "Register country")}
-              <select
-                className={`${selectClass} w-full min-w-0`}
-                value={draft.registryCountry}
-                onChange={(event) =>
-                  setDraft({
-                    ...draft,
-                    registryCountry: event.currentTarget.value,
-                  })
-                }
-              >
-                <option value="">
-                  {L("Nicht angegeben", "Not specified")}
-                </option>
-                {[...registryCountries].map(([code, name]) => (
-                  <option key={code} value={code}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="grid gap-1">
-              {L("Gruppe", "Group")}
-              <select
-                className={selectClass}
-                value={draft.groupId}
-                onChange={(event) =>
-                  setDraft({ ...draft, groupId: event.target.value })
-                }
-              >
-                <option value="">{L("Keine", "None")}</option>
-                {selected.groupId &&
-                  !groups.data?.items.some(
-                    (item) => item.id === selected.groupId && item.active,
-                  ) && (
-                    <option value={selected.groupId}>
-                      {selected.groupName}
-                    </option>
-                  )}
-                {groups.data?.items
-                  .filter((item) => item.active)
-                  .map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <TerritoryChoice
-              path={base + "/customer-territories"}
-              value={draft.territoryId}
-              currentName={selected.territoryName}
-              currentArchived={selected.territoryActive === false}
-              onChange={(territoryId) => setDraft({ ...draft, territoryId })}
-              L={L}
-            />
-            <label className="grid gap-1">
-              {L("Standard-Geschäftstyp", "Default business type")}
-              <select
-                className={selectClass}
-                value={draft.defaultBusinessType}
-                onChange={(event) =>
-                  setDraft({
-                    ...draft,
-                    defaultBusinessType: event.target.value,
-                  })
-                }
-              >
-                <option value="">{L("Keine Vorgabe", "No default")}</option>
-                <option value="B2B">B2B</option>
-                <option value="B2C">B2C</option>
-              </select>
-            </label>
-            {owner && (
-              <label className="grid gap-1">
-                {L("Vertriebsmitarbeiter", "Sales employee")}
-                <select
-                  className={selectClass}
-                  value={employeeSelection}
-                  disabled={employeeOptions.loading}
-                  onChange={(event) =>
-                    setDraft({
-                      ...draft,
-                      assignedEmployeeUserId: event.currentTarget.value || null,
-                    })
-                  }
-                >
-                  <option value="">{L("Keine Zuordnung", "Unassigned")}</option>
-                  {employeeOptionMissing && (
-                    <option value={employeeSelection} disabled>
-                      {employeeOptions.loading
-                        ? employeeName(currentEmployee ?? null)
-                        : L("Nicht mehr verfügbar", "No longer available")}
-                    </option>
-                  )}
-                  {employees.map(({ userId, name }) => (
-                    <option key={userId} value={userId}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-                {employeeOptions.error && (
-                  <span>
-                    {L(
-                      "Mitarbeiterliste konnte nicht geladen werden.",
-                      "Could not load eligible employees.",
-                    )}
-                  </span>
-                )}
-              </label>
-            )}
-            <label className="grid gap-1">
-              {L("Standardwährung", "Default currency")}
-              <select
-                className={selectClass}
-                value={draft.defaultCurrency}
-                onChange={(event) =>
-                  setDraft({
-                    ...draft,
-                    defaultCurrency: event.currentTarget.value,
-                  })
-                }
-              >
-                <option value="">{L("Keine", "None")}</option>
-                {[
-                  ...new Set([
-                    ...(conditionOptions.data?.currencies ?? []),
-                    ...(draft.defaultCurrency ? [draft.defaultCurrency] : []),
-                  ]),
-                ].map((item) => (
-                  <option value={item} key={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <PaymentConditionChoice
-              projectId={project.id}
-              kind="method"
-              label={L("Standardzahlungsart", "Default payment method")}
-              value={draft.defaultPaymentMethodId}
-              change={(id) =>
-                setDraft({ ...draft, defaultPaymentMethodId: id })
-              }
-              L={L}
-            />
-            <PaymentConditionChoice
-              projectId={project.id}
-              kind="term"
-              label={L("Standardzahlungsbedingung", "Default payment term")}
-              value={draft.defaultPaymentTermId}
-              change={(id) => setDraft({ ...draft, defaultPaymentTermId: id })}
-              L={L}
-            />
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={draft.active}
-                onChange={(event) =>
-                  setDraft({ ...draft, active: event.target.checked })
-                }
-              />
-              {L("Kundenprofil aktiv", "Customer profile active")}
-            </label>
-            {currentDeliveryDefaults &&
-              deliveryFields.map(([key, de, en]) => (
-                <label key={key} className="grid min-w-0 gap-1">
-                  {L(de, en)}
-                  <Textarea
-                    rows={3}
-                    maxLength={SALES_DELIVERY_TEXT_LIMIT}
-                    value={
-                      draft.delivery?.[key] === undefined
-                        ? (currentDeliveryDefaults[key] ?? "")
-                        : (draft.delivery[key] ?? "")
-                    }
-                    onChange={(event) =>
-                      setDraft({
-                        ...draft,
-                        delivery: {
-                          ...draft.delivery,
-                          [key]: event.currentTarget.value || null,
-                        },
-                      })
-                    }
-                  />
-                </label>
-              ))}
-          </fieldset>
-          <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={saving}>
-              {L("Speichern", "Save")}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={saving}
-              onClick={discard}
-            >
-              {L("Abbrechen", "Cancel")}
-            </Button>
-          </div>
-        </form>
-      ) : (
-        <>
-          <DeliveryDetailsReadout details={currentDeliveryDefaults} L={L} />
-          <dl className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <dt>{L("Kundennummer", "Customer number")}</dt>
-              <dd>{selected.formattedNumber ?? selected.number}</dd>
-            </div>
-            {selected.formattedNumber && (
-              <div>
-                <dt>{L("Laufende Nummer", "Sequence number")}</dt>
-                <dd>{selected.number}</dd>
-              </div>
-            )}
-            {selected.legacyNumber && (
-              <div>
-                <dt>{L("Altnummer", "Legacy number")}</dt>
-                <dd className="wrap-anywhere">{selected.legacyNumber}</dd>
-              </div>
-            )}
-            <div>
-              <dt>{L("Gruppe", "Group")}</dt>
-              <dd>{selected.groupName ?? "—"}</dd>
-            </div>
-            <div>
-              <dt>{L("Vertriebsgebiet", "Sales territory")}</dt>
-              <dd>
-                {selected.territoryName ?? "—"}
-                {selected.territoryActive === false &&
-                  L(" (archiviert)", " (archived)")}
-              </dd>
-            </div>
-            <div>
-              <dt>{L("Status", "Status")}</dt>
-              <dd>
-                {selected.active
-                  ? L("Aktiv", "Active")
-                  : L("Archiviert", "Archived")}
-              </dd>
-            </div>
-            <div>
-              <dt>{L("Vertriebsmitarbeiter", "Sales employee")}</dt>
-              <dd>{employeeName(selected.assignedEmployee)}</dd>
-            </div>
-            <div>
-              <dt>{L("Standard-Geschäftstyp", "Default business type")}</dt>
-              <dd>{selected.defaultBusinessType ?? "—"}</dd>
-            </div>
-            <div>
-              <dt>{L("Standardwährung", "Default currency")}</dt>
-              <dd>{selected.defaultCurrency ?? "—"}</dd>
-            </div>
-            <PaymentConditionChoice
-              projectId={project.id}
-              kind="method"
-              label={L("Standardzahlungsart", "Default payment method")}
-              value={selected.defaultPaymentMethodId ?? ""}
-              L={L}
-            />
-            <PaymentConditionChoice
-              projectId={project.id}
-              kind="term"
-              label={L("Standardzahlungsbedingung", "Default payment term")}
-              value={selected.defaultPaymentTermId ?? ""}
-              L={L}
-            />
-            {inputs.map(([key, de, en]) => (
-              <div key={key}>
-                <dt>{L(de, en)}</dt>
-                <dd className="break-all">
-                  {key === "customerSince"
-                    ? (selected[key]?.slice(0, 10) ?? "—")
-                    : (selected[key] ?? "—")}
-                </dd>
-              </div>
-            ))}
-            <div>
-              <dt>{L("Registerland", "Register country")}</dt>
-              <dd>
-                {selected.registryCountry
-                  ? (registryCountries.get(selected.registryCountry) ??
-                    selected.registryCountry)
-                  : "—"}
-              </dd>
-            </div>
-          </dl>
-          {write && (
-            <Button type="button" onClick={startEdit}>
-              {L("Bearbeiten", "Edit")}
-            </Button>
-          )}
-        </>
-      )}
-    </div>
+  const createLabel = L("Kunde anlegen", "Create customer");
+  const offerLink = write && selected?.active && !selected.blocked && (
+    <Button asChild size="sm">
+      <AppLink
+        href={`${hrefOf("sales")}?${new URLSearchParams({ customer: selected.id })}`}
+      >
+        {L("Angebot erstellen", "Create offer")}
+      </AppLink>
+    </Button>
+  );
+  const statusText = selected && (
+    <span>
+      {customerStatus(selected.active, L)}
+      {selected.blocked &&
+        ` · ${L("Geschäftspartner gesperrt", "Business partner blocked")}`}
+    </span>
   );
 
   return (
     <RecordWorkspace
       navigation={
-        <aside
-          className="grid gap-3"
-          aria-label={L("Kundenfilter", "Customer filters")}
-        >
-          {full ? (
+        full ? (
+          <aside className="space-y-3" aria-label={sectionName}>
             <Button
               type="button"
               variant="outline"
-              onClick={() => setFull(false)}
+              onClick={() => {
+                returnFocus.current = true;
+                setSelectedId(fullId);
+                customerUrl("customer", null);
+              }}
             >
               {L("Zurück zur Liste", "Back to list")}
             </Button>
-          ) : (
-            <>
-              <label className="grid gap-1">
+            {selected && (
+              <>
+                <div className="grid gap-1 max-[760px]:hidden">
+                  {tabs.map((tab) => (
+                    <Button
+                      key={tab.id}
+                      type="button"
+                      variant={tab.id === section ? "outline" : "ghost"}
+                      className="justify-start"
+                      aria-pressed={tab.id === section}
+                      onClick={() => changeSection(tab.id)}
+                    >
+                      {tab.label}
+                    </Button>
+                  ))}
+                </div>
+                <label className="hidden gap-1 max-[760px]:grid">
+                  {sectionName}
+                  <select
+                    className="input"
+                    value={section}
+                    onChange={(event) => {
+                      const next = tabs.find(
+                        (tab) => tab.id === event.currentTarget.value,
+                      );
+                      if (next) changeSection(next.id);
+                    }}
+                  >
+                    {tabs.map((tab) => (
+                      <option key={tab.id} value={tab.id}>
+                        {tab.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            )}
+          </aside>
+        ) : (
+          <>
+            <BusinessWorkspaceNavigation activeKey="sales-customers" />
+            <aside
+              className="mt-3 grid gap-3"
+              aria-label={L("Kundenfilter", "Customer filters")}
+            >
+              <label className="grid min-w-0 gap-1">
                 {L("Gruppe", "Group")}
                 <select
-                  value={group}
                   className={selectClass}
+                  value={group}
                   onChange={(event) => {
-                    setGroup(event.target.value);
+                    setGroup(event.currentTarget.value);
                     setPage(1);
                   }}
                 >
                   <option value="">
                     {L("Alle Kundengruppen", "All customer groups")}
                   </option>
-                  {groups.data?.items.map((item) => (
+                  {groupItems.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.name}
                     </option>
                   ))}
                 </select>
               </label>
-              <label className="grid gap-1">
-                {L("Status", "Status")}
-                <select
-                  value={active}
-                  className={selectClass}
-                  onChange={(event) => {
-                    setActive(event.target.value);
-                    setPage(1);
-                  }}
-                >
-                  <option value="">{L("Alle", "All")}</option>
-                  <option value="true">{L("Aktiv", "Active")}</option>
-                  <option value="false">{L("Archiviert", "Archived")}</option>
-                </select>
-              </label>
-              {owner && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => transition.run(() => setNumbering(true))}
-                >
-                  {L("Kundennummernkreis", "Customer numbering")}
-                </Button>
-              )}
-              {owner && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => transition.run(() => setTerritories(true))}
-                >
-                  {L("Vertriebsgebiete verwalten", "Manage sales territories")}
-                </Button>
-              )}
-              {write && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() =>
-                    transition.run(() => {
-                      setError("");
-                      setSuccess(false);
-                      setGroupEditor("new");
-                    })
-                  }
-                >
-                  {L("Gruppe anlegen", "Create group")}
-                </Button>
-              )}
-              {write &&
-                groups.data?.items.find((item) => item.id === group) && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() =>
-                      transition.run(() => {
-                        setError("");
-                        setSuccess(false);
-                        setGroupEditor(
-                          groups.data?.items.find(
-                            (item) => item.id === group,
-                          ) ?? null,
-                        );
-                      })
-                    }
-                  >
-                    {L("Gruppe bearbeiten", "Edit group")}
-                  </Button>
-                )}
               {(groups.data?.total ?? 0) > 100 && (
                 <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
                     variant="outline"
+                    size="sm"
                     disabled={pageGroups <= 1}
                     onClick={() => {
                       setGroup("");
@@ -823,6 +737,7 @@ function ScopedCustomers() {
                   <Button
                     type="button"
                     variant="outline"
+                    size="sm"
                     disabled={pageGroups * 100 >= (groups.data?.total ?? 0)}
                     onClick={() => {
                       setGroup("");
@@ -834,219 +749,278 @@ function ScopedCustomers() {
                   </Button>
                 </div>
               )}
-            </>
-          )}
-        </aside>
+              <label className="grid min-w-0 gap-1">
+                {L("Kundenstatus", "Customer status")}
+                <select
+                  className={selectClass}
+                  value={active}
+                  onChange={(event) => {
+                    setActive(event.currentTarget.value);
+                    setPage(1);
+                  }}
+                >
+                  <option value="">{L("Alle", "All")}</option>
+                  <option value="true">{customerStatus(true, L)}</option>
+                  <option value="false">{customerStatus(false, L)}</option>
+                </select>
+              </label>
+            </aside>
+          </>
+        )
       }
     >
-      {full && selected ? (
+      {full ? (
         <>
-          <PageHead
-            title={selected.name}
-            description={L("Kundenprofil", "Customer profile")}
-          />
-          {details}
+          <div className="page-head">
+            <div className="min-w-0">
+              <h1 className="wrap-anywhere" tabIndex={-1} ref={heading}>
+                {selected?.name ?? L("Kundenprofil", "Customer profile")}
+              </h1>
+              {selected && (
+                <p>
+                  {L("Kundennummer", "Customer number")}{" "}
+                  {selected.formattedNumber ?? selected.number} · {statusText}
+                </p>
+              )}
+            </div>
+            <div className="page-actions">
+              {partnerLink}
+              {offerLink}
+            </div>
+          </div>
+          {selected && <h2>{tabs.find((tab) => tab.id === section)?.label}</h2>}
+          {feedback}
+          {detailContent}
         </>
       ) : (
         <>
-          <PageHead
-            title={L("Kunden", "Customers")}
-            description={L(
-              "Kundenprofile im Vertrieb",
-              "Customer profiles in Sales",
-            )}
-          >
-            {write && (
-              <Button
-                type="button"
-                onClick={() =>
-                  transition.run(() => {
-                    setCreating(true);
-                    setPartnerId("");
-                    setPartnerQuery("");
-                    setError("");
-                    setSuccess(false);
-                  })
-                }
-              >
-                {L("Kunde anlegen", "Create customer")}
-              </Button>
-            )}
-          </PageHead>
+          <div className="page-head">
+            <div>
+              <h1 tabIndex={-1} ref={heading}>
+                {title}
+              </h1>
+            </div>
+            <div className="page-actions">
+              {write &&
+                (listLoading ||
+                  Boolean(list?.total) ||
+                  hasFilters ||
+                  Boolean(listError && listError.status !== 403)) && (
+                  <Button type="button" onClick={openCreate}>
+                    {createLabel}
+                  </Button>
+                )}
+              {write && (
+                <details>
+                  <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">
+                    {L("Kundeneinstellungen", "Customer settings")}
+                  </summary>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {owner && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => configure(() => setNumbering(true))}
+                      >
+                        {L("Kundennummernkreis", "Customer numbering")}
+                      </Button>
+                    )}
+                    {owner && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => configure(() => setTerritories(true))}
+                      >
+                        {L(
+                          "Vertriebsgebiete verwalten",
+                          "Manage sales territories",
+                        )}
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => configure(() => setGroupEditor("new"))}
+                    >
+                      {L("Gruppe anlegen", "Create group")}
+                    </Button>
+                    {chosenGroup && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() =>
+                          configure(() => setGroupEditor(chosenGroup))
+                        }
+                      >
+                        {L("Gruppe bearbeiten", "Edit group")}
+                      </Button>
+                    )}
+                  </div>
+                </details>
+              )}
+            </div>
+          </div>
           {groups.error && (
             <Alert kind="error">
-              {L(
-                "Gruppen konnten nicht geladen werden.",
-                "Could not load groups.",
-              )}
+              <p>
+                {L(
+                  "Kundengruppen konnten nicht geladen werden.",
+                  "Could not load customer groups.",
+                )}
+              </p>
+              <Button variant="outline" type="button" onClick={groups.refresh}>
+                {L("Erneut versuchen", "Try again")}
+              </Button>
             </Alert>
           )}
           <form
-            className="flex flex-wrap items-end gap-2"
+            className="flex min-w-0 flex-wrap items-end gap-2"
             onSubmit={(event) => {
               event.preventDefault();
-              setQuery(
-                String(new FormData(event.currentTarget).get("q") ?? ""),
-              );
+              setQuery(search.trim());
               setPage(1);
             }}
           >
-            <label className="grid flex-1 gap-1">
+            <label className="grid min-w-0 flex-1 gap-1">
               {L("Name oder Kundennummer", "Name or customer number")}
               <Input
-                name="q"
-                maxLength={160}
                 type="search"
-                defaultValue={query}
+                maxLength={160}
+                value={search}
+                onChange={(event) => setSearch(event.currentTarget.value)}
               />
             </label>
             <Button type="submit" variant="outline">
               {L("Suchen", "Search")}
             </Button>
           </form>
-          <div className="hidden min-w-0 flex-wrap items-end gap-2 max-[760px]:flex">
-            <label className="grid min-w-0 flex-1 gap-1">
-              {L("Sortieren nach", "Sort by")}
-              <select
-                className={selectClass}
-                value={sort}
-                onChange={(event) => {
-                  setSort(event.target.value);
-                  setPage(1);
-                }}
-              >
-                <option value="name">{L("Name", "Name")}</option>
-                <option value="number">
-                  {L("Kundennummer", "Customer number")}
-                </option>
-                <option value="active">{L("Status", "Status")}</option>
-              </select>
-            </label>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setDirection(direction === "asc" ? "desc" : "asc");
-                setPage(1);
-              }}
-            >
-              {direction === "asc"
-                ? L("Aufsteigend", "Ascending")
-                : L("Absteigend", "Descending")}
-            </Button>
-          </div>
-          {customers.loading ? (
-            <Loading />
-          ) : customers.error ? (
+          {preferences.saveError && (
             <Alert kind="error">
               <Button
                 type="button"
                 variant="outline"
-                onClick={customers.refresh}
+                onClick={() => preferences.update(preferences.view)}
               >
-                {L("Kundenliste erneut laden", "Reload customers")}
+                {L(
+                  "Spaltenansicht erneut speichern",
+                  "Retry saving the column view",
+                )}
               </Button>
             </Alert>
-          ) : customers.data?.items.length ? (
-            <div
-              className="table-wrap min-w-0"
-              tabIndex={0}
-              role="region"
-              aria-label={L("Kundenliste", "Customer list")}
-            >
-              <table
-                className="table-plain-head stacked-table w-full"
-                role="table"
-              >
-                <thead role="rowgroup">
-                  <tr role="row">
-                    {(
-                      [
-                        ["name", "Name", "Name"],
-                        ["number", "Kundennr.", "Customer no."],
-                        ["active", "Status", "Status"],
-                      ] as const
-                    ).map(([field, de, en]) => (
-                      <th
-                        key={field}
-                        scope="col"
-                        role="columnheader"
-                        aria-sort={
-                          sort === field
-                            ? direction === "asc"
-                              ? "ascending"
-                              : "descending"
-                            : undefined
-                        }
-                      >
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          onClick={() => {
-                            setDirection(
-                              sort === field && direction === "asc"
-                                ? "desc"
-                                : "asc",
-                            );
-                            setSort(field);
-                            setPage(1);
-                          }}
-                        >
-                          {L(de, en)}
-                        </Button>
-                      </th>
-                    ))}
-                    <th scope="col" role="columnheader">
-                      {L("Vertriebsmitarbeiter", "Sales employee")}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody role="rowgroup">
-                  {customers.data.items.map((row) => (
-                    <tr key={row.id} role="row">
-                      <td role="cell">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          className="row-button whitespace-normal wrap-anywhere"
-                          onClick={() => selectCustomer(row)}
-                        >
-                          {row.name}
-                        </Button>
-                      </td>
-                      <td role="cell" className="stacked-table-date">
-                        <span
-                          className="hidden max-[760px]:inline"
-                          aria-hidden="true"
-                        >
-                          {L("Kundennr.", "Customer no.")}{" "}
-                        </span>
-                        {row.formattedNumber ?? row.number}
-                      </td>
-                      <td role="cell" className="stacked-table-status">
-                        {row.active
-                          ? L("Aktiv", "Active")
-                          : L("Archiviert", "Archived")}
-                      </td>
-                      <td role="cell" className="wrap-anywhere">
-                        <span
-                          className="hidden max-[760px]:inline"
-                          aria-hidden="true"
-                        >
-                          {L("Vertriebsmitarbeiter", "Sales employee")}{" "}
-                        </span>
-                        {employeeName(row.assignedEmployee)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <Empty title={L("Keine Kunden gefunden", "No customers found")} />
           )}
-          {customers.data && (
-            <div className="flex flex-wrap gap-2">
+          {preferences.resource.error && (
+            <Alert kind="error">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={preferences.resource.refresh}
+              >
+                {L("Spaltenansicht erneut laden", "Reload the column view")}
+              </Button>
+            </Alert>
+          )}
+          {listError ? (
+            <Alert kind="error">
+              <p>
+                {listError.status === 403
+                  ? L(
+                      "Du hast keinen Zugriff auf die Kundenliste.",
+                      "You do not have access to the customer list.",
+                    )
+                  : L(
+                      "Kundenliste konnte nicht geladen werden.",
+                      "Could not load the customer list.",
+                    )}
+              </p>
+              {listError.status !== 403 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={customers.refresh}
+                >
+                  {L("Kundenliste erneut laden", "Reload customers")}
+                </Button>
+              )}
+            </Alert>
+          ) : (
+            <div ref={tableRegion} className="min-w-0">
+              <ConfigurableTable
+                label={title}
+                rows={list?.items ?? []}
+                columns={tableColumns}
+                view={preferences.view}
+                defaults={defaults}
+                onViewChange={(next) => {
+                  if (
+                    next.sort.id !== preferences.view.sort.id ||
+                    next.sort.direction !== preferences.view.sort.direction
+                  )
+                    setPage(1);
+                  preferences.update(next);
+                }}
+                rowId={(row) => row.id}
+                rowLabel={(row) => row.name}
+                selectedId={selectedId}
+                onSelect={selectCustomer}
+                loading={listLoading}
+                locale={locale}
+                scrollKey={listPath}
+                empty={
+                  listLoading ? (
+                    <Loading />
+                  ) : hasFilters ? (
+                    <Empty
+                      title={L(
+                        "Keine Treffer für diese Suche",
+                        "No results match this search",
+                      )}
+                    >
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={resetFilters}
+                      >
+                        {L("Filter zurücksetzen", "Reset filters")}
+                      </Button>
+                    </Empty>
+                  ) : list?.total ? (
+                    <Empty
+                      title={L(
+                        "Auf dieser Seite sind keine Kunden verfügbar",
+                        "No customers are available on this page",
+                      )}
+                    >
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setPage(1)}
+                      >
+                        {L("Erste Seite öffnen", "Open first page")}
+                      </Button>
+                    </Empty>
+                  ) : (
+                    <Empty
+                      title={L(
+                        "Noch keine Kunden angelegt",
+                        "No customers yet",
+                      )}
+                    >
+                      {write && (
+                        <Button type="button" onClick={openCreate}>
+                          {L(
+                            "Ersten Kunden anlegen",
+                            "Create the first customer",
+                          )}
+                        </Button>
+                      )}
+                    </Empty>
+                  )
+                }
+              />
+            </div>
+          )}
+          {list && list.total > list.pageSize && (
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
                 variant="outline"
@@ -1055,45 +1029,93 @@ function ScopedCustomers() {
               >
                 {L("Zurück", "Previous")}
               </Button>
+              <span>
+                {L("Seite", "Page")} {page} /{" "}
+                {Math.ceil(list.total / list.pageSize)}
+              </span>
               <Button
                 type="button"
                 variant="outline"
-                disabled={
-                  page * customers.data.pageSize >= customers.data.total
-                }
+                disabled={page * list.pageSize >= list.total}
                 onClick={() => setPage(page + 1)}
               >
                 {L("Weiter", "Next")}
               </Button>
             </div>
           )}
-          {selected && (
+          {!groupEditor && feedback}
+          {selectedId &&
+            list &&
+            !list.items.some((row) => row.id === selectedId) && (
+              <p className="muted" role="status">
+                {L(
+                  "Der ausgewählte Kunde liegt außerhalb der aktuellen Listenansicht.",
+                  "The selected customer is outside the current list view.",
+                )}
+              </p>
+            )}
+          {activeId ? (
             <ResizableRecordPane
               title={
-                <div className="flex flex-wrap items-center gap-2">
-                  <strong>{selected.name}</strong>
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <strong className="wrap-anywhere">
+                    {selected?.name ?? L("Kundenprofil", "Customer profile")}
+                  </strong>
+                  {selected && (
+                    <span className="muted">
+                      {selected.formattedNumber ?? selected.number}
+                    </span>
+                  )}
+                  {statusText}
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => setFull(true)}
+                    disabled={!selected}
+                    onClick={() =>
+                      activeId && customerUrl("customer", activeId)
+                    }
                   >
                     {L("Vollansicht", "Full record")}
                   </Button>
+                  {partnerLink}
+                  {offerLink}
                 </div>
               }
               label={L("Höhe der Detailansicht", "Resize record details")}
             >
-              {details}
+              <RecordTabs
+                tabs={tabs}
+                active={section}
+                onChange={changeSection}
+                label={sectionName}
+              >
+                {detailContent}
+              </RecordTabs>
             </ResizableRecordPane>
-          )}
+          ) : list?.items.length ? (
+            <Empty title={L("Kein Kunde ausgewählt", "No customer selected")} />
+          ) : null}
         </>
       )}
       {transition.dialog}
+      {showCreate && (
+        <CustomerCreateDialog
+          key={addPartner ?? "new"}
+          base={base}
+          preselectedPartner={addPartner}
+          onClose={closeCreate}
+          onOpen={openCustomer}
+          L={L}
+        />
+      )}
       {territories && owner && (
         <TerritoriesDialog
           path={base + "/customer-territories"}
           close={() => setTerritories(false)}
-          changed={customers.refresh}
+          changed={() => {
+            customers.refresh();
+            detail.refresh();
+          }}
           L={L}
         />
       )}
@@ -1105,101 +1127,9 @@ function ScopedCustomers() {
           onClose={() => setNumbering(false)}
           onApplied={() => {
             customers.refresh();
-            setSelected(null);
+            detail.refresh();
           }}
         />
-      )}
-      {creating && (
-        <Modal
-          title={L("Kundenprofil anlegen", "Create customer profile")}
-          onClose={() => {
-            if (!saving) setCreating(false);
-          }}
-        >
-          {feedback}
-          <label className="grid gap-1">
-            {L("Partner auswählen", "Choose partner")}
-            <select
-              className={selectClass}
-              value={mode}
-              onChange={(event) => {
-                setMode(event.target.value === "new" ? "new" : "existing");
-                setPartnerId("");
-              }}
-            >
-              <option value="existing">
-                {L("Bestehenden Partner verwenden", "Use existing partner")}
-              </option>
-              <option value="new">
-                {L("Neuen Partner anlegen", "Create a partner")}
-              </option>
-            </select>
-          </label>
-          {mode === "existing" && (
-            <form
-              className="my-3 flex flex-wrap items-end gap-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                setPartnerId("");
-                setPartnerQuery(
-                  String(
-                    new FormData(event.currentTarget).get("q") ?? "",
-                  ).trim(),
-                );
-              }}
-            >
-              <label className="grid flex-1 gap-1">
-                {L("Partnersuche", "Search partners")}
-                <Input name="q" type="search" maxLength={160} required />
-              </label>
-              <Button type="submit" variant="outline">
-                {L("Suchen", "Search")}
-              </Button>
-            </form>
-          )}
-          <form className="grid gap-3" onSubmit={createCustomer}>
-            {mode === "existing" ? (
-              <label className="grid gap-1">
-                {L("Partner", "Partner")}
-                <select
-                  className={selectClass}
-                  required
-                  value={partnerId}
-                  onChange={(event) => setPartnerId(event.target.value)}
-                >
-                  <option value="">{L("Auswählen", "Choose")}</option>
-                  {partners.data?.items.map((row) => (
-                    <option key={row.id} value={row.id}>
-                      {row.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : (
-              <>
-                <label className="grid gap-1">
-                  {L("Name", "Name")}
-                  <Input name="partnerName" maxLength={160} required />
-                </label>
-                <label className="flex items-center gap-2">
-                  <input type="checkbox" name="confirmDistinct" />
-                  {L(
-                    "Eigenständiger Partner trotz Namensgleichheit",
-                    "Separate partner despite matching name",
-                  )}
-                </label>
-              </>
-            )}
-            {partners.error && mode === "existing" && (
-              <Alert kind="error">
-                {L("Partnersuche fehlgeschlagen.", "Partner search failed.")}
-              </Alert>
-            )}
-            <Button type="submit" disabled={saving}>
-              {L("Anlegen", "Create")}
-            </Button>
-          </form>
-        </Modal>
       )}
       {groupEditor && (
         <Modal

@@ -27,7 +27,7 @@ describe.skipIf(
 
   function request(
     actor: Actor,
-    method: "GET" | "POST" | "PATCH",
+    method: "GET" | "POST" | "PATCH" | "PUT",
     path: string,
     payload?: object,
     projectId = primary,
@@ -197,8 +197,23 @@ describe.skipIf(
     );
     expect(directory.statusCode).toBe(200);
     expect(directory.json().items).toEqual([
-      { id: sharedPartnerId, name: "Synthetic supplier and customer" },
+      {
+        id: sharedPartnerId,
+        name: "Synthetic supplier and customer",
+        kind: null,
+        blocked: false,
+        exactMatch: false,
+        profile: null,
+      },
     ]);
+    expect(directory.body).not.toContain("PRIVATE-FINANCE-METADATA");
+    const duplicate = await request("editor", "POST", "customers", {
+      partnerName: "SYNTHETIC SUPPLIER AND CUSTOMER",
+    });
+    expect(duplicate.statusCode, duplicate.body).toBe(409);
+    expect(duplicate.json()).toMatchObject({
+      error: { code: "PARTNER_NAME_CONFLICT" },
+    });
     const [linked, created] = await Promise.all([
       request("editor", "POST", "customers", {
         partnerId: sharedPartnerId,
@@ -221,6 +236,24 @@ describe.skipIf(
       groupName: "Retail",
     });
     expect(linked.json()).not.toHaveProperty("taxId");
+    const existing = await request(
+      "editor",
+      "GET",
+      `customer-partners?${new URLSearchParams({ q: "Synthetic supplier and customer" })}`,
+    );
+    expect(existing.statusCode, existing.body).toBe(200);
+    expect(existing.json().items).toEqual([
+      expect.objectContaining({
+        id: sharedPartnerId,
+        exactMatch: true,
+        profile: expect.objectContaining({
+          id: linked.json().id,
+          number: linked.json().number,
+          active: true,
+        }),
+      }),
+    ]);
+    expect(existing.body).not.toContain("PRIVATE-FINANCE-METADATA");
     expect([linked.json().number, created.json().number].sort()).toEqual([
       1, 2,
     ]);
@@ -337,6 +370,258 @@ describe.skipIf(
       groupId,
       groupName: "Retail",
     });
+  });
+
+  it("stores customer column preferences per user and project under Sales access", async () => {
+    const path = "customers/list-preference";
+    const empty = { preference: null };
+    const editorPreference = {
+      preference: {
+        columns: [
+          { id: "number", visible: true, width: 110 },
+          { id: "name", visible: true, width: 300 },
+        ],
+        sort: { id: "number", direction: "desc" },
+      },
+    };
+    const ownerPreference = {
+      preference: {
+        columns: [{ id: "name", visible: true, width: 150 }],
+        sort: { id: "name", direction: "asc" },
+      },
+    };
+
+    for (const actor of ["editor", "owner"] as const) {
+      const initial = await request(actor, "GET", path);
+      expect(initial.statusCode, initial.body).toBe(200);
+      expect(initial.json()).toEqual(empty);
+    }
+    const saved = await request("editor", "PUT", path, editorPreference);
+    expect(saved.statusCode, saved.body).toBe(200);
+    expect(saved.json()).toEqual(editorPreference);
+    expect((await request("owner", "GET", path)).json()).toEqual(empty);
+    const ownerSaved = await request("owner", "PUT", path, ownerPreference);
+    expect(ownerSaved.statusCode, ownerSaved.body).toBe(200);
+    expect(ownerSaved.json()).toEqual(ownerPreference);
+    expect((await request("editor", "GET", path)).json()).toEqual(
+      editorPreference,
+    );
+    expect(
+      (await request("editor", "GET", path, undefined, sibling)).json(),
+    ).toEqual(empty);
+
+    const forbidden = await request("editor", "PUT", path, {
+      preference: {
+        ...editorPreference.preference,
+        columns: [{ id: "taxId", visible: true, width: 110 }],
+      },
+    });
+    expect(forbidden.statusCode).toBe(400);
+    expect((await request("editor", "GET", path)).json()).toEqual(
+      editorPreference,
+    );
+    for (const project of [disabled, foreign]) {
+      expect(
+        (await request("owner", "GET", path, undefined, project)).statusCode,
+      ).toBe(404);
+      expect(
+        (await request("owner", "PUT", path, ownerPreference, project))
+          .statusCode,
+      ).toBe(404);
+    }
+    expect((await request("viewer", "GET", path)).statusCode).toBe(403);
+    expect(
+      (await request("viewer", "PUT", path, editorPreference)).statusCode,
+    ).toBe(403);
+    expect((await request("editor", "PUT", path, empty)).json()).toEqual(empty);
+    expect((await request("editor", "GET", path)).json()).toEqual(empty);
+    expect((await request("owner", "GET", path)).json()).toEqual(
+      ownerPreference,
+    );
+  });
+
+  it("uses a fresh native customer in an offer while CRM and Finance are off", async () => {
+    const created = await request("editor", "POST", "customers", {
+      partnerName: "Synthetic native offer customer",
+      defaultCurrency: "CHF",
+      defaultBusinessType: "B2C",
+    });
+    expect(created.statusCode, created.body).toBe(200);
+    const customer = created.json();
+    const reference = () =>
+      scoped(workspaceId, primary, (tx) =>
+        tx.crmCompany.findFirst({
+          where: { counterpartyId: customer.partnerId },
+        }),
+      );
+    expect(typeof customer.number).toBe("number");
+    expect(await reference()).toBeNull();
+
+    const sales = (
+      method: "GET" | "POST",
+      path: string,
+      payload?: object,
+      actor: Actor = "editor",
+      project = primary,
+    ) =>
+      app.inject({
+        method,
+        url: `/api/projects/${project}/finance/sales/${path}`,
+        headers: {
+          origin: process.env.APP_ORIGIN!,
+          cookie: people.get(actor)!.cookie,
+        },
+        ...(payload ? { payload } : {}),
+      });
+    const context = await sales("GET", "context");
+    expect(context.statusCode, context.body).toBe(200);
+    expect(context.json().customers).toContainEqual({
+      customerId: customer.id,
+      companyId: null,
+      name: customer.name,
+      number: customer.number,
+      formattedNumber: customer.formattedNumber,
+    });
+    const defaults = await request(
+      "editor",
+      "GET",
+      `offer-defaults?customerId=${customer.id}`,
+    );
+    expect(defaults.statusCode, defaults.body).toBe(200);
+    expect(defaults.json()).toMatchObject({
+      defaultBusinessType: "B2C",
+      defaultCurrency: "CHF",
+    });
+    const addresses = await sales(
+      "GET",
+      `offer-addresses?customerId=${customer.id}`,
+    );
+    expect(addresses.statusCode, addresses.body).toBe(200);
+    expect(addresses.json()).toMatchObject({ name: customer.name, items: [] });
+    expect(await reference()).toBeNull();
+
+    const input = {
+      customerId: customer.id,
+      externalKey: "synthetic-native-customer-offer",
+      revision: 1,
+      snapshot: {
+        recipient: {
+          name: customer.name,
+          address: "1 Synthetic Street",
+          country: "CH",
+        },
+        lines: [
+          {
+            description: "Synthetic service",
+            unitNet: "30.00",
+            quantity: 1,
+            taxBasisPoints: 0,
+          },
+        ],
+      },
+    };
+    expect((await sales("POST", "offers", input, "viewer")).statusCode).toBe(
+      403,
+    );
+    expect(
+      (await sales("POST", "offers", input, "owner", sibling)).statusCode,
+    ).toBe(404);
+    expect(
+      (await sales("POST", "offers", input, "owner", disabled)).statusCode,
+    ).toBe(404);
+    expect(
+      (
+        await sales("POST", "offers", {
+          ...input,
+          snapshot: { ...input.snapshot, recipient: undefined },
+        })
+      ).statusCode,
+    ).toBe(422);
+    expect(await reference()).toBeNull();
+
+    const [first, replay] = await Promise.all([
+      sales("POST", "offers", input),
+      sales("POST", "offers", input),
+    ]);
+    expect(first.statusCode, first.body).toBe(200);
+    expect(replay.statusCode, replay.body).toBe(200);
+    const offer = first.json();
+    expect(replay.json()).toEqual(offer);
+    const company = await reference();
+    expect(company).toMatchObject({
+      id: offer.companyId,
+      counterpartyId: customer.partnerId,
+    });
+    expect(offer.snapshot).toMatchObject({
+      businessType: "B2C",
+      currency: "CHF",
+    });
+    const updatedContext = (await sales("GET", "context")).json();
+    expect(updatedContext.companies).toContainEqual({
+      id: offer.companyId,
+      name: customer.name,
+    });
+    expect(updatedContext.customers).toContainEqual(
+      expect.objectContaining({
+        customerId: customer.id,
+        companyId: offer.companyId,
+      }),
+    );
+    expect(
+      (await sales("POST", "offers", { ...input, companyId: offer.companyId }))
+        .statusCode,
+    ).toBe(400);
+    expect(
+      (
+        await request(
+          "editor",
+          "GET",
+          `offer-defaults?companyId=${offer.companyId}&customerId=${customer.id}`,
+        )
+      ).statusCode,
+    ).toBe(400);
+    const revision = await sales("POST", "offers", {
+      companyId: offer.companyId,
+      externalKey: input.externalKey,
+      revision: 2,
+      snapshot: input.snapshot,
+    });
+    expect(revision.statusCode, revision.body).toBe(200);
+    expect(revision.json()).toMatchObject({
+      companyId: offer.companyId,
+      snapshot: { businessType: "B2C", currency: "CHF" },
+    });
+    expect(
+      (await sales("POST", `offers/${revision.json().id}/accept`)).statusCode,
+    ).toBe(200);
+    expect(
+      (await sales("POST", `offers/${revision.json().id}/order`)).statusCode,
+    ).toBe(200);
+    const archived = await request(
+      "editor",
+      "PATCH",
+      `customers/${customer.id}`,
+      {
+        version: customer.version,
+        active: false,
+      },
+    );
+    expect(archived.statusCode, archived.body).toBe(200);
+    const archivedDefaults = await request(
+      "editor",
+      "GET",
+      `offer-defaults?customerId=${customer.id}`,
+    );
+    expect(archivedDefaults.json()).toMatchObject({ customerArchived: true });
+    const rejected = await sales("POST", "offers", {
+      ...input,
+      externalKey: "synthetic-archived-native-customer",
+    });
+    expect(rejected.statusCode, rejected.body).toBe(409);
+    expect(rejected.json()).toMatchObject({
+      error: { code: "CUSTOMER_PROFILE_ARCHIVED" },
+    });
+    expect((await sales("POST", "offers", input)).json()).toEqual(offer);
   });
 
   it("uses the scoped customer business type and fences new commitments after archival", async () => {

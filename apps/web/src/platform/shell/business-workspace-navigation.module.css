@@ -1,0 +1,84 @@
+.navigation {
+  min-inline-size: 0;
+  margin-block-end: 12px;
+  padding-block-end: 12px;
+  border-block-end: 1px solid var(--border);
+  color: var(--foreground);
+}
+
+.navigation ul {
+  display: grid;
+  gap: 2px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.navigation a,
+.navigation summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 44px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: inherit;
+  font-size: 0.875rem;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.navigation :is(a, summary):hover {
+  background: var(--muted);
+}
+
+.navigation [aria-current="page"] {
+  color: light-dark(#0758c9, var(--dark-accent));
+  background: var(--muted);
+  font-weight: 650;
+  box-shadow: inset 3px 0 currentColor;
+}
+
+.navigation :is(a, summary):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.mobile {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .navigation .desktop {
+    display: none;
+  }
+
+  .mobile {
+    display: block;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  .mobile summary {
+    cursor: pointer;
+    justify-content: space-between;
+    font-weight: 600;
+    list-style: none;
+  }
+
+  .mobile summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .mobile summary svg {
+    flex: none;
+  }
+
+  .mobile[open] summary svg {
+    transform: rotate(180deg);
+  }
+
+  .mobile ul {
+    padding: 4px;
+  }
+}

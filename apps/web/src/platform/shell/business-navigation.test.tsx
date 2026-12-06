@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   BUSINESS_AREAS,
+  BUSINESS_WORKSPACES,
   PLATFORM_NAVIGATION,
   installedModuleDefinitions,
 } from "../../../../../packages/module-contracts/src/catalog";
@@ -18,7 +19,12 @@ import {
   withSettingsLinks,
   withCenterEntry,
 } from "./nav-groups";
-import { routeTable, routesForFeatures } from "./routes";
+import {
+  moduleShown,
+  projectHref,
+  routeTable,
+  routesForFeatures,
+} from "./routes";
 
 const table = routeTable(webRegistry);
 const features = {
@@ -115,10 +121,8 @@ describe("business navigation projection", () => {
       "Zusammenarbeit",
     ]);
     expect(labels("erp-inventory", "de")).toEqual([
-      "CRM / Kunden",
-      "Geschäftspartner",
+      "Kunden & Lieferanten",
       "Vertrieb",
-      "Kunden",
       "Artikel & Lager",
       "Hersteller",
       "Marken",
@@ -126,7 +130,6 @@ describe("business navigation projection", () => {
       "Artikel-Tags",
       "Artikelmerkmale",
       "Variantengruppen",
-      "Lieferanten",
       "Versand & Retouren",
     ]);
     expect(labels("finance-contracts", "de")).toEqual([
@@ -248,8 +251,7 @@ describe("business navigation projection", () => {
         .find((group) => group.id === "erp-inventory")!
         .entries.map((entry) => entry.key),
     ).toEqual([
-      "crm",
-      "crm-partners",
+      "purchasing-suppliers",
       "inventory",
       "inventory-manufacturers",
       "inventory-brands",
@@ -257,10 +259,9 @@ describe("business navigation projection", () => {
       "inventory-article-tags",
       "inventory-attributes",
       "inventory-variant-groups",
-      "purchasing-suppliers",
       "logistics",
     ]);
-    expect(businessActiveKey(nav.groups, route("content"))).toBeUndefined();
+    expect(businessActiveKey(nav, route("content"))).toBeUndefined();
     expect(
       localModuleNavigation(nav.localModules, route("content")),
     ).toBeUndefined();
@@ -301,6 +302,63 @@ describe("business navigation projection", () => {
     },
   );
 
+  it("uses the highest-priority authorized view and preserves every contributed URL", () => {
+    const { nav, effective } = fixture();
+    const workspace = BUSINESS_WORKSPACES["customers-suppliers"];
+    const choices = nav.workspaces.get("customers-suppliers")!;
+    expect(choices.map((view) => projectHref("project-id", view))).toEqual([
+      "/p/project-id/sales/customers",
+      "/p/project-id/purchasing",
+      "/p/project-id/crm/partners",
+      "/p/project-id/crm",
+    ]);
+    const visible = nav.groups
+      .find((group) => group.id === workspace.area)!
+      .entries.filter((entry) => entry.nav?.workspace);
+    expect(visible.map((entry) => entry.key)).toEqual(["sales-customers"]);
+    for (const view of choices) {
+      expect(businessActiveKey(nav, view)).toBe("sales-customers");
+      expect(businessBreadcrumbs(nav, view, effective, "de")).toEqual([
+        "ERP & Warenwirtschaft",
+        workspace.label.de,
+        view.nav!.label.de,
+      ]);
+    }
+    const orders = route("purchasing-orders");
+    expect(businessActiveKey(nav, orders)).toBe("sales-customers");
+    expect(businessBreadcrumbs(nav, orders, effective, "en")).toEqual([
+      "ERP & inventory",
+      workspace.label.en,
+      "Suppliers",
+      "Purchase orders",
+    ]);
+    expect(businessActiveKey(nav, route("sales-record"))).toBe("sales");
+  });
+
+  it("filters workspace links by effective activation and the member's module access", () => {
+    const states = [
+      { id: "crm", enabled: true, effectiveEnabled: true, access: "viewer" },
+      { id: "sales", enabled: true, effectiveEnabled: true, access: "editor" },
+      { id: "purchasing", enabled: true, effectiveEnabled: false, access: "owner" },
+    ];
+    const projectModules = webRegistry.modules.map((module) => ({
+      ...module,
+      enabled: moduleShown(states, module.id, module.optIn, module.minAccess),
+    }));
+    const nav = businessNavigation(buildNavGroups(table.routes, projectModules));
+    expect(
+      nav.workspaces.get("customers-suppliers")?.map((entry) => entry.key),
+    ).toEqual(["sales-customers"]);
+    expect(businessActiveKey(nav, route("crm"))).toBeUndefined();
+    expect(businessActiveKey(nav, route("purchasing-orders"))).toBeUndefined();
+
+    const off = fixture(["sales", "purchasing", "crm"]).nav;
+    expect(off.workspaces.has("customers-suppliers")).toBe(false);
+    expect(
+      off.groups.flatMap((group) => group.entries).some((entry) => entry.nav?.workspace),
+    ).toBe(false);
+  });
+
   it("keeps qualified settings links local, including settings-only direct modules", () => {
     const { nav, owners } = fixture();
     for (const owner of owners.filter((group) => group.settingsHref)) {
@@ -331,7 +389,7 @@ describe("business navigation projection", () => {
     expect(localActiveKey(knowledge, route("knowledge-review"))).toBe(
       "knowledge-review",
     );
-    expect(businessActiveKey(nav.groups, route("knowledge-review"))).toBe(
+    expect(businessActiveKey(nav, route("knowledge-review"))).toBe(
       "knowledge",
     );
     expect(
@@ -347,7 +405,7 @@ describe("business navigation projection", () => {
     expect(
       businessBreadcrumbs(nav, route("finance.recurring"), effective, "de"),
     ).toEqual(["Finanzen & Verträge", "Wiederkehrende Kosten"]);
-    expect(businessActiveKey(nav.groups, route("approvals"))).toBe(
+    expect(businessActiveKey(nav, route("approvals"))).toBe(
       "marketing-overview",
     );
     expect(businessAreaOf(route("approvals"))).toBe("marketing");
@@ -366,7 +424,7 @@ describe("business navigation projection", () => {
   it("does not highlight Overview for an unavailable platform destination", () => {
     const { nav, effective } = fixture([], { appDecisions: false });
     const decisions = effective.routes.find((entry) => entry.key === "decisions")!;
-    expect(businessActiveKey(nav.groups, decisions)).toBeUndefined();
+    expect(businessActiveKey(nav, decisions)).toBeUndefined();
   });
 
   it("preserves ranked mobile shortcuts and Knowledge's effective mobile variant", () => {

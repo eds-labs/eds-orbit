@@ -78,7 +78,11 @@ test("edits customer currency and payment defaults and freezes them in the Sales
   await search.fill(customerName);
   await search.press("Enter");
   await page.getByRole("button", { name: customerName, exact: true }).click();
+  await page.getByRole("tab", { name: "Sales", exact: true }).click();
   await page.getByRole("button", { name: "Edit", exact: true }).click();
+  const employee = page.getByRole("combobox", { name: "Sales employee" });
+  await employee.selectOption({ label: "Synthetic AP02 owner" });
+  await page.getByRole("tab", { name: "Terms", exact: true }).click();
   const currency = page.getByRole("combobox", { name: "Default currency" });
   const businessType = page.getByRole("combobox", {
     name: "Default business type",
@@ -90,16 +94,16 @@ test("edits customer currency and payment defaults and freezes them in the Sales
   const paymentTerm = page.getByRole("combobox", {
     name: "Default payment term",
   });
-  const employee = page.getByRole("combobox", { name: "Sales employee" });
-  await employee.selectOption({ label: "Synthetic AP02 owner" });
   await currency.selectOption("CHF");
   await businessType.selectOption("B2C");
   await paymentMethod.selectOption(methodId);
   await paymentTerm.selectOption(termId);
   await page.getByRole("button", { name: "Full record", exact: true }).click();
+  await page.getByRole("button", { name: "Sales", exact: true }).click();
   await expect(employee.locator("option:checked")).toHaveText(
     "Synthetic AP02 owner",
   );
+  await page.getByRole("button", { name: "Terms", exact: true }).click();
   await expect(currency).toHaveValue("CHF");
   await expect(businessType).toHaveValue("B2C");
   await expect(paymentMethod).toHaveValue(methodId);
@@ -107,20 +111,22 @@ test("edits customer currency and payment defaults and freezes them in the Sales
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   await expect(
-    page.getByRole("definition").filter({ hasText: "Synthetic AP02 owner" }),
-  ).toBeVisible();
-  await expect(
     page.getByText(`${termName} (NET30-${id})`, { exact: true }),
   ).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath("sales-customer-defaults-1280.png"),
   });
 
+  await page.getByRole("button", { name: "Sales", exact: true }).click();
+  await expect(
+    page.getByRole("definition").filter({ hasText: "Synthetic AP02 owner" }),
+  ).toBeVisible();
+
   await page.goto(`${project}/sales`);
   await page.getByText("Create offer", { exact: true }).click();
   const form = page.getByRole("form", { name: "offer", exact: true });
   await form
-    .getByRole("combobox", { name: "CRM customer", exact: true })
+    .getByRole("combobox", { name: "Customer", exact: true })
     .selectOption({ label: customerName });
   await expect(
     form.getByRole("option", { name: "CHF · Customer default" }),

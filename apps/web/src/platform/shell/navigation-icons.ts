@@ -31,6 +31,7 @@ import {
   Target,
   UserRound,
   Users,
+  UsersRound,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -109,3 +110,8 @@ export function workspaceGroupIcon(
 export function settingsGroupIcon(id: string): LucideIcon {
   return moduleIcons[id] ?? settingsIcons[id] ?? Settings;
 }
+
+/** Shared workspaces use the same icon regardless of the available default view. */
+export const businessWorkspaceIcons = {
+  "customers-suppliers": UsersRound,
+};

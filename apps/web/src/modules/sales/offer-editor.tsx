@@ -27,6 +27,7 @@ import {
   manual,
   MAX_OFFER_LINES,
   operationKey,
+  offerCustomerChoices,
   restoreLine,
   snapshotLine,
   type DraftLine,
@@ -48,12 +49,14 @@ export function OfferEditor({
   sales,
   context,
   offer,
+  initialCustomerId,
   save,
 }: {
   base: string;
   sales: OfferCatalog;
   context: OfferContext | null;
   offer?: Offer;
+  initialCustomerId?: string;
   save: (body: unknown) => Promise<void>;
 }) {
   const { locale, project } = useWorkspace();
@@ -75,13 +78,23 @@ export function OfferEditor({
     line: DraftLine;
   } | null>(null);
   const start = offer?.snapshot;
-  const companies = context?.companies ?? [];
-  const [pickedCompany, setPickedCompany] = useState("");
-  const companyId =
-    offer?.companyId ?? (pickedCompany || companies[0]?.id || "");
+  const choices = offerCustomerChoices(context);
+  const nameCount = new Map<string, number>();
+  for (const { name } of choices)
+    nameCount.set(name, (nameCount.get(name) ?? 0) + 1);
+  const [pickedCustomer, setPickedCustomer] = useState(
+    initialCustomerId ? `customer:${initialCustomerId}` : "",
+  );
+  const chosen = pickedCustomer
+    ? choices.find(({ key }) => key === pickedCustomer)
+    : choices[0];
+  const reference = offer ? { companyId: offer.companyId } : chosen?.reference;
+  const referenceQuery = reference
+    ? new URLSearchParams(reference).toString()
+    : "";
   const defaultsPath =
-    !offer && companyId
-      ? `/projects/${project.id}/sales/offer-defaults?${new URLSearchParams({ companyId })}`
+    !offer && reference
+      ? `/projects/${project.id}/sales/offer-defaults?${referenceQuery}`
       : null;
   const defaults = useResource<CustomerOfferDefaults>(defaultsPath);
   const currentDefaults =
@@ -93,8 +106,8 @@ export function OfferEditor({
       ? previousRecord.data?.deliveryDetails
       : undefined
     : currentDefaults?.deliveryDefaults;
-  const addressPath = companyId
-    ? `${base}/offer-addresses?${new URLSearchParams({ companyId })}`
+  const addressPath = reference
+    ? `${base}/offer-addresses?${referenceQuery}`
     : null;
   const addresses = useResource<SalesDocumentAddressChoices>(addressPath);
   const addressError =
@@ -103,12 +116,14 @@ export function OfferEditor({
     addresses.path === addressPath && !addressError ? addresses.data : null;
   const addressLoading = addressPath !== null && !directory && !addressError;
   const [addressChoices, setAddressChoices] = useState<{
-    companyId: string;
+    referenceQuery: string;
     billing?: string;
     shipping?: string;
   } | null>(null);
   const pickedAddresses =
-    addressChoices?.companyId === companyId ? addressChoices : undefined;
+    addressChoices?.referenceQuery === referenceQuery
+      ? addressChoices
+      : undefined;
   const billingAddress =
     pickedAddresses?.billing ??
     (start
@@ -125,7 +140,11 @@ export function OfferEditor({
         ? "default"
         : "manual");
   const selectAddress = (purpose: "billing" | "shipping", selection: string) =>
-    setAddressChoices({ companyId, ...pickedAddresses, [purpose]: selection });
+    setAddressChoices({
+      referenceQuery,
+      ...pickedAddresses,
+      [purpose]: selection,
+    });
   const [businessTypeOverride, setBusinessTypeOverride] = useState("");
   const inheritedBusinessType =
     start?.businessType ?? currentDefaults?.defaultBusinessType;
@@ -174,6 +193,8 @@ export function OfferEditor({
       }
       fields={[]}
       onSubmit={async (form, requestKey) => {
+        if (!reference)
+          throw new Error(L("Wähle einen Kunden.", "Choose a customer."));
         if (customerArchived)
           throw new Error(
             L(
@@ -264,7 +285,7 @@ export function OfferEditor({
         }
         try {
           await save({
-            companyId,
+            ...reference,
             ...(paymentMode === "default" ? {} : { paymentConditions }),
             ...(Object.keys(addressSelection).length
               ? { addressSelection }
@@ -307,21 +328,25 @@ export function OfferEditor({
     >
       {!offer && (
         <label>
-          {L("CRM-Kunde", "CRM customer")}
+          {L("Kunde", "Customer")}
           <select
             className="input"
             required
-            value={companyId}
-            onChange={(event) => setPickedCompany(event.currentTarget.value)}
+            value={chosen?.key ?? ""}
+            onChange={(event) => setPickedCustomer(event.currentTarget.value)}
           >
-            {companies.length === 0 && (
+            {!chosen && (
               <option value="">
-                {L("Keine CRM-Kunden verfügbar", "No CRM customers available")}
+                {choices.length
+                  ? L("Kunde auswählen", "Choose customer")
+                  : L("Keine Kunden verfügbar", "No customers available")}
               </option>
             )}
-            {companies.map(({ id, name }) => (
-              <option value={id} key={id}>
-                {name}
+            {choices.map(({ key, name, number }) => (
+              <option value={key} key={key}>
+                {(nameCount.get(name) ?? 0) > 1
+                  ? `${name} · ${number ?? L("Kundenakte", "Client record")}`
+                  : name}
               </option>
             ))}
           </select>
@@ -422,7 +447,10 @@ export function OfferEditor({
           />
         </>
       )}
-      <fieldset key={offer?.id ?? companyId} className="grid min-w-0 gap-3">
+      <fieldset
+        key={offer?.id ?? referenceQuery}
+        className="grid min-w-0 gap-3"
+      >
         <legend className="sr-only">
           {L("Lieferdetails", "Delivery details")}
         </legend>
@@ -492,7 +520,7 @@ export function OfferEditor({
                 {L("Empfängername", "Recipient name")}
                 <Input
                   name="name"
-                  defaultValue={start?.recipient.name}
+                  defaultValue={start?.recipient.name ?? chosen?.name}
                   required
                 />
               </label>

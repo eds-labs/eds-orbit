@@ -61,6 +61,7 @@ export function PaymentConditionChoice({
         <select
           className="input"
           value={value}
+          name={`payment-${kind}`}
           onChange={(event) => change(event.currentTarget.value)}
         >
           <option value="">{noSelection}</option>

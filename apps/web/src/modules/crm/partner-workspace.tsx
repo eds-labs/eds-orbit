@@ -23,7 +23,11 @@ import {
   type TableView,
 } from "@/platform/ui/record-workspace";
 import { useRecordTransition } from "@/platform/ui/record-transition";
+import { BusinessWorkspaceNavigation } from "@/platform/shell/business-workspace-navigation";
+import { accessReaches } from "@/platform/shell/routes";
+import { useShell } from "@/platform/shell/shell-context";
 import { useFinanceAccess } from "./access";
+import { PartnerProfiles } from "./partner-profiles";
 import { PartnerChangeHistory } from "./partner-change-history";
 import { PartnerNotes } from "./partner-notes";
 import { PartnerCalendarHistory } from "./partner-calendar-history";
@@ -117,31 +121,66 @@ function usePartnerPreferences(path: string) {
   };
 }
 
+type Choice<Id extends string> = { id: Id; label: string };
+type ChoiceGroup<Id extends string> = {
+  label?: string;
+  choices: readonly Choice<Id>[];
+};
+
+function PartnerOptions<Id extends string>({
+  groups,
+}: {
+  groups: readonly ChoiceGroup<Id>[];
+}) {
+  return groups.map(({ label, choices }) => {
+    const options = choices.map(({ id, label }) => (
+      <option key={id} value={id}>
+        {label}
+      </option>
+    ));
+    return label ? (
+      <optgroup key={label} label={label}>
+        {options}
+      </optgroup>
+    ) : (
+      options
+    );
+  });
+}
+
 function PartnerNavigation<Id extends string>({
   label,
-  choices,
+  groups,
   value,
   onChange,
 }: {
   label: string;
-  choices: ReadonlyArray<{ id: Id; label: string }>;
+  groups: readonly ChoiceGroup<Id>[];
   value: Id;
   onChange: (value: Id) => void;
 }) {
   return (
     <nav aria-label={label}>
-      <div className={`${styles.contextButtons} space-y-2`}>
-        {choices.map((choice) => (
-          <Button
-            key={choice.id}
-            type="button"
-            className="w-full justify-start"
-            variant={choice.id === value ? "outline" : "ghost"}
-            aria-pressed={choice.id === value}
-            onClick={() => onChange(choice.id)}
-          >
-            {choice.label}
-          </Button>
+      <div className={styles.contextButtons}>
+        {groups.map((group) => (
+          <div className={styles.contextGroup} key={group.label ?? label}>
+            {group.label && <span className="field-label">{group.label}</span>}
+            <ul aria-label={group.label}>
+              {group.choices.map((choice) => (
+                <li key={choice.id}>
+                  <Button
+                    type="button"
+                    className="w-full justify-start whitespace-normal text-start"
+                    variant={choice.id === value ? "outline" : "ghost"}
+                    aria-pressed={choice.id === value}
+                    onClick={() => onChange(choice.id)}
+                  >
+                    {choice.label}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </div>
         ))}
       </div>
       <label className={styles.contextSelect}>
@@ -150,17 +189,13 @@ function PartnerNavigation<Id extends string>({
           className="input"
           value={value}
           onChange={(event) => {
-            const choice = choices.find(
-              ({ id }) => id === event.currentTarget.value,
-            );
+            const choice = groups
+              .flatMap((group) => group.choices)
+              .find(({ id }) => id === event.currentTarget.value);
             if (choice) onChange(choice.id);
           }}
         >
-          {choices.map((choice) => (
-            <option key={choice.id} value={choice.id}>
-              {choice.label}
-            </option>
-          ))}
+          <PartnerOptions groups={groups} />
         </select>
       </label>
     </nav>
@@ -185,6 +220,7 @@ function ScopedWorkspace({
   initialPartnerId: string | null;
 }) {
   const { project, locale } = useWorkspace();
+  const { modules } = useShell();
   const { owner, write } = useFinanceAccess();
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const base = `/projects/${project.id}/crm/partners`;
@@ -195,7 +231,9 @@ function ScopedWorkspace({
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState(initialPartnerId);
   const [full, setFull] = useState(initialPartnerId !== null);
-  const [requestedSection, setSection] = useState<PartnerSection>("identity");
+  const [requestedSection, setSection] = useState<PartnerSection | "more">(
+    "identity",
+  );
   const [draft, setDraft] = useState<Draft | null>(null);
   const [snapshot, setSnapshot] = useState<Partner | null>(null);
   const [error, setError] = useState("");
@@ -320,63 +358,155 @@ function ScopedWorkspace({
     });
   }
 
-  const tabs: { id: PartnerSection; label: string }[] = [
+  const core: Choice<Section>[] = [
     { id: "identity", label: L("Allgemein", "General") },
     { id: "addresses", label: L("Adressen", "Addresses") },
     { id: "contacts", label: L("Ansprechpartner", "Contacts") },
-    ...(write && partner?.roles.includes("customer")
-      ? [
-          {
-            id: "conversation" as const,
-            label: L("Gesprächsnotizen", "Conversation notes"),
-          },
-          {
-            id: "customer_internal" as const,
-            label: L("Interne Kundenhinweise", "Internal customer notes"),
-          },
-        ]
-      : []),
-    ...(write && partner?.roles.includes("supplier")
-      ? [
-          {
-            id: "supplier_internal" as const,
-            label: L("Interne Lieferantennotizen", "Internal supplier notes"),
-          },
-        ]
-      : []),
-    { id: "sales", label: L("Vertriebshistorie", "Sales history") },
-    { id: "finance", label: L("Finanzhistorie", "Finance history") },
-    ...(owner
-      ? [
-          {
-            id: "tax" as const,
-            label: L("Steuerkennzeichen", "Tax identifiers"),
-          },
-        ]
-      : []),
-    { id: "logistics", label: L("Logistikhistorie", "Logistics history") },
-    { id: "contracts", label: L("Vertragshistorie", "Contract history") },
-    { id: "support", label: L("Supporttickets", "Support tickets") },
-    { id: "tasks", label: L("Aufgaben", "Tasks") },
-    { id: "calendar", label: L("Termine", "Appointments") },
-    { id: "purchasing", label: L("Einkaufshistorie", "Purchasing history") },
-    ...(owner
-      ? [
-          {
-            id: "changes" as const,
-            label: L("Änderungshistorie", "Change history"),
-          },
-        ]
-      : []),
   ];
-  const activeTab = tabs.find(({ id }) => id === requestedSection) ?? tabs[0]!;
-  const section = activeTab.id;
+  function canOpenHistory(
+    section: PartnerSection,
+    moduleId: string,
+    minAccess?: "editor",
+  ) {
+    // Keep an already open history on screen so its source can report lost access.
+    const source = modules.find((module) => module.id === moduleId);
+    return (
+      requestedSection === section ||
+      Boolean(source?.enabled && accessReaches(source.access, minAccess))
+    );
+  }
+  const customerNotes = write && partner?.roles.includes("customer");
+  const supplierNotes = write && partner?.roles.includes("supplier");
+  const areaChoices: {
+    label: string;
+    choices: ReadonlyArray<
+      Choice<PartnerSection> & { visible: boolean | undefined }
+    >;
+  }[] = [
+    {
+      label: L("Verkauf", "Sales"),
+      choices: [
+        {
+          id: "sales",
+          label: L("Vertriebshistorie", "Sales history"),
+          visible: canOpenHistory("sales", "sales", "editor"),
+        },
+        {
+          id: "customer_internal",
+          label: L("Interne Kundenhinweise", "Internal customer notes"),
+          visible: customerNotes,
+        },
+      ],
+    },
+    {
+      label: L("Einkauf", "Purchasing"),
+      choices: [
+        {
+          id: "purchasing",
+          label: L("Einkaufshistorie", "Purchasing history"),
+          visible: canOpenHistory("purchasing", "purchasing", "editor"),
+        },
+        {
+          id: "supplier_internal",
+          label: L("Interne Lieferantennotizen", "Internal supplier notes"),
+          visible: supplierNotes,
+        },
+      ],
+    },
+    {
+      label: L("Aktivitäten", "Activities"),
+      choices: [
+        {
+          id: "conversation",
+          label: L("Gesprächsnotizen", "Conversation notes"),
+          visible: customerNotes,
+        },
+        {
+          id: "support",
+          label: L("Supporttickets", "Support tickets"),
+          visible: canOpenHistory("support", "support"),
+        },
+        {
+          id: "tasks",
+          label: L("Aufgaben", "Tasks"),
+          visible: canOpenHistory("tasks", "work"),
+        },
+        {
+          id: "calendar",
+          label: L("Termine", "Appointments"),
+          visible: canOpenHistory("calendar", "collaboration"),
+        },
+      ],
+    },
+    {
+      label: L("Belege & Dokumente", "Documents & records"),
+      choices: [
+        {
+          id: "finance",
+          label: L("Finanzhistorie", "Finance history"),
+          visible: canOpenHistory("finance", "finance", "editor"),
+        },
+        {
+          id: "logistics",
+          label: L("Logistikhistorie", "Logistics history"),
+          visible: canOpenHistory("logistics", "logistics", "editor"),
+        },
+        {
+          id: "contracts",
+          label: L("Vertragshistorie", "Contract history"),
+          visible: canOpenHistory("contracts", "contracts", "editor"),
+        },
+      ],
+    },
+    {
+      label: L("Verwaltung", "Administration"),
+      choices: [
+        {
+          id: "tax",
+          label: L("Steuerkennzeichen", "Tax identifiers"),
+          visible: owner,
+        },
+        {
+          id: "changes",
+          label: L("Änderungshistorie", "Change history"),
+          visible: owner,
+        },
+      ],
+    },
+  ];
+  const otherGroups = areaChoices
+    .map(({ label, choices }) => ({
+      label,
+      choices: choices.filter(({ visible }) => visible),
+    }))
+    .filter(({ choices }) => choices.length);
+  const groups = [
+    { label: L("Stammdaten", "Master data"), choices: core },
+    ...otherGroups,
+  ];
+  const moreChoices = otherGroups.flatMap(({ choices }) => choices);
+  const activeSection = [...core, ...moreChoices].find(
+    ({ id }) => id === requestedSection,
+  );
+  const showMore =
+    !full && requestedSection === "more" && otherGroups.length > 0;
+  const section = showMore ? null : (activeSection?.id ?? "identity");
+  const quickTabs: Choice<Section | "more">[] = [...core];
+  if (otherGroups.length)
+    quickTabs.push({ id: "more", label: L("Weitere", "More") });
+  const activeQuickTab = core.find(({ id }) => id === section)?.id ?? "more";
   const contexts: { id: ScopeFilter; label: string }[] = [
     { id: "all", label: L("Alle Partner", "All partners") },
-    { id: "customer", label: L("CRM-Kunden", "CRM customers") },
-    { id: "supplier", label: L("CRM-Lieferanten", "CRM suppliers") },
-    { id: "multiple", label: L("Mehrere CRM-Rollen", "Multiple CRM roles") },
-    { id: "blocked", label: L("Gesperrt in CRM", "Blocked in CRM") },
+    { id: "customer", label: L("CRM-Etikett Kunde", "CRM label: customer") },
+    {
+      id: "supplier",
+      label: L("CRM-Etikett Lieferant", "CRM label: supplier"),
+    },
+    {
+      id: "multiple",
+      label: L("Mehrere CRM-Etiketten", "Multiple CRM labels"),
+    },
+    { id: "blocked", label: L("Gesperrte Partner", "Blocked partners") },
   ];
   const listTitle = L("Geschäftspartner", "Business partners");
   const roleLabel = (role: string) =>
@@ -388,7 +518,7 @@ function ScopedWorkspace({
         ? L("Privatperson", "Individual")
         : "—";
   const statusLabel = (blocked: unknown) =>
-    blocked ? L("Gesperrt", "Blocked") : L("Aktiv", "Active");
+    blocked ? L("Gesperrt", "Blocked") : L("Freigegeben", "Unblocked");
   const tableColumns: TableColumn<PartnerRow, Column>[] = [
     {
       id: "name",
@@ -403,12 +533,12 @@ function ScopedWorkspace({
     },
     {
       id: "roles",
-      label: L("CRM-Rollen", "CRM roles"),
+      label: L("CRM-Etiketten", "CRM labels"),
       render: (row) => row.roles.map(roleLabel).join(", ") || "—",
     },
     {
       id: "blockedAt",
-      label: L("CRM-Status", "CRM status"),
+      label: L("Partnersperre", "Partner block"),
       render: (row) => statusLabel(row.blockedAt),
     },
     {
@@ -444,170 +574,172 @@ function ScopedWorkspace({
     </>
   );
   const editLabel = L("Bearbeiten", "Edit");
-  const body = partner ? (
-    <div className="space-y-4">
-      {!creating && !removing && feedback}
-      {section === "sales" ? (
-        <PartnerSalesHistory partnerId={partner.id} collapsible={false} />
-      ) : section === "finance" ? (
-        <PartnerFinanceHistory partnerId={partner.id} />
-      ) : section === "tax" ? (
-        owner ? (
-          <PartnerTaxIdentifiers
-            key={partner.id}
-            path={base + "/" + partner.id + "/tax-identifiers"}
-            locale={locale}
+  const body =
+    partner && section ? (
+      <div className="min-w-0 space-y-4">
+        {!creating && !removing && feedback}
+        {section === "sales" ? (
+          <PartnerSalesHistory partnerId={partner.id} collapsible={false} />
+        ) : section === "finance" ? (
+          <PartnerFinanceHistory partnerId={partner.id} />
+        ) : section === "tax" ? (
+          owner ? (
+            <PartnerTaxIdentifiers
+              key={partner.id}
+              path={base + "/" + partner.id + "/tax-identifiers"}
+              locale={locale}
+              blocked={Boolean(partner.blockedAt)}
+            />
+          ) : null
+        ) : section === "logistics" ? (
+          <PartnerLogisticsHistory partnerId={partner.id} />
+        ) : section === "contracts" ? (
+          <PartnerContractHistory partnerId={partner.id} />
+        ) : section === "support" ? (
+          <PartnerSupportHistory partnerId={partner.id} />
+        ) : section === "tasks" ? (
+          <PartnerWorkHistory partnerId={partner.id} />
+        ) : section === "calendar" ? (
+          <PartnerCalendarHistory partnerId={partner.id} />
+        ) : section === "purchasing" ? (
+          <PartnerPurchasingHistory partnerId={partner.id} />
+        ) : section === "conversation" ||
+          section === "customer_internal" ||
+          section === "supplier_internal" ? (
+          <PartnerNotes
+            key={`${partner.id}:${section}`}
+            partnerId={partner.id}
+            kind={section}
             blocked={Boolean(partner.blockedAt)}
           />
-        ) : null
-      ) : section === "logistics" ? (
-        <PartnerLogisticsHistory partnerId={partner.id} />
-      ) : section === "contracts" ? (
-        <PartnerContractHistory partnerId={partner.id} />
-      ) : section === "support" ? (
-        <PartnerSupportHistory partnerId={partner.id} />
-      ) : section === "tasks" ? (
-        <PartnerWorkHistory partnerId={partner.id} />
-      ) : section === "calendar" ? (
-        <PartnerCalendarHistory partnerId={partner.id} />
-      ) : section === "purchasing" ? (
-        <PartnerPurchasingHistory partnerId={partner.id} />
-      ) : section === "conversation" ||
-        section === "customer_internal" ||
-        section === "supplier_internal" ? (
-        <PartnerNotes
-          key={`${partner.id}:${section}`}
-          partnerId={partner.id}
-          kind={section}
-          blocked={Boolean(partner.blockedAt)}
-        />
-      ) : section === "changes" ? (
-        owner ? (
-          <PartnerChangeHistory partnerId={partner.id} />
-        ) : null
-      ) : draft?.section === section && write ? (
-        <PartnerEditor
-          draft={draft}
-          locale={locale}
-          saving={saving}
-          onChange={setDraft}
-          onSubmit={() => void save()}
-          onCancel={discard}
-        />
-      ) : section === "identity" ? (
-        <>
-          <dl className="grid gap-3 sm:grid-cols-3">
-            <div>
-              <dt>{L("Typ", "Type")}</dt>
-              <dd>{kindLabel(partner.kind)}</dd>
-            </div>
-            <div>
-              <dt>{L("CRM-Rollen", "CRM roles")}</dt>
-              <dd>{partner.roles.map(roleLabel).join(", ") || "—"}</dd>
-            </div>
-            <div>
-              <dt>{L("CRM-Status", "CRM status")}</dt>
-              <dd>{statusLabel(partner.blockedAt)}</dd>
-            </div>
-          </dl>
-          {write && (
-            <Button
-              type="button"
-              onClick={() =>
-                transition.run(() =>
-                  setDraft(newPartnerDraft(partner, section)),
-                )
-              }
-            >
-              {editLabel}
-            </Button>
-          )}
-        </>
-      ) : (
-        <>
-          {write && (
-            <Button
-              type="button"
-              onClick={() =>
-                transition.run(() =>
-                  setDraft(newPartnerDraft(partner, section)),
-                )
-              }
-            >
-              {L("Hinzufügen", "Add")}
-            </Button>
-          )}
-          {partner[section].length === 0 && (
-            <p>{L("Keine CRM-Einträge vorhanden.", "No CRM records yet.")}</p>
-          )}
-          <ul className="space-y-2">
-            {partner[section].map((child) => (
-              <li
-                key={child.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded border border-border p-3"
+        ) : section === "changes" ? (
+          owner ? (
+            <PartnerChangeHistory partnerId={partner.id} />
+          ) : null
+        ) : draft?.section === section && write ? (
+          <PartnerEditor
+            draft={draft}
+            locale={locale}
+            saving={saving}
+            onChange={setDraft}
+            onSubmit={() => void save()}
+            onCancel={discard}
+          />
+        ) : section === "identity" ? (
+          <>
+            <dl className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <dt>{L("Typ", "Type")}</dt>
+                <dd>{kindLabel(partner.kind)}</dd>
+              </div>
+              <div>
+                <dt>{L("CRM-Etiketten", "CRM labels")}</dt>
+                <dd>{partner.roles.map(roleLabel).join(", ") || "—"}</dd>
+              </div>
+              <div>
+                <dt>{L("Partnersperre", "Partner block")}</dt>
+                <dd>{statusLabel(partner.blockedAt)}</dd>
+              </div>
+            </dl>
+            <PartnerProfiles partnerId={partner.id} />
+            {write && (
+              <Button
+                type="button"
+                onClick={() =>
+                  transition.run(() =>
+                    setDraft(newPartnerDraft(partner, section)),
+                  )
+                }
               >
-                <span className="break-all">
-                  {childLabel(locale, section, child)}
-                  {child.isDefault || child.preferred
-                    ? L(" (Standard)", " (Default)")
-                    : ""}
-                </span>
-                {write && (
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      aria-label={
-                        editLabel + " " + childLabel(locale, section, child)
-                      }
-                      onClick={() =>
-                        transition.run(() =>
-                          setDraft(newPartnerDraft(partner, section, child)),
-                        )
-                      }
-                    >
-                      {editLabel}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      aria-label={
-                        L("Entfernen", "Remove") +
-                        " " +
-                        childLabel(locale, section, child)
-                      }
-                      onClick={() =>
-                        transition.run(() =>
-                          setRemoving({
-                            id: child.id,
-                            section,
-                            version: partner.version,
-                          }),
-                        )
-                      }
-                    >
-                      {L("Entfernen", "Remove")}
-                    </Button>
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </div>
-  ) : detail.error ? (
-    <Alert kind="error">
-      {L(
-        "Partnerdaten konnten nicht geladen werden.",
-        "Could not load partner details.",
-      )}
-    </Alert>
-  ) : selected ? (
-    <Loading />
-  ) : (
-    <Empty title={L("Partner auswählen", "Select a partner")} />
-  );
+                {editLabel}
+              </Button>
+            )}
+          </>
+        ) : (
+          <>
+            {write && (
+              <Button
+                type="button"
+                onClick={() =>
+                  transition.run(() =>
+                    setDraft(newPartnerDraft(partner, section)),
+                  )
+                }
+              >
+                {L("Hinzufügen", "Add")}
+              </Button>
+            )}
+            {partner[section].length === 0 && (
+              <p>{L("Keine CRM-Einträge vorhanden.", "No CRM records yet.")}</p>
+            )}
+            <ul className="space-y-2">
+              {partner[section].map((child) => (
+                <li
+                  key={child.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded border border-border p-3"
+                >
+                  <span className="break-all">
+                    {childLabel(locale, section, child)}
+                    {child.isDefault || child.preferred
+                      ? L(" (Standard)", " (Default)")
+                      : ""}
+                  </span>
+                  {write && (
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        aria-label={
+                          editLabel + " " + childLabel(locale, section, child)
+                        }
+                        onClick={() =>
+                          transition.run(() =>
+                            setDraft(newPartnerDraft(partner, section, child)),
+                          )
+                        }
+                      >
+                        {editLabel}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        aria-label={
+                          L("Entfernen", "Remove") +
+                          " " +
+                          childLabel(locale, section, child)
+                        }
+                        onClick={() =>
+                          transition.run(() =>
+                            setRemoving({
+                              id: child.id,
+                              section,
+                              version: partner.version,
+                            }),
+                          )
+                        }
+                      >
+                        {L("Entfernen", "Remove")}
+                      </Button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+    ) : partner ? null : detail.error ? (
+      <Alert kind="error">
+        {L(
+          "Partnerdaten konnten nicht geladen werden.",
+          "Could not load partner details.",
+        )}
+      </Alert>
+    ) : selected ? (
+      <Loading />
+    ) : (
+      <Empty title={L("Partner auswählen", "Select a partner")} />
+    );
 
   return (
     <RecordWorkspace
@@ -615,20 +747,23 @@ function ScopedWorkspace({
         full ? (
           <PartnerNavigation
             label={L("Partnerabschnitte", "Partner sections")}
-            choices={tabs}
-            value={section}
+            groups={groups}
+            value={section ?? "identity"}
             onChange={setSection}
           />
         ) : (
-          <PartnerNavigation
-            label={L("Partneransichten", "Partner views")}
-            choices={contexts}
-            value={view}
-            onChange={(next) => {
-              setView(next);
-              setPage(1);
-            }}
-          />
+          <div className="space-y-4">
+            <BusinessWorkspaceNavigation activeKey="crm-partners" />
+            <PartnerNavigation
+              label={L("Partneransichten", "Partner views")}
+              groups={[{ choices: contexts }]}
+              value={view}
+              onChange={(next) => {
+                setView(next);
+                setPage(1);
+              }}
+            />
+          </div>
         )
       }
     >
@@ -646,10 +781,10 @@ function ScopedWorkspace({
               {L("Zurück zur Liste", "Back to list")}
             </Button>
           </div>
-          <h1 ref={heading} tabIndex={-1}>
+          <h1 ref={heading} tabIndex={-1} className={styles.recordTitle}>
             {partner?.name ?? listTitle}
           </h1>
-          <h2>{activeTab.label}</h2>
+          <h2>{activeSection?.label ?? core[0].label}</h2>
           {body}
         </>
       ) : (
@@ -801,11 +936,35 @@ function ScopedWorkspace({
               label={L("Höhe der Detailansicht", "Resize record details")}
             >
               <RecordTabs
-                tabs={tabs}
-                active={section}
-                onChange={setSection}
+                tabs={quickTabs}
+                active={activeQuickTab}
+                onChange={(next) => {
+                  if (next !== activeQuickTab) setSection(next);
+                }}
                 label={L("Partnerabschnitte", "Partner sections")}
               >
+                {activeQuickTab === "more" && partner && (
+                  <label className={styles.moreSections}>
+                    <span className="field-label">
+                      {L("Weitere Partnerabschnitte", "More partner sections")}
+                    </span>
+                    <select
+                      className="input"
+                      value={section ?? ""}
+                      onChange={(event) => {
+                        const choice = moreChoices.find(
+                          ({ id }) => id === event.currentTarget.value,
+                        );
+                        setSection(choice?.id ?? "more");
+                      }}
+                    >
+                      <option value="">
+                        {L("Abschnitt auswählen", "Choose a section")}
+                      </option>
+                      <PartnerOptions groups={otherGroups} />
+                    </select>
+                  </label>
+                )}
                 {body}
               </RecordTabs>
             </ResizableRecordPane>

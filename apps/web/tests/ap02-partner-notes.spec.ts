@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
+import { openPartnerSection } from "./ap02-partner-helpers";
 
 test.skip(
   process.env.E2E_AP02 !== "1" || !existsSync(SEED),
@@ -43,10 +44,22 @@ test("keeps typed notes separate across both partner views and removes content w
     page.getByRole("heading", { name: "AP02 Synthetic Customer", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Back to list", exact: true }).click();
+  const quickTabs = page.getByRole("tablist", { name: "Partner sections" });
+  await expect(quickTabs.getByRole("tab")).toHaveText([
+    "General",
+    "Addresses",
+    "Contacts",
+    "More",
+  ]);
+  await quickTabs.getByRole("tab", { name: "General" }).press("End");
+  await expect(quickTabs.getByRole("tab", { name: "More" })).toBeFocused();
+  await expect(
+    page.getByRole("combobox", { name: "More partner sections" }),
+  ).toBeVisible();
   const headers = { origin: new URL(page.url()).origin };
   try {
     for (const { label, kind, text } of types) {
-      await page.getByRole("tab", { name: label, exact: true }).click();
+      await openPartnerSection(page, label);
       const area = page.getByRole("region", { name: label, exact: true });
       const save = area.getByRole("button", { name: "Save note", exact: true });
       await area.getByRole("textbox", { name: "Note", exact: true }).fill(text);
@@ -99,6 +112,7 @@ test("keeps typed notes separate across both partner views and removes content w
       exact: true,
     });
     await nav
+      .getByRole("list", { name: "Activities", exact: true })
       .getByRole("button", { name: "Conversation notes", exact: true })
       .click();
     const conversation = page.getByRole("region", {

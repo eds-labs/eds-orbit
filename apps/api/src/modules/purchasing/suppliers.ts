@@ -8,6 +8,7 @@ import { audit, DomainError } from "../../shared.ts";
 import {
   createPartnerIdentity,
   partnerIdentityProjection,
+  partnerIdentityChoices,
   requirePartnerIdentity,
 } from "../crm/contract.ts";
 import {
@@ -45,7 +46,7 @@ const sorts = {
 
 function supplierProjection(s: Scope) {
   return Prisma.sql`
-    SELECT s.id, s."partnerId", p.name, s.number, s."formattedNumber", s."legacyNumber", s."groupId", g.name AS "groupName",
+    SELECT s.id, s."partnerId", p.name, p.blocked, s.number, s."formattedNumber", s."legacyNumber", s."groupId", g.name AS "groupName",
       s."ownCustomerNumber", s."legalForm", s.website, s."defaultLeadTimeDays",
       s."defaultPurchaseCurrency", s."defaultPaymentTermId", s."defaultPaymentMethodId",
       s.active, s.version
@@ -62,13 +63,15 @@ export async function listSuppliers(
   s: Scope,
   query: z.output<typeof schemas.supplierQuery>,
 ) {
-  const { q, groupId, state, sort, direction, page, pageSize } = query;
+  const { q, partnerId, groupId, state, sort, direction, page, pageSize } =
+    query;
   const order = Prisma.sql`${sorts[sort]} ${direction === "desc" ? Prisma.sql`DESC` : Prisma.sql`ASC`} NULLS LAST, id ASC`;
   const [result] = await tx.$queryRaw<
     { items: schemas.Supplier[]; total: number }[]
   >`
     WITH matching AS (
       ${supplierProjection(s)}
+      ${partnerId ? Prisma.sql`AND s."partnerId" = ${partnerId}::uuid` : Prisma.empty}
       ${groupId ? Prisma.sql`AND s."groupId" = ${groupId}::uuid` : Prisma.empty}
       ${state ? Prisma.sql`AND s.active = ${state === "active"}` : Prisma.empty}
       ${
@@ -88,6 +91,34 @@ export async function listSuppliers(
       (SELECT count(*)::int FROM matching) AS total
   `;
   return { ...result!, page, pageSize };
+}
+
+export async function supplierPartnerChoices(
+  tx: DbTx,
+  s: Scope,
+  query: { q: string; partnerId?: string },
+) {
+  const choices = await partnerIdentityChoices(tx, s, query);
+  const profiles = await tx.purchasingSupplier.findMany({
+    where: { ...scopeWhere(s), partnerId: { in: choices.map(({ id }) => id) } },
+    select: {
+      partnerId: true,
+      id: true,
+      number: true,
+      formattedNumber: true,
+      legacyNumber: true,
+      active: true,
+    },
+  });
+  const byPartner = new Map(
+    profiles.map(({ partnerId, ...profile }) => [partnerId, profile]),
+  );
+  return {
+    items: choices.map((choice) => ({
+      ...choice,
+      profile: byPartner.get(choice.id) ?? null,
+    })),
+  };
 }
 
 export async function supplierDetails(tx: DbTx, s: Scope, id: string) {
@@ -194,6 +225,7 @@ export async function registerSupplier(
           s,
           input.partnerName,
           input.confirmDistinct ?? false,
+          input.partnerKind,
         );
   if (
     await tx.purchasingSupplier.findFirst({
