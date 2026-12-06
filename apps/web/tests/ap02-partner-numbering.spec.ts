@@ -52,6 +52,8 @@ for (const workflow of [
       await expect(
         page.getByRole("heading", { name: workflow.heading, exact: true }),
       ).toBeVisible();
+      if (workflow.module === "sales")
+        await page.getByText("Customer settings", { exact: true }).click();
       await page
         .getByRole("button", { name: workflow.title, exact: true })
         .click();

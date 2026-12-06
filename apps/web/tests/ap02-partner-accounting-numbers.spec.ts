@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
+import { openPartnerSection } from "./ap02-partner-helpers";
 
 test.skip(
   process.env.E2E_AP02 !== "1" || !existsSync(SEED),
@@ -32,7 +33,7 @@ test("assigns and reopens separate debtor and creditor numbers on one partner", 
   await search.fill(name);
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await page.getByRole("button", { name, exact: true }).click();
-  await page.getByRole("tab", { name: "Finance history", exact: true }).click();
+  await openPartnerSection(page, "Finance history");
   const finance = page.getByRole("region", { name: "Finance history" });
   const toggle = finance.getByText("Debtor and creditor", { exact: true });
   await toggle.click();

@@ -26,6 +26,18 @@ export const BUSINESS_AREAS = {
 } as const;
 export type BusinessAreaId = keyof typeof BUSINESS_AREAS;
 type NavigationLabel = { en: string; de: string };
+
+/** Module views can contribute to one business workspace without changing their ownership. */
+export const BUSINESS_WORKSPACES = {
+  "customers-suppliers": {
+    area: "erp-inventory",
+    order: 10,
+    label: { en: "Customers & suppliers", de: "Kunden & Lieferanten" },
+  },
+} as const satisfies Readonly<Record<string, {
+  area: BusinessAreaId; order: number; label: NavigationLabel;
+}>>;
+export type BusinessWorkspaceId = keyof typeof BUSINESS_WORKSPACES;
 export type ModuleNavigation = {
   area: BusinessAreaId;
   order: number;
@@ -60,7 +72,7 @@ export type ModuleDefinition = {
 export const moduleCatalog: readonly ModuleDefinition[] = [
   {
     "id": "crm",
-    "navigation": {"area": "erp-inventory", "order": 10, "mode": "views", "label": {"en": "CRM / customers", "de": "CRM / Kunden"}},
+    "navigation": {"area": "erp-inventory", "order": 10, "mode": "views"},
     "version": "1.0.0",
     "displayName": {
       "en": "CRM",

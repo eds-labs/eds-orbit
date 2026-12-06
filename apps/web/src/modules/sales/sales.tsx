@@ -1,6 +1,7 @@
 "use client";
 import styles from "@/platform/ui/operations.module.css";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useWorkspace } from "@/components/workspace-context";
 import { Alert, Button, Empty, Loading } from "@/components/ui/primitives";
@@ -248,6 +249,7 @@ const salePolicyErrors = new Map<string, readonly [string, string]>([
   ],
 ] as const);
 export function SalesView() {
+  const initialCustomerId = useSearchParams().get("customer") ?? undefined;
   const { project, locale, isOwner, canEdit } = useWorkspace();
   const shell = useShell();
   const inventory = shell.modules.find(({ id }) => id === "inventory");
@@ -339,14 +341,27 @@ export function SalesView() {
         </details>
       )}
       {write && (
-        <details className="panel">
+        <details
+          className="panel"
+          key={initialCustomerId}
+          open={initialCustomerId ? true : undefined}
+        >
           <summary>{L("Angebot erstellen", "Create offer")}</summary>
-          <OfferEditor
-            base={base}
-            sales={s}
-            context={context.data}
-            save={(body) => act("/offers", body)}
-          />
+          {context.error ? (
+            <ResourceError error={context.error} retry={context.refresh} />
+          ) : !context.data ? (
+            <Loading
+              label={L("Kunden werden geladen …", "Loading customers…")}
+            />
+          ) : (
+            <OfferEditor
+              base={base}
+              sales={s}
+              context={context.data}
+              initialCustomerId={initialCustomerId}
+              save={(body) => act("/offers", body)}
+            />
+          )}
         </details>
       )}
       <section className="panel work-stack">

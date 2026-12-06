@@ -20,6 +20,7 @@ import type {
   SupplierGroup,
   SupplierSource,
 } from "../../../packages/schemas/src/purchasing.ts";
+import type { PartnerProfileChoice } from "../../../packages/schemas/src/partner-profile-picker.ts";
 import type { PartnerLegacyResult } from "../../../packages/schemas/src/partner-numbering.ts";
 import type { PriceComparisonView } from "../../../packages/schemas/src/purchasing-comparison.ts";
 import type {
@@ -366,6 +367,55 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       });
       expect(created).not.toHaveProperty("taxId");
       expect(created).not.toHaveProperty("roles");
+      const choices = await success<{ items: PartnerProfileChoice[] }>(
+        purchasing("GET", "/partner-choices?q=Local%20A", undefined, "editor"),
+      );
+      expect(choices.items).toEqual([
+        {
+          id: canonical.id,
+          name: canonical.name,
+          kind: null,
+          blocked: false,
+          exactMatch: true,
+          profile: {
+            id: created.id,
+            number: created.number,
+            formattedNumber: created.formattedNumber,
+            legacyNumber: null,
+            active: true,
+          },
+        },
+      ]);
+      await failure(
+        purchasing(
+          "GET",
+          `/partner-choices?partnerId=${canonical.id}`,
+          undefined,
+          "viewer",
+        ),
+        403,
+        "FORBIDDEN",
+      );
+      expect(
+        await success(
+          purchasing(
+            "GET",
+            `/partner-choices?partnerId=${sibling.id}`,
+            undefined,
+            "editor",
+          ),
+        ),
+      ).toEqual({ items: [] });
+      expect(
+        await success(
+          purchasing(
+            "GET",
+            `/suppliers?partnerId=${canonical.id}&pageSize=1`,
+            undefined,
+            "viewer",
+          ),
+        ),
+      ).toMatchObject({ items: [{ id: created.id }], total: 1 });
       await failure(
         purchasing("POST", "/suppliers", { partnerId: canonical.id }),
         409,
@@ -385,7 +435,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         purchasing(
           "POST",
           "/suppliers",
-          { partnerName: "Independent supplier identity" },
+          {
+            partnerName: "Independent supplier identity",
+            partnerKind: "person",
+          },
           "editor",
         ),
       );
@@ -394,6 +447,18 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         active: true,
       });
       expect(freshPartner.partnerId).not.toBe(canonical.id);
+      expect(
+        await success(
+          purchasing(
+            "GET",
+            `/partner-choices?partnerId=${freshPartner.partnerId}`,
+            undefined,
+            "editor",
+          ),
+        ),
+      ).toMatchObject({
+        items: [{ kind: "person", profile: { id: freshPartner.id } }],
+      });
       await failure(
         purchasing(
           "GET",

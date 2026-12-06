@@ -20,6 +20,10 @@ import type {
   RouteShorthandOptions,
 } from "fastify";
 import { z } from "zod";
+import {
+  partnerProfileChoices,
+  partnerProfileQuery,
+} from "../../../../../packages/schemas/src/partner-profile-picker.ts";
 import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
@@ -399,6 +403,18 @@ export const routes: RoutesContribution = ({ app, auth }) => {
           schemas.partnerQuery.parse(req.query).q,
         ),
       })),
+  );
+  app.get(
+    `${base}/partner-choices`,
+    route(partnerProfileChoices, { querystring: partnerProfileQuery }),
+    (req) =>
+      inPurchasing(req, WRITE, (tx, scope) =>
+        suppliers.supplierPartnerChoices(
+          tx,
+          scope,
+          partnerProfileQuery.parse(req.query),
+        ),
+      ),
   );
   const partnerHistoryPath = `${base}/partners/:id`;
   app.get(

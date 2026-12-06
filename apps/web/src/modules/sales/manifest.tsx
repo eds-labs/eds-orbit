@@ -33,6 +33,7 @@ export const salesWeb: WebModule = {
         label: { en: "Customers", de: "Kunden" },
         icon: UsersRound,
         order: 1,
+        workspace: { id: "customers-suppliers", order: 10 },
       },
     },
   ],

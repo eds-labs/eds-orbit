@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
+import { openPartnerSection } from "./ap02-partner-helpers";
 
 test.skip(
   process.env.E2E_AP02 !== "1" || !existsSync(SEED),
@@ -35,7 +36,7 @@ test("links project tasks, opens their native detail, removes links and hides ta
     await page
       .getByRole("button", { name: "Back to list", exact: true })
       .click();
-    await page.getByRole("tab", { name: "Tasks", exact: true }).click();
+    await openPartnerSection(page, "Tasks");
   }
   async function lookup(title: string) {
     const response = await page.request.get(

@@ -54,6 +54,7 @@ export function TerritoryChoice({
         <select
           className="min-h-11 w-full min-w-0 rounded border border-border bg-background px-2"
           value={value}
+          name="territoryId"
           onChange={(event) => {
             const id = event.target.value;
             setPicked(items.find((item) => item.id === id) ?? null);

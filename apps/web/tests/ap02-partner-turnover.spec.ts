@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import type { Locator } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
+import { openPartnerSection } from "./ap02-partner-helpers";
 
 test.skip(
   process.env.E2E_AP02 !== "1" || !existsSync(SEED),
@@ -28,7 +29,7 @@ test("shows partner turnover by posting period and currency with Finance access"
   await page
     .getByRole("button", { name: "AP02 Synthetic Customer", exact: true })
     .click();
-  await page.getByRole("tab", { name: "Finance history", exact: true }).click();
+  await openPartnerSection(page, "Finance history");
   const panel = page.getByRole("region", {
     name: "Finance history",
     exact: true,

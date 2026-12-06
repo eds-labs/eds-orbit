@@ -1,3 +1,36 @@
+.recordTitle {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.contextButtons,
+.contextGroup,
+.contextGroup ul {
+  display: grid;
+  gap: 8px;
+}
+
+.contextGroup ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.contextGroup + .contextGroup {
+  margin-block-start: 8px;
+}
+
+.contextGroup > span {
+  padding-inline: 8px;
+}
+
+.moreSections {
+  display: grid;
+  gap: 4px;
+  max-inline-size: 24rem;
+  margin-block-end: 16px;
+}
+
 .contextSelect {
   display: none;
 }

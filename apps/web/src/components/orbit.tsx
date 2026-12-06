@@ -1215,7 +1215,7 @@ function OrbitSession({
     );
   })();
   const navGroups = navigation.groups;
-  const activeEntry = businessActiveKey(navGroups, route);
+  const activeEntry = businessActiveKey(navigation, route);
   const mobileBar = businessMobileEntries(navigation);
   const mobileCurrent = mobileCurrentKey(mobileBar, route);
   const badges = navBadges(attention);

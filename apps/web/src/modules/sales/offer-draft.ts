@@ -2,6 +2,7 @@ import { parseAmount } from "../../../../../packages/money/src/index";
 import { formText as t } from "@/platform/ui/action-form";
 import type { selectedPaymentConditions } from "../../../../../packages/schemas/src/payment-conditions";
 import type { SalesDocumentAddresses } from "../../../../../packages/schemas/src/sales-document-addresses";
+import type { OfferContext } from "../../../../../packages/schemas/src/sales-offer-context";
 import type { z } from "zod";
 import {
   offerReference,
@@ -48,11 +49,51 @@ export type Offer = {
   };
 };
 
-export type OfferContext = {
-  companies: Array<{ id: string; name: string }>;
-  categories: Array<{ id: string; name: string; kind: string }>;
-  settings: { currencies: string[]; currencyDecimals: Record<string, number> };
+export type { OfferContext } from "../../../../../packages/schemas/src/sales-offer-context";
+
+type CustomerChoice = {
+  key: string;
+  name: string;
+  number: string | null;
+  reference: { customerId: string } | { companyId: string };
 };
+
+function nativeCustomerChoice(
+  customer: OfferContext["customers"][number],
+): CustomerChoice {
+  return {
+    key: `customer:${customer.customerId}`,
+    name: customer.name,
+    number: customer.formattedNumber ?? String(customer.number),
+    reference: { customerId: customer.customerId },
+  };
+}
+
+export function offerCustomerChoices(
+  context: OfferContext | null,
+): CustomerChoice[] {
+  const companies = context?.companies ?? [];
+  const customers = context?.customers ?? [];
+  const linkedCustomers = new Map(
+    customers.map((customer) => [customer.companyId, customer]),
+  );
+  return [
+    ...companies.map((company) => {
+      const customer = linkedCustomers.get(company.id);
+      return customer
+        ? nativeCustomerChoice(customer)
+        : {
+            key: `company:${company.id}`,
+            name: company.name,
+            number: null,
+            reference: { companyId: company.id },
+          };
+    }),
+    ...customers
+      .filter(({ companyId }) => !companyId)
+      .map(nativeCustomerChoice),
+  ];
+}
 
 export type OfferCatalog = {
   items: Array<{

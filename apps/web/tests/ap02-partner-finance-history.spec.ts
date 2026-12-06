@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
+import { legacyCrmHistory, openPartnerSection } from "./ap02-partner-helpers";
 
 test.skip(
   process.env.E2E_AP02 !== "1" || !existsSync(SEED),
@@ -22,7 +23,7 @@ test("shows partner documents, corrected balances and authorized Finance links",
     .fill(partnerName);
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await page.getByRole("button", { name: partnerName, exact: true }).click();
-  await page.getByRole("tab", { name: "Finance history", exact: true }).click();
+  await openPartnerSection(page, "Finance history");
   const panel = page.getByRole("region", {
     name: "Finance history",
     exact: true,
@@ -85,9 +86,8 @@ test("shows partner documents, corrected balances and authorized Finance links",
   ).toBeVisible();
 
   await page.goto(`/p/${projectId}/crm`);
-  const summary = page.getByText("Finance history", { exact: true });
-  await summary.click();
-  const account = page.locator("details").filter({ has: summary });
+  const account = legacyCrmHistory(page, partnerName, "Finance history");
+  await account.getByText("Finance history", { exact: true }).click();
   await expect(account.getByText("AP02-FH-USD", { exact: true })).toBeVisible();
   await account.getByLabel("From", { exact: true }).fill("2024-01-01");
   await account.getByLabel("Through", { exact: true }).fill("2024-01-31");
@@ -137,9 +137,7 @@ test("shows partner documents, corrected balances and authorized Finance links",
   await expect(account.getByText("AP02-FH-USD", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "DE", exact: true }).click();
-  const localized = page
-    .locator("details")
-    .filter({ has: page.getByText("Finanzhistorie", { exact: true }) });
+  const localized = legacyCrmHistory(page, partnerName, "Finanzhistorie");
   await expect(
     localized.getByRole("list", { name: "Offene Posten" }),
   ).toBeVisible();

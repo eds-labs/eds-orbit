@@ -1,5 +1,14 @@
 import { requireModule } from "./gate.ts";
-import { companyReference, requireCommercialPartner } from "../crm/contract.ts";
+import {
+  companyReference,
+  offerCompanyForPartner,
+  requireCommercialPartner,
+} from "../crm/contract.ts";
+import {
+  legacyOfferCustomer,
+  nativeOfferCustomer,
+  nativeOfferPartnerId,
+} from "./offer-customer.ts";
 import {
   offerCatalog,
   offerArticleTextDefaults,
@@ -311,22 +320,31 @@ export async function releaseIssuer(tx: DbTx, s: Scope, raw: unknown) {
   });
   return row;
 }
+const offerRequestFields = {
+  externalKey: key,
+  revision: z.number().int().positive(),
+  paymentConditions: paymentConditionSelection.nullable().optional(),
+  expectedDefaultBusinessType: salesBusinessType.optional(),
+  addressSelection: salesDocumentAddressSelection.optional(),
+  deliverySelection: salesDeliverySelection.optional(),
+  snapshot: offerDraft,
+};
+export const offerRequest = z.union([
+  legacyOfferCustomer.extend(offerRequestFields),
+  nativeOfferCustomer.extend(offerRequestFields),
+]);
+
 export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
   await requireModule(tx, s);
-  const i = z
-    .object({
-      companyId: z.uuid(),
-      externalKey: key,
-      revision: z.number().int().positive(),
-      paymentConditions: paymentConditionSelection.nullable().optional(),
-      expectedDefaultBusinessType: salesBusinessType.optional(),
-      addressSelection: salesDocumentAddressSelection.optional(),
-      deliverySelection: salesDeliverySelection.optional(),
-      snapshot: offerDraft,
-    })
-    .strict()
-    .parse(raw);
-  const company = await companyReference(tx, s, i.companyId);
+  const i = offerRequest.parse(raw);
+  const company =
+    "customerId" in i
+      ? await offerCompanyForPartner(
+          tx,
+          s,
+          await nativeOfferPartnerId(tx, s, i.customerId),
+        )
+      : await companyReference(tx, s, i.companyId);
   const previous = await tx.financeSaleOffer.findFirst({
     where: {
       projectId: s.projectId,
@@ -356,7 +374,7 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
     if (
       (previous.requestHash !== requestHash &&
         hash(previous.snapshot) !== requestHash) ||
-      previous.companyId !== i.companyId
+      previous.companyId !== company.id
     )
       fail("RETRY_CONFLICT");
     const {
@@ -387,7 +405,7 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
           where: {
             projectId: s.projectId,
             externalKey: i.externalKey,
-            companyId: i.companyId,
+            companyId: company.id,
             revision: { lt: i.revision },
           },
           orderBy: { revision: "desc" },
@@ -485,7 +503,7 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
   const addresses = await resolveSalesDocumentAddresses(
     tx,
     s,
-    i.companyId,
+    company.id,
     i.addressSelection,
     i.snapshot.recipient,
     i.snapshot.destination,
@@ -525,7 +543,7 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
   const row = await tx.financeSaleOffer.create({
     data: {
       ...ids(s),
-      companyId: i.companyId,
+      companyId: company.id,
       externalKey: i.externalKey,
       revision: i.revision,
       requestHash,

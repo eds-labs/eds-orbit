@@ -55,7 +55,7 @@ test("keeps an offer draft editable when the CRM partner blocks new sales", asyn
     await page.getByText("Create offer", { exact: true }).click();
     const form = page.getByRole("form", { name: "offer", exact: true });
     await form
-      .getByRole("combobox", { name: "CRM customer", exact: true })
+      .getByRole("combobox", { name: "Customer", exact: true })
       .selectOption({ label: customerName });
     await form.getByLabel("Recipient name", { exact: true }).fill(customerName);
     await form

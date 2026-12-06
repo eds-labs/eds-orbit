@@ -54,21 +54,23 @@ test("reuses an Inventory manufacturer's partner for both customer and supplier 
     .getByRole("button", { name: "Create customer", exact: true })
     .click();
   const customer = page.getByRole("dialog", {
-    name: "Create customer profile",
+    name: "Create customer",
+    exact: true,
   });
   await customer
-    .getByRole("searchbox", { name: "Search partners" })
+    .getByRole("textbox", { name: "Name", exact: true })
     .fill(partnerName);
-  await customer.getByRole("button", { name: "Search", exact: true }).click();
-  await customer
-    .getByRole("combobox", { name: "Partner", exact: true })
-    .selectOption(manufacturer.partnerId);
   const salesWrite = page.waitForResponse(
     (response) =>
       response.request().method() === "POST" &&
       new URL(response.url()).pathname === `${api}/sales/customers`,
   );
-  await customer.getByRole("button", { name: "Create", exact: true }).click();
+  await customer
+    .getByRole("button", {
+      name: `Use as customer: ${partnerName}`,
+      exact: true,
+    })
+    .click();
   const salesProfile = await salesWrite;
   expect(salesProfile.status(), await salesProfile.text()).toBe(200);
   expect(await salesProfile.json()).toMatchObject({
@@ -76,27 +78,28 @@ test("reuses an Inventory manufacturer's partner for both customer and supplier 
   });
   await expect(customer).toBeHidden();
   await expect(
-    page.getByRole("button", { name: partnerName, exact: true }),
+    page.getByRole("heading", { name: partnerName, exact: true }),
   ).toBeVisible();
 
   await page.goto(`${project}/purchasing`);
   await page
-    .getByRole("button", { name: "Register supplier", exact: true })
+    .getByRole("button", { name: "Create supplier", exact: true })
     .click();
-  const supplier = page.getByRole("dialog", { name: "Register supplier" });
+  const supplier = page.getByRole("dialog", { name: "Create supplier" });
   await supplier
-    .getByRole("textbox", { name: "Find business partner", exact: true })
+    .getByRole("textbox", { name: "Name", exact: true })
     .fill(partnerName);
-  await supplier.getByRole("button", { name: "Search", exact: true }).click();
   await supplier
-    .getByRole("combobox", { name: "Business partner", exact: true })
-    .selectOption(manufacturer.partnerId);
+    .getByRole("button", { name: "Use as supplier", exact: true })
+    .click();
   const purchasingWrite = page.waitForResponse(
     (response) =>
       response.request().method() === "POST" &&
       new URL(response.url()).pathname === `${api}/purchasing/suppliers`,
   );
-  await supplier.getByRole("button", { name: "Register", exact: true }).click();
+  await supplier
+    .getByRole("button", { name: "Create supplier", exact: true })
+    .click();
   const supplierProfile = await purchasingWrite;
   expect(supplierProfile.status(), await supplierProfile.text()).toBe(200);
   expect(await supplierProfile.json()).toMatchObject({
@@ -104,7 +107,7 @@ test("reuses an Inventory manufacturer's partner for both customer and supplier 
   });
   await expect(supplier).toBeHidden();
   await expect(
-    page.getByRole("button", { name: partnerName, exact: true }),
+    page.getByRole("heading", { name: partnerName, exact: true }),
   ).toBeVisible();
 
   await page.goto(`${project}/crm/partners`);

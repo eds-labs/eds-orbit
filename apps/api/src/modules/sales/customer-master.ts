@@ -2,6 +2,7 @@ import { z } from "zod";
 import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import { isErpCountryCode } from "../../../../../packages/module-contracts/src/countries.ts";
 import { ids } from "../../../../../packages/module-contracts/src/domain-values.ts";
+import { partnerIdentityKind } from "../../../../../packages/schemas/src/partner-profile-picker.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
   customerEmployeeUserId,
@@ -18,6 +19,7 @@ import { authorize, can } from "../../platform/tenancy/permissions.ts";
 import {
   createPartnerIdentity,
   partnerIdentityProjection,
+  partnerIdentityChoices,
   requirePartnerIdentity,
 } from "../crm/contract.ts";
 import {
@@ -81,11 +83,12 @@ const profileFields = {
   defaultPaymentMethodId: z.uuid().nullable().optional(),
   defaultPaymentTermId: z.uuid().nullable().optional(),
 };
-const addProfile = z.union([
+export const customerCreate = z.union([
   z.strictObject({ ...profileFields, partnerId: z.uuid() }),
   z.strictObject({
     ...profileFields,
     partnerName: z.string().trim().min(1).max(160),
+    partnerKind: partnerIdentityKind.optional(),
     confirmDistinct: z.boolean().optional(),
   }),
 ]);
@@ -107,24 +110,35 @@ const patchGroup = addGroup
   .omit({ code: true })
   .partial()
   .extend({ version, active: z.boolean().optional() });
-const pageQuery = z.strictObject({
+export const customerColumn = z.enum([
+  "name",
+  "number",
+  "active",
+  "groupName",
+  "territoryName",
+]);
+export const customerPageQuery = z.strictObject({
   q: z.string().trim().max(160).default(""),
   page: z.coerce.number().int().min(1).max(10000).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(30),
   groupId: z.uuid().optional(),
   active: z.enum(["true", "false"]).optional(),
-  sort: z.enum(["name", "number", "active"]).default("name"),
+  partnerId: z.uuid().optional(),
+  sort: customerColumn.default("name"),
   direction: z.enum(["asc", "desc"]).default("asc"),
 });
 
 function customerRows(
   s: Scope,
-  query: Pick<z.infer<typeof pageQuery>, "q" | "active" | "groupId">,
+  query: Pick<
+    z.infer<typeof customerPageQuery>,
+    "q" | "active" | "groupId" | "partnerId"
+  >,
   id?: string,
 ) {
   return Prisma.sql`
     WITH identities AS (${partnerIdentityProjection(s)})
-    SELECT c.id, c."partnerId", p.name, c.number, c."formattedNumber", c."legacyNumber", c."customerSince",
+    SELECT c.id, c."partnerId", p.name, p.blocked, c.number, c."formattedNumber", c."legacyNumber", c."customerSince",
       c."legalForm", c.industry, c.website, c."registryNumber", c."registryCountry",
       c."registryAuthority", c."groupId",
       g.name AS "groupName", c."territoryId", t.name AS "territoryName", t.active AS "territoryActive", c.active, c.version, c."defaultCurrency", c."defaultBusinessType",
@@ -137,6 +151,7 @@ function customerRows(
       AND t."workspaceId" = c."workspaceId" AND t."projectId" = c."projectId"
     WHERE c."workspaceId" = ${s.workspaceId}::uuid AND c."projectId" = ${s.projectId}::uuid
     ${id ? Prisma.sql`AND c.id = ${id}::uuid` : Prisma.empty}
+    ${query.partnerId ? Prisma.sql`AND c."partnerId" = ${query.partnerId}::uuid` : Prisma.empty}
     ${query.groupId ? Prisma.sql`AND c."groupId" = ${query.groupId}::uuid` : Prisma.empty}
     ${query.active === undefined ? Prisma.empty : Prisma.sql`AND c.active = ${query.active === "true"}`}
     ${query.q ? Prisma.sql`AND (strpos(lower(p.name), lower(${query.q})) > 0 OR c.number::text = ${query.q} OR c."formattedNumber" = upper(${query.q}) OR c."legacyNumber" = upper(${query.q}))` : Prisma.empty}
@@ -147,6 +162,7 @@ type CustomerProfileRow = {
   id: string;
   partnerId: string;
   name: string;
+  blocked: boolean;
   number: number;
   formattedNumber: string | null;
   legacyNumber: string | null;
@@ -205,14 +221,16 @@ const sortSql = {
   name: Prisma.sql`lower(name)`,
   number: Prisma.sql`number`,
   active: Prisma.sql`active`,
+  groupName: Prisma.sql`lower("groupName")`,
+  territoryName: Prisma.sql`lower("territoryName")`,
 };
 export async function listCustomers(tx: DbTx, s: Scope, raw: unknown) {
-  const query = pageQuery.parse(raw);
+  const query = customerPageQuery.parse(raw);
   const rows = customerRows(s, query);
   const direction =
     query.direction === "desc" ? Prisma.sql`DESC` : Prisma.sql`ASC`;
   const rowsOnPage = await tx.$queryRaw<CustomerProfileRow[]>`
-    SELECT * FROM (${rows}) customers ORDER BY ${sortSql[query.sort]} ${direction}, id
+    SELECT * FROM (${rows}) customers ORDER BY ${sortSql[query.sort]} ${direction} NULLS LAST, id
       OFFSET ${(query.page - 1) * query.pageSize} LIMIT ${query.pageSize}
   `;
   const [count] = await tx.$queryRaw<
@@ -226,6 +244,37 @@ export async function listCustomers(tx: DbTx, s: Scope, raw: unknown) {
   };
 }
 
+export async function customerPartnerChoices(
+  tx: DbTx,
+  s: Scope,
+  query: { q: string; partnerId?: string },
+) {
+  const choices = await partnerIdentityChoices(tx, s, query);
+  const profiles = await tx.salesCustomerProfile.findMany({
+    where: {
+      ...scopeFields(s),
+      partnerId: { in: choices.map(({ id }) => id) },
+    },
+    select: {
+      partnerId: true,
+      id: true,
+      number: true,
+      formattedNumber: true,
+      legacyNumber: true,
+      active: true,
+    },
+  });
+  const byPartner = new Map(
+    profiles.map(({ partnerId, ...profile }) => [partnerId, profile]),
+  );
+  return {
+    items: choices.map((choice) => ({
+      ...choice,
+      profile: byPartner.get(choice.id) ?? null,
+    })),
+  };
+}
+
 export async function customerDetail(tx: DbTx, s: Scope, id: string) {
   const rows = await tx.$queryRaw<CustomerProfileRow[]>(
     customerRows(s, { q: "" }, id),
@@ -236,7 +285,7 @@ export async function customerDetail(tx: DbTx, s: Scope, id: string) {
 }
 
 export async function listCustomerGroups(tx: DbTx, s: Scope, raw: unknown) {
-  const { page, pageSize } = pageQuery
+  const { page, pageSize } = customerPageQuery
     .pick({ page: true, pageSize: true })
     .parse(raw);
   const where = scopeFields(s);
@@ -265,7 +314,7 @@ async function validateGroup(tx: DbTx, s: Scope, id?: string | null) {
 }
 
 export async function createCustomer(tx: DbTx, s: Scope, raw: unknown) {
-  const input = addProfile.parse(raw);
+  const input = customerCreate.parse(raw);
   const {
     customerSince,
     legalForm,
@@ -318,6 +367,7 @@ export async function createCustomer(tx: DbTx, s: Scope, raw: unknown) {
           s,
           input.partnerName,
           input.confirmDistinct === true,
+          input.partnerKind,
         );
   if (
     await tx.salesCustomerProfile.findFirst({

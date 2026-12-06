@@ -1,4 +1,11 @@
-import { BUSINESS_AREAS, PLATFORM_NAVIGATION, moduleDefinition, MODULE_GROUPS } from "../../../../../packages/module-contracts/src/catalog";
+import {
+  BUSINESS_AREAS,
+  BUSINESS_WORKSPACES,
+  MODULE_GROUPS,
+  PLATFORM_NAVIGATION,
+  moduleDefinition,
+  type BusinessWorkspaceId,
+} from "../../../../../packages/module-contracts/src/catalog";
 import { labels } from "@/lib/i18n";
 import { moduleSectionId } from "@/platform/settings-center/registry";
 import { manageHref } from "@/platform/settings-center/routes";
@@ -12,6 +19,7 @@ import {
   type RouteTable,
 } from "./routes";
 import type { Label } from "./types";
+import { businessWorkspaceIcons } from "./navigation-icons";
 
 // The grouped navigation model of the sidebar and the mobile bar (UI
 // restructure): pure, so the shell only renders what it returns.
@@ -205,7 +213,24 @@ export function mobileCurrentKey(
 export type BusinessNavigation = {
   groups: NavGroup[];
   localModules: NavGroup[];
+  workspaces: ReadonlyMap<BusinessWorkspaceId, Route[]>;
 };
+
+/** Entries have already passed the shell's feature and module gates. */
+export function businessWorkspaceEntries(
+  routes: readonly Route[],
+  workspace: BusinessWorkspaceId,
+): Route[] {
+  return routes
+    .flatMap((route) => {
+      const contribution = route.nav?.workspace;
+      return contribution?.id === workspace && !route.nav?.planned
+        ? [{ route, order: contribution.order }]
+        : [];
+    })
+    .sort((a, b) => a.order - b.order)
+    .map(({ route }) => route);
+}
 
 /** One authoritative module assignment, independent of route ownership and licensing. */
 export function businessNavigation(
@@ -213,15 +238,34 @@ export function businessNavigation(
 ): BusinessNavigation {
   const chunks = new Map<string, Array<{ order: number; entries: Route[] }>>();
   const localModules: NavGroup[] = [];
+  const workspaces = new Map<BusinessWorkspaceId, Route[]>();
   const add = (area: string, order: number, entries: Route[]) => {
     if (entries.length)
       chunks.set(area, [...(chunks.get(area) ?? []), { order, entries }]);
   };
   const relabel = (route: Route, label?: Label): Route =>
     label && route.nav ? { ...route, nav: { ...route.nav, label } } : route;
+  const views = groups.flatMap((group) => group.entries);
+  for (const id of Object.keys(BUSINESS_WORKSPACES) as BusinessWorkspaceId[]) {
+    const definition = BUSINESS_WORKSPACES[id];
+    const entries = businessWorkspaceEntries(views, id);
+    const first = entries[0];
+    if (!first?.nav) continue;
+    workspaces.set(id, entries);
+    add(definition.area, definition.order, [
+      {
+        ...first,
+        nav: {
+          ...first.nav,
+          label: definition.label,
+          icon: businessWorkspaceIcons[id],
+        },
+      },
+    ]);
+  }
   for (const group of groups) {
     const entries = group.entries.filter(
-      (route) => route.nav && !route.nav.planned,
+      (route) => route.nav && !route.nav.planned && !route.nav.workspace,
     );
     const definition = moduleDefinition(group.id);
     if (definition?.status === "implemented") {
@@ -275,6 +319,7 @@ export function businessNavigation(
         : [];
     }),
     localModules,
+    workspaces,
   };
 }
 
@@ -293,14 +338,25 @@ export function businessAreaOf(
     : PLATFORM_NAVIGATION[active.key]?.area;
 }
 
+function businessWorkspaceView(nav: BusinessNavigation, active: Route) {
+  for (const views of nav.workspaces.values()) {
+    const view = views.find((route) => route.key === activeNavKey(active));
+    const root = views[0];
+    if (view && root) return { view, root };
+  }
+  return undefined;
+}
+
 export function businessActiveKey(
-  groups: readonly NavGroup[],
+  nav: BusinessNavigation,
   active: Route | null | undefined,
 ): string | undefined {
   if (!active) return undefined;
-  const entries = groups.flatMap((group) => group.entries);
+  const entries = nav.groups.flatMap((group) => group.entries);
   const own = entries.find((entry) => entry.key === active.key);
   if (own) return own.key;
+  const workspace = businessWorkspaceView(nav, active);
+  if (workspace) return workspace.root.key;
   const parent = entries.find((entry) => entry.key === activeNavKey(active));
   if (parent) return parent.key;
   const owner = ownerModule(active);
@@ -348,7 +404,7 @@ export function businessBreadcrumbs(
   table: RouteTable,
   locale: keyof Label,
 ): string[] {
-  const mainKey = businessActiveKey(nav.groups, route);
+  const mainKey = businessActiveKey(nav, route);
   const area = nav.groups.find((group) =>
     group.entries.some((entry) => entry.key === mainKey),
   );
@@ -362,7 +418,11 @@ export function businessBreadcrumbs(
   const effective =
     table.routes.find((entry) => entry.key === route.key) ?? route;
   const trail = [area?.label?.[locale], main?.nav?.label[locale]];
-  if (visible && visible.key !== main?.key)
+  const workspace = businessWorkspaceView(nav, route);
+  if (workspace) {
+    trail.push(workspace.view.nav?.label[locale]);
+    if (workspace.view.key !== route.key) trail.push(effective.title?.[locale]);
+  } else if (visible && visible.key !== main?.key)
     trail.push(visible.nav?.label[locale]);
   else if (!visible && route.key !== main?.key) {
     if (parent && parent.key !== main?.key)

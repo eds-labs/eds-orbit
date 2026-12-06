@@ -5,6 +5,7 @@ import { authorize } from "../../platform/tenancy/permissions.ts";
 import { READ, WRITE } from "./permissions.ts";
 import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import { partnerIdentityKind } from "../../../../../packages/schemas/src/partner-profile-picker.ts";
 import { DomainError } from "../../shared.ts";
 import {
   createCounterparty,
@@ -13,7 +14,14 @@ import {
 export * from "./client-records.ts";
 export * from "./counterparties.ts";
 export { releasedDocumentReference } from "./document-revision.ts";
-export { salesDocumentAddressProjection } from "./sales-document-addresses.ts";
+export {
+  salesDocumentAddressProjection,
+  salesPartnerDocumentAddressProjection,
+} from "./sales-document-addresses.ts";
+export {
+  offerCompanyForPartner,
+  offerCompanyLinkProjection,
+} from "./offer-company.ts";
 export {
   commercialPartnerIdentityProjection,
   requireCommercialPartner,
@@ -257,6 +265,66 @@ export async function requirePartnerIdentity(tx: DbTx, s: Scope, id: string) {
   return identity;
 }
 
+function partnerNameMatch(
+  name: string,
+  normalizedName: string,
+): Prisma.FinanceCounterpartyWhereInput {
+  return {
+    OR: [
+      { name: { equals: name, mode: "insensitive" } },
+      ...(normalizedName ? [{ normalizedName }] : []),
+    ],
+  };
+}
+
+/** Identity-only choices; the caller attaches only its own authorized profile. */
+export async function partnerIdentityChoices(
+  tx: DbTx,
+  s: Scope,
+  { q, partnerId }: { q: string; partnerId?: string },
+) {
+  const normalized = normalizeCounterpartyName(q);
+  const sameName = partnerNameMatch(q, normalized);
+  const scope = { workspaceId: s.workspaceId, projectId: s.projectId };
+  const find = (filter: Prisma.FinanceCounterpartyWhereInput, take: number) =>
+    tx.financeCounterparty.findMany({
+      where: { ...scope, ...filter },
+      select: {
+        ...partnerDirectoryFields,
+        kind: true,
+        blockedAt: true,
+      },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      take,
+    });
+  const exact = q && !partnerId ? await find(sameName, 100) : [];
+  const remaining =
+    exact.length === 100 || (!q && !partnerId)
+      ? []
+      : await find(
+          partnerId
+            ? { id: partnerId }
+            : {
+                NOT: sameName,
+                OR: [
+                  { name: { contains: q, mode: "insensitive" } },
+                  ...(normalized
+                    ? [{ normalizedName: { contains: normalized } }]
+                    : []),
+                ],
+              },
+          100 - exact.length,
+        );
+  const exactIds = new Set(exact.map(({ id }) => id));
+  return [...exact, ...remaining].map((row) => ({
+    id: row.id,
+    name: row.name,
+    kind: partnerIdentityKind.safeParse(row.kind).data ?? null,
+    blocked: row.blockedAt !== null,
+    exactMatch: exactIds.has(row.id),
+  }));
+}
+
 /** Require current CRM rights when another module exposes a partner history. */
 export async function requirePartnerHistoryAccess(
   tx: DbTx,
@@ -278,6 +346,7 @@ export async function createPartnerIdentity(
   s: Scope,
   name: string,
   confirmDistinct: boolean,
+  kind?: "business" | "person",
 ) {
   const normalized = normalizeCounterpartyName(name);
   if (!normalized) throw new DomainError("PARTNER_NAME_INVALID", 422);
@@ -287,19 +356,19 @@ export async function createPartnerIdentity(
       where: {
         workspaceId: s.workspaceId,
         projectId: s.projectId,
-        normalizedName: normalized,
+        ...partnerNameMatch(name.trim(), normalized),
       },
       select: { id: true },
     }))
   )
     throw new DomainError("PARTNER_NAME_CONFLICT", 409);
-  const identity = await createCounterparty(tx, s, { name });
+  const identity = await createCounterparty(tx, s, { name }, kind);
   return { id: identity.id, name: identity.name };
 }
 
 /** A bounded identity-only projection to join in paged module directories. */
 export function partnerIdentityProjection(s: Scope) {
-  return Prisma.sql`SELECT id, name FROM "FinanceCounterparty"
+  return Prisma.sql`SELECT id, name, ("blockedAt" IS NOT NULL) AS blocked FROM "FinanceCounterparty"
     WHERE "workspaceId" = ${s.workspaceId}::uuid AND "projectId" = ${s.projectId}::uuid`;
 }
 

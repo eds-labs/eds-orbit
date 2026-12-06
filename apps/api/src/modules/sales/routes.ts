@@ -1,7 +1,7 @@
 import {
   companyDirectory,
   documentReferences,
-  salesDocumentAddressProjection,
+  salesPartnerDocumentAddressProjection,
 } from "../crm/contract.ts";
 import { salesDocumentAddressChoices } from "../../../../../packages/schemas/src/sales-document-addresses.ts";
 import {
@@ -19,6 +19,12 @@ import { requireModule as requireFinance } from "./gate.ts";
 import { inModule as inFinance } from "./http.ts";
 import { READ as FINANCE_READ, WRITE as FINANCE_WRITE } from "./permissions.ts";
 import * as sales from "./service.ts";
+import { offerContextView } from "../../../../../packages/schemas/src/sales-offer-context.ts";
+import {
+  offerCustomerDirectory,
+  offerCustomerPartnerId,
+  offerCustomerQuery,
+} from "./offer-customer.ts";
 import { offerRelationSuggestionsView } from "../../../../../packages/schemas/src/inventory-relations.ts";
 import {
   listPartnerHistory,
@@ -139,9 +145,8 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       ),
   );
 
-  const documentAddressQuery = z.strictObject({ companyId: z.uuid() });
   const { $schema: _addressQuery, ...addressQuery } = z.toJSONSchema(
-    documentAddressQuery,
+    offerCustomerQuery,
     { target: "draft-7", io: "input" },
   );
   const { $schema: _addressView, ...addressView } = z.toJSONSchema(
@@ -157,17 +162,28 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     },
     (req, reply) => {
       reply.header("Cache-Control", "private, no-store");
-      return inFinance(auth, req, FINANCE_WRITE, (tx, s) => {
-        const { companyId } = documentAddressQuery.parse(req.query);
-        return salesDocumentAddressProjection(tx, s, companyId);
+      return inFinance(auth, req, FINANCE_WRITE, async (tx, s) => {
+        const reference = offerCustomerQuery.parse(req.query);
+        const partnerId = await offerCustomerPartnerId(tx, s, reference);
+        return salesPartnerDocumentAddressProjection(tx, s, partnerId);
       });
     },
   );
 
-  app.post(b + "/sales/offers", (req) =>
-    inFinance(auth, req, FINANCE_WRITE, (tx, s) =>
-      sales.createOffer(tx, s, req.body),
-    ),
+  const { $schema: _offerBodyDraft, ...offerBody } = z.toJSONSchema(
+    sales.offerRequest,
+    { target: "draft-7", io: "input" },
+  );
+  app.post(
+    b + "/sales/offers",
+    {
+      schema: { body: offerBody },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req) =>
+      inFinance(auth, req, FINANCE_WRITE, (tx, s) =>
+        sales.createOffer(tx, s, req.body),
+      ),
   );
   app.post(b + "/sales/offers/:id/accept", (req) =>
     inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
@@ -264,15 +280,27 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       sales.handoffIssuedInvoice(tx, s, id(p), req.body ?? {}),
     ),
   );
-  app.get(b + "/sales/context", (req) =>
-    inFinance(auth, req, FINANCE_READ, async (tx, s) => ({
-      companies: await companyDirectory(tx, s),
-
-      categories: await accountingReferenceOptions(tx, s),
-      settings: {
-        currencies: Object.keys(CURRENCY_DECIMALS),
-        currencyDecimals: CURRENCY_DECIMALS,
-      },
-    })),
+  const { $schema: _contextViewDraft, ...contextView } = z.toJSONSchema(
+    offerContextView,
+    { target: "draft-7" },
+  );
+  app.get(
+    b + "/sales/context",
+    {
+      config: { openApiResponse: "declared" },
+      schema: { response: { 200: contextView } },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, async (tx, s) => ({
+        companies: await companyDirectory(tx, s),
+        customers: await offerCustomerDirectory(tx, s),
+        categories: await accountingReferenceOptions(tx, s),
+        settings: {
+          currencies: Object.keys(CURRENCY_DECIMALS),
+          currencyDecimals: CURRENCY_DECIMALS,
+        },
+      }));
+    },
   );
 };

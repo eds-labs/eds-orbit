@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { expect, test, type Locator } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
+import { openPartnerSection } from "./ap02-partner-helpers";
 
 test.skip(
   process.env.E2E_AP02 !== "1" || !existsSync(SEED),
@@ -47,7 +48,7 @@ test("pages reader-authorized contracts and opens the protected native record", 
     .fill(partnerName);
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await page.getByRole("button", { name: partnerName, exact: true }).click();
-  await page.getByRole("tab", { name: historyTitle, exact: true }).click();
+  await openPartnerSection(page, historyTitle);
 
   const history = page.getByRole("region", { name: historyTitle, exact: true });
   const list = history.getByRole("list", { name: historyTitle });

@@ -2,7 +2,6 @@ import { z } from "zod";
 import { Prisma } from "../../../../../packages/db/src/index.ts";
 import { registerPartnerNumberingRoutes } from "../../platform/modules/partner-numbering.ts";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
-import { companyReference, searchPartnerIdentities } from "../crm/contract.ts";
 import { listOfferPaymentConditionOptions } from "../finance/contract.ts";
 import {
   customerConditionOptionsQuery,
@@ -16,9 +15,33 @@ import {
 } from "./delivery-details.ts";
 import { customerEmployeeOptions } from "../../../../../packages/schemas/src/sales-customer-assignee.ts";
 import { customerSalesProfile, currency } from "./customer-conditions.ts";
+import {
+  offerCustomerPartnerId,
+  offerCustomerQuery,
+} from "./offer-customer.ts";
 import { inModule } from "./http.ts";
 import { READ, SETTINGS, WRITE } from "./permissions.ts";
 import * as customers from "./customer-master.ts";
+import {
+  directoryPreferenceSchema,
+  readListPreference,
+  writeListPreference,
+} from "../../platform/modules/record-list-preference.ts";
+import {
+  partnerProfileChoices,
+  partnerProfileQuery,
+} from "../../../../../packages/schemas/src/partner-profile-picker.ts";
+
+const preference = directoryPreferenceSchema(customers.customerColumn);
+const listId = "sales.customers";
+
+function jsonSchema(schema: z.ZodType, io: "input" | "output" = "output") {
+  const { $schema: _schema, ...contract } = z.toJSONSchema(schema, {
+    target: "draft-7",
+    io,
+  });
+  return contract;
+}
 
 export const customerMasterRoutes: RoutesContribution = ({ app, auth }) => {
   const base = "/api/projects/:projectId/sales";
@@ -46,9 +69,8 @@ export const customerMasterRoutes: RoutesContribution = ({ app, auth }) => {
     customerOfferDefaultsView,
     { target: "draft-7" },
   );
-  const offerDefaultsQuery = z.strictObject({ companyId: z.uuid() });
   const { $schema: _offerDefaultsQuery, ...offerDefaultsQuerySchema } =
-    z.toJSONSchema(offerDefaultsQuery, { target: "draft-7", io: "input" });
+    z.toJSONSchema(offerCustomerQuery, { target: "draft-7", io: "input" });
   app.get(
     base + "/customer-condition-options",
     {
@@ -88,13 +110,9 @@ export const customerMasterRoutes: RoutesContribution = ({ app, auth }) => {
     (req, reply) => {
       reply.header("Cache-Control", "private, no-store");
       return inModule(auth, req, WRITE, async (tx, s) => {
-        const { companyId } = offerDefaultsQuery.parse(req.query);
-        const company = await companyReference(tx, s, companyId);
-        const profile = await customerSalesProfile(
-          tx,
-          s,
-          company.counterpartyId,
-        );
+        const reference = offerCustomerQuery.parse(req.query);
+        const partnerId = await offerCustomerPartnerId(tx, s, reference);
+        const profile = await customerSalesProfile(tx, s, partnerId);
         const active = profile?.active ? profile : null;
         const deliveryDefaults = configuredDeliveryDefaults(active);
         return {
@@ -127,10 +145,56 @@ export const customerMasterRoutes: RoutesContribution = ({ app, auth }) => {
       }));
     },
   );
-  app.get(base + "/customers", (req) =>
-    inModule(auth, req, READ, (tx, s) =>
-      customers.listCustomers(tx, s, req.query),
-    ),
+  const preferenceSchema = jsonSchema(preference);
+  const preferenceRoute = {
+    config: { openApiResponse: "declared" as const },
+    schema: { response: { 200: preferenceSchema } },
+  };
+  app.get(
+    base + "/customers/list-preference",
+    preferenceRoute,
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inModule(
+        auth,
+        req,
+        READ,
+        (tx, s) => readListPreference(tx, s, listId, preference),
+        { personal: true },
+      );
+    },
+  );
+  app.put(
+    base + "/customers/list-preference",
+    {
+      ...preferenceRoute,
+      schema: {
+        ...preferenceRoute.schema,
+        body: jsonSchema(preference, "input"),
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inModule(
+        auth,
+        req,
+        READ,
+        (tx, s) => writeListPreference(tx, s, listId, preference, req.body),
+        { personal: true },
+      );
+    },
+  );
+  app.get(
+    base + "/customers",
+    {
+      schema: { querystring: jsonSchema(customers.customerPageQuery, "input") },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req) =>
+      inModule(auth, req, READ, (tx, s) =>
+        customers.listCustomers(tx, s, req.query),
+      ),
   );
   const { $schema: _deliveryDefaultsSchema, ...deliveryDefaultsResponse } =
     z.toJSONSchema(salesDeliveryDefaultsView, { target: "draft-7" });
@@ -152,23 +216,42 @@ export const customerMasterRoutes: RoutesContribution = ({ app, auth }) => {
       customers.customerDetail(tx, s, id(p.id)),
     ),
   );
-  app.post(base + "/customers", (req) =>
-    inModule(auth, req, WRITE, (tx, s) =>
-      customers.createCustomer(tx, s, req.body),
-    ),
+  app.post(
+    base + "/customers",
+    {
+      schema: { body: jsonSchema(customers.customerCreate, "input") },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req) =>
+      inModule(auth, req, WRITE, (tx, s) =>
+        customers.createCustomer(tx, s, req.body),
+      ),
   );
   app.patch(base + "/customers/:id", (req) =>
     inModule(auth, req, WRITE, (tx, s, p) =>
       customers.updateCustomer(tx, s, id(p.id), req.body),
     ),
   );
-  app.get(base + "/customer-partners", (req) =>
-    inModule(auth, req, WRITE, async (tx, s) => {
-      const { q } = z
-        .strictObject({ q: z.string().trim().max(160).min(1) })
-        .parse(req.query);
-      return { items: await searchPartnerIdentities(tx, s, q) };
-    }),
+  app.get(
+    base + "/customer-partners",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        querystring: jsonSchema(partnerProfileQuery, "input"),
+        response: { 200: jsonSchema(partnerProfileChoices) },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inModule(auth, req, WRITE, (tx, s) =>
+        customers.customerPartnerChoices(
+          tx,
+          s,
+          partnerProfileQuery.parse(req.query),
+        ),
+      );
+    },
   );
   app.get(base + "/customer-groups", (req) =>
     inModule(auth, req, READ, (tx, s) =>

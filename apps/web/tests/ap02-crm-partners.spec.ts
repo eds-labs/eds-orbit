@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
+import { openPartnerSection } from "./ap02-partner-helpers";
 
 test.skip(
   process.env.E2E_AP02 !== "1" || !existsSync(SEED),
@@ -56,7 +57,7 @@ test("searches the partner directory and preserves an address draft between CRM 
     page.getByRole("button", { name: "Full record", exact: true }),
   ).toBeFocused();
   await expect(page.getByText(label, { exact: false })).toBeVisible();
-  await page.getByRole("tab", { name: "Change history", exact: true }).click();
+  await openPartnerSection(page, "Change history");
   const changes = page.getByRole("region", {
     name: "Change history",
     exact: true,
@@ -122,7 +123,7 @@ test("shows Sales and Purchasing profile events in the exact partner history", a
     .fill(partnerName);
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await page.getByRole("button", { name: partnerName, exact: true }).click();
-  await page.getByRole("tab", { name: "Change history", exact: true }).click();
+  await openPartnerSection(page, "Change history");
   const history = page.getByRole("region", {
     name: "Change history",
     exact: true,

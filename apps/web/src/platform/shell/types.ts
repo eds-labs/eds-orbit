@@ -1,4 +1,5 @@
 import type { ComponentType, ReactNode } from "react";
+import type { BusinessWorkspaceId } from "../../../../../packages/module-contracts/src/catalog";
 import type { LucideIcon } from "lucide-react";
 import type {
   ActionRequestRenderer,
@@ -43,6 +44,8 @@ export type NavEntry = {
   planned?: true;
   /** Position in the sidebar, shared by the platform and all modules. */
   order: number;
+  /** Position among available views in the shared business workspace. */
+  workspace?: { id: BusinessWorkspaceId; order: number };
   /** Shown in the mobile bottom bar, optionally with a shorter label. */
   mobile?: true | Label;
   /**

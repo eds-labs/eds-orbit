@@ -21,6 +21,7 @@ export const purchasingWeb: WebModule = {
         label: { en: "Suppliers", de: "Lieferanten" },
         icon: ShoppingBasket,
         order: 0,
+        workspace: { id: "customers-suppliers", order: 20 },
       },
     },
     {

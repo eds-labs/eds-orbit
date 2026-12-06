@@ -53,6 +53,7 @@ test("edits delivery defaults and shows the chosen delivery details in the Sales
   await search.fill(customerName);
   await search.press("Enter");
   await page.getByRole("button", { name: customerName, exact: true }).click();
+  await page.getByRole("tab", { name: "Terms", exact: true }).click();
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page
     .getByRole("textbox", { name: "Delivery terms", exact: true })
@@ -71,7 +72,7 @@ test("edits delivery defaults and shows the chosen delivery details in the Sales
   await page.getByText("Create offer", { exact: true }).click();
   const form = page.getByRole("form", { name: "offer", exact: true });
   await form
-    .getByRole("combobox", { name: "CRM customer", exact: true })
+    .getByRole("combobox", { name: "Customer", exact: true })
     .selectOption({ label: customerName });
   await expect(form.getByText(defaultTerms, { exact: true })).toBeVisible();
   await expect(form.getByText(dispatch, { exact: true })).toBeVisible();

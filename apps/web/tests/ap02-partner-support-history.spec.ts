@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
+import { legacyCrmHistory, openPartnerSection } from "./ap02-partner-helpers";
 
 test.skip(
   process.env.E2E_AP02 !== "1" || !existsSync(SEED),
@@ -29,7 +30,7 @@ test("explicitly links and unlinks tickets, and restores neither titles nor link
     page.getByRole("heading", { name: partnerName, exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Back to list", exact: true }).click();
-  await page.getByRole("tab", { name: historyTitle, exact: true }).click();
+  await openPartnerSection(page, historyTitle);
   const panel = page.getByRole("region", { name: historyTitle, exact: true });
   const list = panel.getByRole("list", { name: historyTitle, exact: true });
   const linked = list.getByRole("listitem").filter({ hasText: linkedSubject });
@@ -129,12 +130,9 @@ test("explicitly links and unlinks tickets, and restores neither titles nor link
   });
 
   await page.goto(crm);
-  const partner = page.locator("section.panel").filter({
-    has: page.getByRole("heading", { name: partnerName, exact: true }),
-  });
-  const summary = page.getByText(historyTitle, { exact: true });
+  const account = legacyCrmHistory(page, partnerName, historyTitle);
+  const summary = account.getByText(historyTitle, { exact: true });
   await summary.click();
-  const account = partner.locator("details").filter({ has: summary });
   await expect(
     account.getByText(linkedSubject, { exact: false }),
   ).toBeVisible();
@@ -159,13 +157,10 @@ test("explicitly links and unlinks tickets, and restores neither titles nor link
       account.getByRole("button", { name: "Link ticket", exact: true }),
     ).toHaveCount(0);
 
-    const contractsTitle = page.getByText("Contract history", { exact: true });
-    await contractsTitle.click();
+    const contracts = legacyCrmHistory(page, partnerName, "Contract history");
+    await contracts.getByText("Contract history", { exact: true }).click();
     await expect(
-      partner
-        .locator("details")
-        .filter({ has: contractsTitle })
-        .getByText("AP02-CH-SUPPLIER-01", { exact: true }),
+      contracts.getByText("AP02-CH-SUPPLIER-01", { exact: true }),
     ).toBeVisible();
 
     await page.goto(nativeHref);
@@ -185,9 +180,7 @@ test("explicitly links and unlinks tickets, and restores neither titles nor link
   await summary.click();
   await expect(account.getByText(linkedSubject)).toBeVisible();
   await page.getByRole("button", { name: "DE", exact: true }).click();
-  const localized = partner.locator("details").filter({
-    has: page.getByText("Supporttickets", { exact: true }),
-  });
+  const localized = legacyCrmHistory(page, partnerName, "Supporttickets");
   const localizedLink = localized.getByRole("link", {
     name: /^Ticket öffnen #\d+$/,
   });
