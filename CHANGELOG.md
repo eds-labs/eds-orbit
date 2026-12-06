@@ -23,6 +23,10 @@ Alle wesentlichen Änderungen am Codex Project Framework werden in dieser Datei 
 - Open affected assignment runs directly from Marketing status warnings, explain retry availability, and exclude attempts superseded by a retry from the warning count.
 - Give encrypted Orbit backups 4 GiB of temporary space for the database dump and its encrypted copy.
 
+### Security
+
+- Update the existing transitive cross-spawn override to 7.1.1 for GHSA-w3gc-668g-rf8f.
+
 ## [0.1.0-rc.1] - 2026-09-17
 
 ### Added
