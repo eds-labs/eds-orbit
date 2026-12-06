@@ -1,4 +1,6 @@
 "use client";
+import { useSearchParams } from "next/navigation";
+import { ErpPageStar } from "@/platform/erp/workspace";
 import { useState } from "react";
 import { useWorkspace } from "@/components/workspace-context";
 import { Alert, Button, Empty, Loading } from "@/components/ui/primitives";
@@ -62,6 +64,7 @@ type BundlePick = {
   }>;
 };
 export function ShippingView() {
+  const view = useSearchParams()?.get("view");
   const { project, locale, canEdit } = useWorkspace(),
     { write } = useFinanceAccess(),
     shell = useShell(),
@@ -137,15 +140,61 @@ export function ShippingView() {
         t(f, prefix + k),
       ]),
     );
+  const customerReturns = (
+    <>
+      {d.returns.map((r) => (
+        <article className="panel work-stack" key={r.id}>
+          <h2>
+            {L("Retoure", "Return")}: {r.externalKey}
+          </h2>
+          <p>{shippingText(r.state, de)}</p>
+          {write && r.state !== "received" && (
+            <ActionForm
+              title={`receive-${r.externalKey}`}
+              submit={L("Wareneingang buchen", "Record receipt")}
+              fields={[
+                {
+                  name: "confirmed",
+                  label: L(
+                    "Die Ware ist tatsächlich eingegangen.",
+                    "The goods have physically arrived.",
+                  ),
+                  type: "checkbox",
+                },
+              ]}
+              onSubmit={() => act(`/returns/${r.id}/receive`)}
+            />
+          )}
+        </article>
+      ))}
+    </>
+  );
+  if (view === "returns")
+    return (
+      <div className={`support-page ${styles.root}`}>
+        <PageHead title={L("Kundenretouren", "Customer returns")} description="">
+          <ErpPageStar />
+        </PageHead>
+        {d.returns.length ? customerReturns : (
+          <Empty title={L("Keine Kundenretouren", "No customer returns")} />
+        )}
+      </div>
+    );
   return (
     <div className={`support-page ${styles.root}`}>
       <PageHead
-        title={L("Versand und Retouren", "Shipping and returns")}
+        title={
+          view === "shipments"
+            ? L("Sendungen", "Shipments")
+            : L("Versand und Retouren", "Shipping and returns")
+        }
         description={L(
           "Pakete, Etiketten und Sendungsverlauf je Lieferung.",
           "Parcels, labels and tracking for each delivery.",
         )}
-      />
+      >
+        <ErpPageStar />
+      </PageHead>
       {supplierDispatch && (
         <Link className="text-link" href={supplierDispatch}>
           {L("Lieferantenversand", "Supplier dispatch")}
@@ -445,31 +494,7 @@ export function ShippingView() {
             )}
         </article>
       ))}
-      {d.returns.map((r) => (
-        <article className="panel work-stack" key={r.id}>
-          <h2>
-            {L("Retoure", "Return")}: {r.externalKey}
-          </h2>
-          <p>{shippingText(r.state, de)}</p>
-          {write && r.state !== "received" && (
-            <ActionForm
-              title={`receive-${r.externalKey}`}
-              submit={L("Wareneingang buchen", "Record receipt")}
-              fields={[
-                {
-                  name: "confirmed",
-                  label: L(
-                    "Die Ware ist tatsächlich eingegangen.",
-                    "The goods have physically arrived.",
-                  ),
-                  type: "checkbox",
-                },
-              ]}
-              onSubmit={() => act(`/returns/${r.id}/receive`)}
-            />
-          )}
-        </article>
-      ))}
+      {view !== "shipments" && customerReturns}
     </div>
   );
 }

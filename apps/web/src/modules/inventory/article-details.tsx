@@ -1419,6 +1419,7 @@ function ArticleSections({
 
 export function ArticleDetails({
   detail,
+  stockOverview = false,
   attributeRevision = 0,
   draft,
   bundleDraft,
@@ -1441,6 +1442,7 @@ export function ArticleDetails({
   unitCatalog,
 }: {
   detail: ArticleDetail | null;
+  stockOverview?: boolean;
   attributeRevision?: number;
   draft: ArticleDraft;
   bundleDraft: BundleDraft;
@@ -1511,7 +1513,7 @@ export function ArticleDetails({
         ? "relations"
         : bundleDraft.dirty || bundleDraft.error
           ? "bom"
-          : full ? "master" : "overview";
+          : full ? "master" : stockOverview ? "positions" : "overview";
   useEffect(() => {
     if (!articleId || tab?.articleId === articleId) return;
     if (safetyDraft.dirty || safetyOrderLineId || sectionFromLink) setTab({ articleId, tab: "safety" });

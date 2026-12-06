@@ -1,4 +1,5 @@
 "use client";
+import { ErpPageStar } from "@/platform/erp/workspace";
 import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { X } from "lucide-react";
@@ -328,7 +329,9 @@ export function FinanceInvoices() {
         title={v.title}
         description={v.intro}
         eyebrow={word("moduleEyebrow")}
-      />
+      >
+        <ErpPageStar />
+      </PageHead>
       {notice && <Alert kind="success">{notice}</Alert>}
       {paying && chosen.length > 0 && (
         <section className="panel" aria-label={t.payment.title}>

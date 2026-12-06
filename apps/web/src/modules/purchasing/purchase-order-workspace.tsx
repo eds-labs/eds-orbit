@@ -1,5 +1,6 @@
 "use client";
 
+import { ErpPageStar } from "@/platform/erp/workspace";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -65,12 +66,11 @@ const defaultView: TableView<Column> = {
   ],
   sort: { id: "number", direction: "desc" },
 };
-const initialFilters: Filters = {
+const initialFilters: Omit<Filters, "status"> = {
   supplierQuery: "",
   articleQuery: "",
   issuedFrom: "",
   issuedTo: "",
-  status: "",
 };
 const statuses: Status[] = ["open", "partial", "completed", "cancelled"];
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -306,7 +306,9 @@ function Workspace({ owner }: { owner: boolean }) {
   const fullOrder = scopedId(params?.get("order") ?? null);
   const [selected, setSelected] = useState<string | null>(null);
   const activeId = fullOrder ?? selected;
-  const [filters, setFilters] = useState(initialFilters);
+  const status = statuses.find((value) => value === params?.get("status")) ?? "";
+  const [filterInputs, setFilterInputs] = useState(initialFilters);
+  const filters: Filters = { ...filterInputs, status };
   const [outstanding, setOutstanding] = useState<Outstanding>("");
   const [page, setPage] = useState(1);
   const [section, setSection] = useState<Section>("overview");
@@ -560,6 +562,7 @@ function Workspace({ owner }: { owner: boolean }) {
           <>
             <div ref={listHeading} tabIndex={-1}>
               <PageHead title={title} description="">
+                <ErpPageStar />
                 <Button asChild variant="outline">
                   <Link
                     href={`/p/${encodeURIComponent(project.id)}/purchasing`}
@@ -605,10 +608,15 @@ function Workspace({ owner }: { owner: boolean }) {
               </div>
             )}
             <OrderFilters
+              key={status}
               locale={locale}
               filters={filters}
-              onApply={(next) => {
-                setFilters(next);
+              onApply={({ status, ...next }) => {
+                const url = new URL(window.location.href);
+                if (status) url.searchParams.set("status", status);
+                else url.searchParams.delete("status");
+                window.history.replaceState(null, "", url);
+                setFilterInputs(next);
                 setPage(1);
                 setSelected(null);
               }}

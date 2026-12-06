@@ -75,6 +75,5 @@ export const inventoryModule: ServerModule = {
     "InventoryArticleIdentifier",
     "InventoryArticleUnit",
     "InventoryUnit",
-    "ProjectListPreference",
   ],
 };

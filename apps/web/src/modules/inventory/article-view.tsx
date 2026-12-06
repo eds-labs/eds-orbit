@@ -24,6 +24,7 @@ import { safetyPath, useSafetyDraft } from "./safety-draft";
 import { useInventoryArticleDraft } from "./article-drafts";
 import {
   articleIdFromPath,
+  articleVisit,
   ensureArticleReturn,
   readArticleList,
   rememberArticleList,
@@ -39,10 +40,13 @@ export function InventoryArticleView() {
   const { project, identity, locale } = useWorkspace();
   const pathname = usePathname();
   const router = useRouter();
-  const listHref = inventoryHref(project.id);
-  const entrance = pathname.replace(/\/$/, "") === `${listHref}/articles`;
+  const inventory = inventoryHref(project.id);
+  const entrance = pathname.replace(/\/$/, "") === `${inventory}/articles`;
   const articleId = articleIdFromPath(project.id, pathname);
   const scopeKey = `${project.workspaceId}:${project.id}:${identity.user.id}`;
+  const visit = articleVisit(scopeKey);
+  const listHref = inventory +
+    (visit?.articleId === articleId ? visit?.listSearch ?? "" : "");
   useEffect(() => {
     // The global project switcher opens the equivalent view without the old project's article ID.
     if (entrance) router.replace(listHref);

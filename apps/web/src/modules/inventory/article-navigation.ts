@@ -41,7 +41,7 @@ export type ListContext = {
   selectedId: string | null;
 };
 
-const initialContext: ListContext = {
+export const initialArticleList: ListContext = {
   q: "",
   category: "all",
   descendants: true,
@@ -52,7 +52,7 @@ const initialContext: ListContext = {
 const pages = new Map<string, ListContext>();
 
 export function readArticleList(scope: string) {
-  return pages.get(scope) ?? initialContext;
+  return pages.get(scope) ?? initialArticleList;
 }
 
 export function rememberArticleList(scope: string, context: ListContext) {
@@ -61,7 +61,7 @@ export function rememberArticleList(scope: string, context: ListContext) {
   pages.set(scope, context);
 }
 
-type Visit = { articleId: string; scroll?: { top: number; left: number } };
+type Visit = { articleId: string; listSearch?: string; scroll?: { top: number; left: number } };
 const visits = new Map<string, Visit>();
 
 // A same-tab visit carries only navigation metadata. The article draft has
@@ -75,6 +75,7 @@ function rememberVisit(scope: string, visit: Visit) {
 export function rememberArticleVisit(scope: string, articleId: string) {
   rememberVisit(scope, {
     articleId,
+    listSearch: window.location.search,
     scroll: { top: window.scrollY, left: window.scrollX },
   });
 }

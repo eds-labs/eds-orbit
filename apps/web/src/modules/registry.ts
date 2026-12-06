@@ -17,6 +17,7 @@ import {
   CircleCheck,
   HardDrive,
   Home,
+  LayoutDashboard,
   Link2,
   MessageCircle,
   ScrollText,
@@ -32,6 +33,9 @@ import type {
 import { Decisions } from "@/platform/shell/decisions";
 import { AgentsView } from "@/platform/agents/agents-view";
 import { DrivePage } from "@/platform/drive/drive-page";
+import { erpDashboard } from "../../../../packages/module-contracts/src/erp-navigation";
+import { ErpDashboard } from "@/platform/erp/workspace";
+import { ErpFavoritesWidget } from "@/platform/erp/favorites";
 import { ProjectHome } from "@/platform/shell/home";
 import { SystemStatusCard } from "@/platform/shell/system-status";
 import { OrbitChat } from "@/components/chat";
@@ -159,6 +163,13 @@ const platformAttention: Readonly<Record<string, AttentionRenderer>> = {
 
 export const webRegistry: WebRegistry = {
   platform: [
+    {
+      key: erpDashboard.routeKey,
+      path: erpDashboard.path,
+      component: ErpDashboard,
+      navGroup: "project",
+      nav: { label: erpDashboard.label, icon: LayoutDashboard, order: 0 },
+    },
     {
       key: "home",
       path: "",
@@ -290,6 +301,13 @@ export const webRegistry: WebRegistry = {
   ],
   attention: platformAttention,
   homeWidgets: [{
+    id: erpDashboard.widgetId,
+    feature: erpDashboard.widgetFeature,
+    title: { en: "ERP quick access", de: "ERP-Schnellzugriff" },
+    description: { en: "Your ERP favorites in this project.", de: "Deine ERP-Favoriten in diesem Projekt." },
+    defaultSize: "wide",
+    component: ErpFavoritesWidget,
+  }, {
     id: "platform.system-status",
     title: label("systemStatus"),
     description: {

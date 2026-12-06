@@ -1,5 +1,6 @@
 "use client";
 
+import { ErpPageStar } from "@/platform/erp/workspace";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -15,7 +16,6 @@ import {
 import { patch, put } from "@/lib/api";
 import { useDocumentVisible } from "@/lib/use-document-visible";
 import { accessReaches, moduleUsable } from "@/platform/shell/routes";
-import { BusinessWorkspaceNavigation } from "@/platform/shell/business-workspace-navigation";
 import { useShell } from "@/platform/shell/shell-context";
 import { PartnerNumberingDialog } from "@/platform/ui/partner-numbering-dialog";
 import { PageHead } from "@/platform/ui/collection";
@@ -1000,7 +1000,6 @@ function Workspace() {
           </nav>
         ) : (
           <div className={styles.stack}>
-            <BusinessWorkspaceNavigation activeKey="purchasing-suppliers" />
             {groupContext}
           </div>
         )
@@ -1035,6 +1034,7 @@ function Workspace() {
           <>
             <div ref={listHeading} tabIndex={-1}>
               <PageHead title={L("Lieferanten", "Suppliers")} description="">
+                <ErpPageStar />
                 {canReadPurchasingDetails && (
                   <Button asChild variant="outline">
                     <Link href={ordersHref}>

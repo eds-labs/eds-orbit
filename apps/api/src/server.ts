@@ -228,6 +228,7 @@ import {
 } from "./platform/notifications/routes.ts";
 import { notificationsEnabled } from "./platform/notifications/members.ts";
 import { registerHomeLayoutRoutes } from "./platform/home/routes.ts";
+import { registerErpFavoriteRoutes } from "./platform/erp/favorites.ts";
 import { registerAttentionRoutes } from "./platform/attention/routes.ts";
 import {
   isAdministrationRoute,
@@ -590,6 +591,7 @@ export async function buildServer(
   // What needs the member's attention in the project (UI restructure §4.1).
   registerAttentionRoutes(app, auth);
   registerHomeLayoutRoutes(app, auth, config.ORBIT_HOME_WIDGETS === "true");
+  registerErpFavoriteRoutes(app, auth);
   registerTaskRoutes(app, auth);
   // System administration, organization settings, invitations and the
   // user's own account (ADR 0013).

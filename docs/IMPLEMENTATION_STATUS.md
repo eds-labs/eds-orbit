@@ -1,5 +1,13 @@
 # Implementation status
 
+## ERP navigation, dashboard and favorites (2026-12-06, local)
+
+The business sidebar opens one project ERP dashboard and an ERP tree composed of
+current, authorized destinations. The tree and dashboard share personal favorites
+backed by an existing scoped preference row. Article categories and record sections
+use the same context rail. The project Home widget is opt-in. See the [route mapping,
+contracts and local verification](erp/requirements/navigation-dashboard-favorites.md).
+
 ## Full Inventory article editor (2026-12-01, local)
 
 The article list opens a dedicated project-scoped record page for General,

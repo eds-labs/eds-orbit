@@ -82,7 +82,8 @@ export function useRecordTransition({
         destination.origin !== location.origin ||
         (preserveDraftOnPath && destination.pathname === preserveDraftOnPath) ||
         (destination.pathname === location.pathname &&
-          destination.search === location.search)
+          destination.search === location.search &&
+          link.dataset.recordNavigation !== "reset")
       )
         return;
       event.preventDefault();

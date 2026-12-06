@@ -180,6 +180,7 @@ export const platformDeclaration: PlatformDeclaration = {
     "NotificationPreference",
     "ProjectCompanyData",
     "ProjectHomeLayout",
+    "ProjectListPreference",
     "ProjectModule",
     "Entity",
     "EntityVersion",

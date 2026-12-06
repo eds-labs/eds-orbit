@@ -12722,16 +12722,18 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/navigation-dashboard-favorites.md#local-verification",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ux-003"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "The ERP navigation package persists personal favorites and canonical presets. Named filter views remain part of AP05.",
         "Observed — Inventory persists a personal layout and sort. Search, category/location and page are remembered only in article-navigation.ts tab memory.",
         "Gap or follow-up — Persist explicit named filters/views per user/list with safe schema evolution and independent sharing decisions.",
         "Audit dependencies — UX-001, CF-021"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-06T15:52:48Z"
     },
     {
       "requirementId": "UX-004",
@@ -12782,16 +12784,18 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/navigation-dashboard-favorites.md#local-verification",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ux-006"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "The ERP tree and existing record navigation share a single context slot. Broader adoption in future record workspaces remains open.",
         "Observed — The Inventory detail deep link uses ArticleSections in the context slot. The full view shares the quick form/draft and returns to list context.",
         "Gap or follow-up — Finish domain sections as their owner APIs land and roll the navigation/edit data pattern out to intended record types.",
         "Audit dependencies — UX-004, UX-005, CF-018"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-06T15:52:48Z"
     },
     {
       "requirementId": "UX-007",

@@ -31,7 +31,10 @@ describe("home widget registry", () => {
   });
 
   it("keeps the previous cards in order and leaves new ones in the catalog", () => {
-    expect(defaultHomeLayout(all).map(({ id }) => id)).toEqual([
+    const withErp = availableHomeWidgets(webRegistry, states, { erpFavorites: true });
+    expect(all.some(({ id }) => id === "erp.favorites")).toBe(false);
+    expect(withErp.some(({ id }) => id === "erp.favorites")).toBe(true);
+    expect(defaultHomeLayout(withErp).map(({ id }) => id)).toEqual([
       "support.overview",
       "work.overview",
       "issues.overview",

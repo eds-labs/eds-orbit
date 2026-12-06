@@ -1,4 +1,5 @@
 "use client";
+import { ErpPageStar } from "@/platform/erp/workspace";
 import Link from "next/link";
 import { ActionForm, formText } from "@/platform/ui/action-form";
 import { useFinanceAccess } from "./access";
@@ -14,8 +15,6 @@ import {
 } from "@/components/ui/primitives";
 import { api, post, put, useMutation, useResource } from "@/lib/api";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
-import { RecordWorkspace } from "@/platform/ui/record-workspace";
-import { BusinessWorkspaceNavigation } from "@/platform/shell/business-workspace-navigation";
 import { useShell } from "@/platform/shell/shell-context";
 import { financePath } from "./api";
 import { PartnerCalendarHistory } from "./partner-calendar-history";
@@ -60,9 +59,7 @@ export function ClientRecords() {
   const { locale } = useWorkspace();
   const de = locale === "de";
   return (
-    <RecordWorkspace
-      navigation={<BusinessWorkspaceNavigation activeKey="crm" />}
-    >
+    <>
       <PageHead
         title={de ? "Kontakte & Dokumente" : "Contacts & documents"}
         description={
@@ -70,9 +67,11 @@ export function ClientRecords() {
             ? "Importierte CRM-Kontakte und freigegebene Dokumente je Geschäftspartner."
             : "Imported CRM contacts and released documents for each business partner."
         }
-      />
+      >
+        <ErpPageStar />
+      </PageHead>
       <ClientRecordContent />
-    </RecordWorkspace>
+    </>
   );
 }
 

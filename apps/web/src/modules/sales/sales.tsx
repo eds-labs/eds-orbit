@@ -1,4 +1,5 @@
 "use client";
+import { ErpPageStar } from "@/platform/erp/workspace";
 import styles from "@/platform/ui/operations.module.css";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -331,7 +332,9 @@ export function SalesView() {
           "Angebot, Reservierung, Teillieferung und Rechnung mit offenem Rückstand.",
           "Offers, reservations, partial deliveries and invoices with outstanding quantities.",
         )}
-      />
+      >
+        <ErpPageStar />
+      </PageHead>
       {isOwner && (
         <details className="panel">
           <summary>

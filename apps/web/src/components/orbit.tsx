@@ -86,7 +86,7 @@ import {
 } from "@/platform/shell/nav-groups";
 import { shellLinks } from "@/platform/shell/shell-links";
 import { ModuleNavigation } from "@/platform/shell/module-navigation";
-import { NavBadge, SidebarNav } from "@/platform/shell/sidebar-nav";
+import { NavBadge } from "@/platform/shell/sidebar-nav";
 import { useNavigationCounts } from "@/platform/shell/nav-counts";
 import { useScrollTopOnNavigate } from "@/platform/shell/scroll-reset";
 import { redirectScreen } from "@/platform/shell/redirect-screen";
@@ -138,6 +138,19 @@ import {
   type OldAddress,
   type Redirect,
 } from "@/platform/settings-center/redirects";
+import { erpDashboard } from "../../../../packages/module-contracts/src/erp-navigation";
+import {
+  erpAreaId,
+  isErpRoute,
+  projectErpNavigation,
+} from "@/platform/erp/navigation";
+import {
+  ErpBreadcrumbs,
+  ErpRouteWorkspace,
+  ErpSection,
+  ErpSidebarNav,
+} from "@/platform/erp/workspace";
+import { ErpFavoritesMutationError } from "@/platform/erp/favorites";
 import { PLATFORM_TAB_KEYS } from "@/platform/settings-center/sections/project";
 
 const LAST_PROJECT = "orbit.project";
@@ -691,7 +704,11 @@ function OrbitSession({
       partnerOverview: active.find((module) => module.partnerOverview)?.partnerOverview,
       homeWidgets:
         features.homeWidgets === true
-          ? availableHomeWidgets(registry, states ?? [], features)
+          ? (scopedFeatures) =>
+              availableHomeWidgets(registry, states ?? [], {
+                ...features,
+                ...scopedFeatures,
+              })
           : undefined,
       hrefOf,
       ...shellLinks({
@@ -766,15 +783,17 @@ function OrbitSession({
   );
   const navigation = useMemo(() => {
     if (!base || !project) return null;
-    return businessNavigation(
-      withCenterEntry(
-        withSettingsLinks(
-          buildNavGroups(base.table.routes, base.modules),
-          base.modules,
-          moduleSettingsHref({
-            projectId: project.id,
-            platformKeys: PLATFORM_TAB_KEYS,
-          }),
+    return projectErpNavigation(
+      businessNavigation(
+        withCenterEntry(
+          withSettingsLinks(
+            buildNavGroups(base.table.routes, base.modules),
+            base.modules,
+            moduleSettingsHref({
+              projectId: project.id,
+              platformKeys: PLATFORM_TAB_KEYS,
+            }),
+          ),
         ),
       ),
     );
@@ -796,6 +815,7 @@ function OrbitSession({
   const pageTrail = trail.join(" / ");
   const manageTitle = manageTitleKey(center?.kind ?? null);
   useEffect(() => {
+    if (project && isErpRoute(activeRoute)) return;
     const page = manageTitle
       ? t(manageTitle)
       : place.kind === "organizations"
@@ -1216,7 +1236,10 @@ function OrbitSession({
     );
   })();
   const navGroups = navigation.groups;
-  const activeEntry = businessActiveKey(navigation, route);
+  const erpPage = isErpRoute(route);
+  const activeEntry = erpPage
+    ? erpDashboard.routeKey
+    : businessActiveKey(navigation, route);
   const mobileBar = businessMobileEntries(navigation);
   const mobileCurrent = mobileCurrentKey(mobileBar, route);
   const badges = navBadges(attention);
@@ -1264,8 +1287,28 @@ function OrbitSession({
           </option>
         ));
   const label = (r: Route) => r.nav?.label[locale] ?? r.key;
-  return withAssistant(
+  const content = route?.component ? <route.component /> : null;
+  const availabilityRevision = JSON.stringify([
+    revision,
+    shell.modules.map(({ id, enabled, access }) => [id, enabled, access]),
+  ]);
+  const projectShell = (children: ReactNode) => (
     <ShellContext.Provider value={shell}>
+      <WorkspaceContext.Provider
+        value={workspaceValue(project, canEdit, isOwner)}
+      >
+        <ErpSection
+          route={route}
+          enabled={Boolean(knownStates) && !currentModuleError}
+          availabilityRevision={availabilityRevision}
+        >
+          {children}
+        </ErpSection>
+      </WorkspaceContext.Provider>
+    </ShellContext.Provider>
+  );
+  return withAssistant(
+    projectShell(
       <div className={cn("orbit", compact && "sidebar-layout-compact")}>
         <a href="#main" className="skip-link">
           Skip to content
@@ -1364,10 +1407,12 @@ function OrbitSession({
             <Building2 size={16} aria-hidden="true" />
             <span>{organizationLinkLabel}</span>
           </Link>
-          <SidebarNav
+          <ErpSidebarNav
             groups={navGroups}
             activeKey={activeEntry}
-            activeGroupId={activeEntry ? businessAreaOf(route) : undefined}
+            activeGroupId={
+              erpPage ? erpAreaId : activeEntry ? businessAreaOf(route) : undefined
+            }
             navigationKey={pathname}
             scope={{
               userId: me.user.id,
@@ -1419,7 +1464,9 @@ function OrbitSession({
               )}
               <span>{project.name}</span>
               <span aria-hidden="true">/</span>
-              {route ? (
+              {route && erpPage ? (
+                <ErpBreadcrumbs route={route} />
+              ) : route ? (
                 trail.map((part, i, all) =>
                   i < all.length - 1 ? (
                     <span key={i}>
@@ -1452,59 +1499,58 @@ function OrbitSession({
           </div>
           <main id="main" className="main">
             {signout.error && <Alert kind="error">{signout.error}</Alert>}
-            <WorkspaceContext.Provider
-              value={workspaceValue(project, canEdit, isOwner)}
+            {!erpPage && <ErpFavoritesMutationError />}
+            {/* Remounts when modules switch: module sections bring hooks. */}
+            <div
+              key={`${project.id}:${route?.key ?? "not-found"}:${shell.modules
+                .filter((m) => m.enabled)
+                .map((m) => m.id)
+                .join(",")}`}
             >
-              {/* Remounts when modules switch: module sections bring hooks. */}
-              <div
-                key={`${project.id}:${route?.key ?? "not-found"}:${shell.modules
-                  .filter((m) => m.enabled)
-                  .map((m) => m.id)
-                  .join(",")}`}
-              >
-                {currentModuleError && (
-                  <div role="alert">
-                    <p>
-                      {locale === "de"
-                        ? "Modulverfügbarkeit konnte nicht geladen werden."
-                        : "Module availability could not be loaded."}
-                    </p>
-                    <Button onClick={moduleStates.refresh}>
-                      {locale === "de" ? "Erneut versuchen" : "Try again"}
-                    </Button>
-                  </div>
-                )}
-                {!canEdit && route && <Alert>{t("viewer")}</Alert>}
-                {!route?.component ? (
-                  // An old settings address has no page: the redirect decides it.
-                  <NotFound t={t} homeHref={homeHref} />
-                ) : waitsForModuleStates(
-                    currentModuleStates,
-                    currentModuleError,
-                    lastStates,
-                    project.id,
-                  ) ? (
-                  // Wait for the current project before mounting its module view.
-                  <Loading label={t("loading")} />
-                ) : moduleOff && currentModuleError ? null : moduleOff ? (
-                  <ModuleOff t={t} homeHref={homeHref} noAccess={noAccess} />
-                ) : (
-                  <>
-                    {localGroup && (
-                      <ModuleNavigation
-                        group={localGroup}
-                        activeKey={localActive}
-                        locale={locale}
-                        hrefOf={(entry) => navEntryHref(entry, project.id)}
-                        counts={badges.counts}
-                        urgent={badges.urgent}
-                      />
-                    )}
-                    <route.component />
-                  </>
-                )}
-              </div>
-            </WorkspaceContext.Provider>
+              {currentModuleError && (
+                <div role="alert">
+                  <p>
+                    {locale === "de"
+                      ? "Modulverfügbarkeit konnte nicht geladen werden."
+                      : "Module availability could not be loaded."}
+                  </p>
+                  <Button onClick={moduleStates.refresh}>
+                    {locale === "de" ? "Erneut versuchen" : "Try again"}
+                  </Button>
+                </div>
+              )}
+              {!canEdit && route && <Alert>{t("viewer")}</Alert>}
+              {!route?.component ? (
+                // An old settings address has no page: the redirect decides it.
+                <NotFound t={t} homeHref={homeHref} />
+              ) : waitsForModuleStates(
+                  currentModuleStates,
+                  currentModuleError,
+                  lastStates,
+                  project.id,
+                ) ? (
+                // Wait for the current project before mounting its module view.
+                <Loading label={t("loading")} />
+              ) : moduleOff && currentModuleError ? null : moduleOff ? (
+                <ModuleOff t={t} homeHref={homeHref} noAccess={noAccess} />
+              ) : (
+                <>
+                  {!erpPage && localGroup && (
+                    <ModuleNavigation
+                      group={localGroup}
+                      activeKey={localActive}
+                      locale={locale}
+                      hrefOf={(entry) => navEntryHref(entry, project.id)}
+                      counts={badges.counts}
+                      urgent={badges.urgent}
+                    />
+                  )}
+                  {erpPage ? (
+                    <ErpRouteWorkspace route={route}>{content}</ErpRouteWorkspace>
+                  ) : content}
+                </>
+              )}
+            </div>
             <footer className="page-footer">
               <span>{t("protected")}</span>
               <span>EDS Orbit · RC</span>
@@ -1560,8 +1606,8 @@ function OrbitSession({
             />
           </Modal>
         )}
-      </div>
-    </ShellContext.Provider>,
+      </div>,
+    ),
     true,
   );
 }

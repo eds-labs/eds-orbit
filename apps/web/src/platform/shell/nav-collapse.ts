@@ -5,17 +5,18 @@ export type NavCollapseScope = {
 };
 
 /** A new schema deliberately ignores the former unscoped module-group state. */
-export function collapseStorageKey(scope: NavCollapseScope): string {
-  return `orbit.nav.business.v1:${[scope.userId, scope.workspaceId, scope.projectId].map(encodeURIComponent).join(":")}`;
+export function collapseStorageKey(scope: NavCollapseScope, namespace = "business"): string {
+  return `orbit.nav.${namespace}.v1:${[scope.userId, scope.workspaceId, scope.projectId].map(encodeURIComponent).join(":")}`;
 }
 
 export function readOpenGroups(
   scope: NavCollapseScope,
   activeGroupId?: string,
+  namespace?: string,
 ): Set<string> {
   try {
     const value: unknown = JSON.parse(
-      localStorage.getItem(collapseStorageKey(scope)) ?? "null",
+      localStorage.getItem(collapseStorageKey(scope, namespace)) ?? "null",
     );
     if (
       value &&
@@ -40,10 +41,11 @@ export function readOpenGroups(
 export function writeOpenGroups(
   scope: NavCollapseScope,
   open: ReadonlySet<string>,
+  namespace?: string,
 ): void {
   try {
     localStorage.setItem(
-      collapseStorageKey(scope),
+      collapseStorageKey(scope, namespace),
       JSON.stringify({ version: 1, open: [...open] }),
     );
   } catch {

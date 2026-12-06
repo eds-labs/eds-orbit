@@ -1,5 +1,6 @@
 "use client";
 
+import { ErpPageStar } from "@/platform/erp/workspace";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { z } from "zod";
@@ -23,7 +24,6 @@ import {
   type TableView,
 } from "@/platform/ui/record-workspace";
 import { useRecordTransition } from "@/platform/ui/record-transition";
-import { BusinessWorkspaceNavigation } from "@/platform/shell/business-workspace-navigation";
 import { accessReaches } from "@/platform/shell/routes";
 import { useShell } from "@/platform/shell/shell-context";
 import { useFinanceAccess } from "./access";
@@ -760,7 +760,6 @@ function ScopedWorkspace({
           />
         ) : (
           <div className="space-y-4">
-            <BusinessWorkspaceNavigation activeKey="crm-partners" />
             <PartnerNavigation
               label={L("Partneransichten", "Partner views")}
               groups={[{ choices: contexts }]}
@@ -803,6 +802,7 @@ function ScopedWorkspace({
               "Shared partner identities and CRM master data",
             )}
           >
+            <ErpPageStar />
             {write && (
               <Button
                 type="button"

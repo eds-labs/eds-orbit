@@ -1,0 +1,130 @@
+.rail,
+.tree,
+.branch {
+  display: grid;
+  gap: 4px;
+  min-inline-size: 0;
+}
+.rail {
+  gap: 8px;
+  position: sticky;
+  inset-block-start: 10px;
+  max-block-size: calc(100dvh - 26px);
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding: 2px 3px 4px;
+}
+.tree {
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.tree:focus {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.tree ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-inline-size: 0;
+}
+.tree .children {
+  margin-inline-start: 9px;
+  border-inline-start: 1px solid var(--border);
+  padding-inline-start: 4px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+}
+.row > a,
+.disclosure {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 34px;
+  padding: 4px 6px;
+  border-radius: 7px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.row > a:hover,
+.row > a[aria-current] {
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+}
+.row > a[aria-current] {
+  font-weight: 650;
+}
+.row svg {
+  flex: 0 0 auto;
+}
+.disclosure {
+  font: inherit;
+  font-weight: 650;
+  justify-content: flex-start;
+}
+.chevron[aria-expanded="true"] svg,
+.disclosure[aria-expanded="true"] svg,
+.mobileToggle[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+.chevron {
+  flex: 0 0 auto;
+  inline-size: 30px;
+  padding-inline: 0;
+}
+.contextToggle,
+.mobileToggle {
+  inline-size: 100%;
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: start;
+}
+.mobileToggle {
+  display: none;
+}
+.local:empty,
+.contextToggle[hidden],
+.tree[hidden] {
+  display: none;
+}
+@media (max-width: 1020px) {
+  .frame.frame {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rail {
+    position: static;
+    max-block-size: none;
+    overflow: visible;
+  }
+  .mobileToggle {
+    display: flex;
+  }
+  .tree[data-mobile-collapsed="true"] {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .row > a,
+  .disclosure {
+    min-block-size: 44px;
+  }
+  .chevron {
+    inline-size: 44px;
+  }
+}
+.rail:not(:has(.local:not(:empty))) .contextToggle,
+.rail[data-local="true"]:has(.local:not(:empty)) :is(.tree, .mobileToggle) {
+  display: none;
+}
+
+.dashboardWidgets {
+  display: grid;
+  gap: var(--page-gutter);
+  min-inline-size: 0;
+}

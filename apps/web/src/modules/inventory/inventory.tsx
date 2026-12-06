@@ -1,5 +1,6 @@
 "use client";
 
+import { ErpPageStar, useErpExplicitOpen } from "@/platform/erp/workspace";
 import {
   useEffect,
   useId,
@@ -72,6 +73,7 @@ import {
   articleVisit,
   clearArticleVisit,
   rememberArticleVisit,
+  initialArticleList,
   readArticleList,
   rememberArticleList,
   type ListContext,
@@ -132,10 +134,22 @@ function ArticleWorkspace({
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const params = useSearchParams();
   const safetyOrderLineId = params.get("safetyOrderLineId");
+  const stockOverview = params.get("view") === "stock";
+  const categoryOverview = params.get("view") === "categories";
+  const canonical = params.has("erpView");
+  const explicitOpen = useErpExplicitOpen();
+  const visit = articleVisit(scopeKey);
+  const fromEditor = Boolean(
+    !explicitOpen && visit && (!canonical || visit.listSearch === `?${params}`),
+  );
+  useEffect(() => {
+    if (explicitOpen) clearArticleVisit(scopeKey);
+  }, [explicitOpen, scopeKey]);
   const { project } = useWorkspace();
   const contentLanguage = useId();
   const [context, setContext] = useState(() => {
-    const remembered = readArticleList(scopeKey);
+    const remembered =
+      canonical && !fromEditor ? initialArticleList : readArticleList(scopeKey);
     const manufacturerId = params.get("manufacturerId");
     const brandId = params.get("brandId");
     const itemGroupId = params.get("itemGroupId");
@@ -210,7 +224,7 @@ function ArticleWorkspace({
   const listHeadingId = useId();
   const listHeading = useRef<HTMLHeadingElement>(null);
   const listSection = useRef<HTMLElement>(null);
-  const returning = useRef(articleVisit(scopeKey));
+  const returning = useRef(fromEditor ? visit : undefined);
   const quickDetails = useRef<HTMLDivElement>(null);
   const preference = useArticleListPreference(
     scopeKey,
@@ -724,12 +738,21 @@ function ArticleWorkspace({
     <RecordWorkspace navigation={categoryNavigation}>
       <div className={styles.main}>
         <PageHead
-          title={L("Warenwirtschaft", "Inventory")}
+          title={
+            stockOverview
+              ? L("Bestandsübersicht", "Stock overview")
+              : categoryOverview
+                ? L("Kategorien", "Categories")
+                : canonical
+                  ? L("Artikel", "Articles")
+                  : L("Warenwirtschaft", "Inventory")
+          }
           description={L(
             "Artikel, Lagerbestände und Bestandsbuchungen",
             "Articles, stock and stock bookings",
           )}
         >
+          <ErpPageStar />
           {write && !unavailable && (
             <div className={styles.pageActions}>
               <Button
@@ -1205,6 +1228,7 @@ function ArticleWorkspace({
           <ArticleDetails
             attributeRevision={attributeRevision}
             detail={article}
+            stockOverview={stockOverview}
             draft={draft}
             bundleDraft={bundleDraft}
             relationDraft={relationDraft}

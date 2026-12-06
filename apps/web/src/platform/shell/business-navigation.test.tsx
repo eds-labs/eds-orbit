@@ -121,6 +121,7 @@ describe("business navigation projection", () => {
       "Zusammenarbeit",
     ]);
     expect(labels("erp-inventory", "de")).toEqual([
+      "ERP-Dashboard",
       "Kunden & Lieferanten",
       "Vertrieb",
       "Artikel & Lager",
@@ -251,6 +252,7 @@ describe("business navigation projection", () => {
         .find((group) => group.id === "erp-inventory")!
         .entries.map((entry) => entry.key),
     ).toEqual([
+      "erp-dashboard",
       "purchasing-suppliers",
       "inventory",
       "inventory-manufacturers",

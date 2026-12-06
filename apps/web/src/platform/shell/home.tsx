@@ -1,4 +1,6 @@
 "use client";
+import { erpDashboard } from "../../../../../packages/module-contracts/src/erp-navigation";
+import { useErpAvailable } from "../erp/workspace";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -71,8 +73,10 @@ const fill = (template: string, values: Record<string, string>) =>
   template.replace(/\{(\w+)\}/g, (all, key: string) => values[key] ?? all);
 
 export function ProjectHome() {
+  const erpAvailable = useErpAvailable();
   const { identity, project, locale, t, refresh } = useWorkspace();
   const shell = useShell();
+  const widgets = shell.homeWidgets?.({ [erpDashboard.widgetFeature]: erpAvailable });
   const attention = useAttention();
   const now = new Date();
   const name = identity.user.name?.trim().split(/\s+/)[0];
@@ -141,8 +145,8 @@ export function ProjectHome() {
           </ul>
         )}
       </section>
-      {shell.homeWidgets ? (
-        <HomeWidgets key={`${identity.user.id}:${project.id}`} widgets={shell.homeWidgets} />
+      {widgets ? (
+        <HomeWidgets key={`${identity.user.id}:${project.id}`} widgets={widgets} />
       ) : (
         <div className="home-cards">
           {shell.homeSections.map(({ moduleId, component: Section }) => (

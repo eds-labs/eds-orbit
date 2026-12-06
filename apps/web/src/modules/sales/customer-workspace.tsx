@@ -1,5 +1,6 @@
 "use client";
 
+import { ErpPageStar } from "@/platform/erp/workspace";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { z } from "zod";
@@ -13,7 +14,6 @@ import {
   Modal,
 } from "@/components/ui/primitives";
 import { ApiError, patch, post, put, useResource } from "@/lib/api";
-import { BusinessWorkspaceNavigation } from "@/platform/shell/business-workspace-navigation";
 import { accessReaches, moduleUsable } from "@/platform/shell/routes";
 import { useShell } from "@/platform/shell/shell-context";
 import { AppLink } from "@/platform/ui/app-link";
@@ -697,7 +697,6 @@ function ScopedCustomers() {
           </aside>
         ) : (
           <>
-            <BusinessWorkspaceNavigation activeKey="sales-customers" />
             <aside
               className="mt-3 grid gap-3"
               aria-label={L("Kundenfilter", "Customer filters")}
@@ -804,6 +803,7 @@ function ScopedCustomers() {
               </h1>
             </div>
             <div className="page-actions">
+              <ErpPageStar />
               {write &&
                 (listLoading ||
                   Boolean(list?.total) ||

@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  createContext,
+  useContext,
   useId,
   useLayoutEffect,
   useRef,
@@ -8,6 +10,7 @@ import {
   type DragEvent,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import {
   ArrowDown,
   ArrowUp,
@@ -15,18 +18,32 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { Button, Input, Tabs } from "@/components/ui/primitives";
+import { cn } from "@/lib/utils";
 import type { Locale } from "@/lib/i18n";
 import styles from "./record-workspace.module.css";
+
+/** A surrounding workspace can host a record's navigation in its own rail. */
+export const RecordNavigationSlot = createContext<{ host: HTMLElement | null } | null>(null);
 
 export function RecordWorkspace({
   navigation,
   children,
+  className,
 }: {
   navigation: ReactNode;
   children: ReactNode;
+  className?: string;
 }) {
+  const slot = useContext(RecordNavigationSlot);
+  if (slot)
+    return (
+      <>
+        {slot.host && navigation && createPortal(navigation, slot.host)}
+        <div className={styles.content}>{children}</div>
+      </>
+    );
   return (
-    <div className={styles.workspace}>
+    <div className={cn(styles.workspace, className)}>
       <div className={styles.context}>{navigation}</div>
       <div className={styles.content}>{children}</div>
     </div>

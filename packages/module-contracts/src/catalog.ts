@@ -1,3 +1,5 @@
+import { erpDashboard } from "./erp-navigation.ts";
+
 /** Authoritative transport-neutral product definitions. No handlers, React or database imports. */
 export const MODULE_GROUPS = {
   "sales-commerce": { en: "Sales and commerce", de: "Vertrieb und Handel" },
@@ -52,6 +54,7 @@ export type ModuleNavigation = {
 export const PLATFORM_NAVIGATION: Readonly<Record<string, {
   area: BusinessAreaId | "top"; order: number; label: NavigationLabel;
 }>> = {
+  [erpDashboard.routeKey]: { area: "erp-inventory", order: 0, label: erpDashboard.label },
   home: { area: "top", order: 0, label: { en: "Overview", de: "Übersicht" } },
   chat: { area: "top", order: 10, label: { en: "Orbit Chat", de: "Orbit Chat" } },
   drive: { area: "knowledge-documents", order: 20, label: { en: "Google Drive", de: "Google Drive" } },
