@@ -20,6 +20,7 @@ Alle wesentlichen Änderungen am Codex Project Framework werden in dieser Datei 
 
 ### Fixed
 
+- Open affected assignment runs directly from Marketing status warnings, explain retry availability, and exclude attempts superseded by a retry from the warning count.
 - Give encrypted Orbit backups 4 GiB of temporary space for the database dump and its encrypted copy.
 
 ## [0.1.0-rc.1] - 2026-09-17

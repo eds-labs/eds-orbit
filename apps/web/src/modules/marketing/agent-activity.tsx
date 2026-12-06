@@ -55,6 +55,10 @@ export type HealthIssue = {
   code: string;
   severity: "warning" | "problem";
   count: number;
+  runs?: Pick<
+    ActivityRun,
+    "id" | "assignmentId" | "assignmentName" | "updatedAt"
+  >[];
 };
 export type AgentActivity = {
   timezone: string;
@@ -145,11 +149,15 @@ const issueLink: Record<string, string> = {
   DRAFTS_AWAIT_RELEASE: "/approvals",
   POSTS_BLOCKED: "/approvals",
   DRAFT_HANDOFF_UNCLEAR: "/approvals",
-  RUN_FAILED: "/operations",
-  RUN_PARTIAL: "/operations",
   // Pause and resume are on the operations page.
   PROJECT_PAUSED: "/operations",
 };
+const affectedRunHref = (
+  assignmentsHref: string,
+  run: NonNullable<HealthIssue["runs"]>[number],
+) =>
+  `${assignmentsHref}?${new URLSearchParams({ assignment: run.assignmentId, run: run.id })}`;
+
 const nextText: Record<NextItem["kind"], { icon: LucideIcon; label: Text }> = {
   run_start: { icon: CalendarClock, label: ["Run starts", "Lauf startet"] },
   post: { icon: Send, label: ["Post goes out", "Post geht raus"] },
@@ -526,6 +534,7 @@ export function AgentActivityPanel() {
   return (
     <AgentActivityView
       data={data}
+      projectId={project.id}
       locale={locale}
       now={now}
       error={error}
@@ -537,6 +546,7 @@ export function AgentActivityPanel() {
 
 export function AgentActivityView({
   data,
+  projectId,
   locale,
   now,
   error = false,
@@ -544,6 +554,7 @@ export function AgentActivityView({
   onSelect = () => undefined,
 }: {
   data: AgentActivity;
+  projectId: string;
   locale: string;
   now: number;
   error?: boolean;
@@ -554,6 +565,7 @@ export function AgentActivityView({
   const run = data.runs.find((r) => r.id === selected) ?? data.runs[0] ?? null;
   const live = run && ["planned", "running"].includes(run.status);
   const state = data.health.state;
+  const assignmentsHref = `/p/${projectId}/marketing/assignments`;
   return (
     <section
       className="panel agent-activity"
@@ -666,10 +678,40 @@ export function AgentActivityView({
                   issue.code,
                   issue.code,
                 ])[de ? 1 : 0];
-                const href = issueLink[issue.code];
+                const affected = issue.runs ?? [];
+                const isRunIssue =
+                  issue.code === "RUN_FAILED" || issue.code === "RUN_PARTIAL";
+                const href =
+                  affected.length === 1
+                    ? affectedRunHref(assignmentsHref, affected[0]!)
+                    : isRunIssue
+                      ? assignmentsHref
+                      : issueLink[issue.code];
                 return (
                   <li key={issue.code} className={`issue-${issue.severity}`}>
-                    {href ? (
+                    {affected.length > 1 ? (
+                      <details>
+                        <summary>{text}</summary>
+                        <div className="agent-issue-runs">
+                          {affected.map((run) => (
+                            <AppLink
+                              key={run.id}
+                              href={affectedRunHref(assignmentsHref, run)}
+                            >
+                              <span>
+                                {run.assignmentName ??
+                                  (de ? "Auftrag" : "Assignment")}
+                                <br />
+                                <time dateTime={run.updatedAt}>
+                                  {when(run.updatedAt, locale, data.timezone)}
+                                </time>
+                              </span>
+                              <ArrowRight aria-hidden="true" />
+                            </AppLink>
+                          ))}
+                        </div>
+                      </details>
+                    ) : href ? (
                       <AppLink href={href}>
                         {text}
                         <ArrowRight aria-hidden="true" />

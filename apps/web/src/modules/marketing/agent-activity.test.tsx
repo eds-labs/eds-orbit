@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
+  AgentActivityView,
   AgentGraph,
+  type AgentActivity,
   layoutGraph,
   type ActivityRun,
   type ActivityStep,
@@ -120,5 +122,56 @@ describe("AgentGraph", () => {
       expect(html).toContain(label);
     expect(html).toContain("ready");
     expect(html).not.toContain("animateMotion");
+  });
+});
+
+describe("AgentActivityView run warnings", () => {
+  const affected = [
+    { ...run([], "partial"), id: "original" },
+    { ...run([], "failed"), id: "second" },
+  ];
+  const renderWarning = (runs: typeof affected) => {
+    const activity: AgentActivity = {
+      timezone: "Europe/Berlin",
+      paused: false,
+      activeAssignments: 1,
+      // The graph shows today's success, independently of the affected runs.
+      runs: [run([], "done")],
+      next: [],
+      health: {
+        state: "attention",
+        issues: [
+          {
+            code: "RUN_PARTIAL",
+            severity: "warning",
+            count: runs.length,
+            runs,
+          },
+        ],
+      },
+    };
+    return renderToStaticMarkup(
+      <AgentActivityView
+        data={activity}
+        projectId="project"
+        locale="de"
+        now={Date.parse("2026-10-11T08:30:00Z")}
+      />,
+    );
+  };
+
+  it("takes a single warning directly to the affected assignment run", () => {
+    const html = renderWarning(affected.slice(0, 1));
+    expect(html).toContain(
+      'href="/p/project/marketing/assignments?assignment=assignment&amp;run=original"',
+    );
+    expect(html).not.toContain('href="/operations"');
+  });
+
+  it("lists both exact runs when the warning is expanded", () => {
+    const html = renderWarning(affected);
+    expect(html).toContain("<summary>2 Läufe");
+    expect(html).toContain("run=original");
+    expect(html).toContain("run=second");
   });
 });

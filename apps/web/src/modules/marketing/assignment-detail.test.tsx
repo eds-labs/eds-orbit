@@ -176,7 +176,9 @@ describe("AssignmentDetailView", () => {
       <AssignmentDetailView detail={data} projectId="proj" de isOwner />,
     );
     expect(html).toContain("Erneut versucht → neuer Lauf");
-    expect(html).toContain('href="#run-r2"');
+    expect(html).toContain(
+      'href="/p/proj/marketing/assignments?assignment=a1&amp;run=r2"',
+    );
     expect(html).not.toContain("Fehlgeschlagen");
     const en = renderToStaticMarkup(
       <AssignmentDetailView
@@ -227,4 +229,28 @@ describe("AssignmentDetailView", () => {
     expect(en).toContain("Agent may release creative posts: off");
     expect(en).toContain("Vision review: off");
   });
+});
+
+it("explains an evidence abstention and an expired retry on an exact run link", () => {
+  const data = detail();
+  data.runs[0]!.errors = [
+    { step: "copywriter", code: "MODEL_EVIDENCE_ABSTENTION" },
+  ];
+  data.runs[0]!.retryable = false;
+  data.runs[0]!.retryRefusal = "RUN_RETRY_TOO_LATE";
+  const html = renderToStaticMarkup(
+    <AssignmentDetailView
+      detail={data}
+      projectId="proj"
+      de
+      isOwner
+      runId="r1"
+    />,
+  );
+  expect(html).toContain("Laufdetails");
+  expect(html).toContain("verfügbaren Belegen");
+  expect(html).toContain("eine Stunde vor dem ersten offenen Termin");
+  expect(html).toContain('href="/knowledge"');
+  expect(html).toContain('href="/p/proj/marketing/assignments?assignment=a1"');
+  expect(html).not.toContain("Lauf wiederholen");
 });

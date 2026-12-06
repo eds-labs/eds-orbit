@@ -6039,6 +6039,15 @@ svg.agent-graph {
 .agent-issues svg {
   width: 14px;
   height: 14px;
+  flex: none;
+}
+.agent-issues summary {
+  cursor: pointer;
+}
+.agent-issue-runs a {
+  min-height: 44px;
+  padding-block: 4px;
+  overflow-wrap: anywhere;
 }
 .agent-all-good {
   display: flex;

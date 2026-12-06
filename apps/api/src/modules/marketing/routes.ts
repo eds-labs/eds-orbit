@@ -286,8 +286,9 @@ export const marketingRoutes: RoutesContribution = (context) => {
     if (!agentsEnabled()) throw new DomainError("NOT_FOUND", 404);
     const { projectId, id } = req.params as { projectId: string; id: string };
     const scope = await scopeFor(auth, req, projectId);
+    const { run } = z.object({ run: z.uuid().optional() }).parse(req.query);
     return scoped(scope.workspaceId, projectId, (tx) =>
-      assignmentDetail(tx, scope, z.uuid().parse(id)),
+      assignmentDetail(tx, scope, z.uuid().parse(id), new Date(), run),
     );
   });
 

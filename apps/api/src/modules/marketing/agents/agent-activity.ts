@@ -80,6 +80,10 @@ export type HealthIssue = {
     | "BUDGET_EXHAUSTED";
   severity: "warning" | "problem";
   count: number;
+  runs?: Pick<
+    ActivityRun,
+    "id" | "assignmentId" | "assignmentName" | "updatedAt"
+  >[];
 };
 
 /**
@@ -209,10 +213,6 @@ export async function agentActivity(tx: DbTx, scope: Scope, now = new Date()) {
     .slice(0, MAX_NEXT);
 
   const since = now.getTime() - RECENT_MS;
-  const ended = (status: RunStatus) =>
-    recent.filter(
-      (row) => data(row).status === status && row.updatedAt.getTime() >= since,
-    ).length;
   const issues: HealthIssue[] = [];
   const add = (
     code: HealthIssue["code"],
@@ -222,8 +222,31 @@ export async function agentActivity(tx: DbTx, scope: Scope, now = new Date()) {
     if (count > 0) issues.push({ code, severity, count });
   };
   add("PROJECT_PAUSED", "warning", assignments.paused ? 1 : 0);
-  add("RUN_FAILED", "problem", ended("failed"));
-  add("RUN_PARTIAL", "warning", ended("partial"));
+  for (const [status, code, severity] of [
+    ["failed", "RUN_FAILED", "problem"],
+    ["partial", "RUN_PARTIAL", "warning"],
+  ] as const) {
+    const affected = recent
+      .filter((row) => {
+        const run = data(row);
+        return (
+          run.status === status &&
+          !run.retiredAt &&
+          row.updatedAt.getTime() >= since
+        );
+      })
+      .map((row) => {
+        const assignmentId = String(data(row).assignmentId);
+        return {
+          id: row.id,
+          assignmentId,
+          assignmentName: byId.get(assignmentId)?.name ?? null,
+          updatedAt: row.updatedAt.toISOString(),
+        };
+      });
+    if (affected.length)
+      issues.push({ code, severity, count: affected.length, runs: affected });
+  }
   add("DRAFTS_AWAIT_RELEASE", "warning", drafts.length);
   add(
     "POSTS_BLOCKED",

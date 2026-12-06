@@ -548,11 +548,18 @@ export function Assignments({
   const search = useSearchParams();
   const wanted = search?.get("assignment") ?? "";
   const selected = UUID_PARAM.test(wanted) ? wanted : "";
+  const wantedRun = search?.get("run") ?? "";
+  const selectedRun = UUID_PARAM.test(wantedRun) ? wantedRun : undefined;
   const listHref = `/p/${project.id}/marketing/assignments`;
   return (
     <>
       {selected && (
-        <AssignmentDetail assignmentId={selected} closeHref={listHref} />
+        <AssignmentDetail
+          key={`${selected}:${selectedRun ?? ""}`}
+          assignmentId={selected}
+          runId={selectedRun}
+          closeHref={listHref}
+        />
       )}
       <section className="panel">
         {!headless && (

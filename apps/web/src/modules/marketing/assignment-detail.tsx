@@ -53,6 +53,7 @@ export type AssignmentDetailData = {
     createdAt: string;
     errors: Array<{ step: string; code: string }>;
     retryable: boolean;
+    retryRefusal?: string | null;
     /** Set when the owner retried this run (G6); the new run is `retriedByRunId`. */
     retiredAt?: string | null;
     retriedByRunId?: string | null;
@@ -133,13 +134,21 @@ const ERROR_TEXT: Record<string, [string, string]> = {
     "No free slot was left for this post.",
     "Für diesen Beitrag war kein freier Termin mehr übrig.",
   ],
+  MODEL_EVIDENCE_ABSTENTION: [
+    "The copywriter could not substantiate the planned claims with the available evidence and returned no draft.",
+    "Der Texter konnte die vorgesehenen Aussagen mit den verfügbaren Belegen nicht absichern und hat keinen Entwurf erstellt.",
+  ],
+  PROJECT_PAUSED: [
+    "Resume the project before retrying this run.",
+    "Setze das Projekt fort, bevor du den Lauf wiederholst.",
+  ],
   RUN_NOT_RETRYABLE: [
     "This run cannot be retried.",
     "Dieser Lauf kann nicht wiederholt werden.",
   ],
   RUN_RETRY_TOO_LATE: [
-    "Too late to retry: the slot is less than an hour away.",
-    "Zu spät für eine Wiederholung: Der Termin ist weniger als eine Stunde entfernt.",
+    "A retry is only possible until one hour before the first open slot.",
+    "Eine Wiederholung ist nur bis eine Stunde vor dem ersten offenen Termin möglich.",
   ],
   SOCIAL_PLATFORM_NOT_AVAILABLE: [
     "Publishing to this platform is switched off.",
@@ -180,6 +189,7 @@ export function AssignmentDetailView({
   pending = false,
   onRetry,
   closeHref,
+  runId,
 }: {
   detail: AssignmentDetailData;
   projectId: string;
@@ -188,10 +198,12 @@ export function AssignmentDetailView({
   pending?: boolean;
   onRetry?: (runId: string) => void;
   closeHref?: string;
+  runId?: string;
 }) {
   const locale = de ? "de" : "en";
   const a = detail.assignment;
   const zone = a.schedule.timezone;
+  const assignmentHref = `/p/${projectId}/marketing/assignments?assignment=${a.id}`;
   return (
     <section className="panel assignment-detail">
       <div className="panel-head">
@@ -202,12 +214,18 @@ export function AssignmentDetailView({
               (de ? "Keine Kanäle" : "No channels")}
           </p>
         </div>
-        {closeHref && (
-          <AppLink href={closeHref}>{de ? "Schließen" : "Close"}</AppLink>
+        {runId ? (
+          <AppLink href={assignmentHref}>
+            {de ? "Alle Läufe" : "All runs"}
+          </AppLink>
+        ) : (
+          closeHref && (
+            <AppLink href={closeHref}>{de ? "Schließen" : "Close"}</AppLink>
+          )
         )}
       </div>
-      <h3>{de ? "Einstellungen" : "Settings"}</h3>
-      <dl>
+      <h3 hidden={Boolean(runId)}>{de ? "Einstellungen" : "Settings"}</h3>
+      <dl hidden={Boolean(runId)}>
         <div>
           <dt>{de ? "Rhythmus" : "Schedule"}</dt>
           <dd>
@@ -259,7 +277,9 @@ export function AssignmentDetailView({
           </dd>
         </div>
       </dl>
-      <h3>{de ? "Läufe" : "Runs"}</h3>
+      <h3>
+        {runId ? (de ? "Laufdetails" : "Run details") : de ? "Läufe" : "Runs"}
+      </h3>
       {detail.runs.length === 0 && (
         <p className="panel-note">
           {de ? "Noch keine Läufe." : "No runs yet."}
@@ -280,11 +300,13 @@ export function AssignmentDetailView({
                 // Replaced by its retry: not an open failure (G6).
                 <Badge tone="neutral">
                   {run.retriedByRunId ? (
-                    <a href={`#run-${run.retriedByRunId}`}>
+                    <AppLink
+                      href={`${assignmentHref}&run=${run.retriedByRunId}`}
+                    >
                       {de
                         ? "Erneut versucht → neuer Lauf"
                         : "Retried → new run"}
-                    </a>
+                    </AppLink>
                   ) : de ? (
                     "Erneut versucht"
                   ) : (
@@ -312,6 +334,24 @@ export function AssignmentDetailView({
                 />
               </div>
             )}
+            {!retried &&
+              isOwner &&
+              !run.retryable &&
+              run.retryRefusal &&
+              ["partial", "failed"].includes(run.status) && (
+                <p className="panel-note">{errorText(run.retryRefusal, de)}</p>
+              )}
+            {runId &&
+              !retried &&
+              run.errors.some(
+                (error) => error.code === "MODEL_EVIDENCE_ABSTENTION",
+              ) && (
+                <div className="form-actions">
+                  <AppLink href="/knowledge">
+                    {de ? "Bestätigte Fakten prüfen" : "Check verified facts"}
+                  </AppLink>
+                </div>
+              )}
             <h4>{de ? "Beiträge" : "Posts"}</h4>
             {run.deliverables.length === 0 && (
               <p className="panel-note">
@@ -383,13 +423,18 @@ export function AssignmentDetailView({
 export function AssignmentDetail({
   assignmentId,
   closeHref,
+  runId,
 }: {
   assignmentId: string;
   closeHref?: string;
+  runId?: string;
 }) {
   const { project, locale, isOwner, refresh } = useWorkspace();
   const resource = useResource<AssignmentDetailData>(
-    collectionPath(project.id, `assignments/${assignmentId}/detail`),
+    collectionPath(
+      project.id,
+      `assignments/${assignmentId}/detail${runId ? `?run=${runId}` : ""}`,
+    ),
   );
   const mutation = useMutation(() => {
     resource.refresh();
@@ -412,6 +457,7 @@ export function AssignmentDetail({
         isOwner={isOwner}
         pending={mutation.pending}
         closeHref={closeHref}
+        runId={runId}
         onRetry={(runId) =>
           mutation.run(async () => {
             await post(

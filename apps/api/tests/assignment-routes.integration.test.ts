@@ -440,13 +440,34 @@ describe.skipIf(!enabled)("Orbit Agents routes", () => {
     const active = await confirmed();
     const slotAt = new Date(Date.now() + 5 * 3600000).toISOString();
     // A run that failed an hour ago, and the open run of today.
-    await run((tx) =>
+    const failed = await run((tx) =>
       create(tx, project.owner, "assignment_runs", {
         assignmentId: active.id,
         date: "2026-01-01",
         status: "failed",
         steps: [],
         costMicros: 0,
+      }),
+    );
+    const partial = await run((tx) =>
+      create(tx, project.owner, "assignment_runs", {
+        assignmentId: active.id,
+        date: "2026-01-02",
+        status: "partial",
+        steps: [],
+        slots: [
+          { channel: X, at: new Date(Date.now() - 3_600_000).toISOString() },
+        ],
+      }),
+    );
+    await run((tx) =>
+      create(tx, project.owner, "assignment_runs", {
+        assignmentId: active.id,
+        date: "2026-01-02",
+        status: "partial",
+        retiredAt: new Date().toISOString(),
+        retriedByRunId: partial.id,
+        steps: [],
       }),
     );
     const open = await run(async (tx) => {
@@ -512,6 +533,27 @@ describe.skipIf(!enabled)("Orbit Agents routes", () => {
       code: "RUN_FAILED",
       severity: "problem",
       count: 1,
+      runs: [
+        {
+          id: failed.id,
+          assignmentId: active.id,
+          assignmentName: "Daily product post",
+          updatedAt: failed.updatedAt.toISOString(),
+        },
+      ],
+    });
+    expect(body.health.issues).toContainEqual({
+      code: "RUN_PARTIAL",
+      severity: "warning",
+      count: 1,
+      runs: [
+        {
+          id: partial.id,
+          assignmentId: active.id,
+          assignmentName: "Daily product post",
+          updatedAt: partial.updatedAt.toISOString(),
+        },
+      ],
     });
     expect(body.activeAssignments).toBe(1);
     const kinds = body.next.map((item: Record<string, unknown>) => item.kind);
@@ -525,6 +567,69 @@ describe.skipIf(!enabled)("Orbit Agents routes", () => {
     });
     // Times only: no draft text reaches the overview.
     expect(JSON.stringify(body)).not.toContain("Beta access");
+  });
+
+  it("opens a specific run outside the recent history and rejects a different assignment's run", async () => {
+    const assignment = await confirmed();
+    const recorded = await run((tx) =>
+      create(tx, project.owner, "assignment_runs", {
+        assignmentId: assignment.id,
+        date: "2026-01-02",
+        status: "partial",
+        steps: [],
+        slots: [
+          { channel: X, at: new Date(Date.now() - 3_600_000).toISOString() },
+        ],
+      }),
+    );
+    await run(async (tx) => {
+      for (let i = 0; i < 7; i++) {
+        await create(tx, project.owner, "assignment_runs", {
+          assignmentId: assignment.id,
+          date: "2026-01-03",
+          status: "done",
+          steps: [],
+        });
+      }
+      // Prisma uses the transaction start as the default timestamp. Make the
+      // fixture ordering explicit even when the transactions share a clock tick.
+      await tx.entity.update({
+        where: { id: recorded.id },
+        data: { createdAt: new Date("2026-01-02T09:00:00Z") },
+      });
+    });
+    const detail = `assignments/${assignment.id}/detail`;
+    const recent = await request("viewer", "GET", detail);
+    expect(recent.statusCode).toBe(200);
+    expect(
+      recent.json().runs.map((row: { id: string }) => row.id),
+    ).not.toContain(recorded.id);
+
+    const exact = await request(
+      "viewer",
+      "GET",
+      `${detail}?run=${recorded.id}`,
+    );
+    expect(exact.statusCode).toBe(200);
+    expect(exact.json().runs).toMatchObject([
+      { id: recorded.id, retryable: false, retryRefusal: "RUN_RETRY_TOO_LATE" },
+    ]);
+
+    const unrelated = await run((tx) =>
+      create(tx, project.owner, "assignment_runs", {
+        assignmentId: randomUUID(),
+        date: "2026-01-02",
+        status: "done",
+        steps: [],
+      }),
+    );
+    expect(
+      (await request("viewer", "GET", `${detail}?run=${unrelated.id}`))
+        .statusCode,
+    ).toBe(404);
+    expect(
+      (await request("viewer", "GET", `${detail}?run=invalid`)).statusCode,
+    ).toBe(400);
   });
 
   it("serves the waiting reason of a pending draft on the drafts route", async () => {

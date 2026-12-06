@@ -1,7 +1,7 @@
 import { draftReplaced } from "./draft-state.ts";
 import type { DbTx } from "../../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../../packages/schemas/src/index.ts";
-import { data, entity, list } from "../../../shared.ts";
+import { data, DomainError, entity, list } from "../../../shared.ts";
 import { assignedPostizChannels } from "../publishing/postiz-assignment.ts";
 import { publishingBackend } from "../publishing/backend.ts";
 import { accountForChannel } from "../../social/contract.ts";
@@ -77,8 +77,14 @@ export async function assignmentDetail(
   scope: Scope,
   assignmentId: string,
   now = new Date(),
+  runId?: string,
 ) {
   const row = await entity(tx, scope, "assignments", assignmentId);
+  const selected = runId
+    ? await entity(tx, scope, "assignment_runs", runId)
+    : null;
+  if (selected && data(selected).assignmentId !== assignmentId)
+    throw new DomainError("NOT_FOUND", 404);
   const a = data(row);
   const project = await tx.project.findUniqueOrThrow({
     where: { id: scope.projectId },
@@ -92,10 +98,9 @@ export async function assignmentDetail(
     : await nextAssignmentRunAt(tx, scope, row, project.timezone, now);
 
   // runsMatching answers newest first.
-  const runs = (await runsMatching(tx, scope, { assignmentId })).slice(
-    0,
-    RUNS_SHOWN,
-  );
+  const runs = selected
+    ? [selected]
+    : (await runsMatching(tx, scope, { assignmentId })).slice(0, RUNS_SHOWN);
   const runIds = new Set(runs.map((run) => run.id));
   const byAssignment = (kind: string) =>
     tx.entity.findMany({
@@ -211,6 +216,7 @@ export async function assignmentDetail(
           : null,
       });
     }
+    const retryRefusal = await runRetryRefusal(tx, scope, run, now);
     outRuns.push({
       id: run.id,
       date: String(r.date),
@@ -224,7 +230,8 @@ export async function assignmentDetail(
           code: d.code,
         })),
       ],
-      retryable: !(await runRetryRefusal(tx, scope, run, now)),
+      retryable: retryRefusal === null,
+      retryRefusal,
       // A run the owner retried (G6): shown as replaced, not as a failure.
       retiredAt: typeof r.retiredAt === "string" ? r.retiredAt : null,
       retriedByRunId:
