@@ -57,6 +57,7 @@ export type ShellContextValue = {
   /** Sections of the project home contributed by enabled modules. */
   homeSections: ReadonlyArray<{ moduleId: string; component: ComponentType }>;
   homeWidgets?: readonly HomeWidget[];
+  partnerOverview?: ComponentType<{ partnerId: string }>;
   /** The URL of a page in the open project. */
   hrefOf: (key: string) => string;
   /**

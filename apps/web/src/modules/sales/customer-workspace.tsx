@@ -118,7 +118,7 @@ export function CustomerWorkspace() {
 
 function ScopedCustomers() {
   const { project, locale } = useWorkspace();
-  const { modules, hrefOf } = useShell();
+  const { modules, hrefOf, partnerOverview: PartnerOverview } = useShell();
   const { owner, write } = useFinanceAccess();
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const base = `/projects/${project.id}/sales`;
@@ -516,7 +516,10 @@ function ScopedCustomers() {
   const readonly = detailError?.status === 403;
   const missing = detailError?.status === 404 || (full && !fullId);
   const detailContent = selected ? (
-    <div ref={recordContent}>
+    <div ref={recordContent} className="space-y-4">
+      {section === "general" && PartnerOverview && (
+        <PartnerOverview partnerId={selected.partnerId} />
+      )}
       <CustomerProfile
         base={base}
         projectId={project.id}

@@ -5698,6 +5698,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-ux-verification.md#shared-details-in-customer-and-supplier-profiles",
         "docs/erp/requirements/ap02-ux-verification.md#evidence",
         "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
@@ -5711,9 +5712,10 @@
         "Audit dependencies — KUN-001, crm",
         "AP02 local review — Canonical name is versioned and editable in CRM. Supplier and Sales read shared identity. Direct rendered rename and every historical consumer were not separately exercised.",
         "AP02 native follow-up — The CRM rename retains the canonical partner ID and projects the new name in Sales, Purchasing and Inventory. Historical document values remain pinned.",
-        "AP02-UX local review — A matching name suggests the existing scoped identity. Explicit confirmation is required to create a separate same-name identity."
+        "AP02-UX local review — A matching name suggests the existing scoped identity. Explicit confirmation is required to create a separate same-name identity.",
+        "AP02-UX local review — The customer profile shows the CRM-owned partner identity and links to the existing name and type editor."
       ],
-      "lastReviewedAt": "2026-12-06T11:56:49Z"
+      "lastReviewedAt": "2026-12-06T12:26:03Z"
     },
     {
       "requirementId": "KUN-007",
@@ -6032,6 +6034,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-ux-verification.md#shared-details-in-customer-and-supplier-profiles",
         "docs/erp/requirements/ap02-1-partnerstamm.md#document-addresses-and-local-source-history",
         "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
@@ -6045,9 +6048,10 @@
         "Audit dependencies — KUN-021, KUN-022",
         "AP02 local review — CRM supports typed reusable addresses and atomic defaults; authorized purchasing and document address defaults remain open.",
         "AP02 native follow-up — CRM supports typed international addresses, independent defaults and multiple billing/shipping records with stable IDs. Owning document delivery and billing snapshot contracts remain open.",
-        "AP02 local closeout continuation — Sales projects only versioned CRM document-address choices for the exact customer. The main address supplies the initial billing fallback, and new transactions can explicitly select or suppress it. The offer pins its chosen values."
+        "AP02 local closeout continuation — Sales projects only versioned CRM document-address choices for the exact customer. The main address supplies the initial billing fallback, and new transactions can explicitly select or suppress it. The offer pins its chosen values.",
+        "AP02-UX local review — The customer profile shows the recorded main address and links to the existing CRM address section."
       ],
-      "lastReviewedAt": "2026-12-04T09:27:24Z"
+      "lastReviewedAt": "2026-12-06T12:26:03Z"
     },
     {
       "requirementId": "KUN-021",
@@ -6110,6 +6114,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-ux-verification.md#shared-details-in-customer-and-supplier-profiles",
         "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-023"
@@ -6121,9 +6126,10 @@
         "Gap or follow-up — No dedicated interactive contact editor. Found case checks one contact and replay, not multi-contact setup.",
         "Audit dependencies — KUN-024",
         "AP02 local review — CRM maintains independent scoped, named contact rows with email, phone and mobile. Shared manufacturer boundaries were exercised; Sales/Purchasing projections remain open.",
-        "AP02 native follow-up — Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified."
+        "AP02 native follow-up — Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified.",
+        "AP02-UX local review — The customer profile shows the preferred CRM contact and links to the existing contact section."
       ],
-      "lastReviewedAt": "2026-12-03T15:56:02Z"
+      "lastReviewedAt": "2026-12-06T12:26:03Z"
     },
     {
       "requirementId": "KUN-024",
@@ -7380,6 +7386,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-ux-verification.md#shared-details-in-customer-and-supplier-profiles",
         "docs/erp/requirements/ap02-ux-verification.md#evidence",
         "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
@@ -7393,9 +7400,10 @@
         "Audit dependencies — LIE-001, KUN-006",
         "AP02 local review — Canonical name is versioned and editable in CRM. Supplier and Sales read shared identity. Direct rendered rename and every historical consumer were not separately exercised.",
         "AP02 native follow-up — The CRM rename retains the canonical partner ID and projects the new name in Sales, Purchasing and Inventory. Historical document values remain pinned.",
-        "AP02-UX local review — Purchasing's name-first dialog preserves the choice between an existing partner and an explicitly distinct identity."
+        "AP02-UX local review — Purchasing's name-first dialog preserves the choice between an existing partner and an explicitly distinct identity.",
+        "AP02-UX local review — The supplier profile shows the CRM-owned partner identity and links to the existing name and type editor."
       ],
-      "lastReviewedAt": "2026-12-06T11:56:49Z"
+      "lastReviewedAt": "2026-12-06T12:26:03Z"
     },
     {
       "requirementId": "LIE-005",
@@ -7428,6 +7436,7 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-ux-verification.md#shared-details-in-customer-and-supplier-profiles",
         "docs/erp/requirements/ap02-6-beschaffung.md#supplier-return-destination-snapshot",
         "docs/erp/requirements/ap02-1-partnerstamm.md#document-addresses-and-local-source-history",
         "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
@@ -7443,9 +7452,10 @@
         "AP02 local review — CRM supports typed reusable addresses and atomic defaults; authorized purchasing and document address defaults remain open.",
         "AP02 native follow-up — CRM supports typed international addresses, independent defaults and multiple billing/shipping records with stable IDs. Owning document delivery and billing snapshot contracts remain open.",
         "AP02 local closeout continuation — Warehouse purchase drafts and issued orders keep an optional frozen ordering, main or business supplier address. Warehouse ship-to has its own snapshot. Supplier billing and returns still need their Finance and dispatch contracts.",
-        "AP02 acceptance checkpoint — Warehouse purchase and supplier-return records preserve their exact CRM address snapshots under current source authorization. The return destination country must match the selected address. A Finance payable address and purchase-invoice handoff remain open."
+        "AP02 acceptance checkpoint — Warehouse purchase and supplier-return records preserve their exact CRM address snapshots under current source authorization. The return destination country must match the selected address. A Finance payable address and purchase-invoice handoff remain open.",
+        "AP02-UX local review — The supplier profile shows the recorded main address and links to the existing CRM address section."
       ],
-      "lastReviewedAt": "2026-12-04T09:40:02Z"
+      "lastReviewedAt": "2026-12-06T12:26:03Z"
     },
     {
       "requirementId": "LIE-007",

@@ -96,7 +96,8 @@ export function SupplierWorkspace() {
 function Workspace() {
   const { project, locale, canEdit, isOwner, revision } = useWorkspace();
   const visible = useDocumentVisible();
-  const shellModules = useShell().modules;
+  const { modules: shellModules, partnerOverview: PartnerOverview } =
+    useShell();
   const module = shellModules.find(({ id }) => id === "purchasing");
   const inventory = shellModules.find(({ id }) => id === "inventory");
   const access = module?.access;
@@ -948,6 +949,10 @@ function Workspace() {
     setPage(1);
   }
 
+  const partnerOverview = section === "general" &&
+    record &&
+    PartnerOverview && <PartnerOverview partnerId={record.partnerId} />;
+
   return (
     <RecordWorkspace
       navigation={
@@ -1023,6 +1028,7 @@ function Workspace() {
                 {supplierOrders}
               </div>
             )}
+            {partnerOverview}
             {editor}
           </>
         ) : (
@@ -1221,6 +1227,7 @@ function Workspace() {
                   onChange={setSection}
                   label={L("Lieferantendetails", "Supplier details")}
                 >
+                  {partnerOverview}
                   {editor}
                 </RecordTabs>
               </ResizableRecordPane>

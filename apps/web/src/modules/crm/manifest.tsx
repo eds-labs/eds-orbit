@@ -2,6 +2,7 @@ import { Building2, ContactRound } from "lucide-react";
 import type { WebModule } from "@/platform/shell/types";
 import { ClientRecords } from "./client-records";
 import { PartnerWorkspace } from "./partner-workspace";
+import { PartnerOverview } from "./partner-overview";
 export const crmWeb: WebModule = {
   id: "crm",
   optIn: true,
@@ -9,6 +10,7 @@ export const crmWeb: WebModule = {
   displayName: { en: "CRM", de: "CRM" },
   description: { en: "CRM", de: "CRM" },
   groupOrder: 41,
+  partnerOverview: PartnerOverview,
   views: [
     {
       key: "crm",
