@@ -5572,6 +5572,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-ux-verification.md#evidence",
         "docs/erp/requirements/ap02-2-kundenverwaltung.md#customer-numbering-and-sales-territories",
         "docs/erp/requirements/ap02-2-kundenverwaltung.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-001"
@@ -5583,9 +5584,10 @@
         "Gap or follow-up — Agree customer number format, uniqueness and import behavior before extending the customer role.",
         "Audit dependencies — LIE-001",
         "AP02 local review — Immutable project-local numbering works, including concurrent creation. Customer number import/backfill and configurable formatting remain open.",
-        "AP02 local closeout continuation — The existing project-local customer counter supports a versioned prefix and padding for new profiles. Existing canonical IDs and numbers are immutable. Explicit, scope-checked legacy aliases can be previewed and applied without renumbering, with collision and version protection."
+        "AP02 local closeout continuation — The existing project-local customer counter supports a versioned prefix and padding for new profiles. Existing canonical IDs and numbers are immutable. Explicit, scope-checked legacy aliases can be previewed and applied without renumbering, with collision and version protection.",
+        "AP02-UX local review — The native browser flow assigns a customer number before the customer can be selected in the Sales offer. Dual-role creation preserves separately numbered profiles."
       ],
-      "lastReviewedAt": "2026-12-04T09:27:24Z"
+      "lastReviewedAt": "2026-12-06T11:56:49Z"
     },
     {
       "requirementId": "KUN-002",
@@ -5618,6 +5620,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-ux-verification.md#evidence",
         "docs/erp/requirements/ap02-1-partnerstamm.md#sales-customer-business-type-and-archival",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-003"
@@ -5629,9 +5632,10 @@
         "Gap or follow-up — The classification belongs to each transaction today. No editable customer default or customer-type validation exists.",
         "Audit dependencies — KUN-028, sales",
         "AP02 local review — CRM company/person identity is editable. Sales profile classification defaults and explicit transaction behavior remain open.",
-        "AP02 grouped continuation — The optional, versioned Sales B2B/B2C classification supplies the first offer default. Explicit choices and prior revisions take precedence. Existing profiles retain an unset value."
+        "AP02 grouped continuation — The optional, versioned Sales B2B/B2C classification supplies the first offer default. Explicit choices and prior revisions take precedence. Existing profiles retain an unset value.",
+        "AP02-UX local review — The native customer-to-offer scenario applies a configured B2C profile default on the initial offer when CRM is off."
       ],
-      "lastReviewedAt": "2026-12-04T07:57:47Z"
+      "lastReviewedAt": "2026-12-06T11:56:49Z"
     },
     {
       "requirementId": "KUN-004",
@@ -5642,6 +5646,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-ux-verification.md#evidence",
         "docs/erp/requirements/ap02-1-partnerstamm.md#canonical-blocks-and-historical-operations",
         "docs/erp/requirements/ap02-1-partnerstamm.md#sales-customer-business-type-and-archival",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
@@ -5655,9 +5660,10 @@
         "Audit dependencies — KUN-070",
         "AP02 local review — The Sales profile has an independent active state. New Sales order policy and legacy taxonomy integration remain open.",
         "AP02 grouped continuation — The Sales profile archive prevents new offers, revisions and acceptance of an outstanding offer. Earlier accepted documents and write retries remain usable. Cross-domain status and legacy taxonomy are open.",
-        "AP02 acceptance checkpoint — The native Sales role lifecycle remains independent of the canonical partner block. The CRM block prevents fresh offers, acceptance and first warehouse or direct purchase commitments, preserving exact retries and historical operations."
+        "AP02 acceptance checkpoint — The native Sales role lifecycle remains independent of the canonical partner block. The CRM block prevents fresh offers, acceptance and first warehouse or direct purchase commitments, preserving exact retries and historical operations.",
+        "AP02-UX local review — The UI distinguishes customer archive, supplier activity and the shared partner block. The Sales HTTP regression preserves archive fencing and exact replay."
       ],
-      "lastReviewedAt": "2026-12-04T09:40:02Z"
+      "lastReviewedAt": "2026-12-06T11:56:49Z"
     },
     {
       "requirementId": "KUN-005",
@@ -5692,6 +5698,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-ux-verification.md#evidence",
         "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-006"
@@ -5703,9 +5710,10 @@
         "Gap or follow-up — CRM create/display is present; editing and ownership of the duplicated company display name require resolution.",
         "Audit dependencies — KUN-001, crm",
         "AP02 local review — Canonical name is versioned and editable in CRM. Supplier and Sales read shared identity. Direct rendered rename and every historical consumer were not separately exercised.",
-        "AP02 native follow-up — The CRM rename retains the canonical partner ID and projects the new name in Sales, Purchasing and Inventory. Historical document values remain pinned."
+        "AP02 native follow-up — The CRM rename retains the canonical partner ID and projects the new name in Sales, Purchasing and Inventory. Historical document values remain pinned.",
+        "AP02-UX local review — A matching name suggests the existing scoped identity. Explicit confirmation is required to create a separate same-name identity."
       ],
-      "lastReviewedAt": "2026-12-03T15:56:02Z"
+      "lastReviewedAt": "2026-12-06T11:56:49Z"
     },
     {
       "requirementId": "KUN-007",
@@ -7300,6 +7308,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-ux-verification.md#evidence",
         "docs/erp/requirements/ap02-3-lieferantenverwaltung.md#supplier-numbering",
         "docs/erp/requirements/ap02-3-lieferantenverwaltung.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-001"
@@ -7311,9 +7320,10 @@
         "Gap or follow-up — Agree stable role-specific number and import/backfill policy; preserve party UUID.",
         "Audit dependencies — KUN-001",
         "AP02 local review — Purchasing allocates immutable supplier numbers with concurrency protection; format configuration and conversion of legacy data remain open.",
-        "AP02 local closeout continuation — The existing project-local supplier counter supports the versioned format and immutable issuance. A privileged preview and explicit apply bind stable legacy numbers to exact supplier profiles without changing existing native references."
+        "AP02 local closeout continuation — The existing project-local supplier counter supports the versioned format and immutable issuance. A privileged preview and explicit apply bind stable legacy numbers to exact supplier profiles without changing existing native references.",
+        "AP02-UX local review — The browser dual-role workflow resolves a separate supplier profile ID and supplier number on the same partner."
       ],
-      "lastReviewedAt": "2026-12-04T09:27:24Z"
+      "lastReviewedAt": "2026-12-06T11:56:49Z"
     },
     {
       "requirementId": "LIE-002",
@@ -7370,6 +7380,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-ux-verification.md#evidence",
         "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#lie-004"
@@ -7381,9 +7392,10 @@
         "Gap or follow-up — UI is create/read-only and CRM company has a separate imported display name; align updates. Dual roles test does not assert rename.",
         "Audit dependencies — LIE-001, KUN-006",
         "AP02 local review — Canonical name is versioned and editable in CRM. Supplier and Sales read shared identity. Direct rendered rename and every historical consumer were not separately exercised.",
-        "AP02 native follow-up — The CRM rename retains the canonical partner ID and projects the new name in Sales, Purchasing and Inventory. Historical document values remain pinned."
+        "AP02 native follow-up — The CRM rename retains the canonical partner ID and projects the new name in Sales, Purchasing and Inventory. Historical document values remain pinned.",
+        "AP02-UX local review — Purchasing's name-first dialog preserves the choice between an existing partner and an explicitly distinct identity."
       ],
-      "lastReviewedAt": "2026-12-03T15:56:02Z"
+      "lastReviewedAt": "2026-12-06T11:56:49Z"
     },
     {
       "requirementId": "LIE-005",
@@ -10944,6 +10956,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-ux-verification.md#evidence",
         "docs/erp/requirements/ap02-2-kundenverwaltung.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#std-001"
       ],
@@ -10953,9 +10966,10 @@
         "Observed — FinanceCounterparty.roles classifies customer/supplier roles. Neither CRM company nor partner lookup exposes group-based segmentation.",
         "Gap or follow-up — Define separate commercial group membership and use cases without granting access through labels.",
         "Audit dependencies — ARC-004, crm",
-        "AP02 local review — Scoped unique groups, assignments, archived-group retention, project denial, UI management and filtering are covered. Pricing interpretation is a separate AP03 contract."
+        "AP02 local review — Scoped unique groups, assignments, archived-group retention, project denial, UI management and filtering are covered. Pricing interpretation is a separate AP03 contract.",
+        "AP02-UX local review — The customer workspace retains archived group history and filters the scoped directory before paging."
       ],
-      "lastReviewedAt": "2026-12-03T10:36:58Z"
+      "lastReviewedAt": "2026-12-06T11:56:49Z"
     },
     {
       "requirementId": "STD-002",
@@ -10966,6 +10980,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap02-ux-verification.md#evidence",
         "docs/erp/requirements/ap02-3-lieferantenverwaltung.md#native-follow-up",
         "docs/erp/requirements/ap02-3-lieferantenverwaltung.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#std-002"
@@ -10977,9 +10992,10 @@
         "Gap or follow-up — Agree group semantics and its owning Procurement capability before wiring pricing and source selection.",
         "Audit dependencies — ARC-004, purchasing",
         "AP02 local review — The Purchasing profile supports scoped group assignment and archive. API coverage includes authorization and historic references. Group UI has independent acceptance pending.",
-        "AP02 native follow-up — Buyer-side groups can be created, assigned, filtered and archived while keeping historical supplier assignments. Native quick/full browser and role tests passed."
+        "AP02 native follow-up — Buyer-side groups can be created, assigned, filtered and archived while keeping historical supplier assignments. Native quick/full browser and role tests passed.",
+        "AP02-UX local review — The Purchasing browser profile and group regression verifies scoped group maintenance and existing supplier assignments."
       ],
-      "lastReviewedAt": "2026-12-03T15:56:02Z"
+      "lastReviewedAt": "2026-12-06T11:56:49Z"
     },
     {
       "requirementId": "STD-003",

@@ -1,6 +1,6 @@
 # AP02-UX customer and supplier workflows
 
-Base and pre-change reproduction: `5548e51a88443c3e3f56c236587f73241d43d4b4` (`origin/main`, 6 December 2026). The paths concerned were identical to the audit baseline `2404dc07`; the intervening commit changes chat styling. The local candidate is the Git revision containing this report.
+The base and pre-change reproduction used `5548e51a88443c3e3f56c236587f73241d43d4b4` (`origin/main`, 6 December 2026). The paths concerned were identical to the audit baseline `2404dc07`; the intervening commit changes chat styling. The local candidate is the Git revision containing this report.
 
 ## Findings verified before implementation
 
@@ -18,18 +18,18 @@ Base and pre-change reproduction: `5548e51a88443c3e3f56c236587f73241d43d4b4` (`o
 
 ## Contracts and boundaries
 
-- `GET /sales/customers` accepts exact `partnerId` and supports group/territory sorting before paging. `GET /purchasing/suppliers` accepts exact `partnerId`. Stable record IDs break ties. Each business module authorizes its own list and detail requests. There is no combined cross-module listing or browser-side aggregation of pages.
+- `GET /sales/customers` accepts exact `partnerId` and supports group/territory sorting before paging. `GET /purchasing/suppliers` accepts exact `partnerId`. Stable record IDs break ties. Each business module authorizes its own list and detail requests. Each module supplies its own server-paged directory.
 - `GET /sales/customer-partners` and `GET /purchasing/partner-choices` accept a name or exact shared partner ID. They return only the shared identity, broad kind, global block, match strength, and an owning-module profile summary. They require that module's write authority. The pre-existing Purchasing `/partners` picker keeps its contract.
 - New-profile writes accept optional `partnerKind: "business" | "person"` with `partnerName`. Existing-identity writes continue to take `partnerId`. The scoped transaction keeps number allocation, duplicate prevention, profile creation and the optional new shared identity together. Existing profiles keep separate numbers and archive states. Shared partner status does not rewrite either profile.
-- `GET/PUT /sales/customers/list-preference` stores only the validated Sales customer table view under `sales.customers` for the current member and project. The preference contains column IDs, widths, visibility and sort. It contains no customer data or drafts.
+- `GET/PUT /sales/customers/list-preference` stores only the validated Sales customer table view under `sales.customers` for the current member and project. The preference contains column IDs, widths, visibility and sort. Draft changes remain in memory.
 - Profile writes preserve explicit version checks. CRM source data, document releases, personal CRM notes, accounting settings and existing commercial snapshots retain their original contracts. Contacts, address data and e-mail are available through the authorized CRM record and were not added to Sales directory rows.
-- Requirement references for the affected behavior: KUN-001/003/004/006/020–027/032/052/056/057/067/070/073/074, LIE-001/003/004/006/008–011/057 and STD-001/002. This report does not change the status of unrelated AP02 requirements.
+- The affected requirements include KUN-001/003/004/006/020–027/032/052/056/057/067/070/073/074, LIE-001/003/004/006/008–011/057 and STD-001/002.
 
 ## Risk and recovery
 
 High risk in the local environment because customer identity and project-scoped permissions are involved. Fullstack SaaS is the primary application profile, with the existing backend API and web frontend profiles. The bugfix and feature workflows use a synthetic database and the unchanged Fastify, Next.js and PostgreSQL stack. The principal risks are a cross-project choice, a legacy record losing its company reference, and an unavailable source being interpreted as an absent profile. The scoped tests exercise role and project denial, legacy replay, failed writes and module-off behavior.
 
-The candidate requires no database migration. If a later deployed UI is rolled back, keep all company IDs and snapshots. The Sales-created internal company record uses an existing model and remains a valid legacy company reference. A later CRM import must still be able to claim its reserved key in place. Restoring an older release also restores the original offer-picker behavior and prevents that import claim until the fix is reapplied. Preserve data on rollback.
+The candidate uses the existing database schema. If a later deployed UI is rolled back, keep all company IDs and snapshots. The Sales-created internal company record uses an existing model and remains a valid legacy company reference. A later CRM import must still be able to claim its reserved key in place. Restoring an older release also restores the original offer-picker behavior and prevents that import claim until the fix is reapplied. Preserve data on rollback.
 
 ## Evidence
 
@@ -40,9 +40,11 @@ See the [browser suite](../../../apps/web/tests/ap02-native-customer-offer.spec.
 | Chromium | 15 workflow scenarios passed across the combined run and the two focused rechecks. The rechecks corrected test startup timing and scoped an archived-territory assertion to the record created by the test. |
 | WebKit | 9 workflow scenarios passed in one run. |
 | CRM histories | 15 Chromium scenarios passed across the primary run and rechecks. The histories continued to honor their source-module gates. |
+| Release and numbering regression | Three Chromium scenarios passed against the optimized build for partner blocking, customer numbering and supplier numbering. Twelve Customer Portal integration cases passed, covering existing version releases, revocation and source-module access. |
 | Responsive shell | Populated views at 320, 390, 760, 761, 1280, 1440 and 2560 px. The browser checks also cover keyboard tabs, resize and focus restoration. |
 | API and navigation | 40 Sales integration cases, 48 Purchasing and RLS cases, 7 access matrix cases and 87 focused navigation/routing cases passed. |
 | Static quality | Lint, TypeScript, source boundaries, framework validation, OpenAPI/client generation and optimized build passed. The versioned machine OpenAPI document is byte-identical. |
+| Full repository suite | Commit `e7e00c83` ran across eight shards with independently migrated databases and Redis namespaces. The parallel run reported 8,969 passing, 2 failing and 9 skipped tests. The two failures were a Matomo timeout and a later assertion observing its mock call. All 25 cases in that Matomo file passed on the isolated replay. The combined result covers 8,971 passing and 9 skipped tests. |
 
 Screenshots use synthetic data in the authenticated Orbit shell.
 
