@@ -204,20 +204,27 @@ function PartnerNavigation<Id extends string>({
 
 export function PartnerWorkspace() {
   const { project } = useWorkspace();
-  const parameter = z.uuid().safeParse(useSearchParams()?.get("partner"));
+  const params = useSearchParams();
+  const parameter = z.uuid().safeParse(params?.get("partner"));
+  const section = params?.get("section");
+  const initialSection: Section =
+    section === "addresses" || section === "contacts" ? section : "identity";
   const partnerId = parameter.success ? parameter.data : null;
   return (
     <ScopedWorkspace
-      key={`${project.id}:${partnerId ?? ""}`}
+      key={`${project.id}:${partnerId ?? ""}:${initialSection}`}
       initialPartnerId={partnerId}
+      initialSection={initialSection}
     />
   );
 }
 
 function ScopedWorkspace({
   initialPartnerId,
+  initialSection,
 }: {
   initialPartnerId: string | null;
+  initialSection: Section;
 }) {
   const { project, locale } = useWorkspace();
   const { modules } = useShell();
@@ -232,7 +239,7 @@ function ScopedWorkspace({
   const [selected, setSelected] = useState(initialPartnerId);
   const [full, setFull] = useState(initialPartnerId !== null);
   const [requestedSection, setSection] = useState<PartnerSection | "more">(
-    "identity",
+    initialSection,
   );
   const [draft, setDraft] = useState<Draft | null>(null);
   const [snapshot, setSnapshot] = useState<Partner | null>(null);

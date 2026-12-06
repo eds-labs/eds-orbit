@@ -54,3 +54,9 @@ Screenshots use synthetic data in the authenticated Orbit shell.
 - [New customer selected in an offer, 1280 px](../../evidence/ap02-ux/native-customer-offer-1280.png)
 
 The quick/full draft and its return context are kept in memory. The shared transition handles in-app navigation controls and unload. Browser History Back within a client-side session still follows the shell's standard history behavior.
+
+## Shared details in customer and supplier profiles
+
+The General section in each profile shows the CRM-owned partner name and type, the main address when one is recorded, and the preferred contact. Its links open the corresponding section of the shared partner record. Every lookup uses the existing CRM detail contract for the open project and member. With CRM disabled, the profile remains usable and skips the partner lookup.
+
+The [partner overview browser regression](../../../apps/web/tests/ap02-partner-overview.spec.ts) covers Sales quick and full views, Purchasing, direct links, and CRM-disabled behavior. Chromium and WebKit verify the responsive layout at 320, 390, 760, 761, 1440 and 2560 px. This follow-up adds UI evidence for KUN-006, KUN-020, KUN-023, LIE-004 and LIE-006.

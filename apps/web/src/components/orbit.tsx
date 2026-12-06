@@ -688,6 +688,7 @@ function OrbitSession({
         }),
       })),
       homeSections: homeSections(registry.modules, enabled),
+      partnerOverview: active.find((module) => module.partnerOverview)?.partnerOverview,
       homeWidgets:
         features.homeWidgets === true
           ? availableHomeWidgets(registry, states ?? [], features)
