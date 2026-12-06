@@ -96,7 +96,7 @@ import {
   beginIndexBuild,
   EMBEDDING_PROFILE,
 } from "../../../packages/knowledge/src/index.ts";
-import { ingest } from "../src/platform/knowledge/engine.ts";
+import { ingest, setSourceAudiences } from "../src/platform/knowledge/engine.ts";
 import {
   generateEvaluationSet,
   latestEvaluations,
@@ -104,7 +104,11 @@ import {
   startEvaluationSet,
   type EvaluationCase,
 } from "../src/platform/knowledge/evaluation-set.ts";
-import { runIndexEvaluation } from "../src/platform/knowledge/index-evaluation.ts";
+import {
+  queueIndexEvaluation,
+  runIndexEvaluation,
+} from "../src/platform/knowledge/index-evaluation.ts";
+import { evaluationEligibilityFingerprint } from "../src/platform/knowledge/evaluation-dataset.ts";
 import { create, data, entity } from "../src/shared.ts";
 import { registerModules } from "../src/modules/registry.ts";
 import { createPackageProject } from "./support/package-project.ts";
@@ -286,6 +290,124 @@ describe.skipIf(!enabled)("generated index evaluation sets", () => {
     expect(equivalentCases.every((c) => c.expectedChunkIds.length === 2)).toBe(
       true,
     );
+    const corpus = await run((tx) =>
+      tx.knowledgeIndex.findUniqueOrThrow({ where: { id: indexId } }),
+    );
+    const development = {
+      indexId,
+      datasetVersion: "synthetic-development-v1",
+      datasetRole: "development" as const,
+      expectedCorpusFingerprint: corpus.manifestHash,
+      evaluationAt: new Date().toISOString(),
+      confirmQueriesMayBeSentToOpenAI: true as const,
+      cases: (reviewed.cases as EvaluationCase[]).map((test) => ({
+        ...test,
+        query: `${test.query} (development fixture)`,
+      })),
+    };
+    const firstJob = await run((tx) =>
+      queueIndexEvaluation(tx, scope(), development),
+    );
+    const developmentId = data(firstJob).resourceId;
+    await expect(
+      run((tx) =>
+        queueIndexEvaluation(tx, scope(), {
+          ...development,
+          cases: development.cases.map((test, i) =>
+            i === 0
+              ? {
+                  ...test,
+                  query: "Same version with different labels or query.",
+                }
+              : test,
+          ),
+        }),
+      ),
+    ).rejects.toThrow("EVALUATION_DATASET_VERSION_CONFLICT");
+    await expect(run((tx) => queueIndexEvaluation(tx, scope(), {
+      ...development,
+      datasetRole: "acceptance",
+      datasetVersion: "synthetic-renamed-holdout",
+      evaluationAt: undefined,
+      cases: development.cases.map((test) => ({ ...test, id: `renamed-${test.id}` })),
+    }))).rejects.toThrow("EVALUATION_DATASET_ROLE_CONFLICT");
+    const nextJob = await runIndexEvaluation(
+      scope(),
+      developmentId,
+      firstJob.id,
+    );
+    await runIndexEvaluation(
+      scope(),
+      developmentId,
+      (nextJob as { id: string }).id,
+    );
+    const developmentRun = await record(developmentId);
+    expect(developmentRun.evaluation).toMatchObject({
+      passed: true,
+      datasetRole: "development",
+      datasetFingerprint: developmentRun.datasetFingerprint,
+      evaluationAt: development.evaluationAt,
+      recallAt5: 1,
+      negativePassed: 12,
+      forbiddenHits: 0,
+    });
+    const stillBuilding = await run((tx) =>
+      tx.knowledgeIndex.findUniqueOrThrow({ where: { id: indexId } }),
+    );
+    expect(stillBuilding.state).toBe("building");
+    expect(stillBuilding.evaluation).toBeNull();
+
+    const rebinding = {
+      ...development,
+      datasetVersion: "synthetic-development-rebound-v1",
+      rebindFromRunId: developmentId,
+    };
+    const reboundJob = await run((tx) => queueIndexEvaluation(tx, scope(), rebinding));
+    const rebound = await record(data(reboundJob).resourceId);
+    expect(rebound).toMatchObject({
+      status: "queued",
+      datasetFingerprint: developmentRun.datasetFingerprint,
+      originDatasetFingerprint: developmentRun.datasetFingerprint,
+      corpusFingerprint: corpus.manifestHash,
+      eligibilityFingerprint: developmentRun.eligibilityFingerprint,
+      evaluationAt: development.evaluationAt,
+    });
+    const firstReference = developmentRun.datasetReferences[0]!;
+    const originalVersion = await run((tx) => tx.documentVersion.findUniqueOrThrow({
+      where: { id: firstReference.documentVersionId },
+    }));
+    const providerCalls = mocked.embedCalls;
+    await expect(run((tx) => evaluationEligibilityFingerprint(
+      tx, scope(), "2020-01-01T00:00:00.000Z", development.cases, true,
+    ))).rejects.toThrow("INDEX_EVALUATION_ELIGIBILITY_CHANGED");
+    try {
+      await run((tx) => tx.documentVersion.update({
+        where: { id: originalVersion.id },
+        data: { fetchedAt: new Date("2020-01-01T00:00:00.000Z") },
+      }));
+      await expect(runIndexEvaluation(scope(), data(reboundJob).resourceId, reboundJob.id))
+        .rejects.toThrow("INDEX_EVALUATION_ELIGIBILITY_CHANGED");
+      expect(mocked.embedCalls).toBe(providerCalls);
+    } finally {
+      await run((tx) => tx.documentVersion.update({
+        where: { id: originalVersion.id },
+        data: { fetchedAt: originalVersion.fetchedAt },
+      }));
+    }
+    try {
+      await run((tx) => setSourceAudiences(tx, scope(), project.sourceId, ["support"]));
+      const restricted = (await run((tx) => latestEvaluations(tx, scope()))).get(indexId)!;
+      expect(restricted).toMatchObject({ status: "review", hiddenCases: expect.any(Number) });
+      expect(restricted.hiddenCases).toBeGreaterThan(0);
+      expect(restricted.items).toHaveLength(62 - Number(restricted.hiddenCases));
+      await expect(run((tx) => queueIndexEvaluation(tx, scope(), {
+        ...rebinding,
+        datasetVersion: "synthetic-development-rebound-policy-change",
+      }))).rejects.toThrow("EVALUATION_REBIND_TARGET_UNAVAILABLE");
+    } finally {
+      await run((tx) => setSourceAudiences(tx, scope(), project.sourceId, ["all"]));
+    }
+
     // Dropping two positives still meets the coverage rules.
     const excluded = (reviewed.cases as EvaluationCase[])
       .filter((c) => c.expectedChunkIds.length && !equivalentCases.includes(c))
@@ -302,6 +424,8 @@ describe.skipIf(!enabled)("generated index evaluation sets", () => {
     await runIndexEvaluation(scope(), queued.id, randomUUID());
     const evaluated = await record(queued.id);
     expect(evaluated.status).toBe("completed");
+    expect(evaluated.datasetReferences.length).toBeGreaterThan(0);
+    expect(evaluated.datasetFingerprint).toMatch(/^[a-f0-9]{64}$/);
     expect(evaluated.evaluation).toMatchObject({
       passed: true,
       recallAt10: 1,
@@ -310,26 +434,29 @@ describe.skipIf(!enabled)("generated index evaluation sets", () => {
       cases: 60,
     });
     for (const c of equivalentCases)
-      expect(evaluated.evaluation.results).toContainEqual({
-        id: c.id,
-        rank: 1,
-        forbiddenHits: 0,
-      });
+      expect(evaluated.evaluation.results).toContainEqual(
+        expect.objectContaining({
+          id: c.id,
+          kind: "positive",
+          outcome: "passed",
+          rank: 1,
+          forbiddenHits: 0,
+        }),
+      );
     const index = await run((tx) =>
       tx.knowledgeIndex.findUniqueOrThrow({ where: { id: indexId } }),
     );
     expect(index.state).toBe("evaluated");
     // The panel's count: answered questions only, never the control questions.
-    const result = (await run((tx) => latestEvaluations(tx, scope()))).get(
-      indexId,
-    )!;
-    expect(result.evaluation).toEqual({
+    const result = (await run((tx) => latestEvaluations(tx, scope()))).get(indexId)!;
+    expect(result.id).toBe(queued.id);
+    expect(result.evaluation).toMatchObject({ answered: 48, found: 48, recallAt10: 1 });
+    expect(evaluated.evaluation).toMatchObject({
       passed: true,
       answered: 48,
-      found: 48,
+      negativePassed: 12,
       recallAt10: 1,
       forbiddenHits: 0,
     });
   });
-
 });

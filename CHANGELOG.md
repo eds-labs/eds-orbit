@@ -6,6 +6,8 @@ Alle wesentlichen Änderungen am Codex Project Framework werden in dieser Datei 
 
 ### Added
 
+- Reproducible Knowledge evaluation runs, owner-only case and source diagnostics, and provider-free MCP reads.
+
 - Native LinkedIn Company Page publishing, resumable YouTube uploads, and a manual TikTok handoff with optional inbox delivery. Videos stay project-scoped in encrypted object storage.
 
 - MCP 2.0 delegated work orders with durable task/result/cancellation tools, native Orbit Chat visibility and standard resource notifications
@@ -19,6 +21,8 @@ Alle wesentlichen Änderungen am Codex Project Framework werden in dieser Datei 
 - Settings → AI: providers, models, budget, usage and costs
 
 ### Fixed
+
+- Count successful Knowledge negative controls correctly and verify current embeddings and paid receipts before index activation or rollback.
 
 - Open affected assignment runs directly from Marketing status warnings, explain retry availability, and exclude attempts superseded by a retry from the warning count.
 - Give encrypted Orbit backups 4 GiB of temporary space for the database dump and its encrypted copy.

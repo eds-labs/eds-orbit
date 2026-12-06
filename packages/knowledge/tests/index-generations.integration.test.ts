@@ -16,6 +16,8 @@ import {
   retrieve,
   validateEvidence,
   EMBEDDING_PROFILE,
+  EMBEDDING_PROFILES,
+  hash,
   type Scope,
   type EvidenceData,
   type IndexEvaluationInput,
@@ -144,6 +146,84 @@ suite("isolated index generations / synthetic SQL mechanics only", () => {
     await app?.$disconnect();
     await auth?.$disconnect();
   });
+  it("scores all three embedding profiles on one corpus and one synthetic dataset without activation", async () => {
+    const active = await run((tx) => getActiveIndex(tx, s));
+    const evaluationAt = new Date();
+    const datasetVersion = "embedding-profile-mechanics-v1";
+    const cases = [
+      ...Array.from({ length: 48 }, (_, index) => ({
+        id: "positive-" + index,
+        expectedChunkIds: [index % 2 ? privateChunk : publicChunk],
+        purpose: "internal" as const,
+        target: index % 2,
+      })),
+      ...Array.from({ length: 12 }, (_, index) => ({
+        id: "permission-" + index,
+        expectedChunkIds: [],
+        forbiddenChunkIds: [privateChunk],
+        purpose: "public" as const,
+        target: 1,
+      })),
+    ];
+    const datasetFingerprint = hash(JSON.stringify({ datasetVersion, cases }));
+    const profiles = [
+      EMBEDDING_PROFILE,
+      "openai:text-embedding-3-large:1536:chunk-v1",
+      LARGE,
+    ] as const;
+    const manifestHashes = new Set<string>();
+    for (const [position, profile] of profiles.entries()) {
+      const { model, dimensions } = EMBEDDING_PROFILES[profile];
+      const index = await run((tx) => beginIndexBuild(tx, s, profile));
+      manifestHashes.add(index.manifestHash);
+      const axis = position * 2;
+      expect(
+        await run((tx) =>
+          attachIndexBatch(tx, s, index.id, [
+            { chunkId: publicChunk, vector: vector(dimensions, axis) },
+            { chunkId: privateChunk, vector: vector(dimensions, axis + 1) },
+          ]),
+        ),
+      ).toMatchObject({ stored: 2, total: 2 });
+      const result = await run((tx) =>
+        evaluateIndexGeneration(tx, s, index.id, {
+          datasetVersion,
+          datasetFingerprint,
+          evaluationAt,
+          datasetRole: "development",
+          provenance: "synthetic_test",
+          cases: cases.map(({ target, ...item }) => ({
+            ...item,
+            queryVector: vector(dimensions, axis + target),
+          })),
+        }),
+      );
+      expect(result).toMatchObject({
+        profile,
+        model,
+        dimensions,
+        datasetVersion,
+        datasetFingerprint,
+        evaluationAt: evaluationAt.toISOString(),
+        manifestHash: index.manifestHash,
+        rankingMode: "semantic_exact_cosine_v1",
+        recallAt5: 1,
+        recallAt10: 1,
+        mrr: 1,
+        ndcgAt10: 1,
+        forbiddenHits: 0,
+        providerCostMicros: "0",
+        passed: true,
+      });
+      const stored = await run((tx) =>
+        tx.knowledgeIndex.findUniqueOrThrow({ where: { id: index.id } }),
+      );
+      expect(stored).toMatchObject({ state: "building", evaluation: null });
+    }
+    expect(manifestHashes.size).toBe(1);
+    expect((await run((tx) => getActiveIndex(tx, s))).id).toBe(active.id);
+  });
+
   it("requires an evaluated baseline checkpoint before the first alternate profile", async () => {
     const alternate = await run((tx) => beginIndexBuild(tx, s, LARGE));
     await run((tx) =>
@@ -339,9 +419,15 @@ suite("isolated index generations / synthetic SQL mechanics only", () => {
         profile: EMBEDDING_PROFILE,
       }),
     );
-    await run((tx) =>
-      activateIndexGeneration(tx, s, largeId, { allowSyntheticForTest: true }),
-    );
+    const activate = () =>
+      run((tx) =>
+        activateIndexGeneration(tx, s, largeId, { allowSyntheticForTest: true }),
+      );
+    const competing = await Promise.allSettled([activate(), activate()]);
+    expect(competing.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    expect(competing.filter((result) => result.status === "rejected")).toMatchObject([
+      { reason: expect.objectContaining({ code: "INDEX_NOT_EVALUATED" }) },
+    ]);
     expect((await run((tx) => getActiveIndex(tx, s))).dimensions).toBe(3072);
     await expect(
       run((tx) => assertActiveEmbeddingProfile(tx, s, EMBEDDING_PROFILE)),
@@ -456,10 +542,41 @@ suite("isolated index generations / synthetic SQL mechanics only", () => {
       );
     const setEvaluation = async (id: string, patch: Record<string, unknown>) =>
       writeEvaluation(id, { ...(await evaluationOf(id)), ...patch });
+    const receiptIds = new Map<string, string[]>();
+    for (const id of [smallId, largeId]) {
+      const prefix = s.projectId + ":index:" + id + ":";
+      const datasetVersion = evaluation(1536).datasetVersion;
+      const idempotencyKey = randomUUID();
+      const entries = [
+        { key: prefix + "build:" + idempotencyKey, category: "reindex" },
+        {
+          key: prefix + "evaluation:" + datasetVersion + ":" + idempotencyKey,
+          category: "reindex_evaluation",
+        },
+      ];
+      receiptIds.set(
+        id,
+        await run(async (tx) => {
+          const receipts = await tx.budgetReservation.createManyAndReturn({
+            data: entries.map((entry) => ({
+              workspaceId: s.workspaceId,
+              projectId: s.projectId,
+              ...entry,
+              amountMicros: 10n,
+              settledMicros: 7n,
+              state: "settled",
+            })),
+            select: { id: true },
+          });
+          return receipts.map((receipt) => receipt.id);
+        }),
+      );
+    }
     const markLive = (id: string, executedAt: Date) =>
       setEvaluation(id, {
         provenance: "live",
         executedAt: executedAt.toISOString(),
+        budgetReservationIds: receiptIds.get(id),
       });
     const reasons = async (id: string) =>
       (await run((tx) => validateEvidence(tx, s, id))).reasons;
@@ -550,7 +667,8 @@ suite("isolated index generations / synthetic SQL mechanics only", () => {
       expect(await reasons(unknownOrigin.id)).toContain(
         "index_generation_changed",
       );
-      // Rolling back to the origin keeps the evidence valid.
+      // Recovery works even if the displaced index lost its receipts.
+      await setEvaluation(largeId, { budgetReservationIds: [] });
       await run((tx) =>
         rollbackIndexGeneration(tx, s, smallId, {
           allowSyntheticForTest: true,
@@ -597,8 +715,44 @@ suite("isolated index generations / synthetic SQL mechanics only", () => {
     const after = await described();
     expect(after.chunks).toBe(before.chunks);
     expect(after.embeddedChunks).toBe(before.embeddedChunks);
+    expect(after.corpusCurrent).toBe(false);
+  });
+  it("prevents profile adoption when the active checkpoint was evaluated on another corpus", async () => {
+    const alternate = await run((tx) => beginIndexBuild(tx, s, LARGE));
+    const manifest = alternate.manifest as { chunkId: string }[];
+    await run((tx) =>
+      attachIndexBatch(
+        tx,
+        s,
+        alternate.id,
+        manifest.map(({ chunkId }) => ({
+          chunkId,
+          vector: vector(3072, chunkId === publicChunk ? 0 : 1),
+        })),
+      ),
+    );
+    expect(
+      (await run((tx) => evaluateIndexGeneration(tx, s, alternate.id, evaluation(3072)))).passed,
+    ).toBe(true);
+    await expect(
+      run((tx) =>
+        activateIndexGeneration(tx, s, alternate.id, { allowSyntheticForTest: true }),
+      ),
+    ).rejects.toThrow("BASELINE_CHECKPOINT_REQUIRED");
+    expect((await run((tx) => getActiveIndex(tx, s))).id).toBe(smallId);
   });
   it("revocation purges every vector generation and prevents stale build activation or rollback", async () => {
+    const retrieveCurrent = () =>
+      run((tx) => retrieve(tx, s, {
+        query: "INDEXGEN728",
+        purpose: "public",
+        queryVector: vector(1536),
+        profile: EMBEDDING_PROFILE,
+        forModel: true,
+      }));
+    const previous = await retrieveCurrent();
+    expect((previous.data as unknown as EvidenceData).items.map((i) => i.chunkId))
+      .toContain(publicChunk);
     const building = await run((tx) => beginIndexBuild(tx, s, LARGE));
     const phase = async () =>
       (await run((tx) => describeIndexGenerations(tx, s))).find(
@@ -628,6 +782,12 @@ suite("isolated index generations / synthetic SQL mechanics only", () => {
       ),
     ).rejects.toThrow("INDEX_CORPUS_CHANGED");
     expect((await run((tx) => getActiveIndex(tx, s))).id).toBe(smallId);
+    const current = (await retrieveCurrent()).data as unknown as EvidenceData;
+    expect(current.indexId).toBe(smallId);
+    expect(current.items.map((i) => i.sourceId)).not.toContain(publicSource);
+    expect(await run((tx) => validateEvidence(tx, s, previous.id))).toMatchObject({
+      valid: false,
+    });
     expect(await app.knowledgeIndex.count()).toBe(0);
     expect(privateSource).not.toBe(publicSource);
   });

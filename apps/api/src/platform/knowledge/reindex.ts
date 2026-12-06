@@ -67,6 +67,23 @@ async function buildIndexBatchTraced(
       }[];
       const batch = manifest.filter((c) => !stored.has(c.chunkId)).slice(0, 32);
       if (!batch.length) return null;
+      // The next job was enqueued in the same transaction that stored this
+      // batch. A redelivery after that commit must leave the next job in charge.
+      const next = await tx.entity.findFirst({
+        where: {
+          workspaceId: scope.workspaceId,
+          projectId: scope.projectId,
+          kind: "jobs",
+          AND: [
+            { data: { path: ["topic"], equals: "reindex" } },
+            { data: { path: ["resourceId"], equals: index.id } },
+            { data: { path: ["previousBatchJobId"], equals: jobId } },
+          ],
+        },
+        select: { id: true },
+      });
+      if (next) return { checkpointed: true } as const;
+
       const texts: string[] = [];
       for (const item of batch) {
         const source = await entity(tx, scope, "sources", item.sourceId),
@@ -119,6 +136,7 @@ async function buildIndexBatchTraced(
     },
   );
   if (!prepared) return { complete: true };
+  if ("checkpointed" in prepared) return { checkpointed: true };
   await scoped(scope.workspaceId, scope.projectId, async (tx) => {
     const project = await tx.project.findUniqueOrThrow({
         where: { id: scope.projectId },
@@ -207,6 +225,7 @@ async function buildIndexBatchTraced(
       Date.now() >= Date.parse(data(p).endAt)
     )
       throw new DomainError("PAID_MANDATE_CHANGED");
+    await assertManagedIndexRefresh(tx, scope, indexId);
     const result = await attachIndexBatch(
       tx,
       scope,
@@ -223,6 +242,8 @@ async function buildIndexBatchTraced(
         "reindex",
         indexId,
         `reindex:${indexId}:${result.stored}`,
+        new Date(),
+        { previousBatchJobId: jobId },
       );
     return result;
   });

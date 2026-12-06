@@ -17,6 +17,20 @@ import {
   evaluationSetEstimate,
   latestEvaluations,
 } from "../../platform/knowledge/evaluation-set.ts";
+import {
+  evaluationCaseInput,
+  evaluationRunInput,
+  evaluationRunPage,
+  getEvaluationCase,
+  getEvaluationRun,
+  listEvaluationRuns,
+} from "../../platform/knowledge/evaluation-diagnostics.ts";
+import {
+  duplicateCandidatePage,
+  knowledgeDuplicateCandidates,
+  knowledgeSourceHealth,
+  sourceHealthPage,
+} from "../../platform/knowledge/source-health.ts";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
 import { scopeFor } from "../../platform/tenancy/auth.ts";
 import {
@@ -150,6 +164,75 @@ export const knowledgeRoutes: RoutesContribution = ({ app, auth }) => {
       releaseImpact(tx, scope),
     );
   });
+  const queryLimit = z.coerce.number().int().min(1).max(20).default(10);
+  app.get("/api/projects/:projectId/knowledge/source-health", async (req) => {
+    const { projectId } = req.params as { projectId: string };
+    const scope = await scopeFor(auth, req, projectId, PROJECT_OWN);
+    const args = sourceHealthPage
+      .extend({ limit: queryLimit })
+      .parse(req.query);
+    return scoped(scope.workspaceId, projectId, (tx) =>
+      knowledgeSourceHealth(tx, scope, args),
+    );
+  });
+  app.get(
+    "/api/projects/:projectId/knowledge/duplicate-candidates",
+    async (req) => {
+      const { projectId } = req.params as { projectId: string };
+      const scope = await scopeFor(auth, req, projectId, PROJECT_OWN);
+      const args = duplicateCandidatePage
+        .extend({ limit: queryLimit })
+        .parse(req.query);
+      return scoped(scope.workspaceId, projectId, (tx) =>
+        knowledgeDuplicateCandidates(tx, scope, args),
+      );
+    },
+  );
+  app.get("/api/projects/:projectId/knowledge/evaluation-runs", async (req) => {
+    const { projectId } = req.params as { projectId: string };
+    const scope = await scopeFor(auth, req, projectId, PROJECT_OWN);
+    const args = evaluationRunPage.parse(req.query);
+    return scoped(scope.workspaceId, projectId, (tx) =>
+      listEvaluationRuns(tx, scope, args),
+    );
+  });
+  app.get(
+    "/api/projects/:projectId/knowledge/evaluation-runs/:runId",
+    async (req) => {
+      const { projectId, runId } = req.params as {
+        projectId: string;
+        runId: string;
+      };
+      const scope = await scopeFor(auth, req, projectId, PROJECT_OWN);
+      const args = evaluationRunInput.parse({
+        ...(req.query as object),
+        runId,
+      });
+      return scoped(scope.workspaceId, projectId, (tx) =>
+        getEvaluationRun(tx, scope, args),
+      );
+    },
+  );
+  app.get(
+    "/api/projects/:projectId/knowledge/evaluation-runs/:runId/cases/:caseId",
+    async (req) => {
+      const { projectId, runId, caseId } = req.params as {
+        projectId: string;
+        runId: string;
+        caseId: string;
+      };
+      const scope = await scopeFor(auth, req, projectId, PROJECT_OWN);
+      const { referenceOffset } = req.query as { referenceOffset?: string };
+      const args = evaluationCaseInput.parse({
+        runId,
+        caseId,
+        referenceOffset,
+      });
+      return scoped(scope.workspaceId, projectId, (tx) =>
+        getEvaluationCase(tx, scope, args, true),
+      );
+    },
+  );
   app.get("/api/projects/:projectId/indexes", async (req) => {
     const { projectId } = req.params as { projectId: string };
     const scope = await scopeFor(auth, req, projectId, PROJECT_OWN);
@@ -167,6 +250,7 @@ export const knowledgeRoutes: RoutesContribution = ({ app, auth }) => {
       for (const g of generations)
         items.push({
           ...g,
+          evaluation: legacyIndexEvaluation(g.evaluation),
           managedRefresh:
             managedIds.has(g.id) && !["active", "retired"].includes(g.state),
           ...(g.id === live.indexId
@@ -186,7 +270,39 @@ export const knowledgeRoutes: RoutesContribution = ({ app, auth }) => {
               }
             : {}),
         });
-      return { items, refresh: await indexRefreshStatus(tx, scope) };
+      const activeDocuments = await tx.knowledgeDocument.count({
+        where: {
+          workspaceId: scope.workspaceId,
+          projectId,
+          activeVersionId: { not: null },
+        },
+      });
+      return {
+        items,
+        activeDocuments,
+        refresh: await indexRefreshStatus(tx, scope),
+      };
     });
   });
 };
+
+// Preserve the legacy result contract. New archived references are available
+// only through the diagnostic read that checks rights again.
+function legacyIndexEvaluation(raw: unknown) {
+  if (
+    !raw ||
+    typeof raw !== "object" ||
+    !("results" in raw) ||
+    !Array.isArray(raw.results)
+  )
+    return raw;
+  return {
+    ...raw,
+    results: raw.results.map(({ id, rank, forbiddenHits, kind }) => ({
+      id,
+      rank,
+      forbiddenHits,
+      kind,
+    })),
+  };
+}

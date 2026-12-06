@@ -1,8 +1,14 @@
 "use client";
 // Search index generations (WP2.3b) and their live evaluation. Orbit writes
 // the test questions; the owner reviews them and starts the evaluation.
-import { useEffect, useMemo, useState } from "react";
-import { action, collectionPath, useMutation, useResource } from "@/lib/api";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  action,
+  collectionPath,
+  useMutation,
+  useResource,
+  when,
+} from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import {
   Alert,
@@ -14,6 +20,7 @@ import {
 import { DataForm, options, str } from "@/platform/ui/form";
 import { useWorkspace } from "@/components/workspace-context";
 import { ResourceError } from "@/platform/ui/collection";
+import { EvaluationDiagnostics, SourceDiagnostics } from "./diagnostics";
 
 type CaseKind = "positive" | "public_leak" | "language";
 export type EvaluationRun = {
@@ -63,6 +70,7 @@ export type IndexGeneration = {
 
 type IndexRefresh = {
   autoEnabled: boolean;
+  lastSuccessAt?: string;
   run: {
     indexId: string;
     status: string;
@@ -151,7 +159,14 @@ const TEXT = {
         `Not passed: ${found} of ${total} questions found the right passage (${recall} %, 90 % needed)${forbidden ? `, ${forbidden} forbidden hits` : ""}.`,
       failed: (why: string) => `Stopped: ${why}`,
     },
-    details: "Evaluation record",
+    details: "Evaluation history",
+    sourceHealth: "Source health",
+    documents: "Active documents",
+    activeGeneration: "Active generation",
+    latestGeneration: "Newest generation",
+    lastSuccess: "Last successful evaluation",
+    checkCurrent: "Live check valid",
+    checkStale: "Live check needs refreshing",
     prepareTitle: "Prepare a new index generation",
     prepareInfo:
       "Takes a snapshot of the current knowledge. Free; the embedding follows as a separate step.",
@@ -296,7 +311,14 @@ const TEXT = {
         `Nicht bestanden: ${found} von ${total} Fragen fanden den richtigen Abschnitt (${recall} %, nötig sind 90 %)${forbidden ? `, ${forbidden} unzulässige Treffer` : ""}.`,
       failed: (why: string) => `Abgebrochen: ${why}`,
     },
-    details: "Prüfprotokoll",
+    details: "Prüfverlauf",
+    sourceHealth: "Quellenzustand",
+    documents: "Aktive Dokumente",
+    activeGeneration: "Aktive Generation",
+    latestGeneration: "Neueste Generation",
+    lastSuccess: "Letzte erfolgreiche Prüfung",
+    checkCurrent: "Live-Prüfung gültig",
+    checkStale: "Live-Prüfung muss erneuert werden",
     prepareTitle: "Neue Index-Generation vorbereiten",
     prepareInfo:
       "Hält den aktuellen Wissensstand fest. Kostenlos; das Einbetten folgt als eigener Schritt.",
@@ -435,8 +457,13 @@ export function IndexManagement() {
   const indexes = useResource<{
     items: IndexGeneration[];
     refresh?: IndexRefresh;
+    activeDocuments?: number;
   }>(collectionPath(project.id, `indexes?revision=${revision}`));
   const [mode, setMode] = useState<Mode | null>(null);
+  const [sourceHealth, setSourceHealth] = useState(false);
+  const diagnosticsOpener = useRef<HTMLButtonElement>(null);
+  const [diagnosticIndex, setDiagnosticIndex] =
+    useState<IndexGeneration | null>(null);
   const [enablingAuto, setEnablingAuto] = useState(false);
   const [selected, setSelected] = useState<IndexGeneration | null>(null);
   const mutation = useMutation(() => {
@@ -446,9 +473,16 @@ export function IndexManagement() {
   const indexRefresh = indexes.data?.refresh;
   const refreshRun = indexRefresh?.run;
   const refreshing = refreshRun?.status === "running";
-  const current =
-    indexes.data?.items?.find((i) => i.state === "active")?.liveEvaluation
-      ?.valid === true;
+  const active = indexes.data?.items?.find((i) => i.state === "active");
+  const latest = indexes.data?.items?.[0];
+  const current = active?.liveEvaluation?.valid === true;
+  const lastSuccess =
+    active?.evaluation?.executedAt ?? indexRefresh?.lastSuccessAt;
+  const closeDiagnostics = () => {
+    setDiagnosticIndex(null);
+    setSourceHealth(false);
+    requestAnimationFrame(() => diagnosticsOpener.current?.focus());
+  };
   const busy =
     refreshing ||
     indexRefresh?.autoEnabled ||
@@ -482,6 +516,42 @@ export function IndexManagement() {
           <p>{text.intro}</p>
         </div>
       </div>
+      {isOwner && typeof indexes.data?.activeDocuments === "number" && (
+        <div className="knowledge-index-description">
+          <dl className="detail-grid">
+            <dt>{text.documents}</dt>
+            <dd>{indexes.data.activeDocuments}</dd>
+            <dt>{text.activeGeneration}</dt>
+            <dd>{active?.generation ?? "—"}</dd>
+            <dt>{text.latestGeneration}</dt>
+            <dd>{latest?.generation ?? "—"}</dd>
+            <dt>{text.lastSuccess}</dt>
+            <dd>
+              {typeof lastSuccess === "string"
+                ? when(lastSuccess, locale, project.timezone)
+                : "—"}
+            </dd>
+          </dl>
+          {active?.liveEvaluation && (
+            <Badge tone={current ? "success" : "warning"}>
+              {current ? text.checkCurrent : text.checkStale}
+            </Badge>
+          )}
+        </div>
+      )}
+      {isOwner && (
+        <div className="knowledge-index-description">
+          <Button
+            variant="outline"
+            onClick={(event) => {
+              diagnosticsOpener.current = event.currentTarget;
+              setSourceHealth(true);
+            }}
+          >
+            {text.sourceHealth}
+          </Button>
+        </div>
+      )}
       <ResourceError error={indexes.error} retry={indexes.refresh} />
       {isOwner && indexRefresh && (
         <div className="knowledge-index-refresh">
@@ -636,17 +706,33 @@ export function IndexManagement() {
                   ))}
                 </div>
               )}
-              {i.evaluation && (
-                <details>
-                  <summary>{text.details}</summary>
-                  <pre className="code-block">
-                    {JSON.stringify(i.evaluation, null, 2)}
-                  </pre>
-                </details>
-              )}
+              {isOwner &&
+                (i.evaluation || i.evaluationRun?.status === "completed") && (
+                  <Button
+                    variant="outline"
+                    onClick={(event) => {
+                      diagnosticsOpener.current = event.currentTarget;
+                      setDiagnosticIndex(i);
+                    }}
+                    aria-label={`${text.details} · ${text.generation} ${i.generation}`}
+                  >
+                    {text.details}
+                  </Button>
+                )}
             </div>
           );
         })
+      )}
+      {sourceHealth && isOwner && (
+        <SourceDiagnostics onClose={closeDiagnostics} />
+      )}
+      {diagnosticIndex && isOwner && (
+        <EvaluationDiagnostics
+          key={diagnosticIndex.id}
+          indexId={diagnosticIndex.id}
+          generation={diagnosticIndex.generation}
+          onClose={closeDiagnostics}
+        />
       )}
       {mode === "review" && selected?.evaluationRun?.items ? (
         <ReviewDialog

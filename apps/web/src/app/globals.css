@@ -10971,3 +10971,54 @@ button.drive-file-name {
   .orbit-chatkit-tools .button { min-height: 44px; }
   .assistant-panel .orbit-chatkit-slot { min-height: 220px; }
 }
+
+.knowledge-diagnostics {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.knowledge-diagnostics .form-actions,
+.knowledge-diagnostics .diagnostic-list > li {
+  flex-wrap: wrap;
+}
+.knowledge-diagnostics .field,
+.knowledge-diagnostics select {
+  min-width: 0;
+  max-width: 100%;
+}
+.diagnostic-metrics,
+.diagnostic-references {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
+}
+.diagnostic-metrics dd {
+  margin-inline-start: 0;
+  font-weight: 600;
+}
+.diagnostic-list {
+  list-style: none;
+  padding-inline-start: 0;
+  margin: 0;
+}
+.diagnostic-list > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding-block: 10px;
+  border-block-start: 1px solid var(--border);
+}
+.diagnostic-references .diagnostic-list > li {
+  display: grid;
+  gap: 4px;
+}
+.knowledge-diagnostics button {
+  white-space: normal;
+}
+@media (max-width: 760px) {
+  .diagnostic-metrics,
+  .diagnostic-references {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

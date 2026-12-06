@@ -23,6 +23,13 @@ These tools extend [project configuration over MCP](MCP_PROJECT_CONFIGURATION.md
 | `integration_verify` | `orbit:read` | owners | marketing | Runs a provider's read-only check (Postiz, Matomo or Drive) and records the verified state. Publishes nothing. |
 | `knowledge_evaluation_get` | `orbit:read` | members | knowledge | Reads the live RAG gate: valid or not and why, index generations with embedding coverage and metrics (recall@10, MRR, forbidden hits, missed cases), runs, sources missing from search, requirements and paid mandate. |
 | `knowledge_evaluate` | `orbit:propose` | owners | knowledge | Proposes one step of the official live evaluation. |
+| `knowledge_evaluation_runs` | `orbit:read` | owners | knowledge | Lists stored runs, optionally for one generation. |
+| `knowledge_evaluation_run_get` | `orbit:read` | owners | knowledge | Reads a run and a bounded page of case outcomes. |
+| `knowledge_evaluation_case_get` | `orbit:read` | owners | knowledge | Reads one archived case, current references and recorded candidate ranks/cosine scores. |
+| `knowledge_benchmark_get` | `orbit:read` | owners | knowledge | Compares two reproducibly matched stored runs. |
+| `knowledge_retrieval_trace` | `orbit:read` | owners | knowledge | Runs the local lexical candidate branch under current source rights, with no paid query embedding. |
+| `knowledge_source_health` | `orbit:read` | owners | knowledge | Lists operational, source-rights, freshness and embedding health. |
+| `knowledge_duplicate_candidates` | `orbit:read` | owners | knowledge | Lists current candidate groups by exact content, normalized text, chunk hash or canonical URL. |
 | `project_readiness_get` | `orbit:read` | members | marketing | Reads the publishing backend, every action's state and each blocker with code, cause, affected actions, fix, resolution, the tools that fix it and its check status. |
 
 `integration_verify` is a read: a check only reads from the provider and records what it can do. It still needs the owner role, the same role as the `connector-health` action in Orbit.
@@ -82,6 +89,10 @@ These tools extend [project configuration over MCP](MCP_PROJECT_CONFIGURATION.md
 
 No action takes a credential.
 
+### Knowledge diagnostic reads
+
+History reads use project ownership and the existing module/license and MCP grant checks. Use `knowledge_evaluation_runs` with `indexId`, `cursor` or `limit`; use `knowledge_evaluation_run_get` with `runId`, an optional `offset` and `outcome`. The case tool accepts `runId` and `caseId` and reports the recorded top-ten vector order when available. It withholds raw questions and passages. The live lexical trace accepts `query`, optional `language`, `purpose` and `limit` (maximum ten). It returns the actual candidate search order before hybrid fusion and passage diversification. The existing evaluation summary remains callable by project members and no longer counts successful negatives as misses.
+
 ### `knowledge_evaluate`
 
 The steps, in order:
@@ -92,6 +103,7 @@ The steps, in order:
 4. **`activate`** (`indexId`): only an index whose live evaluation passed (`INDEX_NOT_EVALUATED`).
 
 - **Phase.** A generation stays in state `building` until its evaluation passes. `knowledge_evaluation_get` gives each generation a `phase` and `nextStep`: `embedding` (build_index), `ready_for_evaluation` and `evaluation_failed` (evaluate), `evaluated` (activate), `active`, `retired`, and `corpus_changed` (the knowledge changed after `begin_index`: begin a new generation).
+- **Development comparisons.** Supply identical cases, `datasetRole: "development"`, the same `expectedCorpusFingerprint` and an explicit shared `evaluationAt` on each candidate. Compare the stored runs with `knowledge_benchmark_get`. Development runs leave the activation checkpoint in place. The normal owner and paid approval flow still applies.
 - **Costs.** The proposal carries the estimated provider cost as its ceiling. The paid steps run under the active policy's paid mandate.
 - **When the gate opens.** `LIVE_RAG_EVAL_REQUIRED` clears only when all of these hold:
   - the active index's evaluation is live and passed (recall@10 at least 0.9, no forbidden hit);

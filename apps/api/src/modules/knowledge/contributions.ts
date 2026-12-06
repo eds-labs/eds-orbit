@@ -1,3 +1,4 @@
+import { publicEvaluationRun } from "../../platform/knowledge/evaluation-diagnostics.ts";
 import { buildIndexBatch } from "../../platform/knowledge/reindex.ts";
 import { runIndexEvaluation } from "../../platform/knowledge/index-evaluation.ts";
 import { EVALUATION_SET_QUEUE, generateEvaluationSet } from "../../platform/knowledge/evaluation-set.ts";
@@ -78,6 +79,7 @@ export const knowledgeContributions: ModuleContributions = {
   actionTypes: { ...knowledgeMcpActions, ...knowledgeEvaluationActionTypes },
   actionPermissions: knowledgeActionPermissions,
   routes: knowledgeRoutes,
+  publicViews: { index_evaluations: publicEvaluationRun },
   // Stale and expiring sources, conflicts and failed imports that need the
   // member (UI restructure §4.2).
   attention: knowledgeAttention,

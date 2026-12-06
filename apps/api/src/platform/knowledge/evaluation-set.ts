@@ -8,6 +8,7 @@ import {
   hash,
   KnowledgeError,
   sourceData,
+  servesConsumer,
 } from "../../../../../packages/knowledge/src/index.ts";
 import {
   estimateCost,
@@ -19,6 +20,10 @@ import { enqueue } from "../jobs/enqueue.ts";
 import { runStructured } from "../agents/structured-run.ts";
 import { runtimeOpenAiConfiguration } from "../ai/openai-configuration.ts";
 import { assertEvaluationCases } from "./index-evaluation.ts";
+import {
+  evaluationEligibilityFingerprint,
+  sealEvaluationDataset,
+} from "./evaluation-dataset.ts";
 
 // Orbit writes the test questions of a live index evaluation itself, so an
 // owner never has to supply chunk ids. One model run per batch of passages
@@ -223,7 +228,13 @@ export function buildEvaluationCases(
 }
 
 /** The passages of a generation that its evaluation can find now. */
-async function indexPassages(tx: DbTx, s: Scope, indexId: string) {
+async function indexPassages(
+  tx: DbTx,
+  s: Scope,
+  indexId: string,
+  at = new Date(),
+  stableSelection = true,
+) {
   const index = await assertIndexCorpusCurrent(tx, s, indexId);
   const manifest = index.manifest as unknown as {
     chunkId: string;
@@ -236,13 +247,19 @@ async function indexPassages(tx: DbTx, s: Scope, indexId: string) {
       id: { in: manifest.map((m) => m.chunkId) },
     },
     include: { documentVersion: true },
-    orderBy: [{ documentVersionId: "asc" }, { position: "asc" }],
+    orderBy: stableSelection
+      ? [
+          { documentVersion: { documentId: "asc" } },
+          { position: "asc" },
+          { id: "asc" },
+        ]
+      : [{ documentVersionId: "asc" }, { position: "asc" }],
   });
   const sources = new Map<string, ReturnType<typeof sourceData>>();
   for (const id of new Set(manifest.map((m) => m.sourceId)))
     sources.set(id, sourceData(data(await entity(tx, s, "sources", id))));
   const sourceOf = new Map(manifest.map((m) => [m.chunkId, m.sourceId]));
-  const now = Date.now();
+  const now = at.getTime();
   const passages: Passage[] = [];
   for (const chunk of chunks) {
     const source = sources.get(sourceOf.get(chunk.id)!)!;
@@ -329,11 +346,14 @@ export async function queueEvaluationSet(tx: DbTx, s: Scope, indexId: string) {
       ["generating", "queued", "running"].includes(data(r).status),
   );
   if (busy) throw new DomainError("EVALUATION_IN_PROGRESS", 409);
+  const generatedAt = new Date().toISOString();
   const request = await create(tx, s, "index_evaluations", {
     indexId,
     origin: "generated",
     status: "generating",
-    datasetVersion: `orbit-generated-${new Date().toISOString().slice(0, 10)}`,
+    generatedAt,
+    corpusFingerprint: generation.manifestHash,
+    datasetVersion: `orbit-generated-${generatedAt.slice(0, 10)}`,
     questions: [],
     batchesDone: 0,
     costMicros: 0,
@@ -393,14 +413,43 @@ async function generateBatch(s: Scope, requestId: string, _jobId: string) {
     const request = await entity(tx, s, "index_evaluations", requestId);
     const r = data(request);
     if (r.status !== "generating") return null;
-    const { passages } = await indexPassages(tx, s, r.indexId);
+    const generatedAt = r.generatedAt ?? request.createdAt.toISOString();
+    const { index, passages } = await indexPassages(
+      tx,
+      s,
+      r.indexId,
+      new Date(generatedAt),
+      Boolean(r.generatedAt),
+    );
+    if (r.corpusFingerprint && r.corpusFingerprint !== index.manifestHash)
+      throw new DomainError("EVALUATION_SET_CHANGED", 409);
     const { selected, perPassage } = selectPassages(passages);
+    const selectionFingerprint = hash(
+      JSON.stringify({
+        eligiblePassages: passages.map((p) => [p.chunkId, p.publicEligible]),
+        selected: selected.map((p) => p.chunkId),
+        perPassage,
+      }),
+    );
+    if (
+      r.selectionFingerprint &&
+      r.selectionFingerprint !== selectionFingerprint
+    )
+      throw new DomainError("EVALUATION_SET_CHANGED", 409);
     if (selected.length * perPassage < MIN_POSITIVES)
       throw new DomainError("EVALUATION_SET_TOO_SMALL", 409);
-    return { r, passages, selected, perPassage, batches: batchesOf(selected) };
+    return {
+      r,
+      passages,
+      selected,
+      perPassage,
+      batches: batchesOf(selected),
+      selectionFingerprint,
+    };
   });
   if (!prepared) return;
-  const { r, passages, selected, perPassage, batches } = prepared;
+  const { r, passages, selected, perPassage, batches, selectionFingerprint } =
+    prepared;
   const batchIndex = Number(r.batchesDone ?? 0);
   const batch = batches[batchIndex];
   let questions = r.questions as GeneratedQuestion[];
@@ -469,6 +518,8 @@ async function generateBatch(s: Scope, requestId: string, _jobId: string) {
   await scoped(s.workspaceId, s.projectId, async (tx) => {
     const request = await entity(tx, s, "index_evaluations", requestId);
     const current = data(request);
+    await assertManagedIndexRefresh(tx, s, current.indexId);
+    await assertIndexCorpusCurrent(tx, s, current.indexId);
     if (current.status !== "generating" || current.batchesDone !== batchIndex)
       throw new DomainError("EVALUATION_SET_CHANGED", 409);
     const done = batchIndex + 1;
@@ -476,6 +527,7 @@ async function generateBatch(s: Scope, requestId: string, _jobId: string) {
       await update(tx, s, request, {
         ...current,
         questions,
+        selectionFingerprint,
         batchesDone: done,
         costMicros,
       });
@@ -498,6 +550,7 @@ async function generateBatch(s: Scope, requestId: string, _jobId: string) {
     await update(tx, s, request, {
       ...current,
       questions,
+      selectionFingerprint,
       batchesDone: done,
       costMicros,
       cases,
@@ -529,9 +582,32 @@ export async function startEvaluationSet(tx: DbTx, s: Scope, raw: unknown) {
   const cases = (r.cases as EvaluationCase[]).filter(
     (c) => !excluded.has(c.id),
   );
-  await assertEvaluationCases(tx, s, { indexId: r.indexId, cases });
+  const index = await assertEvaluationCases(tx, s, {
+    indexId: r.indexId,
+    cases,
+  });
+  const dataset = await sealEvaluationDataset(tx, s, {
+    indexId: index.id,
+    datasetVersion: r.datasetVersion,
+    datasetRole: "acceptance",
+    cases,
+    excludeRunId: request.id,
+    manifest: index.manifest as unknown as { chunkId: string }[],
+  });
+  const evaluationAt = new Date().toISOString();
+  const eligibilityFingerprint = await evaluationEligibilityFingerprint(
+    tx,
+    s,
+    evaluationAt,
+    cases,
+  );
   const saved = await update(tx, s, request, {
     ...r,
+    ...dataset,
+    datasetRole: "acceptance",
+    evaluationAt,
+    eligibilityFingerprint,
+    corpusFingerprint: index.manifestHash,
     cases,
     excludedCaseIds: [...excluded],
     confirmQueriesMayBeSentToOpenAI: true,
@@ -564,6 +640,7 @@ export async function latestEvaluations(tx: DbTx, s: Scope) {
   });
   const latest = new Map<string, (typeof records)[number]>();
   for (const record of records) {
+    if (data(record).datasetRole === "development") continue;
     const indexId = String(data(record).indexId);
     if (!latest.has(indexId)) latest.set(indexId, record);
   }
@@ -604,6 +681,15 @@ export async function latestEvaluations(tx: DbTx, s: Scope) {
         : null,
     };
     if (r.status === "review" && Array.isArray(r.cases)) {
+      try {
+        await assertIndexCorpusCurrent(tx, s, indexId);
+      } catch (error) {
+        if (!(error instanceof KnowledgeError)) throw error;
+        view.status = "failed";
+        view.errorCode = error.code;
+        views.set(indexId, view);
+        continue;
+      }
       const ids = [
         ...new Set(
           (r.cases as EvaluationCase[]).flatMap((c) => {
@@ -618,24 +704,50 @@ export async function latestEvaluations(tx: DbTx, s: Scope) {
           projectId: s.projectId,
           id: { in: ids },
         },
-        include: { documentVersion: { select: { title: true } } },
+        include: {
+          documentVersion: {
+            select: {
+              title: true,
+              fetchedAt: true,
+              validFrom: true,
+              validUntil: true,
+              document: { select: { source: { select: { data: true } } } },
+            },
+          },
+        },
       });
+      const now = Date.now();
       const byId = new Map(chunks.map((c) => [c.id, c]));
-      view.items = (r.cases as EvaluationCase[]).map((c) => {
+      const items = (r.cases as EvaluationCase[]).flatMap((c) => {
         const chunk = byId.get(
           c.expectedChunkIds[0] ?? c.forbiddenChunkIds[0]!,
         );
-        return {
-          id: c.id,
-          query: c.query,
-          kind:
-            (r.kinds as Record<string, CaseKind> | undefined)?.[c.id] ??
-            "positive",
-          title: chunk?.documentVersion.title ?? null,
-          heading: chunk?.heading ?? null,
-          snippet: chunk ? chunk.text.slice(0, 240) : null,
-        };
+        if (!chunk) return [];
+        const version = chunk.documentVersion;
+        const source = sourceData(version.document.source.data);
+        if (
+          source.modelUse !== true ||
+          !servesConsumer(source.audiences) ||
+          version.validFrom.getTime() > now ||
+          (version.validUntil && version.validUntil.getTime() <= now) ||
+          version.fetchedAt.getTime() + source.maxAgeHours * 3600_000 <= now
+        )
+          return [];
+        return [
+          {
+            id: c.id,
+            query: c.query,
+            kind:
+              (r.kinds as Record<string, CaseKind> | undefined)?.[c.id] ??
+              "positive",
+            title: version.title,
+            heading: chunk.heading,
+            snippet: chunk.text.slice(0, 240),
+          },
+        ];
       });
+      view.items = items;
+      view.hiddenCases = r.cases.length - items.length;
     }
     views.set(indexId, view);
   }

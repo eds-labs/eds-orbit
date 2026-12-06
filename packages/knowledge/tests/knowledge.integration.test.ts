@@ -2,9 +2,10 @@ import { beforeAll, afterAll, describe, it, expect } from "vitest";
 import { randomUUID, createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
-import { createClient, scoped, type PrismaClient } from "@orbit/db";
+import { createClient, scoped, scopedRead, type PrismaClient } from "@orbit/db";
 import {
   retrieve,
+  traceLexicalCandidates,
   validateEvidence,
   attachEmbeddings,
   EMBEDDING_PROFILE,
@@ -14,6 +15,15 @@ import {
   type EvidenceData,
 } from "../src/index.js";
 import * as engine from "../src/index.js";
+import { compareEvaluationRuns } from "../src/evaluation-comparison.js";
+import {
+  scoreEvaluationCase,
+  summarizeEvaluationCases,
+} from "../src/evaluation-metrics.js";
+import {
+  evaluationDatasetFingerprint,
+  evaluationEligibilityFingerprint,
+} from "../../../apps/api/src/platform/knowledge/evaluation-dataset.ts";
 // The cascade tests below predate WP3.1: they run the engine as the API
 // does, with every registered impact handler (marketing's included).
 import {
@@ -297,6 +307,151 @@ suite("PostgreSQL pgvector knowledge / nonprivileged RLS", () => {
         1,
     });
   });
+  it("compares runtime lexical and hybrid on the same synthetic snapshot", async () => {
+    // Hash the words without access to the labels. These vectors only exercise
+    // ranking and permissions in PostgreSQL, and carry no model-quality claim.
+    const vector = (content: string) => {
+      const values = Array<number>(1536).fill(0);
+      for (const word of content
+        .normalize("NFC")
+        .toLowerCase()
+        .match(/[\p{L}\p{N}]+/gu) ?? []) {
+        const bucket =
+          createHash("sha256").update(word).digest().readUInt32BE(0) %
+          values.length;
+        values[bucket]! += 1;
+      }
+      return values;
+    };
+    const byDocument = new Map<string, string[]>();
+    for (const test of dataset.cases) {
+      if (byDocument.has(test.documentId)) continue;
+      const fixture = fixtures.get(test.documentId)!;
+      const owner = test.category === "cross_project" ? b : a;
+      const ids = await run(owner, async (tx) => {
+        const chunks = await tx.knowledgeChunk.findMany({
+          where: {
+            workspaceId: owner.workspaceId,
+            projectId: owner.projectId,
+            documentVersionId: fixture.versionId,
+          },
+        });
+        if (
+          chunks.length &&
+          !["expired", "future", "model_forbidden", "revoked"].includes(
+            test.category,
+          )
+        )
+          await attachEmbeddings(tx, owner, {
+            versionId: fixture.versionId,
+            sourceId: fixture.sourceId,
+            expectedGeneration: 1,
+            profile: EMBEDDING_PROFILE,
+            vectors: chunks.map((chunk) => ({
+              chunkId: chunk.id,
+              vector: vector(chunk.text),
+            })),
+          });
+        return chunks.map((chunk) => chunk.id);
+      });
+      byDocument.set(test.documentId, ids.length ? ids : [fixture.versionId]);
+    }
+
+    const eligibilityAt = new Date();
+    const eligibility = {
+      purpose: "public" as const,
+      forModel: true,
+      at: eligibilityAt,
+    };
+    const corpus = await run(a, (tx) => engine.currentIndexCorpus(tx, a));
+    const labels = dataset.cases.map((test) => ({
+      id: test.id,
+      query: test.query,
+      purpose: eligibility.purpose,
+      language: test.language,
+      expectedChunkIds:
+        test.expected === "source" ? byDocument.get(test.documentId)! : [],
+      forbiddenChunkIds:
+        test.expected === "source" ? [] : byDocument.get(test.documentId)!,
+    }));
+    const datasetFingerprint = evaluationDatasetFingerprint(labels);
+    const eligibilityFingerprint = await run(a, (tx) =>
+      evaluationEligibilityFingerprint(tx, a, eligibilityAt.toISOString(), []));
+
+    const measure = async (rankingMode: "lexical" | "hybrid") => {
+      const results = [];
+      for (const test of labels) {
+        const queryVector =
+          rankingMode === "hybrid" ? vector(test.query) : undefined;
+        const started = performance.now();
+        const evidence = await run(a, (tx) =>
+          retrieve(tx, a, {
+            ...eligibility,
+            query: test.query,
+            queryVector,
+            language: test.language,
+            topK: 10,
+          }),
+        );
+        const evidenceData = evidence.data as unknown as EvidenceData;
+        expect(evidenceData.mode).toBe(
+          rankingMode === "hybrid" ? "hybrid" : "lexical_degraded",
+        );
+        results.push(
+          scoreEvaluationCase(
+            test,
+            evidenceData.items.map((item) => ({
+              id: item.chunkId,
+              score: item.score,
+            })),
+            performance.now() - started,
+          ),
+        );
+      }
+      return {
+        ...summarizeEvaluationCases(results),
+        evaluationAt: eligibilityAt.toISOString(),
+        manifestHash: corpus.hash,
+        datasetFingerprint,
+        eligibilityFingerprint,
+        profile: EMBEDDING_PROFILE,
+        rankingMode,
+        provenance: "synthetic_test" as const,
+        datasetRole: "development" as const,
+      };
+    };
+    const lexical = await measure("lexical");
+    const hybrid = await measure("hybrid");
+    expect(await run(a, (tx) => engine.currentIndexCorpus(tx, a))).toEqual(
+      corpus,
+    );
+    expect(await run(a, (tx) =>
+      evaluationEligibilityFingerprint(tx, a, eligibilityAt.toISOString(), []),
+    )).toBe(eligibilityFingerprint);
+    const comparison = compareEvaluationRuns(lexical, hybrid);
+    for (const variant of [lexical, hybrid]) {
+      expect(variant).toMatchObject({
+        answered: 48,
+        negativeCases: 16,
+        negativePassed: 16,
+        forbiddenHits: 0,
+      });
+    }
+    const output = process.env.ORBIT_RAG_BENCHMARK_OUTPUT;
+    if (output)
+      writeFileSync(
+        output,
+        JSON.stringify(
+          {
+            datasetVersion: dataset.version,
+            note: "Synthetic token vectors, isolated PostgreSQL, zero provider calls.",
+            ...comparison,
+          },
+          null,
+          2,
+        ) + "\n",
+      );
+  });
   it("uses nonowner nonsuperuser nonbypass app role", async () => {
     const role = await app.$queryRaw<
       Array<{ rolsuper: boolean; rolbypassrls: boolean; current_user: string }>
@@ -481,6 +636,58 @@ suite("PostgreSQL pgvector knowledge / nonprivileged RLS", () => {
       "required_source_unavailable:" + src.id,
     );
   });
+  it("traces visible lexical candidates in a read-only transaction", async () => {
+    const query = "KXTRACE87";
+    const add = async (
+      scope: Scope,
+      rights: Record<string, unknown> = {},
+      language = "en",
+    ) => {
+      const fixture = await source(scope, rights);
+      const document = await run(scope, (tx) =>
+        ingest(tx, scope, { ...input(fixture.id, `Approved ${query} passage`), language }),
+      );
+      return { sourceId: fixture.id, versionId: document.versionId };
+    };
+    const visible = await add(a);
+    const internal = await add(a, { publicUse: false });
+    await add(a, { modelUse: false });
+    await add(a, { audiences: ["support"] });
+    await add(a, {}, "de");
+    await add(b);
+    await add(c);
+    const trace = (purpose: "public" | "internal") =>
+      scopedRead(
+        a.workspaceId,
+        a.projectId,
+        (tx) => traceLexicalCandidates(tx, a, { query, purpose }),
+        app,
+      );
+    const result = await trace("public");
+    expect(result).toEqual({
+      mode: "lexical",
+      language: "en",
+      purpose: "public",
+      candidates: [{
+        authority: "official",
+        chunkId: expect.any(String),
+        documentVersionId: visible.versionId,
+        sourceId: visible.sourceId,
+        lexicalPosition: 1,
+      }],
+    });
+    const evidence = await run(a, (tx) =>
+      retrieve(tx, a, { query, purpose: "public", forModel: true }),
+    );
+    expect(result.candidates.map((candidate) => candidate.chunkId)).toEqual(
+      (evidence.data as unknown as EvidenceData).items.map((item) => item.chunkId),
+    );
+    expect(new Set((await trace("internal")).candidates.map((candidate) => candidate.sourceId)))
+      .toEqual(new Set([visible.sourceId, internal.sourceId]));
+    await run(a, (tx) => revokeSource(tx, a, visible.sourceId));
+    expect((await trace("public")).candidates).toEqual([]);
+  });
+
   it("retrieves lexical plus real pgvector SQL with explicit synthetic test vectors", async () => {
     const src = await source();
     const vector = Array(1536).fill(0);

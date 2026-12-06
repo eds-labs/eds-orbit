@@ -714,6 +714,31 @@ describe.skipIf(!enabled)("Project administration over MCP", () => {
     expect(names).not.toContain("marketing_policy_update");
   });
 
+  it("exposes diagnostics only to owners and respects the MCP project grant", async () => {
+    const tools = [
+      "knowledge_evaluation_runs", "knowledge_evaluation_run_get",
+      "knowledge_evaluation_case_get", "knowledge_benchmark_get",
+      "knowledge_retrieval_trace", "knowledge_source_health",
+      "knowledge_duplicate_candidates",
+    ];
+    const names = (await visibleMcpTools(owner, family.owner.projectId)).map((tool) => tool.name);
+    expect(names).toEqual(expect.arrayContaining(tools));
+    for (const name of tools) {
+      await expect(authorizeMcpCall(editor, name, family.owner.projectId))
+        .rejects.toMatchObject({ code: "MCP_TOOL_NOT_ALLOWED" });
+    }
+    const { result } = await call(owner, "knowledge_retrieval_trace", {
+      query: "synthetic setup", purpose: "internal", limit: 3,
+    });
+    expect(result).toMatchObject({ mode: "lexical", purpose: "internal", candidates: expect.any(Array) });
+    expect(result.candidates.length).toBeLessThanOrEqual(3);
+    const runs = (await call(owner, "knowledge_evaluation_runs", { limit: 1 })).result;
+    expect(runs.items.length).toBeLessThanOrEqual(1);
+    expect(JSON.stringify(runs)).not.toContain("queryVector");
+    await expect(call(owner, "knowledge_evaluation_run_get", { runId: randomUUID() }))
+      .rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
   it("lists none of the tools while the feature is off", async () => {
     process.env.ORBIT_MCP_PROJECT_ADMINISTRATION = "false";
     try {

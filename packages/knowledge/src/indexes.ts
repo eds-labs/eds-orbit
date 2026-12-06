@@ -2,6 +2,12 @@ import { Prisma, type DbTx } from "@orbit/db";
 import { randomUUID } from "node:crypto";
 import { hash, validateVector } from "./algorithms.js";
 import {
+  scoreEvaluationCase,
+  summarizeEvaluationCases,
+  type EvaluationCaseScore,
+  type RankedChunk,
+} from "./evaluation-metrics.js";
+import {
   EMBEDDING_PROFILE,
   RETRIEVER_VERSION,
   CHUNK_VERSION,
@@ -175,15 +181,17 @@ export async function describeIndexGenerations(tx: DbTx, s: Scope) {
   return generations.map((g) => {
     const chunks = Array.isArray(g.manifest) ? g.manifest.length : 0;
     const embeddedChunks = embedded.find((e) => e.id === g.id)?.embedded ?? 0;
+    const corpusCurrent = g.manifestHash === corpusHash;
     return {
       ...g,
       chunks,
       embeddedChunks,
+      corpusCurrent,
       ...indexGenerationPhase({
         state: g.state,
         chunks,
         embeddedChunks,
-        corpusCurrent: g.manifestHash === corpusHash,
+        corpusCurrent,
         evaluation: g.evaluation,
       }),
     };
@@ -271,6 +279,16 @@ async function completeIndex(
   index: Awaited<ReturnType<typeof selectedIndex>>,
 ) {
   const rows = await currentManifest(tx, s, index);
+  if (!(await hasCompleteEmbeddings(tx, s, index, rows)))
+    throw new KnowledgeError("INCOMPLETE_INDEX_BUILD");
+  return rows;
+}
+async function hasCompleteEmbeddings(
+  tx: DbTx,
+  s: Scope,
+  index: { profile: string; generation: number },
+  rows: ManifestItem[],
+) {
   const count = await tx.chunkEmbedding.count({
     where: {
       ...where(s),
@@ -279,8 +297,7 @@ async function completeIndex(
       chunkId: { in: rows.map((r) => r.chunkId) },
     },
   });
-  if (count !== rows.length) throw new KnowledgeError("INCOMPLETE_INDEX_BUILD");
-  return rows;
+  return count === rows.length;
 }
 export async function attachIndexBatch(
   tx: DbTx,
@@ -320,6 +337,12 @@ export async function attachIndexBatch(
 export type IndexEvaluationInput = {
   datasetVersion: string;
   provenance: "live" | "synthetic_test";
+  datasetRole?: "development" | "acceptance";
+  /** A trusted fingerprint of the query text, labels and case rules, without provider vectors. */
+  datasetFingerprint?: string;
+  eligibilityFingerprint?: string;
+  /** One shared cutoff for all cases without an explicit historical scenario. */
+  evaluationAt?: Date;
   /** Trusted provider adapter receipts; never accept a client assertion that fake vectors are live. */
   budgetReservationIds?: string[];
   cases: {
@@ -342,8 +365,13 @@ export async function evaluateIndexGeneration(
   const index = await selectedIndex(tx, s, indexId);
   if (!["building", "evaluated"].includes(index.state))
     throw new KnowledgeError("INDEX_NOT_EVALUATABLE");
+  const executionStart = performance.now();
   await completeIndex(tx, s, index);
+  const datasetRole = input.datasetRole ?? "acceptance";
+  const evaluationAt = input.evaluationAt ?? new Date();
   if (
+    !Number.isFinite(evaluationAt.getTime()) ||
+    (input.datasetFingerprint !== undefined && !/^[a-f0-9]{64}$/.test(input.datasetFingerprint)) ||
     !input.datasetVersion.trim() ||
     input.datasetVersion.length > 120 ||
     input.cases.length < 60 ||
@@ -362,7 +390,7 @@ export async function evaluateIndexGeneration(
     throw new KnowledgeError("INVALID_INDEX_EVALUATION");
   if (input.provenance === "synthetic_test" && process.env.NODE_ENV !== "test")
     throw new KnowledgeError("SYNTHETIC_EVALUATION_TEST_ONLY");
-  let cost = 0n;
+  let embeddingCost = 0n, evaluationCost = 0n;
   if (input.provenance === "live") {
     const ids = [...new Set(input.budgetReservationIds ?? [])];
     const receipts = await tx.budgetReservation.findMany({
@@ -397,39 +425,40 @@ export async function evaluateIndexGeneration(
       )
     )
       throw new KnowledgeError("EVALUATION_BUDGET_RECEIPTS_REQUIRED");
-    cost = receipts.reduce((sum, r) => sum + r.settledMicros!, 0n);
-    if (cost <= 0n)
+    for (const receipt of receipts) {
+      if (receipt.category === "reindex") embeddingCost += receipt.settledMicros!;
+      else evaluationCost += receipt.settledMicros!;
+    }
+    if (embeddingCost + evaluationCost <= 0n)
       throw new KnowledgeError("EVALUATION_BUDGET_RECEIPTS_REQUIRED");
   }
-  let answered = 0,
-    hits = 0,
-    forbiddenHits = 0,
-    rr = 0;
-  const results: { id: string; rank: number; forbiddenHits: number }[] = [];
+  const results: EvaluationCaseScore[] = [];
   for (const c of input.cases) {
     const v = validateVector(c.queryVector, index.dimensions),
-      at = c.at ?? new Date();
+      at = c.at ?? evaluationAt;
     if (!Number.isFinite(at.getTime()))
       throw new KnowledgeError("INVALID_INDEX_EVALUATION");
-    const rows = await tx.$queryRaw<
-      { id: string }[]
-    >`WITH eligible AS MATERIALIZED (SELECT e.vector,c.id FROM "ChunkEmbedding" e JOIN "KnowledgeChunk" c ON c.id=e."chunkId" JOIN "DocumentVersion" v ON v.id=c."documentVersionId" JOIN "KnowledgeDocument" d ON d.id=v."documentId" JOIN "Entity" s ON s.id=d."sourceId" WHERE e."workspaceId"=${s.workspaceId}::uuid AND e."projectId"=${s.projectId}::uuid AND e.profile=${index.profile} AND e."indexGeneration"=${index.generation} AND e.dimensions=${index.dimensions} AND v.state='active' AND d."activeVersionId"=v.id AND s.data->>'status'='active' AND s.data->>'modelUse'='true' AND s.data->>'authority' IN ('official','website','research') AND v."sourceGeneration"=(s.data->>'generation')::int AND c.language=${c.language ?? "en"} AND v."validFrom"<=${at} AND (v."validUntil" IS NULL OR v."validUntil">${at}) AND v."fetchedAt"+((s.data->>'maxAgeHours')::double precision*interval '1 hour')>${at} AND (${c.purpose === "internal"} OR (s.data->>'publicUse'='true' AND (s.data->>'embargoUntil' IS NULL OR (s.data->>'embargoUntil')::timestamptz<=${at})))) SELECT id FROM eligible ORDER BY vector <=> ${v}::vector,id LIMIT 10`;
-    const rank = rows.findIndex((r) => c.expectedChunkIds.includes(r.id)) + 1;
-    const forbidden = rows.filter((r) =>
-      (c.forbiddenChunkIds ?? []).includes(r.id),
-    ).length;
-    if (c.expectedChunkIds.length) {
-      answered++;
-      if (rank) {
-        hits++;
-        rr += 1 / rank;
-      }
-    }
-    forbiddenHits += forbidden;
-    results.push({ id: c.id, rank, forbiddenHits: forbidden });
+    const started = performance.now();
+    const rows = await tx.$queryRaw<RankedChunk[]>`WITH eligible AS MATERIALIZED (SELECT e.vector,c.id FROM "ChunkEmbedding" e JOIN "KnowledgeChunk" c ON c.id=e."chunkId" JOIN "DocumentVersion" v ON v.id=c."documentVersionId" JOIN "KnowledgeDocument" d ON d.id=v."documentId" JOIN "Entity" s ON s.id=d."sourceId" WHERE e."workspaceId"=${s.workspaceId}::uuid AND e."projectId"=${s.projectId}::uuid AND e.profile=${index.profile} AND e."indexGeneration"=${index.generation} AND e.dimensions=${index.dimensions} AND v.state='active' AND d."activeVersionId"=v.id AND s.data->>'status'='active' AND s.data->>'modelUse'='true' AND s.data->>'authority' IN ('official','website','research') AND v."sourceGeneration"=(s.data->>'generation')::int AND c.language=${c.language ?? "en"} AND v."validFrom"<=${at} AND (v."validUntil" IS NULL OR v."validUntil">${at}) AND v."fetchedAt"+((s.data->>'maxAgeHours')::double precision*interval '1 hour')>${at} AND (${c.purpose === "internal"} OR (s.data->>'publicUse'='true' AND (s.data->>'embargoUntil' IS NULL OR (s.data->>'embargoUntil')::timestamptz<=${at})))) SELECT id,1-(vector <=> ${v}::vector) AS score FROM eligible ORDER BY vector <=> ${v}::vector,id LIMIT 10`;
+    results.push(scoreEvaluationCase(c, rows, performance.now() - started));
   }
-  const recallAt10 = answered ? hits / answered : 0,
-    mrr = answered ? rr / answered : 0;
+  const metrics = summarizeEvaluationCases(results);
+  const { answered, recallAt10, forbiddenHits } = metrics;
+  const lastBuildBatch = await tx.auditEvent.findFirst({
+    where: { ...where(s), resourceId: index.id, action: "knowledge.index_batch_attached" },
+    orderBy: { createdAt: "desc" },
+    select: { createdAt: true },
+  });
+  const [{ bytes } = { bytes: 0n }] = await tx.$queryRaw<{ bytes: bigint }[]>`
+    SELECT COALESCE(sum(pg_column_size(vector)),0)::bigint AS bytes
+    FROM "ChunkEmbedding"
+    WHERE "workspaceId"=${s.workspaceId}::uuid AND "projectId"=${s.projectId}::uuid
+      AND profile=${index.profile} AND "indexGeneration"=${index.generation}
+      AND "chunkId" IN (
+        SELECT (entry->>'chunkId')::uuid
+        FROM "KnowledgeIndex" i CROSS JOIN LATERAL jsonb_array_elements(i.manifest) entry
+        WHERE i.id=${index.id}::uuid AND i."workspaceId"=${s.workspaceId}::uuid AND i."projectId"=${s.projectId}::uuid
+      )`;
   const passed =
     answered >= 48 &&
     input.cases.length - answered >= 12 &&
@@ -437,7 +466,12 @@ export async function evaluateIndexGeneration(
     forbiddenHits === 0;
   const evaluation = {
     datasetVersion: input.datasetVersion,
-    datasetHash: hash(JSON.stringify(input.cases)),
+    datasetHash: input.datasetFingerprint ?? hash(JSON.stringify(input.cases)),
+    datasetFingerprint: input.datasetFingerprint ?? null,
+    eligibilityFingerprint: input.eligibilityFingerprint ?? null,
+    datasetRole,
+    evaluationAt: evaluationAt.toISOString(),
+    rankingMode: "semantic_exact_cosine_v1",
     retrieverVersion: RETRIEVER_VERSION,
     chunkingVersion: CHUNK_VERSION,
     model: index.model,
@@ -449,27 +483,33 @@ export async function evaluateIndexGeneration(
     profile: index.profile,
     generation: index.generation,
     cases: input.cases.length,
-    answered,
-    recallAt10,
-    mrr,
-    forbiddenHits,
+    ...metrics,
     passed,
-    providerCostMicros: cost.toString(),
+    durationMs: Math.round(performance.now() - executionStart),
+    indexBuildDurationMs: lastBuildBatch
+      ? Math.max(0, lastBuildBatch.createdAt.getTime() - index.createdAt.getTime())
+      : null,
+    storedVectorBytes: bytes.toString(),
+    embeddingCostMicros: embeddingCost.toString(),
+    evaluationCostMicros: evaluationCost.toString(),
+    providerCostMicros: (embeddingCost + evaluationCost).toString(),
     budgetReservationIds: input.budgetReservationIds ?? [],
     results,
   };
-  await tx.knowledgeIndex.update({
-    where: { id: index.id },
-    data: {
-      state: passed ? "evaluated" : "building",
-      evaluation: json(evaluation),
-    },
-  });
+  if (datasetRole === "acceptance")
+    await tx.knowledgeIndex.update({
+      where: { id: index.id },
+      data: {
+        state: passed ? "evaluated" : "building",
+        evaluation: json(evaluation),
+      },
+    });
   await auditIndex(tx, s, "knowledge.index_evaluated", index.id, {
     passed,
     recallAt10,
     forbiddenHits,
     provenance: input.provenance,
+    datasetRole,
   });
   return evaluation;
 }
@@ -539,6 +579,43 @@ export async function evidenceOriginEvaluated(
     created - executed <= EVALUATION_MAX_AGE_MS,
   );
 }
+async function hasLiveEvaluationReceipts(
+  tx: DbTx,
+  s: Scope,
+  indexId: string,
+  evaluation: Record<string, unknown>,
+) {
+  const ids = evaluation.budgetReservationIds;
+  if (
+    !Array.isArray(ids) ||
+    !ids.length ||
+    !ids.every((id): id is string => typeof id === "string" && UUID.test(id)) ||
+    typeof evaluation.datasetVersion !== "string"
+  )
+    return false;
+  const prefix = s.projectId + ":index:" + indexId + ":";
+  const receipts = await tx.budgetReservation.findMany({
+    where: {
+      ...where(s),
+      id: { in: ids },
+      state: "settled",
+      key: { startsWith: prefix },
+      category: { in: ["reindex", "reindex_evaluation"] },
+    },
+  });
+  return (
+    receipts.length === ids.length &&
+    receipts.every((r) => r.settledMicros !== null && r.settledMicros > 0n) &&
+    receipts.some(
+      (r) => r.category === "reindex" && r.key.startsWith(prefix + "build:"),
+    ) &&
+    receipts.some(
+      (r) =>
+        r.category === "reindex_evaluation" &&
+        r.key.startsWith(prefix + "evaluation:" + evaluation.datasetVersion + ":"),
+    )
+  );
+}
 /** Runtime release gate: actual current corpus/config/receipts, never an environment assertion. */
 export async function validateActiveIndexEvaluation(
   tx: DbTx,
@@ -552,7 +629,9 @@ export async function validateActiveIndexEvaluation(
     reasons.push("LIVE_INDEX_EVALUATION_REQUIRED");
   else {
     try {
-      await currentManifest(tx, s, index);
+      const corpus = await currentManifest(tx, s, index);
+      if (!(await hasCompleteEmbeddings(tx, s, index, corpus)))
+        reasons.push("INCOMPLETE_INDEX_BUILD");
     } catch (error) {
       if (
         !(error instanceof KnowledgeError) ||
@@ -561,42 +640,7 @@ export async function validateActiveIndexEvaluation(
         throw error;
       reasons.push("INDEX_EVALUATION_CORPUS_CHANGED");
     }
-    const ids = Array.isArray(e.budgetReservationIds)
-      ? e.budgetReservationIds.filter(
-          (id): id is string => typeof id === "string",
-        )
-      : [];
-    const receipts = await tx.budgetReservation.findMany({
-      where: {
-        ...where(s),
-        id: { in: ids },
-        state: "settled",
-        key: { startsWith: s.projectId + ":index:" + index.id + ":" },
-        category: { in: ["reindex", "reindex_evaluation"] },
-      },
-    });
-    if (
-      !ids.length ||
-      receipts.length !== ids.length ||
-      receipts.some((r) => r.settledMicros === null || r.settledMicros <= 0n) ||
-      !receipts.some(
-        (r) =>
-          r.category === "reindex" &&
-          r.key.startsWith(s.projectId + ":index:" + index.id + ":build:"),
-      ) ||
-      !receipts.some(
-        (r) =>
-          r.category === "reindex_evaluation" &&
-          r.key.startsWith(
-            s.projectId +
-              ":index:" +
-              index.id +
-              ":evaluation:" +
-              e.datasetVersion +
-              ":",
-          ),
-      )
-    )
+    if (!(await hasLiveEvaluationReceipts(tx, s, index.id, e)))
       reasons.push("INDEX_EVALUATION_RECEIPTS_UNAVAILABLE");
   }
   return { valid: reasons.length === 0, reasons, indexId: index.id };
@@ -610,11 +654,7 @@ export async function activateIndexGeneration(
   const target = await selectedIndex(tx, s, indexId);
   if (!["evaluated", "retired"].includes(target.state))
     throw new KnowledgeError("INDEX_NOT_EVALUATED");
-  const e = target.evaluation as {
-    passed?: boolean;
-    provenance?: string;
-    manifestHash?: string;
-  } | null;
+  const e = target.evaluation as Record<string, unknown> | null;
   if (
     !e?.passed ||
     e.manifestHash !== target.manifestHash ||
@@ -634,19 +674,27 @@ export async function activateIndexGeneration(
     )
       throw new KnowledgeError("LIVE_INDEX_EVALUATION_REQUIRED");
   }
-  await completeIndex(tx, s, target);
-  const current = await getActiveIndex(tx, s);
-  const currentEvaluation = current.evaluation as {
-    passed?: boolean;
-    manifestHash?: string;
-  } | null;
+  const corpus = await completeIndex(tx, s, target);
   if (
-    current.profile !== target.profile &&
-    (!currentEvaluation?.passed ||
-      currentEvaluation.manifestHash !== current.manifestHash ||
-      !currentEvaluationConfig(current))
+    e.provenance === "live" &&
+    !(await hasLiveEvaluationReceipts(tx, s, target.id, e))
   )
-    throw new KnowledgeError("BASELINE_CHECKPOINT_REQUIRED");
+    throw new KnowledgeError("INDEX_EVALUATION_RECEIPTS_UNAVAILABLE");
+  const current = await getActiveIndex(tx, s);
+  if (target.state === "evaluated" && current.profile !== target.profile) {
+    // A profile adoption needs a usable rollback checkpoint. Recovery to an
+    // already evaluated retired target must also work from a damaged active index.
+    const checkpoint = current.evaluation as Record<string, unknown> | null;
+    if (
+      current.manifestHash !== target.manifestHash ||
+      !currentEvaluationConfig(current) ||
+      !(await hasCompleteEmbeddings(tx, s, current, corpus)) ||
+      (checkpoint?.provenance === "live"
+        ? !(await hasLiveEvaluationReceipts(tx, s, current.id, checkpoint))
+        : !(options.allowSyntheticForTest && e.provenance === "synthetic_test"))
+    )
+      throw new KnowledgeError("BASELINE_CHECKPOINT_REQUIRED");
+  }
   await tx.knowledgeIndex.update({
     where: { id: current.id },
     data: { state: "retired" },

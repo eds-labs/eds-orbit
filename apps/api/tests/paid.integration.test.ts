@@ -2362,6 +2362,65 @@ describe.skipIf(!enabled)(
         ).modelUse,
       ).toBe(false);
     });
+    it("resumes a checkpointed reindex delivery without buying another batch", async () => {
+      await largeDocument(33);
+      const index = await run((tx) => beginIndexBuild(tx, s, EMBEDDING_PROFILE));
+      const firstJobId = randomUUID();
+      const total = (index.manifest as unknown[]).length;
+      provider.embed.mockImplementation(async (texts: string[]) => ({
+        ...embedding(),
+        vectors: texts.map(() => embedding().vectors[0]!),
+      }));
+      expect(await buildIndexBatch(s, index.id, firstJobId)).toMatchObject({
+        stored: 32,
+        total,
+      });
+      const successor = await run((tx) =>
+        tx.entity.findFirstOrThrow({
+          where: {
+            kind: "jobs",
+            data: { path: ["previousBatchJobId"], equals: firstJobId },
+          },
+        }),
+      );
+      expect(await buildIndexBatch(s, index.id, firstJobId)).toMatchObject({
+        checkpointed: true,
+      });
+      expect(provider.embed).toHaveBeenCalledTimes(1);
+      expect(await buildIndexBatch(s, index.id, successor.id)).toMatchObject({
+        stored: total,
+        total,
+      });
+      expect(provider.embed).toHaveBeenCalledTimes(2);
+      expect(await buildIndexBatch(s, index.id, successor.id)).toMatchObject({
+        complete: true,
+      });
+      expect(provider.embed).toHaveBeenCalledTimes(2);
+    });
+
+    it("does not return cached paid retrieval after its evidence source is revoked", async () => {
+      const jobKey = "cached-retrieval:" + randomUUID();
+      const input = {
+        query: "PAIDRACE529",
+        language: "en",
+        forModel: true,
+        purpose: "public" as const,
+      };
+      provider.embed.mockImplementation(async () => embedding());
+      const evidence = await retrieveHybrid(s, input, jobKey);
+      expect(data(evidence).items).toEqual(
+        expect.arrayContaining([expect.objectContaining({ sourceId })]),
+      );
+      expect((await retrieveHybrid(s, input, jobKey)).id).toBe(evidence.id);
+      await run((tx) => revokeSource(tx, s, sourceId));
+      await expect(retrieveHybrid(s, input, jobKey)).rejects.toThrow(
+        "RETRIEVAL_DEPENDENCY_CHANGED",
+      );
+      const fresh = await retrieveHybrid(s, input, jobKey + ":fresh");
+      expect(data(fresh).items).toEqual([]);
+      expect(provider.embed).toHaveBeenCalledTimes(1);
+    });
+
     async function evaluationFixture() {
       const privateDoc = await run(async (tx) => {
         const source = await create(tx, s, "sources", {
@@ -2575,6 +2634,30 @@ describe.skipIf(!enabled)(
       ).toEqual({ status: "current" });
     });
 
+    it("settles a managed build response but discards it after the refresh stops", async () => {
+      await refreshCorpus();
+      const { indexId } = await run((tx) => startIndexRefresh(tx, s, refreshConsent));
+      const job = (await jobFor(indexId!, "reindex"))!;
+      provider.embed.mockImplementation(async (texts: string[]) => {
+        await run(async (tx) => {
+          const [refresh] = await list(tx, s, "knowledge_index_refresh_runs");
+          await update(tx, s, refresh!, { ...data(refresh), status: "failed" });
+        });
+        return { ...embedding(), vectors: texts.map(() => embedding().vectors[0]!) };
+      });
+      await expect(buildIndexBatch(s, indexId!, job.id)).rejects.toThrow(
+        "INDEX_REFRESH_STOPPED",
+      );
+      await settled("reindex", 7n);
+      expect(
+        await run(async (tx) => {
+          const index = await tx.knowledgeIndex.findUniqueOrThrow({ where: { id: indexId } });
+          return tx.chunkEmbedding.count({ where: { indexGeneration: index.generation } });
+        }),
+      ).toBe(0);
+      expect(provider.embed).toHaveBeenCalledTimes(1);
+    });
+
     it("starts automatically only after opt-in, stops on failure and never retries the same corpus", async () => {
       await refreshCorpus();
       expect((await refreshSweep(refreshTime(3))).queued).toBe(0);
@@ -2757,6 +2840,21 @@ describe.skipIf(!enabled)(
       } finally {
         vi.unstubAllEnvs();
       }
+      const buildReceipt = await run((tx) =>
+        tx.budgetReservation.findFirstOrThrow({ where: { category: "reindex" } }),
+      );
+      const changeReceipt = (settledMicros: bigint | null) =>
+        run((tx) =>
+          tx.budgetReservation.update({
+            where: { id: buildReceipt.id },
+            data: { settledMicros },
+          }),
+        );
+      await changeReceipt(0n);
+      await expect(run((tx) => activateIndexGeneration(tx, s, index.id)))
+        .rejects.toThrow("INDEX_EVALUATION_RECEIPTS_UNAVAILABLE");
+      expect((await run((tx) => getActiveIndex(tx, s))).id).toBe(active.id);
+      await changeReceipt(buildReceipt.settledMicros);
       await run((tx) => activateIndexGeneration(tx, s, index.id));
       expect(
         (await run((tx) => validateActiveIndexEvaluation(tx, s))).valid,
@@ -2772,6 +2870,14 @@ describe.skipIf(!enabled)(
           )
         ).valid,
       ).toBe(false);
+      await run((tx) =>
+        tx.chunkEmbedding.deleteMany({
+          where: { indexGeneration: index.generation },
+        }),
+      );
+      expect(await run((tx) => validateActiveIndexEvaluation(tx, s)))
+        .toMatchObject({ valid: false, reasons: ["INCOMPLETE_INDEX_BUILD"] });
+
       await run((tx) => setSourceRights(tx, s, sourceId, { publicUse: false }));
       expect(
         (await run((tx) => validateActiveIndexEvaluation(tx, s))).reasons,

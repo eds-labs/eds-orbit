@@ -228,6 +228,7 @@ describe.skipIf(!enabled)("Route × role access matrix", () => {
         .replaceAll("{projectId}", project)
         .replaceAll("{workspaceId}", workspaceId)
         .replaceAll("{ownerKind}", "articles")
+        .replaceAll("{caseId}", "missing-case")
         .replace(/\{[A-Za-z]+Id\}|\{id\}/g, () => randomUUID());
     if (template.endsWith("/{collection}"))
       return [...collections, "unknown_collection"].map((name) => ({

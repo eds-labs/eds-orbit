@@ -116,6 +116,7 @@ export async function retrieveHybrid(
         // A search that found nothing cites nothing that could have changed:
         // a retried job gets that same answer back.
         const foundNothing =
+          data(evidence).status === "insufficient_evidence" &&
           check.reasons.includes("insufficient_evidence") &&
           check.reasons.every(
             (r) =>

@@ -632,6 +632,78 @@ type Candidate = {
   modelUse: boolean;
   rank: number;
 };
+const passageCandidateColumns = Prisma.sql`c.id,c."documentVersionId",d."sourceId",v."sourceGeneration",s.data->>'authority' AS authority,v.title,c.text,c.heading,c.anchor,d."canonicalUrl",c."chunkHash",v."fetchedAt",v."validUntil",(s.data->>'publicUse'='true') AS "publicUse",(s.data->>'modelUse'='true') AS "modelUse"`;
+
+async function lexicalCandidates(
+  tx: DbTx,
+  s: Scope,
+  query: string,
+  language: string,
+  eligible: Prisma.Sql,
+) {
+  const config = language === "de" ? "german" : "english";
+  // Passages with every query term rank first (the strict query, as
+  // before); passages with only some of them follow by cover density (the
+  // loose query: the same terms and phrases joined by OR), so a question in
+  // natural language still finds the passages that answer it. A query with
+  // an excluded term ("-word") stays strict: OR would turn the exclusion
+  // into a match of nearly everything.
+  const strict = Prisma.sql`websearch_to_tsquery(${config}::regconfig,${query})`;
+  const loose = Prisma.sql`(CASE WHEN strpos(${strict}::text,'!')>0 THEN ${strict} ELSE replace(${strict}::text,' & ',' | ')::tsquery END)`;
+  // Partial matches rank by how much of the query they cover, each term
+  // weighted by its rarity among the project's chunks (inverse document
+  // frequency): a passage with the rare words of a question outranks an
+  // overview that repeats a word found in nearly every passage, such as the
+  // product name.
+  const terms = Prisma.sql`WITH ql AS (SELECT DISTINCT l FROM unnest(tsvector_to_array(to_tsvector(${config}::regconfig,${query}))) AS l), qn AS (SELECT count(*)::float AS n FROM "KnowledgeChunk" k WHERE k."workspaceId"=${s.workspaceId}::uuid AND k."projectId"=${s.projectId}::uuid), qw AS (SELECT ql.l, ln(1+(SELECT n FROM qn)/(1+(SELECT count(*) FROM "KnowledgeChunk" k WHERE k."workspaceId"=${s.workspaceId}::uuid AND k."projectId"=${s.projectId}::uuid AND k."searchVector" @@ quote_literal(ql.l)::tsquery))) AS w FROM ql), qt AS (SELECT sum(w) AS w FROM qw)`;
+  const coverage = Prisma.sql`COALESCE((SELECT sum(qw.w) FROM qw WHERE c."searchVector" @@ quote_literal(qw.l)::tsquery)/NULLIF((SELECT w FROM qt),0),0)`;
+  return tx.$queryRaw<Candidate[]>(
+    Prisma.sql`${terms} SELECT ${passageCandidateColumns},(CASE WHEN c."searchVector" @@ ${strict} THEN 1 ELSE 0 END)+${coverage}+0.1*ts_rank_cd(c."searchVector",${loose})+ts_rank_cd(c."identifierVector",websearch_to_tsquery('simple',${query})) AS rank ${eligible} AND (c."searchVector" @@ ${strict} OR c."searchVector" @@ ${loose} OR c."identifierVector" @@ websearch_to_tsquery('simple',${query}) OR position(lower(${query}) in lower(c.text))>0) ORDER BY CASE s.data->>'authority' WHEN 'official' THEN 0 WHEN 'website' THEN 1 ELSE 2 END,rank DESC,c.id LIMIT ${LIMITS.candidates}`,
+  );
+}
+
+/** Inspect the current lexical candidate branch without persisting an evidence pack. */
+export async function traceLexicalCandidates(
+  tx: DbTx,
+  s: Scope,
+  input: Pick<RetrieveInput, "query" | "language" | "purpose"> & { limit?: number },
+) {
+  if (!input.query.trim() || input.query.length > 2000)
+    throw new KnowledgeError("INVALID_QUERY");
+  if (input.purpose !== "public" && input.purpose !== "internal")
+    throw new KnowledgeError("INVALID_RETRIEVAL_PURPOSE");
+  const limit = input.limit ?? LIMITS.topK;
+  if (!Number.isInteger(limit) || limit < 1 || limit > 10)
+    throw new KnowledgeError("INVALID_RESULT_LIMIT");
+  const language = input.language ?? "en";
+  const eligible = eligiblePassages(s, {
+    at: new Date(),
+    language,
+    purpose: input.purpose,
+    forModel: true,
+  });
+  const candidates = await lexicalCandidates(
+    tx,
+    s,
+    input.query,
+    language,
+    eligible,
+  );
+  // Raw scores depend on inverse-document frequency across the whole project,
+  // including candidates that source rights and audiences prevented us from exposing.
+  return {
+    mode: "lexical" as const,
+    language,
+    purpose: input.purpose,
+    candidates: candidates.slice(0, limit).map((candidate, position) => ({
+      chunkId: candidate.id,
+      documentVersionId: candidate.documentVersionId,
+      sourceId: candidate.sourceId,
+      authority: candidate.authority,
+      lexicalPosition: position + 1,
+    })),
+  };
+}
 export async function retrieve(tx: DbTx, s: Scope, input: RetrieveInput) {
   const start = performance.now(),
     at = new Date(input.at ?? Date.now());
@@ -650,7 +722,6 @@ export async function retrieve(tx: DbTx, s: Scope, input: RetrieveInput) {
         )
       : await getActiveIndex(tx, s);
   const language = input.language ?? "en",
-    config = language === "de" ? "german" : "english",
     profile = activeIndex.profile;
   const forModel = input.forModel ?? false;
   const sources = await tx.entity.findMany({
@@ -781,30 +852,12 @@ export async function retrieve(tx: DbTx, s: Scope, input: RetrieveInput) {
     consumer: input.consumer,
     sourceIds: input.sourceIds,
   });
-  const columns = Prisma.sql`c.id,c."documentVersionId",d."sourceId",v."sourceGeneration",s.data->>'authority' AS authority,v.title,c.text,c.heading,c.anchor,d."canonicalUrl",c."chunkHash",v."fetchedAt",v."validUntil",(s.data->>'publicUse'='true') AS "publicUse",(s.data->>'modelUse'='true') AS "modelUse"`;
-  // Passages with every query term rank first (the strict query, as
-  // before); passages with only some of them follow by cover density (the
-  // loose query: the same terms and phrases joined by OR), so a question in
-  // natural language still finds the passages that answer it. A query with
-  // an excluded term ("-word") stays strict: OR would turn the exclusion
-  // into a match of nearly everything.
-  const strict = Prisma.sql`websearch_to_tsquery(${config}::regconfig,${input.query})`;
-  const loose = Prisma.sql`(CASE WHEN strpos(${strict}::text,'!')>0 THEN ${strict} ELSE replace(${strict}::text,' & ',' | ')::tsquery END)`;
-  // Partial matches rank by how much of the query they cover, each term
-  // weighted by its rarity among the project's chunks (inverse document
-  // frequency): a passage with the rare words of a question outranks an
-  // overview that repeats a word found in nearly every passage, such as the
-  // product name.
-  const terms = Prisma.sql`WITH ql AS (SELECT DISTINCT l FROM unnest(tsvector_to_array(to_tsvector(${config}::regconfig,${input.query}))) AS l), qn AS (SELECT count(*)::float AS n FROM "KnowledgeChunk" k WHERE k."workspaceId"=${s.workspaceId}::uuid AND k."projectId"=${s.projectId}::uuid), qw AS (SELECT ql.l, ln(1+(SELECT n FROM qn)/(1+(SELECT count(*) FROM "KnowledgeChunk" k WHERE k."workspaceId"=${s.workspaceId}::uuid AND k."projectId"=${s.projectId}::uuid AND k."searchVector" @@ quote_literal(ql.l)::tsquery))) AS w FROM ql), qt AS (SELECT sum(w) AS w FROM qw)`;
-  const coverage = Prisma.sql`COALESCE((SELECT sum(qw.w) FROM qw WHERE c."searchVector" @@ quote_literal(qw.l)::tsquery)/NULLIF((SELECT w FROM qt),0),0)`;
-  const lexical = await tx.$queryRaw<Candidate[]>(
-    Prisma.sql`${terms} SELECT ${columns},(CASE WHEN c."searchVector" @@ ${strict} THEN 1 ELSE 0 END)+${coverage}+0.1*ts_rank_cd(c."searchVector",${loose})+ts_rank_cd(c."identifierVector",websearch_to_tsquery('simple',${input.query})) AS rank ${eligible} AND (c."searchVector" @@ ${strict} OR c."searchVector" @@ ${loose} OR c."identifierVector" @@ websearch_to_tsquery('simple',${input.query}) OR position(lower(${input.query}) in lower(c.text))>0) ORDER BY CASE s.data->>'authority' WHEN 'official' THEN 0 WHEN 'website' THEN 1 ELSE 2 END,rank DESC,c.id LIMIT ${LIMITS.candidates}`,
-  );
+  const lexical = await lexicalCandidates(tx, s, input.query, language, eligible);
   let semantic: Candidate[] = [];
   if (input.queryVector) {
     const vector = validateVector(input.queryVector, activeIndex.dimensions);
     semantic = await tx.$queryRaw<Candidate[]>(
-      Prisma.sql`WITH compatible AS MATERIALIZED (SELECT "chunkId",vector FROM "ChunkEmbedding" WHERE "workspaceId"=${s.workspaceId}::uuid AND "projectId"=${s.projectId}::uuid AND profile=${profile} AND dimensions=${activeIndex.dimensions} AND "indexGeneration"=${activeIndex.generation}) SELECT ${columns},(SELECT 1-(e.vector <=> ${vector}::vector) FROM compatible e WHERE e."chunkId"=c.id LIMIT 1) AS rank ${eligible} AND EXISTS(SELECT 1 FROM compatible e WHERE e."chunkId"=c.id) ORDER BY CASE s.data->>'authority' WHEN 'official' THEN 0 WHEN 'website' THEN 1 ELSE 2 END,rank DESC,c.id LIMIT ${LIMITS.candidates}`,
+      Prisma.sql`WITH compatible AS MATERIALIZED (SELECT "chunkId",vector FROM "ChunkEmbedding" WHERE "workspaceId"=${s.workspaceId}::uuid AND "projectId"=${s.projectId}::uuid AND profile=${profile} AND dimensions=${activeIndex.dimensions} AND "indexGeneration"=${activeIndex.generation}) SELECT ${passageCandidateColumns},(SELECT 1-(e.vector <=> ${vector}::vector) FROM compatible e WHERE e."chunkId"=c.id LIMIT 1) AS rank ${eligible} AND EXISTS(SELECT 1 FROM compatible e WHERE e."chunkId"=c.id) ORDER BY CASE s.data->>'authority' WHEN 'official' THEN 0 WHEN 'website' THEN 1 ELSE 2 END,rank DESC,c.id LIMIT ${LIMITS.candidates}`,
     );
   }
   const priority: Record<string, number> = {
@@ -1326,6 +1379,7 @@ export async function sourceIndexStatus(
   s: Scope,
   options: {
     at?: Date;
+    sourceIds?: readonly string[];
     /**
      * Work records of the caller's job queue ({ topic, resourceId,
      * sourceId?, status, error? }): the engine names no other module's
@@ -1335,8 +1389,13 @@ export async function sourceIndexStatus(
   } = {},
 ): Promise<SourceIndexStatus[]> {
   const at = options.at ?? new Date();
+  if (options.sourceIds?.length === 0) return [];
   const sources = await tx.entity.findMany({
-    where: { ...where(s), kind: "sources" },
+    where: {
+      ...where(s),
+      kind: "sources",
+      ...(options.sourceIds ? { id: { in: [...options.sourceIds] } } : {}),
+    },
     orderBy: { createdAt: "asc" },
   });
   const activeIndex = await tx.knowledgeIndex.findFirst({

@@ -20,6 +20,13 @@ import { reserve, markTransmitted, settle } from "../../modules/budget.ts";
 import { enqueue } from "../jobs/enqueue.ts";
 import { runtimeOpenAiConfiguration } from "../../modules/openai-configuration.ts";
 import { recordSpan, startRun, tracedRun } from "../../modules/telemetry.ts";
+import {
+  evaluationDatasetFingerprint,
+  evaluationEligibilityFingerprint,
+  rebindDevelopmentDataset,
+  sealEvaluationDataset,
+  type DatasetCase,
+} from "./evaluation-dataset.ts";
 export const indexEvaluationRequest = z
   .object({
     indexId: z.uuid(),
@@ -28,6 +35,13 @@ export const indexEvaluationRequest = z
       .min(1)
       .max(120)
       .regex(/^[a-zA-Z0-9._-]+$/),
+    datasetRole: z.enum(["acceptance", "development"]).default("acceptance"),
+    evaluationAt: z.iso.datetime({ offset: true }).optional(),
+    rebindFromRunId: z.uuid().optional(),
+    expectedCorpusFingerprint: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
     confirmQueriesMayBeSentToOpenAI: z.literal(true),
     cases: z
       .array(
@@ -46,7 +60,19 @@ export const indexEvaluationRequest = z
       .min(60)
       .max(120),
   })
-  .strict();
+  .strict()
+  .refine(
+    (value) =>
+      value.evaluationAt === undefined ||
+      (value.datasetRole === "development" &&
+        value.expectedCorpusFingerprint !== undefined),
+    "A pinned cutoff requires a development dataset and an expected corpus fingerprint.",
+  )
+  .refine(
+    (value) =>
+      value.rebindFromRunId === undefined || value.evaluationAt !== undefined,
+    "Rebinding a development dataset requires a pinned cutoff and corpus fingerprint.",
+  );
 /** The cases meet the evaluation's coverage rules against a complete, current build. */
 export async function assertEvaluationCases(
   tx: DbTx,
@@ -65,19 +91,21 @@ export async function assertEvaluationCases(
     throw new DomainError("EVALUATION_CASE_COVERAGE_REQUIRED");
   const index = await assertIndexCorpusCurrent(tx, s, input.indexId);
   const manifest = index.manifest as unknown as { chunkId: string }[];
-  if (
-    (await tx.chunkEmbedding.count({
-      where: {
-        projectId: s.projectId,
-        profile: index.profile,
-        indexGeneration: index.generation,
-      },
-    })) !== manifest.length
-  )
+  const memberIds = new Set(manifest.map((row) => row.chunkId));
+  const [{ count } = { count: 0 }] = await tx.$queryRaw<{ count: number }[]>`
+    SELECT count(e.id)::int AS count
+    FROM "KnowledgeIndex" i
+    CROSS JOIN LATERAL jsonb_array_elements(i.manifest) m
+    JOIN "ChunkEmbedding" e ON e."chunkId"=(m->>'chunkId')::uuid
+      AND e."workspaceId"=i."workspaceId" AND e."projectId"=i."projectId"
+      AND e.profile=i.profile AND e.dimensions=i.dimensions AND e."indexGeneration"=i.generation
+    WHERE i."workspaceId"=${s.workspaceId}::uuid AND i."projectId"=${s.projectId}::uuid AND i.id=${index.id}::uuid
+  `;
+  if (count !== manifest.length)
     throw new DomainError("INDEX_BUILD_INCOMPLETE");
   for (const c of input.cases)
     for (const id of c.expectedChunkIds)
-      if (!manifest.some((m) => m.chunkId === id))
+      if (!memberIds.has(id))
         throw new DomainError("EXPECTED_CHUNK_NOT_IN_INDEX");
   return index;
 }
@@ -88,9 +116,49 @@ export async function queueIndexEvaluation(
 ) {
   authorize(s, PROJECT_OWN, "OWNER_REQUIRED");
   const input = indexEvaluationRequest.parse(raw);
-  await assertEvaluationCases(tx, s, input);
+  const originFingerprint = input.rebindFromRunId
+    ? evaluationDatasetFingerprint(input.cases)
+    : undefined;
+  if (input.rebindFromRunId) {
+    const target = await assertIndexCorpusCurrent(tx, s, input.indexId);
+    if (input.expectedCorpusFingerprint !== target.manifestHash)
+      throw new DomainError("INDEX_EVALUATION_CORPUS_MISMATCH", 409);
+    input.cases = await rebindDevelopmentDataset(tx, s, {
+      runId: input.rebindFromRunId,
+      indexId: target.id,
+      datasetVersion: input.datasetVersion,
+      evaluationAt: new Date(input.evaluationAt!).toISOString(),
+      cases: input.cases,
+      manifest: target.manifest as unknown as { chunkId: string }[],
+    });
+  }
+  const index = await assertEvaluationCases(tx, s, input);
+  if (
+    input.expectedCorpusFingerprint &&
+    input.expectedCorpusFingerprint !== index.manifestHash
+  )
+    throw new DomainError("INDEX_EVALUATION_CORPUS_MISMATCH", 409);
+  const at = input.evaluationAt ? new Date(input.evaluationAt) : new Date();
+  if (at.getTime() > Date.now())
+    throw new DomainError("INVALID_INDEX_EVALUATION_CUTOFF", 400);
+  const dataset = await sealEvaluationDataset(tx, s, {
+    ...input,
+    manifest: index.manifest as unknown as { chunkId: string }[],
+  });
+  const evaluationAt = at.toISOString();
+  const eligibilityFingerprint = await evaluationEligibilityFingerprint(
+    tx,
+    s,
+    evaluationAt,
+    input.cases,
+  );
   const request = await create(tx, s, "index_evaluations", {
     ...input,
+    ...dataset,
+    ...(originFingerprint && { originDatasetFingerprint: originFingerprint }),
+    corpusFingerprint: index.manifestHash,
+    evaluationAt,
+    eligibilityFingerprint,
     status: "queued",
     batch: 0,
     budgetReservationIds: [],
@@ -140,8 +208,30 @@ async function runIndexEvaluationBatch(
     const request = await entity(tx, s, "index_evaluations", requestId),
       r = data(request);
     if (r.status === "completed") return null;
+    if (!["queued", "running"].includes(r.status))
+      throw new DomainError("EVALUATION_REQUEST_CHANGED", 409);
     await assertManagedIndexRefresh(tx, s, r.indexId);
     const index = await assertIndexCorpusCurrent(tx, s, r.indexId);
+    if (r.corpusFingerprint && r.corpusFingerprint !== index.manifestHash)
+      throw new DomainError("INDEX_EVALUATION_CORPUS_MISMATCH", 409);
+    const datasetFingerprint = evaluationDatasetFingerprint(
+      r.cases as DatasetCase[],
+    );
+    if (r.datasetFingerprint && r.datasetFingerprint !== datasetFingerprint)
+      throw new DomainError("EVALUATION_DATASET_VERSION_CONFLICT", 409);
+    const evaluationAt = r.evaluationAt ?? new Date().toISOString();
+    const eligibilityFingerprint = await evaluationEligibilityFingerprint(
+      tx,
+      s,
+      evaluationAt,
+      r.cases,
+      r.datasetRole !== "development",
+    );
+    if (
+      r.eligibilityFingerprint &&
+      r.eligibilityFingerprint !== eligibilityFingerprint
+    )
+      throw new DomainError("INDEX_EVALUATION_ELIGIBILITY_CHANGED", 409);
     const project = await tx.project.findUniqueOrThrow({
       where: { id: s.projectId },
     });
@@ -176,6 +266,9 @@ async function runIndexEvaluationBatch(
     return {
       request,
       index,
+      datasetFingerprint,
+      evaluationAt,
+      eligibilityFingerprint,
       cases,
       projectGeneration: project.generation,
       policyId: p.id,
@@ -245,12 +338,23 @@ async function runIndexEvaluationBatch(
       Date.now() >= Date.parse(data(p).endAt)
     )
       throw new DomainError("INDEX_EVALUATION_POLICY_CHANGED");
+    await assertManagedIndexRefresh(tx, s, prepared.index.id);
     await assertIndexCorpusCurrent(tx, s, prepared.index.id);
     const request = await entity(tx, s, "index_evaluations", requestId);
     if (request.version !== prepared.request.version)
       throw new DomainError("EVALUATION_REQUEST_CHANGED");
-    const r = data(request),
-      results = [
+    const r = data(request);
+    if (
+      (await evaluationEligibilityFingerprint(
+        tx,
+        s,
+        prepared.evaluationAt,
+        r.cases,
+        r.datasetRole !== "development",
+      )) !== prepared.eligibilityFingerprint
+    )
+      throw new DomainError("INDEX_EVALUATION_ELIGIBILITY_CHANGED", 409);
+    const results = [
         ...r.results,
         ...prepared.cases.map((c: any, i: number) => ({
           id: c.id,
@@ -270,6 +374,8 @@ async function runIndexEvaluationBatch(
       await update(tx, s, request, {
         ...r,
         batch: r.batch + 1,
+        evaluationAt: prepared.evaluationAt,
+        eligibilityFingerprint: prepared.eligibilityFingerprint,
         results,
         budgetReservationIds,
         status: "running",
@@ -295,6 +401,10 @@ async function runIndexEvaluationBatch(
     });
     const evaluation = await evaluateIndexGeneration(tx, s, prepared.index.id, {
       datasetVersion: r.datasetVersion,
+      datasetFingerprint: prepared.datasetFingerprint,
+      datasetRole: r.datasetRole ?? "acceptance",
+      evaluationAt: new Date(prepared.evaluationAt),
+      eligibilityFingerprint: prepared.eligibilityFingerprint,
       provenance: "live",
       budgetReservationIds: [
         ...budgetReservationIds,
@@ -308,6 +418,9 @@ async function runIndexEvaluationBatch(
     return update(tx, s, request, {
       ...r,
       status: "completed",
+      evaluationAt: prepared.evaluationAt,
+      eligibilityFingerprint: prepared.eligibilityFingerprint,
+      durationMs: Date.now() - request.createdAt.getTime(),
       results: [],
       budgetReservationIds,
       evaluation,
