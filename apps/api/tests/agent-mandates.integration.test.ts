@@ -345,6 +345,7 @@ describe.skipIf(!enabled)("Agent mandates", () => {
       // Publishing a social post is public (S7).
       "social.mcp.social_schedule",
       "social.mcp.social_publish_now",
+      "social.mcp.social_create_and_publish",
       "social.post.schedule",
       "social.post.publish_now",
     ])

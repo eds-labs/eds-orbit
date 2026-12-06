@@ -208,20 +208,114 @@ Orbit Chat (feature `social`, while the module is on for the project) and outsid
 | `social_validate` | read | `social.compose` | Checks a draft against the platform rules without saving it or calling a platform |
 | `social_draft_create`, `social_draft_update` | proposal W0 | `social.compose` | A draft (origin `mcp` or `assistant`) or new content for a post; the owner sees the exact texts per account |
 | `social_cancel` | proposal W0 | `social.compose` | A planned or approved post back to a draft |
-| `social_schedule`, `social_publish_now` | proposal W2 | `social.publish` | Publishing at a time or right away |
+| `social_schedule`, `social_publish_now` | proposal W2 | `social.publish` | Publish an existing post at a time or right away |
+| `social_create_and_publish` | proposal W2 | `social.compose` and `social.publish` | Create and schedule a complete new post, or hand it to the publishing worker immediately, with one owner decision |
 | `social_media_list` | read | `social.read` | The media library: name search, type and MIME filters, newest/oldest, cursor pages (≤ 100); media id, dimensions, sizes, alt text and an Orbit preview link |
 | `social_drive_files` | read (MCP only) | `social.compose` | Folders and images of the project's Google Drive folder (Orbit's own connection, inside the root), with the `driveFileId` for the import; a subfolder by `folderId` (id or Drive folder link) or `path` (folder names from the root, `A/B`); name query per folder, sort, pages |
 | `social_media_import` | internal write (W0, MCP only) | `social.compose` | An image into the library from the project's Google Drive, an HTTPS URL or an Orbit file; returns the media id |
 | `social_media_upload` | internal write (W0, MCP only) | `social.compose` | A new image: inline base64 (≤ 160 KB), a client-held file (download URL) or a one-time upload session; returns the media id |
 
 - **Archived accounts (2026-11-10):** `social_accounts` lists only accounts that are not disconnected in `items`. A disconnected account (status `disabled`) keeps its row for the history of its posts but is no posting target (drafts and checks refuse it with `SOCIAL_ACCOUNT_NOT_ACTIVE`); it is listed apart in the additive `archivedAccounts` with `accountId`, `platform`, `handle`, `displayName`, `status` and `disabledAt` only. Reconnecting the same account in the same project makes it live again. The REST list `GET …/social/accounts` still returns every account with `disabledAt`; the Accounts page shows disconnected ones in a collapsed "Archived accounts" section without actions.
-- **Approvals:** every proposal is an ActionRequest the owner decides (S-D9); nothing changes before. The W0 proposals may be covered by an agent mandate (cost 0); the W2 ones never. A schedule or publish-now proposal stores the exact package (texts, images, accounts, time, package hash) as its approval context, and Decisions shows it like a post approval; the owner's decision is the post's approval, applied without a second request. A post that changed after the proposal makes the approval stale (`SOCIAL_APPROVAL_STALE`); a time that is less than two minutes away at approval is refused (`SOCIAL_SCHEDULE_TOO_SOON`). While a proposal waits, the post stays a draft.
+- **Approvals.** Every proposal creates an ActionRequest (S-D9). An agent mandate can cover an eligible W0 proposal at zero cost. W2 always requires an explicit owner decision. For an existing draft, a schedule or publish-now proposal stores the exact package for Decisions and leaves the post in its current state while the proposal is pending. A package change makes the approval stale (`SOCIAL_APPROVAL_STALE`). A schedule less than two minutes away at approval is refused (`SOCIAL_SCHEDULE_TOO_SOON`).
 - **Proposals over MCP** need `ORBIT_MCP_TASKS` and the gateway's proposals switch, like Support, Finance and Work; idempotency keys work as there (same key and arguments: the same request; other arguments: `IDEMPOTENCY_KEY_CONFLICT`).
-- **Chat budget:** the eleven chat tools add about 10 KB to a Claude chat's fixed part (tool schemas use a short UUID pattern for this reason); `social_media_list` is about 0.9 KB of it. Import and upload are not offered to Orbit Chat.
+- **Chat budget:** the original eleven chat tools add about 10 KB to a Claude chat's fixed part (tool schemas use a short UUID pattern for this reason); `social_media_list` is about 0.9 KB of it. Import and upload are not offered to Orbit Chat.
+
+### One owner approval for a new publication (SOCIAL-SAF-01)
+
+Use `social_accounts` to choose connected targets and `social_media_list` to reuse
+project library IDs. Prepare any new images in that library. Call
+`social_create_and_publish` once when the post, target accounts and publication
+timing are ready. Keep `social_draft_create` for draft-only work and
+`social_schedule` or `social_publish_now` for a post that already exists.
+
+```json
+{
+  "projectId": "00000000-0000-4000-8000-000000000001",
+  "title": "FamilyPlan iOS Update",
+  "baseText": "Die neue Version ist verfügbar!",
+  "baseMedia": ["00000000-0000-4000-8000-000000000002"],
+  "variants": [
+    { "accountId": "00000000-0000-4000-8000-000000000003" },
+    {
+      "accountId": "00000000-0000-4000-8000-000000000004",
+      "text": "Individueller Instagram-Text"
+    }
+  ],
+  "publication": { "mode": "schedule", "local": "2027-01-05T18:00", "timeZone": "Europe/Berlin" },
+  "idempotencyKey": "familyplan-ios-update-2027-01-05"
+}
+```
+
+Replace the example IDs with the project's IDs, and choose a future date.
+MCP requires `projectId` when the connection has access to multiple projects.
+Orbit Assistant uses the current project.
+
+| Field | Contract |
+|---|---|
+| `title`, `baseText`, `baseMedia` | Optional title (up to 200 characters), shared text (up to 25,000 characters), and an ordered array of up to 10 project media UUIDs. Use an empty media array if all targets accept text-only posts. |
+| `variants[]` | One to ten distinct target accounts. Each entry has an `accountId` UUID, plus optional `text` (up to 25,000 characters), ordered `media` (up to 10 UUIDs), and platform `options`. Omit text or media to inherit the shared values. Alt text comes from the Media Library. |
+| `publication` | `{"mode":"now"}` queues the worker on approval. `{"mode":"schedule", "at":"…"}` uses an ISO 8601 instant with offset and displays it in the project timezone. Alternatively use `local` (YYYY-MM-DDTHH:mm), optional IANA `timeZone` (defaults to the project zone) and `fold: "earlier" \| "later"` for a duplicated local time. Exactly one of `at` and `local` is required for scheduling. |
+| `idempotencyKey` | A string of 1–128 characters. Reuse the same key and arguments for retries of one intent. Use a new key for changed arguments after resolving the prior request. |
+
+Platform options follow the same rules as the Social editor. X accepts
+`replySettings`, Telegram accepts `disableLinkPreview` and `silent`, and
+YouTube requires its `title`, `privacy` and `madeForKids` values.
+
+1. The tool validates the full package and returns `actionRequestId`,
+   `approveUrl`, `status`, `requiresApproval` and `deduplicated`. Pending
+   proposals contain the immutable preview and package hash. A post,
+   publication record and dispatch job are first created after approval.
+2. The owner opens Decisions to review the target accounts, full texts, ordered
+   media and alt text, options, resolved timing and validation. Approving
+   rechecks the requester and request, including current MCP consent, target
+   accounts, media content and schedule. The same schedule rules apply on
+   approval (two-minute minimum lead time, 365-day horizon, and explicit DST
+   disambiguation). A stale package or slot fails the decision without
+   scheduling a replacement. Rejecting leaves no post. The card includes
+   the current validation mode (live or test).
+3. After approval, an external client reads `orbit_get_action_result` with
+   `projectId` and `actionRequestId` to get the execution receipt and
+   `postId`. A consumed request's result includes `postId`, post `version`,
+   post `status` and per-account `publications`. In Orbit Assistant, repeat
+   the original call with the same key to read the existing request and its
+   result. A scheduled post appears in the Social calendar. Use
+   `social_post_status` to follow delivery. For immediate publication,
+   `approved` means queued, `publishing` means underway and `published` means
+   complete. Check the publication record for each account before claiming
+   success and report records with `test: true` as simulations.
+
+The post's canonical package includes its reserved ID, title, display time and
+time zone, target identities, options and effective per-account content. Each
+media row binds the original and selected rendition content digests as well as
+its format and dimensions. The worker verifies the persisted package and
+rendition before a provider send, including after any originating work-order
+history has been purged. Existing posts retain their existing hash format.
+
+The operation uses the existing proposal flags and OAuth scopes
+`orbit:propose` and `orbit:social`. Receipt and status reads use
+`orbit:read` and retain their existing content and project checks. After
+deployment, clients that fetch `tools/list` dynamically see the additive
+definition. In ChatGPT or other clients with cached tool definitions, refresh
+the connector's tool list or reload the connection. Reauthorize only if the
+connection lacks the required scopes or project access.
+
+**Release and rollback.** This operation uses the existing ActionRequest,
+Social and dispatch records, with no database migration. Release the API,
+MCP gateway, existing worker and web renderer together. Before reverting,
+coordinate with requesters to stop submitting new proposals. Resolve or expire
+pending `social.mcp.social_create_and_publish` requests. Let approved dispatches
+finish on the compatible worker or cancel the remaining schedules through
+Social before reverting that worker. A worker from before this release cannot
+verify the new package format and will refuse to dispatch these posts. Cancel
+and obtain fresh approval on the reverted release if a pending schedule must
+be recreated. The existing admission switch
+`ORBIT_MCP_PROPOSALS` can stop new external MCP proposals and applies to
+all modules. Use the calendar, job state and per-target publication records to
+confirm the rollback state and reconcile any unknown provider outcome.
 
 ### Media over MCP (2026-11-07)
 
-The four media tools use the library above (`media/library.ts`, `media/mcp-tools.ts`); there is no second store. A returned `mediaId` goes into `social_draft_create`/`social_draft_update` as `baseMedia` or per account (`variants[].media`), so Facebook and Instagram can carry different images; `social_validate` reports the platform rules. The draft and every publication keep their owner approval.
+The four media tools use the library above (`media/library.ts`, `media/mcp-tools.ts`); there is no second store. Use a returned `mediaId` in `baseMedia` or `variants[].media` when proposing a draft, updating a draft, or preparing a publication. Facebook and Instagram can carry different images. `social_validate` checks platform rules for draft content.
 
 - **Scopes and rights.** `social_media_list` needs `orbit:read` + `orbit:social` and `social.read` (viewers too); `social_drive_files` the same scopes and `social.compose` (it serves the import). Import and upload are the gateway's first `W0_internal` tools: `orbit:write` + `orbit:social` and `social.compose` (owners, editors), the module on in the project. A library image is internal and private, so no ActionRequest is created (like the native upload); `orbit:write` is the explicit consent. A client connected before this change reconnects and ticks the scopes. Discovery (`tools/list`) assumes `orbit:write` like the content scopes, so a client that asks only for the scopes its listed tools declare (ChatGPT) sees import and upload with `orbit:write` + `orbit:social` in their security schemes; a call without `orbit:write` answers `INSUFFICIENT_SCOPE` with a step-up challenge and stores nothing. `orbit:propose` is not assumed.
 - **Idempotency.** Every write takes `idempotencyKey`. The same member, client, tool and key with the same arguments return the first result (`deduplicated: true`, nothing is fetched again); other arguments answer 409 `IDEMPOTENCY_KEY_CONFLICT`. Receipts are `Entity` rows of kind `social_media_receipt` (ids and an argument hash only; like upload sessions, left out of the project export and not readable through the generic collection API). Independently, an image whose normalized bytes match a live library image returns that image (`duplicate: true`) instead of a second copy. Simultaneous calls in the same gateway process for the same key and arguments share the first request's work, including its image decoder slot. The database rechecks the receipt and normalized image under the project lock across processes. A duplicate image's extra files are deleted. A retry after a gateway timeout is safe with the same key.

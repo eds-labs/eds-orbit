@@ -31,7 +31,7 @@ const item = (mode: "at" | "now") => ({
     },
   },
 });
-function render(type: string, value: ReturnType<typeof item>, de = false) {
+function render(type: string, value: { id: string; actionType: string; summary: { operation: Record<string, unknown> } }, de = false) {
   const Renderer = socialActionRequests[type]!.component;
   const locale = de ? "de" : "en";
   return renderToStaticMarkup(
@@ -137,6 +137,57 @@ describe("social approval renderers", () => {
     // Schedule and publish-now proposals use the post view.
     expect(render("social.mcp.social_schedule", item("at"))).toContain("Schedule a social post");
     expect(socialActionRequests["social.mcp.social_publish_now"]!.accepts(item("now"))).toBe(true);
+  });
+
+  it("shows the exact package and describes the effect of the single decision", () => {
+    const type = "social.mcp.social_create_and_publish";
+    const original = item("at");
+    const proposal = {
+      ...original,
+      actionType: type,
+      summary: {
+        operation: {
+          ...original.summary.operation,
+          title: "Synthetic release",
+          fold: "later",
+          packageHash: "bound-social-package",
+          validation: { valid: true, warnings: ["SOCIAL_ACCOUNT_NOT_WRITE_VERIFIED"], mode: "test" },
+          variants: [
+            {
+              accountId: "a1", platform: "facebook", handle: "Orbit Page", body: "Complete Facebook text.",
+              media: [{ mediaId: "m1", mime: "image/png", width: 1080, height: 1080, altText: "Release image" }],
+              options: {},
+            },
+            {
+              accountId: "a2", platform: "instagram", handle: "@orbit", body: "Individual Instagram caption.",
+              media: [{ mediaId: "m1", mime: "image/jpeg", width: 1080, height: 1080, altText: "Release image", rendition: "jpeg" }],
+              options: {},
+            },
+            {
+              accountId: "a3", platform: "telegram", handle: "Orbit updates", body: "Telegram text.",
+              media: [], options: { silent: false, disableLinkPreview: true },
+            },
+          ],
+        },
+      },
+    };
+    const html = render(type, proposal, true);
+    for (const text of [
+      "Synthetic release", "zweites Auftreten", "Orbit Page", "@orbit",
+      "Complete Facebook text.", "Individual Instagram caption.", "PNG · 1080 × 1080", "JPEG · 1080 × 1080",
+      "Alt-Text: Release image", "Ohne Benachrichtigung senden", "Linkvorschau ausblenden",
+      "Validierung bestanden", "Validierungswarnungen", "Testmodus", "bound-social-package",
+    ]) {
+      expect(html).toContain(text);
+    }
+    expect(html).toContain('src="/api/projects/p1/social/media/m1/content"');
+    expect(html).toContain('src="/api/projects/p1/social/media/m1/content?rendition=jpeg"');
+    expect(buttons(html)).toEqual(["Freigeben &amp; einplanen", "Ablehnen"]);
+    const op = proposal.summary.operation;
+    expect(buttons(render(type, { ...proposal, summary: { operation: { ...op, mode: "now" } } }, true)))
+      .toEqual(["Freigeben &amp; veröffentlichen", "Ablehnen"]);
+    expect(render(type, { ...proposal, summary: { operation: { ...op, validation: { valid: false } } } }, true))
+      .toMatch(/<button[^>]*disabled[^>]*>Freigeben &amp; einplanen/);
   });
 
   it("leaves other requests to the generic view", () => {

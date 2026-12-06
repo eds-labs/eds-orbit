@@ -11,6 +11,7 @@ import { senderFor, type SendInput, type SendResult } from "../adapters/registry
 import { publicMediaEnabled, publicMediaUrl } from "../media/public-url.ts";
 import { recordedAiOrigin } from "../media/provenance.ts";
 import { renditionFor } from "../media/rules.ts";
+import { boundPublicationMedia, SINGLE_APPROVAL_ORIGIN } from "../posts/approval-media.ts";
 import { blockPublication, claimPublication, finishPublication, lockPublication, markSending } from "./claim.ts";
 import { DELIVER } from "./queues.ts";
 
@@ -29,17 +30,25 @@ export async function sendInputOf(scope: Scope, id: string): Promise<{ input: Se
     const account = await tx.socialAccount.findFirstOrThrow({ where: { id: pub.accountId, projectId: scope.projectId } });
     const media = await tx.socialPostMedia.findMany({ where: { projectId: scope.projectId, variantId: variant.id }, orderBy: { position: "asc" } });
     const assets = await tx.socialMediaAsset.findMany({ where: { projectId: scope.projectId, fileId: { in: media.map((m) => m.fileId) } } });
-    return { pub, variant, account, media, assets };
+    const post = await tx.socialPost.findFirstOrThrow({ where: { id: variant.postId, projectId: scope.projectId } });
+    const expected = post.originType === SINGLE_APPROVAL_ORIGIN
+      ? await boundPublicationMedia(tx, scope, account.platform as SocialPlatform, media, assets)
+      : undefined;
+    if (expected === null) throw new DomainError("SOCIAL_APPROVAL_STALE", 409);
+    return { pub, variant, account, media, assets, expected };
   });
   const platform = rows.account.platform as SocialPlatform;
   const credentials = await accountCredentials(scope, rows.account.id);
   const media: SendInput["media"] = [];
-  for (const m of rows.media) {
+  for (const [index, m] of rows.media.entries()) {
     const asset = rows.assets.find((a) => a.fileId === m.fileId);
     if (!asset) throw new Error("SOCIAL_MEDIA_MISSING");
     const original = renditionFor(asset, platform) === "original";
     const fileId = original ? asset.fileId : asset.jpegFileId;
     const { file, bytes } = await readFile(scope, fileId);
+    const expected = rows.expected?.[index];
+    if (expected && (expected.fileId !== file.id || expected.sha256 !== file.sha256 || expected.mime !== file.mime))
+      throw new DomainError("SOCIAL_APPROVAL_STALE", 409);
     media.push({
       fileId,
       bytes,
@@ -71,6 +80,7 @@ export async function sendInputOf(scope: Scope, id: string): Promise<{ input: Se
 function notSent(error: unknown): SendResult {
   const code = (error as { code?: string; message?: string })?.code ?? (error as Error)?.message ?? "";
   if (code === "SOCIAL_ACCOUNT_RECONNECT_REQUIRED") return { kind: "failed", code, retry: "after-reconnect" };
+  if (code === "SOCIAL_APPROVAL_STALE") return { kind: "failed", code, retry: "never" };
   if (code === "SOCIAL_ACCOUNT_DISABLED" || code === "SOCIAL_MEDIA_MISSING" || code === "NOT_FOUND")
     return { kind: "failed", code: code === "NOT_FOUND" ? "SOCIAL_MEDIA_MISSING" : code, retry: "never" };
   return { kind: "failed", code: "SOCIAL_CREDENTIALS_UNAVAILABLE", retry: "after-delay" };

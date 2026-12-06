@@ -10,6 +10,7 @@ import { TIKTOK_MANUAL } from "../accounts/tiktok.ts";
 import { markWriteVerified } from "../accounts/verify-write.ts";
 import { senderFor, type SendResult } from "../adapters/registry.ts";
 import { publicMediaEnabled } from "../media/public-url.ts";
+import { boundPublicationMedia, SINGLE_APPROVAL_ORIGIN } from "../posts/approval-media.ts";
 import { packageOf } from "../posts/posts.ts";
 import { platformEnabled, sendMode, type SendMode } from "./gates.ts";
 import { expirePublication, sendDeadline } from "./lateness.ts";
@@ -85,6 +86,15 @@ export async function claimPublication(tx: DbTx, scope: Scope, id: string, now: 
   };
   if (account.status === "disabled" || (account.status !== "active" && platform !== "tiktok")) return blocked("ACCOUNT_RECONNECT_REQUIRED");
   if ((await packageOf(tx, scope, post.id)).hash !== post.packageHash) return blocked("SOCIAL_APPROVAL_STALE");
+  if (post.originType === SINGLE_APPROVAL_ORIGIN) {
+    const media = await tx.socialPostMedia.findMany({
+      where: { projectId: scope.projectId, variantId: pub.variantId },
+    });
+    const assets = await tx.socialMediaAsset.findMany({
+      where: { projectId: scope.projectId, fileId: { in: media.map((row) => row.fileId) } },
+    });
+    if (!(await boundPublicationMedia(tx, scope, platform, media, assets))) return blocked("SOCIAL_APPROVAL_STALE");
+  }
   if (platform === "tiktok" && (account.status !== "active" || mode !== "live" || !platformEnabled(platform) ||
       !(account.settings as { tiktokInbox?: boolean }).tiktokInbox)) return blocked(TIKTOK_MANUAL);
   if (mode === "live") {

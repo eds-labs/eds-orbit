@@ -1,0 +1,43 @@
+.review {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.review > section {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.review :is(h3, h4, p) {
+  margin: 0;
+}
+
+.mediaList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.media {
+  display: grid;
+  gap: 4px;
+  max-width: 160px;
+  margin: 0;
+}
+
+.media :is(img, video) {
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+
+.review :global(.approval-actions) > button {
+  white-space: normal;
+}

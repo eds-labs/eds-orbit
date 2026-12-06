@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Scope } from "../../../packages/schemas/src/index.ts";
 import { toAnthropicTools } from "../../../packages/ai/src/providers/anthropic.ts";
 import { CHAT_MAX_INPUT_BYTES } from "../src/platform/assistant/chat-limits.ts";
@@ -102,7 +102,13 @@ describe("personal user tools", () => {
     );
     expect(personalOnly.map((tool) => tool.name)).toContain("action_status");
     for (const tool of personalOnly) expect(exposedToAssistant(tool)).toBe(false);
-    expect(staticChatBytes()).toBeLessThan(CHAT_MAX_INPUT_BYTES - 48_000);
+    vi.stubEnv("ORBIT_SOCIAL", "true");
+    try {
+      expect(allFeatures()).toContain("social");
+      expect(staticChatBytes()).toBeLessThan(CHAT_MAX_INPUT_BYTES - 48_000);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("offers action_status as a personal project tool", () => {

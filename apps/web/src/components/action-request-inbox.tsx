@@ -159,6 +159,7 @@ export function ActionRequestInbox({
   );
   const [pending, setPending] = useState("");
   const [error, setError] = useState("");
+  const [approved, setApproved] = useState<{ projectId: string; item: ActionRequestItem } | null>(null);
   const decideRequest = useDecideActionRequest();
   // Views modules contribute for their action types (WP2.3).
   const renderers = useContext(ShellContext)?.actionRequests ?? {};
@@ -170,7 +171,10 @@ export function ActionRequestInbox({
     setPending(item.id);
     setError("");
     try {
-      await decideRequest(item, decision, imageRightsConsent);
+      const result = await decideRequest(item, decision, imageRightsConsent);
+      if (decision === "approve" && result.status === "consumed" && renderers[item.actionType]?.approvedResult) {
+        setApproved({ projectId: project.id, item });
+      }
       requests.refresh();
     } catch (cause) {
       setError(decisionErrorText(cause, de));
@@ -196,18 +200,18 @@ export function ActionRequestInbox({
         </Button>
       </Alert>
     );
-  if (showEmpty && requests.loading && !requests.data)
+  if (showEmpty && !approved && requests.loading && !requests.data)
     return (
       <p role="status">
         {de ? "Freigaben werden geladen…" : "Loading approvals…"}
       </p>
     );
-  if (!items.length)
+  const approvedItem = approved?.projectId === project.id ? approved.item : null;
+  const ApprovedResult = approvedItem ? renderers[approvedItem.actionType]?.approvedResult : undefined;
+  if (!items.length && !ApprovedResult)
     return showEmpty ? (
       <p className="panel-note">
-        {de
-          ? "Keine offenen App- oder Ticketfreigaben."
-          : "No pending app or ticket approvals."}
+        {de ? "Keine offenen App- oder Ticketfreigaben." : "No pending app or ticket approvals."}
       </p>
     ) : null;
   return (
@@ -215,7 +219,12 @@ export function ActionRequestInbox({
       className="panel action-request-inbox"
       aria-label={de ? "Offene Freigaben" : "Open decisions"}
     >
-      <h2>{de ? "Offene Freigaben" : "Open decisions"}</h2>
+      {approvedItem && ApprovedResult && (
+        <RequestBoundary key={approvedItem.id} de={de} actionType={approvedItem.actionType}>
+          <ApprovedResult item={approvedItem} de={de} />
+        </RequestBoundary>
+      )}
+      {items.length > 0 && <h2>{de ? "Offene Freigaben" : "Open decisions"}</h2>}
       {error && <Alert kind="error">{error}</Alert>}
       {items.map((item) => {
         const view = renderers[item.actionType];

@@ -13,6 +13,7 @@ import {
 import {
   createActionRequest,
   decideActionRequest,
+  mcpGrantStillProposes,
   type ActionDefinition,
   type ActionRequirement,
   type AgentMandateTerms,
@@ -83,6 +84,7 @@ type Operation = {
     args: any,
   ): Promise<{ inboxId: string; inboxVersion: number } | null>;
   mcpProjectRequired?: boolean;
+  humanApprovalOnly?: boolean;
   /**
    * Who decides the request; default the owner. Project management uses
    * "editor", so a member may approve their own assistant's proposal
@@ -288,6 +290,7 @@ export function approvedOperation(
   const action: ActionDefinition<z.infer<typeof payload>> = {
     riskClass: op.riskClass!,
     approvalMode: "approval_required",
+    ...(op.humanApprovalOnly ? { humanApprovalOnly: true } : {}),
     ...(op.mandate
       ? {
           mandate: {
@@ -394,7 +397,7 @@ export function approvedOperation(
             ? { id: String(auth.mandateId), version: Number(auth.mandateVersion) }
             : null,
       });
-      await update(tx, asModule, row, {
+      const executed = await update(tx, asModule, row, {
         ...data(row),
         status: "consumed",
         executionResult: JSON.parse(JSON.stringify(result)),
@@ -406,6 +409,7 @@ export function approvedOperation(
       await audit(tx, asModule, "mcp.operation.executed", row.id, {
         tool: op.name,
       });
+      if (op.humanApprovalOnly) return executed;
     },
   };
   const tool = defineTool({
@@ -465,6 +469,9 @@ export function approvedOperation(
                   equals: String(idempotencyKey),
                 },
               },
+              ...(op.humanApprovalOnly && requester.kind !== "mcp"
+                ? [{ data: { path: ["requestedBy", "kind"], equals: "agent" } }]
+                : []),
               ...(requester.kind === "mcp"
                 ? [
                     {
@@ -478,6 +485,15 @@ export function approvedOperation(
             ],
           },
         });
+        if (old && op.humanApprovalOnly && requester.kind === "mcp") {
+          const by = data(old).requestedBy;
+          if (!(await mcpGrantStillProposes(requester, ctx.scope, new Date(), {
+            module: op.module, scopes: contentScopes(op).mcpScopes,
+          }))) throw new DomainError("MCP_GRANT_ENDED", 409);
+          if (data(old).status === "pending" && !(await mcpGrantStillProposes(by, ctx.scope, old.createdAt, {
+            module: op.module, scopes: contentScopes(op).mcpScopes,
+          }))) throw new DomainError("MCP_GRANT_ENDED", 409);
+        }
         if (old && hash(data(old).payload.args) !== hash(args))
           throw new DomainError("IDEMPOTENCY_KEY_CONFLICT", 409);
         if (!old) await op.validate?.(tx, ctx.scope, args);
@@ -555,8 +571,10 @@ export function approvedOperation(
         if (!old && !standingApproval && op.mandate && !ctx.agentTask)
           row = (await approveUnderMandate(tx, ctx.scope, row)).row;
         const state = data(row);
+        const status = op.humanApprovalOnly && state.status === "pending" && Date.parse(state.expiresAt) <= Date.now()
+          ? "expired" : state.status;
         const result =
-          state.status === "consumed" && op.executionResult
+          status === "consumed" && op.executionResult
             ? await op.executionResult(tx, ctx.scope, state.executionResult)
             : undefined;
         return {
@@ -564,8 +582,8 @@ export function approvedOperation(
             actionRequestId: row.id,
             deduplicated: Boolean(old),
             approveUrl: mcpApproveUrl(ctx.scope.projectId),
-            status: state.status,
-            requiresApproval: state.status === "pending",
+            status,
+            requiresApproval: status === "pending",
             ...(state.decision?.decision === "approve"
               ? {
                   approvedBy:
@@ -582,7 +600,7 @@ export function approvedOperation(
             {
               kind: "status" as const,
               label:
-                state.status === "consumed"
+                status === "consumed"
                   ? op.ownerMcpAutoApproval
                     ? "Reply queued"
                     : "Action completed"
@@ -592,13 +610,13 @@ export function approvedOperation(
                       : "Owner approval required"
                     : "Request closed",
               status:
-                state.status === "consumed"
+                status === "consumed"
                   ? op.ownerMcpAutoApproval
                     ? "queued"
                     : "completed"
                   : state.status === "pending"
                     ? "confirmation_required"
-                    : state.status,
+                    : status,
             },
           ],
         };
