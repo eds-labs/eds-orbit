@@ -412,6 +412,7 @@ export async function publishIntent(
     scheduledAt?: string;
     vetoDeadline?: string;
   },
+  options: { ownerRelease?: true } = {},
 ) {
   const c = await entity(tx, scope, "content", input.contentId);
   if (c.version !== input.version)
@@ -443,7 +444,12 @@ export async function publishIntent(
     };
   }
   const test = process.env.EXECUTION_MODE !== "live";
-  const p = await preflight(tx, scope, c.id, { test, at, veto });
+  const p = await preflight(tx, scope, c.id, {
+    test,
+    at,
+    veto,
+    ownerRelease: options.ownerRelease,
+  });
   if (!p.allowed) throw new DomainError(p.blockers.join(","), 409);
   const key = hash({
     contentId: c.id,

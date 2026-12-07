@@ -796,6 +796,75 @@ describe.skipIf(!enabled)("Daily social automation baseline", () => {
     const dispatchJobs = async () =>
       (await daily.h.rows("jobs")).filter((j) => j.topic === DISPATCH);
 
+    it("books the owner's exact assignment drafts during corpus drift and hands each off once", async () => {
+      liveSocialEnv();
+      daily = await dailyProject(tomorrowMorning(), { native: true });
+      await daily.drafted();
+      await daily.reviewed();
+      provider.liveIndex = false;
+      provider.indexCorpusChanged = true;
+
+      for (const draft of await daily.contents()) {
+        const release = await daily.release(draft);
+        expect(release).toMatchObject({
+          result: "released",
+          scheduledAt: draft.scheduledAt,
+        });
+        expect(await daily.release(draft)).toMatchObject({
+          result: "already_released",
+          publicationId: release.publicationId,
+        });
+      }
+
+      const pubs = await daily.publications();
+      expect(pubs).toHaveLength(2);
+      const worker = daily.h.worker();
+      await syncSocialHolds(worker);
+      atMinutes(new Date(pubs[0]!.scheduledAt), 1);
+      for (const pub of pubs) {
+        await dispatchPublication(worker, pub.id);
+        await dispatchPublication(worker, pub.id);
+      }
+      expect((await daily.publications()).map((p) => p.status)).toEqual([
+        "scheduled_remote",
+        "scheduled_remote",
+      ]);
+      expect(await dispatchJobs()).toHaveLength(2);
+    });
+
+    it("refuses the owner's release during corpus drift if the draft loses source rights", async () => {
+      liveSocialEnv();
+      daily = await dailyProject(tomorrowMorning(), { native: true });
+      await daily.drafted();
+      await daily.reviewed();
+      provider.liveIndex = false;
+      provider.indexCorpusChanged = true;
+
+      const { owner } = daily.project;
+      const [draft] = await daily.contents();
+      await daily.h.run(async (tx) => {
+        const pack = data(await entity(tx, owner, "evidence", draft!.evidenceId));
+        const source = await entity(tx, owner, "sources", [...pack.facts, ...pack.items][0].sourceId);
+        await update(tx, owner, source, { ...data(source), publicUse: false });
+      });
+      await expect(daily.release(draft!)).rejects.toThrow("EVIDENCE_INVALID");
+      expect(await daily.publications()).toHaveLength(0);
+      expect(await dispatchJobs()).toHaveLength(0);
+    });
+
+    it("still refuses a new owner release when the live evaluation is missing", async () => {
+      liveSocialEnv();
+      daily = await dailyProject(tomorrowMorning(), { native: true });
+      await daily.drafted();
+      await daily.reviewed();
+      provider.liveIndex = false;
+      await expect(daily.release((await daily.contents())[0]!)).rejects.toThrow(
+        "LIVE_RAG_EVAL_REQUIRED",
+      );
+      expect(await daily.publications()).toHaveLength(0);
+      expect(await dispatchJobs()).toHaveLength(0);
+    });
+
     it("shows a released post in the calendar at once, with account and image, and nothing can send it", async () => {
       const { slot } = await released();
       const { owner } = daily.project;

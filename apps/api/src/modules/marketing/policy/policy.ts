@@ -510,9 +510,9 @@ function missionMayPublish(
 }
 
 /**
- * A live booking already passed the full index gate in publishIntent. A
- * corpus change alone may be disregarded only for that exact, scheduled
- * package with a recorded owner decision.
+ * A live booking already passed publishing preflight. Corpus drift alone
+ * may be disregarded for the exact scheduled package with a recorded owner
+ * decision.
  */
 async function ownerApprovedBooking(
   tx: DbTx,
@@ -671,6 +671,8 @@ export async function preflight(
     ignoreApproval?: boolean;
     // Set only by the watch and the dispatch path of a stored publication.
     publicationId?: string;
+    // Only the owner release transaction can set this when creating a booking.
+    ownerRelease?: true;
     // Only for a publication scheduled by an assignment run (R52).
     veto?: VetoWindow;
   } = {
@@ -979,18 +981,29 @@ export async function preflight(
     if (process.env.ENABLE_EXTERNAL_WRITES !== "true")
       blockers.push("EXTERNAL_WRITES_DISABLED");
     const liveEvaluation = await validateActiveIndexEvaluation(tx, scope, at);
-    if (
-      !liveEvaluation.valid &&
-      !(
-        options.publicationId &&
+    if (!liveEvaluation.valid) {
+      // A project owner can release a specific assignment draft to Social
+      // when only the corpus changed and the post's own claims still hold.
+      const ownerReleasesDraft =
+        options.ownerRelease === true &&
+        onSocial &&
+        scope.role === "owner" &&
+        !options.ignoreApproval &&
+        !options.veto &&
+        typeof c.assignmentRunId === "string" &&
+        typeof c.body === "string" &&
+        c.humanReviewedBodyHash === hash(c.body) &&
+        Date.parse(pkg.packageData.scheduledAt ?? "") === at.valueOf();
+      const canProceed =
         c.type === "social" &&
         claimBlockers.length === 0 &&
         liveEvaluation.reasons.length === 1 &&
         liveEvaluation.reasons[0] === "INDEX_EVALUATION_CORPUS_CHANGED" &&
-        (await ownerApprovedBooking(tx, scope, options.publicationId, pkg, at))
-      )
-    )
-      blockers.push("LIVE_RAG_EVAL_REQUIRED");
+        (options.publicationId
+          ? await ownerApprovedBooking(tx, scope, options.publicationId, pkg, at)
+          : ownerReleasesDraft);
+      if (!canProceed) blockers.push("LIVE_RAG_EVAL_REQUIRED");
+    }
     const connector = (await list(tx, scope, "connectors")).find(
       (x) =>
         data(x).provider === "postiz" && data(x).status === "write_verified",

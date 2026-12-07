@@ -276,11 +276,16 @@ export async function releaseAssignmentDraft(
       new Date(Math.max(Date.now() + 86400000, slotEnd)),
     );
   }
-  const created = await publishIntent(tx, scope, {
-    contentId: reviewed.id,
-    version: reviewed.version,
-    scheduledAt: target.toISOString(),
-  });
+  const created = await publishIntent(
+    tx,
+    scope,
+    {
+      contentId: reviewed.id,
+      version: reviewed.version,
+      scheduledAt: target.toISOString(),
+    },
+    { ownerRelease: true },
+  );
   // Linked to its run like the run's other posts, marked as the owner's.
   const publication = await update(tx, scope, created, {
     ...data(created),

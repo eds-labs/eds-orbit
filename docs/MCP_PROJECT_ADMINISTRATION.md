@@ -110,7 +110,7 @@ The steps, in order:
   - it is less than 30 days old and was made against the unchanged corpus;
   - it has settled build and evaluation receipts.
 
-- **Already scheduled Marketing social posts.** When corpus drift is the only index-evaluation problem, Orbit can still dispatch a live booking that passed the gate when scheduled. It requires the original slot and package, a recorded decision by a project owner, and valid public evidence and claims at dispatch. The same check drives the released-post watcher. Opening new bookings still requires the full index evaluation. Posts whose previous slot was blocked require a new publishing decision.
+- **Owner-approved Marketing social posts.** When corpus drift is the only index-evaluation problem, a project owner can use the native release action to book an assignment draft for Social. Orbit checks the reviewed text, public evidence, claims, media rights and channel rules. Dispatch and the released-post watcher require the booked slot and package and a recorded owner decision. Agent releases and other new bookings still require the full index evaluation. Posts whose previous slot was blocked require a new publishing decision.
 
 ### `project_readiness_get`
 
