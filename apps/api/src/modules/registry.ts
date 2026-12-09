@@ -56,6 +56,9 @@ import {
 } from "../platform/modules/contributions.ts";
 import { platformContributions } from "../platform/modules/platform-contributions.ts";
 import type { RoutesContribution } from "../platform/http/routes.ts";
+import { registerStudioRoutes } from "../platform/studio/routes.ts";
+import { articleStudioView } from "../../../../packages/studio/src/inventory.ts";
+import { READ as inventoryRead, WRITE as inventoryWrite } from "./inventory/permissions.ts";
 
 /**
  * The static module registry (ADR 0009, AD-01). The API and the worker are
@@ -126,6 +129,9 @@ export function moduleRegistry(): ValidatedRegistry {
 export const applicationPlatformRoutes: RoutesContribution = (context) => {
   platformContributions.routes?.(context);
   directFulfillmentRoutes(context);
+  registerStudioRoutes(context, context.config.ORBIT_STUDIO_ARTICLE === "true" ? [{
+    view: articleStudioView, runtimeRead: inventoryRead, runtimeWrite: inventoryWrite,
+  }] : []);
 };
 
 /**

@@ -1,0 +1,78 @@
+.container {
+  container-type: inline-size;
+  min-width: 0;
+  width: 100%;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--gap-3, 0.875rem);
+  min-width: 0;
+}
+
+.item {
+  grid-column: span 12;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@container (min-width: 32rem) {
+  .item[data-span="3"],
+  .item[data-span="4"],
+  .item[data-span="6"] {
+    grid-column: span 6;
+  }
+}
+
+@container (min-width: 49rem) {
+  .item[data-span="3"] {
+    grid-column: span 3;
+  }
+  .item[data-span="4"] {
+    grid-column: span 4;
+  }
+  .item[data-span="6"] {
+    grid-column: span 6;
+  }
+  .item[data-span="8"] {
+    grid-column: span 8;
+  }
+  .item[data-span="9"] {
+    grid-column: span 9;
+  }
+}
+
+.group,
+.section {
+  margin: 0;
+  min-width: 0;
+  padding: clamp(0.625rem, 2cqi, 1rem);
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 0.75rem);
+}
+
+.section {
+  background: var(--surface-subtle, transparent);
+}
+
+.group legend,
+.heading {
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+
+.group legend {
+  padding-inline: 0.25rem;
+}
+
+.heading {
+  margin: 0 0 0.5rem;
+}
+
+.divider {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 0.25rem 0;
+}

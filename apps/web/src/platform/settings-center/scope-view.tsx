@@ -41,7 +41,7 @@ export function ScopeView(props: ScopeViewProps) {
   const back = backLink(scope, locale);
   const sections =
     scope.kind === "system"
-      ? visibleSections(systemSections, "system", capabilities)
+      ? visibleSections(systemSections, "system", capabilities, caps.flags)
       : scope.kind === "organization"
         ? visibleSections(organizationSections, "organization", capabilities)
         : visibleSections(accountSections, "account", capabilities);

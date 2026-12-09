@@ -56,6 +56,9 @@ async function account(name: string) {
   return { email, password, userId: created.user.id };
 }
 const owner = await account("Synthetic sidebar owner");
+if (process.env.E2E_STUDIO === "on") {
+  await authDb.user.update({ where: { id: owner.userId }, data: { role: "admin" } });
+}
 const viewer = await account("Synthetic sidebar viewer");
 async function workspace(name: string) {
   const row = await authDb.workspace.create({

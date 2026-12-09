@@ -133,3 +133,8 @@ AP02 execution is tracked in [AP02 progress](ap02-progress.md), with the [import
 
 The [ERP navigation, dashboard and favorites package](navigation-dashboard-favorites.md)
 records its own route mapping and verification for UX-003 and UX-006.
+
+[Orbit Studio 01](../../ORBIT_STUDIO.md) adds project-scoped form layouts for
+the full Inventory article master-data area. The reference maps to ART-001–003,
+ART-005–007, ART-017 and ART-025. It covers the Inventory slice of CF-018 and integrates
+with the UX-006 record workspace and UX-015 permission boundaries.

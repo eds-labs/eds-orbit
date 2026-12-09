@@ -1,0 +1,86 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useWorkspace } from "@/components/workspace-context";
+import { Alert, Button, Loading } from "@/components/ui/primitives";
+import { useResource } from "@/lib/api";
+import { PageHead } from "@/platform/ui/collection";
+import { studioDetailPath, type StudioDetail } from "./api";
+import { studioProjectHref, studioReturnHref, studioTitle } from "./paths";
+import { StudioViewList } from "./view-list";
+
+const StudioDesigner = dynamic(
+  () => import("./designer").then((module) => module.StudioDesigner),
+  { ssr: false, loading: () => <Loading /> },
+);
+
+export function StudioView() {
+  const { project, locale } = useWorkspace();
+  const pathname = usePathname();
+  const search = useSearchParams();
+  const prefix = studioProjectHref(project.id);
+  const suffix = pathname?.startsWith(`${prefix}/`)
+    ? pathname.slice(prefix.length + 1)
+    : "";
+  const parts = suffix.split("/");
+  const viewKey =
+    parts.length === 1 && /^[a-z][a-z0-9.-]{0,99}$/.test(parts[0])
+      ? parts[0]
+      : null;
+  const path = viewKey ? studioDetailPath(project.id, viewKey) : null;
+  const resource = useResource<StudioDetail>(path);
+  const de = locale === "de";
+  const returnTo = studioReturnHref(project.id, search.get("returnTo"));
+
+  if (resource.data && path && viewKey) {
+    return (
+      <StudioDesigner
+        key={path}
+        initial={resource.data}
+        locale={locale}
+        path={path}
+        returnTo={returnTo}
+      />
+    );
+  }
+
+  return (
+    <>
+      <PageHead title={studioTitle[locale]} description={project.name}>
+        {path && (
+          <Button variant="outline" asChild>
+            <Link href={returnTo}>
+              {de ? "Editor verlassen" : "Exit editor"}
+            </Link>
+          </Button>
+        )}
+      </PageHead>
+      {pathname === prefix || pathname === `${prefix}/` ? (
+        <StudioViewList projectId={project.id} locale={locale} />
+      ) : resource.error &&
+        resource.error.status !== 403 &&
+        resource.error.status !== 404 ? (
+        <Alert kind="error">
+          <p>
+            {de
+              ? "Das Layout konnte nicht geladen werden."
+              : "Could not load the layout."}
+          </p>
+          <Button variant="outline" size="sm" onClick={resource.refresh}>
+            {de ? "Erneut versuchen" : "Try again"}
+          </Button>
+        </Alert>
+      ) : path && !resource.error ? (
+        <Loading label={de ? "Layout wird geladen …" : "Loading layout…"} />
+      ) : (
+        <Alert>
+          {de
+            ? "Diese Ansicht ist nicht verfügbar."
+            : "This view is unavailable."}
+        </Alert>
+      )}
+    </>
+  );
+}

@@ -43,6 +43,7 @@ export type ManagementFlags = {
   aiCatalog: boolean;
   aiDefaults: boolean;
   aiOrgBudget: boolean;
+  studio?: boolean;
 };
 
 export type ManagementCapabilities = {
@@ -122,6 +123,7 @@ export type SectionMeta = {
 };
 export type ManagementSection = SectionMeta & {
   capability: Capability;
+  feature?: keyof ManagementFlags;
   component: ComponentType<SectionProps>;
 };
 export type ResolvedSection = SectionMeta & {

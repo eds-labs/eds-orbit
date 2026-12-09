@@ -1,5 +1,14 @@
 # Implementation status
 
+## Orbit Studio 01 Inventory reference (2026-12-09, local)
+
+Orbit Studio stores and publishes project-scoped layouts for eight registered
+fields in the full article master-data area. The self-hosted designer uses
+Puck Core and the article form uses Inventory's existing draft and save
+contract. The article integration defaults off. See the [architecture and
+field registration guide](ORBIT_STUDIO.md) and [focused test
+evidence](ORBIT_STUDIO.md#focused-local-verification).
+
 ## ERP navigation, dashboard and favorites (2026-12-06, local)
 
 The business sidebar opens one project ERP dashboard and an ERP tree composed of

@@ -1,0 +1,572 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  authDb,
+  db,
+  type Prisma,
+  scoped,
+} from "../../../packages/db/src/index.ts";
+import { articleStudioView } from "../../../packages/studio/src/inventory.ts";
+import type { StudioLayout } from "../../../packages/studio/src/layout.ts";
+import { makeAuth } from "../src/auth.ts";
+import {
+  defaultEntitlements,
+  setEntitlementsResolver,
+} from "../src/platform/entitlements/entitlements.ts";
+import { buildServer } from "../src/server.ts";
+
+const studioPath = `/studio/views/${articleStudioView.key}`;
+const standard = articleStudioView.standardLayout;
+const custom: StudioLayout = {
+  schemaVersion: 1,
+  nodes: [
+    {
+      id: "primary-details",
+      kind: "group",
+      title: "Primary details",
+      span: 12,
+      children: [...standard.nodes]
+        .reverse()
+        .filter((node) => !node.fieldId.endsWith(".gtin"))
+        .map((node) => ({ ...node, span: 4 })),
+    },
+  ],
+};
+
+type Role = "owner" | "editor" | "viewer" | "outsider";
+type Project = { id: string; workspaceId: string };
+
+describe.skipIf(!process.env.TEST_DATABASE_URL)(
+  "Orbit Studio project layouts",
+  () => {
+    let app: Awaited<ReturnType<typeof buildServer>>;
+    const accounts = new Map<Role, { id: string; cookie: string }>();
+    const workspaces: string[] = [];
+    let mainWorkspace: string;
+    let isolatedWorkspace: string;
+    let reqNo = 0;
+
+    function call(
+      project: Project,
+      path: string,
+      method: "GET" | "POST" | "PUT" | "PATCH" = "GET",
+      payload?: object,
+      role: Role = "owner",
+      server = app,
+    ) {
+      reqNo += 1;
+      return server.inject({
+        method,
+        url: `/api/projects/${project.id}${path}`,
+        remoteAddress: `198.18.${Math.floor(reqNo / 250)}.${(reqNo % 250) + 1}`,
+        headers: {
+          origin: process.env.APP_ORIGIN!,
+          cookie: accounts.get(role)!.cookie,
+        },
+        ...(payload ? { payload } : {}),
+      });
+    }
+
+    async function response(
+      request: ReturnType<typeof call>,
+      status = 200,
+      code?: string,
+    ) {
+      const result = await request;
+      expect(result.statusCode, result.body).toBe(status);
+      if (code) expect(result.json()).toMatchObject({ error: { code } });
+      return result.json();
+    }
+
+    function save(
+      project: Project,
+      expectedRevision: number,
+      layout: object = custom,
+      role: Role = "owner",
+    ) {
+      return call(
+        project,
+        `${studioPath}/draft`,
+        "PUT",
+        { expectedRevision, layout, name: "Custom article layout" },
+        role,
+      );
+    }
+
+    async function makeProject(workspaceId = mainWorkspace, enabled = true) {
+      const project = await authDb.project.create({
+        data: {
+          workspaceId,
+          name: "Synthetic Studio Project",
+          ...(workspaceId === mainWorkspace
+            ? {
+                members: {
+                  create: [
+                    { role: "editor", userId: accounts.get("editor")!.id },
+                    { role: "viewer", userId: accounts.get("viewer")!.id },
+                  ],
+                },
+              }
+            : {}),
+        },
+      });
+      await scoped(workspaceId, project.id, (tx) =>
+        tx.projectModule.create({
+          data: {
+            workspaceId,
+            projectId: project.id,
+            moduleId: "inventory",
+            moduleVersion: "1.0.0",
+            enabled,
+          },
+        }),
+      );
+      return project;
+    }
+
+    beforeAll(async () => {
+      vi.stubEnv("ORBIT_STUDIO_ARTICLE", "true");
+      vi.stubEnv("ORBIT_INVENTORY", "true");
+      vi.stubEnv("ORBIT_MODULES", "true");
+      vi.stubEnv("ORBIT_MODULE_ROLES", "true");
+      vi.stubEnv("ORBIT_ENTITLEMENT_MODE", "internal");
+      vi.stubEnv("ENABLE_EXTERNAL_WRITES", "false");
+      vi.stubEnv("EXECUTION_MODE", "test");
+      app = await buildServer();
+      for (const role of ["owner", "editor", "viewer", "outsider"] as const) {
+        const email = `studio-${randomUUID()}@example.invalid`;
+        const password = randomBytes(24).toString("base64url");
+        const { user } = await makeAuth().api.signUpEmail({
+          body: { email, password, name: role },
+        });
+        const login = await app.inject({
+          method: "POST",
+          url: "/api/auth/sign-in/email",
+          remoteAddress: `198.19.91.${accounts.size + 10}`,
+          headers: { origin: process.env.APP_ORIGIN! },
+          payload: { email, password },
+        });
+        expect(login.statusCode).toBe(200);
+        const cookie = (
+          Array.isArray(login.headers["set-cookie"])
+            ? login.headers["set-cookie"]
+            : [login.headers["set-cookie"]]
+        )
+          .map((value) => value!.split(";")[0])
+          .join("; ");
+        accounts.set(role, { id: user.id, cookie });
+      }
+      const createWorkspace = async (owner: Role, members: Role[] = []) => {
+        const { id } = await authDb.workspace.create({
+          data: {
+            name: "Synthetic Studio workspace",
+            members: {
+              create: [
+                { role: "owner", userId: accounts.get(owner)!.id },
+                ...members.map((member) => ({
+                  role: "viewer",
+                  userId: accounts.get(member)!.id,
+                })),
+              ],
+            },
+          },
+        });
+        workspaces.push(id);
+        return id;
+      };
+      mainWorkspace = await createWorkspace("owner", ["editor", "viewer"]);
+      isolatedWorkspace = await createWorkspace("outsider");
+    });
+
+    afterAll(async () => {
+      setEntitlementsResolver();
+      await app?.close();
+      await authDb.workspace.deleteMany({ where: { id: { in: workspaces } } });
+      await authDb.user.deleteMany({
+        where: { id: { in: [...accounts.values()].map(({ id }) => id) } },
+      });
+      vi.unstubAllEnvs();
+    });
+
+    it("publishes a validated project layout, reloads it and restores previous and standard versions", async () => {
+      const project = await makeProject();
+      const article = await response(
+        call(project, "/inventory/articles", "POST", {
+          sku: "STUDIO-101",
+          name: "Synthetic article",
+          baseUnitCode: "piece",
+          ean: "4006381333931",
+        }),
+      );
+      const list = await response(call(project, "/studio/views"));
+      expect(list.views[0]).toMatchObject({
+        key: articleStudioView.key,
+        permissions: {
+          view: true,
+          edit: true,
+          publish: true,
+          restore: true,
+          admin: true,
+        },
+      });
+      const initial = await response(call(project, studioPath));
+      expect(initial.fields).toHaveLength(articleStudioView.fields.length);
+      expect(
+        initial.components.map(({ kind }: { kind: string }) => kind),
+      ).toEqual([
+        "field",
+        "group",
+        "section",
+        "row",
+        "column",
+        "heading",
+        "divider",
+      ]);
+      expect(initial).toMatchObject({
+        standardLayout: standard,
+        revision: 0,
+        draft: null,
+        published: null,
+      });
+      const attempts = await Promise.all([
+        save(project, 0, custom, "editor"),
+        save(project, 0, custom, "editor"),
+      ]);
+      expect(attempts.map(({ statusCode }) => statusCode).sort()).toEqual([
+        200, 409,
+      ]);
+      const draft = attempts
+        .find(({ statusCode }) => statusCode === 200)!
+        .json();
+      expect(draft).toMatchObject({
+        revision: 1,
+        draft: { status: "draft", layout: custom },
+        published: null,
+      });
+      expect(
+        await response(call(project, `${studioPath}/active`)),
+      ).toMatchObject({ layout: standard, source: "standard" });
+      await response(
+        call(
+          project,
+          `${studioPath}/publish`,
+          "POST",
+          { expectedRevision: 1 },
+          "editor",
+        ),
+        403,
+        "FORBIDDEN",
+      );
+      const first = await response(
+        call(project, `${studioPath}/publish`, "POST", { expectedRevision: 1 }),
+      );
+      expect(first).toMatchObject({
+        revision: 2,
+        draft: null,
+        published: {
+          revision: 2,
+          status: "published",
+          layout: custom,
+          createdBy: accounts.get("editor")!.id,
+          updatedBy: accounts.get("owner")!.id,
+          publishedBy: accounts.get("owner")!.id,
+        },
+      });
+      const reloaded = await buildServer();
+      try {
+        expect(
+          await response(
+            call(
+              project,
+              `${studioPath}/active`,
+              "GET",
+              undefined,
+              "owner",
+              reloaded,
+            ),
+          ),
+        ).toMatchObject({ layout: custom, source: "published" });
+      } finally {
+        await reloaded.close();
+      }
+      const afterStudio = await response(
+        call(project, `/inventory/articles/${article.id}`),
+      );
+      expect(afterStudio).toMatchObject({
+        name: article.name,
+        ean: article.ean,
+        version: article.version,
+      });
+      const edited = await response(
+        call(project, `/inventory/articles/${article.id}`, "PATCH", {
+          version: article.version,
+          name: "Edited Synthetic Article",
+        }),
+      );
+      expect(edited).toMatchObject({
+        name: "Edited Synthetic Article",
+        ean: "4006381333931",
+      });
+      await response(
+        call(project, `${studioPath}/restore-standard`, "POST", {
+          expectedRevision: 2,
+        }),
+      );
+      expect(
+        await response(call(project, `${studioPath}/active`)),
+      ).toMatchObject({ layout: standard, source: "standard" });
+      const past = await response(
+        call(project, `${studioPath}/versions?beforeRevision=3`),
+      );
+      expect(past.versions).toMatchObject([
+        { revision: 2, status: "archived" },
+      ]);
+      await response(
+        call(project, `${studioPath}/restore`, "POST", {
+          expectedRevision: 3,
+          revision: 2,
+        }),
+      );
+      expect(
+        await response(call(project, `${studioPath}/active`)),
+      ).toMatchObject({ layout: custom, source: "published" });
+      const audits = await scoped(project.workspaceId, project.id, (tx) =>
+        tx.auditEvent.findMany({
+          where: { resourceId: first.layoutId },
+          orderBy: { createdAt: "asc" },
+        }),
+      );
+      expect(audits.map(({ action }) => action)).toEqual([
+        "studio.save_draft",
+        "studio.publish",
+        "studio.restore_standard",
+        "studio.restore",
+      ]);
+      expect(audits.at(-1)?.metadata).toEqual({
+        viewKey: articleStudioView.key,
+        revision: 4,
+        sourceRevision: 2,
+      });
+    });
+
+    it("enforces writes, project and organization boundaries in routes and PostgreSQL", async () => {
+      const project = await makeProject();
+      const peer = await makeProject();
+      const foreign = await makeProject(isolatedWorkspace);
+      await response(save(project, 0, custom, "viewer"), 403, "FORBIDDEN");
+      await response(save(project, 0, custom, "outsider"), 404, "NOT_FOUND");
+      await authDb.projectMemberModuleRole.create({
+        data: {
+          workspaceId: project.workspaceId,
+          projectId: project.id,
+          userId: accounts.get("editor")!.id,
+          moduleId: "inventory",
+          role: "none",
+        },
+      });
+      await response(
+        save(project, 0, custom, "editor"),
+        404,
+        "MODULE_NOT_AVAILABLE",
+      );
+      await response(call(foreign, `${studioPath}/active`), 404, "NOT_FOUND");
+      await response(call(project, "/modules"));
+      await response(save(project, 0));
+      const released = await response(
+        call(project, `${studioPath}/publish`, "POST", { expectedRevision: 1 }),
+      );
+      expect(await response(call(peer, `${studioPath}/active`))).toMatchObject({
+        source: "standard",
+      });
+      await response(
+        call(peer, `${studioPath}/restore`, "POST", {
+          expectedRevision: 0,
+          revision: 2,
+        }),
+        404,
+        "STUDIO_VERSION_NOT_FOUND",
+      );
+      expect(await db.studioLayout.count()).toBe(0);
+      for (const other of [peer, foreign]) {
+        const count = await scoped(other.workspaceId, other.id, (tx) =>
+          tx.studioLayoutRevision.count({
+            where: { layoutId: released.layoutId },
+          }),
+        );
+        expect(count).toBe(0);
+      }
+      const publishedDelete = await scoped(
+        project.workspaceId,
+        project.id,
+        (tx) =>
+          tx.studioLayoutRevision.deleteMany({
+            where: { layoutId: released.layoutId },
+          }),
+      );
+      expect(publishedDelete.count).toBe(0);
+      await expect(
+        scoped(project.workspaceId, project.id, (tx) =>
+          tx.studioLayoutRevision.updateMany({
+            where: { layoutId: released.layoutId },
+            data: { configuration: { schemaVersion: 99 } },
+          }),
+        ),
+      ).rejects.toThrow();
+      const disabled = await makeProject(mainWorkspace, false);
+      await response(
+        call(disabled, `${studioPath}/active`),
+        404,
+        "MODULE_DISABLED",
+      );
+    });
+
+    it("rejects unregistered nodes and properties and protects required form modes", async () => {
+      const project = await makeProject();
+      const first = standard.nodes[0]!;
+      const invalidNodes = [
+        { ...first, fieldId: "erp.article.unknown" },
+        { ...first, kind: "unknown" },
+        { ...first, extra: "forbidden" },
+      ];
+      for (const node of invalidNodes) {
+        await response(
+          save(project, 0, { schemaVersion: 1, nodes: [node] }),
+          400,
+          "STUDIO_LAYOUT_INVALID",
+        );
+      }
+      const empty = { schemaVersion: 1, nodes: [] };
+      const validation = await response(
+        call(project, `${studioPath}/validate`, "POST", { layout: empty }),
+      );
+      expect(validation).toMatchObject({
+        valid: false,
+        issues: expect.any(Array),
+      });
+      await response(save(project, 0, empty));
+      await response(
+        call(project, `${studioPath}/publish`, "POST", { expectedRevision: 1 }),
+        400,
+        "STUDIO_LAYOUT_INVALID",
+      );
+      expect(await response(call(project, studioPath))).toMatchObject({
+        revision: 1,
+        published: null,
+      });
+      expect(
+        await response(call(project, `${studioPath}/active`)),
+      ).toMatchObject({ source: "standard" });
+    });
+
+    it("serves published layouts independently of designer licensing and keeps old forms available when off", async () => {
+      const project = await makeProject();
+      await response(save(project, 0));
+      await response(
+        call(project, `${studioPath}/publish`, "POST", { expectedRevision: 1 }),
+      );
+      await authDb.organizationModule.upsert({
+        where: {
+          workspaceId_moduleId: {
+            workspaceId: project.workspaceId,
+            moduleId: "inventory",
+          },
+        },
+        create: {
+          workspaceId: project.workspaceId,
+          moduleId: "inventory",
+          enabled: true,
+          changedBy: accounts.get("owner")!.id,
+        },
+        update: { enabled: true },
+      });
+      setEntitlementsResolver(() => ({
+        ...defaultEntitlements(),
+        features: {},
+      }));
+      process.env.ORBIT_ENTITLEMENT_MODE = "licensed";
+      try {
+        expect(
+          await response(call(project, `${studioPath}/active`)),
+        ).toMatchObject({ source: "published", canEdit: false });
+        await response(save(project, 2), 403, "STUDIO_ENTITLEMENT_REQUIRED");
+        expect(await response(call(project, "/studio/views"))).toEqual({
+          views: [],
+        });
+      } finally {
+        setEntitlementsResolver();
+        process.env.ORBIT_ENTITLEMENT_MODE = "internal";
+      }
+      process.env.ORBIT_STUDIO_ARTICLE = "false";
+      const off = await buildServer();
+      try {
+        await response(
+          call(project, `${studioPath}/active`, "GET", undefined, "owner", off),
+          404,
+          "NOT_FOUND",
+        );
+        const modules = await response(
+          call(project, "/modules", "GET", undefined, "owner", off),
+        );
+        expect(modules.features.studioArticle).toBe(false);
+        const item = await response(
+          call(
+            project,
+            "/inventory/articles",
+            "POST",
+            { sku: "FLAG-OFF", name: "Legacy path", baseUnitCode: "piece" },
+            "owner",
+            off,
+          ),
+        );
+        expect(item.name).toBe("Legacy path");
+      } finally {
+        await off.close();
+        process.env.ORBIT_STUDIO_ARTICLE = "true";
+      }
+    });
+
+    it("falls back when a stored publication loses compatibility with the current registry", async () => {
+      const project = await makeProject();
+      const user = accounts.get("owner")!.id;
+      await scoped(project.workspaceId, project.id, async (tx) => {
+        const scope = {
+          projectId: project.id,
+          workspaceId: project.workspaceId,
+        };
+        const { id: layoutId } = await tx.studioLayout.create({
+          data: {
+            ...scope,
+            module: "inventory",
+            entity: "article",
+            viewKey: articleStudioView.key,
+            revision: 1,
+          },
+        });
+        await tx.studioLayoutRevision.create({
+          data: {
+            ...scope,
+            layoutId,
+            revision: 1,
+            status: "published",
+            name: "Old layout",
+            schemaVersion: 99,
+            configuration: {
+              schemaVersion: 99,
+              nodes: [],
+            } as Prisma.InputJsonValue,
+            createdBy: user,
+            updatedBy: user,
+            publishedBy: user,
+            publishedAt: new Date(),
+          },
+        });
+      });
+      expect(
+        await response(call(project, `${studioPath}/active`)),
+      ).toMatchObject({ layout: standard, source: "standard" });
+      expect(await response(call(project, studioPath))).toMatchObject({
+        published: { compatible: false, layout: null },
+      });
+    });
+  },
+);

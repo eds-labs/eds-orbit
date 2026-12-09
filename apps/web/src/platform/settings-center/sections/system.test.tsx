@@ -55,6 +55,14 @@ describe("system scope", () => {
     ]);
   });
 
+  it("shows Orbit Studio in System only with administrative access and the feature flag", () => {
+    const flags = { connections: false, aiCatalog: false, aiDefaults: false, aiOrgBudget: false, studio: true };
+    const studio = visibleSections(systemSections, "system", ["system.overview"], flags).find((section) => section.id === "studio");
+    expect(sectionPath(studio!)).toEqual(["studio"]);
+    expect(visibleSections(systemSections, "system", [], flags)).not.toContainEqual(studio);
+    expect(visibleSections(systemSections, "system", ["system.overview"], { ...flags, studio: false }).some((section) => section.id === "studio")).toBe(false);
+  });
+
   it("opens the area on the catalog and keeps the connections reachable", () => {
     const list = visibleSections(systemSections, "system", ["system.connections"]);
     const lead = resolveSection(list, "integrations", []);

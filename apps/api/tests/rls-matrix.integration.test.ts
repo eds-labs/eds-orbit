@@ -45,6 +45,8 @@ const AP02_TABLES = [
   "PurchasingStockPolicy", "PurchasingStockObservationBatch", "PurchasingStockObservation",
   "PurchasingSupplierFeedProfile",
 ];
+const STUDIO_TABLES = ["StudioLayout", "StudioLayoutRevision"];
+
 const PROJECT_TABLES = [
   "AgentRun",
   "AgentSpan",
@@ -2386,6 +2388,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       ...SCOPED_TABLES,
       ...OPERATIONS_TABLES,
       ...AP02_TABLES,
+      ...STUDIO_TABLES,
       ...TENANCY_TABLES,
       ...AUTH_ONLY_TABLES,
       ...SYSTEM_TABLES,
@@ -2400,6 +2403,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       ...SCOPED_TABLES,
       ...OPERATIONS_TABLES,
       ...AP02_TABLES,
+      ...STUDIO_TABLES,
       ...TENANCY_TABLES,
       ...GRANTED_READ_TABLES,
       ...COUNTER_TABLES,
@@ -2438,6 +2442,19 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       expect({ name, grants: [t.select, t.insert, t.update, t.delete] })
         .toEqual({ name, grants: [true, true, false, false] });
     }
+  });
+
+  it("limits the Studio business role to scoped drafts and publication transitions", async () => {
+    for (const [name, canDelete] of [["StudioLayout", false], ["StudioLayoutRevision", true]] as const) {
+      const table = tables.find((row) => row.relname === name)!;
+      expect([table.select, table.insert, table.update, table.delete]).toEqual([true, true, false, canDelete]);
+    }
+    const [grants] = await db.$queryRaw<[{ headRevision: boolean; headScope: boolean; status: boolean; configuration: boolean }]>`
+      SELECT has_column_privilege(current_user, '"StudioLayout"', 'revision', 'UPDATE') AS "headRevision",
+             has_column_privilege(current_user, '"StudioLayout"', 'viewKey', 'UPDATE') AS "headScope",
+             has_column_privilege(current_user, '"StudioLayoutRevision"', 'status', 'UPDATE') AS status,
+             has_column_privilege(current_user, '"StudioLayoutRevision"', 'configuration', 'UPDATE') AS configuration`;
+    expect(grants).toEqual({ headRevision: true, headScope: false, status: true, configuration: false });
   });
 
   it("keeps the audit log append-only and Project read/update-only", () => {

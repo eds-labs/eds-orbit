@@ -1,0 +1,263 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { Field, FieldLabel, Input } from "@/components/ui/primitives";
+import {
+  StudioLayoutRuntime,
+  type StudioControlText,
+} from "@/platform/studio/layout-runtime";
+import type { Locale } from "@/lib/i18n";
+import {
+  articleStudioView,
+  type ArticleStudioFieldId,
+} from "../../../../../packages/studio/src/inventory.ts";
+import type { StudioLayout } from "../../../../../packages/studio/src/layout.ts";
+import type { ArticleDetail } from "./api";
+import { isArticleEan, type ArticleDraft } from "./article-drafts";
+import { ArticleMakerFields } from "./article-maker-fields";
+import { ArticleConditionField } from "./article-master-fields";
+import styles from "./article-details.module.css";
+
+type Localize = (de: string, en: string) => string;
+
+/** Controlled article fields are reusable by the full article editor. */
+function ArticleMasterFields({
+  article,
+  draft,
+  id,
+  write,
+  L,
+  baseUnitLabel,
+  renderLayout,
+}: {
+  article: ArticleDetail;
+  draft: ArticleDraft;
+  id: string;
+  write: boolean;
+  L: Localize;
+  baseUnitLabel?: string;
+  renderLayout?: (
+    render: (
+      name: "sku" | "baseUnit" | "name" | "gtin",
+      text: StudioControlText,
+      editable: boolean,
+    ) => ReactNode,
+  ) => ReactNode;
+}) {
+  const legacyGtin =
+    !isArticleEan(article.ean ?? "") && draft.ean === article.ean;
+  const field =
+    draft.issue && "field" in draft.issue ? draft.issue.field : null;
+  const immutable = `${id}-immutable`;
+  const stockHint = L(
+    "Artikelnummer und Einheit sind schreibgeschützt. Sie bleiben mit den vorhandenen Lagerpositionen verknüpft.",
+    "The item number and unit are read-only and remain linked to the existing stock positions.",
+  );
+  const gtinHint = L(
+    "Optional, 8, 12, 13 oder 14 Ziffern mit gültiger Prüfziffer.",
+    "Optional, 8, 12, 13 or 14 digits with a valid check digit.",
+  );
+  const stockField = (
+    name: "sku" | "unit",
+    value: string,
+    text: StudioControlText,
+  ) => (
+    <Field>
+      <FieldLabel htmlFor={`${id}-${name}`}>{text.label}</FieldLabel>
+      <Input
+        id={`${id}-${name}`}
+        value={value}
+        readOnly
+        aria-describedby={
+          renderLayout
+            ? text.helpText
+              ? `${id}-${name}-hint`
+              : undefined
+            : immutable
+        }
+      />
+      {renderLayout && text.helpText && (
+        <p className="field-hint" id={`${id}-${name}-hint`}>
+          {text.helpText}
+        </p>
+      )}
+    </Field>
+  );
+  const controls = {
+    sku: (text: StudioControlText) => stockField("sku", article.sku, text),
+    baseUnit: (text: StudioControlText) =>
+      stockField("unit", baseUnitLabel ?? article.unit, text),
+    name: ({ label, helpText }: StudioControlText, editable = write) => (
+      <Field>
+        <FieldLabel htmlFor={`${id}-name`}>{label}</FieldLabel>
+        <Input
+          id={`${id}-name`}
+          value={draft.name}
+          onChange={(event) => draft.setName(event.target.value)}
+          disabled={draft.saving}
+          readOnly={!editable}
+          required
+          maxLength={500}
+          aria-invalid={field === "name" || undefined}
+          aria-describedby={
+            field === "name"
+              ? `${id}-error`
+              : helpText
+                ? `${id}-name-hint`
+                : undefined
+          }
+        />
+        {helpText && (
+          <p className="field-hint" id={`${id}-name-hint`}>
+            {helpText}
+          </p>
+        )}
+      </Field>
+    ),
+    gtin: ({ label, helpText }: StudioControlText, editable = write) => (
+      <Field>
+        <FieldLabel htmlFor={`${id}-ean`}>{label}</FieldLabel>
+        <Input
+          id={`${id}-ean`}
+          value={draft.ean}
+          onChange={(event) => draft.setEan(event.target.value)}
+          inputMode="numeric"
+          maxLength={14}
+          disabled={draft.saving}
+          readOnly={!editable}
+          aria-invalid={field === "ean" || undefined}
+          aria-describedby={field === "ean" ? `${id}-error` : `${id}-ean-hint`}
+        />
+        <p className="field-hint" id={`${id}-ean-hint`}>
+          {gtinHint}
+          {helpText && helpText !== gtinHint ? " " + helpText : ""}
+        </p>
+        {legacyGtin && (
+          <p className="field-hint">
+            {L(
+              "Diese vorhandene Kennung hat eine ungültige Prüfziffer. Beim Ändern wird der neue Wert geprüft.",
+              "This existing code has an invalid check digit. A replacement must pass validation.",
+            )}
+          </p>
+        )}
+      </Field>
+    ),
+  };
+  if (renderLayout)
+    return renderLayout((key, text, editable) => controls[key](text, editable));
+
+  return (
+    <>
+      <div className={styles.formGrid}>
+        {controls.sku({ label: L("Artikelnummer / SKU", "Item number / SKU") })}
+        {controls.baseUnit({ label: L("Basiseinheit", "Base unit") })}
+      </div>
+      <p className="field-hint" id={immutable}>
+        {stockHint}
+      </p>
+      <div className={styles.formGrid}>
+        {controls.name({ label: L("Bezeichnung", "Name") })}
+        {controls.gtin({ label: "EAN / GTIN" })}
+      </div>
+    </>
+  );
+}
+
+export function ArticleGeneralFields({
+  article,
+  draft,
+  base,
+  id,
+  write,
+  locale,
+  baseUnitLabel,
+  layout,
+}: {
+  article: ArticleDetail;
+  draft: ArticleDraft;
+  base: string;
+  id: string;
+  write: boolean;
+  locale: Locale;
+  baseUnitLabel?: string;
+  layout: StudioLayout | null;
+}) {
+  const identityProps = {
+    article,
+    draft,
+    id,
+    write,
+    baseUnitLabel,
+    L: (de: string, en: string) => (locale === "de" ? de : en),
+  };
+  const makerProps = { article, draft, base, id, write, locale };
+  if (!layout) {
+    return (
+      <>
+        <ArticleMasterFields {...identityProps} />
+        <ArticleMakerFields {...makerProps} />
+      </>
+    );
+  }
+
+  return (
+    <ArticleMasterFields
+      {...identityProps}
+      renderLayout={(identity) => (
+        <ArticleMakerFields
+          {...makerProps}
+          renderLayout={(maker) => {
+            const controls: Record<
+              ArticleStudioFieldId,
+              (text: StudioControlText, editable: boolean) => ReactNode
+            > = {
+              "erp.article.sku": (text, editable) =>
+                identity("sku", text, editable),
+              "erp.article.baseUnit": (text, editable) =>
+                identity("baseUnit", text, editable),
+              "erp.article.name": (text, editable) =>
+                identity("name", text, editable),
+              "erp.article.gtin": (text, editable) =>
+                identity("gtin", text, editable),
+              "erp.article.manufacturer": (text, editable) =>
+                maker("manufacturer", text, editable),
+              "erp.article.brand": (text, editable) =>
+                maker("brand", text, editable),
+              "erp.article.manufacturerPartNumber": (text, editable) =>
+                maker("manufacturerPartNumber", text, editable),
+              "erp.article.condition": (text, editable) => (
+                <ArticleConditionField
+                  id={id}
+                  draft={draft}
+                  locale={locale}
+                  write={editable}
+                  text={text}
+                />
+              ),
+            };
+            return (
+              <StudioLayoutRuntime
+                layout={layout}
+                view={articleStudioView}
+                mode={write ? "edit" : "view"}
+                canRead={(field) => field.readPermission === "inventory.read"}
+                canWrite={(field) =>
+                  write && field.writePermission === "inventory.write"
+                }
+                renderField={(node, field, editable) =>
+                  controls[field.id as ArticleStudioFieldId]?.(
+                    {
+                      label: node.label ?? field.label[locale],
+                      helpText: node.helpText ?? field.helpText?.[locale],
+                    },
+                    editable,
+                  )
+                }
+              />
+            );
+          }}
+        />
+      )}
+    />
+  );
+}

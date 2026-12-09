@@ -12532,22 +12532,26 @@
     {
       "requirementId": "CF-018",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
+        "docs/ORBIT_STUDIO.md#focused-local-verification",
+        "apps/api/tests/orbit-studio.integration.test.ts",
+        "packages/db/prisma/migrations/202612090001_orbit_studio_layouts/migration.sql",
+        "packages/studio/src/layout.test.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#cf-018"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — ArticleMasterFields and ArticleSections use authored groups; personal column settings do not control entity field positions.",
-        "Gap or follow-up — Persist ordered detail layout metadata, ensure safe fallback and display authorized fields only.",
+        "AP Studio 01 — Versioned detail layouts cover eight registered Inventory fields in the full article master-data area. This is a local, default-off reference.",
+        "Further coverage — Extend the layout and permission contracts to user-defined fields and other supported ERP views.",
         "Audit dependencies — CF-001, CF-016, CF-019, UX-006"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-09T14:52:46Z"
     },
     {
       "requirementId": "CF-019",

@@ -124,6 +124,12 @@ export const AGENTS_MANAGE = permission(
   OWNERS,
 );
 
+export const STUDIO_VIEW = permission("platform.studio.view", "View Studio layouts", ALL);
+export const STUDIO_EDIT = permission("platform.studio.edit", "Edit Studio layout drafts", WRITERS);
+export const STUDIO_PUBLISH = permission("platform.studio.publish", "Publish Studio layouts", OWNERS);
+export const STUDIO_RESTORE = permission("platform.studio.restore", "Restore published Studio layouts", OWNERS);
+export const STUDIO_ADMIN = permission("platform.studio.admin", "Administer Studio layouts", OWNERS);
+
 /** Everything the platform declares, for the registry's uniqueness check. */
 export const platformPermissions: readonly PermissionDef[] = [
   PROJECT_READ,
@@ -132,5 +138,10 @@ export const platformPermissions: readonly PermissionDef[] = [
   AGENTS_READ,
   AGENTS_RUN,
   AGENTS_MANAGE,
+  STUDIO_VIEW,
+  STUDIO_EDIT,
+  STUDIO_PUBLISH,
+  STUDIO_RESTORE,
+  STUDIO_ADMIN,
   ...Object.values(platformActionPermissions),
 ];

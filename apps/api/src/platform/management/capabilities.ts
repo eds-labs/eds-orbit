@@ -53,6 +53,7 @@ export type ManagementFlags = {
   aiCatalog: boolean;
   aiDefaults: boolean;
   aiOrgBudget: boolean;
+  studio?: boolean;
 };
 
 export type ManagementCapabilities = {
@@ -90,7 +91,8 @@ export async function managementCapabilities(
 ): Promise<ManagementCapabilities> {
   const administration = administrationEnabled();
   const connections = connectionsEnabled();
-  const apps = mcpConnectEnabled(loadConfig());
+  const config = loadConfig();
+  const apps = mcpConnectEnabled(config);
 
   const system: Capability[] =
     administration && (await isSystemAdmin(userId))
@@ -186,6 +188,7 @@ export async function managementCapabilities(
       aiCatalog: aiCatalogEnabled(),
       aiDefaults: aiDefaultsEnabled(),
       aiOrgBudget: aiOrgBudgetEnabled(),
+      ...(config.ORBIT_STUDIO_ARTICLE === "true" ? { studio: true } : {}),
     },
     system,
     account,

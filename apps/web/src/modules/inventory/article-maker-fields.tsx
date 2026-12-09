@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   Alert,
@@ -10,6 +10,7 @@ import {
   Modal,
 } from "@/components/ui/primitives";
 import { ApiError, post, useMutation } from "@/lib/api";
+import type { StudioControlText } from "@/platform/studio/layout-runtime";
 import type { Locale } from "@/lib/i18n";
 import type { ArticleDetail, ArticleMakerReference } from "./api";
 import type { ArticleDraft } from "./article-drafts";
@@ -31,6 +32,7 @@ export function ArticleMakerPicker({
   disabled = false,
   manufacturerId,
   errorId,
+  helpText,
 }: {
   base: string;
   catalog: Catalog;
@@ -44,6 +46,7 @@ export function ArticleMakerPicker({
   disabled?: boolean;
   manufacturerId?: string;
   errorId?: string;
+  helpText?: string;
 }) {
   const L: Localize = (de, en) => (locale === "de" ? de : en);
   const [search, setSearch] = useState("");
@@ -83,7 +86,7 @@ export function ArticleMakerPicker({
         disabled={disabled}
         value={value ?? ""}
         aria-invalid={Boolean(errorId) || undefined}
-        aria-describedby={errorId}
+        aria-describedby={errorId ?? (helpText ? id + "-hint" : undefined)}
         onChange={(event) =>
           onChange(
             choices.find((choice) => choice.id === event.currentTarget.value) ??
@@ -108,6 +111,7 @@ export function ArticleMakerPicker({
           </option>
         ))}
       </select>
+      {helpText && <p className="field-hint" id={id + "-hint"}>{helpText}</p>}
       {list.error && (
         <Alert kind="error">
           {L(
@@ -227,6 +231,7 @@ export function ArticleMakerFields({
   id,
   locale,
   write,
+  renderLayout,
 }: {
   base: string;
   article: ArticleDetail;
@@ -234,6 +239,11 @@ export function ArticleMakerFields({
   id: string;
   locale: Locale;
   write: boolean;
+  renderLayout?: (render: (
+    name: "manufacturer" | "brand" | "manufacturerPartNumber",
+    text: StudioControlText,
+    editable: boolean,
+  ) => ReactNode) => ReactNode;
 }) {
   const L: Localize = (de, en) => (locale === "de" ? de : en);
   const [creating, setCreating] = useState<Catalog | null>(null);
@@ -263,97 +273,102 @@ export function ArticleMakerFields({
     },
   ] as const;
 
+  const mpnLabel = L("Herstellerartikelnummer (HAN/MPN)", "Manufacturer part number (MPN)");
+  function renderMaker(
+    { field, catalog, choice, change, create }: (typeof fields)[number],
+    { label, helpText }: StudioControlText,
+  ) {
+    return (
+      <div key={field} className="field">
+        {field === "brand" && draft.manufacturer && (
+          <label className="field-label">
+            <input
+              type="checkbox"
+              checked={onlyRelated}
+              onChange={(event) => setOnlyRelated(event.currentTarget.checked)}
+            />{" "}
+            {L("Bekannte Marken dieses Herstellers", "Known brands of this manufacturer")}
+          </label>
+        )}
+        <ArticleMakerPicker
+          base={base}
+          locale={locale}
+          catalog={catalog}
+          id={`${id}-${field}`}
+          label={label}
+          value={choice?.id ?? null}
+          selected={choice}
+          onChange={change}
+          disabled={disabled}
+          manufacturerId={field === "brand" && onlyRelated ? draft.manufacturer?.id : undefined}
+          errorId={error === field ? `${id}-error` : undefined}
+          helpText={helpText}
+        />
+        <div>
+          <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => setCreating(catalog)}>
+            {create}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+  function renderMpn({ label, helpText }: StudioControlText) {
+    const inputId = id + "-manufacturerPartNumber";
+    return (
+      <Field>
+        <FieldLabel htmlFor={inputId}>{label}</FieldLabel>
+        <Input
+          id={inputId}
+          value={draft.manufacturerPartNumber}
+          maxLength={160}
+          disabled={disabled}
+          aria-invalid={error === "manufacturerPartNumber" || undefined}
+          aria-describedby={error === "manufacturerPartNumber" ? `${id}-error` : helpText ? inputId + "-hint" : undefined}
+          onChange={(event) => draft.setManufacturerPartNumber(event.currentTarget.value)}
+        />
+        {helpText && <p className="field-hint" id={inputId + "-hint"}>{helpText}</p>}
+      </Field>
+    );
+  }
+  function makerValue(choice: ArticleMakerReference | null) {
+    return (choice?.name ?? "—") + (choice?.active === false ? L(" · Inaktiv", " · Inactive") : "");
+  }
+  function renderStudioControl(field: "manufacturer" | "brand" | "manufacturerPartNumber", text: StudioControlText, editable: boolean) {
+    if (editable) {
+      if (field === "manufacturerPartNumber") return renderMpn(text);
+      return renderMaker(fields[field === "manufacturer" ? 0 : 1], text);
+    }
+    const value = field === "manufacturerPartNumber"
+      ? draft.manufacturerPartNumber || "—"
+      : makerValue(draft[field]);
+    return (
+      <Field>
+        <dl>
+          <dt className="field-label">{text.label}</dt>
+          <dd>{value}</dd>
+        </dl>
+        {text.helpText && <p className="field-hint">{text.helpText}</p>}
+      </Field>
+    );
+  }
+
   return (
-    <section aria-label={L("Hersteller und Marke", "Manufacturer and brand")}>
-      {write ? (
+    <section aria-label={renderLayout ? L("Stammdatenlayout", "Master data layout") : L("Hersteller und Marke", "Manufacturer and brand")}>
+      {renderLayout ? renderLayout(renderStudioControl) : write ? (
         <FieldGroup>
-          {fields.map(({ field, catalog, label, choice, change, create }) => (
-            <div key={field} className="field">
-              {field === "brand" && draft.manufacturer && (
-                <label className="field-label">
-                  <input
-                    type="checkbox"
-                    checked={onlyRelated}
-                    onChange={(event) =>
-                      setOnlyRelated(event.currentTarget.checked)
-                    }
-                  />{" "}
-                  {L(
-                    "Bekannte Marken dieses Herstellers",
-                    "Known brands of this manufacturer",
-                  )}
-                </label>
-              )}
-              <ArticleMakerPicker
-                base={base}
-                locale={locale}
-                catalog={catalog}
-                id={`${id}-${field}`}
-                label={label}
-                value={choice?.id ?? null}
-                selected={choice}
-                onChange={change}
-                disabled={disabled}
-                manufacturerId={
-                  field === "brand" && onlyRelated
-                    ? draft.manufacturer?.id
-                    : undefined
-                }
-                errorId={error === field ? `${id}-error` : undefined}
-              />
-              <div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={disabled}
-                  onClick={() => setCreating(catalog)}
-                >
-                  {create}
-                </Button>
-              </div>
-            </div>
-          ))}
-          <Field>
-            <FieldLabel htmlFor={`${id}-manufacturerPartNumber`}>
-              {L(
-                "Herstellerartikelnummer (HAN/MPN)",
-                "Manufacturer part number (MPN)",
-              )}
-            </FieldLabel>
-            <Input
-              id={`${id}-manufacturerPartNumber`}
-              value={draft.manufacturerPartNumber}
-              maxLength={160}
-              disabled={disabled}
-              aria-invalid={error === "manufacturerPartNumber" || undefined}
-              aria-describedby={
-                error === "manufacturerPartNumber" ? `${id}-error` : undefined
-              }
-              onChange={(event) =>
-                draft.setManufacturerPartNumber(event.currentTarget.value)
-              }
-            />
-          </Field>
+          {fields.map((field) => renderMaker(field, { label: field.label }))}
+          {renderMpn({ label: mpnLabel })}
         </FieldGroup>
       ) : (
         <dl>
           {fields.map(({ label, choice }) => (
             <div key={label}>
               <dt>{label}</dt>
-              <dd>
-                {choice?.name ?? "—"}
-                {choice?.active === false ? L(" · Inaktiv", " · Inactive") : ""}
-              </dd>
+              <dd>{makerValue(choice)}</dd>
             </div>
           ))}
           <div>
-            <dt>
-              {L(
-                "Herstellerartikelnummer (HAN/MPN)",
-                "Manufacturer part number (MPN)",
-              )}
-            </dt>
+            <dt>{mpnLabel}</dt>
             <dd>{draft.manufacturerPartNumber || "—"}</dd>
           </div>
         </dl>

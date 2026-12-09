@@ -181,6 +181,8 @@ export const platformDeclaration: PlatformDeclaration = {
     "ProjectCompanyData",
     "ProjectHomeLayout",
     "ProjectListPreference",
+    "StudioLayout",
+    "StudioLayoutRevision",
     "ProjectModule",
     "Entity",
     "EntityVersion",

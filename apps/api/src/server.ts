@@ -885,6 +885,7 @@ export async function buildServer(
         agents: agentsEnabled(),
         customerContext: config.ORBIT_CUSTOMER_CONTEXT === "true",
         creativeStudio: config.ORBIT_CREATIVE_STUDIO === "true",
+        studioArticle: config.ORBIT_STUDIO_ARTICLE === "true",
         // External work orders (MCP 2.0): the project's activity log.
         workOrders: mcp2Enabled(),
       },

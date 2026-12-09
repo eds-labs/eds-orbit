@@ -1,5 +1,15 @@
 # Requirements traceability
 
+## Orbit Studio 01 reference (local, 2026-12-09)
+
+| Requirement | Implementation / verification |
+| --- | --- |
+| CF-018 Inventory slice and UX-006 record workspace | `packages/studio/src/inventory.ts`, `article-studio-fields.tsx`, canonical layout validation and Orbit runtime renderer |
+| ART-001–003, ART-005–007, ART-017 and ART-025 | Eight code-owned field bindings to the existing article draft and Inventory write contract |
+| UX-015 reference permissions and cross-project layout isolation | Studio platform permissions, source module authorization, scoped revision store, forced RLS, Studio integration suite |
+
+See the [Studio verification and manual acceptance guide](ORBIT_STUDIO.md#focused-local-verification).
+
 ## Inventory article workspace (local, 2026-12-01)
 
 | Requirement | Implementation / verification |

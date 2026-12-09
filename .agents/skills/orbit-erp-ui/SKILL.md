@@ -27,6 +27,8 @@ Apply [`orbit-ui-ux`](../orbit-ui-ux/SKILL.md) first for shared layout, personal
 - Read [Data contracts](references/data-contracts.md) for identity, categories, identifiers, quantities, bookings and module boundaries.
 - Identify the supporting contract and authorized role for each field, filter and action. Offer functional sections when those contracts exist. When adapting the pattern, use the owning module's record identity, meaningful navigation and lifecycle operations.
 
+For a view explicitly enabled for Orbit Studio, follow [How to register a field in Orbit Studio](../../../docs/ORBIT_STUDIO.md#how-to-register-a-field-in-orbit-studio). Preserve field IDs, the existing draft and sparse save semantics, and the delivered layout for current required fields.
+
 ## Erwarteter Output
 
 Describe the workspace and the contracts it depends on. Distinguish the approved target, current implementation and behavior actually verified.

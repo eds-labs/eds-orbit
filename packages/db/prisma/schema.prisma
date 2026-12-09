@@ -150,6 +150,7 @@ model Project {
   members          ProjectMember[]
   companyData      ProjectCompanyData?
   homeLayouts      ProjectHomeLayout[]
+  studioLayouts    StudioLayout[]
   seoWebsites      SeoWebsite[]
   seoOAuthStates   SeoOAuthState[]
   entities         Entity[]
@@ -5850,4 +5851,41 @@ model PurchasingSupplierFeedProfile {
 
   @@unique([projectId, supplierId, kind])
   @@index([projectId, enabled, nextFetchAt, id], map: "purchasing_supplier_feed_due_idx")
+}
+
+/// Shared Studio layout series scoped to an organization and one project/view.
+model StudioLayout {
+  id          String                 @id @default(uuid()) @db.Uuid
+  workspaceId String                 @db.Uuid
+  projectId   String                 @db.Uuid
+  module      String
+  entity      String
+  viewKey     String
+  revision    Int
+  revisions   StudioLayoutRevision[]
+  project     Project                @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Cascade, map: "StudioLayout_project_fkey")
+
+  @@unique([workspaceId, projectId, viewKey])
+  @@unique([workspaceId, projectId, id])
+}
+
+/// Published content is immutable. A null configuration follows the delivered standard.
+model StudioLayoutRevision {
+  workspaceId   String       @db.Uuid
+  projectId     String       @db.Uuid
+  layoutId      String       @db.Uuid
+  revision      Int
+  status        String
+  name          String
+  schemaVersion Int
+  configuration Json?
+  createdBy     String
+  createdAt     DateTime     @default(now()) @db.Timestamptz(3)
+  updatedBy     String
+  updatedAt     DateTime     @default(now()) @db.Timestamptz(3)
+  publishedBy   String?
+  publishedAt   DateTime?    @db.Timestamptz(3)
+  layout        StudioLayout @relation(fields: [workspaceId, projectId, layoutId], references: [workspaceId, projectId, id], onDelete: Cascade, map: "StudioLayoutRevision_layout_fkey")
+
+  @@id([workspaceId, projectId, layoutId, revision])
 }

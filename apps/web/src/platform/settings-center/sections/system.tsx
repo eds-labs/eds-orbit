@@ -14,6 +14,8 @@ import {
 import { McpAdmin } from "@/platform/administration/admin-mcp";
 import { OrganizationManager } from "@/platform/administration/organization-manager";
 import { PageHead } from "@/platform/ui/collection";
+import { StudioSystemEntry, studioDescription } from "@/platform/studio/system-entry";
+import { studioTitle } from "@/platform/studio/paths";
 import { manageHref } from "../routes";
 import {
   CATALOG_SECTION,
@@ -165,6 +167,18 @@ function AuditSection({ locale }: SectionProps) {
 }
 
 export const systemSections: readonly ManagementSection[] = [
+  {
+    id: "studio",
+    scope: "system",
+    area: "studio",
+    order: 0,
+    capability: "system.overview",
+    feature: "studio",
+    ownHead: true,
+    label: studioTitle,
+    description: studioDescription,
+    component: StudioSystemEntry,
+  },
   {
     id: "status",
     scope: "system",

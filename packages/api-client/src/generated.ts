@@ -16488,6 +16488,159 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/studio/views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/studio/views */
+        get: operations["GET__api_projects__projectId_studio_views"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/views/{viewKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/studio/views/:viewKey */
+        get: operations["GET__api_projects__projectId_studio_views__viewKey"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/views/{viewKey}/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/studio/views/:viewKey/active */
+        get: operations["GET__api_projects__projectId_studio_views__viewKey_active"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/views/{viewKey}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/studio/views/:viewKey/versions */
+        get: operations["GET__api_projects__projectId_studio_views__viewKey_versions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/views/{viewKey}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/studio/views/:viewKey/validate */
+        post: operations["POST__api_projects__projectId_studio_views__viewKey_validate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/views/{viewKey}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** /api/projects/:projectId/studio/views/:viewKey/draft */
+        put: operations["PUT__api_projects__projectId_studio_views__viewKey_draft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/views/{viewKey}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/studio/views/:viewKey/publish */
+        post: operations["POST__api_projects__projectId_studio_views__viewKey_publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/views/{viewKey}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/studio/views/:viewKey/restore */
+        post: operations["POST__api_projects__projectId_studio_views__viewKey_restore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/views/{viewKey}/restore-standard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/studio/views/:viewKey/restore-standard */
+        post: operations["POST__api_projects__projectId_studio_views__viewKey_restore_standard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -185617,6 +185770,1842 @@ export interface operations {
                         deliveryTerms: string | null;
                         dispatchInstructions: string | null;
                         version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_studio_views: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        views: {
+                            key: string;
+                            module: string;
+                            entity: string;
+                            label: {
+                                en: string;
+                                de: string;
+                            };
+                            permissions: {
+                                view: boolean;
+                                edit: boolean;
+                                publish: boolean;
+                                restore: boolean;
+                                admin: boolean;
+                            };
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        views: {
+                            key: string;
+                            module: string;
+                            entity: string;
+                            label: {
+                                en: string;
+                                de: string;
+                            };
+                            permissions: {
+                                view: boolean;
+                                edit: boolean;
+                                publish: boolean;
+                                restore: boolean;
+                                admin: boolean;
+                            };
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_studio_views__viewKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                viewKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        view: {
+                            key: string;
+                            module: string;
+                            entity: string;
+                            label: {
+                                en: string;
+                                de: string;
+                            };
+                            permissions: {
+                                view: boolean;
+                                edit: boolean;
+                                publish: boolean;
+                                restore: boolean;
+                                admin: boolean;
+                            };
+                        };
+                        fields: {
+                            [key: string]: unknown;
+                        }[];
+                        components: {
+                            [key: string]: unknown;
+                        }[];
+                        standardLayout: {
+                            [key: string]: unknown;
+                        };
+                        layoutId: string | null;
+                        revision: number;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        view: {
+                            key: string;
+                            module: string;
+                            entity: string;
+                            label: {
+                                en: string;
+                                de: string;
+                            };
+                            permissions: {
+                                view: boolean;
+                                edit: boolean;
+                                publish: boolean;
+                                restore: boolean;
+                                admin: boolean;
+                            };
+                        };
+                        fields: {
+                            [key: string]: unknown;
+                        }[];
+                        components: {
+                            [key: string]: unknown;
+                        }[];
+                        standardLayout: {
+                            [key: string]: unknown;
+                        };
+                        layoutId: string | null;
+                        revision: number;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_studio_views__viewKey_active: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                viewKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        layout: {
+                            [key: string]: unknown;
+                        };
+                        /** @enum {string} */
+                        source: "published" | "standard";
+                        canEdit: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        layout: {
+                            [key: string]: unknown;
+                        };
+                        /** @enum {string} */
+                        source: "published" | "standard";
+                        canEdit: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_studio_views__viewKey_versions: {
+        parameters: {
+            query?: {
+                beforeRevision?: number;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                viewKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        versions: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: null | string;
+                            publishedAt: string | null;
+                        }[];
+                        nextBeforeRevision: number | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        versions: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: null | string;
+                            publishedAt: string | null;
+                        }[];
+                        nextBeforeRevision: number | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_studio_views__viewKey_validate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                viewKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    layout: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        valid: boolean;
+                        issues: {
+                            path: string;
+                            message: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        valid: boolean;
+                        issues: {
+                            path: string;
+                            message: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_studio_views__viewKey_draft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                viewKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    layout: {
+                        [key: string]: unknown;
+                    };
+                    expectedRevision: number;
+                    name?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        view: {
+                            key: string;
+                            module: string;
+                            entity: string;
+                            label: {
+                                en: string;
+                                de: string;
+                            };
+                            permissions: {
+                                view: boolean;
+                                edit: boolean;
+                                publish: boolean;
+                                restore: boolean;
+                                admin: boolean;
+                            };
+                        };
+                        fields: {
+                            [key: string]: unknown;
+                        }[];
+                        components: {
+                            [key: string]: unknown;
+                        }[];
+                        standardLayout: {
+                            [key: string]: unknown;
+                        };
+                        layoutId: string | null;
+                        revision: number;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        view: {
+                            key: string;
+                            module: string;
+                            entity: string;
+                            label: {
+                                en: string;
+                                de: string;
+                            };
+                            permissions: {
+                                view: boolean;
+                                edit: boolean;
+                                publish: boolean;
+                                restore: boolean;
+                                admin: boolean;
+                            };
+                        };
+                        fields: {
+                            [key: string]: unknown;
+                        }[];
+                        components: {
+                            [key: string]: unknown;
+                        }[];
+                        standardLayout: {
+                            [key: string]: unknown;
+                        };
+                        layoutId: string | null;
+                        revision: number;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_studio_views__viewKey_publish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                viewKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedRevision: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        view: {
+                            key: string;
+                            module: string;
+                            entity: string;
+                            label: {
+                                en: string;
+                                de: string;
+                            };
+                            permissions: {
+                                view: boolean;
+                                edit: boolean;
+                                publish: boolean;
+                                restore: boolean;
+                                admin: boolean;
+                            };
+                        };
+                        fields: {
+                            [key: string]: unknown;
+                        }[];
+                        components: {
+                            [key: string]: unknown;
+                        }[];
+                        standardLayout: {
+                            [key: string]: unknown;
+                        };
+                        layoutId: string | null;
+                        revision: number;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        view: {
+                            key: string;
+                            module: string;
+                            entity: string;
+                            label: {
+                                en: string;
+                                de: string;
+                            };
+                            permissions: {
+                                view: boolean;
+                                edit: boolean;
+                                publish: boolean;
+                                restore: boolean;
+                                admin: boolean;
+                            };
+                        };
+                        fields: {
+                            [key: string]: unknown;
+                        }[];
+                        components: {
+                            [key: string]: unknown;
+                        }[];
+                        standardLayout: {
+                            [key: string]: unknown;
+                        };
+                        layoutId: string | null;
+                        revision: number;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_studio_views__viewKey_restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                viewKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedRevision: number;
+                    revision: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        view: {
+                            key: string;
+                            module: string;
+                            entity: string;
+                            label: {
+                                en: string;
+                                de: string;
+                            };
+                            permissions: {
+                                view: boolean;
+                                edit: boolean;
+                                publish: boolean;
+                                restore: boolean;
+                                admin: boolean;
+                            };
+                        };
+                        fields: {
+                            [key: string]: unknown;
+                        }[];
+                        components: {
+                            [key: string]: unknown;
+                        }[];
+                        standardLayout: {
+                            [key: string]: unknown;
+                        };
+                        layoutId: string | null;
+                        revision: number;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        view: {
+                            key: string;
+                            module: string;
+                            entity: string;
+                            label: {
+                                en: string;
+                                de: string;
+                            };
+                            permissions: {
+                                view: boolean;
+                                edit: boolean;
+                                publish: boolean;
+                                restore: boolean;
+                                admin: boolean;
+                            };
+                        };
+                        fields: {
+                            [key: string]: unknown;
+                        }[];
+                        components: {
+                            [key: string]: unknown;
+                        }[];
+                        standardLayout: {
+                            [key: string]: unknown;
+                        };
+                        layoutId: string | null;
+                        revision: number;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_studio_views__viewKey_restore_standard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                viewKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedRevision: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        view: {
+                            key: string;
+                            module: string;
+                            entity: string;
+                            label: {
+                                en: string;
+                                de: string;
+                            };
+                            permissions: {
+                                view: boolean;
+                                edit: boolean;
+                                publish: boolean;
+                                restore: boolean;
+                                admin: boolean;
+                            };
+                        };
+                        fields: {
+                            [key: string]: unknown;
+                        }[];
+                        components: {
+                            [key: string]: unknown;
+                        }[];
+                        standardLayout: {
+                            [key: string]: unknown;
+                        };
+                        layoutId: string | null;
+                        revision: number;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        view: {
+                            key: string;
+                            module: string;
+                            entity: string;
+                            label: {
+                                en: string;
+                                de: string;
+                            };
+                            permissions: {
+                                view: boolean;
+                                edit: boolean;
+                                publish: boolean;
+                                restore: boolean;
+                                admin: boolean;
+                            };
+                        };
+                        fields: {
+                            [key: string]: unknown;
+                        }[];
+                        components: {
+                            [key: string]: unknown;
+                        }[];
+                        standardLayout: {
+                            [key: string]: unknown;
+                        };
+                        layoutId: string | null;
+                        revision: number;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                [key: string]: unknown;
+                            } | null;
+                            compatible: boolean;
+                        } | null;
                     };
                 };
             };

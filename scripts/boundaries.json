@@ -141,6 +141,9 @@
     "package:module-contracts": [
       "packages/module-contracts/"
     ],
+    "package:studio": [
+      "packages/studio/"
+    ],
     "package:money": [
       "packages/money/"
     ],

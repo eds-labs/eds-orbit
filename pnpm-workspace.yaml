@@ -11,6 +11,10 @@ minimumReleaseAgeExclude:
   - lucide-react@1.47.0
   - openai@7.25.0
 overrides:
+  # Orbit embeds only Puck's in-process editor and renderer.
+  '@puckeditor/core@0.24.2>@puckeditor/cli': '-'
+  '@puckeditor/core@0.24.2>@tiptap/extension-text-align': 3.32.2
+  '@puckeditor/core@0.24.2>@tiptap/html': 3.32.2
   'cross-spawn@>=7.0.0 <7.1.1': 7.1.1
   '@prisma/config>effect@<=3.22.0': 3.22.1
   'deepmerge-ts@<8.0.0': 8.0.0

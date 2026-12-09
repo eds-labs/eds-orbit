@@ -31,6 +31,8 @@ import type {
   WebRegistry,
 } from "@/platform/shell/types";
 import { Decisions } from "@/platform/shell/decisions";
+import { StudioView } from "@/platform/studio/studio-view";
+import { studioTitle } from "@/platform/studio/paths";
 import { AgentsView } from "@/platform/agents/agents-view";
 import { DrivePage } from "@/platform/drive/drive-page";
 import { erpDashboard } from "../../../../packages/module-contracts/src/erp-navigation";
@@ -163,6 +165,7 @@ const platformAttention: Readonly<Record<string, AttentionRenderer>> = {
 
 export const webRegistry: WebRegistry = {
   platform: [
+    { key: "orbit-studio", path: "studio", subpaths: true, title: studioTitle, component: StudioView },
     {
       key: erpDashboard.routeKey,
       path: erpDashboard.path,

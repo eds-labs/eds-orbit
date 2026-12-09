@@ -18,6 +18,7 @@ import {
   Inbox,
   Kanban,
   LayoutGrid,
+  PanelsTopLeft,
   LifeBuoy,
   Link2,
   ListChecks,
@@ -98,6 +99,7 @@ const settingsIcons: Readonly<Record<string, LucideIcon>> = {
   data: Database,
   connections: Link2,
   assistant: Sparkles,
+  studio: PanelsTopLeft,
 };
 
 export function workspaceGroupIcon(

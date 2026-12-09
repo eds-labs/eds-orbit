@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/primitives";
 import { ApiError, useMutation } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
+import type { StudioControlText } from "@/platform/studio/layout-runtime";
 import { erpCountryCodes } from "../../../../../packages/module-contracts/src/countries.ts";
 import { useInventoryAccess } from "./access";
 import {
@@ -500,6 +501,38 @@ function SuccessorField({
   );
 }
 
+export function ArticleConditionField({
+  id, draft, locale, write, text,
+}: {
+  id: string;
+  draft: ArticleDraft;
+  locale: Locale;
+  write: boolean;
+  text?: StudioControlText;
+}) {
+  const inputId = id + "-master-condition";
+  const issue = draft.issue?.kind === "invalid-master" && draft.issue.masterField === "condition";
+  return (
+    <Field>
+      <FieldLabel htmlFor={inputId}>{text?.label ?? masterFieldLabel("condition", locale)}</FieldLabel>
+      <select
+        className="input"
+        id={inputId}
+        value={draft.master.condition}
+        disabled={!write || draft.saving}
+        aria-invalid={issue || undefined}
+        aria-describedby={issue ? id + "-error" : text?.helpText ? inputId + "-hint" : undefined}
+        onChange={(event) => draft.setMaster({ condition: event.currentTarget.value as ArticleCondition })}
+      >
+        {articleConditions.map((choice) => (
+          <option key={choice} value={choice}>{masterValueLabel(choice, locale)}</option>
+        ))}
+      </select>
+      {text?.helpText && <p className="field-hint" id={inputId + "-hint"}>{text.helpText}</p>}
+    </Field>
+  );
+}
+
 export function ArticleAdditionalMasterFields({
   article,
   draft,
@@ -508,6 +541,7 @@ export function ArticleAdditionalMasterFields({
   locale,
   write,
   section,
+  showCondition = true,
 }: {
   article: ArticleDetail;
   draft: ArticleDraft;
@@ -516,6 +550,7 @@ export function ArticleAdditionalMasterFields({
   locale: Locale;
   write: boolean;
   section: MasterSection | "all";
+  showCondition?: boolean;
 }) {
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const disabled = !write || draft.saving;
@@ -577,28 +612,9 @@ export function ArticleAdditionalMasterFields({
                 ))}
               </select>
             </Field>
-            <Field>
-              <FieldLabel htmlFor={scope("condition").id}>
-                {masterFieldLabel("condition", locale)}
-              </FieldLabel>
-              <select
-                className="input"
-                {...scope("condition")}
-                value={master.condition}
-                disabled={disabled}
-                onChange={(event) =>
-                  draft.setMaster({
-                    condition: event.currentTarget.value as ArticleCondition,
-                  })
-                }
-              >
-                {articleConditions.map((choice) => (
-                  <option key={choice} value={choice}>
-                    {masterValueLabel(choice, locale)}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            {showCondition && (
+              <ArticleConditionField id={id} draft={draft} locale={locale} write={write} />
+            )}
             {(["releaseDate", "discontinueDate"] as const).map((field) => (
               <Field key={field}>
                 <FieldLabel htmlFor={scope(field).id}>

@@ -35,6 +35,13 @@ const env = {
   E2E_SOCIAL: "1",
   E2E_CMS: "1",
   E2E_AGENTS: "1",
+  ...(process.env.E2E_STUDIO
+    ? {
+        E2E_INVENTORY: "1",
+        ORBIT_STUDIO_ARTICLE:
+          process.env.E2E_STUDIO === "on" ? "true" : "false",
+      }
+    : {}),
 };
 function start(args: string[], cwd: string, log?: string) {
   const fd = log ? openSync(log, "w", 0o600) : undefined;
@@ -113,7 +120,9 @@ try {
   const web = start(
     [
       resolve("apps/web/node_modules/next/dist/bin/next"),
-      "dev",
+      process.env.E2E_STUDIO_PRODUCTION === "1" ? "start" : "dev",
+      "--hostname",
+      "127.0.0.1",
       "--port",
       "4320",
     ],
@@ -121,13 +130,22 @@ try {
     ".runtime/sidebar-web.log",
   );
   await ready(web, "http://localhost:4320");
-  await run(["-c", "scripts/business-sidebar-browser.config.ts"]);
-  await run([
-    "apps/web/tests/navigation.spec.ts",
-    "apps/web/tests/settings-center-on.spec.ts",
-    "--grep",
-    "pickers|legacy paths|home prompt|business areas|mobile bar|support group|the user menu|a local module",
-  ]);
+  if (process.env.E2E_STUDIO) {
+    await run([
+      "apps/web/tests/orbit-studio.spec.ts",
+      ...(process.env.E2E_STUDIO === "off"
+        ? ["apps/web/tests/inventory-article-master.spec.ts"]
+        : []),
+    ]);
+  } else {
+    await run(["-c", "scripts/business-sidebar-browser.config.ts"]);
+    await run([
+      "apps/web/tests/navigation.spec.ts",
+      "apps/web/tests/settings-center-on.spec.ts",
+      "--grep",
+      "pickers|legacy paths|home prompt|business areas|mobile bar|support group|the user menu|a local module",
+    ]);
+  }
 } catch (error) {
   console.error(
     error instanceof Error

@@ -1,0 +1,310 @@
+# Orbit Studio
+
+Orbit Studio manages a project's published form layout. System administrators
+can find the central entry at System → Orbit Studio (`/manage/system/studio`).
+Authorized Inventory editors can enter from the article detail, and permitted
+project members can open the project view list at `/p/:projectId/studio`. A
+layout controls arrangement, width, headings and supported overrides for
+labels, help and visibility. Inventory owns article data, form state,
+permissions, validation and writes. The first Studio view is
+`inventory.article.general` in the full article detail.
+
+See the [repository analysis and implementation plan](plans/ORBIT_STUDIO_01.md)
+for baseline code, risk and rollout rationale.
+
+## Source map
+
+| Area | Source |
+| --- | --- |
+| Canonical schema, component registry, field metadata and validation | [Studio layout contract](../packages/studio/src/layout.ts) |
+| Inventory view, field definitions and delivered layout | [Inventory registration](../packages/studio/src/inventory.ts) |
+| Layout lifecycle and project-scoped API | [Platform Studio](../apps/api/src/platform/studio/) |
+| Designer and Puck integration | [Web Studio](../apps/web/src/platform/studio/), [Puck adapter](../apps/web/src/platform/studio/puck-adapter.tsx), [runtime renderer](../apps/web/src/platform/studio/layout-runtime.tsx) |
+| Existing article draft and record composition | [Article draft](../apps/web/src/modules/inventory/article-drafts.ts), [field adapter](../apps/web/src/modules/inventory/article-studio-fields.tsx), [article details](../apps/web/src/modules/inventory/article-details.tsx) |
+| Database and isolated scope policy | [Studio layout migration](../packages/db/prisma/migrations/202612090001_orbit_studio_layouts/migration.sql) |
+
+## Fields, components and layout contract
+
+The field registry is contributed per view. A field supplies its stable ID,
+module and entity, translated label and category, optional description and
+help, data and control types, binding name, widths, allowed modes, required
+and read-only modes, permissions, introduction version, lifecycle status and
+synthetic sample. The UI adapter resolves the technical binding through
+explicitly registered code. Developers can rename the label and preserve
+the stable ID.
+
+The Inventory reference offers SKU, base unit, name, EAN/GTIN, manufacturer,
+brand, manufacturer part number and condition. SKU and base unit are immutable
+in this form. Name must be placed and visible in edit mode. Conditional
+requirements elsewhere in the record stay with the Inventory sections that
+implement them. A future Studio view can contribute the union of fields that
+might be required in each mode via `conditionallyRequiredFields`.
+
+The component registry defines field, group, section, row, column, heading
+and divider. A component instance has a stable local ID, a grid span and the
+properties specific to its kind. The array order determines placement and
+containers can hold child nodes. The browser resolves the 12-column spans
+`3, 4, 6, 8, 9, 12` to 25%, approximately 33%, 50%, approximately 66%, 75%
+and 100%. Tablet and handset layouts wrap at renderer-defined breakpoints.
+
+```json
+{
+  "schemaVersion": 1,
+  "nodes": [{
+    "id": "article-identity",
+    "kind": "group",
+    "span": 12,
+    "title": "Article identity",
+    "children": [{
+      "id": "article-name",
+      "kind": "field",
+      "fieldId": "erp.article.name",
+      "span": 6
+    }]
+  }]
+}
+```
+
+Validation uses a strict allowlist, one instance per field, globally unique
+instance IDs, maximum 100 nodes, six levels of nesting and 48 KiB of normalized
+JSON. Label/title and help limits are 160 and 500 characters. A draft can
+temporarily omit required fields. Validation for publication and runtime
+resolution also checks the required fields and their mode visibility. Layout
+text is rendered as React text. API paths, binding expressions, business
+rules and item values are outside the schema.
+
+## Designer and runtime
+
+The designer converts between Orbit layout nodes and Puck's editor data.
+The Puck editor and preview renderer use only registered components and
+synthetic samples. The active article still uses its actual on-screen
+`ArticleDraft` adapter, inputs, validation, focus, permission gates and the
+existing Inventory PATCH endpoint. The web runtime reads and checks the active
+layout independently from the designer. The existing draft saves explicit
+changes only, so the article retains its current values for omitted fields.
+
+Layout schema, field IDs and layout revisions are independent version axes.
+Add optional fields to the registry and, where appropriate, to the delivered
+layout. Saved custom layouts keep their current nodes. Deprecate field IDs
+while they remain renderable, and preserve historical behavior or introduce a
+documented migration when removing them. The canonical validator is the
+entry point for future version adapters. Version 1 accepts version 1
+documents. The API resolves the delivered layout when a saved layout
+fails compatibility or validation. The article page can fall back to its original controls
+when the active-layout request fails or its result cannot be validated.
+
+## Data model, lifecycle and permissions
+
+The application resolves the authorized organization as `workspaceId` and
+the project as `projectId`. `StudioLayout` holds one revision series per
+workspace, project and view key, including the module and entity. Each
+`StudioLayoutRevision` records state, revision, name, schema version,
+configuration, actor and timestamps. Unique partial indexes enforce one draft
+and one publication per series. Composite foreign keys and forced RLS enforce
+the workspace and project together on both tables.
+
+Runtime uses the active publication or delivered layout. Mutations check the expected series revision
+before changing head state and write the audit event in the same project
+transaction. An intervening save or publication returns a conflict. Publishing
+archives the former publication and creates a new revision. Restoring a prior
+publication evaluates it against the current registry, and restoring the
+standard creates a published revision that resolves to the current delivered
+layout. Restoring preserves the historical attribution of earlier revisions.
+
+Studio permission keys use `platform.studio.view`, `platform.studio.edit`,
+`platform.studio.publish`, `platform.studio.restore` and
+`platform.studio.admin`. The current platform role defaults allow members to
+read, editors and owners to save drafts, and owners to publish, restore and
+administer. The source module's independent scope and permissions apply.
+Licensed installations additionally require the signed organization feature
+`studioDesigner` for Studio administration. Internal mode grants the designer
+capability subject to the project and source module checks. Authorized runtime
+reads of already published layouts depend on the source view and the reference
+feature flag. Setting `ORBIT_STUDIO_ARTICLE=false` selects the
+existing article form.
+
+## HTTP interface
+
+Studio operations are relative to `/api/projects/:projectId/studio/views`.
+Requests use the current Orbit session and a registered `:viewKey`.
+
+| Method and suffix | Operation |
+| --- | --- |
+| `GET` at the base path | List Studio views available to the project member. |
+| `GET /:viewKey` | Read registry metadata, delivered layout, draft, current publication and current series revision. |
+| `GET /:viewKey/active` | Read the resolved layout and the contextual edit capability. Uses the source module read permission. |
+| `GET /:viewKey/versions` | Page through published and archived revisions, newest first. The optional `beforeRevision` cursor is exclusive. |
+| `PUT /:viewKey/draft` | Save `layout` and optional `name` with `expectedRevision`. |
+| `POST /:viewKey/validate` | Validate eligibility for publication. Returns `valid` and path-specific `issues`. |
+| `POST /:viewKey/publish` | Publish the current draft with `expectedRevision`. |
+| `POST /:viewKey/restore` | Restore a published or archived `revision` with `expectedRevision`. |
+| `POST /:viewKey/restore-standard` | Publish the delivered-layout marker with `expectedRevision`. |
+
+A new series begins at revision 0. Successful changes return the next
+revision and refreshed state. A stale revision yields HTTP 409
+`STUDIO_REVISION_CONFLICT`; reload persisted state before repeating an
+explicit change. The request contract rejects bodies above 64 KiB; the
+normalized layout itself has the tighter 48 KiB limit described above.
+
+## Dependency and notices
+
+Orbit serves the editor from `@puckeditor/core` 0.24.2 with no Puck account or
+cloud service. The web dependency and its resolutions are pinned in
+`pnpm-lock.yaml`. The editor uses the package's `no-external.css` stylesheet and waits until its loaded marker
+is present before mounting Puck. Package copyright and third-party licenses are available in the
+[Studio third-party notices](../apps/web/public/licenses/orbit-studio.txt)
+shipped by the web app at `/licenses/orbit-studio.txt`. A scoped pnpm override
+removes the CLI dependency that the published package declares. Studio uses
+the library entry point. The scoped Tiptap HTML and text-align overrides align
+with the existing Tiptap core and ProseMirror peer versions 3.32.2.
+
+On upgrade, verify the upstream compatibility range, inspect bundled notices
+and transitive peer versions, regenerate the notices from the new installed
+graph and inspect browser egress. References are the [Puck Editor
+documentation](https://puckeditor.com/docs/editor/overview) and the [upstream
+release](https://github.com/puckeditor/puck).
+
+## How to register a field in Orbit Studio
+
+Apply this checklist to explicitly Studio-enabled views. For example, a future
+optional article shelf label would have the stable ID
+`erp.article.shelfLabel`. It would use the Inventory module's normal field
+implementation and become available automatically through its Studio view
+contribution.
+
+1. Add the field to the owning feature. For this example, add a nullable
+   `shelfLabel` to `InventoryArticle` with an additive migration, extend the
+   authorized Inventory detail response and include optional shelf label
+   validation in the existing PATCH contract. Update the record only when the
+   patch contains the property. The domain owns normalization, the maximum
+   length and the meaning of clearing a value.
+2. Load the field into `ArticleDraft` and add a typed, sparse draft setter.
+   The original API role checks, record revision, error reporting and reset
+   behavior continue to apply. Map server validation errors back to the field
+   and preserve explicit clear versus absent.
+3. Register the field in [`articleStudioFields`](../packages/studio/src/inventory.ts)
+   using the existing `articleField` helper and a synthetic sample. The binding
+   name is metadata for developers. The runtime adapter supplies the actual
+   controlled UI component and localized label association. Use the existing
+   read-only, save-pending and field-level feedback patterns.
+
+   ```ts
+   articleField({
+     key: "shelfLabel",
+     label: text("Regaletikett", "Shelf label"),
+     category: identity,
+     sample: "A-12",
+   }),
+   ```
+
+4. Add `erp.article.shelfLabel` to the typed `controls` map in the Inventory
+   [article field adapter](../apps/web/src/modules/inventory/article-studio-fields.tsx). For example, render an Orbit `Input` identified by the field
+   DOM ID, pass `draft.shelfLabel` as its value, call
+   `draft.setShelfLabel(event.target.value)` on change and pass the current
+   Inventory read-only/save state and validation feedback. If the field requires
+   a compound input, keep the full access and validation contract in the owning
+   module. Add it to the delivered layout if it belongs in the default view.
+5. Verify the registry advertises the field, its synthetic preview renders,
+   and its published placement can be edited and saved with an authorized
+   article. Omit the field from a custom layout and verify a save to a
+   different field preserves its value. Exercise viewer access and any
+   conditional requirement in publish validation. Recheck the delivered layout
+   and previously persisted compatible layouts.
+
+For a new Studio-enabled module, contribute a view with a unique key, a
+delivered layout and the module read/write permission definitions through
+[application platform route composition](../apps/api/src/modules/registry.ts).
+Implement the new view's typed field adapters in the owning web module. Keep dynamic
+values and actions inside module code. If a complex component is added later,
+give it its own versioned schema and permission-aware binding before enabling
+it in any view.
+
+## Focused local verification
+
+The layout suite passed 10 tests. The Studio API suite passed 5 tests after
+applying the migration in the isolated worktree database. The API tests cover
+the draft/publish/restore cycle, same-revision conflicts, retained GTIN when
+an unplaced field is omitted from an Inventory write, audit events, workspace
+and project isolation, permission denial, layout validation, designer license
+loss, feature-off behavior and invalid stored layout fallback.
+
+In a configured worktree, use the repository's isolated local test database
+procedure and run the focused suites:
+
+```sh
+node scripts/test-db-for-worktree.ts
+pnpm exec vitest run packages/studio/src/layout.test.ts apps/api/tests/orbit-studio.integration.test.ts
+```
+
+For a worktree that uses the main checkout's local environment, load that
+configuration before Vitest as described in [Parallel worktrees](../README.md#parallel-worktrees).
+The suite uses the worktree-specific database from `.runtime/test.env`.
+
+The Chromium acceptance uses the same isolated database, a synthetic project
+and a synthetic article. It covers the central System entry, library search,
+pointer drag from the library and into a nested group, keyboard reorder, width
+changes, undo and redo, an unsaved exit, preview, publication and restoration. The published layout renders
+at desktop, tablet and handset widths. The test removes GTIN from the layout,
+changes the article name through the published form, and verifies the stored
+GTIN is preserved. The flag-off run also exercises the existing Inventory
+article master suite.
+
+```sh
+ORBIT_CONFIG_FILE=/path/to/local.env E2E_STUDIO=on pnpm test:e2e:sidebar
+ORBIT_CONFIG_FILE=/path/to/local.env E2E_STUDIO=off pnpm test:e2e:sidebar
+```
+
+Set `E2E_STUDIO_PRODUCTION=1` after `pnpm build` to validate the same scenario
+against the locally built Next.js server. The scenario saves the editor and
+published form screenshots under `.runtime/studio-evidence/`.
+
+The production build places Puck and the designer in a dynamic chunk group.
+Local Chromium observed those assets only after opening the editor and made no
+requests to Puck services during the scenario. The measured group consisted of approximately 657 KiB of minified
+JavaScript and 96 KiB of CSS, approximately 180 KiB and 14 KiB gzipped.
+The Inventory form uses the native runtime renderer. The reference flag
+defaults to `false` in the API and in both Compose variants.
+
+## Local manual acceptance
+
+Use the repository's [isolated worktree database procedure](../README.md#parallel-worktrees)
+and enable `ORBIT_STUDIO_ARTICLE=true` on the local API process. To test the
+central entry, also enable `ORBIT_ADMINISTRATION=true` and use a local system
+administrator with project access. Use a project with Inventory active and
+an appropriate Studio role. Create or select a synthetic
+article with an optional field already populated.
+
+1. Open System → Orbit Studio and choose the project and **Article – Master
+   data**. Also check **Edit layout** on the full article page.
+2. Search fields, group or reorder fields, change widths, and preview the
+   result. Test drag and keyboard access. Switch the viewport or resize the
+   browser. Verify that only example article values appear in Studio.
+3. Save a draft and reload the editor. Open the article in a second tab before
+   publication and check its current layout. Publish, reload the article and
+   check the new arrangement. Save a change to an editable placed field.
+   Verify the existing unplaced optional value remains after reload.
+4. Trigger a concurrent edit from a second tab and check the conflict result.
+   Check the warning after attempting to leave with unsaved changes. Try to
+   publish without placing the article name in edit mode and verify the
+   existing layout remains active.
+5. Restore an earlier revision, then restore the standard. Check the resulting
+   form after each reload. Repeat with a viewer and a second project to check
+   the permission and scope boundaries.
+6. Restart the local API with `ORBIT_STUDIO_ARTICLE=false` and reopen the same
+   article. Verify the original form is available and the design link is
+   absent. Re-enable locally and verify the layout history is still available.
+
+## Scope and next extension
+
+Project members share a layout per view. The article list, quick details and
+the sections outside the selected master-data area retain their existing form
+composition. Studio schema v1 stores groups, sections, rows and columns as
+ordered nodes. Tabs and record navigation trees can gain registered node types
+and explicit schema migrations when their ownership and responsive behavior
+are decided.
+
+For AP Studio 02, first extend the registration boundary to a second record
+type and exercise its conditional required fields and view-only access. Use
+that integration to settle which reusable controls are generic and which
+remain domain-owned. Add an explicit schema upgrade case before retiring a
+field ID or replacing a layout component.

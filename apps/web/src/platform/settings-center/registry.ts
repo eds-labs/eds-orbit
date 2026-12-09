@@ -10,6 +10,7 @@ import type {
   ManagementSection,
   ResolvedSection,
   ScopeKind,
+  ManagementFlags,
   SectionMeta,
   SectionProps,
 } from "./types";
@@ -31,6 +32,7 @@ const LABELS = {
   modules: { en: "Modules", de: "Module" },
   data: { en: "Data", de: "Daten" },
   connections: { en: "Connections", de: "Verbindungen" },
+  studio: { en: "Studio", de: "Studio" },
   assistant: { en: "Assistant", de: "Assistent" },
 } as const satisfies Record<string, Label>;
 
@@ -39,7 +41,7 @@ function areas(ids: ReadonlyArray<keyof typeof LABELS>): readonly Area[] {
 }
 
 export const AREAS: Readonly<Record<ScopeKind, readonly Area[]>> = {
-  system: areas(["overview", "users", "organizations", "integrations", "ai", "mcp", "security"]),
+  system: areas(["overview", "users", "organizations", "integrations", "ai", "mcp", "security", "studio"]),
   organization: areas(["overview", "members", "integrations", "ai", "knowledge", "policies"]),
   project: areas(["overview", "profile", "members", "modules", "integrations", "ai", "data"]),
   account: areas(["profile", "connections", "assistant"]),
@@ -109,14 +111,15 @@ export function visibleSections(
   sections: readonly ManagementSection[],
   scope: ScopeKind,
   capabilities: readonly Capability[],
+  flags?: ManagementFlags,
 ): ResolvedSection[] {
   return sections
-    .filter((s) => s.scope === scope && capabilities.includes(s.capability))
+    .filter((s) => s.scope === scope && capabilities.includes(s.capability) && (!s.feature || flags?.[s.feature] === true))
     .sort(
       (x, y) =>
         areaOrder(scope, x.area) - areaOrder(scope, y.area) || x.order - y.order,
     )
-    .map(({ component, capability: _capability, ...meta }) => ({
+    .map(({ component, capability: _capability, feature: _feature, ...meta }) => ({
       ...meta,
       render: (props: SectionProps) => createElement(component, props),
     }));

@@ -5,6 +5,7 @@ import {
   useId,
   useRef,
   useState,
+  useMemo,
   type FormEvent,
   type ReactNode,
 } from "react";
@@ -15,6 +16,7 @@ import {
   Field,
   FieldLabel,
   Input,
+  Loading,
   Textarea,
 } from "@/components/ui/primitives";
 import { ArrowUpRight } from "lucide-react";
@@ -48,11 +50,7 @@ import {
   type ArticleBooking,
   type BookingKind,
 } from "./article-booking";
-import {
-  isArticleEan,
-  type ArticleDraft,
-  type ArticleDraftField,
-} from "./article-drafts";
+import type { ArticleDraft, ArticleDraftField } from "./article-drafts";
 import { BundleOverview, BundlePanel, BundleUsage } from "./bundle-panel";
 import type { BundleDraft } from "./bundle-draft";
 import type { RelationDraft } from "./relation-draft";
@@ -66,7 +64,13 @@ import styles from "./article-details.module.css";
 type Localize = (de: string, en: string) => string;
 type ArticleTab = "overview" | FullArticleSection;
 
-import { ArticleMakerFields } from "./article-maker-fields";
+import Link from "next/link";
+import { ArticleGeneralFields } from "./article-studio-fields";
+import { studioDetailPath } from "@/platform/studio/api";
+import { studioViewHref } from "@/platform/studio/paths";
+import { articleStudioView } from "../../../../../packages/studio/src/inventory.ts";
+import { validateStudioLayout } from "../../../../../packages/studio/src/layout.ts";
+import { articleHref } from "./article-navigation";
 import { ArticleClassificationFields } from "./classification-fields";
 import { ArticleAttributes } from "./article-attributes";
 import { MediaPanel } from "./media-panel";
@@ -121,111 +125,6 @@ function movementLabels(L: Localize): Record<BookingKind, string> {
     withdrawal: L("Entnahme", "Withdrawal"),
     adjustment: L("Inventurkorrektur", "Count correction"),
   };
-}
-
-/** Controlled article fields are reusable by the full article editor. */
-export function ArticleMasterFields({
-  article,
-  draft,
-  id,
-  write,
-  L,
-  baseUnitLabel,
-}: {
-  article: ArticleDetail;
-  draft: ArticleDraft;
-  id: string;
-  write: boolean;
-  L: Localize;
-  baseUnitLabel?: string;
-}) {
-  const legacyGtin =
-    !isArticleEan(article.ean ?? "") && draft.ean === article.ean;
-  const field =
-    draft.issue && "field" in draft.issue ? draft.issue.field : null;
-  const immutable = `${id}-immutable`;
-  return (
-    <>
-      <div className={styles.formGrid}>
-        <Field>
-          <FieldLabel htmlFor={`${id}-sku`}>
-            {L("Artikelnummer / SKU", "Item number / SKU")}
-          </FieldLabel>
-          <Input
-            id={`${id}-sku`}
-            value={article.sku}
-            readOnly
-            aria-describedby={immutable}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor={`${id}-unit`}>
-            {L("Basiseinheit", "Base unit")}
-          </FieldLabel>
-          <Input
-            id={`${id}-unit`}
-            value={baseUnitLabel ?? article.unit}
-            readOnly
-            aria-describedby={immutable}
-          />
-        </Field>
-      </div>
-      <p className="field-hint" id={immutable}>
-        {L(
-          "Artikelnummer und Einheit sind schreibgeschützt. Sie bleiben mit den vorhandenen Lagerpositionen verknüpft.",
-          "The item number and unit are read-only and remain linked to the existing stock positions.",
-        )}
-      </p>
-      <div className={styles.formGrid}>
-        <Field>
-          <FieldLabel htmlFor={`${id}-name`}>
-            {L("Bezeichnung", "Name")}
-          </FieldLabel>
-          <Input
-            id={`${id}-name`}
-            value={draft.name}
-            onChange={(event) => draft.setName(event.target.value)}
-            disabled={draft.saving}
-            readOnly={!write}
-            required
-            maxLength={500}
-            aria-invalid={field === "name" || undefined}
-            aria-describedby={field === "name" ? `${id}-error` : undefined}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor={`${id}-ean`}>EAN / GTIN</FieldLabel>
-          <Input
-            id={`${id}-ean`}
-            value={draft.ean}
-            onChange={(event) => draft.setEan(event.target.value)}
-            inputMode="numeric"
-            maxLength={14}
-            disabled={draft.saving}
-            readOnly={!write}
-            aria-invalid={field === "ean" || undefined}
-            aria-describedby={
-              field === "ean" ? `${id}-error` : `${id}-ean-hint`
-            }
-          />
-          <p className="field-hint" id={`${id}-ean-hint`}>
-            {L(
-              "Optional, 8, 12, 13 oder 14 Ziffern mit gültiger Prüfziffer.",
-              "Optional, 8, 12, 13 or 14 digits with a valid check digit.",
-            )}
-          </p>
-          {legacyGtin && (
-            <p className="field-hint">
-              {L(
-                "Diese vorhandene Kennung hat eine ungültige Prüfziffer. Beim Ändern wird der neue Wert geprüft.",
-                "This existing code has an invalid check digit. A replacement must pass validation.",
-              )}
-            </p>
-          )}
-        </Field>
-      </div>
-    </>
-  );
 }
 
 function DraftFeedback({
@@ -1467,7 +1366,19 @@ export function ArticleDetails({
   const L: Localize = (de, en) => (locale === "de" ? de : en);
   const id = useId();
   const full = navigation?.kind === "full";
-  const purchasing = useShell().modules.find(({ id }) => id === "purchasing");
+  const { features, modules } = useShell();
+  const purchasing = modules.find(({ id }) => id === "purchasing");
+  const studioLayout = useInventoryQuery<{ layout: unknown; canEdit: boolean }>(
+    full && features?.studioArticle
+      ? studioDetailPath(projectId, articleStudioView.key) + "/active"
+      : null,
+  );
+  const candidateLayout = studioLayout.data?.layout;
+  const validatedLayout = useMemo(
+    () => candidateLayout ? validateStudioLayout(articleStudioView, candidateLayout) : null,
+    [candidateLayout],
+  );
+  const activeStudioLayout = full && validatedLayout?.ok ? validatedLayout.layout : null;
   const showSources = Boolean(purchasing && purchasing.access && moduleUsable(purchasing));
   const purchasingWrite = purchasing?.access === "owner" || purchasing?.access === "editor";
   const visible = useDocumentVisible();
@@ -1750,24 +1661,34 @@ export function ArticleDetails({
           )}
           {active === "master" && (
             <>
-              <ArticleMasterFields
-                article={detail}
-                draft={draft}
-                id={id}
-                write={write}
-                L={L}
-                baseUnitLabel={
-                  baseUnit ? unitLabel(baseUnit, locale) : undefined
-                }
-              />
-              <ArticleMakerFields
-                base={base}
-                article={detail}
-                draft={draft}
-                id={id}
-                locale={locale}
-                write={write}
-              />
+              {studioLayout.loading ? (
+                <Loading label={L("Stammdatenlayout wird geladen …", "Loading master data layout…")} />
+              ) : (
+                <>
+                  {studioLayout.data?.canEdit && (
+                    <div className={styles.actions}>
+                      <Button asChild variant="outline" size="sm">
+                        <Link
+                          prefetch={false}
+                          href={studioViewHref(projectId, articleStudioView.key, articleHref(projectId, detail.id))}
+                        >
+                          {L("Layout bearbeiten", "Edit layout")}
+                        </Link>
+                      </Button>
+                    </div>
+                  )}
+                  <ArticleGeneralFields
+                    article={detail}
+                    draft={draft}
+                    base={base}
+                    id={id}
+                    write={write}
+                    locale={locale}
+                    baseUnitLabel={baseUnit ? unitLabel(baseUnit, locale) : undefined}
+                    layout={activeStudioLayout}
+                  />
+                </>
+              )}
               <ArticleClassificationFields
                 base={base}
                 draft={draft}
@@ -1779,7 +1700,7 @@ export function ArticleDetails({
           )}
           {showMaster && (
             <ArticleAdditionalMasterFields base={base} id={id} article={detail} draft={draft}
-              locale={locale} write={write} section={full ? active : "all"} />
+              locale={locale} write={write} section={full ? active : "all"} showCondition={!activeStudioLayout && !studioLayout.loading} />
           )}
           {showIdentifiers && (
             <ArticleIdentifiers
