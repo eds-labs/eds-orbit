@@ -214,7 +214,7 @@
     {
       "id": "erp.article.salesEnabled",
       "kind": "field",
-      "label": "Verkauf freigeben",
+      "label": "Verkauf aktiv",
       "area": "Freigaben",
       "ui": ["apps/web/src/modules/inventory/article-master-fields.tsx"],
       "dataSource": ["master.salesEnabled", "packages/db/prisma/schema.prisma", "apps/api/src/modules/inventory/article-master-schemas.ts"],
@@ -236,7 +236,7 @@
     {
       "id": "erp.article.purchasingEnabled",
       "kind": "field",
-      "label": "Einkauf freigeben",
+      "label": "Einkauf aktiv",
       "area": "Freigaben",
       "ui": ["apps/web/src/modules/inventory/article-master-fields.tsx"],
       "dataSource": ["master.purchasingEnabled", "packages/db/prisma/schema.prisma", "apps/api/src/modules/inventory/article-master-schemas.ts"],
@@ -280,7 +280,7 @@
     {
       "id": "erp.article.releaseDate",
       "kind": "field",
-      "label": "Einführungsdatum",
+      "label": "Erscheinungsdatum",
       "area": "Stammdaten",
       "ui": ["apps/web/src/modules/inventory/article-master-fields.tsx"],
       "dataSource": ["master.releaseDate", "packages/db/prisma/schema.prisma", "apps/api/src/modules/inventory/article-master-schemas.ts"],
@@ -311,7 +311,7 @@
       "permissions": ["inventory.read", "inventory.write"],
       "licenses": ["module:inventory"],
       "modes": ["view", "edit"],
-      "required": "Optional. Bei zwei Terminen frühestens am Einführungsdatum.",
+      "required": "Optional. Bei zwei Terminen frühestens am Erscheinungsdatum.",
       "visibility": "In erlaubten Ansichts- und Bearbeitungsmodi.",
       "saveBoundary": "Gemeinsamer Artikeldraft. Nur geänderte Felder mit Artikelrevision per PATCH speichern. Bei Varianten zusätzlich die bestehenden Gruppenversionen verwenden.",
       "studioStatus": "registered",
@@ -368,7 +368,7 @@
     {
       "id": "erp.article.customsCode",
       "kind": "field",
-      "label": "Warennummer",
+      "label": "Zolltarifnummer",
       "area": "Kaufmännische Angaben",
       "ui": ["apps/web/src/modules/inventory/article-master-fields.tsx"],
       "dataSource": ["master.customsCode", "packages/db/prisma/schema.prisma", "apps/api/src/modules/inventory/article-master-schemas.ts"],
@@ -390,7 +390,7 @@
     {
       "id": "erp.article.customsSystem",
       "kind": "field",
-      "label": "Zolltarifsystem",
+      "label": "Zollsystem",
       "area": "Kaufmännische Angaben",
       "ui": ["apps/web/src/modules/inventory/article-master-fields.tsx"],
       "dataSource": ["master.customsSystem", "packages/db/prisma/schema.prisma", "apps/api/src/modules/inventory/article-master-schemas.ts"],
@@ -434,7 +434,7 @@
     {
       "id": "erp.article.internalNote",
       "kind": "field",
-      "label": "Interne Notiz",
+      "label": "Interne Bemerkung",
       "area": "Interne Informationen",
       "ui": ["apps/web/src/modules/inventory/article-master-fields.tsx"],
       "dataSource": ["master.internalNote", "packages/db/prisma/schema.prisma", "apps/api/src/modules/inventory/article-master-schemas.ts"],
@@ -466,7 +466,7 @@
       "licenses": ["module:inventory"],
       "modes": ["view", "edit"],
       "required": "Optionale Layoutplatzierung. Fachliche Voraussetzungen gelten weiterhin.",
-      "visibility": "Gespeicherter Artikel. Bestands- und Setinfos behalten ihre Typgrenzen.",
+      "visibility": "Gespeicherter Artikel. Bestands- und Setdaten stehen in der Vollansicht als getrennte Komponenten zur Verfügung.",
       "saveBoundary": "Anzeige aus dem bereits geladenen Artikel. Keine Mutation.",
       "studioStatus": "registered",
       "integration": "Fachkomponente",
@@ -487,7 +487,7 @@
         "placementCapabilities": ["Studio view permission", "existing owner-module authorization"],
         "version": 1
       },
-      "members": ["article.audit.overview.sku", "article.audit.overview.unit", "article.audit.overview.stock", "article.audit.overview.bundle"],
+      "members": ["article.audit.overview.sku", "article.audit.overview.unit"],
       "catalogEvidence": "Native Quelle geprüft. Studio-Registrierung gemäß AP03-Feld- und Komponentenvertrag."
     },
     {
@@ -1208,28 +1208,6 @@
       "kind": "member",
       "label": "Einheit",
       "dataType": "Einheitenbezeichnung",
-      "studioStatus": "inside-component",
-      "integration": "Zusammengesetztes Feld bzw. Detail",
-      "componentId": "inventory.article.overview",
-      "inherits": "inventory.article.overview"
-    },
-    {
-      "id": "article.audit.overview.stock",
-      "kind": "member",
-      "label": "Bestand, reserviert und verfügbar",
-      "dataSource": ["StockItem", "InventoryArticle.positions"],
-      "dataType": "Summen",
-      "studioStatus": "inside-component",
-      "integration": "Zusammengesetztes Feld bzw. Detail",
-      "componentId": "inventory.article.overview",
-      "inherits": "inventory.article.overview"
-    },
-    {
-      "id": "article.audit.overview.bundle",
-      "kind": "member",
-      "label": "Stücklistenzustand und Setübersicht",
-      "dataType": "Typgebundener Status",
-      "visibility": "Handelsset. Bestehende Setübersicht separat verfügbar.",
       "studioStatus": "inside-component",
       "integration": "Zusammengesetztes Feld bzw. Detail",
       "componentId": "inventory.article.overview",
@@ -2876,7 +2854,7 @@
     {
       "id": "article.audit.documents.delivery",
       "kind": "member",
-      "label": "Download, Freigabestatus, Sicherheitsprüfung und lizenzabhängige Auslieferung",
+      "label": "Download, Freigabestatus, Sicherheitsprüfung und geschützte Auslieferung",
       "dataType": "Dateiprojektion",
       "studioStatus": "inside-component",
       "integration": "Zusammengesetztes Feld bzw. Detail",
@@ -3049,7 +3027,7 @@
       "kind": "protected",
       "label": "Einheiten-, Steuer-, Kategorien-, Merkmals- und Herstellerstämme verwalten",
       "area": "Geschützte Bereiche",
-      "ui": ["apps/web/src/modules/inventory/unit-catalog-dialog.tsx", "apps/web/src/modules/inventory/article-master-fields.tsx", "apps/web/src/modules/inventory/classification-fields.tsx", "apps/web/src/modules/inventory/category-management.module.css", "apps/web/src/modules/inventory/attribute-workspace.tsx", "apps/web/src/modules/inventory/manufacturer-workspace.tsx"],
+      "ui": ["apps/web/src/modules/inventory/unit-catalog-dialog.tsx", "apps/web/src/modules/inventory/article-master-fields.tsx", "apps/web/src/modules/inventory/classification-fields.tsx", "apps/web/src/modules/inventory/inventory.tsx", "apps/web/src/modules/inventory/attribute-workspace.tsx", "apps/web/src/modules/inventory/manufacturer-workspace.tsx"],
       "dataSource": ["InventoryUnit", "ErpTaxClass", "InventoryCategory", "InventoryAttributeDefinition", "InventoryItemGroup", "InventoryManufacturer"],
       "api": ["GET /api/projects/:projectId/inventory/units", "GET /api/projects/:projectId/inventory/tax-classes", "POST /api/projects/:projectId/inventory/tax-classes"],
       "dataType": "Geschützter Arbeitsbereich",

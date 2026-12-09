@@ -9,7 +9,7 @@ Basis des Audits ist `719f7661` auf `main`. Erfasst sind die native Artikelvolla
 | Einzelne Felder | 20 | 20 | 100 % |
 | Komplexe Komponenten einschließlich der separat platzierbaren Bestandsbuchung | 20 | 20 | 100 % |
 
-Die Basis der Prozentwerte sind 40 vorhandene, für die Artikeldetailansicht geeignete Platzierungen. Die Matrix enthält außerdem 110 Detail- oder Unterfeldeinträge, 49 Fachaktionen innerhalb dieser Komponenten, 10 geschützte oder separat geführte Bereiche und 6 nicht vorhandene Funktionen. Diese Zeilen erläutern den Umfang der registrierten Einheiten und stehen außerhalb des Nenners. Ein Merkmal, ein Produktvideo oder eine Stücklistenzeile erzeugt keine neue Registry-ID je Datensatz. Mehrere Verwendungen desselben Fachfelds, etwa SKU im Anlegedialog und in der Übersicht, bleiben ein Fachfeld.
+Die Basis der Prozentwerte sind 40 vorhandene, für die Artikeldetailansicht geeignete Platzierungen. Die Matrix enthält außerdem 108 Detail- oder Unterfeldeinträge, 49 Fachaktionen innerhalb dieser Komponenten, 10 geschützte oder separat geführte Bereiche und 6 nicht vorhandene Funktionen. Diese Zeilen erläutern den Umfang der registrierten Einheiten und stehen außerhalb des Nenners. Ein Merkmal, ein Produktvideo oder eine Stücklistenzeile erzeugt keine neue Registry-ID je Datensatz. Mehrere Verwendungen desselben Fachfelds, etwa SKU im Anlegedialog und in der Übersicht, bleiben ein Fachfeld. Bestand und Setverfügbarkeit der nativen Übersicht haben in Studio ihre eigenen Platzierungen.
 
 Die [maschinenlesbare Coverage-Matrix](orbit-studio-03-coverage.json) enthält UI-Pfad und Quellvertrag, konkrete API-Pfade, Modus, Lizenz, Rechte, Pflichtstatus und Speichergrenzen. Untereinträge übernehmen die gemeinsamen Eigenschaften ihrer Komponente über `inherits` und überschreiben abweichende Rechte, API-Pfade oder Prüfungen explizit.
 
@@ -26,17 +26,17 @@ Die [maschinenlesbare Coverage-Matrix](orbit-studio-03-coverage.json) enthält U
 | Hersteller und Marke | `erp.article.manufacturerPartNumber` | **Herstellerartikelnummer (HAN/MPN)**. Optional. Validierte Herstellerkennung. Keine Eindeutigkeit im Scanner-Namensraum. |
 | Stammdaten | `erp.article.condition` | **Artikelzustand**. Optional oder aus dem gespeicherten Artikel abgeleitet. |
 | Stammdaten | `erp.article.articleType` | **Artikeltyp**. Fachwert mit Domänenstandard. Typ, Lagerführung und bestehende Bezüge begrenzen Änderungen. |
-| Freigaben | `erp.article.salesEnabled` | **Verkauf freigeben**. Optional oder aus dem gespeicherten Artikel abgeleitet. |
-| Freigaben | `erp.article.purchasingEnabled` | **Einkauf freigeben**. Optional oder aus dem gespeicherten Artikel abgeleitet. |
+| Freigaben | `erp.article.salesEnabled` | **Verkauf aktiv**. Optional oder aus dem gespeicherten Artikel abgeleitet. |
+| Freigaben | `erp.article.purchasingEnabled` | **Einkauf aktiv**. Optional oder aus dem gespeicherten Artikel abgeleitet. |
 | Freigaben | `erp.article.stockMode` | **Bestandsführung**. Typabhängig. Dienstleistung und Handelsset folgen der Bestandslogik des Artikeltyps. Aktive Bestandsbezüge können einen Wechsel sperren. |
-| Stammdaten | `erp.article.releaseDate` | **Einführungsdatum**. Optional. Bei zwei Terminen spätestens am Auslaufdatum. |
-| Stammdaten | `erp.article.discontinueDate` | **Auslaufdatum**. Optional. Bei zwei Terminen frühestens am Einführungsdatum. |
+| Stammdaten | `erp.article.releaseDate` | **Erscheinungsdatum**. Optional. Bei zwei Terminen spätestens am Auslaufdatum. |
+| Stammdaten | `erp.article.discontinueDate` | **Auslaufdatum**. Optional. Bei zwei Terminen frühestens am Erscheinungsdatum. |
 | Stammdaten | `erp.article.successorArticleId` | **Nachfolgeartikel**. Optional. Kein Selbstbezug und kein Zyklus. Kandidaten aus dem zugänglichen Projektbestand. |
 | Kaufmännische Angaben | `erp.article.originCountry` | **Ursprungsland**. Optional. Gültiger zweistelliger ISO-3166-Code. |
-| Kaufmännische Angaben | `erp.article.customsCode` | **Warennummer**. Erforderlich, wenn ein Zolltarifsystem angegeben ist. |
-| Kaufmännische Angaben | `erp.article.customsSystem` | **Zolltarifsystem**. Optional. Nur zusammen mit einer Warennummer. |
+| Kaufmännische Angaben | `erp.article.customsCode` | **Zolltarifnummer**. Erforderlich, wenn ein Zolltarifsystem angegeben ist. |
+| Kaufmännische Angaben | `erp.article.customsSystem` | **Zollsystem**. Optional. Nur zusammen mit einer Warennummer. |
 | Kaufmännische Angaben | `erp.article.taxClassId` | **Steuerklasse**. Optional. Eine neu zugeordnete Steuerklasse muss im Projekt aktiv sein. |
-| Interne Informationen | `erp.article.internalNote` | **Interne Notiz**. Optional oder aus dem gespeicherten Artikel abgeleitet. |
+| Interne Informationen | `erp.article.internalNote` | **Interne Bemerkung**. Optional oder aus dem gespeicherten Artikel abgeleitet. |
 
 SKU und Basiseinheit sind in der Vollansicht lesbar. Ihre Eingabe bleibt im nativen Anlegedialog. Die Artikelbezeichnung ist bei Veröffentlichung eines Layouts im Bearbeitungsmodus erreichbar zu halten. Für die Warennummer greift die vorhandene bedingte Pflicht bei gesetztem Zollsystem. Stammdatenänderungen bleiben ein Artikel-PATCH. Neu verfügbare optionale Felder verändern vorhandene Publikationen des Piloten nicht.
 
@@ -44,7 +44,7 @@ SKU und Basiseinheit sind in der Vollansicht lesbar. Ihre Eingabe bleibt im nati
 
 | Komponente und ID | Inhalte | Speichergrenze |
 | --- | --- | --- |
-| **Artikelübersicht** `inventory.article.overview` | Artikelnummer und kanonische Bezeichnung, Einheit, Bestand, reserviert und verfügbar, Stücklistenzustand und Setübersicht. | Anzeige aus dem bereits geladenen Artikel. Keine Mutation. |
+| **Artikelübersicht** `inventory.article.overview` | Artikelnummer und kanonische Bezeichnung, Einheit. | Anzeige aus dem bereits geladenen Artikel. Keine Mutation. |
 | **Warengruppe und Artikel-Tags** `inventory.article.classification` | Warengruppe auswählen, Artikel-Tags auswählen, Abgeleitete Namen, Tagfarbe und Status. | Gemeinsamer Artikel-PATCH. Katalogänderungen sind separat. |
 | **Kategorien und Hauptkategorie** `inventory.article.categories` | Zugeordnete Kategorien und Pfade, Hauptkategorie, Geerbte und inaktive Kategorien. | Gemeinsamer Artikel-PATCH. |
 | **Merkmale** `inventory.article.attributes` | Merkmalsgruppe, Definition, Typ und Einheit, Textwert, Zahl und Dezimalwert, Ja/Nein, Datumswert, Einzel- und Mehrfachoptionen, Regelstandard und effektiver Wert, Quellwert, Variantenstandard und explizit leer, Pflichtfeldstatus, Konflikte und Regelhinweise. | Gemeinsamer Artikel-PATCH. |
@@ -63,9 +63,11 @@ SKU und Basiseinheit sind in der Vollansicht lesbar. Ihre Eingabe bleibt im nati
 | **Bezugsquellen und Einkaufspreisvergleich** `inventory.article.supplier-sources` | Lieferant, Lieferantenartikelnummer und Lieferantenbezeichnung, Lieferzeit und Herkunft des Lieferzeitwerts, Verpackungseinheit und Umrechnung, Mindest- und Bestellschrittmenge im Preisvergleich, Direktversand und vorgesehene Lieferbedingungen, Bevorzugte Quelle und Archivstatus, Vergleichsmenge, Preisdatum, Währung und Lieferland, Mengenstaffeln, Einkaufspreise und Preisvergleich. | Artikelansicht liest Bezugsquellen. Bevorzugte Quelle wird nach Bestätigung separat mit erwarteter Revision und Referenz geändert. Preis- und Lieferantenpflege führt in Purchasing. |
 | **Produktsicherheit** `inventory.article.safety` | Identität, Modell, Herstellerkontakt, verantwortliche Stelle, Warnhinweise, Konformität, WEEE, Batterien, Transport, Energiekennzeichnung, Länderregeln, Rückrufe, Prüfprofile und Prüfstatus. | Eigener Produktsicherheitsentwurf und unabhängige Versionen für technische Angaben, Länderregeln, Prüfprofile und Rückrufe. Keine fachlichen Schreiboperationen auf Render. |
 | **Bilder und Produktvideos** `inventory.article.media` | Bilder, Produktvideos, Rollen, Primärbild, Vorschaubild und Reihenfolge, Titel, Alternativtext, Beschreibung, Sprache und dekoratives Bild, Geerbte Medien, Variantenoptionen, Bildpräferenz und Ausschluss, Sichtbarkeit, blockierte Zuordnung, externer Verweis und freigegebene Version. | Bestehende Medienzuordnungen und Dateiaktionen mit separaten Revisionen. Keine Datei oder vertrauliche URL wird Bestandteil der Layoutkonfiguration. |
-| **Dokumente, Versionen und Datenblatt** `inventory.article.documents` | Dokumentart, Zuordnung, Version, Freigabe und Sichtbarkeit, Dokumenttitel, Sprache, Versionsbezeichnung, Ausstellungsdatum, Gültigkeit, Aussteller und Änderungsnotiz, Download, Freigabestatus, Sicherheitsprüfung und lizenzabhängige Auslieferung, Quellen, Sprache und Ziel für vorhandenes PDF-Datenblatt. | Abgetrennte Datei- und Versionsoperationen. Datenblatt wird erst durch die vorhandene bewusste Fachaktion erstellt. |
+| **Dokumente, Versionen und Datenblatt** `inventory.article.documents` | Dokumentart, Zuordnung, Version, Freigabe und Sichtbarkeit, Dokumenttitel, Sprache, Versionsbezeichnung, Ausstellungsdatum, Gültigkeit, Aussteller und Änderungsnotiz, Download, Freigabestatus, Sicherheitsprüfung und geschützte Auslieferung, Quellen, Sprache und Ziel für vorhandenes PDF-Datenblatt. | Abgetrennte Datei- und Versionsoperationen. Datenblatt wird erst durch die vorhandene bewusste Fachaktion erstellt. |
 
-Zugriff auf Lieferantenbezugsquellen setzt ein aktives, zugängliches Purchasing voraus. Der Vergleich zieht zusätzlich `purchasing.prices.read` und den Inventory-Lesezugriff heran. Das native Panel zeigt den Vergleich nur im freigegebenen Einkaufs-Kontext. Medien, Dokumente, Länderregeln, Rückrufe und Prüfprofile behalten ihre abgestuften Rechte. Der Artikelwechsel oder ein Layoutwechsel ersetzt keine Fachaktion.
+An der Artikelnavigation stehen `Standardbereiche öffnen` und `Zum Artikellayout` zur Verfügung. Benötigt ein bereits geänderter Wert ein ausgeblendetes Bedienelement, leitet der Artikel in den vorhandenen berechtigten Standardbereich. Direkte Einstiege in Länderregeln, Rückrufe oder Transportdaten und der Auftragskontext der Sicherheitsprüfung verwenden die nativen Fachpfade. Beim ersten Besuch wird der jeweilige Studio-Bereich geladen. Bereits besuchte Bereiche behalten ihren lokalen Zustand, solange der Artikel geöffnet bleibt. Inaktive Effekte können beim Wiederanzeigen erneut lesen.
+
+Zugriff auf Lieferantenbezugsquellen setzt ein aktives, zugängliches Purchasing voraus. Der Vergleich zieht zusätzlich `purchasing.prices.read` und den Inventory-Lesezugriff heran. Das native Panel zeigt den Vergleich nur im freigegebenen Einkaufskontext und lädt Preisangaben erst nach einer Vergleichsanfrage. Medien, Dokumente, Länderregeln, Rückrufe und Prüfprofile behalten ihre abgestuften Rechte. Der Artikelwechsel oder ein Layoutwechsel ersetzt keine Fachaktion.
 
 ## Geschützte Bereiche und eigene Arbeitsflächen
 

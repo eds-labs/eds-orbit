@@ -1,5 +1,15 @@
 # Requirements traceability
 
+## Orbit Studio 03 full article workspace (local, 2026-12-09)
+
+| Requirement | Implementation / verification |
+| --- | --- |
+| CF-018 and UX-006 | All eligible Inventory article fields and panels are registered for the full view. The Studio structure shares the existing Inventory state and workspace controls. See `inventory-full.test.ts` and `orbit-studio-full.spec.ts`. |
+| UX-015 | Inventory read and write authority continues to govern Studio runtime and record actions. Purchasing information requires the separate owning module and permission. See `orbit-studio.integration.test.ts` and the component coverage matrix. |
+| ART-001–003, ART-005–007, ART-017 and ART-025 | The existing registry IDs and authoritative article draft remain in use. See `article-studio-fields.test.tsx`, the current Inventory master integration test and the AP03 audit. |
+
+See the [article coverage audit](erp/requirements/orbit-studio-03-article-catalog.md) and [implementation record](plans/ORBIT_STUDIO_03.md).
+
 ## Orbit Studio 02 references (local, 2026-12-09)
 
 | Requirement | Implementation / verification |

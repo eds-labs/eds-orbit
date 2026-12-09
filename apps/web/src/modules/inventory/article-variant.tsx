@@ -9,7 +9,10 @@ import {
   variantGroupHref,
   type ArticleVariant,
 } from "./variant-api";
-import { VariantChildMasterPanel } from "./variant-master-form";
+import {
+  VariantChildMasterPanel,
+  type VariantChildDraftState,
+} from "./variant-master-form";
 import styles from "./variants.module.css";
 
 export function ArticleVariantInfo({
@@ -18,12 +21,14 @@ export function ArticleVariantInfo({
   locale,
   editable,
   onSaved,
+  onDraftStateChange,
 }: {
   base: string;
   articleId: string;
   locale: Locale;
   editable: boolean;
   onSaved?: () => void;
+  onDraftStateChange?: (state: VariantChildDraftState) => void;
 }) {
   const { project } = useWorkspace();
   const L = (de: string, en: string) => (locale === "de" ? de : en);
@@ -65,7 +70,14 @@ export function ArticleVariantInfo({
         )}
       </div>
       <p>{child.label}</p>
-      <VariantChildMasterPanel base={base} articleId={articleId} locale={locale} editable={editable} onSaved={onSaved} />
+      <VariantChildMasterPanel
+        base={base}
+        articleId={articleId}
+        locale={locale}
+        editable={editable}
+        onSaved={onSaved}
+        onDraftStateChange={onDraftStateChange}
+      />
     </div>
   );
 }

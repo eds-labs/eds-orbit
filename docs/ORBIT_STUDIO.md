@@ -454,3 +454,49 @@ Studio 03 can apply the validated ownership boundaries to the rest of the
 article workspace. Prioritize a permissions-and-data contract for each
 additional native panel and protect the distinct save boundaries for stock
 bookings, assets, and variant actions.
+
+## Studio 03 full article workspace
+
+`inventory.article.detail` describes the full Inventory record. The original
+`inventory.article.general` view keeps its own revision history and field IDs.
+`ORBIT_STUDIO_ARTICLE_FULL` defaults to `false` independently of the older
+pilot flags. When it is disabled, the full article opens the original or pilot
+workspace for the active configuration. No Studio migration rewrites a pilot
+revision. Both views use the same validated JSON layout and revision storage.
+
+The full layout covers the current article master, identifiers, localized rich
+text, classification, field rules, variants, stock, supplier sources, sets,
+relations, safety, and media or documents. Panels with no active data owner or
+permissions are omitted from runtime navigation. Existing create and quick-edit
+entry points retain their domain workflows. Lifecycle changes and the shared
+record save remain protected controls. Separate confirmations, version checks,
+authorization and save boundaries remain with their native Inventory or
+Purchasing component. The article shell warns before leaving with unsaved
+Studio variant inheritance. Its edits use the variant panel’s own save action.
+
+The shared validator requires the article name and keeps the customs code
+reachable in edit mode because the existing domain may require it. Dynamic
+attribute rules depend on category assignments and the current entity. The
+protected native workflow remains the recovery path if a customized layout
+omits a required category editor, dynamic attribute or a field needed to repair
+an invalid value. Presentation rules never make a hidden field writable or grant
+access to a purchasing panel.
+
+When registering a new component, identify its actual lease on the owning state:
+
+| Example | Runtime contract |
+| --- | --- |
+| Categories and primary category | Render the existing controlled panel against the shared article draft. Validate its assignment and retain sparse save semantics. |
+| Stock positions and summary | Reuse authorized record or ledger reads. The rendered view cannot initiate a movement. |
+| Bill of materials | Preserve the separate bundle draft, authorization, version, save and conflict handling. |
+| Stock booking, media and datasheets | The registry declares placement and a synthetic preview. Only the native visibly invoked action may call the existing booking or file operation. |
+| Supplier sources | Require the owning project module, its entitlement and purchasing access before mounting. Each read, compare and write retains its server permission. |
+
+Register the stable ID, supported modes, data requirements, access, minimum
+width, allowed properties and resource ownership in the component registry.
+Supply the owning renderer and a synthetic preview. Test every action that can
+have a side effect. For a locale-specific delivered view use stable node IDs so
+published layouts and deep links keep their meaning.
+
+The [implementation record](plans/ORBIT_STUDIO_03.md) provides the coverage
+matrix, exceptions, local verification and manual acceptance steps.

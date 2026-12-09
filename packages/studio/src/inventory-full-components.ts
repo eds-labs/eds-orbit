@@ -180,21 +180,14 @@ export const fullArticleStudioComponents: readonly StudioComplexComponent[] = [
     dataNeeds: ["article.master.eligibility"],
   }),
   articleComponent("stockPositions", {
-    label: text(
-      "Bestände und Lagerbewegungen",
-      "Stock positions and movements",
-    ),
+    label: text("Lagerpositionen", "Stock positions"),
     description: text(
       "Nutzt die vorhandene Lageransicht mit Standort und berechtigten Positionsaktionen.",
       "Uses the existing stock view with locations and authorized position actions.",
     ),
     category: "table",
     state: "own",
-    dataNeeds: [
-      "article.positions",
-      "article.movements",
-      "inventory.locations",
-    ],
+    dataNeeds: ["article.positions", "inventory.locations"],
   }),
   articleComponent("stockBooking", {
     label: text("Bestandsbuchung", "Stock booking"),

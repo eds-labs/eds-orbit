@@ -58,6 +58,7 @@ import { platformContributions } from "../platform/modules/platform-contribution
 import type { RoutesContribution } from "../platform/http/routes.ts";
 import { registerStudioRoutes } from "../platform/studio/routes.ts";
 import { advancedArticleStudioView, articleStudioView } from "../../../../packages/studio/src/inventory.ts";
+import { fullArticleStudioView } from "../../../../packages/studio/src/inventory-full.ts";
 import { partnerContactStudioView } from "../../../../packages/studio/src/crm.ts";
 import { READ as crmRead, WRITE as crmWrite } from "./crm/permissions.ts";
 import { READ as inventoryRead, WRITE as inventoryWrite } from "./inventory/permissions.ts";
@@ -131,7 +132,12 @@ export function moduleRegistry(): ValidatedRegistry {
 export const applicationPlatformRoutes: RoutesContribution = (context) => {
   platformContributions.routes?.(context);
   directFulfillmentRoutes(context);
-  const { ORBIT_STUDIO_ARTICLE, ORBIT_STUDIO_ADVANCED, ORBIT_STUDIO_PARTNER } = context.config;
+  const {
+    ORBIT_STUDIO_ARTICLE,
+    ORBIT_STUDIO_ARTICLE_FULL,
+    ORBIT_STUDIO_ADVANCED,
+    ORBIT_STUDIO_PARTNER,
+  } = context.config;
   registerStudioRoutes(context, [
     ...(ORBIT_STUDIO_ARTICLE === "true"
       ? [{
@@ -139,6 +145,9 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
           runtimeRead: inventoryRead,
           runtimeWrite: inventoryWrite,
         }]
+      : []),
+    ...(ORBIT_STUDIO_ARTICLE_FULL === "true"
+      ? [{ view: fullArticleStudioView, runtimeRead: inventoryRead, runtimeWrite: inventoryWrite }]
       : []),
     ...(ORBIT_STUDIO_PARTNER === "true"
       ? [{ view: partnerContactStudioView, runtimeRead: crmRead, runtimeWrite: crmWrite }]

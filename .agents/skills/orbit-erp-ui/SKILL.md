@@ -45,3 +45,11 @@ For Studio-enabled detail views, keep one domain-owned draft across the tree and
 Register stable field and component IDs and version the delivered layout. Preserve
 custom publications across updates. See the [Studio 02 integration guides](../../../docs/ORBIT_STUDIO.md#studio-02-detail-layouts)
 for conditional presentation, registered components, schema compatibility and error focus.
+
+When adding or changing ERP controls in a Studio-enabled detail view, update
+its Field Registry or Component Registry in the same change. Record controls
+that belong in a protected action bar or native editor in the view's coverage
+matrix. Protect the original data owner, validation, license and write boundary.
+Optional additions belong in the delivered standard where useful. Existing
+custom publications keep their saved placements. Add a compatibility check for
+newly mandatory input. See the [full article integration](../../../docs/ORBIT_STUDIO.md#studio-03-full-article-workspace).

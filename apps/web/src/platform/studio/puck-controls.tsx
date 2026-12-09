@@ -30,6 +30,7 @@ import {
   studioLayoutTypes,
   validateStudioLayout,
   walkStudioNodes,
+  type StudioField,
   type StudioLayoutType,
   type StudioMode,
   type StudioNode,
@@ -82,7 +83,10 @@ type LibraryItem = {
   category: Category;
   section: string;
   description?: string;
-  fieldId?: string;
+  registryId?: string;
+  fieldType?: StudioField["dataType"];
+  readOnly?: boolean;
+  license?: string;
   required?: boolean;
   unavailable?: boolean;
   singleton?: boolean;
@@ -96,7 +100,13 @@ function libraryItems(detail: StudioDetail, locale: Locale): LibraryItem[] {
       category: "fields" as const,
       section: field.category[locale],
       description: field.description?.[locale] ?? field.helpText?.[locale],
-      fieldId: field.id,
+      registryId: field.id,
+      fieldType: field.dataType,
+      readOnly:
+        !field.writePermission ||
+        field.modes.every(
+          (mode) => mode === "view" || field.readOnlyIn.includes(mode),
+        ),
       required:
         field.requiredIn.length > 0 ||
         Object.values(
@@ -140,6 +150,8 @@ function libraryItems(detail: StudioDetail, locale: Locale): LibraryItem[] {
         category,
         section: categoryLabels[category][locale],
         description: component.description?.[locale],
+        registryId: component.id,
+        license: component.license,
         unavailable: component.status === "deprecated",
         singleton: !component.repeatable,
       };
@@ -367,11 +379,15 @@ export function StudioPuckLibrary({
 }) {
   const labelId = useId();
   const categoryId = useId();
+  const placementId = useId();
+  const fieldTypeId = useId();
   const de = locale === "de";
   const data = useStudioPuck((store) => store.appState.data);
   const getPuck = useGetPuck();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
+  const [placement, setPlacement] = useState("");
+  const [fieldType, setFieldType] = useState("");
   const q = query.trim().toLocaleLowerCase(locale);
   const placements = collectPlacements(data.content);
   const used = new Set(placements.map((item) => item.type));
@@ -388,11 +404,32 @@ export function StudioPuckLibrary({
   const selected = useStudioPuck((store) => store.selectedItem?.props.id);
   const selection = placements.find((node) => node.id === selected);
 
+  const fieldTypes = {
+    string: "Text",
+    reference: de ? "Referenz" : "Reference",
+    enum: de ? "Auswahl" : "Selection",
+    number: de ? "Zahl" : "Number",
+    boolean: de ? "Ja/Nein" : "Yes/no",
+  } satisfies Record<StudioField["dataType"], string>;
+
   for (const item of library) {
     if (category && item.category !== category) continue;
     if (
+      layoutType &&
+      fieldType &&
+      (!category || category === "fields") &&
+      item.fieldType !== fieldType
+    )
+      continue;
+    if (
+      layoutType &&
+      placement &&
+      used.has(item.type) !== (placement === "placed")
+    )
+      continue;
+    if (
       q &&
-      !`${item.name} ${item.section} ${item.fieldId ?? ""} ${item.description ?? ""}`
+      !`${item.name} ${item.section} ${item.registryId ?? ""} ${item.description ?? ""}`
         .toLocaleLowerCase(locale)
         .includes(q)
     )
@@ -464,6 +501,53 @@ export function StudioPuckLibrary({
           </select>
         </div>
       )}
+      {layoutType && (
+        <>
+          <div>
+            <FieldLabel htmlFor={placementId}>
+              {de ? "Platzierung" : "Placement status"}
+            </FieldLabel>
+            <select
+              id={placementId}
+              className="input"
+              value={placement}
+              onChange={(event) => setPlacement(event.target.value)}
+            >
+              <option value="">
+                {de ? "Alle Platzierungen" : "All placements"}
+              </option>
+              <option value="placed">
+                {de ? "Bereits platziert" : "Already placed"}
+              </option>
+              <option value="unused">
+                {de ? "Noch nicht platziert" : "Not yet placed"}
+              </option>
+            </select>
+          </div>
+          {(category === "fields" || !category) && (
+            <div>
+              <FieldLabel htmlFor={fieldTypeId}>
+                {de ? "Feldtyp" : "Field type"}
+              </FieldLabel>
+              <select
+                id={fieldTypeId}
+                className="input"
+                value={fieldType}
+                onChange={(event) => setFieldType(event.target.value)}
+              >
+                <option value="">
+                  {de ? "Alle Feldtypen" : "All field types"}
+                </option>
+                {Object.entries(fieldTypes).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </>
+      )}
       {groups.size ? (
         Array.from(groups, ([section, items]) => (
           <section key={section} aria-label={section}>
@@ -525,13 +609,23 @@ export function StudioPuckLibrary({
                         </Button>
                       )}
                     </div>
-                    {layoutType && (item.description || item.required) && (
-                      <small className={styles.libraryHint}>
-                        {item.required &&
-                          (de ? "Pflichtfeld. " : "Required field. ")}
-                        {item.description}
-                      </small>
-                    )}
+                    {layoutType &&
+                      (item.description ||
+                        item.required ||
+                        item.readOnly ||
+                        item.license) && (
+                        <small className={styles.libraryHint}>
+                          {item.required &&
+                            (de ? "Pflichtfeld. " : "Required field. ")}
+                          {item.readOnly &&
+                            (de ? "Schreibgeschützt. " : "Read only. ")}
+                          {item.license &&
+                            (de
+                              ? `Lizenz: ${item.license}. `
+                              : `License: ${item.license}. `)}
+                          {item.description}
+                        </small>
+                      )}
                   </div>
                 );
               })}

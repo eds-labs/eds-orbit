@@ -26,6 +26,8 @@ for (const port of [4320, 4321]) {
   });
 }
 const children: ChildProcess[] = [];
+const studioMode = process.env.E2E_STUDIO;
+const advancedStudio = studioMode === "advanced" || studioMode === "full";
 const env = {
   ...process.env,
   ORBIT_API_ORIGIN: "http://127.0.0.1:4321",
@@ -35,13 +37,13 @@ const env = {
   E2E_SOCIAL: "1",
   E2E_CMS: "1",
   E2E_AGENTS: "1",
-  ...(process.env.E2E_STUDIO
+  ...(studioMode
     ? {
         E2E_INVENTORY: "1",
-        ORBIT_STUDIO_ARTICLE:
-          process.env.E2E_STUDIO === "off" ? "false" : "true",
-        ORBIT_STUDIO_ADVANCED: process.env.E2E_STUDIO === "advanced" ? "true" : "false",
-        ORBIT_STUDIO_PARTNER: process.env.E2E_STUDIO === "advanced" ? "true" : "false",
+        ORBIT_STUDIO_ARTICLE: studioMode === "off" ? "false" : "true",
+        ORBIT_STUDIO_ARTICLE_FULL: studioMode === "full" ? "true" : "false",
+        ORBIT_STUDIO_ADVANCED: advancedStudio ? "true" : "false",
+        ORBIT_STUDIO_PARTNER: advancedStudio ? "true" : "false",
       }
     : {}),
 };
@@ -132,15 +134,22 @@ try {
     ".runtime/sidebar-web.log",
   );
   await ready(web, "http://localhost:4320");
-  if (process.env.E2E_STUDIO) {
-    await run([
-      ...(process.env.E2E_STUDIO === "advanced"
-        ? ["apps/web/tests/orbit-studio-advanced.spec.ts", "apps/web/tests/orbit-studio-crm.spec.ts"]
-        : ["apps/web/tests/orbit-studio.spec.ts"]),
-      ...(process.env.E2E_STUDIO === "off"
-        ? ["apps/web/tests/inventory-article-master.spec.ts", "apps/web/tests/orbit-studio-crm.spec.ts"]
-        : []),
-    ]);
+  if (studioMode) {
+    const spec = (name: string) => `apps/web/tests/${name}.spec.ts`;
+    const cases =
+      studioMode === "full"
+        ? [spec("orbit-studio-full")]
+        : studioMode === "advanced"
+          ? [spec("orbit-studio-advanced"), spec("orbit-studio-crm")]
+          : [spec("orbit-studio")];
+    if (studioMode === "off") {
+      cases.push(
+        spec("inventory-article-master"),
+        spec("orbit-studio-crm"),
+        spec("orbit-studio-full"),
+      );
+    }
+    await run(cases);
   } else {
     await run(["-c", "scripts/business-sidebar-browser.config.ts"]);
     await run([

@@ -1,5 +1,13 @@
 # Implementation status
 
+## Orbit Studio 03 full article workspace (2026-12-09, local)
+
+The full Inventory article workspace registers existing fields, panels and safe
+placement for domain actions behind `ORBIT_STUDIO_ARTICLE_FULL`. Protected
+record controls and the authorized native fallback preserve existing validation
+and independent save boundaries. Earlier article pilot publications retain
+their original registered view. See the [implementation record](plans/ORBIT_STUDIO_03.md).
+
 ## Orbit Studio 02 detail layouts (2026-12-09, local)
 
 The article master-data and business partner contact pilots use the shared Studio

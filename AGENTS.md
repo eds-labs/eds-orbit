@@ -207,5 +207,6 @@ Mindestens zu prüfen sind `.agentic/quality-gates/definition-of-done.md`, `.age
 - Consult the [ERP requirements catalog](docs/erp/requirements/README.md) for every ERP task. Reference the existing requirement IDs in implementation notes, issues, and pull requests.
 - Review existing data models, migrations, functions, and tests before changing ERP behavior. A requirement may be derived, configured, or handled in the workflow without a persisted field.
 - Follow the existing module boundaries, tenant isolation, activation, and licensing rules.
+- For a Studio-enabled view, register every new business field and eligible UI component as part of the owning feature. Keep stable IDs, authorize reads and writes in the owning module, and update the delivered layout when required. An optional field must not rewrite a custom publication. Record protected controls and unsupported integrations in the view's coverage matrix, with evidence, and extend its coverage and compatibility tests.
 - Update the separate implementation status after completing ERP work. Mark a layer verified only with a review date and reproducible evidence for that layer.
 - Keep requirement IDs stable. Requirement removal or a substantive catalog change needs documented review. Use the validated import preview and changelog for reviewed changes.

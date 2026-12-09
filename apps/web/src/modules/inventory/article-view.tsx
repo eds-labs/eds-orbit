@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -35,6 +35,7 @@ import {
   restrictedInventoryError,
 } from "./inventory-request-error";
 import { useInventoryQuery } from "./use-inventory-query";
+import type { VariantChildDraftState } from "./variant-master-form";
 
 export function InventoryArticleView() {
   const { project, identity, locale } = useWorkspace();
@@ -133,16 +134,25 @@ function ArticlePage({
   useEffect(() => {
     if (sharesDraft) ensureArticleReturn(scopeKey, articleId);
   }, [articleId, scopeKey, sharesDraft]);
+  const [variantDraft, setVariantDraft] = useState<VariantChildDraftState>({
+    dirty: false,
+    saving: false,
+  });
   const transition = useRecordTransition({
-    dirty: draft.dirty || bundleDraft.dirty || relationDraft.dirty || safetyDraft.dirty,
-    saving: draft.saving || bundleDraft.saving || relationDraft.saving || safetyDraft.saving,
+    dirty: draft.dirty || bundleDraft.dirty || relationDraft.dirty || safetyDraft.dirty || variantDraft.dirty,
+    saving: draft.saving || bundleDraft.saving || relationDraft.saving || safetyDraft.saving || variantDraft.saving,
+    saveBlockReason: variantDraft.dirty
+      ? locale === "de"
+        ? "Speichere die Variantenvererbung in ihrem Abschnitt oder verwirf den Entwurf."
+        : "Save the inheritance settings in the Variants section or discard the draft."
+      : undefined,
     save: async () =>
       (!draft.dirty || await draft.save()) &&
       (!bundleDraft.dirty || await bundleDraft.save()) &&
       (!relationDraft.dirty || await relationDraft.save()) &&
       (!safetyDraft.dirty || await safetyDraft.save()),
     discard: () => { draft.discard(); bundleDraft.discard(); relationDraft.discard(); safetyDraft.discard(); },
-    preserveDraftOnPath: sharesDraft ? listHref : undefined,
+    preserveDraftOnPath: sharesDraft && !variantDraft.dirty && !variantDraft.saving ? listHref : undefined,
     locale,
   });
   const de = locale === "de";
@@ -194,6 +204,7 @@ function ArticlePage({
             write={write && !error}
             locale={locale}
             onChanged={detail.refresh}
+            onStudioVariantState={setVariantDraft}
             onShowCategory={(categoryId) =>
               transition.run(() => {
                 rememberArticleList(scopeKey, {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { patch, post } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import {
@@ -369,18 +369,22 @@ const sourceFields: Record<Scalar, keyof Defaults> = {
   primaryCategory: "primaryCategoryId",
 };
 
+export type VariantChildDraftState = { dirty: boolean; saving: boolean };
+
 export function VariantChildMasterPanel({
   base,
   articleId,
   locale,
   editable,
   onSaved,
+  onDraftStateChange,
 }: {
   base: string;
   articleId: string;
   locale: Locale;
   editable: boolean;
   onSaved?: () => void;
+  onDraftStateChange?: (state: VariantChildDraftState) => void;
 }) {
   const L: Localize = (de, en) => (locale === "de" ? de : en);
   const id = useId();
@@ -391,6 +395,10 @@ export function VariantChildMasterPanel({
   const [reset, setReset] = useState<Scalar[]>([]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
+  const dirty = Boolean(draft);
+  useEffect(() => {
+    onDraftStateChange?.({ dirty, saving: pending });
+  }, [dirty, pending, onDraftStateChange]);
   const view = fresh ?? loaded.data;
   if (!view)
     return loaded.error ? (
@@ -434,6 +442,7 @@ export function VariantChildMasterPanel({
     if (!draft || !view) return;
     setError(undefined);
     setPending(true);
+    let saved = false;
     try {
       const result = await patch<Child>(path, {
         ...draft,
@@ -444,11 +453,13 @@ export function VariantChildMasterPanel({
       setFresh(result);
       setDraft(undefined);
       setReset([]);
+      saved = true;
       onSaved?.();
     } catch (problem) {
       setError(issueText(problem, L));
     } finally {
       setPending(false);
+      onDraftStateChange?.({ dirty: !saved, saving: false });
     }
   }
   const disabled = !editable || pending;

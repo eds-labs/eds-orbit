@@ -12542,6 +12542,7 @@
         "tests": "partial"
       },
       "evidence": [
+        "packages/studio/src/inventory-full.test.ts",
         "packages/studio/src/layout-v2.test.ts",
         "docs/ORBIT_STUDIO.md#focused-local-verification",
         "apps/api/tests/orbit-studio.integration.test.ts",
@@ -12552,12 +12553,13 @@
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP Studio 03 — Extends the registered Inventory article detail view and keeps project-scoped pilot revisions compatible.",
         "AP Studio 02 — Adds validated layout types, scoped publication and schema evolution for the Inventory article and CRM contact pilots.",
         "AP Studio 01 — Versioned detail layouts cover eight registered Inventory fields in the full article master-data area. This is a local, default-off reference.",
         "Further coverage — Extend the layout and permission contracts to user-defined fields and other supported ERP views.",
         "Audit dependencies — CF-001, CF-016, CF-019, UX-006"
       ],
-      "lastReviewedAt": "2026-12-09T17:03:00Z"
+      "lastReviewedAt": "2026-12-09T18:24:00Z"
     },
     {
       "requirementId": "CF-019",
@@ -12794,6 +12796,7 @@
         "tests": "partial"
       },
       "evidence": [
+        "apps/web/tests/orbit-studio-full.spec.ts",
         "apps/web/tests/orbit-studio-advanced.spec.ts",
         "docs/erp/requirements/navigation-dashboard-favorites.md#local-verification",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ux-006"
@@ -12801,13 +12804,14 @@
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP Studio 03 — Adds configurable detail navigation across the full Inventory article workspace with a native fallback.",
         "AP Studio 02 — The full article and CRM contact pilots add configurable detail trees, tabs, responsive navigation and stable deep links.",
         "The ERP tree and existing record navigation share a single context slot. Broader adoption in future record workspaces remains open.",
         "Observed — The Inventory detail deep link uses ArticleSections in the context slot. The full view shares the quick form/draft and returns to list context.",
         "Gap or follow-up — Finish domain sections as their owner APIs land and roll the navigation/edit data pattern out to intended record types.",
         "Audit dependencies — UX-004, UX-005, CF-018"
       ],
-      "lastReviewedAt": "2026-12-09T17:03:00Z"
+      "lastReviewedAt": "2026-12-09T18:24:00Z"
     },
     {
       "requirementId": "UX-007",
@@ -12985,18 +12989,20 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-studio-03-coverage.json",
         "apps/api/tests/orbit-studio.integration.test.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ux-015"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP Studio 03 — The full article view retains the owning module authority, designer entitlement and project isolation.",
         "AP Studio 02 — Registry permissions, module access, field reachability and project isolation apply to the two Studio pilots.",
         "Observed — Inventory and shared module roles enforce viewer/editor differences, and portal protected objects use separate grants. No generic field access checks run on article actions.",
         "Gap or follow-up — Define field policies as part of the server owner contract and validate listing, patches, exports and browser redaction.",
         "Audit dependencies — ARC-005, CF-019"
       ],
-      "lastReviewedAt": "2026-12-09T17:03:00Z"
+      "lastReviewedAt": "2026-12-09T18:24:00Z"
     },
     {
       "requirementId": "UX-016",

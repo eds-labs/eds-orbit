@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Activity,
   useEffect,
   useId,
   useRef,
@@ -71,23 +72,44 @@ import { studioViewHref } from "@/platform/studio/paths";
 import {
   advancedArticleStudioView, articleStudioView, articleStockOverviewId, articleTypeSourceId,
 } from "../../../../../packages/studio/src/inventory.ts";
-import { studioFieldVisible, validateStudioLayout, type StudioView } from "../../../../../packages/studio/src/layout.ts";
-import { findStudioField, visibleStudioNode } from "@/platform/studio/layout-navigation";
+import { fullArticleStandardLayout, fullArticleStudioView } from "../../../../../packages/studio/src/inventory-full.ts";
+import { fullArticleStudioComponentIds as componentIds, type FullArticleStudioComponent } from "../../../../../packages/studio/src/inventory-full-components.ts";
+import { studioFieldVisible, validateStudioLayout, type StudioComplexComponent, type StudioView } from "../../../../../packages/studio/src/layout.ts";
+import { findStudioComponent, findStudioField, visibleStudioNode } from "@/platform/studio/layout-navigation";
 import { studioNodeReachable, useStudioNavigation } from "@/platform/studio/layout-runtime";
 import { ArticleStockOverview } from "./article-stock-overview";
 import { articleHref } from "./article-navigation";
 import { ArticleClassificationFields } from "./classification-fields";
 import { ArticleAttributes } from "./article-attributes";
-import { MediaPanel } from "./media-panel";
+import { ArticleStudioMediaResources, MediaPanel } from "./media-panel";
 import { DatasheetAction } from "./media-datasheet";
 import { ArticleVariantInfo } from "./article-variant";
+import type { VariantChildDraftState } from "./variant-master-form";
 import { contentErrorMessage, localizedFieldLabel, LocalizedContentFields } from "./localized-content";
 import { plainText } from "../../../../../packages/content-doc/src/index.ts";
 import { attributeIssueLabel, attributeValueLabel } from "./attribute-value-field";
 import { labelFor } from "./attribute-api";
-import { ArticleAdditionalMasterFields, masterSectionForField } from "./article-master-fields";
+import { ArticleAdditionalMasterFields, ArticleEligibility, masterSectionForField } from "./article-master-fields";
 import { ArticleLifecycleControls } from "./article-lifecycle";
 import { articleMasterMessage, masterFieldLabel, masterStoredValueLabel, masterValueLabel, type ArticleMasterField } from "./article-master-api";
+
+const componentById = new Map<string, FullArticleStudioComponent>(
+  Object.entries(componentIds).map(([name, componentId]) => [componentId, name as FullArticleStudioComponent]),
+);
+
+function studioComponentForIssue(field: ArticleDraftField | null): string | undefined {
+  switch (field) {
+    case "itemGroup":
+    case "tags": return componentIds.classification;
+    case "categoryIds":
+    case "primaryCategoryId": return componentIds.categories;
+    case "attributes": return componentIds.attributes;
+    case "identifiers": return componentIds.identifiers;
+    case "units": return componentIds.units;
+    case "content": return componentIds.content;
+    default: return undefined;
+  }
+}
 
 function tabForField(field: ArticleDraftField, full: boolean, masterField?: ArticleMasterField): ArticleTab {
   if (field === "master") return full ? masterSectionForField(masterField) : "master";
@@ -440,11 +462,13 @@ function Overview({
   location,
   locale,
   L,
+  showStock = true,
 }: {
   article: ArticleDetail;
   location: string;
   locale: Locale;
   L: Localize;
+  showStock?: boolean;
 }) {
   return (
     <section className={styles.stack}>
@@ -466,7 +490,7 @@ function Overview({
           <dd>{article.unit}</dd>
         </div>
       </dl>
-      <ArticleStockOverview article={article} location={location} locale={locale} />
+      {showStock && <ArticleStockOverview article={article} location={location} locale={locale} />}
     </section>
   );
 }
@@ -1303,6 +1327,7 @@ export function ArticleDetails({
   locale,
   onChanged,
   onShowCategory,
+  onStudioVariantState,
   navigation,
   unitCatalog,
 }: {
@@ -1326,25 +1351,33 @@ export function ArticleDetails({
   locale: Locale;
   onChanged: (detail?: ArticleDetail) => void;
   onShowCategory?: (categoryId: string) => void;
+  onStudioVariantState?: (state: VariantChildDraftState) => void;
   navigation?: { kind: "quick" | "full"; action: ReactNode };
   unitCatalog: ReturnType<typeof useInventoryQuery<UnitCatalog>>;
 }) {
   const L: Localize = (de, en) => (locale === "de" ? de : en);
   const id = useId();
+  const studioId = `${id}-studio`;
   const full = navigation?.kind === "full";
   const { features, modules } = useShell();
   const purchasing = modules.find(({ id }) => id === "purchasing");
-  const studioLayout = useInventoryQuery<{ layout: unknown; canEdit: boolean }>(
-    full && features?.studioArticle
-      ? studioDetailPath(projectId, articleStudioView.key) + "/active"
+  const articleId = detail?.id;
+  const fullStudioEnabled = full && features?.studioArticleFull === true;
+  const registeredView: StudioView = fullStudioEnabled
+    ? fullArticleStudioView
+    : features?.studioArticleAdvanced ? advancedArticleStudioView : articleStudioView;
+  const studioLayout = useInventoryQuery<{ layout: unknown; canEdit: boolean; source: "standard" | "published" }>(
+    full && (fullStudioEnabled || features?.studioArticle)
+      ? studioDetailPath(projectId, registeredView.key) + "/active"
       : null,
   );
-  const candidateLayout = studioLayout.data?.layout;
-  const registeredView: StudioView = features?.studioArticleAdvanced ? advancedArticleStudioView : articleStudioView;
-  const validatedLayout = useMemo(
-    () => candidateLayout ? validateStudioLayout(registeredView, candidateLayout) : null,
-    [candidateLayout, registeredView],
-  );
+  const validatedLayout = useMemo(() => {
+    if (!studioLayout.data?.layout) return null;
+    const layout = fullStudioEnabled && studioLayout.data.source === "standard"
+      ? fullArticleStandardLayout(locale)
+      : studioLayout.data.layout;
+    return validateStudioLayout(registeredView, layout);
+  }, [studioLayout.data, fullStudioEnabled, locale, registeredView]);
   const activeStudioLayout = full && validatedLayout?.ok ? validatedLayout.layout : null;
   const showSources = Boolean(purchasing && purchasing.access && moduleUsable(purchasing));
   const purchasingWrite = purchasing?.access === "owner" || purchasing?.access === "editor";
@@ -1354,45 +1387,75 @@ export function ArticleDetails({
   const heading = useRef<HTMLHeadingElement>(null);
   const sectionHeading = useRef<HTMLHeadingElement>(null);
   const booking = useArticleBooking({ scopeKey, base, onConfirmed: onChanged });
-  const [tab, setTab] = useState<{ articleId: string; tab: ArticleTab } | null>(
-    null,
-  );
+  const [tab, setTab] = useState<{ articleId: string; tab: ArticleTab } | null>(null);
   const [savedId, setSavedId] = useState<string | null>(null);
+  const [nativeWorkspace, setNativeWorkspace] = useState<string | null>(null);
+  const [visitedStudioArticleId, setVisitedStudioArticleId] = useState<string | null>(null);
   const mode = write ? "edit" : "view";
   const values = useMemo(() => ({
     [articleTypeSourceId]: draft.master.articleType,
   }), [draft.master.articleType]);
-  const stockOverviewAvailable = Boolean(detail && detail.master.articleType !== "bundle");
+  const stockRestriction = detail?.master.eligibility.stock;
+  function canReadComponent(registration: StudioComplexComponent) {
+    if (!detail) return false;
+    if (!fullStudioEnabled)
+      return !bundle && registration.id === articleStockOverviewId && registration.permission === "inventory.read";
+    switch (registration.id) {
+      case componentIds.stockOverview:
+      case componentIds.stockPositions: return !bundle;
+      case componentIds.stockBooking: return !bundle && write && !stockRestriction;
+      case componentIds.bundle:
+      case componentIds.bundleAvailability: return bundle;
+      case componentIds.bundleUsage: return component;
+      case componentIds.supplierSources: return showSources;
+      default: return registration.permission === "inventory.read";
+    }
+  }
   const studioAccess = {
     view: registeredView,
     mode,
     conditionValues: values,
-    canRead: (field: (typeof registeredView.fields)[number] | { readPermission: string }) =>
-      field.readPermission === "inventory.read",
-    canReadComponent: (component: { id: string; permission: string }) =>
-      stockOverviewAvailable && component.id === articleStockOverviewId && component.permission === "inventory.read",
+    canRead: (field: { readPermission: string }) => field.readPermission === "inventory.read",
+    canReadComponent,
+    hasComponentLicense: (key: string) => key === "module:purchasing" && showSources,
   } as const;
 
-  const errorBinding = draft.issue && "field" in draft.issue
-    ? draft.issue.field === "master" && "masterField" in draft.issue ? draft.issue.masterField : draft.issue.field
-    : undefined;
-  const errorFieldId = errorBinding && articleStudioView.fields.find(({ binding }) =>
+  const field = draft.issue && "field" in draft.issue ? draft.issue.field : null;
+  const masterField = draft.issue?.kind === "invalid-master" ? draft.issue.masterField : undefined;
+  const errorBinding = field === "master" ? masterField : field;
+  const errorField = errorBinding ? registeredView.fields.find(({ binding }) =>
     binding === errorBinding || binding.endsWith("." + errorBinding) ||
     binding === errorBinding + "Id",
-  )?.id;
-  const errorPath = errorFieldId && activeStudioLayout ? findStudioField(activeStudioLayout.nodes, errorFieldId) : null;
-  const errorField = articleStudioView.fields.find(({ id }) => id === errorFieldId);
+  ) : undefined;
+  const errorFieldId = errorField?.id;
+  const errorComponentId = fullStudioEnabled ? studioComponentForIssue(field) : undefined;
+  const targetPath = (layout: typeof activeStudioLayout, componentId: string) => {
+    if (!layout) return null;
+    const path = findStudioComponent(layout.nodes, componentId);
+    if (!path) return null;
+    const target = path.at(-1);
+    return target && studioNodeReachable(target, studioAccess) &&
+      path.every((node) => visibleStudioNode(node, values, registeredView.conditionSources)) ? path : null;
+  };
+  const errorPath = activeStudioLayout && (errorFieldId
+    ? findStudioField(activeStudioLayout.nodes, errorFieldId)
+    : errorComponentId ? targetPath(activeStudioLayout, errorComponentId) : null);
   const errorTarget = errorPath?.at(-1);
-  // A stale optional input may fail after being omitted or hidden. Repair it
-  // with the module's authorized controls while keeping the same draft.
-  const requiresNativeRepair = errorField && activeStudioLayout && (
-    !errorPath?.every((node) => visibleStudioNode(node, values)) ||
-    !errorTarget || errorTarget.kind !== "field" || !studioFieldVisible(errorField, errorTarget, mode)
-  );
+  const reachableError = errorPath && errorTarget && studioNodeReachable(errorTarget, studioAccess) &&
+    errorPath.every((node) => visibleStudioNode(node, values, registeredView.conditionSources));
+  // Repair a staged value through the original authorized editor when the layout omits its control.
+  const requiresNativeRepair = Boolean(activeStudioLayout && (fullStudioEnabled ? field : errorField) && !reachableError);
+  useEffect(() => {
+    if (fullStudioEnabled && requiresNativeRepair && articleId) setNativeWorkspace(articleId);
+  }, [fullStudioEnabled, requiresNativeRepair, articleId]);
   const layoutForFields = requiresNativeRepair ? null : activeStudioLayout;
+  const errorFocusId = field === "content" && draft.issue?.kind === "invalid-content"
+    ? draft.issue.contentField && `${id}-content-${draft.issue.contentField}`
+    : field === "attributes" && draft.issue?.kind === "invalid-attribute"
+      ? draft.issue.definitionId && `${id}-attributes-${draft.issue.definitionId}`
+      : field ? masterField ? `${id}-master-${masterField}` : `${id}-${field}` : undefined;
 
   const [handledIssue, setHandledIssue] = useState<ArticleDraft["issue"]>(null);
-  const articleId = detail?.id;
   const params = useSearchParams();
   const sectionParam = params.get("safetyPane");
   const sectionFromLink =
@@ -1407,6 +1470,11 @@ export function ArticleDetails({
     sequence: number;
   } | null>(null);
   const localRegulatory = regulatoryNavigation?.articleId === articleId ? regulatoryNavigation : null;
+  const fullLayout = fullStudioEnabled && nativeWorkspace !== articleId && !sectionFromLink && !safetyOrderLineId
+    ? layoutForFields : null;
+  const pilotLayout = fullStudioEnabled ? null : layoutForFields;
+  const retainStudio = fullStudioEnabled && activeStudioLayout && (fullLayout || visitedStudioArticleId === articleId);
+  if (fullLayout && articleId && visitedStudioArticleId !== articleId) setVisitedStudioArticleId(articleId);
   const restrictions = useInventoryQuery<CountryRestrictions>(articleId ? restrictionsPath(base, articleId) : null);
   const restrictionsVersion = useRef(detail?.version);
   useEffect(() => {
@@ -1448,9 +1516,6 @@ export function ArticleDetails({
     );
     return () => cancelAnimationFrame(frame);
   }, [full, articleId]);
-  const field =
-    draft.issue && "field" in draft.issue ? draft.issue.field : null;
-  const masterField = draft.issue?.kind === "invalid-master" ? draft.issue.masterField : undefined;
   const shouldFocus = field && draft.issue !== handledIssue;
   const active = shouldFocus
     ? tabForField(field, full, masterField)
@@ -1461,7 +1526,7 @@ export function ArticleDetails({
     if (!articleId || !field || !shouldFocus) return;
     setTab({ articleId, tab: tabForField(field, full, masterField) });
     setHandledIssue(draft.issue);
-    if (layoutForFields && errorPath) return;
+    if ((fullLayout || pilotLayout) && reachableError) return;
     requestAnimationFrame(() => {
       if (draft.issue?.kind === "invalid-content") {
         const target = draft.issue.contentField ? document.getElementById(id + "-content-" + draft.issue.contentField) : null;
@@ -1477,12 +1542,13 @@ export function ArticleDetails({
       if (element && !element.matches(":disabled")) element.focus();
       else if (field === "master") document.getElementById(id + "-master")?.focus();
     });
-  }, [articleId, draft.issue, errorPath, field, full, id, layoutForFields, masterField, shouldFocus]);
+  }, [articleId, draft.issue, field, full, fullLayout, id, masterField, pilotLayout, reachableError, shouldFocus]);
   const studioNavigation = useStudioNavigation({
-    layout: layoutForFields, locale, active: active === "master", conditionValues: values,
+    layout: fullStudioEnabled ? activeStudioLayout : pilotLayout, locale, active: Boolean(fullLayout) || active === "master", conditionValues: values,
     conditionSources: registeredView.conditionSources,
     errorFieldId,
-    onActivate: () => { if (articleId) setTab({ articleId, tab: "master" }); },
+    errorComponentId,
+    onActivate: () => { if (articleId && !fullLayout) setTab({ articleId, tab: "master" }); },
     canOpen: (node) => studioNodeReachable(node, studioAccess),
   });
   const categoryMap = new Map(
@@ -1534,18 +1600,27 @@ export function ArticleDetails({
     <BookingFeedback booking={booking} write={write} locale={locale} L={L} />
   );
   if (!detail) return feedback;
-  const stockRestriction = detail.master.eligibility.stock;
   const showMaster = active === "master" || active === "release" || active === "commercial" || active === "internal";
+  function goToComponent(componentId: string, nativeTab: ArticleTab) {
+    if (!articleId) return;
+    if (fullLayout && targetPath(fullLayout, componentId)) {
+      studioNavigation.activateComponent(componentId);
+    } else {
+      if (fullLayout) setNativeWorkspace(articleId);
+      setTab({ articleId, tab: nativeTab });
+    }
+    if (full) requestAnimationFrame(() => sectionHeading.current?.focus());
+  }
   function openRegulatory(pane: "restrictions" | "recalls", recallId: string | null) {
     if (!articleId) return;
     setRegulatoryNavigation((previous) => ({ articleId, pane, recallId, sequence: (previous?.sequence ?? 0) + 1 }));
-    setTab({ articleId, tab: "safety" });
+    goToComponent(componentIds.safety, "safety");
   }
   const activeCountries = restrictions.data?.rules.some(
     ({ id: ruleId, mode }) => mode !== "unrestricted" && restrictions.data?.activeRuleIds.includes(ruleId),
   );
   const activeRecalls = restrictions.data?.activeRecalls ?? [];
-  const body = (
+  const notices = (controlId: string) => (
     <>
       {(activeCountries || activeRecalls.length > 0) && (
         <Alert kind="warning">
@@ -1561,263 +1636,229 @@ export function ArticleDetails({
           ))}
         </Alert>
       )}
-      {draft.issue && (
-        <DraftFeedback draft={draft} id={id} categories={categoryMap} L={L} />
+      {draft.issue && <DraftFeedback draft={draft} id={controlId} categories={categoryMap} L={L} />}
+    </>
+  );
+  const lifecycle = (
+    <ArticleLifecycleControls key={detail.id} article={detail} base={base} projectId={projectId} locale={locale}
+      draftDirty={draft.dirty || draft.saving || bundleDraft.dirty || bundleDraft.saving || relationDraft.dirty || relationDraft.saving || safetyDraft.dirty || safetyDraft.saving} write={write} onChanged={onChanged} />
+  );
+  const stockNotice = stockRestriction && write && (
+    <Alert kind="info">{articleMasterMessage(stockRestriction, locale)}</Alert>
+  );
+  const panels = {
+    overview: () => <Overview article={detail} location={location} locale={locale} L={L} showStock={!fullLayout} />,
+    stockOverview: () => <ArticleStockOverview article={detail} location={location} locale={locale} />,
+    classification: (controlId = id) => <ArticleClassificationFields base={base} draft={draft} id={controlId} locale={locale} write={write} />,
+    eligibility: () => <ArticleEligibility article={detail} locale={locale} base={base} unsaved={draft.dirty} />,
+    categories: (controlId = id) => (
+      <CategoryForm draft={draft} categories={categoryMap} onShowCategory={onShowCategory}
+        persistedCategoryIds={detail.categoryIds} id={controlId} write={write} L={L} />
+    ),
+    attributes: (controlId = id) => (
+      <ArticleAttributes key={detail.id} base={base} article={detail} revision={attributeRevision} draft={draft}
+        locale={locale} write={write} id={controlId} />
+    ),
+    identifiers: (controlId = id) => (
+      <ArticleIdentifiers rows={draft.identifiers} units={draft.units} onChange={draft.setIdentifiers}
+        write={write} saving={draft.saving} L={L} fieldId={`${controlId}-identifiers`}
+        errorId={field === "identifiers" ? `${controlId}-error` : undefined} />
+    ),
+    units: (controlId = id) => (
+      <>
+        {unitCatalog.error && <InventoryRequestError error={unitCatalog.error} locale={locale} retry={unitCatalog.refresh} />}
+        <ArticleUnits rows={draft.units} baseUnitCode={detail.baseUnitCode} legacyUnit={detail.unit}
+          catalog={units} onChange={draft.setUnits} write={write && !unitCatalog.error} saving={draft.saving}
+          locale={locale} L={L} fieldId={`${controlId}-units`}
+          errorId={field === "units" ? `${controlId}-error` : undefined} />
+      </>
+    ),
+    content: (controlId = id) => draft.contentLanguages ? (
+      <LocalizedContentFields key={detail.id} base={base} entity="article" entityId={detail.id}
+        id={`${controlId}-content`} locale={locale} languages={draft.contentLanguages}
+        name={draft.name} setName={draft.setName} rows={draft.content} persistedRows={draft.persistedContent}
+        inheritedRows={detail.variantGroupContent?.items}
+        editable={write && !draft.saving} quick={!full} onChange={draft.setContent}
+        errorField={draft.issue?.kind === "invalid-content" ? draft.issue.contentField : undefined}
+        errorLocale={draft.issue?.kind === "invalid-content" ? draft.issue.locale : undefined} />
+    ) : <p>{L("Artikeltexte sind nicht verfügbar.", "Article text is unavailable.")}</p>,
+    stockPositions: () => (
+      <>
+        {stockNotice}
+        <Positions key={detail.id} article={detail} locations={locations} base={base}
+          write={write && !stockRestriction} locale={locale} onChanged={onChanged} L={L} />
+      </>
+    ),
+    stockBooking: () => (
+      <>
+        {stockNotice}
+        <BookingForm article={detail} booking={booking} write={write && !stockRestriction} locale={locale} L={L} />
+      </>
+    ),
+    bundleAvailability: () => <BundleOverview draft={bundleDraft} locale={locale} projectId={projectId} />,
+    bundle: () => (
+      <BundlePanel key={detail.id} draft={bundleDraft} base={base} projectId={projectId} locale={locale}
+        write={write && detail.master.lifecycle !== "archived"} catalog={units} />
+    ),
+    bundleUsage: () => <BundleUsage key={detail.id} articleId={detail.id} base={base} projectId={projectId} locale={locale} />,
+    variants: (controlId = id) => (
+      <ArticleVariantInfo base={base} articleId={detail.id} locale={locale} editable={write} onSaved={onChanged}
+        onDraftStateChange={controlId === studioId ? onStudioVariantState : undefined} />
+    ),
+    relations: () => (
+      <RelationPanel key={detail.id} id={detail.id} draft={relationDraft} base={base} projectId={projectId}
+        locale={locale} contentLocale={relationLocale} location={location} locations={locations}
+        write={write && detail.master.lifecycle !== "archived"} />
+    ),
+    supplierSources: () => visible ? (
+      <ArticleSources key={detail.id} articleId={detail.id} projectId={projectId} locale={locale}
+        canWrite={purchasingWrite && !detail.master.eligibility.purchase} baseUnitCode={detail.baseUnitCode} />
+    ) : null,
+    safety: () => (
+      <SafetyPanel key={`${detail.id}:${localRegulatory?.sequence ?? 0}`} article={detail} base={base} projectId={projectId} locale={locale}
+        draft={safetyDraft} write={write && detail.master.lifecycle !== "archived"}
+        profileWrite={safetyProfileWrite} orderLineId={safetyOrderLineId}
+        requestedPane={localRegulatory?.pane ?? sectionFromLink}
+        recallId={localRegulatory ? localRegulatory.recallId : recallFromLink} recallWrite={write} onRecallChanged={restrictions.refresh}
+        onShowArticleSection={(section) => {
+          if (section === "master") {
+            if (fullLayout) studioNavigation.activateError("erp.article.name");
+            else setTab({ articleId: detail.id, tab: "master" });
+            if (full) requestAnimationFrame(() => sectionHeading.current?.focus());
+          } else {
+            goToComponent(section === "media" ? componentIds.media : componentIds.documents,
+              section === "documents" && !full ? "media" : section);
+          }
+        }} />
+    ),
+    media: () => (
+      <MediaPanel key={`${detail.id}-media`} base={base} owner="articles" id={detail.id} locale={locale}
+        view={full ? "media" : "overview"} write={write} onChanged={onChanged} />
+    ),
+    documents: () => (
+      <MediaPanel key={`${detail.id}-documents`} base={base} owner="articles" id={detail.id} locale={locale}
+        view="documents" write={write} onChanged={onChanged}>
+        {(documents, refresh, languages) => (
+          <DatasheetAction base={base} articleId={detail.id} locale={locale} languages={languages}
+            documents={documents} onSaved={refresh} />
+        )}
+      </MediaPanel>
+    ),
+  } satisfies Record<FullArticleStudioComponent, (controlId?: string) => ReactNode>;
+
+  const draftActions = write && (
+    <div className={styles.actions}>
+      <Button type="submit" disabled={!draft.dirty || draft.saving || draft.issue?.kind === "conflict"}>
+        {draft.saving ? L("Wird gespeichert …", "Saving…") : L("Änderungen speichern", "Save changes")}
+      </Button>
+      {draft.dirty && (
+        <Button type="button" variant="ghost" disabled={draft.saving} onClick={() => {
+          draft.discard();
+          setSavedId(null);
+        }}>
+          {L("Entwurf verwerfen", "Discard draft")}
+        </Button>
+      )}
+      {!draft.dirty && savedId === detail.id && (
+        <p role="status">{L("Änderungen gespeichert.", "Changes saved.")}</p>
+      )}
+    </div>
+  );
+  const editLayout = studioLayout.data?.canEdit && (
+    <Button asChild variant="outline" size="sm">
+      <Link prefetch={false} href={studioViewHref(projectId, registeredView.key, articleHref(projectId, detail.id))}>
+        {L("Layout bearbeiten", "Edit layout")}
+      </Link>
+    </Button>
+  );
+  const readOnlyNotice = !write && <p>{L("Du hast Lesezugriff auf diesen Artikel.", "You have read-only access to this article.")}</p>;
+  const studioBody = retainStudio && (
+    <ArticleStudioMediaResources key={detail.id} base={base} articleId={detail.id} active={Boolean(fullLayout)}>
+      <Activity mode={fullLayout ? "visible" : "hidden"}>
+        <div className={styles.stack} data-full-article-studio="">
+          {notices(studioId)}
+          {lifecycle}
+          {readOnlyNotice}
+          <ArticleGeneralFields article={detail} draft={draft} base={base} id={studioId} write={write}
+            locale={locale} baseUnitLabel={baseUnit ? unitLabel(baseUnit, locale) : undefined}
+            layout={activeStudioLayout} view={registeredView} conditionValues={values} navigation={studioNavigation}
+            canReadComponent={canReadComponent} hasComponentLicense={studioAccess.hasComponentLicense}
+            renderComponent={(_node, registration) => {
+              const name = componentById.get(registration.id);
+              return name ? panels[name](studioId) : null;
+            }}
+            errorFieldId={errorFieldId} errorComponentId={errorComponentId}
+            errorFocusId={errorFocusId && studioId + errorFocusId.slice(id.length)} retainPanels />
+          {write && <form onSubmit={(event) => void save(event, detail.id)} noValidate>{draftActions}</form>}
+        </div>
+      </Activity>
+    </ArticleStudioMediaResources>
+  );
+  const nativeBody = (
+    <>
+      {notices(id)}
+      {fullStudioEnabled && requiresNativeRepair && (
+        <Alert kind="info">{L("Der Entwurf enthält Eingaben außerhalb dieses Layouts. Bearbeite sie in den Standardbereichen.", "This draft needs inputs outside this layout. Use the standard sections to resolve them.")}</Alert>
       )}
       {active === "overview" && (
-        <>
-          <Overview article={detail} location={location} locale={locale} L={L} />
-          {bundle && <BundleOverview draft={bundleDraft} locale={locale} projectId={projectId} compact />}
-        </>
+        <>{panels.overview()}{bundle && <BundleOverview draft={bundleDraft} locale={locale} projectId={projectId} compact />}</>
       )}
-      {active === "master" && (
-        <ArticleLifecycleControls key={detail.id} article={detail} base={base} projectId={projectId} locale={locale}
-          draftDirty={draft.dirty || draft.saving || bundleDraft.dirty || bundleDraft.saving || relationDraft.dirty || relationDraft.saving || safetyDraft.dirty || safetyDraft.saving} write={write} onChanged={onChanged} />
-      )}
-      {!bundle && (active === "positions" || active === "booking") && stockRestriction && write && (
-        <Alert kind="info">{articleMasterMessage(stockRestriction, locale)}</Alert>
-      )}
-      {active === "positions" && bundle && <BundleOverview draft={bundleDraft} locale={locale} projectId={projectId} />}
-      {active === "positions" && !bundle && (
-        <Positions
-          key={detail.id}
-          article={detail}
-          locations={locations}
-          base={base}
-          write={write && !stockRestriction}
-          locale={locale}
-          onChanged={onChanged}
-          L={L}
-        />
-      )}
-      {active === "booking" && !bundle && (
-        <BookingForm
-          article={detail}
-          booking={booking}
-          write={write && !stockRestriction}
-          locale={locale}
-          L={L}
-        />
-      )}
-      {active === "bom" && bundle && (
-        <BundlePanel key={detail.id} draft={bundleDraft} base={base} projectId={projectId} locale={locale} write={write && detail.master.lifecycle !== "archived"} catalog={units} />
-      )}
-      {active === "bomUsage" && component && (
-        <BundleUsage key={detail.id} articleId={detail.id} base={base} projectId={projectId} locale={locale} />
-      )}
-      {active === "relations" && (
-        <RelationPanel
-          key={detail.id}
-          id={detail.id}
-          draft={relationDraft}
-          base={base}
-          projectId={projectId}
-          locale={locale}
-          contentLocale={relationLocale}
-          location={location}
-          locations={locations}
-          write={write && detail.master.lifecycle !== "archived"}
-        />
-      )}
-      {active === "sources" && visible && (
-        <ArticleSources
-          key={detail.id}
-          articleId={detail.id}
-          projectId={projectId}
-          locale={locale}
-          canWrite={purchasingWrite && !detail.master.eligibility.purchase}
-          baseUnitCode={detail.baseUnitCode}
-        />
-      )}
-      {active === "safety" && (
-        <SafetyPanel key={`${detail.id}:${localRegulatory?.sequence ?? 0}`} article={detail} base={base} projectId={projectId} locale={locale}
-          draft={safetyDraft} write={write && detail.master.lifecycle !== "archived"}
-          profileWrite={safetyProfileWrite} orderLineId={safetyOrderLineId}
-          requestedPane={localRegulatory?.pane ?? sectionFromLink}
-          recallId={localRegulatory ? localRegulatory.recallId : recallFromLink}
-          recallWrite={write} onRecallChanged={restrictions.refresh}
-          onShowArticleSection={(section) => {
-            setTab({ articleId: detail.id, tab: section === "documents" && !full ? "media" : section });
-            if (full) requestAnimationFrame(() => sectionHeading.current?.focus());
-          }} />
-      )}
-      {active === "variants" && (
-        <ArticleVariantInfo base={base} articleId={detail.id} locale={locale} editable={write} onSaved={onChanged} />
-      )}
-      {(active === "media" || active === "documents") && (
-        <MediaPanel key={detail.id + active} base={base} owner="articles" id={detail.id} locale={locale}
-          view={full ? active : "overview"} write={write} onChanged={onChanged}>
-          {active === "documents" ? (documents, refresh, languages) => (
-            <DatasheetAction base={base} articleId={detail.id} locale={locale} languages={languages}
-              documents={documents} onSaved={refresh} />
-          ) : undefined}
-        </MediaPanel>
-      )}
+      {active === "master" && lifecycle}
+      {active === "positions" && (bundle ? panels.bundleAvailability() : panels.stockPositions())}
+      {active === "booking" && !bundle && panels.stockBooking()}
+      {active === "bom" && bundle && panels.bundle()}
+      {active === "bomUsage" && component && panels.bundleUsage()}
+      {active === "relations" && panels.relations()}
+      {active === "sources" && showSources && panels.supplierSources()}
+      {active === "safety" && panels.safety()}
+      {active === "variants" && panels.variants()}
+      {active === "media" && panels.media()}
+      {active === "documents" && panels.documents()}
       {editing && (
-        <form
-          className={styles.stack}
-          onSubmit={(event) => void save(event, detail.id)}
-          noValidate
-        >
-          {!write && (
-            <p>
-              {L(
-                "Du hast Lesezugriff auf diesen Artikel.",
-                "You have read-only access to this article.",
-              )}
-            </p>
-          )}
+        <form className={styles.stack} onSubmit={(event) => void save(event, detail.id)} noValidate>
+          {readOnlyNotice}
           {active === "master" && (
             <>
-              {studioLayout.loading ? (
+              {!fullStudioEnabled && studioLayout.loading ? (
                 <Loading label={L("Stammdatenlayout wird geladen …", "Loading master data layout…")} />
               ) : (
                 <>
-                  {studioLayout.data?.canEdit && (
-                    <div className={styles.actions}>
-                      <Button asChild variant="outline" size="sm">
-                        <Link
-                          prefetch={false}
-                          href={studioViewHref(projectId, articleStudioView.key, articleHref(projectId, detail.id))}
-                        >
-                          {L("Layout bearbeiten", "Edit layout")}
-                        </Link>
-                      </Button>
-                    </div>
-                  )}
-                  <ArticleGeneralFields
-                    article={detail}
-                    draft={draft}
-                    base={base}
-                    id={id}
-                    write={write}
-                    locale={locale}
+                  {!fullStudioEnabled && editLayout && <div className={styles.actions}>{editLayout}</div>}
+                  <ArticleGeneralFields article={detail} draft={draft} base={base} id={id} write={write} locale={locale}
                     baseUnitLabel={baseUnit ? unitLabel(baseUnit, locale) : undefined}
-                    layout={layoutForFields}
-                    view={registeredView}
-                    conditionValues={values}
-                    navigation={layoutForFields?.schemaVersion === 2 ? studioNavigation : undefined}
-                    canReadComponent={studioAccess.canReadComponent}
-                    renderComponent={() => <ArticleStockOverview article={detail} location={location} locale={locale} />}
-                    errorFieldId={errorFieldId}
-                  />
+                    layout={pilotLayout} view={registeredView} conditionValues={values}
+                    navigation={pilotLayout?.schemaVersion === 2 ? studioNavigation : undefined}
+                    canReadComponent={canReadComponent} renderComponent={panels.stockOverview} errorFieldId={errorFieldId} />
                 </>
               )}
-              <ArticleClassificationFields
-                base={base}
-                draft={draft}
-                id={id}
-                locale={locale}
-                write={write}
-              />
+              {panels.classification()}
             </>
           )}
-          {showMaster && (
-            <ArticleAdditionalMasterFields base={base} id={id} article={detail} draft={draft}
-              locale={locale} write={write} section={full ? active : "all"} showCondition={!layoutForFields && !studioLayout.loading} />
-          )}
-          {showIdentifiers && (
-            <ArticleIdentifiers
-              rows={draft.identifiers}
-              units={draft.units}
-              onChange={draft.setIdentifiers}
-              write={write}
-              saving={draft.saving}
-              L={L}
-              fieldId={`${id}-identifiers`}
-              errorId={field === "identifiers" ? `${id}-error` : undefined}
-            />
-          )}
-          {showUnits && (
-            <>
-              {unitCatalog.error && (
-                <InventoryRequestError
-                  error={unitCatalog.error}
-                  locale={locale}
-                  retry={unitCatalog.refresh}
-                />
-              )}
-              <ArticleUnits
-                rows={draft.units}
-                baseUnitCode={detail.baseUnitCode}
-                legacyUnit={detail.unit}
-                catalog={units}
-                onChange={draft.setUnits}
-                write={write && !unitCatalog.error}
-                saving={draft.saving}
-                locale={locale}
-                L={L}
-                fieldId={`${id}-units`}
-                errorId={field === "units" ? `${id}-error` : undefined}
-              />
-            </>
-          )}
-          {active === "content" && (draft.contentLanguages ? (
-            <LocalizedContentFields key={detail.id} base={base} entity="article" entityId={detail.id}
-              id={`${id}-content`} locale={locale} languages={draft.contentLanguages}
-              name={draft.name} setName={draft.setName} rows={draft.content} persistedRows={draft.persistedContent}
-              inheritedRows={detail.variantGroupContent?.items}
-              editable={write && !draft.saving} quick={!full} onChange={draft.setContent}
-              errorField={draft.issue?.kind === "invalid-content" ? draft.issue.contentField : undefined}
-              errorLocale={draft.issue?.kind === "invalid-content" ? draft.issue.locale : undefined} />
-          ) : <p>{L("Artikeltexte sind nicht verfügbar.", "Article text is unavailable.")}</p>)}
-          {active === "attributes" && (
-            <ArticleAttributes key={detail.id} base={base} article={detail} revision={attributeRevision} draft={draft}
-              locale={locale} write={write} id={id} />
-          )}
-          {active === "categories" && (
-            <CategoryForm
-              draft={draft}
-              categories={categoryMap}
-              onShowCategory={onShowCategory}
-              persistedCategoryIds={detail.categoryIds}
-              id={id}
-              write={write}
-              L={L}
-            />
-          )}
-          {write && (
-            <div className={styles.actions}>
-              <Button
-                type="submit"
-                disabled={
-                  !draft.dirty ||
-                  draft.saving ||
-                  draft.issue?.kind === "conflict"
-                }
-              >
-                {draft.saving
-                  ? L("Wird gespeichert …", "Saving…")
-                  : L("Änderungen speichern", "Save changes")}
-              </Button>
-              {draft.dirty && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={draft.saving}
-                  onClick={() => {
-                    draft.discard();
-                    setSavedId(null);
-                  }}
-                >
-                  {L("Entwurf verwerfen", "Discard draft")}
-                </Button>
-              )}
-              {!draft.dirty && savedId === detail.id && (
-                <p role="status">
-                  {L("Änderungen gespeichert.", "Changes saved.")}
-                </p>
-              )}
-            </div>
-          )}
+          {showMaster && <ArticleAdditionalMasterFields base={base} id={id} article={detail} draft={draft}
+            locale={locale} write={write} section={full ? active : "all"} showCondition={!pilotLayout && !studioLayout.loading} />}
+          {showIdentifiers && panels.identifiers()}
+          {showUnits && panels.units()}
+          {active === "content" && panels.content()}
+          {active === "attributes" && panels.attributes()}
+          {active === "categories" && panels.categories()}
+          {draftActions}
         </form>
       )}
     </>
   );
 
+  const body = (
+    <>
+      {studioBody}
+      {!fullLayout && (fullStudioEnabled && studioLayout.loading ? (
+        <Loading label={L("Artikellayout wird geladen …", "Loading article layout…")} />
+      ) : nativeBody)}
+    </>
+  );
+
   if (full) {
     const section = active === "overview" ? "master" : active;
-    const label =
+    const label = fullLayout ? studioNavigation.entry?.title ?? L("Artikeldetails", "Article details") :
       section === "master"
         ? L("Grunddaten und Kennungen", "Basic information and identifiers")
         : section === "identifiers"
@@ -1843,8 +1884,8 @@ export function ArticleDetails({
       <RecordWorkspace
         navigation={
           <>
-          {studioNavigation.rail}
-          <ArticleSections
+          {(fullLayout || !fullStudioEnabled) && studioNavigation.rail}
+          {!fullLayout && <ArticleSections
             active={section}
             locale={locale}
             bundle={bundle}
@@ -1855,7 +1896,7 @@ export function ArticleDetails({
               if (moveFocus)
                 requestAnimationFrame(() => sectionHeading.current?.focus());
             }}
-          />
+          />}
           </>
         }
       >
@@ -1865,6 +1906,20 @@ export function ArticleDetails({
             {detail.name}
           </h1>
           <p>{detail.sku} · <Badge tone={detail.master.lifecycle === "active" ? "success" : "neutral"}>{masterValueLabel(detail.master.lifecycle, locale)}</Badge></p>
+          {fullStudioEnabled && (
+            <div className={styles.actions}>
+              {editLayout}
+              {fullLayout ? (
+                <Button type="button" variant="outline" size="sm" onClick={() => setNativeWorkspace(detail.id)}>
+                  {L("Standardbereiche öffnen", "Open standard sections")}
+                </Button>
+              ) : activeStudioLayout && !requiresNativeRepair && !sectionFromLink && !safetyOrderLineId && (
+                <Button type="button" variant="outline" size="sm" onClick={() => setNativeWorkspace(null)}>
+                  {L("Zum Artikellayout", "Return to article layout")}
+                </Button>
+              )}
+            </div>
+          )}
         </header>
         {feedback}
         <section

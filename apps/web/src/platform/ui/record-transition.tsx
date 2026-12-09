@@ -21,6 +21,7 @@ export function useRecordTransition({
   discard,
   locale,
   preserveDraftOnPath,
+  saveBlockReason,
 }: {
   dirty: boolean;
   saving: boolean;
@@ -29,6 +30,8 @@ export function useRecordTransition({
   locale: Locale;
   /** A sibling editor that reads the same in-memory draft. */
   preserveDraftOnPath?: string;
+  /** An independent editor still requires its own explicit save. */
+  saveBlockReason?: string;
 }) {
   const [next, setNext] = useState<(() => void) | null>(null);
   const lock = useRef(false);
@@ -104,7 +107,7 @@ export function useRecordTransition({
   }, [dirty, saving, preserveDraftOnPath]);
 
   async function saveAndContinue() {
-    if (!next || saving || lock.current) return;
+    if (!next || saving || lock.current || saveBlockReason) return;
     lock.current = true;
     try {
       if (await save()) next();
@@ -127,10 +130,13 @@ export function useRecordTransition({
     dialog: next && (
       <Modal
         title={L("Ungespeicherte Änderungen", "Unsaved changes")}
-        description={L(
-          "Wie möchtest du mit diesem Entwurf fortfahren?",
-          "What would you like to do with this draft?",
-        )}
+        description={
+          saveBlockReason ??
+          L(
+            "Wie möchtest du mit diesem Entwurf fortfahren?",
+            "What would you like to do with this draft?",
+          )
+        }
         onClose={() => {
           if (!saving && !lock.current) setNext(null);
         }}
@@ -138,7 +144,7 @@ export function useRecordTransition({
         <div className="settings-actions">
           <Button
             type="button"
-            disabled={saving}
+            disabled={saving || Boolean(saveBlockReason)}
             onClick={() => void saveAndContinue()}
           >
             {L("Speichern und wechseln", "Save and continue")}

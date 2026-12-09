@@ -7,6 +7,7 @@ import {
   scoped,
 } from "../../../packages/db/src/index.ts";
 import { advancedArticleStudioView, articleStockOverviewId, articleStudioView } from "../../../packages/studio/src/inventory.ts";
+import { fullArticleStudioView } from "../../../packages/studio/src/inventory-full.ts";
 import { partnerContactStudioView } from "../../../packages/studio/src/crm.ts";
 import { changeStudioLayoutType, migrateStudioLayout, walkStudioNodes } from "../../../packages/studio/src/layout.ts";
 import type { StudioLayout } from "../../../packages/studio/src/layout.ts";
@@ -602,6 +603,56 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         await advanced.close();
         delete process.env.ORBIT_STUDIO_PARTNER;
         delete process.env.ORBIT_CRM;
+      }
+    });
+
+    it("publishes the full article layout independently of the pilot and preserves the allowed fallback paths", async () => {
+      const project = await makeProject();
+      const independent = await makeProject();
+      const foreign = await makeProject(isolatedWorkspace);
+      const disabled = await makeProject(mainWorkspace, false);
+      const full = `/studio/views/${fullArticleStudioView.key}`;
+      await response(save(project, 0));
+      await response(call(project, `${studioPath}/publish`, "POST", { expectedRevision: 1 }));
+      await response(call(project, `${full}/active`), 404, "NOT_FOUND");
+
+      vi.stubEnv("ORBIT_STUDIO_ARTICLE_FULL", "true");
+      const enabled = await buildServer();
+      try {
+        const fullCall = (path: string, method: "GET" | "PUT" | "POST" = "GET", body?: object, role: Role = "owner") =>
+          call(project, full + path, method, body, role, enabled);
+        const delivered = fullArticleStudioView.standardLayout;
+        expect(await response(fullCall("/active")))
+          .toMatchObject({ source: "standard", layout: delivered, canEdit: true });
+        await response(fullCall("/active", "GET", undefined, "viewer"), 403, "FORBIDDEN");
+        await response(fullCall("", "GET", undefined, "viewer"), 403, "FORBIDDEN");
+        await response(call(foreign, `${full}/active`, "GET", undefined, "owner", enabled), 404, "NOT_FOUND");
+        await response(call(disabled, `${full}/active`, "GET", undefined, "owner", enabled), 404, "MODULE_DISABLED");
+
+        const draft = structuredClone(delivered);
+        const name = [...walkStudioNodes(draft.nodes)].find(({ node }) => node.kind === "field" && node.fieldId === "erp.article.name")?.node;
+        if (name?.kind !== "field") throw new Error("Missing article name field");
+        name.visibility = "view";
+        const validation = await response(fullCall("/validate", "POST", { layout: draft }));
+        expect(validation.issues).toEqual(expect.arrayContaining([expect.objectContaining({ nodeId: name.id })]));
+        name.visibility = "always";
+        name.label = "Synthetic published article name";
+        await response(fullCall("/draft", "PUT", { expectedRevision: 0, layout: draft }));
+        await response(fullCall("/publish", "POST", { expectedRevision: 1 }, "viewer"), 403, "FORBIDDEN");
+        await response(fullCall("/publish", "POST", { expectedRevision: 1 }));
+        expect(await response(fullCall("/active"))).toMatchObject({ source: "published", layout: draft });
+        expect(await response(call(independent, `${full}/active`, "GET", undefined, "owner", enabled)))
+          .toMatchObject({ source: "standard", layout: delivered });
+        expect(await response(call(project, `${studioPath}/active`, "GET", undefined, "owner", enabled)))
+          .toMatchObject({ source: "published", layout: custom });
+        await response(call(project, `${full}/active`), 404, "NOT_FOUND");
+        await response(fullCall("/restore-standard", "POST", { expectedRevision: 2 }));
+        expect(await response(fullCall("/active"))).toMatchObject({ source: "standard", layout: delivered });
+        await response(fullCall("/restore", "POST", { expectedRevision: 3, revision: 2 }));
+        expect(await response(fullCall("/active"))).toMatchObject({ source: "published", layout: draft });
+      } finally {
+        await enabled.close();
+        delete process.env.ORBIT_STUDIO_ARTICLE_FULL;
       }
     });
 
