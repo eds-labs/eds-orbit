@@ -425,12 +425,30 @@ ORBIT_CONFIG_FILE=/path/to/local.env E2E_STUDIO=on pnpm test:e2e:sidebar
 ORBIT_CONFIG_FILE=/path/to/local.env E2E_STUDIO=off pnpm test:e2e:sidebar
 ```
 
-For manual acceptance, use a synthetic project. Enable both article flags
-for Inventory or enable the partner flag for CRM, then open Studio. Design a
-hybrid layout with a nested entry, tabs and a typed rule. Inspect its three
-viewport presets and publish a draft. Open an article and a partner contact,
-edit across sections, test validation focus, save and reload. Compare a
-restored v1 publication before and after the advanced flag is disabled.
+For manual acceptance, use a synthetic project and an owner or editor with
+the appropriate Studio and module rights.
+
+1. Enable `ORBIT_STUDIO_ARTICLE` and `ORBIT_STUDIO_ADVANCED` locally. In the
+   full Inventory article workspace, open **Master data → Edit layout**.
+   Convert the existing form to **Tree and tabs** and inspect the Outline.
+   Add a nested entry and tabs with content slots. Move an optional field
+   between slots and check undo, redo and the diagnostic links.
+2. Add the stock overview to a separate entry. Apply the registered item type
+   rule and switch between the stock and service sample records in Preview.
+   Check the desktop, tablet and phone presets, then save and publish the draft.
+3. Reopen the article. Change the name and an identifier in separate areas.
+   Save with an invalid GTIN while a different entry is active. The form
+   should reveal and focus the identifier. Correct it, save and reload.
+   Verify the stock entry's deep link and the phone section selector.
+4. Enable `ORBIT_STUDIO_PARTNER` locally and open **Business Partners →
+   Contacts** in the full workspace. Publish a hybrid layout and create or
+   edit a contact. Set a preferred channel, omit its value and try to save
+   from another area. The existing validation should expose the channel tab
+   and focus the matching input. Set the value and save the complete draft.
+5. Restore an older layout version. On Inventory, compare a restored v1
+   publication with `ORBIT_STUDIO_ADVANCED` off and the original form with
+   the article flag also off. Disable the CRM flag and confirm its native
+   dialog. Re-enable locally and check that layout history is still present.
 
 Studio 03 can apply the validated ownership boundaries to the rest of the
 article workspace. Prioritize a permissions-and-data contract for each

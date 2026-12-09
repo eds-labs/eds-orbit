@@ -1461,6 +1461,7 @@ export function ArticleDetails({
     if (!articleId || !field || !shouldFocus) return;
     setTab({ articleId, tab: tabForField(field, full, masterField) });
     setHandledIssue(draft.issue);
+    if (layoutForFields && errorPath) return;
     requestAnimationFrame(() => {
       if (draft.issue?.kind === "invalid-content") {
         const target = draft.issue.contentField ? document.getElementById(id + "-content-" + draft.issue.contentField) : null;
@@ -1476,10 +1477,11 @@ export function ArticleDetails({
       if (element && !element.matches(":disabled")) element.focus();
       else if (field === "master") document.getElementById(id + "-master")?.focus();
     });
-  }, [articleId, draft.issue, field, full, id, masterField, shouldFocus]);
+  }, [articleId, draft.issue, errorPath, field, full, id, layoutForFields, masterField, shouldFocus]);
   const studioNavigation = useStudioNavigation({
     layout: layoutForFields, locale, active: active === "master", conditionValues: values,
     conditionSources: registeredView.conditionSources,
+    errorFieldId,
     onActivate: () => { if (articleId) setTab({ articleId, tab: "master" }); },
     canOpen: (node) => studioNodeReachable(node, studioAccess),
   });

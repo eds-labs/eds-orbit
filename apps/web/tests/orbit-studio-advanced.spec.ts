@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { test, expect, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
@@ -216,19 +216,36 @@ test("designs a hybrid layout and preserves one article draft across visible nav
     fullPage: true,
   });
   await page.getByRole("button", { name: "Outline", exact: true }).click();
+  const outline = page.getByRole("region", {
+    name: "Layout outline",
+    exact: true,
+  });
+  await expect(outline).toBeVisible();
+  const selectOutline = outline.getByRole("combobox", {
+    name: "Select outline component",
+    exact: true,
+  });
+  await selectOutline.selectOption("name");
   await expect(
-    page.getByRole("region", { name: "Layout outline", exact: true }),
+    outline.locator('[data-puck-layer-tree-id="name"]'),
   ).toBeVisible();
   await page.screenshot({
     path: resolve(evidence, "studio-outline.png"),
     fullPage: true,
   });
-  await page
-    .getByRole("combobox", { name: "Select outline component", exact: true })
-    .selectOption("stock-page");
+  await page.getByRole("button", { name: "Outline", exact: true }).click();
+  await selectOutline.selectOption("stock-page");
   await expect(
     page.getByRole("combobox", { name: "Condition source", exact: true }),
   ).toHaveValue(articleTypeSourceId);
+  const comparison = page.getByRole("combobox", {
+    name: "Comparison value",
+    exact: true,
+  });
+  await comparison.selectOption("service");
+  await expect(comparison).toHaveValue("service");
+  await comparison.selectOption("stock");
+  await expect(comparison).toHaveValue("stock");
   await page.screenshot({
     path: resolve(evidence, "studio-condition.png"),
     fullPage: true,
@@ -328,6 +345,62 @@ test("designs a hybrid layout and preserves one article draft across visible nav
   await expect(
     form.getByRole("heading", { name: "Stock overview across all locations" }),
   ).toBeVisible();
+  const generalInformation = rail.locator("details").filter({
+    has: page.locator("summary", { hasText: "General information" }),
+  });
+  if ((await generalInformation.getAttribute("open")) === null) {
+    await generalInformation.locator("summary").click();
+  }
+  await expect(generalInformation).toHaveAttribute("open", "");
+  const navigationTiming = await page.evaluate(() => {
+    const navigation = performance.getEntriesByType(
+      "navigation",
+    )[0] as PerformanceNavigationTiming;
+    return {
+      responseStartMs: Math.round(navigation.responseStart),
+      domContentLoadedMs: Math.round(navigation.domContentLoadedEventEnd),
+    };
+  });
+  const navigationReads = articleReads;
+  const navigationWrites = articleWrites;
+  const sections: number[] = [];
+  const tabs: number[] = [];
+  for (let cycle = 0; cycle < 5; cycle++) {
+    const sectionStarted = performance.now();
+    await rail.getByRole("button", { name: "Identity", exact: true }).click();
+    await expect(form.getByLabel("Name", { exact: true })).toBeVisible();
+    sections.push(Math.round(performance.now() - sectionStarted));
+    const tabStarted = performance.now();
+    await form.getByRole("tab", { name: "Identifiers", exact: true }).click();
+    await expect(form.getByLabel("EAN / GTIN")).toBeVisible();
+    tabs.push(Math.round(performance.now() - tabStarted));
+    await form.getByRole("tab", { name: "Basic data", exact: true }).click();
+    await rail
+      .getByRole("button", { name: "Availability", exact: true })
+      .click();
+    await expect(
+      form.getByRole("heading", {
+        name: "Stock overview across all locations",
+      }),
+    ).toBeVisible();
+  }
+  expect(articleReads - navigationReads).toBe(0);
+  expect(articleWrites - navigationWrites).toBe(0);
+  await writeFile(
+    resolve(evidence, "article-performance.json"),
+    JSON.stringify(
+      {
+        productionBuild: process.env.E2E_STUDIO_PRODUCTION === "1",
+        ...navigationTiming,
+        sectionsMs: sections,
+        tabsMs: tabs,
+        extraArticleReads: articleReads - navigationReads,
+        extraArticleWrites: articleWrites - navigationWrites,
+      },
+      null,
+      2,
+    ),
+  );
   await rail.getByRole("button", { name: "Identity", exact: true }).click();
   await page.screenshot({
     path: resolve(evidence, "published-article.png"),
@@ -348,4 +421,132 @@ test("designs a hybrid layout and preserves one article draft across visible nav
     fullPage: true,
   });
   expect(external).toEqual([]);
+});
+
+test("creates and edits nested Studio regions without persisting the preview", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1536, height: 1100 });
+  const { projectId } = JSON.parse(await readFile(SEED, "utf8")) as {
+    projectId: string;
+  };
+  await signIn(page);
+  const viewKey = advancedArticleStudioView.key;
+  let studioWrites = 0;
+  page.on("request", (request) => {
+    if (
+      new URL(request.url()).pathname.includes(`/studio/views/${viewKey}/`) &&
+      request.method() !== "GET"
+    )
+      studioWrites++;
+  });
+  await page.route(`**/studio/views/${viewKey}`, async (route) => {
+    const response = await route.fetch();
+    const definition = await response.json();
+    await route.fulfill({
+      response,
+      json: { ...definition, draft: null, published: null },
+    });
+  });
+  await page.goto(`/p/${projectId}/studio/${viewKey}`);
+  const type = page.getByRole("combobox", { name: "Layout type", exact: true });
+  const canvas = page
+    .frameLocator("iframe")
+    .getByTestId("dropzone:root:default-zone");
+  const name = canvas.locator('[data-puck-component="name"]');
+  await expect(type).toHaveValue("legacy");
+  await expect(name).toBeVisible();
+  await type.selectOption("tabs");
+  await expect(
+    canvas.locator('[data-studio-canvas-kind="tabs"]'),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "undo", exact: true }).click();
+  await expect(type).toHaveValue("legacy");
+  await page.getByRole("button", { name: "redo", exact: true }).click();
+  await expect(type).toHaveValue("tabs");
+  await type.selectOption("hybrid");
+  await expect(name).toBeVisible();
+
+  const choose = async (id: string) => {
+    await page.getByRole("button", { name: "Outline", exact: true }).click();
+    await page
+      .getByRole("combobox", { name: "Select outline component", exact: true })
+      .selectOption(id);
+    await page.getByRole("button", { name: "Components", exact: true }).click();
+  };
+  const library = page.getByRole("region", {
+    name: "Component library",
+    exact: true,
+  });
+  await choose("tabs-1");
+  await library.getByRole("button", { name: "Add Tab", exact: true }).click();
+  const addedTab = canvas.locator('[data-studio-canvas-kind="tab"]').last();
+  await expect(addedTab).toContainText("Tab");
+  await library
+    .getByRole("button", { name: "Add Tab content", exact: true })
+    .click();
+  const panel = addedTab.locator('[data-studio-canvas-kind="tabContent"]');
+  await expect(panel).toBeVisible();
+  const slot = panel.locator("[data-puck-dropzone]");
+  const search = library.getByLabel("Find fields and components");
+  await search.fill("divider");
+  const divider = library.getByTestId("drawer-item:layout-divider");
+  await divider.scrollIntoViewIfNeeded();
+  await slot.scrollIntoViewIfNeeded();
+  const source = await divider.boundingBox();
+  const target = await slot.boundingBox();
+  if (!source || !target) throw new Error("Missing drag origin or nested slot");
+  await page.mouse.move(
+    source.x + source.width / 2,
+    source.y + source.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    target.x + target.width / 2,
+    target.y + target.height / 2,
+    { steps: 30 },
+  );
+  // Puck debounces resolution of iframe and nested drop zones.
+  await page.waitForTimeout(330);
+  await page.mouse.up();
+  await expect(
+    slot.locator('[data-puck-component^="layout-divider-"]'),
+  ).toBeVisible();
+  await search.fill("");
+
+  const tabContentId = await panel.getAttribute("data-puck-component");
+  if (!tabContentId) throw new Error("Missing tab content identifier");
+  await choose("gtin");
+  const placement = page.getByRole("region", {
+    name: "Placement",
+    exact: true,
+  });
+  await placement
+    .getByLabel("Move into region", { exact: true })
+    .selectOption(tabContentId);
+  await placement.getByRole("button", { name: "Move", exact: true }).click();
+  await expect(panel.locator('[data-puck-component="gtin"]')).toBeVisible();
+
+  await choose("navigation-1");
+  await library
+    .getByRole("button", { name: "Add Navigation item", exact: true })
+    .click();
+  const newEntry = canvas.locator('[data-puck-component^="layout-navItem-"]');
+  await expect(newEntry).toHaveCount(1);
+  await placement
+    .getByLabel("Move into region", { exact: true })
+    .selectOption("navItem-1");
+  await placement.getByRole("button", { name: "Move", exact: true }).click();
+  await expect(
+    canvas
+      .locator('[data-puck-component="navItem-1"]')
+      .locator('[data-puck-component^="layout-navItem-"]'),
+  ).toHaveCount(1);
+  await placement
+    .getByRole("button", { name: "Duplicate component", exact: true })
+    .click();
+  await expect(
+    canvas.locator('[data-studio-canvas-kind="navItem"]'),
+  ).toHaveCount(3);
+  expect(studioWrites).toBe(0);
 });
