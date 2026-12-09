@@ -74,7 +74,7 @@ describe("validateSections", () => {
 describe("areas", () => {
   it("follows the agreed order and spacing", () => {
     expect(AREAS.system.map((x) => x.id)).toEqual([
-      "overview", "users", "organizations", "integrations", "ai", "mcp", "security",
+      "overview", "users", "organizations", "integrations", "ai", "mcp", "security", "studio",
     ]);
     expect(AREAS.account.map((x) => x.id)).toEqual(["profile", "connections", "assistant"]);
     expect(AREAS.project.map((x) => x.order)).toEqual([0, 10, 20, 30, 40, 50, 60]);
