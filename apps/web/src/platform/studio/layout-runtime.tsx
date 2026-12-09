@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Activity, useEffect, useRef, useState, type ReactNode } from "react";
 import { RecordTabs } from "@/platform/ui/record-workspace";
 import type { Locale } from "@/lib/i18n";
 import {
@@ -13,10 +13,13 @@ import {
   type StudioRegisteredNode,
 } from "../../../../../packages/studio/src/layout.ts";
 import {
+  findStudioComponent,
   findStudioField,
+  findStudioTab,
   isNavigationNode,
   studioNodeReachable,
   StudioNodeIcon,
+  studioTabsOnPath,
   useStudioNavigation,
   visibleStudioNode,
   type StudioAccess,
@@ -41,15 +44,36 @@ type RuntimeOptions = StudioAccess & {
   ) => ReactNode;
   locale?: Locale;
   errorFieldId?: string;
+  errorComponentId?: string;
+  errorFocusId?: string;
+  retainPanels?: boolean;
   navigation?: StudioNavigationState;
 };
 
 type RenderOptions = RuntimeOptions & {
   navigationState: StudioNavigationState;
   selections: Readonly<Record<string, string>>;
+  linkedTabs: Readonly<Record<string, string>>;
   selectTab: (container: string, tab: string) => void;
   errorTabs: ReadonlySet<string>;
 };
+
+function VisitedStudioPanel({
+  active,
+  render,
+}: {
+  active: boolean;
+  render: () => ReactNode;
+}) {
+  const [visited, setVisited] = useState(active);
+  if (active && !visited) setVisited(true);
+  if (!active && !visited) return null;
+  return (
+    <Activity mode={active ? "visible" : "hidden"}>
+      <div data-studio-inactive={active ? undefined : ""}>{render()}</div>
+    </Activity>
+  );
+}
 
 function nodeGrid(
   nodes: readonly StudioNode[],
@@ -116,9 +140,7 @@ function renderNodes(
             child.kind === "tab" && studioNodeReachable(child, options),
         );
         const selected =
-          visible.find(
-            ({ id }) => id === options.navigationState.tabFromLink,
-          ) ??
+          visible.find(({ id }) => id === options.linkedTabs[node.id]) ??
           visible.find(({ id }) => id === options.selections[node.id]) ??
           visible.find((tab) => tab.kind === "tab" && tab.isDefault) ??
           visible[0];
@@ -148,7 +170,18 @@ function renderNodes(
             active={selected.id}
             onChange={(id) => options.selectTab(node.id, id)}
           >
-            {nodeGrid(selected.children, options)}
+            {options.retainPanels
+              ? visible.map(
+                  (tab) =>
+                    "children" in tab && (
+                      <VisitedStudioPanel
+                        key={tab.id}
+                        active={selected.id === tab.id}
+                        render={() => nodeGrid(tab.children, options)}
+                      />
+                    ),
+                )
+              : nodeGrid(selected.children, options)}
           </RecordTabs>
         );
         break;
@@ -222,6 +255,10 @@ function renderNodes(
         className={grid.item}
         data-studio-node={node.id}
         data-studio-field={node.kind === "field" ? node.fieldId : undefined}
+        data-studio-component={
+          node.kind === "registered" ? node.componentId : undefined
+        }
+        tabIndex={node.kind === "registered" ? -1 : undefined}
         data-span={node.span}
         data-tablet-span={appearance?.tabletSpan}
         data-mobile-span={appearance?.mobileSpan}
@@ -246,15 +283,23 @@ export function StudioLayoutRuntime({
     conditionValues: options.conditionValues,
     conditionSources: options.view.conditionSources,
     canOpen: (node) => studioNodeReachable(node, options),
+    errorFieldId: options.errorFieldId,
+    errorComponentId: options.errorComponentId,
     syncUrl: false,
   });
   const navigationState = options.navigation ?? localNavigation;
   const [selections, setSelections] = useState<Record<string, string>>({});
-  const handled = useRef<{ layout: StudioLayout; field: string } | null>(null);
+  const handled = useRef<{
+    layout: StudioLayout;
+    target: string;
+    focusId?: string;
+  } | null>(null);
   const pendingFocus = useRef<string | null>(null);
   const path = options.errorFieldId
     ? findStudioField(layout.nodes, options.errorFieldId)
-    : null;
+    : options.errorComponentId
+      ? findStudioComponent(layout.nodes, options.errorComponentId)
+      : null;
   const errorTabs = new Set(
     path?.filter(({ kind }) => kind === "tab").map(({ id }) => id),
   );
@@ -264,38 +309,59 @@ export function StudioLayoutRuntime({
 
   useEffect(() => {
     const field = options.errorFieldId;
-    if (!field) {
+    const component = options.errorComponentId;
+    const target = field ?? component;
+    if (!target) {
       handled.current = null;
       pendingFocus.current = null;
       return;
     }
     if (
       !path ||
-      (handled.current?.field === field && handled.current.layout === layout)
+      (handled.current?.target === target &&
+        handled.current.layout === layout &&
+        handled.current.focusId === options.errorFocusId)
     )
       return;
-    handled.current = { layout, field };
-    pendingFocus.current = field;
-    const tabs: Record<string, string> = {};
-    for (const [index, node] of path.entries()) {
-      if (node.kind === "tab" && path[index - 1]?.kind === "tabs")
-        tabs[path[index - 1].id] = node.id;
-    }
-    navigationState.activateError(field);
+    handled.current = { layout, target, focusId: options.errorFocusId };
+    pendingFocus.current = target;
+    const tabs = studioTabsOnPath(path);
+    if (field) navigationState.activateError(field);
+    else if (component) navigationState.activateComponent(component);
     setSelections((current) => ({ ...current, ...tabs }));
-  }, [layout, navigationState, options.errorFieldId, path]);
+  }, [
+    layout,
+    navigationState,
+    options.errorFieldId,
+    options.errorComponentId,
+    options.errorFocusId,
+    path,
+  ]);
 
   // The target may be mounted by the selection updates in the next commit.
   useEffect(() => {
-    const field = pendingFocus.current;
-    if (!field) return;
+    const key = pendingFocus.current;
+    if (!key) return;
     const target = Array.from(
-      root.current?.querySelectorAll<HTMLElement>("[data-studio-field]") ?? [],
-    ).find((element) => element.dataset.studioField === field);
-    const input = target?.querySelector<HTMLElement>(
-      "input:not([type=hidden]):not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled)",
+      root.current?.querySelectorAll<HTMLElement>(
+        "[data-studio-field], [data-studio-component]",
+      ) ?? [],
+    ).find(
+      (element) =>
+        (element.dataset.studioField === key ||
+          element.dataset.studioComponent === key) &&
+        !element.closest("[data-studio-inactive]"),
     );
-    if (!target || !input) return;
+    if (!target) return;
+    const exact = options.errorFocusId
+      ? document.getElementById(options.errorFocusId)
+      : null;
+    const input =
+      exact && target.contains(exact) && !exact.matches(":disabled")
+        ? exact
+        : (target.querySelector<HTMLElement>(
+            "input:not([type=hidden]):not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled)",
+          ) ?? target);
     for (
       let parent = target.closest("details");
       parent;
@@ -306,16 +372,39 @@ export function StudioLayoutRuntime({
     if (document.activeElement === input) pendingFocus.current = null;
   });
 
-  const content = nodeGrid(rendered, {
+  const renderOptions: RenderOptions = {
     ...options,
     navigationState,
     selections,
+    linkedTabs: studioTabsOnPath(
+      navigationState.tabFromLink
+        ? findStudioTab(layout.nodes, navigationState.tabFromLink)
+        : null,
+    ),
     errorTabs,
     selectTab: (container, tab) => {
       setSelections((current) => ({ ...current, [container]: tab }));
       navigationState.setLinkedTab(tab);
     },
-  });
+  };
+  const content =
+    options.retainPanels && navigationState.entry
+      ? navigationState.entries.map((entry) => {
+          const active = entry.id === navigationState.entry?.id;
+          return (
+            <VisitedStudioPanel
+              key={entry.id}
+              active={active}
+              render={() =>
+                nodeGrid(
+                  entry.children.filter((node) => !isNavigationNode(node)),
+                  renderOptions,
+                )
+              }
+            />
+          );
+        })
+      : nodeGrid(rendered, renderOptions);
   return (
     <div
       ref={root}

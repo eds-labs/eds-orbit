@@ -1,6 +1,15 @@
 "use client";
 
-import { useId, useState, type DragEvent, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useState,
+  type DragEvent,
+  type ReactNode,
+} from "react";
 import { ArrowDown, ArrowUp, Download, GripVertical } from "lucide-react";
 import {
   Alert,
@@ -432,6 +441,44 @@ function VersionHistory({
   );
 }
 
+const ArticleStudioMediaContext = createContext<{
+  base: string;
+  articleId: string;
+  request: () => void;
+  collection: ReturnType<typeof useInventoryQuery<MediaCollection>>;
+  effective: ReturnType<typeof useInventoryQuery<EffectiveVariantMedia>>;
+} | null>(null);
+
+/** Media and documents may be placed together or visited separately in the same record. */
+export function ArticleStudioMediaResources({
+  base,
+  articleId,
+  active,
+  children,
+}: {
+  base: string;
+  articleId: string;
+  active: boolean;
+  children: ReactNode;
+}) {
+  const [requested, setRequested] = useState(false);
+  const request = useCallback(() => setRequested(true), []);
+  const enabled = active && requested;
+  const collection = useInventoryQuery<MediaCollection>(
+    enabled ? mediaPath(base, "articles", articleId) : null,
+  );
+  const effective = useInventoryQuery<EffectiveVariantMedia>(
+    enabled ? effectiveVariantMediaPath(base, articleId) : null,
+  );
+  return (
+    <ArticleStudioMediaContext.Provider
+      value={{ base, articleId, request, collection, effective }}
+    >
+      {children}
+    </ArticleStudioMediaContext.Provider>
+  );
+}
+
 export function MediaPanel({
   base,
   owner,
@@ -460,10 +507,25 @@ export function MediaPanel({
   const L: Localize = (de, en) => (locale === "de" ? de : en);
   const idPrefix = useId();
   const path = mediaPath(base, owner, id);
-  const loaded = useInventoryQuery<MediaCollection>(path);
-  const effective = useInventoryQuery<EffectiveVariantMedia>(
-    owner === "articles" ? effectiveVariantMediaPath(base, id) : null,
+  const resources = useContext(ArticleStudioMediaContext);
+  const shared =
+    owner === "articles" &&
+    resources?.base === base &&
+    resources.articleId === id
+      ? resources
+      : null;
+  const request = shared?.request;
+  useEffect(() => {
+    request?.();
+  }, [request]);
+  const standalone = useInventoryQuery<MediaCollection>(shared ? null : path);
+  const standaloneEffective = useInventoryQuery<EffectiveVariantMedia>(
+    !shared && owner === "articles"
+      ? effectiveVariantMediaPath(base, id)
+      : null,
   );
+  const loaded = shared?.collection ?? standalone;
+  const effective = shared?.effective ?? standaloneEffective;
   const languages = loaded.data?.contentLanguages ?? {
     defaultLanguage: project.language,
     languages: languagesOf(project),

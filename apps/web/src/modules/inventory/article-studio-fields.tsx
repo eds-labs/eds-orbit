@@ -190,6 +190,9 @@ export function ArticleGeneralFields({
   hasComponentLicense,
   renderComponent,
   errorFieldId,
+  errorComponentId,
+  errorFocusId,
+  retainPanels,
 }: {
   article: ArticleDetail;
   draft: ArticleDraft;
@@ -209,6 +212,9 @@ export function ArticleGeneralFields({
     component: StudioComplexComponent,
   ) => ReactNode;
   errorFieldId?: string;
+  errorComponentId?: string;
+  errorFocusId?: string;
+  retainPanels?: boolean;
 }) {
   const identityProps = {
     article,
@@ -274,6 +280,9 @@ export function ArticleGeneralFields({
                 hasComponentLicense={hasComponentLicense}
                 renderComponent={renderComponent}
                 errorFieldId={errorFieldId}
+                errorComponentId={errorComponentId}
+                errorFocusId={errorFocusId}
+                retainPanels={retainPanels}
                 mode={write ? "edit" : "view"}
                 canRead={(field) => field.readPermission === "inventory.read"}
                 canWrite={(field) =>

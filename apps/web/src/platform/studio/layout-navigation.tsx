@@ -99,16 +99,15 @@ export function visibleStudioNode(
   return !node.rule || evaluateStudioCondition(node.rule, values, sources);
 }
 
-export function findStudioField(
+function findStudioPath(
   nodes: readonly StudioNode[],
-  fieldId: string,
+  matches: (node: StudioNode) => boolean,
   ancestors: StudioNode[] = [],
 ): StudioNode[] | null {
   for (const node of nodes) {
-    if (node.kind === "field" && node.fieldId === fieldId)
-      return [...ancestors, node];
+    if (matches(node)) return [...ancestors, node];
     if ("children" in node) {
-      const match = findStudioField(node.children, fieldId, [
+      const match = findStudioPath(node.children, matches, [
         ...ancestors,
         node,
       ]);
@@ -116,6 +115,39 @@ export function findStudioField(
     }
   }
   return null;
+}
+
+export function findStudioField(nodes: readonly StudioNode[], fieldId: string) {
+  return findStudioPath(
+    nodes,
+    (node) => node.kind === "field" && node.fieldId === fieldId,
+  );
+}
+
+export function findStudioComponent(
+  nodes: readonly StudioNode[],
+  componentId: string,
+) {
+  return findStudioPath(
+    nodes,
+    (node) => node.kind === "registered" && node.componentId === componentId,
+  );
+}
+
+export function findStudioTab(nodes: readonly StudioNode[], tabId: string) {
+  return findStudioPath(
+    nodes,
+    (node) => node.kind === "tab" && node.id === tabId,
+  );
+}
+
+export function studioTabsOnPath(path: readonly StudioNode[] | null) {
+  const tabs: Record<string, string> = {};
+  for (const [index, node] of path?.entries() ?? []) {
+    if (node.kind === "tab" && path?.[index - 1]?.kind === "tabs")
+      tabs[path[index - 1].id] = node.id;
+  }
+  return tabs;
 }
 
 export type StudioAccess = {
@@ -308,9 +340,11 @@ function NavigationTree({
 
 export type StudioNavigationState = {
   entry: NavigationItem | undefined;
+  entries: readonly NavigationItem[];
   selectionId: string | null;
   selectEntry: (id: string) => void;
   activateError: (fieldId: string) => void;
+  activateComponent: (componentId: string) => void;
   rail: ReactNode;
   tabFromLink: string | null;
   setLinkedTab: (id: string) => void;
@@ -323,6 +357,7 @@ export function useStudioNavigation({
   conditionSources,
   active = true,
   errorFieldId,
+  errorComponentId,
   canOpen,
   onActivate,
   syncUrl = true,
@@ -333,6 +368,7 @@ export function useStudioNavigation({
   conditionSources?: readonly StudioConditionSource[];
   active?: boolean;
   errorFieldId?: string;
+  errorComponentId?: string;
   canOpen?: (item: StudioNode) => boolean;
   onActivate?: () => void;
   syncUrl?: boolean;
@@ -347,7 +383,11 @@ export function useStudioNavigation({
     () => collectEntries(nodes, values, canOpen, conditionSources),
     [nodes, values, canOpen, conditionSources],
   );
-  const errorPath = errorFieldId ? findStudioField(nodes, errorFieldId) : null;
+  const errorPath = errorFieldId
+    ? findStudioField(nodes, errorFieldId)
+    : errorComponentId
+      ? findStudioComponent(nodes, errorComponentId)
+      : null;
   const errorEntry = errorPath?.findLast((node) => node.kind === "navItem")?.id;
   const entry =
     entries.find(({ id }) => id === request.entry) ??
@@ -384,9 +424,8 @@ export function useStudioNavigation({
     [syncUrl],
   );
 
-  const activateError = useCallback(
-    (fieldId: string) => {
-      const path = findStudioField(nodes, fieldId);
+  const activatePath = useCallback(
+    (path: readonly StudioNode[] | null) => {
       if (!path) return;
       const entryId = path.findLast((node) => node.kind === "navItem")?.id;
       const tabId = path.findLast((node) => node.kind === "tab")?.id;
@@ -401,7 +440,7 @@ export function useStudioNavigation({
           update(entryId ?? null, tabId ?? null);
       }
     },
-    [nodes, entries, request, update],
+    [entries, request, update],
   );
 
   function selectEntry(id: string) {
@@ -450,9 +489,12 @@ export function useStudioNavigation({
   ) : null;
   return {
     entry,
+    entries,
     selectionId: selection,
     selectEntry,
-    activateError,
+    activateError: (fieldId) => activatePath(findStudioField(nodes, fieldId)),
+    activateComponent: (componentId) =>
+      activatePath(findStudioComponent(nodes, componentId)),
     rail,
     tabFromLink: request.tab,
     setLinkedTab: (id) => update(selection, id),
