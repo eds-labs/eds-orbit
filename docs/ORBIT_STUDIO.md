@@ -210,6 +210,12 @@ contribution.
    different field preserves its value. Exercise viewer access and any
    conditional requirement in publish validation. Recheck the delivered layout
    and previously persisted compatible layouts.
+6. For a v2 view, declare the field's supported modes and its required modes
+   from the domain contract. Add the field to the view's conditional-required
+   set when an existing business condition can make it mandatory. If designers
+   may reference a value in a rule, register an allowlisted condition source
+   with its type, permitted values, authorized runtime binding and synthetic
+   examples. Keep the existing field ID stable when changing its label.
 
 For a new Studio-enabled module, contribute a view with a unique key, a
 delivered layout and the module read/write permission definitions through
@@ -294,7 +300,7 @@ article with an optional field already populated.
    article. Verify the original form is available and the design link is
    absent. Re-enable locally and verify the layout history is still available.
 
-## Scope and next extension
+## Studio 01 reference scope
 
 Project members share a layout per view. The article list, quick details and
 the sections outside the selected master-data area retain their existing form
@@ -302,12 +308,6 @@ composition. Studio schema v1 stores groups, sections, rows and columns as
 ordered nodes. Tabs and record navigation trees can gain registered node types
 and explicit schema migrations when their ownership and responsive behavior
 are decided.
-
-For AP Studio 02, first extend the registration boundary to a second record
-type and exercise its conditional required fields and view-only access. Use
-that integration to settle which reusable controls are generic and which
-remain domain-owned. Add an explicit schema upgrade case before retiring a
-field ID or replacing a layout component.
 
 ## Studio 02 detail layouts
 
