@@ -1,0 +1,1001 @@
+import type { StudioText } from "./layout.ts";
+import {
+  studioTableDefaultOptions,
+  studioTableDensities,
+  studioTableDirections,
+  type StudioTableColumn,
+  type StudioTableDefinition,
+  type StudioTableFilter,
+  type StudioTableFormat,
+  type StudioTableRenderer,
+} from "./table.ts";
+
+const text = (de: string, en: string): StudioText => ({ de, en });
+const identity = text("Identifikation", "Identification");
+const classification = text("Klassifizierung", "Classification");
+const stock = text("Lager", "Stock");
+const master = text("Stammdaten", "Master data");
+const commercial = text("Kaufmännisch", "Commercial");
+const bundles = text("Handelssets", "Bundles");
+const content = text("Inhalt", "Content");
+const media = text("Medien", "Media");
+const audit = text("Verlauf", "History");
+
+const tableFeatures = {
+  pinning: true,
+  densities: studioTableDensities,
+  multipleSort: false,
+  exports: [],
+} satisfies StudioTableDefinition["features"];
+
+const formatsFor: Partial<
+  Record<StudioTableRenderer, readonly StudioTableFormat[]>
+> = {
+  text: ["default", "truncate", "wrap"],
+  multiline: ["default", "truncate", "wrap"],
+  reference: ["default", "truncate", "wrap"],
+  quantity: ["default", "number"],
+  date: ["default", "short", "long"],
+  dateTime: ["default", "short", "long"],
+  image: ["default", "small", "medium"],
+};
+
+type NativeColumn = Pick<
+  StudioTableColumn,
+  "id" | "label" | "category" | "dataType" | "sample"
+> &
+  Partial<
+    Pick<
+      StudioTableColumn,
+      | "description"
+      | "fieldId"
+      | "defaultWidth"
+      | "defaultVisible"
+      | "sortable"
+      | "filterable"
+      | "protected"
+      | "status"
+      | "permission"
+      | "license"
+    >
+  >;
+
+function nativeColumn(
+  id: string,
+  label: StudioText,
+  category: StudioText,
+  dataType: StudioTableRenderer,
+  sample: StudioTableColumn["sample"],
+  options: Omit<
+    Partial<NativeColumn>,
+    "id" | "label" | "category" | "dataType" | "sample"
+  > = {},
+): NativeColumn {
+  return { id, label, category, dataType, sample, ...options };
+}
+
+function registeredView(
+  meta: Omit<
+    StudioTableDefinition,
+    "schemaVersion" | "columns" | "sorts" | "standardLayout"
+  >,
+  entries: readonly NativeColumn[],
+  standardSort?: string,
+): StudioTableDefinition {
+  const columns = entries.map(
+    (entry, defaultPosition) =>
+      ({
+        defaultWidth: 170,
+        minWidth: 80,
+        maxWidth: 600,
+        defaultVisible: false,
+        defaultPosition,
+        sortable: true,
+        filterable: false,
+        fixable: meta.features.pinning,
+        exportable: false,
+        introducedIn: 1,
+        status: "active" as const,
+        renderer: entry.dataType,
+        formats: formatsFor[entry.dataType] ?? ["default"],
+        description: text(
+          `Spalte aus der Ansicht ${meta.label.de}.`,
+          `Column from ${meta.label.en}.`,
+        ),
+        ...entry,
+        tableId: meta.id,
+      }) satisfies StudioTableColumn,
+  );
+  const active = columns.filter(({ status }) => status === "active");
+  return {
+    ...meta,
+    schemaVersion: 1,
+    columns,
+    sorts: active.flatMap(({ id, label, sortable, permission, license }) =>
+      sortable
+        ? [
+            {
+              id,
+              queryKey: id,
+              label,
+              directions: studioTableDirections,
+              permission,
+              license,
+            },
+          ]
+        : [],
+    ),
+    standardLayout: {
+      tableId: meta.id,
+      schemaVersion: 1,
+      columns: active.map(({ id, defaultVisible, defaultWidth }) => ({
+        id,
+        visible: defaultVisible,
+        width: defaultWidth,
+      })),
+      sorting: standardSort ? [{ id: standardSort, direction: "asc" }] : [],
+      filters: meta.filters.map(({ id, standardVisible }) => ({
+        id,
+        visible: standardVisible,
+      })),
+      options: { ...studioTableDefaultOptions },
+    },
+  };
+}
+
+function filter(
+  id: string,
+  label: StudioText,
+  group: string,
+  dataType: StudioTableFilter["dataType"],
+  extras: Partial<
+    Omit<StudioTableFilter, "id" | "label" | "group" | "dataType">
+  > = {},
+): StudioTableFilter {
+  return {
+    id,
+    label,
+    group,
+    dataType,
+    queryKey: id,
+    operators:
+      dataType === "text"
+        ? ["contains"]
+        : dataType === "references"
+          ? ["in"]
+          : ["equals"],
+    standardVisible: ["search", "location", "category", "directory"].includes(
+      group,
+    ),
+    ...extras,
+  };
+}
+
+const filtered = { filterable: true };
+const articleIdentity = nativeColumn(
+  "sku",
+  text("Artikelnummer", "Item number"),
+  identity,
+  "text",
+  "ORB-1042",
+  { fieldId: "erp.article.sku", defaultWidth: 140, defaultVisible: true },
+);
+const articleColumns = [
+  articleIdentity,
+  nativeColumn(
+    "name",
+    text("Bezeichnung", "Name"),
+    identity,
+    "text",
+    "Hydraulischer Drucksensor",
+    {
+      fieldId: "erp.article.name",
+      defaultWidth: 285,
+      defaultVisible: true,
+      protected: true,
+      ...filtered,
+    },
+  ),
+  nativeColumn(
+    "mainImage",
+    text("Hauptbild", "Main image"),
+    media,
+    "image",
+    null,
+    { defaultWidth: 115, ...filtered },
+  ),
+  nativeColumn("onHand", text("Bestand", "On hand"), stock, "integer", 240, {
+    defaultWidth: 110,
+    defaultVisible: true,
+  }),
+  nativeColumn(
+    "reserved",
+    text("Reserviert", "Reserved"),
+    stock,
+    "integer",
+    18,
+    { defaultWidth: 112, defaultVisible: true },
+  ),
+  nativeColumn(
+    "available",
+    text("Verfügbar", "Available"),
+    stock,
+    "integer",
+    222,
+    { defaultWidth: 115, defaultVisible: true },
+  ),
+  nativeColumn(
+    "ean",
+    text("EAN / GTIN", "EAN / GTIN"),
+    identity,
+    "text",
+    "4006381333931",
+    { fieldId: "erp.article.gtin", defaultWidth: 160, ...filtered },
+  ),
+  nativeColumn("unit", text("Einheit", "Unit"), stock, "text", "pc", {
+    fieldId: "erp.article.baseUnit",
+    defaultWidth: 100,
+  }),
+  nativeColumn(
+    "primaryCategoryName",
+    text("Hauptkategorie", "Primary category"),
+    classification,
+    "reference",
+    "Messtechnik",
+    { defaultWidth: 175, ...filtered },
+  ),
+  nativeColumn(
+    "manufacturerName",
+    text("Hersteller", "Manufacturer"),
+    classification,
+    "reference",
+    "Orbit Messtechnik",
+    { fieldId: "erp.article.manufacturer", defaultWidth: 175, ...filtered },
+  ),
+  nativeColumn(
+    "brandName",
+    text("Marke", "Brand"),
+    classification,
+    "reference",
+    "Orbit Industrial",
+    { fieldId: "erp.article.brand", defaultWidth: 150, ...filtered },
+  ),
+  nativeColumn(
+    "manufacturerPartNumber",
+    text("Herstellerartikelnummer", "Manufacturer part number"),
+    identity,
+    "text",
+    "PX-220",
+    {
+      fieldId: "erp.article.manufacturerPartNumber",
+      defaultWidth: 168,
+      ...filtered,
+    },
+  ),
+  nativeColumn(
+    "itemGroupNumber",
+    text("Warengruppennummer", "Item group number"),
+    classification,
+    "text",
+    "MES-01",
+    { defaultWidth: 170, ...filtered },
+  ),
+  nativeColumn(
+    "itemGroupName",
+    text("Warengruppe", "Item group"),
+    classification,
+    "reference",
+    "Sensorik",
+    { defaultWidth: 190, ...filtered },
+  ),
+  nativeColumn(
+    "tags",
+    text("Tags", "Tags"),
+    classification,
+    "tags",
+    ["Serie A", "Ersatzteil"],
+    { defaultWidth: 220, ...filtered },
+  ),
+  nativeColumn(
+    "articleType",
+    text("Artikeltyp", "Item type"),
+    master,
+    "status",
+    "stock",
+    { fieldId: "erp.article.articleType", ...filtered },
+  ),
+  nativeColumn(
+    "lifecycle",
+    text("Artikelstatus", "Item status"),
+    master,
+    "status",
+    "active",
+    filtered,
+  ),
+  nativeColumn(
+    "condition",
+    text("Artikelzustand", "Item condition"),
+    master,
+    "status",
+    "new",
+    { fieldId: "erp.article.condition", ...filtered },
+  ),
+  nativeColumn(
+    "salesEnabled",
+    text("Verkauf aktiv", "Sales enabled"),
+    commercial,
+    "boolean",
+    true,
+    { fieldId: "erp.article.salesEnabled", ...filtered },
+  ),
+  nativeColumn(
+    "purchasingEnabled",
+    text("Einkauf aktiv", "Purchasing enabled"),
+    commercial,
+    "boolean",
+    true,
+    { fieldId: "erp.article.purchasingEnabled", ...filtered },
+  ),
+  nativeColumn(
+    "stockMode",
+    text("Bestandsführung", "Inventory tracking"),
+    stock,
+    "status",
+    "tracked",
+    { fieldId: "erp.article.stockMode", ...filtered },
+  ),
+  nativeColumn(
+    "taxClassId",
+    text("Steuerklasse", "Tax class"),
+    commercial,
+    "reference",
+    "STANDARD",
+    { fieldId: "erp.article.taxClassId", ...filtered },
+  ),
+  nativeColumn(
+    "originCountry",
+    text("Ursprungsland", "Country of origin"),
+    master,
+    "text",
+    "DE",
+    { fieldId: "erp.article.originCountry", ...filtered },
+  ),
+  nativeColumn(
+    "customsCode",
+    text("Zolltarifnummer", "Customs classification code"),
+    master,
+    "text",
+    "90262020",
+    { fieldId: "erp.article.customsCode", ...filtered },
+  ),
+  nativeColumn(
+    "releaseDate",
+    text("Erscheinungsdatum", "Release date"),
+    master,
+    "date",
+    "2026-01-15",
+    { fieldId: "erp.article.releaseDate", ...filtered },
+  ),
+  nativeColumn(
+    "discontinueDate",
+    text("Auslaufdatum", "Discontinuation date"),
+    master,
+    "date",
+    "2026-12-31",
+    { fieldId: "erp.article.discontinueDate", ...filtered },
+  ),
+  nativeColumn(
+    "attributeQuality",
+    text("Merkmalsqualität", "Attribute quality"),
+    master,
+    "status",
+    "complete",
+    filtered,
+  ),
+  nativeColumn(
+    "bundleStatus",
+    text("Stücklistenstatus", "Bill of materials status"),
+    bundles,
+    "status",
+    "active",
+    filtered,
+  ),
+  nativeColumn(
+    "bundleComponentCount",
+    text("Komponentenanzahl", "Component count"),
+    bundles,
+    "integer",
+    4,
+  ),
+  nativeColumn(
+    "bundleAvailable",
+    text("Berechneter Setbestand", "Calculated bundle stock"),
+    bundles,
+    "calculated",
+    48,
+  ),
+  nativeColumn(
+    "bundleMissingComponents",
+    text("Fehlende Komponenten", "Missing components"),
+    bundles,
+    "integer",
+    0,
+    filtered,
+  ),
+  nativeColumn(
+    "bundleCost",
+    text("Komponentenkosten", "Component costs"),
+    bundles,
+    "currency",
+    null,
+    {
+      status: "deprecated",
+      sortable: false,
+      description: text(
+        "Der bestehende Listenvertrag liefert keinen Betrag.",
+        "The existing list contract returns no amount.",
+      ),
+    },
+  ),
+  nativeColumn(
+    "hasShortDescription",
+    text("Kurzbeschreibung vorhanden", "Has short description"),
+    content,
+    "boolean",
+    true,
+    { defaultWidth: 185, ...filtered },
+  ),
+  nativeColumn(
+    "hasLongDescription",
+    text("Langbeschreibung vorhanden", "Has long description"),
+    content,
+    "boolean",
+    true,
+    { defaultWidth: 185, ...filtered },
+  ),
+  nativeColumn(
+    "missingTranslations",
+    text("Fehlende Übersetzungen", "Missing translations"),
+    content,
+    "boolean",
+    false,
+    { defaultWidth: 185, ...filtered },
+  ),
+  nativeColumn(
+    "missingSeo",
+    text("Fehlende SEO-Daten", "Missing SEO data"),
+    content,
+    "boolean",
+    false,
+    { defaultWidth: 185, ...filtered },
+  ),
+  nativeColumn(
+    "customsSystem",
+    text("Zollsystem", "Customs system"),
+    master,
+    "text",
+    "HS",
+    { fieldId: "erp.article.customsSystem", sortable: false },
+  ),
+  nativeColumn(
+    "releasedAt",
+    text("Freigegeben am", "Released at"),
+    audit,
+    "dateTime",
+    "2026-01-15T10:00:00Z",
+    { sortable: false },
+  ),
+  nativeColumn(
+    "successor",
+    text("Nachfolgeartikel", "Successor item"),
+    master,
+    "reference",
+    "ORB-2042 · Drucksensor II",
+    { fieldId: "erp.article.successorArticleId", sortable: false },
+  ),
+  nativeColumn(
+    "imageCount",
+    text("Anzahl Bilder", "Image count"),
+    media,
+    "integer",
+    3,
+    { sortable: false },
+  ),
+  nativeColumn(
+    "documentCount",
+    text("Anzahl Dokumente", "Document count"),
+    media,
+    "integer",
+    2,
+    { sortable: false },
+  ),
+  nativeColumn(
+    "hasExpiredDocuments",
+    text("Abgelaufene Dokumente", "Expired documents"),
+    media,
+    "boolean",
+    false,
+    { sortable: false, ...filtered },
+  ),
+  nativeColumn(
+    "missingAlt",
+    text("Fehlende Alt-Texte", "Missing alt text"),
+    media,
+    "boolean",
+    false,
+    { sortable: false, ...filtered },
+  ),
+  nativeColumn(
+    "hasUnreleasedDocuments",
+    text("Nicht freigegebene Dokumente", "Unreleased documents"),
+    media,
+    "boolean",
+    false,
+    { sortable: false, ...filtered },
+  ),
+];
+
+const articleFilters = [
+  filter("q", text("Artikelsuche", "Search items"), "search", "text"),
+  filter("location", text("Lagerort", "Location"), "location", "text", {
+    operators: ["equals"],
+    dataSource: "inventory.locations",
+    maxLength: 160,
+  }),
+  filter("category", text("Kategorie", "Category"), "category", "category", {
+    dataSource: "inventory.categories",
+    protected: true,
+  }),
+  filter(
+    "descendants",
+    text("Unterkategorien einschließen", "Include subcategories"),
+    "category",
+    "boolean",
+    { protected: true },
+  ),
+  filter(
+    "manufacturerId",
+    text("Hersteller", "Manufacturer"),
+    "identity",
+    "reference",
+    { dataSource: "inventory.manufacturers" },
+  ),
+  filter("brandId", text("Marke", "Brand"), "identity", "reference", {
+    dataSource: "inventory.brands",
+  }),
+  filter(
+    "mpn",
+    text("Herstellerartikelnummer", "Manufacturer part number"),
+    "identity",
+    "text",
+    {
+      operators: ["equals"],
+      maxLength: 160,
+      valueFormat: "manufacturerPartNumber",
+    },
+  ),
+  filter(
+    "itemGroupId",
+    text("Warengruppe", "Item group"),
+    "taxonomy",
+    "reference",
+    { dataSource: "inventory.itemGroups" },
+  ),
+  filter("tagIds", text("Tags", "Tags"), "taxonomy", "references", {
+    dataSource: "inventory.articleTags",
+  }),
+  filter(
+    "withoutItemGroup",
+    text("Ohne Warengruppe", "Without item group"),
+    "taxonomy",
+    "boolean",
+  ),
+  filter(
+    "withoutTags",
+    text("Ohne Tags", "Without tags"),
+    "taxonomy",
+    "boolean",
+  ),
+  filter(
+    "attributeFilters",
+    text("Kategorieabhängige Merkmale", "Category-dependent attributes"),
+    "attributes",
+    "native",
+    {
+      operators: [],
+      nativeOnly: true,
+      dataSource: "inventory.categoryAttributes",
+    },
+  ),
+  filter("articleType", text("Artikeltyp", "Item type"), "master", "enum", {
+    values: ["stock", "packaging", "service", "bundle"],
+  }),
+  filter("lifecycle", text("Artikelstatus", "Item status"), "master", "enum", {
+    values: ["draft", "active", "discontinued", "inactive", "archived"],
+  }),
+  filter(
+    "condition",
+    text("Artikelzustand", "Item condition"),
+    "master",
+    "enum",
+    { values: ["unknown", "new", "used", "b-stock", "refurbished", "display"] },
+  ),
+  filter(
+    "salesEnabled",
+    text("Verkauf aktiv", "Sales enabled"),
+    "master",
+    "boolean",
+  ),
+  filter(
+    "purchasingEnabled",
+    text("Einkauf aktiv", "Purchasing enabled"),
+    "master",
+    "boolean",
+  ),
+  filter(
+    "stockMode",
+    text("Bestandsführung", "Inventory tracking"),
+    "master",
+    "enum",
+    { values: ["tracked", "none"] },
+  ),
+  filter(
+    "taxClassId",
+    text("Steuerklasse", "Tax class"),
+    "master",
+    "reference",
+    { dataSource: "inventory.taxClasses" },
+  ),
+  filter(
+    "originCountry",
+    text("Ursprungsland", "Country of origin"),
+    "master",
+    "text",
+    { operators: ["equals"], valueFormat: "country" },
+  ),
+  filter(
+    "customsCode",
+    text("Zolltarifnummer", "Customs classification code"),
+    "master",
+    "text",
+    { operators: ["equals"], valueFormat: "customs" },
+  ),
+  filter(
+    "releaseDate",
+    text("Erscheinungsdatum", "Release date"),
+    "master",
+    "date",
+  ),
+  filter(
+    "discontinueDate",
+    text("Auslaufdatum", "Discontinuation date"),
+    "master",
+    "date",
+  ),
+  filter(
+    "quality",
+    text("Merkmalsqualität", "Attribute quality"),
+    "master",
+    "enum",
+    { values: ["complete", "incomplete", "conflict"] },
+  ),
+  filter(
+    "bundleStatus",
+    text("Stücklistenstatus", "Bill of materials status"),
+    "bundle",
+    "enum",
+    { values: ["active", "draft", "missing", "expired"] },
+  ),
+  filter(
+    "bundleMissingComponents",
+    text("Fehlende Komponenten", "Missing components"),
+    "bundle",
+    "boolean",
+  ),
+  filter(
+    "contentLocale",
+    text("Inhaltssprache", "Content language"),
+    "content",
+    "text",
+    {
+      operators: ["equals"],
+      valueFormat: "language",
+      dataSource: "inventory.contentLanguages",
+    },
+  ),
+  filter(
+    "hasShortDescription",
+    text("Kurzbeschreibung vorhanden", "Has short description"),
+    "content",
+    "boolean",
+  ),
+  filter(
+    "hasLongDescription",
+    text("Langbeschreibung vorhanden", "Has long description"),
+    "content",
+    "boolean",
+  ),
+  filter(
+    "missingTranslations",
+    text("Fehlende Übersetzungen", "Missing translations"),
+    "content",
+    "boolean",
+  ),
+  filter(
+    "missingSeo",
+    text("Fehlende SEO-Daten", "Missing SEO data"),
+    "content",
+    "boolean",
+  ),
+  filter(
+    "hasImages",
+    text("Bilder vorhanden", "Has images"),
+    "media",
+    "boolean",
+  ),
+  filter(
+    "hasMainImage",
+    text("Hauptbild vorhanden", "Has main image"),
+    "media",
+    "boolean",
+  ),
+  filter(
+    "hasExpiredDocuments",
+    text("Abgelaufene Dokumente", "Expired documents"),
+    "media",
+    "boolean",
+  ),
+  filter(
+    "missingAlt",
+    text("Fehlende Alt-Texte", "Missing alt text"),
+    "media",
+    "boolean",
+  ),
+  filter(
+    "hasUnreleasedDocuments",
+    text("Nicht freigegebene Dokumente", "Unreleased documents"),
+    "media",
+    "boolean",
+  ),
+  filter(
+    "mediaDocumentType",
+    text("Dokumenttyp", "Document type"),
+    "media",
+    "enum",
+    {
+      values: [
+        "datasheet",
+        "manual",
+        "installation",
+        "safety_datasheet",
+        "certificate",
+        "conformity",
+        "warranty",
+        "maintenance",
+        "catalog",
+        "spare_parts",
+        "other_document",
+      ],
+    },
+  ),
+  filter(
+    "mediaDocumentMissing",
+    text("Dokument vorhanden", "Document availability"),
+    "media",
+    "boolean",
+  ),
+];
+
+export const articleListTable = registeredView(
+  {
+    id: "inventory.article.list",
+    viewKey: "inventory.article.list",
+    module: "inventory",
+    entity: "article",
+    label: text("Artikelübersicht", "Article list"),
+    adapterId: "inventory.articles.page",
+    permission: "inventory.read",
+    writePermission: "inventory.write",
+    legacyPreferenceId: "inventory.articles",
+    rowSelection: "single",
+    actions: [
+      {
+        id: "open",
+        label: text("Artikel öffnen", "Open item"),
+        placement: "row",
+        protected: true,
+      },
+      {
+        id: "create",
+        label: text("Artikel anlegen", "Create item"),
+        placement: "table",
+        permission: "inventory.write",
+        protected: true,
+      },
+      {
+        id: "assignCategory",
+        label: text("Kategorie zuordnen", "Assign category"),
+        placement: "selection",
+        permission: "inventory.write",
+        protected: true,
+      },
+    ],
+    pagination: { mode: "server", pageSize: 25, maxPageSize: 100 },
+    features: tableFeatures,
+    filters: articleFilters,
+    filterRules: [
+      { id: "mediaDocumentMissing", requires: "mediaDocumentType" },
+      { id: "bundleMissingComponents", requires: "location" },
+      { id: "withoutItemGroup", ifValue: true, excludes: "itemGroupId" },
+      { id: "withoutTags", ifValue: true, excludes: "tagIds" },
+    ],
+  },
+  articleColumns,
+  "sku",
+);
+
+export const partnerListTable = registeredView(
+  {
+    id: "crm.partner.list",
+    viewKey: "crm.partner.list",
+    module: "crm",
+    entity: "partner",
+    label: text("Geschäftspartnerübersicht", "Business partner list"),
+    adapterId: "crm.partners.page",
+    permission: "crm.read",
+    writePermission: "crm.write",
+    legacyPreferenceId: "crm.partner_master",
+    rowSelection: "single",
+    actions: [
+      {
+        id: "open",
+        label: text("Partner öffnen", "Open partner"),
+        placement: "row",
+        protected: true,
+      },
+      {
+        id: "create",
+        label: text("Partner anlegen", "Create partner"),
+        placement: "table",
+        permission: "crm.write",
+        protected: true,
+      },
+    ],
+    pagination: { mode: "server", pageSize: 30, maxPageSize: 100 },
+    features: tableFeatures,
+    filters: [
+      filter("q", text("Partnersuche", "Search partners"), "search", "text", {
+        maxLength: 160,
+      }),
+      filter(
+        "role",
+        text("Partnerrolle", "Partner role"),
+        "directory",
+        "enum",
+        { values: ["customer", "supplier", "multiple"] },
+      ),
+      filter(
+        "status",
+        text("Partnerstatus", "Partner status"),
+        "directory",
+        "enum",
+        { values: ["active", "blocked"] },
+      ),
+    ],
+  },
+  [
+    nativeColumn(
+      "name",
+      text("Name", "Name"),
+      identity,
+      "text",
+      "Nordlicht Technik GmbH",
+      { defaultVisible: true, protected: true, defaultWidth: 260, ...filtered },
+    ),
+    nativeColumn(
+      "kind",
+      text("Typ", "Type"),
+      classification,
+      "status",
+      "company",
+      { defaultVisible: true, defaultWidth: 135 },
+    ),
+    nativeColumn(
+      "roles",
+      text("Rollen", "Roles"),
+      classification,
+      "tags",
+      ["Kunde", "Lieferant"],
+      { defaultVisible: true, defaultWidth: 135, ...filtered },
+    ),
+    nativeColumn(
+      "blockedAt",
+      text("Status", "Status"),
+      classification,
+      "status",
+      "active",
+      { defaultVisible: true, defaultWidth: 135, ...filtered },
+    ),
+    nativeColumn(
+      "updatedAt",
+      text("Geändert am", "Updated at"),
+      audit,
+      "dateTime",
+      "2026-02-20T14:15:00Z",
+      { defaultVisible: true, defaultWidth: 135 },
+    ),
+  ],
+  "name",
+);
+
+export const articleStockTable = registeredView(
+  {
+    id: "inventory.article.stock",
+    viewKey: "inventory.article.stock",
+    module: "inventory",
+    entity: "article_stock_position",
+    label: text("Lagerpositionen", "Stock positions"),
+    adapterId: "inventory.article.positions",
+    permission: "inventory.read",
+    writePermission: "inventory.write",
+    rowSelection: "none",
+    actions: [],
+    pagination: { mode: "embedded", pageSize: 0, maxPageSize: 0 },
+    features: tableFeatures,
+    filters: [],
+  },
+  [
+    nativeColumn(
+      "location",
+      text("Lagerort", "Location"),
+      stock,
+      "text",
+      "Hauptlager",
+      {
+        defaultVisible: true,
+        protected: true,
+        sortable: false,
+        defaultWidth: 200,
+      },
+    ),
+    nativeColumn("onHand", text("Bestand", "On hand"), stock, "quantity", 240, {
+      defaultVisible: true,
+      sortable: false,
+      defaultWidth: 140,
+    }),
+    nativeColumn(
+      "reserved",
+      text("Reserviert", "Reserved"),
+      stock,
+      "quantity",
+      18,
+      { defaultVisible: true, sortable: false, defaultWidth: 140 },
+    ),
+    nativeColumn(
+      "available",
+      text("Verfügbar", "Available"),
+      stock,
+      "quantity",
+      222,
+      { defaultVisible: true, sortable: false, defaultWidth: 140 },
+    ),
+  ],
+);
+
+export const studioTableDefinitions = [
+  articleListTable,
+  partnerListTable,
+  articleStockTable,
+] as const;
+export const studioTableRegistry: ReadonlyMap<string, StudioTableDefinition> =
+  new Map(
+    studioTableDefinitions.map((definition) => [definition.id, definition]),
+  );
+if (studioTableRegistry.size !== studioTableDefinitions.length)
+  throw new Error("Duplicate Studio table identifier");
+
+export function getStudioTableDefinition(
+  id: string,
+): StudioTableDefinition | undefined {
+  return studioTableRegistry.get(id);
+}

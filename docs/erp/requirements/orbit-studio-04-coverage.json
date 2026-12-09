@@ -1,0 +1,1134 @@
+{
+  "schemaVersion": 1,
+  "tables": [
+    {
+      "tableId": "inventory.article.list",
+      "module": "inventory",
+      "adapterId": "inventory.articles.page",
+      "permission": "inventory.read",
+      "data": "apps/api/src/modules/inventory/article-list.ts",
+      "parameters": "apps/api/src/modules/inventory/article-schemas.ts",
+      "view": "apps/web/src/modules/inventory/inventory.tsx",
+      "columns": [
+        {
+          "id": "sku",
+          "status": "active",
+          "source": "native-column",
+          "fieldId": "erp.article.sku",
+          "renderer": "text",
+          "sortable": true,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "name",
+          "status": "active",
+          "source": "native-column",
+          "fieldId": "erp.article.name",
+          "renderer": "text",
+          "sortable": true,
+          "filterable": true,
+          "protected": true
+        },
+        {
+          "id": "mainImage",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "image",
+          "sortable": true,
+          "filterable": true,
+          "protected": false
+        },
+        {
+          "id": "onHand",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "integer",
+          "sortable": true,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "reserved",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "integer",
+          "sortable": true,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "available",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "integer",
+          "sortable": true,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "ean",
+          "status": "active",
+          "source": "native-column",
+          "fieldId": "erp.article.gtin",
+          "renderer": "text",
+          "sortable": true,
+          "filterable": true,
+          "protected": false
+        },
+        {
+          "id": "unit",
+          "status": "active",
+          "source": "native-column",
+          "fieldId": "erp.article.baseUnit",
+          "renderer": "text",
+          "sortable": true,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "primaryCategoryName",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "reference",
+          "sortable": true,
+          "filterable": true,
+          "protected": false
+        },
+        {
+          "id": "manufacturerName",
+          "status": "active",
+          "source": "native-column",
+          "fieldId": "erp.article.manufacturer",
+          "renderer": "reference",
+          "sortable": true,
+          "filterable": true,
+          "protected": false
+        },
+        {
+          "id": "brandName",
+          "status": "active",
+          "source": "native-column",
+          "fieldId": "erp.article.brand",
+          "renderer": "reference",
+          "sortable": true,
+          "filterable": true,
+          "protected": false
+        },
+        {
+          "id": "manufacturerPartNumber",
+          "status": "active",
+          "source": "native-column",
+          "fieldId": "erp.article.manufacturerPartNumber",
+          "renderer": "text",
+          "sortable": true,
+          "filterable": true,
+          "protected": false
+        },
+        {
+          "id": "itemGroupNumber",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "text",
+          "sortable": true,
+          "filterable": true,
+          "protected": false
+        },
+        {
+          "id": "itemGroupName",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "reference",
+          "sortable": true,
+          "filterable": true,
+          "protected": false
+        },
+        {
+          "id": "tags",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "tags",
+          "sortable": true,
+          "filterable": true,
+          "protected": false
+        },
+        {
+          "id": "articleType",
+          "status": "active",
+          "source": "native-column",
+          "fieldId": "erp.article.articleType",
+          "renderer": "status",
+          "sortable": true,
+          "filterable": true,
+          "protected": false
+        },
+        {
+          "id": "lifecycle",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "status",
+          "sortable": true,
+          "filterable": true,
+          "protected": false
+        },
+        {
+          "id": "condition",
+          "status": "active",
+          "source": "native-column",
+          "fieldId": "erp.article.condition",
+          "renderer": "status",
+          "sortable": true,
+          "filterable": true,
+          "protected": false
+        },
+        {
+          "id": "salesEnabled",
+          "status": "active",
+          "source": "native-column",
+          "fieldId": "erp.article.salesEnabled",
+          "renderer": "boolean",
+          "sortable": true,
+          "filterable": true,
+          "protected": false
+        },
+        {
+          "id": "purchasingEnabled",
+          "status": "active",
+          "source": "native-column",
+          "fieldId": "erp.article.purchasingEnabled",
+          "renderer": "boolean",
+          "sortable": true,
+          "filterable": true,
+          "protected": false
+        },
+        {
+          "id": "stockMode",
+          "status": "active",
+          "source": "native-column",
+          "fieldId": "erp.article.stockMode",
+          "renderer": "status",
+          "sortable": true,
+          "filterable": true,
+          "protected": false
+        },
+        {
+          "id": "taxClassId",
+          "status": "active",
+          "source": "native-column",
+          "fieldId": "erp.article.taxClassId",
+          "renderer": "reference",
+          "sortable": true,
+          "filterable": true,
+          "protected": false
+        },
+        {
+          "id": "originCountry",
+          "status": "active",
+          "source": "native-column",
+          "fieldId": "erp.article.originCountry",
+          "renderer": "text",
+          "sortable": true,
+          "filterable": true,
+          "protected": false
+        },
+        {
+          "id": "customsCode",
+          "status": "active",
+          "source": "native-column",
+          "fieldId": "erp.article.customsCode",
+          "renderer": "text",
+          "sortable": true,
+          "filterable": true,
+          "protected": false
+        },
+        {
+          "id": "releaseDate",
+          "status": "active",
+          "source": "native-column",
+          "fieldId": "erp.article.releaseDate",
+          "renderer": "date",
+          "sortable": true,
+          "filterable": true,
+          "protected": false
+        },
+        {
+          "id": "discontinueDate",
+          "status": "active",
+          "source": "native-column",
+          "fieldId": "erp.article.discontinueDate",
+          "renderer": "date",
+          "sortable": true,
+          "filterable": true,
+          "protected": false
+        },
+        {
+          "id": "attributeQuality",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "status",
+          "sortable": true,
+          "filterable": true,
+          "protected": false
+        },
+        {
+          "id": "bundleStatus",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "status",
+          "sortable": true,
+          "filterable": true,
+          "protected": false
+        },
+        {
+          "id": "bundleComponentCount",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "integer",
+          "sortable": true,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "bundleAvailable",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "calculated",
+          "sortable": true,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "bundleMissingComponents",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "integer",
+          "sortable": true,
+          "filterable": true,
+          "protected": false
+        },
+        {
+          "id": "bundleCost",
+          "status": "deprecated",
+          "source": "native-placeholder",
+          "renderer": "currency",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "hasShortDescription",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "boolean",
+          "sortable": true,
+          "filterable": true,
+          "protected": false
+        },
+        {
+          "id": "hasLongDescription",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "boolean",
+          "sortable": true,
+          "filterable": true,
+          "protected": false
+        },
+        {
+          "id": "missingTranslations",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "boolean",
+          "sortable": true,
+          "filterable": true,
+          "protected": false
+        },
+        {
+          "id": "missingSeo",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "boolean",
+          "sortable": true,
+          "filterable": true,
+          "protected": false
+        },
+        {
+          "id": "customsSystem",
+          "status": "active",
+          "source": "authorized-existing-projection",
+          "fieldId": "erp.article.customsSystem",
+          "renderer": "text",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "releasedAt",
+          "status": "active",
+          "source": "authorized-existing-projection",
+          "renderer": "dateTime",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "successor",
+          "status": "active",
+          "source": "authorized-existing-projection",
+          "fieldId": "erp.article.successorArticleId",
+          "renderer": "reference",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "imageCount",
+          "status": "active",
+          "source": "authorized-existing-projection",
+          "renderer": "integer",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "documentCount",
+          "status": "active",
+          "source": "authorized-existing-projection",
+          "renderer": "integer",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "hasExpiredDocuments",
+          "status": "active",
+          "source": "authorized-existing-projection",
+          "renderer": "boolean",
+          "sortable": false,
+          "filterable": true,
+          "protected": false
+        },
+        {
+          "id": "missingAlt",
+          "status": "active",
+          "source": "authorized-existing-projection",
+          "renderer": "boolean",
+          "sortable": false,
+          "filterable": true,
+          "protected": false
+        },
+        {
+          "id": "hasUnreleasedDocuments",
+          "status": "active",
+          "source": "authorized-existing-projection",
+          "renderer": "boolean",
+          "sortable": false,
+          "filterable": true,
+          "protected": false
+        }
+      ],
+      "filters": [
+        {
+          "id": "q",
+          "dataType": "text",
+          "group": "search",
+          "queryKey": "q",
+          "operators": ["contains"],
+          "nativeOnly": false
+        },
+        {
+          "id": "location",
+          "dataType": "text",
+          "group": "location",
+          "queryKey": "location",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "category",
+          "dataType": "category",
+          "group": "category",
+          "queryKey": "category",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "descendants",
+          "dataType": "boolean",
+          "group": "category",
+          "queryKey": "descendants",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "manufacturerId",
+          "dataType": "reference",
+          "group": "identity",
+          "queryKey": "manufacturerId",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "brandId",
+          "dataType": "reference",
+          "group": "identity",
+          "queryKey": "brandId",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "mpn",
+          "dataType": "text",
+          "group": "identity",
+          "queryKey": "mpn",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "itemGroupId",
+          "dataType": "reference",
+          "group": "taxonomy",
+          "queryKey": "itemGroupId",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "tagIds",
+          "dataType": "references",
+          "group": "taxonomy",
+          "queryKey": "tagIds",
+          "operators": ["in"],
+          "nativeOnly": false
+        },
+        {
+          "id": "withoutItemGroup",
+          "dataType": "boolean",
+          "group": "taxonomy",
+          "queryKey": "withoutItemGroup",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "withoutTags",
+          "dataType": "boolean",
+          "group": "taxonomy",
+          "queryKey": "withoutTags",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "attributeFilters",
+          "dataType": "native",
+          "group": "attributes",
+          "queryKey": "attributeFilters",
+          "operators": [],
+          "nativeOnly": true
+        },
+        {
+          "id": "articleType",
+          "dataType": "enum",
+          "group": "master",
+          "queryKey": "articleType",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "lifecycle",
+          "dataType": "enum",
+          "group": "master",
+          "queryKey": "lifecycle",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "condition",
+          "dataType": "enum",
+          "group": "master",
+          "queryKey": "condition",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "salesEnabled",
+          "dataType": "boolean",
+          "group": "master",
+          "queryKey": "salesEnabled",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "purchasingEnabled",
+          "dataType": "boolean",
+          "group": "master",
+          "queryKey": "purchasingEnabled",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "stockMode",
+          "dataType": "enum",
+          "group": "master",
+          "queryKey": "stockMode",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "taxClassId",
+          "dataType": "reference",
+          "group": "master",
+          "queryKey": "taxClassId",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "originCountry",
+          "dataType": "text",
+          "group": "master",
+          "queryKey": "originCountry",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "customsCode",
+          "dataType": "text",
+          "group": "master",
+          "queryKey": "customsCode",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "releaseDate",
+          "dataType": "date",
+          "group": "master",
+          "queryKey": "releaseDate",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "discontinueDate",
+          "dataType": "date",
+          "group": "master",
+          "queryKey": "discontinueDate",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "quality",
+          "dataType": "enum",
+          "group": "master",
+          "queryKey": "quality",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "bundleStatus",
+          "dataType": "enum",
+          "group": "bundle",
+          "queryKey": "bundleStatus",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "bundleMissingComponents",
+          "dataType": "boolean",
+          "group": "bundle",
+          "queryKey": "bundleMissingComponents",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "contentLocale",
+          "dataType": "text",
+          "group": "content",
+          "queryKey": "contentLocale",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "hasShortDescription",
+          "dataType": "boolean",
+          "group": "content",
+          "queryKey": "hasShortDescription",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "hasLongDescription",
+          "dataType": "boolean",
+          "group": "content",
+          "queryKey": "hasLongDescription",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "missingTranslations",
+          "dataType": "boolean",
+          "group": "content",
+          "queryKey": "missingTranslations",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "missingSeo",
+          "dataType": "boolean",
+          "group": "content",
+          "queryKey": "missingSeo",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "hasImages",
+          "dataType": "boolean",
+          "group": "media",
+          "queryKey": "hasImages",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "hasMainImage",
+          "dataType": "boolean",
+          "group": "media",
+          "queryKey": "hasMainImage",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "hasExpiredDocuments",
+          "dataType": "boolean",
+          "group": "media",
+          "queryKey": "hasExpiredDocuments",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "missingAlt",
+          "dataType": "boolean",
+          "group": "media",
+          "queryKey": "missingAlt",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "hasUnreleasedDocuments",
+          "dataType": "boolean",
+          "group": "media",
+          "queryKey": "hasUnreleasedDocuments",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "mediaDocumentType",
+          "dataType": "enum",
+          "group": "media",
+          "queryKey": "mediaDocumentType",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "mediaDocumentMissing",
+          "dataType": "boolean",
+          "group": "media",
+          "queryKey": "mediaDocumentMissing",
+          "operators": ["equals"],
+          "nativeOnly": false
+        }
+      ],
+      "sorts": [
+        {
+          "id": "sku",
+          "queryKey": "sku",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "name",
+          "queryKey": "name",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "mainImage",
+          "queryKey": "mainImage",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "onHand",
+          "queryKey": "onHand",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "reserved",
+          "queryKey": "reserved",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "available",
+          "queryKey": "available",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "ean",
+          "queryKey": "ean",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "unit",
+          "queryKey": "unit",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "primaryCategoryName",
+          "queryKey": "primaryCategoryName",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "manufacturerName",
+          "queryKey": "manufacturerName",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "brandName",
+          "queryKey": "brandName",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "manufacturerPartNumber",
+          "queryKey": "manufacturerPartNumber",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "itemGroupNumber",
+          "queryKey": "itemGroupNumber",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "itemGroupName",
+          "queryKey": "itemGroupName",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "tags",
+          "queryKey": "tags",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "articleType",
+          "queryKey": "articleType",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "lifecycle",
+          "queryKey": "lifecycle",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "condition",
+          "queryKey": "condition",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "salesEnabled",
+          "queryKey": "salesEnabled",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "purchasingEnabled",
+          "queryKey": "purchasingEnabled",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "stockMode",
+          "queryKey": "stockMode",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "taxClassId",
+          "queryKey": "taxClassId",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "originCountry",
+          "queryKey": "originCountry",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "customsCode",
+          "queryKey": "customsCode",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "releaseDate",
+          "queryKey": "releaseDate",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "discontinueDate",
+          "queryKey": "discontinueDate",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "attributeQuality",
+          "queryKey": "attributeQuality",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "bundleStatus",
+          "queryKey": "bundleStatus",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "bundleComponentCount",
+          "queryKey": "bundleComponentCount",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "bundleAvailable",
+          "queryKey": "bundleAvailable",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "bundleMissingComponents",
+          "queryKey": "bundleMissingComponents",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "hasShortDescription",
+          "queryKey": "hasShortDescription",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "hasLongDescription",
+          "queryKey": "hasLongDescription",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "missingTranslations",
+          "queryKey": "missingTranslations",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "missingSeo",
+          "queryKey": "missingSeo",
+          "directions": ["asc", "desc"]
+        }
+      ]
+    },
+    {
+      "tableId": "crm.partner.list",
+      "module": "crm",
+      "adapterId": "crm.partners.page",
+      "permission": "crm.read",
+      "data": "apps/api/src/modules/crm/partner-master.ts",
+      "parameters": "apps/api/src/modules/crm/routes.ts",
+      "view": "apps/web/src/modules/crm/partner-workspace.tsx",
+      "columns": [
+        {
+          "id": "name",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "text",
+          "sortable": true,
+          "filterable": true,
+          "protected": true
+        },
+        {
+          "id": "kind",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "status",
+          "sortable": true,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "roles",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "tags",
+          "sortable": true,
+          "filterable": true,
+          "protected": false
+        },
+        {
+          "id": "blockedAt",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "status",
+          "sortable": true,
+          "filterable": true,
+          "protected": false
+        },
+        {
+          "id": "updatedAt",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "dateTime",
+          "sortable": true,
+          "filterable": false,
+          "protected": false
+        }
+      ],
+      "filters": [
+        {
+          "id": "q",
+          "dataType": "text",
+          "group": "search",
+          "queryKey": "q",
+          "operators": ["contains"],
+          "nativeOnly": false
+        },
+        {
+          "id": "role",
+          "dataType": "enum",
+          "group": "directory",
+          "queryKey": "role",
+          "operators": ["equals"],
+          "nativeOnly": false
+        },
+        {
+          "id": "status",
+          "dataType": "enum",
+          "group": "directory",
+          "queryKey": "status",
+          "operators": ["equals"],
+          "nativeOnly": false
+        }
+      ],
+      "sorts": [
+        {
+          "id": "name",
+          "queryKey": "name",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "kind",
+          "queryKey": "kind",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "roles",
+          "queryKey": "roles",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "blockedAt",
+          "queryKey": "blockedAt",
+          "directions": ["asc", "desc"]
+        },
+        {
+          "id": "updatedAt",
+          "queryKey": "updatedAt",
+          "directions": ["asc", "desc"]
+        }
+      ]
+    },
+    {
+      "tableId": "inventory.article.stock",
+      "module": "inventory",
+      "adapterId": "inventory.article.positions",
+      "permission": "inventory.read",
+      "data": "apps/api/src/modules/inventory/articles.ts",
+      "parameters": "apps/api/src/modules/inventory/article-schemas.ts",
+      "view": "apps/web/src/modules/inventory/article-details.tsx",
+      "columns": [
+        {
+          "id": "location",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "text",
+          "sortable": false,
+          "filterable": false,
+          "protected": true
+        },
+        {
+          "id": "onHand",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "quantity",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "reserved",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "quantity",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "available",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "quantity",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        }
+      ],
+      "filters": [],
+      "sorts": []
+    }
+  ],
+  "exceptions": [
+    {
+      "id": "bundleCost",
+      "scope": "inventory.article.list",
+      "reason": "Die bisherige Spalte zeigt unvollständige Komponentenkosten an. Die SQL-Projektion liefert NULL. Ein tatsächlicher Betrag steht für Anzeige, Sortierung und Export nicht zur Verfügung.",
+      "evidence": "apps/api/src/modules/inventory/article-list.ts"
+    },
+    {
+      "id": "commercialValues",
+      "scope": "inventory.article.list",
+      "reason": "Einkaufspreise und Lieferantenangebote haben eigene Berechtigungen und einen eigenen Purchasing-Vertrag. Verkaufspreise, Währungsbeträge und Margen fehlen der Listenprojektion. Steuerklasse und vorhandene Freigabestatus sind registriert.",
+      "evidence": "apps/web/src/modules/inventory/article-price-comparison.tsx"
+    },
+    {
+      "id": "weightAndDimensions",
+      "scope": "inventory.article.list",
+      "reason": "Die Listenprojektion enthält keine physischen Maße oder Gewichte. Technische Nachweise und konfigurierbare Merkmale bleiben in ihren fachlichen Workflows.",
+      "evidence": "apps/api/src/modules/inventory/article-schemas.ts"
+    },
+    {
+      "id": "variantsSuppliersAndChannels",
+      "scope": "inventory.article.list",
+      "reason": "Varianten- und Lieferantendaten haben getrennte Fachverträge. Ein E-Commerce-Veröffentlichungsstatus fehlt in der Liste. SEO und Medienstatus sind über die vorhandenen Merkmale verfügbar.",
+      "evidence": "apps/web/src/modules/inventory/article-details.tsx"
+    },
+    {
+      "id": "articleTimestampsAndDerivedValues",
+      "scope": "inventory.article.list",
+      "reason": "Die Liste liefert keine Erstellungs- und Änderungszeit. Die Freigabezeit ist registriert. Eligibility und Projektstichtag sind Berechnungskontext, Revision und UUID technische Kennungen.",
+      "evidence": "apps/api/src/modules/inventory/article-schemas.ts"
+    },
+    {
+      "id": "attributes",
+      "scope": "inventory.article.list",
+      "reason": "Der bestehende Query-Vertrag validiert die typisierten Merkmalsfilter. Studio steuert die Sichtbarkeit. Kategorieabhängige Werte werden im nativen Filter erfasst und bleiben außerhalb der gespeicherten Tabellenlayouts.",
+      "evidence": "apps/web/src/modules/inventory/article-attribute-filter.tsx"
+    },
+    {
+      "id": "bundleAndInternalQuerySwitches",
+      "scope": "inventory.article.list",
+      "reason": "bundleComponent und includeQuality gehören zum Fachadapter. Sie steuern Komponentenauswahl und bedingte Projektion außerhalb der Benutzerfilter.",
+      "evidence": "apps/web/src/modules/inventory/api.ts"
+    },
+    {
+      "id": "rowSelectionAndExport",
+      "scope": "inventory.article.list",
+      "reason": "Die Liste bietet Einzelauswahl, Artikelnavigation und berechtigte Artikel- und Kategorieaktionen. Ein Listenexport und Mehrfachauswahl stehen im bestehenden Arbeitsbereich nicht zur Verfügung.",
+      "evidence": "apps/web/src/modules/inventory/inventory.tsx"
+    },
+    {
+      "id": "partnerConfidentialData",
+      "scope": "crm.partner.list",
+      "reason": "Kontaktdaten, Steuerkennungen, Notizen und Finanzverläufe sind geschützte Detaildaten. Die Übersicht verwendet ihre fünf bestehenden Anzeige- und Sortiermöglichkeiten.",
+      "evidence": "apps/api/src/modules/crm/partner-master.ts"
+    },
+    {
+      "id": "stockMutations",
+      "scope": "inventory.article.stock",
+      "reason": "Die eingebettete Tabelle verwendet die autorisierten Lagermengen aus dem Artikeldetail und verbirgt technische Positions-IDs. Lagerposition anlegen und Bestandsbuchungen behalten eigene Fachaktionen. Der Datensatzvertrag enthält keine Pagination, Sortierung, Filter oder Exporte für diese Teiltabelle.",
+      "evidence": "apps/web/src/modules/inventory/article-details.tsx"
+    }
+  ]
+}
