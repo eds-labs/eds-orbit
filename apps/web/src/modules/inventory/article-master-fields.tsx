@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useWorkspace } from "@/components/workspace-context";
 import {
@@ -17,6 +17,7 @@ import {
 import { ApiError, useMutation } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import type { StudioControlText } from "@/platform/studio/layout-runtime";
+import type { ArticleAdditionalStudioMasterKey } from "../../../../../packages/studio/src/inventory-full-fields.ts";
 import { erpCountryCodes } from "../../../../../packages/module-contracts/src/countries.ts";
 import { useInventoryAccess } from "./access";
 import {
@@ -251,6 +252,7 @@ function TaxClassField({
   draft,
   disabled,
   fieldError,
+  text,
 }: {
   base: string;
   locale: Locale;
@@ -259,6 +261,7 @@ function TaxClassField({
   draft: ArticleDraft;
   disabled: boolean;
   fieldError: boolean;
+  text?: StudioControlText;
 }) {
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const { settings } = useInventoryAccess();
@@ -278,7 +281,7 @@ function TaxClassField({
   return (
     <Field>
       <FieldLabel htmlFor={id}>
-        {masterFieldLabel("taxClassId", locale)}
+        {text?.label ?? masterFieldLabel("taxClassId", locale)}
       </FieldLabel>
       <select
         className="input"
@@ -289,6 +292,7 @@ function TaxClassField({
         }
         disabled={disabled || catalog.loading || !!catalog.error}
         aria-invalid={fieldError || undefined}
+        aria-describedby={text?.helpText ? id + "-hint" : undefined}
       >
         <option value="">
           {L("Keine Steuerklasse zugeordnet", "No tax class assigned")}
@@ -299,11 +303,12 @@ function TaxClassField({
           currentId={draft.master.taxClassId}
         />
       </select>
-      <p className="field-hint">
+      <p className="field-hint" id={id + "-hint"}>
         {L(
           "Die Steuerklasse ist eine Zuordnung. Belege verwenden weiterhin den dort gewählten Steuersatz.",
           "The tax class records a classification. Documents continue to use their selected tax rate.",
         )}
+        {text?.helpText && " " + text.helpText}
       </p>
       {catalog.error && (
         <InventoryRequestError
@@ -363,6 +368,8 @@ function SuccessorField({
   draft,
   disabled,
   locale,
+  text,
+  fieldError,
 }: {
   inputId: string;
   base: string;
@@ -370,6 +377,8 @@ function SuccessorField({
   draft: ArticleDraft;
   disabled: boolean;
   locale: Locale;
+  text?: StudioControlText;
+  fieldError?: boolean;
 }) {
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const { project } = useWorkspace();
@@ -403,7 +412,7 @@ function SuccessorField({
   return (
     <Field>
       <FieldLabel htmlFor={inputId}>
-        {masterFieldLabel("successorArticleId", locale)}
+        {text?.label ?? masterFieldLabel("successorArticleId", locale)}
       </FieldLabel>
       {successorId && (
         <div className={styles.actions}>
@@ -443,6 +452,8 @@ function SuccessorField({
           <Input
             id={inputId}
             type="search"
+            aria-invalid={fieldError || undefined}
+            aria-describedby={text?.helpText ? inputId + "-hint" : undefined}
             value={search}
             onChange={(event) => setSearch(event.currentTarget.value)}
             placeholder={L("Artikelnummer oder Bezeichnung", "SKU or name")}
@@ -494,6 +505,11 @@ function SuccessorField({
           )}
         </>
       )}
+      {text?.helpText && (
+        <p className="field-hint" id={inputId + "-hint"}>
+          {text.helpText}
+        </p>
+      )}
       {disabled && !successorId && (
         <p>{L("Kein Nachfolgeartikel zugeordnet", "No successor assigned")}</p>
       )}
@@ -502,7 +518,11 @@ function SuccessorField({
 }
 
 export function ArticleConditionField({
-  id, draft, locale, write, text,
+  id,
+  draft,
+  locale,
+  write,
+  text,
 }: {
   id: string;
   draft: ArticleDraft;
@@ -511,70 +531,316 @@ export function ArticleConditionField({
   text?: StudioControlText;
 }) {
   const inputId = id + "-master-condition";
-  const issue = draft.issue?.kind === "invalid-master" && draft.issue.masterField === "condition";
+  const issue =
+    draft.issue?.kind === "invalid-master" &&
+    draft.issue.masterField === "condition";
   return (
     <Field>
-      <FieldLabel htmlFor={inputId}>{text?.label ?? masterFieldLabel("condition", locale)}</FieldLabel>
+      <FieldLabel htmlFor={inputId}>
+        {text?.label ?? masterFieldLabel("condition", locale)}
+      </FieldLabel>
       <select
         className="input"
         id={inputId}
         value={draft.master.condition}
         disabled={!write || draft.saving}
         aria-invalid={issue || undefined}
-        aria-describedby={issue ? id + "-error" : text?.helpText ? inputId + "-hint" : undefined}
-        onChange={(event) => draft.setMaster({ condition: event.currentTarget.value as ArticleCondition })}
+        aria-describedby={
+          issue ? id + "-error" : text?.helpText ? inputId + "-hint" : undefined
+        }
+        onChange={(event) =>
+          draft.setMaster({
+            condition: event.currentTarget.value as ArticleCondition,
+          })
+        }
       >
         {articleConditions.map((choice) => (
-          <option key={choice} value={choice}>{masterValueLabel(choice, locale)}</option>
+          <option key={choice} value={choice}>
+            {masterValueLabel(choice, locale)}
+          </option>
         ))}
       </select>
-      {text?.helpText && <p className="field-hint" id={inputId + "-hint"}>{text.helpText}</p>}
+      {text?.helpText && (
+        <p className="field-hint" id={inputId + "-hint"}>
+          {text.helpText}
+        </p>
+      )}
     </Field>
   );
 }
 
-export function ArticleAdditionalMasterFields({
-  article,
-  draft,
-  base,
-  id,
-  locale,
-  write,
-  section,
-  showCondition = true,
-}: {
+type ArticleMasterFieldProps = {
   article: ArticleDetail;
   draft: ArticleDraft;
   base: string;
   id: string;
   locale: Locale;
   write: boolean;
-  section: MasterSection | "all";
-  showCondition?: boolean;
+};
+
+export function ArticleAdditionalMasterField({
+  article,
+  draft,
+  base,
+  id,
+  locale,
+  write,
+  field,
+  text,
+}: ArticleMasterFieldProps & {
+  field: ArticleAdditionalStudioMasterKey;
+  text?: StudioControlText;
 }) {
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const disabled = !write || draft.saving;
   const master = draft.master;
-  const issueField =
-    draft.issue?.kind === "invalid-master"
-      ? draft.issue.masterField
-      : undefined;
-  const scope = (field: ArticleMasterField) => ({
-    id: id + "-master-" + field,
-    "aria-invalid": issueField === field || undefined,
-    "aria-describedby": issueField === field ? id + "-error" : undefined,
-  });
-  const planned = (field: "releaseDate" | "discontinueDate") => {
-    const day = master[field];
-    if (!day || !master.projectDay) return null;
-    if (day > master.projectDay)
-      return field === "releaseDate"
-        ? L("Markteinführung geplant", "Scheduled release")
-        : L("Sortimentsauslauf geplant", "Scheduled discontinuation");
-    if (day === master.projectDay)
-      return L("Termin ist heute", "Scheduled for today");
-    return L("Termin liegt in der Vergangenheit", "Date has passed");
+  const fieldError =
+    draft.issue?.kind === "invalid-master" && draft.issue.masterField === field;
+  const inputId = id + "-master-" + field;
+  const scope = {
+    id: inputId,
+    "aria-invalid": fieldError || undefined,
+    "aria-describedby": fieldError
+      ? id + "-error"
+      : text?.helpText
+        ? inputId + "-hint"
+        : undefined,
   };
+  const label = text?.label ?? masterFieldLabel(field, locale);
+  let control: ReactNode;
+  let hint: string | null = null;
+
+  switch (field) {
+    case "successorArticleId":
+      return (
+        <SuccessorField
+          inputId={inputId}
+          base={base}
+          locale={locale}
+          article={article}
+          draft={draft}
+          disabled={disabled}
+          text={text}
+          fieldError={fieldError}
+        />
+      );
+    case "taxClassId":
+      return (
+        <TaxClassField
+          id={inputId}
+          base={base}
+          locale={locale}
+          article={article}
+          draft={draft}
+          disabled={disabled}
+          text={text}
+          fieldError={fieldError}
+        />
+      );
+    case "articleType":
+      control = (
+        <select
+          className="input"
+          {...scope}
+          value={master.articleType}
+          disabled={disabled || article.master.articleType === "bundle"}
+          onChange={(event) => {
+            const articleType = event.currentTarget.value as ArticleType;
+            draft.setMaster({
+              articleType,
+              ...(articleType === "service"
+                ? { stockMode: "none" as const }
+                : {}),
+            });
+          }}
+        >
+          {articleTypes
+            .filter(
+              (choice) =>
+                choice !== "bundle" || article.master.articleType === "bundle",
+            )
+            .map((choice) => (
+              <option key={choice} value={choice}>
+                {masterValueLabel(choice, locale)}
+              </option>
+            ))}
+        </select>
+      );
+      break;
+    case "releaseDate":
+    case "discontinueDate": {
+      const day = master[field];
+      if (day && master.projectDay) {
+        if (day > master.projectDay) {
+          hint =
+            field === "releaseDate"
+              ? L("Markteinführung geplant", "Scheduled release")
+              : L("Sortimentsauslauf geplant", "Scheduled discontinuation");
+        } else {
+          hint =
+            day === master.projectDay
+              ? L("Termin ist heute", "Scheduled for today")
+              : L("Termin liegt in der Vergangenheit", "Date has passed");
+        }
+      }
+      control = (
+        <Input
+          type="date"
+          {...scope}
+          value={day ?? ""}
+          readOnly={disabled}
+          onChange={(event) =>
+            draft.setMaster({ [field]: event.currentTarget.value || null })
+          }
+        />
+      );
+      break;
+    }
+    case "salesEnabled":
+    case "purchasingEnabled":
+      return (
+        <Field>
+          <label className="field-label" htmlFor={inputId}>
+            <input
+              type="checkbox"
+              {...scope}
+              checked={master[field]}
+              disabled={
+                disabled ||
+                (field === "purchasingEnabled" &&
+                  master.articleType === "bundle")
+              }
+              onChange={(event) =>
+                draft.setMaster({ [field]: event.currentTarget.checked })
+              }
+            />{" "}
+            {label}
+          </label>
+          {text?.helpText && (
+            <p className="field-hint" id={inputId + "-hint"}>
+              {text.helpText}
+            </p>
+          )}
+        </Field>
+      );
+    case "stockMode":
+      if (master.articleType === "bundle") {
+        hint = L(
+          "Der verfügbare Setbestand ergibt sich aus den Komponenten.",
+          "Bundle availability comes from its components.",
+        );
+      } else if (master.articleType === "service") {
+        hint = L(
+          "Dienstleistungen haben keinen physischen Bestand.",
+          "Services have no physical stock.",
+        );
+      }
+      control = (
+        <select
+          className="input"
+          {...scope}
+          value={master.stockMode}
+          disabled={
+            disabled ||
+            master.articleType === "service" ||
+            master.articleType === "bundle"
+          }
+          onChange={(event) =>
+            draft.setMaster({
+              stockMode: event.currentTarget.value as ArticleStockMode,
+            })
+          }
+        >
+          <option value="tracked">{masterValueLabel("tracked", locale)}</option>
+          <option value="none">{masterValueLabel("none", locale)}</option>
+        </select>
+      );
+      break;
+    case "originCountry":
+      control = (
+        <select
+          className="input"
+          {...scope}
+          value={master.originCountry ?? ""}
+          disabled={disabled}
+          onChange={(event) =>
+            draft.setMaster({
+              originCountry: event.currentTarget.value || null,
+            })
+          }
+        >
+          <option value="">
+            {L(
+              "Kein Ursprungsland zugeordnet",
+              "No country of origin assigned",
+            )}
+          </option>
+          <CountryOptions locale={locale} />
+        </select>
+      );
+      break;
+    case "customsCode":
+    case "customsSystem":
+      control = (
+        <Input
+          {...scope}
+          value={master[field] ?? ""}
+          readOnly={disabled}
+          autoComplete="off"
+          maxLength={40}
+          placeholder={
+            field === "customsSystem"
+              ? L("Optional, z. B. HS", "Optional, e.g. HS")
+              : undefined
+          }
+          onChange={(event) =>
+            draft.setMaster({ [field]: event.currentTarget.value || null })
+          }
+        />
+      );
+      break;
+    case "internalNote":
+      control = (
+        <Textarea
+          {...scope}
+          value={master.internalNote ?? ""}
+          readOnly={disabled}
+          rows={4}
+          maxLength={4000}
+          onChange={(event) =>
+            draft.setMaster({ internalNote: event.currentTarget.value || null })
+          }
+        />
+      );
+      break;
+  }
+  return (
+    <Field>
+      <FieldLabel htmlFor={inputId}>{label}</FieldLabel>
+      {control}
+      {(hint || text?.helpText) && (
+        <p className="field-hint" id={inputId + "-hint"}>
+          {[hint, text?.helpText].filter(Boolean).join(" ")}
+        </p>
+      )}
+    </Field>
+  );
+}
+
+export function ArticleAdditionalMasterFields({
+  section,
+  showCondition = true,
+  ...props
+}: ArticleMasterFieldProps & {
+  section: MasterSection | "all";
+  showCondition?: boolean;
+}) {
+  const { article, base, draft, id, locale, write } = props;
+  const L = (de: string, en: string) => (locale === "de" ? de : en);
+  const renderFields = (fields: readonly ArticleAdditionalStudioMasterKey[]) =>
+    fields.map((field) => (
+      <ArticleAdditionalMasterField key={field} {...props} field={field} />
+    ));
 
   return (
     <div className={styles.stack} id={id + "-master"} tabIndex={-1}>
@@ -584,67 +850,18 @@ export function ArticleAdditionalMasterFields({
             {L("Artikeltyp und Termine", "Item type and dates")}
           </legend>
           <div className={styles.formGrid}>
-            <Field>
-              <FieldLabel htmlFor={scope("articleType").id}>
-                {masterFieldLabel("articleType", locale)}
-              </FieldLabel>
-              <select
-                className="input"
-                {...scope("articleType")}
-                value={master.articleType}
-                disabled={disabled || article.master.articleType === "bundle"}
-                onChange={(event) => {
-                  const articleType = event.currentTarget.value as ArticleType;
-                  draft.setMaster({
-                    articleType,
-                    ...(articleType === "service"
-                      ? { stockMode: "none" as const }
-                      : {}),
-                  });
-                }}
-              >
-                {articleTypes.filter((choice) =>
-                  choice !== "bundle" || article.master.articleType === "bundle",
-                ).map((choice) => (
-                  <option key={choice} value={choice}>
-                    {masterValueLabel(choice, locale)}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            <ArticleAdditionalMasterField {...props} field="articleType" />
             {showCondition && (
-              <ArticleConditionField id={id} draft={draft} locale={locale} write={write} />
+              <ArticleConditionField
+                id={id}
+                draft={draft}
+                locale={locale}
+                write={write}
+              />
             )}
-            {(["releaseDate", "discontinueDate"] as const).map((field) => (
-              <Field key={field}>
-                <FieldLabel htmlFor={scope(field).id}>
-                  {masterFieldLabel(field, locale)}
-                </FieldLabel>
-                <Input
-                  type="date"
-                  {...scope(field)}
-                  value={master[field] ?? ""}
-                  readOnly={disabled}
-                  onChange={(event) =>
-                    draft.setMaster({
-                      [field]: event.currentTarget.value || null,
-                    })
-                  }
-                />
-                {planned(field) && (
-                  <p className="field-hint">{planned(field)}</p>
-                )}
-              </Field>
-            ))}
+            {renderFields(["releaseDate", "discontinueDate"])}
           </div>
-          <SuccessorField
-            inputId={scope("successorArticleId").id}
-            base={base}
-            locale={locale}
-            article={article}
-            draft={draft}
-            disabled={disabled}
-          />
+          <ArticleAdditionalMasterField {...props} field="successorArticleId" />
         </fieldset>
       )}
       {(section === "release" || section === "all") && (
@@ -656,57 +873,7 @@ export function ArticleAdditionalMasterFields({
             )}
           </legend>
           <div className={styles.formGrid}>
-            {(["salesEnabled", "purchasingEnabled"] as const).map((field) => (
-              <Field key={field}>
-                <label className="field-label" htmlFor={scope(field).id}>
-                  <input
-                    type="checkbox"
-                    {...scope(field)}
-                    checked={master[field]}
-                    disabled={disabled || (field === "purchasingEnabled" && master.articleType === "bundle")}
-                    onChange={(event) =>
-                      draft.setMaster({ [field]: event.currentTarget.checked })
-                    }
-                  />{" "}
-                  {masterFieldLabel(field, locale)}
-                </label>
-              </Field>
-            ))}
-            <Field>
-              <FieldLabel htmlFor={scope("stockMode").id}>
-                {masterFieldLabel("stockMode", locale)}
-              </FieldLabel>
-              <select
-                className="input"
-                {...scope("stockMode")}
-                value={master.stockMode}
-                disabled={disabled || master.articleType === "service" || master.articleType === "bundle"}
-                onChange={(event) =>
-                  draft.setMaster({
-                    stockMode: event.currentTarget.value as ArticleStockMode,
-                  })
-                }
-              >
-                <option value="tracked">
-                  {masterValueLabel("tracked", locale)}
-                </option>
-                <option value="none">{masterValueLabel("none", locale)}</option>
-              </select>
-              {master.articleType === "bundle" && (
-                <p className="field-hint">
-                  {L("Der verfügbare Setbestand ergibt sich aus den Komponenten.",
-                    "Bundle availability comes from its components.")}
-                </p>
-              )}
-              {master.articleType === "service" && (
-                <p className="field-hint">
-                  {L(
-                    "Dienstleistungen haben keinen physischen Bestand.",
-                    "Services have no physical stock.",
-                  )}
-                </p>
-              )}
-            </Field>
+            {renderFields(["salesEnabled", "purchasingEnabled", "stockMode"])}
           </div>
           <ArticleEligibility
             article={article}
@@ -726,95 +893,17 @@ export function ArticleAdditionalMasterFields({
             {L("Kaufmännische Angaben", "Commercial information")}
           </legend>
           <div className={styles.formGrid}>
-            <TaxClassField
-              base={base}
-              locale={locale}
-              id={scope("taxClassId").id}
-              article={article}
-              draft={draft}
-              disabled={disabled}
-              fieldError={issueField === "taxClassId"}
-            />
-            <Field>
-              <FieldLabel htmlFor={scope("originCountry").id}>
-                {masterFieldLabel("originCountry", locale)}
-              </FieldLabel>
-              <select
-                className="input"
-                {...scope("originCountry")}
-                value={master.originCountry ?? ""}
-                disabled={disabled}
-                onChange={(event) =>
-                  draft.setMaster({
-                    originCountry: event.currentTarget.value || null,
-                  })
-                }
-              >
-                <option value="">
-                  {L(
-                    "Kein Ursprungsland zugeordnet",
-                    "No country of origin assigned",
-                  )}
-                </option>
-                <CountryOptions locale={locale} />
-              </select>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor={scope("customsCode").id}>
-                {masterFieldLabel("customsCode", locale)}
-              </FieldLabel>
-              <Input
-                {...scope("customsCode")}
-                value={master.customsCode ?? ""}
-                readOnly={disabled}
-                autoComplete="off"
-                maxLength={40}
-                onChange={(event) =>
-                  draft.setMaster({
-                    customsCode: event.currentTarget.value || null,
-                  })
-                }
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor={scope("customsSystem").id}>
-                {masterFieldLabel("customsSystem", locale)}
-              </FieldLabel>
-              <Input
-                {...scope("customsSystem")}
-                value={master.customsSystem ?? ""}
-                readOnly={disabled}
-                autoComplete="off"
-                maxLength={40}
-                placeholder={L("Optional, z. B. HS", "Optional, e.g. HS")}
-                onChange={(event) =>
-                  draft.setMaster({
-                    customsSystem: event.currentTarget.value || null,
-                  })
-                }
-              />
-            </Field>
+            {renderFields([
+              "taxClassId",
+              "originCountry",
+              "customsCode",
+              "customsSystem",
+            ])}
           </div>
         </fieldset>
       )}
       {(section === "internal" || section === "all") && (
-        <Field>
-          <FieldLabel htmlFor={scope("internalNote").id}>
-            {masterFieldLabel("internalNote", locale)}
-          </FieldLabel>
-          <Textarea
-            {...scope("internalNote")}
-            value={master.internalNote ?? ""}
-            readOnly={disabled}
-            rows={4}
-            maxLength={4000}
-            onChange={(event) =>
-              draft.setMaster({
-                internalNote: event.currentTarget.value || null,
-              })
-            }
-          />
-        </Field>
+        <ArticleAdditionalMasterField {...props} field="internalNote" />
       )}
     </div>
   );

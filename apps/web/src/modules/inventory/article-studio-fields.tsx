@@ -13,11 +13,20 @@ import {
   articleStudioView,
   type ArticleStudioFieldId,
 } from "../../../../../packages/studio/src/inventory.ts";
-import type { StudioComplexComponent, StudioLayout, StudioRegisteredNode, StudioView } from "../../../../../packages/studio/src/layout.ts";
+import { articleAdditionalStudioMasterKey } from "../../../../../packages/studio/src/inventory-full-fields.ts";
+import type {
+  StudioComplexComponent,
+  StudioLayout,
+  StudioRegisteredNode,
+  StudioView,
+} from "../../../../../packages/studio/src/layout.ts";
 import type { ArticleDetail } from "./api";
 import { isArticleEan, type ArticleDraft } from "./article-drafts";
 import { ArticleMakerFields } from "./article-maker-fields";
-import { ArticleConditionField } from "./article-master-fields";
+import {
+  ArticleAdditionalMasterField,
+  ArticleConditionField,
+} from "./article-master-fields";
 import styles from "./article-details.module.css";
 
 type Localize = (de: string, en: string) => string;
@@ -178,6 +187,7 @@ export function ArticleGeneralFields({
   navigation,
   conditionValues,
   canReadComponent,
+  hasComponentLicense,
   renderComponent,
   errorFieldId,
 }: {
@@ -193,7 +203,11 @@ export function ArticleGeneralFields({
   navigation?: StudioNavigationState;
   conditionValues?: StudioValues;
   canReadComponent?: (component: StudioComplexComponent) => boolean;
-  renderComponent?: (node: StudioRegisteredNode, component: StudioComplexComponent) => ReactNode;
+  hasComponentLicense?: (key: string) => boolean;
+  renderComponent?: (
+    node: StudioRegisteredNode,
+    component: StudioComplexComponent,
+  ) => ReactNode;
   errorFieldId?: string;
 }) {
   const identityProps = {
@@ -257,6 +271,7 @@ export function ArticleGeneralFields({
                 navigation={navigation}
                 conditionValues={conditionValues}
                 canReadComponent={canReadComponent}
+                hasComponentLicense={hasComponentLicense}
                 renderComponent={renderComponent}
                 errorFieldId={errorFieldId}
                 mode={write ? "edit" : "view"}
@@ -264,15 +279,23 @@ export function ArticleGeneralFields({
                 canWrite={(field) =>
                   write && field.writePermission === "inventory.write"
                 }
-                renderField={(node, field, editable) =>
-                  controls[field.id as ArticleStudioFieldId]?.(
-                    {
-                      label: node.label ?? field.label[locale],
-                      helpText: node.helpText ?? field.helpText?.[locale],
-                    },
-                    editable,
-                  )
-                }
+                renderField={(node, field, editable) => {
+                  const text = {
+                    label: node.label ?? field.label[locale],
+                    helpText: node.helpText ?? field.helpText?.[locale],
+                  };
+                  const masterKey = articleAdditionalStudioMasterKey(field.id);
+                  return masterKey ? (
+                    <ArticleAdditionalMasterField
+                      {...makerProps}
+                      field={masterKey}
+                      text={text}
+                      write={editable}
+                    />
+                  ) : (
+                    controls[field.id as ArticleStudioFieldId]?.(text, editable)
+                  );
+                }}
               />
             );
           }}
