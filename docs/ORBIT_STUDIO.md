@@ -308,3 +308,131 @@ type and exercise its conditional required fields and view-only access. Use
 that integration to settle which reusable controls are generic and which
 remain domain-owned. Add an explicit schema upgrade case before retiring a
 field ID or replacing a layout component.
+
+## Studio 02 detail layouts
+
+Studio retains the API and revision tables introduced in Studio 01. The schema
+version belongs to the layout document. Existing v1 records still render on
+the advanced runtime. The editor can explicitly convert a v1 arrangement
+to v2 and add navigation around the existing content. The conversion retains
+field and group IDs, order, and widths. The storage layer accepts a compatible
+older revision as a new publication on restore, keeping the historical row
+intact. Updates to a delivered default never replace a custom publication.
+
+The top-level v2 `layoutType` is one of `form`, `tabs`, `tree`, or `hybrid`.
+Each view lists the types it supports. A tree contains navigation entries
+with their own content and optional nested entries. A tabs layout has a tab
+container, tabs, and a content slot per tab. A hybrid wraps tab containers
+within navigation entries. The content grid keeps the twelve-column spans.
+Optional group appearance uses bounded spacing and alignment tokens, a frame
+switch, tablet and handset widths, and initial collapse state. The server and
+the editor use the same containment rules. The default v2 limits are 150
+nodes and nine levels, with bounded view-specific overrides. Protected v1
+limits remain 100 nodes and six levels.
+
+At runtime the existing context rail hosts Studio navigation for the supported
+record slice. On phones the same entries use a labeled select. `studioSection`
+and `studioTab` reference local stable IDs and pass through the same visibility
+and authorization checks as a normal click. Invalid selections resolve to
+a visible default or first eligible entry. Tabs use Orbit's accessible tab
+controls. Selection updates the existing screen and never invokes the record
+save. Form updates use the existing dirty state and route guards. An error
+reveals the entry and tab containing the field, opens its collapsed ancestors,
+and focuses the input. If an optional errored value was previously editable
+and the custom layout later obscures it, the pilot can temporarily use the
+authorized delivered controls for repair while retaining the same draft.
+Unreachable or incompatible stored layouts resolve through the standard
+fallback.
+
+Inventory expands the full article master-data slice. The registered stock
+overview reuses the loaded article positions and the existing quantity
+summary. It performs no widget fetch or write. The second reference uses the
+existing Business Partners Contacts form and its versioned `save_contact`
+operation. It covers create and edit in the full workspace. Owner-controlled
+partner addresses, general identity, and actions still follow their domain
+save boundaries. This gives the second reference a production domain rule:
+the selected preferred contact channel must be present. The same domain helper
+validates that requirement in the browser and the CRM API. The layout
+validator conservatively requires the possible identity and channel inputs to
+remain unconditionally reachable. The article pilot uses its existing edit
+and view modes. Article creation remains with the owning Inventory flow.
+
+### How to register a complex component in Orbit Studio
+
+Define a stable component ID, eligible entity and view keys, modes, permission,
+optional license, widths, allowed scalar properties and cardinality. Document
+data needs, the state owner, and synthetic preview behavior. For Inventory
+`inventory.article.stock-overview` the adapter checks Inventory read rights
+and article eligibility, then renders the existing read-only summary from the
+already authorized record. Any future component with its own API or write
+operation must retain its own server authorization, pending/error handling and
+transaction semantics. Provide its approved license capability explicitly to
+the runtime. Without that capability the component is hidden.
+
+### How to register a Studio-enabled view
+
+Register the fields, widget allowlist, form modes, conditional inputs and a
+versioned delivered layout in the shared contract. Register the view at the
+server composition root with its owning module's runtime permissions. Use a
+default-off reference flag, native controls as the disabled fallback and
+the active-layout endpoint for authorized runtime reads. Write independent
+module, organization and project isolation tests. Treat the designer
+entitlement independently from published layout rendering.
+
+### How to define conditional presentation rules
+
+Register typed context sources owned by the view, such as Inventory's
+existing article type or the contact's preferred channel. Map only values
+available to the current authorized actor. `null` represents an authorized
+empty value. A missing or wrongly typed source cannot satisfy a comparison.
+Use only registry-compatible equal, unequal, empty, not empty, greater,
+less, contains, AND and OR nodes from the inspector. Use synthetic profiles
+to preview conditions. Submit the same document to the authoritative
+server validator. A rule restricts presentation and grants no data access.
+
+### How to migrate Studio layouts
+
+Keep a deterministic conversion in the shared core and test it against a
+persisted earlier revision. Validate the original, adopt the target schema,
+and validate again. Preserve IDs and ordering. The v1-to-v2 converter wraps
+existing content without adding business data. A change of layout type that
+would remove separately configured branches is rejected. Mark incompatible
+documents in the designer and use the delivered version for runtime fallback.
+Publish upgrades explicitly through the existing revision lock and audit
+transaction. An older publication can be restored as a new revision.
+
+### How to integrate an existing ERP form
+
+Keep one owning draft instance above navigation and tabs. Supply the runtime
+with field controls, permissions and display contexts. Wire save and discard
+to the existing domain callbacks. Save only intentional changes across the
+whole draft. Map existing field errors to stable IDs so the runtime can
+reveal and focus the correct control. Keep independently saved domain
+components independent. Test that changing tabs does not write or reload the
+record, and that hidden optional values and prior edits survive navigation.
+
+### Reference flags
+
+`ORBIT_STUDIO_ARTICLE` retains the Studio 01 Article rollout.
+`ORBIT_STUDIO_ADVANCED` enables the Article v2 designer and runtime while the
+article pilot is on. The advanced flag can be turned off while keeping v1
+support. `ORBIT_STUDIO_PARTNER` independently enables the CRM contact view.
+All three default to false. Disabling a reference preserves its revisions.
+
+```sh
+ORBIT_CONFIG_FILE=/path/to/local.env E2E_STUDIO=advanced pnpm test:e2e:sidebar
+ORBIT_CONFIG_FILE=/path/to/local.env E2E_STUDIO=on pnpm test:e2e:sidebar
+ORBIT_CONFIG_FILE=/path/to/local.env E2E_STUDIO=off pnpm test:e2e:sidebar
+```
+
+For manual acceptance, use a synthetic project. Enable both article flags
+for Inventory or enable the partner flag for CRM, then open Studio. Design a
+hybrid layout with a nested entry, tabs and a typed rule. Inspect its three
+viewport presets and publish a draft. Open an article and a partner contact,
+edit across sections, test validation focus, save and reload. Compare a
+restored v1 publication before and after the advanced flag is disabled.
+
+Studio 03 can apply the validated ownership boundaries to the rest of the
+article workspace. Prioritize a permissions-and-data contract for each
+additional native panel and protect the distinct save boundaries for stock
+bookings, assets, and variant actions.

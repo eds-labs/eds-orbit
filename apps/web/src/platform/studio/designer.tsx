@@ -209,17 +209,25 @@ export function StudioDesigner({
 }) {
   const nameId = useId();
   const modeId = useId();
+  const deviceId = useId();
+  const sampleId = useId();
   const [detail, setDetail] = useState(initial);
   const [editorRegistry, setEditorRegistry] = useState(initial);
   const [layout, setLayout] = useState(() => editorLayout(initial));
   const [name, setName] = useState(() => editorName(initial, locale));
   const [mount, setMount] = useState(0);
   const [preview, setPreview] = useState(false);
-  const [previewMode, setPreviewMode] = useState<StudioMode>("edit");
+  const [previewMode, setPreviewMode] = useState<StudioMode>(
+    initial.view.permissions.edit ? "edit" : "view",
+  );
+  const [previewDevice, setPreviewDevice] = useState("desktop");
+  const [sampleRecord, setSampleRecord] = useState("");
   const [history, setHistory] = useState(false);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [pending, setPending] = useState(false);
   const [issues, setIssues] = useState<StudioIssue[]>([]);
+  const [warnings, setWarnings] = useState<StudioIssue[]>([]);
+  const [information, setInformation] = useState<StudioIssue[]>([]);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [conflict, setConflict] = useState(false);
@@ -234,10 +242,28 @@ export function StudioDesigner({
   const canSave = permissions.edit && name.trim().length > 0 && dirty;
   const savedDraft = detail.draft?.layout != null && !dirty;
   const showPreview = preview || !permissions.edit;
+  const advanced = layout.schemaVersion === 2;
+  const modes = (advanced ? detail.definition?.modes : null) ?? [
+    "view",
+    "edit",
+  ];
+  const activeMode = modes.includes(previewMode) ? previewMode : modes[0];
+  const examples = advanced ? (detail.definition?.previewContexts ?? []) : [];
+  const selectedSample =
+    examples.find((sample) => sample.id === sampleRecord) ??
+    examples.find((sample) => sample.mode === activeMode) ??
+    examples[0];
+  const modeLabels = {
+    create: t("Anlegen", "Create"),
+    edit: t("Bearbeiten", "Edit"),
+    view: advanced ? t("Schreibgeschützt", "Read only") : t("Ansehen", "View"),
+  };
 
   function clearNotice() {
     setNotice("");
     setIssues([]);
+    setWarnings([]);
+    setInformation([]);
     setError("");
   }
 
@@ -322,6 +348,8 @@ export function StudioDesigner({
       const check = await post<StudioValidation>(`${path}/validate`, {
         layout,
       });
+      setWarnings(check.warnings ?? []);
+      setInformation(check.information ?? []);
       if (check.valid)
         setNotice(
           t(
@@ -579,6 +607,26 @@ export function StudioDesigner({
         </Alert>
       )}
       {notice && <Alert kind="success">{notice}</Alert>}
+      {warnings.length > 0 && (
+        <Alert kind="warning">
+          <strong>{t("Warnungen", "Warnings")}</strong>
+          <ul className={styles.issues}>
+            {warnings.map((issue, index) => (
+              <li key={`${issue.path}-${index}`}>{issue.message}</li>
+            ))}
+          </ul>
+        </Alert>
+      )}
+      {information.length > 0 && (
+        <Alert>
+          <strong>{t("Hinweise", "Information")}</strong>
+          <ul className={styles.issues}>
+            {information.map((issue, index) => (
+              <li key={`${issue.path}-${index}`}>{issue.message}</li>
+            ))}
+          </ul>
+        </Alert>
+      )}
       {!confirmation && feedback()}
       {permissions.edit && (
         <div hidden={showPreview} inert={pending}>
@@ -614,31 +662,87 @@ export function StudioDesigner({
                 )}
               </p>
             </div>
-            <div>
-              <FieldLabel htmlFor={modeId}>
-                {t("Formularmodus", "Form mode")}
-              </FieldLabel>
-              <select
-                id={modeId}
-                className="input"
-                value={previewMode}
-                onChange={(event) =>
-                  setPreviewMode(
-                    event.target.value === "view" ? "view" : "edit",
-                  )
-                }
-              >
-                <option value="edit">{t("Bearbeiten", "Edit")}</option>
-                <option value="view">{t("Ansehen", "View")}</option>
-              </select>
+            <div className={styles.previewOptions}>
+              {examples.length > 0 && (
+                <div>
+                  <FieldLabel htmlFor={sampleId}>
+                    {t("Beispieldatensatz", "Sample record")}
+                  </FieldLabel>
+                  <select
+                    id={sampleId}
+                    className="input"
+                    value={selectedSample?.id}
+                    onChange={(event) => {
+                      const sample = examples.find(
+                        (example) => example.id === event.target.value,
+                      );
+                      if (!sample) return;
+                      setSampleRecord(sample.id);
+                      if (sample.mode && modes.includes(sample.mode))
+                        setPreviewMode(sample.mode);
+                    }}
+                  >
+                    {examples.map((sample) => (
+                      <option value={sample.id} key={sample.id}>
+                        {sample.label[locale]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {advanced && (
+                <div>
+                  <FieldLabel htmlFor={deviceId}>
+                    {t("Vorschaugerät", "Preview device")}
+                  </FieldLabel>
+                  <select
+                    id={deviceId}
+                    className="input"
+                    value={previewDevice}
+                    onChange={(event) => setPreviewDevice(event.target.value)}
+                  >
+                    <option value="desktop">Desktop</option>
+                    <option value="tablet">Tablet</option>
+                    <option value="phone">{t("Smartphone", "Phone")}</option>
+                  </select>
+                </div>
+              )}
+              <div>
+                <FieldLabel htmlFor={modeId}>
+                  {t("Formularmodus", "Form mode")}
+                </FieldLabel>
+                <select
+                  id={modeId}
+                  className="input"
+                  value={activeMode}
+                  onChange={(event) => {
+                    const value = modes.find(
+                      (mode) => mode === event.target.value,
+                    );
+                    if (value) setPreviewMode(value);
+                  }}
+                >
+                  {modes.map((mode) => (
+                    <option key={mode} value={mode}>
+                      {modeLabels[mode]}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
           </div>
-          <StudioPuckPreview
-            detail={detail}
-            layout={layout}
-            locale={locale}
-            mode={previewMode}
-          />
+          <div
+            className={styles.previewDevice}
+            data-device={advanced ? previewDevice : undefined}
+          >
+            <StudioPuckPreview
+              detail={detail}
+              layout={layout}
+              locale={locale}
+              mode={activeMode}
+              sample={selectedSample}
+            />
+          </div>
         </section>
       )}
       {history && (

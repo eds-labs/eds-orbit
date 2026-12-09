@@ -1,9 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   Puck,
   Render,
+  useGetPuck,
   type Data,
   type DndConfig,
   type Overrides,
@@ -15,15 +23,25 @@ import type { Locale } from "@/lib/i18n";
 import type {
   StudioLayout,
   StudioMode,
+  StudioNode,
+  StudioPreviewContext,
 } from "../../../../../packages/studio/src/layout";
 import type { StudioDetail } from "./api";
+import { studioPuckConfig } from "./puck-adapter";
 import {
   fromPuckData,
-  studioPuckConfig,
-  studioPuckLibrary,
+  puckHierarchyValid,
+  studioViewForDesigner,
   toPuckData,
-} from "./puck-adapter";
-import { StudioPuckInspector, StudioPuckLibrary } from "./puck-controls";
+} from "./puck-layout-data";
+import {
+  StudioClipboard,
+  StudioPuckInspector,
+  StudioPuckLibrary,
+  StudioPuckOutline,
+  StudioStructureControl,
+} from "./puck-controls";
+import { StudioLayoutRuntime } from "./layout-runtime";
 import styles from "./studio.module.css";
 
 const germanDictionary = {
@@ -68,7 +86,23 @@ const viewports: Viewports = [
 const iframe = { enabled: true, syncHostStyles: true };
 // Keep nested grids from reflowing while the pointer crosses their siblings.
 const dnd = { behavior: "static", enableDragHandle: true } satisfies DndConfig;
-const size = { leftSideBarWidth: 250, rightSideBarWidth: 265 };
+// Puck's native Outline does not enforce the root drop zone's canvas allowlist.
+// The shared placement controls retain keyboard and cross-region moves.
+const advancedDnd = { ...dnd, disableOutlineDrag: true } satisfies DndConfig;
+const size = { leftSideBarWidth: 250, rightSideBarWidth: 275 };
+type PuckReader = ReturnType<typeof useGetPuck>;
+
+function StudioPuckBridge({
+  children,
+  connect,
+}: {
+  children: ReactNode;
+  connect: (reader: PuckReader) => void;
+}) {
+  const readPuck = useGetPuck();
+  useEffect(() => connect(readPuck), [readPuck, connect]);
+  return <>{children}</>;
+}
 
 function StudioFrame({
   children,
@@ -136,23 +170,79 @@ export function StudioPuckEditor({
 }) {
   const status = useLocalPuckStyles();
   const initialData = useState(() => toPuckData(initialLayout))[0];
+  const lastValidData = useRef(initialData);
+  const reader = useRef<PuckReader>(null);
+  const reconnect = useCallback((readPuck: PuckReader) => {
+    reader.current = readPuck;
+  }, []);
+  const rollbackQueued = useRef(false);
+  const [invalidDrop, setInvalidDrop] = useState(false);
+  const [branch, setBranch] = useState<StudioNode | null>(null);
+  const clipboard = useMemo(() => ({ branch, copy: setBranch }), [branch]);
+  const version = initialLayout.schemaVersion;
+  const structure = initialLayout.layoutType ?? null;
   const config = useMemo(
-    () => studioPuckConfig(detail.fields, detail.components, locale, "edit"),
-    [detail.fields, detail.components, locale],
+    () =>
+      studioPuckConfig(detail.fields, detail.components, locale, "edit", {
+        definition: detail.definition,
+        version,
+        layoutType: structure,
+      }),
+    [detail, locale, version, structure],
   );
-  const overrides = useMemo<Partial<Overrides>>(() => {
-    const library = studioPuckLibrary(detail, locale);
-    return {
-      drawer: () => <StudioPuckLibrary library={library} locale={locale} />,
+  const overrides = useMemo<Partial<Overrides>>(
+    () => ({
+      drawer: () => <StudioPuckLibrary detail={detail} locale={locale} />,
       fields: ({ children }) => (
-        <StudioPuckInspector fields={detail.fields} locale={locale}>
+        <StudioPuckInspector detail={detail} locale={locale}>
           {children}
         </StudioPuckInspector>
       ),
+      outline: ({ children }) => (
+        <StudioPuckOutline detail={detail} locale={locale}>
+          {children}
+        </StudioPuckOutline>
+      ),
       iframe: StudioFrame,
-      headerActions: () => <></>,
-    };
-  }, [detail, locale]);
+      headerActions: () => (
+        <StudioStructureControl detail={detail} locale={locale} />
+      ),
+      puck: ({ children }) => (
+        <StudioPuckBridge connect={reconnect}>{children}</StudioPuckBridge>
+      ),
+    }),
+    [detail, locale, reconnect],
+  );
+
+  function handleChange(data: Data) {
+    if (!puckHierarchyValid(data, detail)) {
+      if (rollbackQueued.current) return;
+      rollbackQueued.current = true;
+      queueMicrotask(() => {
+        const puck = reader.current?.();
+        if (puck) {
+          const retained = puck.history.histories.filter(
+            ({ state }) =>
+              !state.data || puckHierarchyValid(state.data, detail),
+          );
+          puck.history.setHistories(retained);
+          if (retained.length)
+            puck.history.setHistoryIndex(retained.length - 1);
+          puck.dispatch({
+            type: "setData",
+            data: () => lastValidData.current,
+            recordHistory: false,
+          });
+        }
+        rollbackQueued.current = false;
+        setInvalidDrop(true);
+      });
+      return;
+    }
+    lastValidData.current = data;
+    if (!rollbackQueued.current) setInvalidDrop(false);
+    onChange(fromPuckData(data, detail));
+  }
   const de = locale === "de";
   if (status === "loading")
     return <Loading label={de ? "Editor wird geladen …" : "Loading editor…"} />;
@@ -167,22 +257,33 @@ export function StudioPuckEditor({
   }
   return (
     <div
+      data-studio-designer-editor=""
+      role="region"
       className={styles.puckFrame}
       aria-label={de ? "Layout-Editor" : "Layout editor"}
     >
-      <Puck
-        data={initialData}
-        config={config}
-        onChange={(data: Data) => onChange(fromPuckData(data, detail))}
-        headerTitle={detail.view.label[locale]}
-        iframe={iframe}
-        dnd={dnd}
-        ui={size}
-        viewports={viewports}
-        overrides={overrides}
-        height="clamp(35rem, 72dvh, 60rem)"
-        dictionary={de ? germanDictionary : undefined}
-      />
+      {invalidDrop && (
+        <Alert kind="warning">
+          {de
+            ? "Die Komponente kann nicht in diesem Bereich platziert werden."
+            : "This component cannot be placed in that region."}
+        </Alert>
+      )}
+      <StudioClipboard.Provider value={clipboard}>
+        <Puck
+          data={initialData}
+          config={config}
+          onChange={handleChange}
+          headerTitle={detail.view.label[locale]}
+          iframe={iframe}
+          dnd={version === 2 ? advancedDnd : dnd}
+          ui={size}
+          viewports={viewports}
+          overrides={overrides}
+          height="clamp(35rem, 72dvh, 60rem)"
+          dictionary={de ? germanDictionary : undefined}
+        />
+      </StudioClipboard.Provider>
     </div>
   );
 }
@@ -192,15 +293,59 @@ export function StudioPuckPreview({
   layout,
   locale,
   mode,
+  sample,
 }: {
   detail: StudioDetail;
   layout: StudioLayout;
   locale: Locale;
   mode: StudioMode;
+  sample?: StudioPreviewContext;
 }) {
   const config = useMemo(
     () => studioPuckConfig(detail.fields, detail.components, locale, mode),
     [detail.fields, detail.components, locale, mode],
   );
-  return <Render config={config} data={toPuckData(layout)} />;
+  if (layout.schemaVersion === 1)
+    return <Render config={config} data={toPuckData(layout)} />;
+  return (
+    <StudioLayoutRuntime
+      key={sample?.id}
+      layout={layout}
+      view={studioViewForDesigner(detail)}
+      locale={locale}
+      mode={mode}
+      conditionValues={
+        sample?.values ?? detail.definition?.previewContexts?.[0]?.values ?? {}
+      }
+      canRead={() => true}
+      canWrite={() => false}
+      canReadComponent={() => true}
+      renderField={(node, field) => (
+        <div className={styles.sampleField}>
+          <span className="field-label">
+            {node.label ?? field.label[locale]}
+            {field.requiredIn.includes(mode) ? " *" : ""}
+          </span>
+          <span className={`input ${styles.sampleValue}`}>
+            {String(sample?.values[field.id] ?? field.sample) || "—"}
+          </span>
+          {(node.helpText ?? field.helpText?.[locale]) && (
+            <small className={styles.sampleHelp}>
+              {node.helpText ?? field.helpText?.[locale]}
+            </small>
+          )}
+        </div>
+      )}
+      renderComponent={(_node, component) => (
+        <section className={styles.sampleField}>
+          <strong>{component.label[locale]}</strong>
+          <span>
+            {component.preview === "synthetic"
+              ? component.description?.[locale]
+              : component.preview[locale]}
+          </span>
+        </section>
+      )}
+    />
+  );
 }

@@ -235,7 +235,7 @@ export function Tabs({
   label,
   idPrefix,
 }: {
-  tabs: Array<{ key: string; label: string }>;
+  tabs: Array<{ key: string; label: string; icon?: ReactNode }>;
   value: string;
   onChange: (value: string) => void;
   label?: string;
@@ -271,6 +271,7 @@ export function Tabs({
           ref={(node) => {
             refs.current[i] = node;
           }}
+          type="button"
           role="tab"
           id={idPrefix ? `${idPrefix}-${tab.key}` : undefined}
           aria-controls={idPrefix ? `${idPrefix}-panel` : undefined}
@@ -291,6 +292,7 @@ export function Tabs({
             }
           }}
         >
+          {tab.icon}
           {tab.label}
         </button>
       ))}

@@ -6,7 +6,9 @@ import {
   type Prisma,
   scoped,
 } from "../../../packages/db/src/index.ts";
-import { articleStudioView } from "../../../packages/studio/src/inventory.ts";
+import { advancedArticleStudioView, articleStockOverviewId, articleStudioView } from "../../../packages/studio/src/inventory.ts";
+import { partnerContactStudioView } from "../../../packages/studio/src/crm.ts";
+import { changeStudioLayoutType, migrateStudioLayout, walkStudioNodes } from "../../../packages/studio/src/layout.ts";
 import type { StudioLayout } from "../../../packages/studio/src/layout.ts";
 import { makeAuth } from "../src/auth.ts";
 import {
@@ -522,6 +524,84 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       } finally {
         await off.close();
         process.env.ORBIT_STUDIO_ARTICLE = "true";
+      }
+    });
+
+    it("loads a persisted V1 layout, publishes its deterministic V2 projection, rolls the flag back and restores V1", async () => {
+      const project = await makeProject();
+      await response(save(project, 0));
+      await response(call(project, `${studioPath}/publish`, "POST", { expectedRevision: 1 }));
+      process.env.ORBIT_STUDIO_ADVANCED = "true";
+      const advanced = await buildServer();
+      try {
+        expect(await response(call(project, `${studioPath}/active`, "GET", undefined, "owner", advanced)))
+          .toMatchObject({ source: "published", layout: custom });
+        const migrated = migrateStudioLayout(advancedArticleStudioView, custom);
+        expect(migrated.ok).toBe(true);
+        if (!migrated.ok) throw new Error("V1 migration failed");
+        expect(migrated.layout.nodes).toEqual(custom.nodes);
+        const hybrid = changeStudioLayoutType(migrated.layout, "hybrid");
+        if (!hybrid) throw new Error("Hybrid conversion failed");
+        const pane = [...walkStudioNodes(hybrid.nodes)].find(({ node }) => node.kind === "tabContent")?.node;
+        if (!pane || !("children" in pane)) throw new Error("Missing tab pane");
+        pane.children.push({ kind: "registered", componentId: articleStockOverviewId, id: "stock", span: 12 });
+        await response(call(project, `${studioPath}/draft`, "PUT", { expectedRevision: 2, layout: hybrid }, "owner", advanced));
+        expect(await response(call(project, `${studioPath}/active`, "GET", undefined, "owner", advanced)))
+          .toMatchObject({ layout: custom });
+        await response(call(project, `${studioPath}/publish`, "POST", { expectedRevision: 3 }, "owner", advanced));
+        expect(await response(call(project, `${studioPath}/active`, "GET", undefined, "owner", advanced)))
+          .toMatchObject({ source: "published", layout: hybrid });
+        expect(await response(call(project, `${studioPath}/active`)))
+          .toMatchObject({ source: "standard", layout: standard });
+        await response(call(project, `${studioPath}/restore`, "POST", { expectedRevision: 4, revision: 2 }, "owner", advanced));
+        expect(await response(call(project, `${studioPath}/active`)))
+          .toMatchObject({ source: "published", layout: custom });
+        const saved = await scoped(project.workspaceId, project.id, (tx) => tx.studioLayoutRevision.findMany({
+          where: { status: { in: ["archived", "published"] } },
+          orderBy: { revision: "asc" },
+          select: { revision: true, schemaVersion: true },
+        }));
+        expect(saved).toEqual([{ revision: 2, schemaVersion: 1 }, { revision: 4, schemaVersion: 2 }, { revision: 5, schemaVersion: 1 }]);
+      } finally {
+        await advanced.close();
+        delete process.env.ORBIT_STUDIO_ADVANCED;
+      }
+    });
+
+    it("validates the CRM contact view under its own module and rejects guarded required inputs and foreign widgets", async () => {
+      const project = await makeProject();
+      const foreign = await makeProject(isolatedWorkspace);
+      const crmPath = "/studio/views/" + partnerContactStudioView.key;
+      await scoped(project.workspaceId, project.id, (tx) => tx.projectModule.create({ data: {
+        workspaceId: project.workspaceId, projectId: project.id, moduleId: "crm",
+        moduleVersion: "1.0.0", enabled: true,
+      }}));
+      process.env.ORBIT_STUDIO_PARTNER = "true";
+      process.env.ORBIT_CRM = "true";
+      const advanced = await buildServer();
+      try {
+        await response(call(project, crmPath), 404, "NOT_FOUND");
+        await response(call(foreign, crmPath, "GET", undefined, "owner", advanced), 404, "NOT_FOUND");
+        await response(call(project, crmPath, "GET", undefined, "viewer", advanced), 403, "FORBIDDEN");
+        const detail = await response(call(project, crmPath, "GET", undefined, "owner", advanced));
+        expect(detail.definition.layoutTypes).toContain("hybrid");
+        expect(detail.view.module).toBe("crm");
+        const layout = structuredClone<StudioLayout>(partnerContactStudioView.standardLayout);
+        const field = [...walkStudioNodes(layout.nodes)].find(({ node }) => node.kind === "field" && node.fieldId === "erp.partnerContact.email")?.node;
+        if (!field || field.kind !== "field") throw new Error("Expected contact email");
+        field.visibility = "view";
+        const validation = await response(call(project, crmPath + "/validate", "POST", { layout }, "owner", advanced));
+        expect(validation.valid).toBe(false);
+        expect(validation.issues).toEqual(expect.arrayContaining([expect.objectContaining({ nodeId: field.id })]));
+        field.visibility = "always";
+        const pane = [...walkStudioNodes(layout.nodes)].find(({ node }) => node.kind === "tabContent")?.node;
+        if (!pane || !("children" in pane)) throw new Error("Expected contact tab content");
+        pane.children.push({ kind: "registered", id: "unavailable", componentId: articleStockOverviewId, span: 12 });
+        await response(call(project, crmPath + "/draft", "PUT", { expectedRevision: 0, layout }, "owner", advanced), 400, "STUDIO_LAYOUT_INVALID");
+      } finally {
+        await advanced.close();
+        delete process.env.ORBIT_STUDIO_PARTNER;
+        delete process.env.ORBIT_CRM;
       }
     });
 

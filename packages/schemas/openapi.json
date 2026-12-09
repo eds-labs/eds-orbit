@@ -429810,6 +429810,11 @@
                       "properties": {},
                       "additionalProperties": {}
                     },
+                    "definition": {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": {}
+                    },
                     "layoutId": {
                       "anyOf": [
                         {
@@ -431306,6 +431311,53 @@
                           },
                           "message": {
                             "type": "string"
+                          },
+                          "nodeId": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "nodeId": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "information": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "nodeId": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -431693,6 +431745,11 @@
                       }
                     },
                     "standardLayout": {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": {}
+                    },
+                    "definition": {
                       "type": "object",
                       "properties": {},
                       "additionalProperties": {}
@@ -432563,6 +432620,11 @@
                       }
                     },
                     "standardLayout": {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": {}
+                    },
+                    "definition": {
                       "type": "object",
                       "properties": {},
                       "additionalProperties": {}
@@ -433443,6 +433505,11 @@
                       "properties": {},
                       "additionalProperties": {}
                     },
+                    "definition": {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": {}
+                    },
                     "layoutId": {
                       "anyOf": [
                         {
@@ -434309,6 +434376,11 @@
                       }
                     },
                     "standardLayout": {
+                      "type": "object",
+                      "properties": {},
+                      "additionalProperties": {}
+                    },
+                    "definition": {
                       "type": "object",
                       "properties": {},
                       "additionalProperties": {}

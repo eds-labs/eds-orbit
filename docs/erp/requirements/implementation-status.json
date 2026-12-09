@@ -6114,6 +6114,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "apps/web/tests/orbit-studio-crm.spec.ts",
         "docs/erp/requirements/ap02-ux-verification.md#shared-details-in-customer-and-supplier-profiles",
         "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
@@ -6122,6 +6123,7 @@
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP Studio 02 — The existing versioned contact editor supports shared drafts across a configurable tree and tabs when the contact pilot is enabled.",
         "Observed — CrmContact project/company/email key supports several contacts. Import loops through distinct emails; client list filters a contacts array.",
         "Gap or follow-up — No dedicated interactive contact editor. Found case checks one contact and replay, not multi-contact setup.",
         "Audit dependencies — KUN-024",
@@ -6129,7 +6131,7 @@
         "AP02 native follow-up — Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified.",
         "AP02-UX local review — The customer profile shows the preferred CRM contact and links to the existing contact section."
       ],
-      "lastReviewedAt": "2026-12-06T12:26:03Z"
+      "lastReviewedAt": "2026-12-09T17:03:00Z"
     },
     {
       "requirementId": "KUN-024",
@@ -6212,6 +6214,7 @@
         "tests": "verified"
       },
       "evidence": [
+        "apps/web/tests/orbit-studio-crm.spec.ts",
         "docs/erp/requirements/ap02-1-partnerstamm.md#native-follow-up",
         "docs/erp/requirements/ap02-1-partnerstamm.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#kun-027"
@@ -6219,13 +6222,14 @@
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP Studio 02 — Preferred contact channel validation remains shared with the existing CRM API and is reachable across tabs.",
         "Observed — Contact name and email are separately validated and displayed; multiple entries are representable.",
         "Gap or follow-up — Phone/mobile and interactive editing are absent; exact CRM import test covers only name/email.",
         "Audit dependencies — KUN-016, KUN-017, KUN-018",
         "AP02 local review — CRM maintains independent scoped, named contact rows with email, phone and mobile. Shared manufacturer boundaries were exercised; Sales/Purchasing projections remain open.",
         "AP02 native follow-up — Each CRM-owned field round-trips through the native contact editor and API. Multiple contacts, sparse updates, channel validation and module audiences are verified."
       ],
-      "lastReviewedAt": "2026-12-03T15:56:02Z"
+      "lastReviewedAt": "2026-12-09T17:03:00Z"
     },
     {
       "requirementId": "KUN-028",
@@ -12538,6 +12542,7 @@
         "tests": "partial"
       },
       "evidence": [
+        "packages/studio/src/layout-v2.test.ts",
         "docs/ORBIT_STUDIO.md#focused-local-verification",
         "apps/api/tests/orbit-studio.integration.test.ts",
         "packages/db/prisma/migrations/202612090001_orbit_studio_layouts/migration.sql",
@@ -12547,11 +12552,12 @@
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP Studio 02 — Adds validated layout types, scoped publication and schema evolution for the Inventory article and CRM contact pilots.",
         "AP Studio 01 — Versioned detail layouts cover eight registered Inventory fields in the full article master-data area. This is a local, default-off reference.",
         "Further coverage — Extend the layout and permission contracts to user-defined fields and other supported ERP views.",
         "Audit dependencies — CF-001, CF-016, CF-019, UX-006"
       ],
-      "lastReviewedAt": "2026-12-09T14:52:46Z"
+      "lastReviewedAt": "2026-12-09T17:03:00Z"
     },
     {
       "requirementId": "CF-019",
@@ -12788,18 +12794,20 @@
         "tests": "partial"
       },
       "evidence": [
+        "apps/web/tests/orbit-studio-advanced.spec.ts",
         "docs/erp/requirements/navigation-dashboard-favorites.md#local-verification",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ux-006"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP Studio 02 — The full article and CRM contact pilots add configurable detail trees, tabs, responsive navigation and stable deep links.",
         "The ERP tree and existing record navigation share a single context slot. Broader adoption in future record workspaces remains open.",
         "Observed — The Inventory detail deep link uses ArticleSections in the context slot. The full view shares the quick form/draft and returns to list context.",
         "Gap or follow-up — Finish domain sections as their owner APIs land and roll the navigation/edit data pattern out to intended record types.",
         "Audit dependencies — UX-004, UX-005, CF-018"
       ],
-      "lastReviewedAt": "2026-12-06T15:52:48Z"
+      "lastReviewedAt": "2026-12-09T17:03:00Z"
     },
     {
       "requirementId": "UX-007",
@@ -12977,16 +12985,18 @@
         "tests": "partial"
       },
       "evidence": [
+        "apps/api/tests/orbit-studio.integration.test.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ux-015"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP Studio 02 — Registry permissions, module access, field reachability and project isolation apply to the two Studio pilots.",
         "Observed — Inventory and shared module roles enforce viewer/editor differences, and portal protected objects use separate grants. No generic field access checks run on article actions.",
         "Gap or follow-up — Define field policies as part of the server owner contract and validate listing, patches, exports and browser redaction.",
         "Audit dependencies — ARC-005, CF-019"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-09T17:03:00Z"
     },
     {
       "requirementId": "UX-016",

@@ -1,5 +1,14 @@
 # Implementation status
 
+## Orbit Studio 02 detail layouts (2026-12-09, local)
+
+The article master-data and business partner contact pilots use the shared Studio
+runtime for detail trees and tabs. Both retain their domain draft, save and
+permission contracts. Inventory contributes the existing read-only stock summary.
+CRM uses its existing preferred-channel validation in the contact form and API.
+The two new flags default off. See the [Studio architecture](ORBIT_STUDIO.md#studio-02-detail-layouts)
+and the [implementation record](plans/ORBIT_STUDIO_02.md).
+
 ## Orbit Studio 01 Inventory reference (2026-12-09, local)
 
 Orbit Studio stores and publishes project-scoped layouts for eight registered

@@ -1,5 +1,13 @@
 # Requirements traceability
 
+## Orbit Studio 02 references (local, 2026-12-09)
+
+| Requirement | Implementation / verification |
+| --- | --- |
+| CF-018 and UX-006 | Schema v2, persisted v1 compatibility, configurable Inventory and CRM contact detail trees and tabs. See `layout-v2.test.ts`, `orbit-studio.integration.test.ts` and `orbit-studio-advanced.spec.ts`. |
+| UX-015 | Server scope and owner-module role checks, restricted condition sources and safe fallback. See `orbit-studio.integration.test.ts`. |
+| KUN-023–027 | Existing contact draft and versioned API reused by the CRM Studio reference, including preferred-channel validation and error navigation. See `orbit-studio-crm.spec.ts`. |
+
 ## Orbit Studio 01 reference (local, 2026-12-09)
 
 | Requirement | Implementation / verification |

@@ -1,25 +1,268 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useId,
+  useState,
+  type ReactNode,
+} from "react";
 import { Drawer, createUsePuck, useGetPuck, type Data } from "@puckeditor/core";
-import { ArrowDown, ArrowUp, Plus } from "lucide-react";
-import { Badge, Button, FieldLabel, Input } from "@/components/ui/primitives";
+import {
+  ArrowDown,
+  ArrowUp,
+  Copy,
+  LocateFixed,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import {
+  Alert,
+  Badge,
+  Button,
+  FieldLabel,
+  Input,
+  Modal,
+} from "@/components/ui/primitives";
 import type { Locale } from "@/lib/i18n";
 import {
-  studioLayoutLimits,
+  studioLayoutBounds,
+  studioLayoutTypes,
+  validateStudioLayout,
+  walkStudioNodes,
+  type StudioLayoutType,
   type StudioMode,
+  type StudioNode,
 } from "../../../../../packages/studio/src/layout";
-import type { StudioDetail } from "./api";
 import {
+  changeStudioLayoutType,
+  cloneStudioBranch,
+} from "../../../../../packages/studio/src/layout-operations";
+import type { StudioDetail } from "./api";
+import { studioPuckField } from "./puck-adapter";
+import {
+  advancedKind,
+  encodePlacement,
+  fromPuckData,
+  puckChildAllowed,
   puckChildrenSlot,
+  puckHierarchyValid,
+  puckKind,
+  puckLayoutType,
   puckRootZone,
-  studioPuckField,
-  studioPuckLibrary,
-} from "./puck-adapter";
+  puckType,
+  studioViewForDesigner,
+  toPuckData,
+} from "./puck-layout-data";
 import styles from "./studio.module.css";
 
 const useStudioPuck = createUsePuck();
-type Library = ReturnType<typeof studioPuckLibrary>;
+
+export const StudioClipboard = createContext<{
+  branch: StudioNode | null;
+  copy: (node: StudioNode) => void;
+} | null>(null);
+
+const categoryLabels = {
+  fields: { de: "Felder", en: "Fields" },
+  layout: { de: "Layout", en: "Layout" },
+  navigation: { de: "Navigation", en: "Navigation" },
+  tabs: { de: "Register", en: "Tabs" },
+  info: { de: "Information", en: "Information" },
+  tables: { de: "Tabellen", en: "Tables" },
+  media: { de: "Medien", en: "Media" },
+  actions: { de: "Aktionen", en: "Actions" },
+  module: { de: "Modul", en: "Module" },
+} as const;
+
+type Category = keyof typeof categoryLabels;
+type LibraryItem = {
+  type: string;
+  name: string;
+  category: Category;
+  section: string;
+  description?: string;
+  fieldId?: string;
+  required?: boolean;
+  unavailable?: boolean;
+  singleton?: boolean;
+};
+
+function libraryItems(detail: StudioDetail, locale: Locale): LibraryItem[] {
+  return [
+    ...detail.fields.map((field) => ({
+      type: puckType("field", field.id),
+      name: field.label[locale],
+      category: "fields" as const,
+      section: field.category[locale],
+      description: field.description?.[locale] ?? field.helpText?.[locale],
+      fieldId: field.id,
+      required:
+        field.requiredIn.length > 0 ||
+        Object.values(
+          detail.definition?.conditionallyRequiredFields ?? {},
+        ).some((ids) => ids.includes(field.id)),
+      unavailable: field.status !== "active",
+      singleton: true,
+    })),
+    ...detail.components
+      .filter(
+        (component) =>
+          component.kind !== "field" && component.kind !== "registered",
+      )
+      .map((component) => {
+        const category: Category = component.kind.startsWith("nav")
+          ? "navigation"
+          : component.kind.startsWith("tab")
+            ? "tabs"
+            : "layout";
+        return {
+          type: puckType(component.kind),
+          name: component.label[locale],
+          category,
+          section: categoryLabels[category][locale],
+          singleton: component.kind === "navigation",
+        };
+      }),
+    ...(detail.definition?.complexComponents ?? []).map((component) => {
+      const categoryByRegistry = {
+        information: "info",
+        status: "info",
+        table: "tables",
+        media: "media",
+        action: "actions",
+        module: "module",
+      } as const;
+      const category = categoryByRegistry[component.category ?? "module"];
+      return {
+        type: puckType("registered", component.id),
+        name: component.label[locale],
+        category,
+        section: categoryLabels[category][locale],
+        description: component.description?.[locale],
+        unavailable: component.status === "deprecated",
+        singleton: !component.repeatable,
+      };
+    }),
+  ];
+}
+
+const types = {
+  legacy: { de: "Formular (Schema 1)", en: "Form (schema 1)" },
+  form: { de: "Formular", en: "Form" },
+  tabs: { de: "Register", en: "Tabs" },
+  tree: { de: "Baumnavigation", en: "Tree navigation" },
+  hybrid: { de: "Baum und Register", en: "Tree and tabs" },
+} as const;
+
+export function StudioStructureControl({
+  detail,
+  locale,
+}: {
+  detail: StudioDetail;
+  locale: Locale;
+}) {
+  const id = useId();
+  const data = useStudioPuck((store) => store.appState.data);
+  const dispatch = useStudioPuck((store) => store.dispatch);
+  const openPanel = useStudioPuck((store) =>
+    store.appState.ui.leftSideBarVisible
+      ? store.appState.ui.plugin.current
+      : null,
+  );
+  const [unavailable, setUnavailable] = useState(false);
+  if (!detail.definition?.layoutTypes?.length) return null;
+  const current = puckLayoutType(data);
+  const supported = studioLayoutTypes.filter((type) =>
+    detail.definition?.layoutTypes?.includes(type),
+  );
+  const de = locale === "de";
+  return (
+    <div className={styles.structureControl}>
+      <div
+        className={styles.inlineActions}
+        aria-label={de ? "Studio-Bedienfelder" : "Studio panels"}
+      >
+        {[
+          { id: "blocks", label: de ? "Komponenten" : "Components" },
+          { id: "outline", label: de ? "Struktur" : "Outline" },
+        ].map((panel) => (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            key={panel.id}
+            aria-pressed={openPanel === panel.id}
+            onClick={() =>
+              dispatch({
+                type: "setUi",
+                ui: { leftSideBarVisible: true, plugin: { current: panel.id } },
+                recordHistory: false,
+              })
+            }
+          >
+            {panel.label}
+          </Button>
+        ))}
+      </div>
+      <FieldLabel htmlFor={id}>{de ? "Layouttyp" : "Layout type"}</FieldLabel>
+      <select
+        id={id}
+        className="input"
+        value={current ?? "legacy"}
+        onChange={(event) => {
+          const type = supported.find((value) => value === event.target.value);
+          if (!type) return;
+          const result = changeStudioLayoutType(
+            fromPuckData(data, detail),
+            type,
+            locale,
+          );
+          if (!result) {
+            setUnavailable(true);
+            return;
+          }
+          dispatch({
+            type: "setUi",
+            ui: { itemSelector: null },
+            recordHistory: false,
+          });
+          dispatch({
+            type: "setData",
+            data: () => toPuckData(result),
+            recordHistory: true,
+          });
+        }}
+      >
+        {!current && (
+          <option value="legacy" disabled>
+            {types.legacy[locale]}
+          </option>
+        )}
+        {supported.map((type) => (
+          <option value={type} key={type}>
+            {types[type][locale]}
+          </option>
+        ))}
+      </select>
+      {unavailable && (
+        <Modal
+          title={de ? "Struktur beibehalten" : "Keep existing structure"}
+          onClose={() => setUnavailable(false)}
+          description={
+            de
+              ? "Der gewählte Layouttyp kann die vorhandene Navigation oder ihre Regeln nicht abbilden. Wähle eine passende Struktur."
+              : "The selected layout type cannot represent the existing navigation or its rules. Choose a compatible structure."
+          }
+        >
+          <Button type="button" onClick={() => setUnavailable(false)}>
+            {de ? "Schließen" : "Close"}
+          </Button>
+        </Modal>
+      )}
+    </div>
+  );
+}
 
 type Placement = {
   id: string;
@@ -58,62 +301,127 @@ function collectPlacements(
   });
 }
 
+function zoneAllows(
+  placements: Placement[],
+  parent: Placement | undefined,
+  childType: string,
+  layoutType: StudioLayoutType | null,
+  movingId?: string,
+) {
+  if (!puckChildAllowed(parent?.type ?? null, childType, layoutType))
+    return false;
+  const kind = puckKind(childType);
+  const singleton =
+    layoutType !== null &&
+    ((!parent && layoutType !== "form") ||
+      kind === "tabs" ||
+      kind === "tabContent");
+  const zone = parent ? `${parent.id}:${puckChildrenSlot}` : puckRootZone;
+  return (
+    !singleton ||
+    !placements.some(
+      (item) =>
+        item.zone === zone && item.type === childType && item.id !== movingId,
+    )
+  );
+}
+
+function inserting(
+  placements: Placement[],
+  selected: Placement | undefined,
+  childType: string,
+  layoutType: StudioLayoutType | null,
+  maximumDepth: number,
+) {
+  const inside =
+    selected &&
+    selected.childCount !== null &&
+    selected.depth < maximumDepth &&
+    zoneAllows(placements, selected, childType, layoutType);
+  if (inside)
+    return {
+      zone: `${selected.id}:${puckChildrenSlot}`,
+      index: selected.childCount!,
+    };
+  if (selected) {
+    const parent = placements.find(
+      (node) => node.id === selected.parents.at(-1),
+    );
+    if (zoneAllows(placements, parent, childType, layoutType))
+      return { zone: selected.zone, index: selected.index + 1 };
+  }
+  return zoneAllows(placements, undefined, childType, layoutType)
+    ? {
+        zone: puckRootZone,
+        index: placements.filter((node) => node.depth === 1).length,
+      }
+    : null;
+}
+
 export function StudioPuckLibrary({
   locale,
-  library,
+  detail,
 }: {
   locale: Locale;
-  library: Library;
+  detail: StudioDetail;
 }) {
   const labelId = useId();
+  const categoryId = useId();
   const de = locale === "de";
-  const list = useStudioPuck((store) => store.appState.data.content);
+  const data = useStudioPuck((store) => store.appState.data);
   const getPuck = useGetPuck();
   const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("");
   const q = query.trim().toLocaleLowerCase(locale);
-  const placements = collectPlacements(list);
+  const placements = collectPlacements(data.content);
   const used = new Set(placements.map((item) => item.type));
-  const groups = new Map<string, Library>();
+  const layoutType = puckLayoutType(data);
+  const limits = studioLayoutBounds(
+    detail.definition ?? {},
+    layoutType ? 2 : 1,
+  );
+  const library = libraryItems(detail, locale).filter((item) => {
+    const kind = puckKind(item.type);
+    return layoutType !== null || !advancedKind(kind);
+  });
+  const groups = new Map<string, LibraryItem[]>();
+  const selected = useStudioPuck((store) => store.selectedItem?.props.id);
+  const selection = placements.find((node) => node.id === selected);
+
   for (const item of library) {
+    if (category && item.category !== category) continue;
     if (
       q &&
-      !`${item.name} ${item.category} ${item.fieldId ?? ""}`
+      !`${item.name} ${item.section} ${item.fieldId ?? ""} ${item.description ?? ""}`
         .toLocaleLowerCase(locale)
         .includes(q)
     )
       continue;
-    const group = groups.get(item.category) ?? [];
+    const group = groups.get(item.section) ?? [];
     group.push(item);
-    groups.set(item.category, group);
+    groups.set(item.section, group);
   }
 
   function add(componentType: string) {
-    const { appState, dispatch, selectedItem } = getPuck();
-    const selected = placements.find(
-      (node) => node.id === selectedItem?.props.id,
+    const { dispatch } = getPuck();
+    const target = inserting(
+      placements,
+      selection,
+      componentType,
+      layoutType,
+      limits.depth,
     );
-    const insertInside =
-      selected &&
-      selected.childCount !== null &&
-      selected.depth < studioLayoutLimits.depth;
-    const destinationZone = insertInside
-      ? `${selected.id}:${puckChildrenSlot}`
-      : (selected?.zone ?? puckRootZone);
-    const destinationIndex = insertInside
-      ? selected.childCount!
-      : selected
-        ? selected.index + 1
-        : appState.data.content.length;
+    if (!target) return;
     dispatch({
       type: "insert",
       componentType,
-      destinationZone,
-      destinationIndex,
+      destinationZone: target.zone,
+      destinationIndex: target.index,
       recordHistory: true,
     });
     dispatch({
       type: "setUi",
-      ui: { itemSelector: { index: destinationIndex, zone: destinationZone } },
+      ui: { itemSelector: target },
       recordHistory: false,
     });
   }
@@ -134,41 +442,95 @@ export function StudioPuckLibrary({
           onChange={(event) => setQuery(event.target.value)}
         />
       </div>
+      {layoutType && (
+        <div>
+          <FieldLabel htmlFor={categoryId}>
+            {de ? "Kategorie" : "Category"}
+          </FieldLabel>
+          <select
+            id={categoryId}
+            className="input"
+            value={category}
+            onChange={(event) => setCategory(event.target.value)}
+          >
+            <option value="">
+              {de ? "Alle Kategorien" : "All categories"}
+            </option>
+            {Object.entries(categoryLabels).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label[locale]}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       {groups.size ? (
-        Array.from(groups, ([category, items]) => (
-          <section key={category} aria-label={category}>
-            <h3>{category}</h3>
+        Array.from(groups, ([section, items]) => (
+          <section key={section} aria-label={section}>
+            <h3>{section}</h3>
             <Drawer>
               {items.map((item) => {
-                const placed = item.fieldId !== null && used.has(item.type);
+                const placed = !!item.singleton && used.has(item.type);
                 const disabled =
-                  placed || placements.length >= studioLayoutLimits.nodes;
+                  placed ||
+                  !!item.unavailable ||
+                  placements.length >= limits.nodes;
                 const addLabel = de
                   ? `${item.name} hinzufügen`
                   : `Add ${item.name}`;
+                const canAdd =
+                  !disabled &&
+                  inserting(
+                    placements,
+                    selection,
+                    item.type,
+                    layoutType,
+                    limits.depth,
+                  ) !== null;
                 return (
-                  <div key={item.type} className={styles.libraryRow}>
-                    <Drawer.Item
-                      name={item.type}
-                      label={item.name}
-                      isDragDisabled={disabled}
-                    />
-                    {placed ? (
-                      <span className={styles.placed}>
-                        {de ? "Platziert" : "Placed"}
-                      </span>
-                    ) : (
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        disabled={disabled}
-                        aria-label={addLabel}
-                        title={addLabel}
-                        onClick={() => add(item.type)}
-                      >
-                        <Plus aria-hidden="true" size={16} />
-                      </Button>
+                  <div key={item.type} className={styles.libraryEntry}>
+                    <div className={styles.libraryRow}>
+                      <Drawer.Item
+                        name={item.type}
+                        label={item.name}
+                        isDragDisabled={disabled}
+                      />
+                      {placed || item.unavailable ? (
+                        <span className={styles.placed}>
+                          {item.unavailable
+                            ? de
+                              ? "Nicht verfügbar"
+                              : "Unavailable"
+                            : de
+                              ? "Platziert"
+                              : "Placed"}
+                        </span>
+                      ) : (
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          disabled={!canAdd}
+                          aria-label={addLabel}
+                          title={
+                            canAdd
+                              ? addLabel
+                              : de
+                                ? "Wähle einen passenden Bereich"
+                                : "Select a compatible region"
+                          }
+                          onClick={() => add(item.type)}
+                        >
+                          <Plus aria-hidden="true" size={16} />
+                        </Button>
+                      )}
+                    </div>
+                    {layoutType && (item.description || item.required) && (
+                      <small className={styles.libraryHint}>
+                        {item.required &&
+                          (de ? "Pflichtfeld. " : "Required field. ")}
+                        {item.description}
+                      </small>
                     )}
                   </div>
                 );
@@ -186,18 +548,28 @@ export function StudioPuckLibrary({
 }
 
 export function StudioPuckInspector({
-  fields,
+  detail,
   locale,
   children,
 }: {
-  fields: StudioDetail["fields"];
+  detail: StudioDetail;
   locale: Locale;
   children: ReactNode;
 }) {
   const selectId = useId();
   const [destination, setDestination] = useState("");
+  const [notice, setNotice] = useState("");
+  const [remove, setRemove] = useState(false);
+  const clipboard = useContext(StudioClipboard);
+  const getPuck = useGetPuck();
   const de = locale === "de";
-  const data = useStudioPuck((store) => store.appState.data.content);
+  const appData = useStudioPuck((store) => store.appState.data);
+  const data = appData.content;
+  const layoutType = puckLayoutType(appData);
+  const limits = studioLayoutBounds(
+    detail.definition ?? {},
+    layoutType ? 2 : 1,
+  );
   const selected = useStudioPuck((store) => store.selectedItem);
   const dispatch = useStudioPuck((store) => store.dispatch);
   const config = useStudioPuck((store) => store.config);
@@ -212,7 +584,22 @@ export function StudioPuckInspector({
       </p>
     );
   }
-  const field = studioPuckField(fields, selected.type);
+  const field = studioPuckField(detail.fields, selected.type);
+  const complex = detail.definition?.complexComponents?.find(
+    (component) => puckType("registered", component.id) === selected.type,
+  );
+  const canonical = layoutType && fromPuckData(appData, detail);
+  const canonicalSelection =
+    canonical &&
+    [...walkStudioNodes(canonical.nodes)].find(
+      ({ node }) => node.id === current.id,
+    )?.node;
+  const fieldCount =
+    canonicalSelection && "children" in canonicalSelection
+      ? [...walkStudioNodes(canonicalSelection.children)].filter(
+          ({ node }) => node.kind === "field",
+        ).length
+      : 0;
   const depthOfSelection = placements.reduce(
     (depth, item) =>
       item.parents.includes(current.id)
@@ -220,21 +607,41 @@ export function StudioPuckInspector({
         : depth,
     1,
   );
-  const destinations = placements.filter(
-    (item) =>
-      item.childCount !== null &&
-      item.id !== current.id &&
-      !item.parents.includes(current.id) &&
-      !current.zone.startsWith(`${item.id}:`) &&
-      item.depth + depthOfSelection <= studioLayoutLimits.depth,
+  const destinations = placements
+    .filter(
+      (item) =>
+        item.childCount !== null &&
+        item.id !== current.id &&
+        !item.parents.includes(current.id) &&
+        current.parents.at(-1) !== item.id,
+    )
+    .map((item) => ({
+      ...item,
+      valid:
+        item.depth + depthOfSelection <= limits.depth &&
+        zoneAllows(placements, item, current.type, layoutType, current.id),
+    }));
+  const rootAllowed =
+    current.parents.length > 0 &&
+    zoneAllows(placements, undefined, current.type, layoutType, current.id);
+  const target = destinations.find(
+    (item) => item.id === destination && item.valid,
   );
-  const target = destinations.find((item) => item.id === destination);
   const value =
-    target?.id ??
-    (destination === "root" && current.parents.length ? "root" : "");
+    target?.id ?? (destination === "root" && rootAllowed ? "root" : "");
   const moveLabel = de ? "In Bereich verschieben" : "Move into region";
   const modeName = (mode: StudioMode) =>
-    mode === "edit" ? (de ? "Bearbeiten" : "Edit") : de ? "Ansehen" : "View";
+    mode === "create"
+      ? de
+        ? "Anlegen"
+        : "Create"
+      : mode === "edit"
+        ? de
+          ? "Bearbeiten"
+          : "Edit"
+        : de
+          ? "Ansehen"
+          : "View";
   const modeList = (modes: readonly StudioMode[]) =>
     modes.map(modeName).join(", ") || "—";
 
@@ -253,6 +660,96 @@ export function StudioPuckInspector({
       ui: { itemSelector: { index, zone } },
       recordHistory: false,
     });
+  }
+
+  function removeSelected() {
+    if (!current) return;
+    dispatch({
+      type: "remove",
+      index: current.index,
+      zone: current.zone,
+      recordHistory: true,
+    });
+    dispatch({
+      type: "setUi",
+      ui: { itemSelector: null },
+      recordHistory: false,
+    });
+    setRemove(false);
+  }
+
+  function copyTo(
+    source: StudioNode,
+    target: { zone: string; index: number } | null,
+  ) {
+    if (!canonical || !target) {
+      setNotice(
+        de
+          ? "Wähle einen passenden Bereich zum Einfügen."
+          : "Select a compatible region to paste.",
+      );
+      return;
+    }
+    const clone = cloneStudioBranch(
+      source,
+      canonical.nodes,
+      studioViewForDesigner(detail),
+      () => crypto.randomUUID(),
+    );
+    if (!clone) {
+      setNotice(
+        de
+          ? "Diese Platzierung darf nur einmal vorkommen."
+          : "This placement is allowed only once.",
+      );
+      return;
+    }
+    const parentId =
+      target.zone === puckRootZone ? null : target.zone.split(":")[0];
+    const placement = encodePlacement(clone);
+    function insert(
+      content: Data["content"],
+      owner: string | null,
+    ): Data["content"] {
+      if (parentId === owner)
+        return [
+          ...content.slice(0, target!.index),
+          placement,
+          ...content.slice(target!.index),
+        ];
+      return content.map((item) =>
+        Array.isArray(item.props[puckChildrenSlot])
+          ? {
+              ...item,
+              props: {
+                ...item.props,
+                [puckChildrenSlot]: insert(
+                  item.props[puckChildrenSlot],
+                  item.props.id,
+                ),
+              },
+            }
+          : item,
+      );
+    }
+    const next = { ...appData, content: insert(data, null) };
+    if (!puckHierarchyValid(next, detail)) {
+      setNotice(
+        de
+          ? "Die Kopie passt nicht in den Zielbereich."
+          : "The copy does not fit the target region.",
+      );
+      return;
+    }
+    dispatch({ type: "setData", data: () => next, recordHistory: true });
+    const selector = getPuck().getSelectorForId(clone.id);
+    if (selector)
+      dispatch({
+        type: "setUi",
+        ui: { itemSelector: selector },
+        recordHistory: false,
+      });
+    setNotice(de ? "Kopie eingefügt." : "Copy pasted.");
   }
 
   return (
@@ -297,11 +794,14 @@ export function StudioPuckInspector({
                 {de ? "Bereich auswählen" : "Select region"}
               </option>
               {current.parents.length > 0 && (
-                <option value="root">{de ? "Formular" : "Form"}</option>
+                <option value="root" disabled={!rootAllowed}>
+                  {de ? "Formular" : "Form"}
+                </option>
               )}
               {destinations.map((item) => (
-                <option key={item.id} value={item.id}>
+                <option key={item.id} value={item.id} disabled={!item.valid}>
                   {`${item.label || config.components[item.type]?.label || item.type} · ${item.id}`}
+                  {!item.valid && (de ? " (nicht zulässig)" : " (unavailable)")}
                 </option>
               ))}
             </select>
@@ -321,7 +821,176 @@ export function StudioPuckInspector({
             </Button>
           </div>
         )}
+        {layoutType && canonicalSelection && (
+          <>
+            <div className={styles.inlineActions}>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  document
+                    .querySelector<HTMLIFrameElement>(
+                      "[data-studio-designer-editor] iframe",
+                    )
+                    ?.contentDocument?.querySelector(
+                      `[data-puck-component="${CSS.escape(current.id)}"]`,
+                    )
+                    ?.scrollIntoView({ block: "nearest", behavior: "auto" })
+                }
+              >
+                <LocateFixed size={14} aria-hidden="true" />{" "}
+                {de ? "Auf Arbeitsfläche zeigen" : "Show on canvas"}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  clipboard?.copy(canonicalSelection);
+                  setNotice(de ? "Komponente kopiert." : "Component copied.");
+                }}
+              >
+                <Copy size={14} aria-hidden="true" />{" "}
+                {de ? "Komponente kopieren" : "Copy component"}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!clipboard?.branch}
+                onClick={() => {
+                  if (!clipboard?.branch) return;
+                  const branch = clipboard.branch;
+                  const type = puckType(
+                    branch.kind,
+                    branch.kind === "field"
+                      ? branch.fieldId
+                      : branch.kind === "registered"
+                        ? branch.componentId
+                        : undefined,
+                  );
+                  copyTo(
+                    branch,
+                    inserting(
+                      placements,
+                      current,
+                      type,
+                      layoutType,
+                      limits.depth,
+                    ),
+                  );
+                }}
+              >
+                {de ? "Komponente einfügen" : "Paste component"}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={
+                  !!field ||
+                  complex?.repeatable === false ||
+                  !zoneAllows(
+                    placements,
+                    placements.find(
+                      (node) => node.id === current.parents.at(-1),
+                    ),
+                    current.type,
+                    layoutType,
+                  )
+                }
+                onClick={() => {
+                  copyTo(canonicalSelection, {
+                    zone: current.zone,
+                    index: current.index + 1,
+                  });
+                }}
+              >
+                {de ? "Komponente duplizieren" : "Duplicate component"}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  fieldCount ? setRemove(true) : removeSelected()
+                }
+              >
+                <Trash2 size={14} aria-hidden="true" />{" "}
+                {de ? "Komponente entfernen" : "Remove component"}
+              </Button>
+            </div>
+            {notice && (
+              <p role="status" className={styles.sampleHelp}>
+                {notice}
+              </p>
+            )}
+            {remove && (
+              <Modal
+                title={de ? "Bereich entfernen" : "Remove region"}
+                onClose={() => setRemove(false)}
+                description={
+                  de
+                    ? `Der Bereich enthält ${fieldCount} Felder. Beim Entfernen gehen ihre Platzierungen verloren. Die gespeicherten Werte bleiben erhalten.`
+                    : `This region contains ${fieldCount} fields. Removing it removes their placements. Stored values are preserved.`
+                }
+              >
+                <div className={styles.inlineActions}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setRemove(false)}
+                  >
+                    {de ? "Abbrechen" : "Cancel"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    onClick={removeSelected}
+                  >
+                    {de ? "Entfernen" : "Remove"}
+                  </Button>
+                </div>
+              </Modal>
+            )}
+          </>
+        )}
       </section>
+      {layoutType && !field && (
+        <section
+          className={styles.inspector}
+          aria-label={de ? "Komponentenmetadaten" : "Component metadata"}
+        >
+          <div className={styles.inspectorTitle}>
+            <h3>{de ? "Komponentenmetadaten" : "Component metadata"}</h3>
+            <Badge>{de ? "Schreibgeschützt" : "Read-only"}</Badge>
+          </div>
+          {complex?.description && <p>{complex.description[locale]}</p>}
+          <dl>
+            <dt>{de ? "Platzierungs-ID" : "Placement ID"}</dt>
+            <dd>
+              <code>{current.id}</code>
+            </dd>
+            <dt>{de ? "Komponententyp" : "Component type"}</dt>
+            <dd>
+              <code>{complex?.id ?? puckKind(current.type)}</code>
+            </dd>
+            {complex && (
+              <>
+                <dt>{de ? "Berechtigung" : "Permission"}</dt>
+                <dd>
+                  <code>{complex.permission}</code>
+                </dd>
+                <dt>{de ? "Lizenz" : "License"}</dt>
+                <dd>
+                  <code>{complex.license ?? "—"}</code>
+                </dd>
+              </>
+            )}
+          </dl>
+        </section>
+      )}
       {field && (
         <section
           className={styles.inspector}
@@ -357,5 +1026,110 @@ export function StudioPuckInspector({
         </section>
       )}
     </>
+  );
+}
+
+export function StudioPuckOutline({
+  detail,
+  locale,
+  children,
+}: {
+  detail: StudioDetail;
+  locale: Locale;
+  children: ReactNode;
+}) {
+  const id = useId();
+  const de = locale === "de";
+  const data = useStudioPuck((store) => store.appState.data);
+  const selected = useStudioPuck((store) => store.selectedItem?.props.id);
+  const config = useStudioPuck((store) => store.config);
+  const getPuck = useGetPuck();
+  const layout = puckLayoutType(data) ? fromPuckData(data, detail) : null;
+  const result =
+    layout &&
+    validateStudioLayout(studioViewForDesigner(detail), layout, "publish");
+
+  function select(componentId: string) {
+    const { getSelectorForId, dispatch } = getPuck();
+    const selector = getSelectorForId(componentId);
+    if (!selector) return;
+    const desktop = window.matchMedia("(min-width: 638px)").matches;
+    dispatch({
+      type: "setUi",
+      ui: {
+        itemSelector: selector,
+        ...(desktop
+          ? { rightSideBarVisible: true }
+          : {
+              leftSideBarVisible: true,
+              plugin: { current: "fields" },
+            }),
+      },
+      recordHistory: false,
+    });
+  }
+
+  return (
+    <section aria-label={de ? "Layoutstruktur" : "Layout outline"}>
+      {layout && (
+        <div className={styles.outlinePicker}>
+          <FieldLabel htmlFor={id}>
+            {de
+              ? "Komponente in der Struktur auswählen"
+              : "Select outline component"}
+          </FieldLabel>
+          <select
+            id={id}
+            className="input"
+            value={selected ?? ""}
+            onChange={(event) => select(event.target.value)}
+          >
+            <option value="">
+              {de ? "Komponente auswählen" : "Choose component"}
+            </option>
+            {collectPlacements(data.content).map((placement) => (
+              <option value={placement.id} key={placement.id}>
+                {`${"— ".repeat(placement.depth - 1)}${placement.label || config.components[placement.type]?.label || placement.type}`}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      {children}
+      {result && (
+        <section
+          className={styles.inspector}
+          aria-label={de ? "Layoutdiagnose" : "Layout diagnostics"}
+        >
+          <h3>{de ? "Layoutdiagnose" : "Layout diagnostics"}</h3>
+          {!result.ok && <strong>{de ? "Fehler" : "Errors"}</strong>}
+          {result.ok && (
+            <p>{de ? "Bereit zur Veröffentlichung." : "Ready to publish."}</p>
+          )}
+          {[
+            ...(!result.ok ? result.issues : []),
+            ...(result.warnings ?? []),
+            ...(result.information ?? []),
+          ].map((issue, index) =>
+            issue.nodeId ? (
+              <Button
+                key={`${issue.path}-${index}`}
+                type="button"
+                size="sm"
+                variant="ghost"
+                className={styles.diagnosticLink}
+                onClick={() => {
+                  if (issue.nodeId) select(issue.nodeId);
+                }}
+              >
+                {issue.message}
+              </Button>
+            ) : (
+              <p key={`${issue.path}-${index}`}>{issue.message}</p>
+            ),
+          )}
+        </section>
+      )}
+    </section>
   );
 }

@@ -2,6 +2,10 @@ import { z } from "zod";
 import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
 import { ids } from "../../../../../packages/module-contracts/src/domain-values.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import {
+  crmPartnerContactFields,
+  crmPartnerContactValue,
+} from "../../../../../packages/schemas/src/crm-partner-contact.ts";
 import { audit, DomainError } from "../../shared.ts";
 import { normalizeCounterpartyName } from "./counterparties.ts";
 import { createPartnerIdentity } from "./contract.ts";
@@ -39,49 +43,6 @@ const addressFields = z.strictObject({
   isDefault: z.boolean(),
 });
 
-const contactFields = z.strictObject({
-  kind: z.enum([
-    "general",
-    "contact",
-    "sales",
-    "purchasing",
-    "accounting",
-    "inside_sales",
-    "support",
-  ]),
-  name: optionalText(160),
-  salutation: optionalText(40),
-  title: optionalText(60),
-  firstName: optionalText(80),
-  lastName: optionalText(100),
-  department: optionalText(100),
-  jobTitle: optionalText(100),
-  email: z.email().max(254).nullable().optional(),
-  phone: optionalText(50),
-  mobile: optionalText(50),
-  preferred: z.boolean(),
-  preferredChannel: z.enum(["email", "phone", "mobile"]).nullable().optional(),
-});
-
-const contactValue = contactFields
-  .refine(
-    (value) =>
-      Boolean(
-        value.name ||
-        value.firstName ||
-        value.lastName ||
-        value.email ||
-        value.phone ||
-        value.mobile,
-      ),
-    "Contact identity required",
-  )
-  .refine(
-    (value) =>
-      !value.preferredChannel || Boolean(value[value.preferredChannel]),
-    "Preferred channel requires matching contact data",
-  );
-
 const masterChange = z.discriminatedUnion("operation", [
   z
     .strictObject({
@@ -114,7 +75,7 @@ const masterChange = z.discriminatedUnion("operation", [
     version,
     operation: z.literal("save_contact"),
     id: z.uuid().optional(),
-    contact: contactFields,
+    contact: crmPartnerContactFields,
   }),
   z.strictObject({
     version,
@@ -345,7 +306,7 @@ export async function changePartnerMaster(
       const { id: _contactId, ...existingFields } = existing ?? {
         id: undefined,
       };
-      contactValue.parse({ ...existingFields, ...contact });
+      crmPartnerContactValue.parse({ ...existingFields, ...contact });
       if (contact.preferred) {
         await tx.businessPartnerContact.updateMany({
           where: { ...records, preferred: true },

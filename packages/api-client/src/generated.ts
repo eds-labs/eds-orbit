@@ -186052,6 +186052,9 @@ export interface operations {
                         standardLayout: {
                             [key: string]: unknown;
                         };
+                        definition?: {
+                            [key: string]: unknown;
+                        };
                         layoutId: string | null;
                         revision: number;
                         draft: {
@@ -186569,6 +186572,17 @@ export interface operations {
                         issues: {
                             path: string;
                             message: string;
+                            nodeId?: string;
+                        }[];
+                        warnings?: {
+                            path: string;
+                            message: string;
+                            nodeId?: string;
+                        }[];
+                        information?: {
+                            path: string;
+                            message: string;
+                            nodeId?: string;
                         }[];
                     };
                 };
@@ -186726,6 +186740,9 @@ export interface operations {
                             [key: string]: unknown;
                         }[];
                         standardLayout: {
+                            [key: string]: unknown;
+                        };
+                        definition?: {
                             [key: string]: unknown;
                         };
                         layoutId: string | null;
@@ -186980,6 +186997,9 @@ export interface operations {
                             [key: string]: unknown;
                         }[];
                         standardLayout: {
+                            [key: string]: unknown;
+                        };
+                        definition?: {
                             [key: string]: unknown;
                         };
                         layoutId: string | null;
@@ -187237,6 +187257,9 @@ export interface operations {
                         standardLayout: {
                             [key: string]: unknown;
                         };
+                        definition?: {
+                            [key: string]: unknown;
+                        };
                         layoutId: string | null;
                         revision: number;
                         draft: {
@@ -187489,6 +187512,9 @@ export interface operations {
                             [key: string]: unknown;
                         }[];
                         standardLayout: {
+                            [key: string]: unknown;
+                        };
+                        definition?: {
                             [key: string]: unknown;
                         };
                         layoutId: string | null;

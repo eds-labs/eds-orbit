@@ -511,7 +511,7 @@ export function RecordTabs<Id extends string>({
   label,
   children,
 }: {
-  tabs: ReadonlyArray<{ id: Id; label: string }>;
+  tabs: ReadonlyArray<{ id: Id; label: string; icon?: ReactNode }>;
   active: Id;
   onChange: (id: Id) => void;
   label: string;
@@ -524,7 +524,7 @@ export function RecordTabs<Id extends string>({
         <Tabs
           idPrefix={prefix}
           label={label}
-          tabs={tabs.map(({ id, label }) => ({ key: id, label }))}
+          tabs={tabs.map(({ id, label, icon }) => ({ key: id, label, icon }))}
           value={active}
           onChange={(key) => {
             const tab = tabs.find(({ id }) => id === key);

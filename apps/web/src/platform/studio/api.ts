@@ -1,6 +1,7 @@
 import type {
   StudioField,
   StudioLayout,
+  StudioView,
   studioComponents,
 } from "../../../../../packages/studio/src/layout";
 import type { Label } from "@/platform/shell/types";
@@ -44,7 +45,8 @@ type StudioStoredVersion = StudioVersion & {
 export type StudioDetail = {
   view: StudioViewSummary;
   fields: readonly StudioField[];
-  components: typeof studioComponents;
+  components: ReadonlyArray<(typeof studioComponents)[number]>;
+  definition?: Partial<Pick<StudioView, "layoutTypes" | "conditionSources" | "complexComponents" | "modes" | "limits" | "previewContexts" | "conditionallyRequiredFields">>;
   standardLayout: StudioLayout;
   layoutId: string | null;
   draft: StudioStoredVersion | null;
@@ -56,8 +58,13 @@ export type StudioVersions = {
   versions: StudioVersion[];
   nextBeforeRevision: number | null;
 };
-export type StudioIssue = { path: string; message: string };
-export type StudioValidation = { valid: boolean; issues: StudioIssue[] };
+export type StudioIssue = { path: string; message: string; nodeId?: string };
+export type StudioValidation = {
+  valid: boolean;
+  issues: StudioIssue[];
+  warnings?: StudioIssue[];
+  information?: StudioIssue[];
+};
 
 export function studioViewsPath(projectId: string): string {
   return `/projects/${encodeURIComponent(projectId)}/studio/views`;

@@ -40,3 +40,8 @@ Respect server permissions, independent module activation and licensing, and dec
 ## Abschlusskriterien
 
 For product changes, verify list-to-editor return state, keyboard and phone interactions, and independent category and location filters where applicable. Cover role and module access, hidden-field preservation, failed saves and, when booking is in scope, request replay and ambiguous outcomes.
+
+For Studio-enabled detail views, keep one domain-owned draft across the tree and tabs.
+Register stable field and component IDs and version the delivered layout. Preserve
+custom publications across updates. See the [Studio 02 integration guides](../../../docs/ORBIT_STUDIO.md#studio-02-detail-layouts)
+for conditional presentation, registered components, schema compatibility and error focus.

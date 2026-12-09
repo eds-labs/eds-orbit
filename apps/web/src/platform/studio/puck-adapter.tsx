@@ -1,118 +1,43 @@
 "use client";
 
-import { cloneElement, isValidElement, useId } from "react";
-import type {
-  ComponentData,
-  Config,
-  CustomField,
-  Data,
-  DefaultRootRenderProps,
-} from "@puckeditor/core";
-import { Field, FieldLabel, Input, Textarea } from "@/components/ui/primitives";
+import { cloneElement, isValidElement } from "react";
+import type { Config, DefaultRootRenderProps, Fields } from "@puckeditor/core";
 import type { Locale } from "@/lib/i18n";
 import {
   studioFieldVisible,
+  studioIcons,
   studioLayoutLimits,
   studioSpans,
+  type StudioComponentDefinition,
   type StudioField,
   type StudioLayout,
+  type StudioLayoutType,
   type StudioMode,
-  type StudioNode,
   type StudioSpan,
-  type StudioVisibility,
 } from "../../../../../packages/studio/src/layout";
 import type { StudioDetail } from "./api";
+import {
+  advancedKind,
+  puckChildAllowed,
+  puckChildrenSlot,
+  puckType,
+} from "./puck-layout-data";
+import {
+  checkboxField,
+  choiceField,
+  conditionField,
+  textField,
+} from "./puck-properties";
+import { StudioNodeIcon } from "./layout-navigation";
 import grid from "./layout-grid.module.css";
 import styles from "./studio.module.css";
 
-export const puckRootZone = "root:default-zone";
-export const puckChildrenSlot = "items";
-const layoutType = (kind: StudioNode["kind"]) => `layout-${kind}`;
-const fieldType = (id: string) => `field-${id}`;
-
-type PuckPlacement = ComponentData<{
-  span: StudioSpan;
-  title?: string;
-  label?: string;
-  helpText?: string;
-  visibility?: StudioVisibility;
-  items?: PuckPlacement[];
-}>;
-
-/** Puck's document stays within the designer. Only Orbit placements reach the API. */
-export function toPuckData(layout: StudioLayout): Data {
-  function encode(node: StudioNode): PuckPlacement {
-    const placement = { id: node.id, span: node.span };
-    if (node.kind === "field") {
-      return {
-        type: fieldType(node.fieldId),
-        props: {
-          ...placement,
-          label: node.label ?? "",
-          helpText: node.helpText ?? "",
-          visibility: node.visibility ?? "always",
-        },
-      };
-    }
-    return {
-      type: layoutType(node.kind),
-      props: {
-        ...placement,
-        ...("title" in node ? { title: node.title ?? "" } : {}),
-        ...("children" in node
-          ? { [puckChildrenSlot]: node.children.map(encode) }
-          : {}),
-      },
-    };
-  }
-  return { root: { props: {} }, content: layout.nodes.map(encode) };
-}
-
-export function fromPuckData(
-  data: Data,
-  detail: Pick<StudioDetail, "fields" | "components">,
-): StudioLayout {
-  const fields = new Map(
-    detail.fields.map((field) => [fieldType(field.id), field]),
-  );
-  const components = new Map<string, StudioDetail["components"][number]>(
-    detail.components
-      .filter((component) => component.kind !== "field")
-      .map((component) => [layoutType(component.kind), component]),
-  );
-
-  function decode(item: ComponentData): StudioNode {
-    const { id, span, title, label, helpText, visibility, items } =
-      item.props as PuckPlacement["props"];
-    const placement = { id, span };
-    const field = fields.get(item.type);
-    if (field) {
-      return {
-        ...placement,
-        kind: "field",
-        fieldId: field.id,
-        ...(label?.trim() ? { label: label.trim() } : {}),
-        ...(helpText?.trim() ? { helpText: helpText.trim() } : {}),
-        ...(visibility && visibility !== "always" ? { visibility } : {}),
-      };
-    }
-    const component = components.get(item.type);
-    if (component?.container) {
-      return {
-        ...placement,
-        kind: component.kind,
-        ...(title?.trim() ? { title: title.trim() } : {}),
-        children: (items ?? []).map(decode),
-      };
-    }
-    if (component?.kind === "heading")
-      return { ...placement, kind: "heading", title: title?.trim() ?? "" };
-    if (component?.kind === "divider") return { ...placement, kind: "divider" };
-    throw new Error("Unregistered Studio placement");
-  }
-
-  return { schemaVersion: 1, nodes: data.content.map(decode) };
-}
+export {
+  fromPuckData,
+  puckChildrenSlot,
+  puckRootZone,
+  toPuckData,
+} from "./puck-layout-data";
 
 const percentages: Record<StudioSpan, string> = {
   3: "25 %",
@@ -122,42 +47,6 @@ const percentages: Record<StudioSpan, string> = {
   9: "75 %",
   12: "100 %",
 };
-
-function choiceField<T extends string | number>(
-  label: string,
-  choices: readonly { label: string; value: T }[],
-): CustomField<T> {
-  return {
-    type: "custom",
-    label,
-    render: function ChoiceControl({ value, onChange, readOnly }) {
-      const id = useId();
-      return (
-        <Field>
-          <FieldLabel htmlFor={id}>{label}</FieldLabel>
-          <select
-            id={id}
-            className="input"
-            value={value}
-            disabled={readOnly}
-            onChange={(event) => {
-              const picked = choices.find(
-                (choice) => choice.value.toString() === event.target.value,
-              );
-              if (picked) onChange(picked.value);
-            }}
-          >
-            {choices.map((choice) => (
-              <option key={choice.value} value={choice.value}>
-                {choice.label}
-              </option>
-            ))}
-          </select>
-        </Field>
-      );
-    },
-  };
-}
 
 function widthField(
   locale: Locale,
@@ -169,39 +58,13 @@ function widthField(
   );
 }
 
-function textField(
-  label: string,
-  limit: number,
-  multiline = false,
-): CustomField<string> {
-  return {
-    type: "custom",
-    label,
-    render: function TextControl({ value, onChange, readOnly }) {
-      const id = useId();
-      const Control = multiline ? Textarea : Input;
-      return (
-        <Field>
-          <FieldLabel htmlFor={id}>{label}</FieldLabel>
-          <Control
-            id={id}
-            value={value ?? ""}
-            onChange={(event) => onChange(event.target.value)}
-            maxLength={limit}
-            readOnly={readOnly}
-          />
-        </Field>
-      );
-    },
-  };
-}
-
 function visibilityField(field: StudioField, locale: Locale) {
   const de = locale === "de";
   const modes = [
     { value: "always", label: de ? "Immer sichtbar" : "Always visible" },
     { value: "view", label: de ? "Nur beim Ansehen" : "View only" },
     { value: "edit", label: de ? "Nur beim Bearbeiten" : "Edit only" },
+    { value: "create", label: de ? "Nur beim Anlegen" : "Create only" },
   ] as const;
   return choiceField(
     de ? "Sichtbarkeit" : "Visibility",
@@ -216,11 +79,32 @@ function visibilityField(field: StudioField, locale: Locale) {
 
 export function studioPuckConfig(
   fields: StudioDetail["fields"],
-  components: StudioDetail["components"],
+  components: readonly StudioComponentDefinition[],
   locale: Locale,
   mode: StudioMode,
+  presentation?: {
+    definition: StudioDetail["definition"];
+    version: StudioLayout["schemaVersion"];
+    layoutType: StudioLayoutType | null;
+  },
 ): Config {
   const de = locale === "de";
+  const layoutType = presentation?.layoutType ?? null;
+  const advanced = presentation?.version === 2;
+  const available = !!presentation?.definition?.layoutTypes?.length;
+  const entries = [
+    ...fields.map((field) => puckType("field", field.id)),
+    ...components
+      .filter((component) => component.kind !== "field")
+      .map((component) => puckType(component.kind)),
+    ...(presentation?.definition?.complexComponents ?? []).map((component) =>
+      puckType("registered", component.id),
+    ),
+  ];
+  const rule = advanced
+    ? conditionField(presentation?.definition?.conditionSources ?? [], locale)
+    : null;
+  const ruleProperty: Fields = rule ? { rule } : {};
   const config: Config = {
     root: {
       label: de ? "Formular" : "Form",
@@ -228,8 +112,17 @@ export function studioPuckConfig(
       render: ({ children, puck }: DefaultRootRenderProps) => (
         <div className={`${grid.container} ${styles.canvas}`}>
           {puck.isEditing &&
-          isValidElement<{ className?: string }>(children) ? (
-            cloneElement(children, { className: grid.grid })
+          isValidElement<{ className?: string; allow?: string[] }>(children) ? (
+            cloneElement(children, {
+              className: grid.grid,
+              ...(advanced
+                ? {
+                    allow: entries.filter((entry) =>
+                      puckChildAllowed(null, entry, layoutType),
+                    ),
+                  }
+                : {}),
+            })
           ) : (
             <div className={grid.grid}>{children}</div>
           )}
@@ -239,7 +132,7 @@ export function studioPuckConfig(
     components: {},
   };
   for (const field of fields) {
-    config.components[fieldType(field.id)] = {
+    config.components[puckType("field", field.id)] = {
       label: field.label[locale],
       defaultProps: {
         span: field.defaultSpan,
@@ -261,6 +154,7 @@ export function studioPuckConfig(
           true,
         ),
         visibility: visibilityField(field, locale),
+        ...ruleProperty,
       },
       render: ({ id, span, label, helpText, visibility, puck }) => {
         if (
@@ -297,26 +191,115 @@ export function studioPuckConfig(
     };
   }
   for (const component of components) {
-    if (component.kind === "field") continue;
+    if (
+      component.kind === "field" ||
+      component.kind === "registered" ||
+      (!available && advancedKind(component.kind))
+    )
+      continue;
     const label = component.label[locale];
     const title = textField(de ? "Titel" : "Title", studioLayoutLimits.label);
     const span = widthField(locale);
-    const type = layoutType(component.kind);
+    const type = puckType(component.kind);
+    const titledNavigator = [
+      "navItem",
+      "navHeading",
+      "navGroup",
+      "tab",
+    ].includes(component.kind);
+    const canDefault = component.kind === "navItem" || component.kind === "tab";
+    const canDecorate =
+      advanced &&
+      ["group", "section", "row", "column", "collapse"].includes(
+        component.kind,
+      );
+    const navigationFields: Fields = canDefault
+      ? {
+          icon: choiceField(
+            de ? "Symbol" : "Icon",
+            ["", ...studioIcons].map((value) => ({
+              value,
+              label: value || (de ? "Ohne Symbol" : "No icon"),
+            })),
+          ),
+          isDefault: checkboxField(
+            de ? "Standardauswahl" : "Default selection",
+          ),
+        }
+      : {};
     if (component.container) {
       config.components[type] = {
         label,
         inline: true,
-        permissions: { duplicate: false },
-        fields: { span, title, [puckChildrenSlot]: { type: "slot" } },
+        permissions: {
+          duplicate: false,
+          ...(advanced ? { delete: false } : {}),
+        },
+        fields: {
+          span,
+          title,
+          ...ruleProperty,
+          ...navigationFields,
+          ...(advanced
+            ? {
+                description: textField(
+                  de ? "Beschreibung" : "Description",
+                  studioLayoutLimits.helpText,
+                  true,
+                ),
+              }
+            : {}),
+          ...(canDecorate
+            ? {
+                appearance: appearanceField(
+                  locale,
+                  component.kind === "collapse",
+                ),
+              }
+            : {}),
+          [puckChildrenSlot]: {
+            type: "slot",
+            ...(advanced
+              ? {
+                  allow: entries.filter((entry) =>
+                    puckChildAllowed(type, entry, layoutType),
+                  ),
+                }
+              : {}),
+          },
+        },
         defaultProps: {
           span: component.defaultSpan,
-          title: "",
+          title: titledNavigator ? label : "",
           [puckChildrenSlot]: [],
         },
-        render: ({ span, title, items: Slot, puck }) => {
+        render: ({
+          span,
+          title,
+          description,
+          isDefault,
+          icon,
+          appearance,
+          items: Slot,
+          puck,
+        }) => {
           const content = (
             <div className={grid.container}>
-              <Slot className={grid.grid} minEmptyHeight={48} />
+              <Slot
+                className={grid.grid}
+                minEmptyHeight={48}
+                style={
+                  appearance?.gap
+                    ? {
+                        gap: {
+                          small: "0.5rem",
+                          medium: "0.875rem",
+                          large: "1.25rem",
+                        }[appearance.gap as "small" | "medium" | "large"],
+                      }
+                    : undefined
+                }
+              />
             </div>
           );
           if (component.kind === "group") {
@@ -333,28 +316,45 @@ export function studioPuckConfig(
               </fieldset>
             );
           }
+          const structural = advancedKind(component.kind);
           return (
             <div
               ref={puck.dragRef}
-              className={`${grid.item} ${component.kind === "section" ? grid.section : ""}`}
+              className={`${grid.item} ${component.kind === "section" || appearance?.border ? grid.section : ""}`}
               data-span={span}
+              data-studio-canvas-kind={structural ? component.kind : undefined}
             >
               {(title?.trim() ||
-                (puck.isEditing && component.kind === "section")) && (
-                <h3 className={grid.heading}>{title?.trim() || label}</h3>
+                (puck.isEditing &&
+                  (structural || component.kind === "section"))) && (
+                <h3 className={grid.heading}>
+                  {icon && <StudioNodeIcon name={icon} />}
+                  {title?.trim() || label}
+                  {isDefault && (
+                    <small className={styles.canvasDefault}>
+                      {de ? "Standard" : "Default"}
+                    </small>
+                  )}
+                </h3>
+              )}
+              {description && (
+                <p className={styles.sampleHelp}>{description}</p>
               )}
               {content}
             </div>
           );
         },
       };
-    } else if (component.kind === "heading") {
+    } else if (
+      component.kind === "heading" ||
+      component.kind === "navHeading"
+    ) {
       config.components[type] = {
         label,
         inline: true,
         permissions: { duplicate: false },
         defaultProps: { title: label, span: component.defaultSpan },
-        fields: { span, title },
+        fields: { span, title, ...ruleProperty },
         render: ({ span, title, puck }) => (
           <h3
             className={`${grid.item} ${grid.heading}`}
@@ -365,13 +365,35 @@ export function studioPuckConfig(
           </h3>
         ),
       };
+    } else if (component.kind === "space") {
+      config.components[type] = {
+        label,
+        inline: true,
+        permissions: { duplicate: false },
+        defaultProps: { span: component.defaultSpan, size: "medium" },
+        fields: {
+          span,
+          size: choiceField(de ? "Abstand" : "Spacing", spacingOptions(locale)),
+          ...ruleProperty,
+        },
+        render: ({ span, size, puck }) => (
+          <div
+            className={`${grid.item} ${styles.canvasSpacer}`}
+            data-span={span}
+            data-size={size}
+            ref={puck.dragRef}
+          >
+            {puck.isEditing && <small>{label}</small>}
+          </div>
+        ),
+      };
     } else {
       config.components[type] = {
         label,
         inline: true,
         permissions: { duplicate: false },
         defaultProps: { span: component.defaultSpan },
-        fields: { span },
+        fields: { span, ...ruleProperty },
         render: ({ span, puck }) => (
           <div
             className={`${grid.item} ${styles.dividerHandle}`}
@@ -384,32 +406,117 @@ export function studioPuckConfig(
       };
     }
   }
+  if (available)
+    for (const component of presentation?.definition?.complexComponents ?? []) {
+      const componentProps: Fields = Object.fromEntries(
+        Object.entries(component.properties).map(([key, property]) => {
+          const name = property.label[locale];
+          if (property.type === "boolean") return [key, checkboxField(name)];
+          if (property.type === "enum")
+            return [
+              key,
+              choiceField(
+                name,
+                (property.values ?? []).map((value) => ({
+                  value,
+                  label: value,
+                })),
+              ),
+            ];
+          if (property.type === "number")
+            return [key, { type: "number", label: name }];
+          return [key, textField(name, studioLayoutLimits.label)];
+        }),
+      );
+      config.components[puckType("registered", component.id)] = {
+        label: component.label[locale],
+        inline: true,
+        permissions: { duplicate: false },
+        defaultProps: { span: component.defaultSpan, componentProps: {} },
+        fields: {
+          span: widthField(
+            locale,
+            studioSpans.filter((span) => span >= component.minSpan),
+          ),
+          ...ruleProperty,
+          ...(Object.keys(componentProps).length > 0
+            ? {
+                componentProps: {
+                  type: "object",
+                  label: de ? "Darstellung" : "Display properties",
+                  objectFields: componentProps,
+                },
+              }
+            : {}),
+        },
+        render: ({ span, puck }) => (
+          <div
+            className={`${grid.item} ${grid.section}`}
+            data-span={span}
+            ref={puck.dragRef}
+          >
+            <h3 className={grid.heading}>{component.label[locale]}</h3>
+            <p>
+              {component.preview === "synthetic"
+                ? component.description?.[locale]
+                : component.preview[locale]}
+            </p>
+          </div>
+        ),
+      };
+    }
   return config;
 }
 
-export function studioPuckLibrary(
-  detail: Pick<StudioDetail, "fields" | "components">,
-  locale: Locale,
-) {
+function spacingOptions(locale: Locale) {
   return [
-    ...detail.fields
-      .filter((field) => field.status === "active")
-      .map((field) => ({
-        type: fieldType(field.id),
-        name: field.label[locale],
-        category: field.category[locale],
-        fieldId: field.id,
-      })),
-    ...detail.components
-      .filter((component) => component.kind !== "field")
-      .map((component) => ({
-        type: layoutType(component.kind),
-        name: component.label[locale],
-        category: locale === "de" ? "Layoutkomponenten" : "Layout components",
-        fieldId: null,
-      })),
+    { value: "small", label: locale === "de" ? "Klein" : "Small" },
+    { value: "medium", label: locale === "de" ? "Mittel" : "Medium" },
+    { value: "large", label: locale === "de" ? "Groß" : "Large" },
+  ] as const;
+}
+
+function appearanceField(locale: Locale, collapsible: boolean): Fields[string] {
+  const de = locale === "de";
+  const auto = de ? "Automatisch" : "Automatic";
+  const responsiveOptions = [
+    { value: "" as const, label: auto },
+    ...studioSpans.map((value) => ({ value, label: percentages[value] })),
   ];
+  return {
+    type: "object" as const,
+    label: de ? "Darstellung" : "Appearance",
+    objectFields: {
+      gap: choiceField(de ? "Feldabstand" : "Field spacing", [
+        { value: "", label: auto },
+        ...spacingOptions(locale),
+      ]),
+      align: choiceField(de ? "Ausrichtung" : "Alignment", [
+        { value: "", label: auto },
+        { value: "start", label: de ? "Anfang" : "Start" },
+        { value: "center", label: de ? "Mitte" : "Center" },
+        { value: "end", label: de ? "Ende" : "End" },
+        { value: "stretch", label: de ? "Strecken" : "Stretch" },
+      ]),
+      border: checkboxField(de ? "Rahmen" : "Border"),
+      tabletSpan: choiceField<StudioSpan | "">(
+        de ? "Breite am Tablet" : "Tablet width",
+        responsiveOptions,
+      ),
+      mobileSpan: choiceField<StudioSpan | "">(
+        de ? "Breite am Smartphone" : "Phone width",
+        responsiveOptions,
+      ),
+      ...(collapsible
+        ? {
+            initiallyCollapsed: checkboxField(
+              de ? "Anfangs eingeklappt" : "Initially collapsed",
+            ),
+          }
+        : {}),
+    },
+  };
 }
 
 export const studioPuckField = (fields: StudioDetail["fields"], type: string) =>
-  fields.find((field) => fieldType(field.id) === type);
+  fields.find((field) => puckType("field", field.id) === type);

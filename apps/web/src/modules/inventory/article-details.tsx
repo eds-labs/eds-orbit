@@ -68,8 +68,13 @@ import Link from "next/link";
 import { ArticleGeneralFields } from "./article-studio-fields";
 import { studioDetailPath } from "@/platform/studio/api";
 import { studioViewHref } from "@/platform/studio/paths";
-import { articleStudioView } from "../../../../../packages/studio/src/inventory.ts";
-import { validateStudioLayout } from "../../../../../packages/studio/src/layout.ts";
+import {
+  advancedArticleStudioView, articleStudioView, articleStockOverviewId, articleTypeSourceId,
+} from "../../../../../packages/studio/src/inventory.ts";
+import { studioFieldVisible, validateStudioLayout, type StudioView } from "../../../../../packages/studio/src/layout.ts";
+import { findStudioField, visibleStudioNode } from "@/platform/studio/layout-navigation";
+import { studioNodeReachable, useStudioNavigation } from "@/platform/studio/layout-runtime";
+import { ArticleStockOverview } from "./article-stock-overview";
 import { articleHref } from "./article-navigation";
 import { ArticleClassificationFields } from "./classification-fields";
 import { ArticleAttributes } from "./article-attributes";
@@ -441,17 +446,6 @@ function Overview({
   locale: Locale;
   L: Localize;
 }) {
-  const relevant = location
-    ? article.positions.filter((position) => position.location === location)
-    : article.positions;
-  const values = relevant.reduce(
-    ([onHand, reserved, available], position) => [
-      onHand + position.onHand,
-      reserved + position.reserved,
-      available + position.available,
-    ],
-    [0, 0, 0],
-  );
   return (
     <section className={styles.stack}>
       <dl className={styles.facts}>
@@ -472,35 +466,7 @@ function Overview({
           <dd>{article.unit}</dd>
         </div>
       </dl>
-      {article.master.articleType !== "bundle" && <><div>
-        <h3>
-          {location
-            ? L(
-                `Bestandsübersicht für ${location}`,
-                `Stock overview for ${location}`,
-              )
-            : L(
-                "Bestandsübersicht über alle Lagerorte",
-                "Stock overview across all locations",
-              )}
-        </h3>
-        {relevant.length === 0 && (
-          <p>
-            {L(
-              "Für diese Ansicht gibt es keine Lagerposition.",
-              "There is no stock position in this view.",
-            )}
-          </p>
-        )}
-      </div>
-      <dl className={styles.quantities}>
-        {quantityLabels(L).map((label, index) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{quantity(values[index], article.unit, locale)}</dd>
-          </div>
-        ))}
-      </dl></>}
+      <ArticleStockOverview article={article} location={location} locale={locale} />
     </section>
   );
 }
@@ -1374,9 +1340,10 @@ export function ArticleDetails({
       : null,
   );
   const candidateLayout = studioLayout.data?.layout;
+  const registeredView: StudioView = features?.studioArticleAdvanced ? advancedArticleStudioView : articleStudioView;
   const validatedLayout = useMemo(
-    () => candidateLayout ? validateStudioLayout(articleStudioView, candidateLayout) : null,
-    [candidateLayout],
+    () => candidateLayout ? validateStudioLayout(registeredView, candidateLayout) : null,
+    [candidateLayout, registeredView],
   );
   const activeStudioLayout = full && validatedLayout?.ok ? validatedLayout.layout : null;
   const showSources = Boolean(purchasing && purchasing.access && moduleUsable(purchasing));
@@ -1391,6 +1358,39 @@ export function ArticleDetails({
     null,
   );
   const [savedId, setSavedId] = useState<string | null>(null);
+  const mode = write ? "edit" : "view";
+  const values = useMemo(() => ({
+    [articleTypeSourceId]: draft.master.articleType,
+  }), [draft.master.articleType]);
+  const stockOverviewAvailable = Boolean(detail && detail.master.articleType !== "bundle");
+  const studioAccess = {
+    view: registeredView,
+    mode,
+    conditionValues: values,
+    canRead: (field: (typeof registeredView.fields)[number] | { readPermission: string }) =>
+      field.readPermission === "inventory.read",
+    canReadComponent: (component: { id: string; permission: string }) =>
+      stockOverviewAvailable && component.id === articleStockOverviewId && component.permission === "inventory.read",
+  } as const;
+
+  const errorBinding = draft.issue && "field" in draft.issue
+    ? draft.issue.field === "master" && "masterField" in draft.issue ? draft.issue.masterField : draft.issue.field
+    : undefined;
+  const errorFieldId = errorBinding && articleStudioView.fields.find(({ binding }) =>
+    binding === errorBinding || binding.endsWith("." + errorBinding) ||
+    binding === errorBinding + "Id",
+  )?.id;
+  const errorPath = errorFieldId && activeStudioLayout ? findStudioField(activeStudioLayout.nodes, errorFieldId) : null;
+  const errorField = articleStudioView.fields.find(({ id }) => id === errorFieldId);
+  const errorTarget = errorPath?.at(-1);
+  // A stale optional input may fail after being omitted or hidden. Repair it
+  // with the module's authorized controls while keeping the same draft.
+  const requiresNativeRepair = errorField && activeStudioLayout && (
+    !errorPath?.every((node) => visibleStudioNode(node, values)) ||
+    !errorTarget || errorTarget.kind !== "field" || !studioFieldVisible(errorField, errorTarget, mode)
+  );
+  const layoutForFields = requiresNativeRepair ? null : activeStudioLayout;
+
   const [handledIssue, setHandledIssue] = useState<ArticleDraft["issue"]>(null);
   const articleId = detail?.id;
   const params = useSearchParams();
@@ -1477,6 +1477,12 @@ export function ArticleDetails({
       else if (field === "master") document.getElementById(id + "-master")?.focus();
     });
   }, [articleId, draft.issue, field, full, id, masterField, shouldFocus]);
+  const studioNavigation = useStudioNavigation({
+    layout: layoutForFields, locale, active: active === "master", conditionValues: values,
+    conditionSources: registeredView.conditionSources,
+    onActivate: () => { if (articleId) setTab({ articleId, tab: "master" }); },
+    canOpen: (node) => studioNodeReachable(node, studioAccess),
+  });
   const categoryMap = new Map(
     categories.map((category) => [category.id, category]),
   );
@@ -1685,7 +1691,13 @@ export function ArticleDetails({
                     write={write}
                     locale={locale}
                     baseUnitLabel={baseUnit ? unitLabel(baseUnit, locale) : undefined}
-                    layout={activeStudioLayout}
+                    layout={layoutForFields}
+                    view={registeredView}
+                    conditionValues={values}
+                    navigation={layoutForFields?.schemaVersion === 2 ? studioNavigation : undefined}
+                    canReadComponent={studioAccess.canReadComponent}
+                    renderComponent={() => <ArticleStockOverview article={detail} location={location} locale={locale} />}
+                    errorFieldId={errorFieldId}
                   />
                 </>
               )}
@@ -1700,7 +1712,7 @@ export function ArticleDetails({
           )}
           {showMaster && (
             <ArticleAdditionalMasterFields base={base} id={id} article={detail} draft={draft}
-              locale={locale} write={write} section={full ? active : "all"} showCondition={!activeStudioLayout && !studioLayout.loading} />
+              locale={locale} write={write} section={full ? active : "all"} showCondition={!layoutForFields && !studioLayout.loading} />
           )}
           {showIdentifiers && (
             <ArticleIdentifiers
@@ -1828,6 +1840,8 @@ export function ArticleDetails({
     return (
       <RecordWorkspace
         navigation={
+          <>
+          {studioNavigation.rail}
           <ArticleSections
             active={section}
             locale={locale}
@@ -1840,6 +1854,7 @@ export function ArticleDetails({
                 requestAnimationFrame(() => sectionHeading.current?.focus());
             }}
           />
+          </>
         }
       >
         <header className={styles.fullIdentity}>

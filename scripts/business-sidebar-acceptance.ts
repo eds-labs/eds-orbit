@@ -39,7 +39,9 @@ const env = {
     ? {
         E2E_INVENTORY: "1",
         ORBIT_STUDIO_ARTICLE:
-          process.env.E2E_STUDIO === "on" ? "true" : "false",
+          process.env.E2E_STUDIO === "off" ? "false" : "true",
+        ORBIT_STUDIO_ADVANCED: process.env.E2E_STUDIO === "advanced" ? "true" : "false",
+        ORBIT_STUDIO_PARTNER: process.env.E2E_STUDIO === "advanced" ? "true" : "false",
       }
     : {}),
 };
@@ -132,9 +134,11 @@ try {
   await ready(web, "http://localhost:4320");
   if (process.env.E2E_STUDIO) {
     await run([
-      "apps/web/tests/orbit-studio.spec.ts",
+      ...(process.env.E2E_STUDIO === "advanced"
+        ? ["apps/web/tests/orbit-studio-advanced.spec.ts", "apps/web/tests/orbit-studio-crm.spec.ts"]
+        : ["apps/web/tests/orbit-studio.spec.ts"]),
       ...(process.env.E2E_STUDIO === "off"
-        ? ["apps/web/tests/inventory-article-master.spec.ts"]
+        ? ["apps/web/tests/inventory-article-master.spec.ts", "apps/web/tests/orbit-studio-crm.spec.ts"]
         : []),
     ]);
   } else {

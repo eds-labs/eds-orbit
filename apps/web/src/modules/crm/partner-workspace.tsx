@@ -1,7 +1,15 @@
 "use client";
 
 import { ErpPageStar } from "@/platform/erp/workspace";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { z } from "zod";
 import { useWorkspace } from "@/components/workspace-context";
@@ -24,6 +32,27 @@ import {
   type TableView,
 } from "@/platform/ui/record-workspace";
 import { useRecordTransition } from "@/platform/ui/record-transition";
+import { studioDetailPath } from "@/platform/studio/api";
+import { studioViewHref } from "@/platform/studio/paths";
+import {
+  findStudioField,
+  visibleStudioNode,
+} from "@/platform/studio/layout-navigation";
+import {
+  studioNodeReachable,
+  useStudioNavigation,
+} from "@/platform/studio/layout-runtime";
+import {
+  localizePartnerContactStandard,
+  partnerContactFieldId,
+  partnerContactStudioView,
+  type PartnerContactFieldId,
+} from "../../../../../packages/studio/src/crm.ts";
+import {
+  studioFieldVisible,
+  validateStudioLayout,
+  type StudioField,
+} from "../../../../../packages/studio/src/layout.ts";
 import { accessReaches } from "@/platform/shell/routes";
 import { useShell } from "@/platform/shell/shell-context";
 import { useFinanceAccess } from "./access";
@@ -43,6 +72,8 @@ import {
   childLabel,
   newPartnerDraft,
   partnerChange,
+  partnerContactConditions,
+  partnerContactDraftIssues,
   PartnerEditor,
   type Draft,
   type Partner,
@@ -202,6 +233,26 @@ function PartnerNavigation<Id extends string>({
   );
 }
 
+function contactWorkspaceHref(
+  projectId: string,
+  partnerId: string,
+  contactId?: string,
+  entryId?: string | null,
+  tabId?: string | null,
+) {
+  const params = new URLSearchParams({
+    partner: partnerId,
+    section: "contacts",
+  });
+  if (contactId) params.set("contact", contactId);
+  if (entryId) params.set("studioSection", entryId);
+  if (tabId) params.set("studioTab", tabId);
+  return `/p/${encodeURIComponent(projectId)}/crm/partners?${params}`;
+}
+
+const canReadContactStudioField = (field: StudioField) =>
+  field.readPermission === "crm.read";
+
 export function PartnerWorkspace() {
   const { project } = useWorkspace();
   const params = useSearchParams();
@@ -210,11 +261,15 @@ export function PartnerWorkspace() {
   const initialSection: Section =
     section === "addresses" || section === "contacts" ? section : "identity";
   const partnerId = parameter.success ? parameter.data : null;
+  const contact = z.uuid().safeParse(params?.get("contact"));
+  const contactId =
+    initialSection === "contacts" && contact.success ? contact.data : null;
   return (
     <ScopedWorkspace
-      key={`${project.id}:${partnerId ?? ""}:${initialSection}`}
+      key={`${project.id}:${partnerId ?? ""}:${initialSection}:${contactId ?? ""}`}
       initialPartnerId={partnerId}
       initialSection={initialSection}
+      initialContactId={contactId}
     />
   );
 }
@@ -222,12 +277,14 @@ export function PartnerWorkspace() {
 function ScopedWorkspace({
   initialPartnerId,
   initialSection,
+  initialContactId,
 }: {
   initialPartnerId: string | null;
   initialSection: Section;
+  initialContactId: string | null;
 }) {
   const { project, locale } = useWorkspace();
-  const { modules } = useShell();
+  const { modules, features } = useShell();
   const { owner, write } = useFinanceAccess();
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const base = `/projects/${project.id}/crm/partners`;
@@ -242,6 +299,12 @@ function ScopedWorkspace({
     initialSection,
   );
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [studioValidationRequested, setStudioValidationRequested] =
+    useState(false);
+  const [studioErrorFieldId, setStudioErrorFieldId] =
+    useState<PartnerContactFieldId>();
+  const [studioRepairLayout, setStudioRepairLayout] = useState(false);
+  const linkedContactOpened = useRef(false);
   const [snapshot, setSnapshot] = useState<Partner | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -324,13 +387,29 @@ function ScopedWorkspace({
     }
   }
 
+  function resetStudioValidation() {
+    setStudioValidationRequested(false);
+    setStudioErrorFieldId(undefined);
+    setStudioRepairLayout(false);
+  }
+
   function discard() {
     setDraft(null);
     setError("");
+    resetStudioValidation();
   }
   function save() {
     if (!draft || !partner || !detailPath) return Promise.resolve(false);
-    const change = partnerChange(draft, partner);
+    if (studioDraft) {
+      const issues = partnerContactDraftIssues(draft, locale);
+      if (issues.length) {
+        setError("");
+        setStudioValidationRequested(true);
+        focusStudioIssue(partnerContactFieldId(issues[0].key));
+        return Promise.resolve(false);
+      }
+    }
+    const change = partnerChange(draft, partner, studioDraft);
     if (
       change.operation === "update_identity" &&
       !("name" in change || "kind" in change || "blocked" in change)
@@ -343,6 +422,7 @@ function ScopedWorkspace({
       (next) => {
         setSnapshot(next);
         setDraft(null);
+        resetStudioValidation();
       },
     );
   }
@@ -498,6 +578,142 @@ function ScopedWorkspace({
   const showMore =
     !full && requestedSection === "more" && otherGroups.length > 0;
   const section = showMore ? null : (activeSection?.id ?? "identity");
+  const contactStudioPath =
+    features?.studioPartner &&
+    full &&
+    write &&
+    partner &&
+    section === "contacts"
+      ? studioDetailPath(project.id, partnerContactStudioView.key) + "/active"
+      : null;
+  const contactStudio = useResource<{
+    layout: unknown;
+    source: "standard" | "published";
+    canEdit: boolean;
+  }>(contactStudioPath);
+  const resolvedContactLayout = useMemo(() => {
+    if (
+      !contactStudioPath ||
+      contactStudio.path !== contactStudioPath ||
+      contactStudio.error ||
+      !contactStudio.data
+    )
+      return null;
+    const validated = validateStudioLayout(
+      partnerContactStudioView,
+      contactStudio.data.layout,
+    );
+    if (!validated.ok) return null;
+    return contactStudio.data.source === "standard"
+      ? localizePartnerContactStandard(validated.layout, locale)
+      : validated.layout;
+  }, [
+    contactStudioPath,
+    contactStudio.path,
+    contactStudio.data,
+    contactStudio.error,
+    locale,
+  ]);
+  const studioDraft = Boolean(
+    draft?.section === "contacts" && resolvedContactLayout,
+  );
+  const contactLayout = useMemo(
+    () =>
+      studioRepairLayout
+        ? localizePartnerContactStandard(
+            partnerContactStudioView.standardLayout,
+            locale,
+          )
+        : resolvedContactLayout,
+    [studioRepairLayout, locale, resolvedContactLayout],
+  );
+  const contactDraft = draft?.section === "contacts" ? draft : null;
+  const draftKind = contactDraft?.fields.kind;
+  const draftChannel = contactDraft?.fields.preferredChannel;
+  const conditionValues = useMemo(
+    () => partnerContactConditions(draftKind, draftChannel),
+    [draftKind, draftChannel],
+  );
+  const contactMode = contactDraft?.recordId ? "edit" : "create";
+  const canOpenStudioNode = useCallback(
+    (node: Parameters<typeof studioNodeReachable>[0]) =>
+      studioNodeReachable(node, {
+        view: partnerContactStudioView,
+        mode: contactMode,
+        conditionValues,
+        canRead: canReadContactStudioField,
+      }),
+    [conditionValues, contactMode],
+  );
+  const studioIssues =
+    studioDraft && studioValidationRequested && draft
+      ? partnerContactDraftIssues(draft, locale)
+      : [];
+  const activeStudioErrorFieldId = studioIssues.some(
+    (issue) => partnerContactFieldId(issue.key) === studioErrorFieldId,
+  )
+    ? studioErrorFieldId
+    : undefined;
+  const studioNavigation = useStudioNavigation({
+    layout: studioDraft ? contactLayout : null,
+    locale,
+    conditionValues,
+    conditionSources: partnerContactStudioView.conditionSources,
+    errorFieldId: activeStudioErrorFieldId,
+    canOpen: canOpenStudioNode,
+  });
+
+  useEffect(() => {
+    if (
+      !features?.studioPartner ||
+      !initialContactId ||
+      !partner ||
+      !write ||
+      linkedContactOpened.current
+    )
+      return;
+    linkedContactOpened.current = true;
+    const contact = partner.contacts.find(({ id }) => id === initialContactId);
+    if (contact) setDraft(newPartnerDraft(partner, "contacts", contact));
+  }, [features?.studioPartner, initialContactId, partner, write]);
+
+  function focusStudioIssue(fieldId: PartnerContactFieldId) {
+    const path = contactLayout
+      ? findStudioField(contactLayout.nodes, fieldId)
+      : null;
+    const leaf = path?.at(-1);
+    const field = partnerContactStudioView.fields.find(
+      ({ id }) => id === fieldId,
+    );
+    if (
+      !path ||
+      leaf?.kind !== "field" ||
+      !field ||
+      !studioFieldVisible(field, leaf, contactMode) ||
+      !path.every((node) =>
+        visibleStudioNode(
+          node,
+          conditionValues,
+          partnerContactStudioView.conditionSources,
+        ),
+      )
+    ) {
+      setStudioRepairLayout(true);
+    } else {
+      studioNavigation.activateError(fieldId);
+    }
+    setStudioErrorFieldId(fieldId);
+    // The shared renderer focuses after moving between panels. This also handles
+    // choosing an already active issue while focus is on the summary button.
+    requestAnimationFrame(() => {
+      const form = document.querySelector("[data-crm-studio-editor]");
+      const target = Array.from(
+        form?.querySelectorAll<HTMLElement>("[data-studio-field]") ?? [],
+      ).find((element) => element.dataset.studioField === fieldId);
+      target?.querySelector<HTMLElement>("input, select, textarea")?.focus();
+    });
+  }
+
   const quickTabs: Choice<Section | "more">[] = [...core];
   if (otherGroups.length)
     quickTabs.push({ id: "more", label: L("Weitere", "More") });
@@ -631,6 +847,19 @@ function ScopedWorkspace({
             onChange={setDraft}
             onSubmit={() => void save()}
             onCancel={discard}
+            studio={
+              studioDraft && contactLayout
+                ? {
+                    layout: contactLayout,
+                    navigation: studioNavigation,
+                    issues: studioIssues,
+                    conditionValues,
+                    errorFieldId: activeStudioErrorFieldId,
+                    repairLayout: studioRepairLayout,
+                    onFocusIssue: focusStudioIssue,
+                  }
+                : undefined
+            }
           />
         ) : section === "identity" ? (
           <>
@@ -752,12 +981,18 @@ function ScopedWorkspace({
     <RecordWorkspace
       navigation={
         full ? (
-          <PartnerNavigation
-            label={L("Partnerabschnitte", "Partner sections")}
-            groups={groups}
-            value={section ?? "identity"}
-            onChange={setSection}
-          />
+          (studioDraft && studioNavigation.rail) || (
+            <PartnerNavigation
+              label={L("Partnerabschnitte", "Partner sections")}
+              groups={groups}
+              value={section ?? "identity"}
+              onChange={(next) => {
+                if (studioDraft && next !== section)
+                  transition.run(() => setSection(next));
+                else setSection(next);
+              }}
+            />
+          )
         ) : (
           <div className="space-y-4">
             <PartnerNavigation
@@ -775,17 +1010,57 @@ function ScopedWorkspace({
     >
       {full ? (
         <>
-          <div>
+          <div className="flex flex-wrap gap-2">
             <Button
               type="button"
               variant="outline"
               onClick={() => {
-                setFull(false);
-                requestAnimationFrame(() => openButton.current?.focus());
+                const back = () => {
+                  setFull(false);
+                  requestAnimationFrame(() => openButton.current?.focus());
+                };
+                if (studioDraft) transition.run(back);
+                else back();
               }}
             >
               {L("Zurück zur Liste", "Back to list")}
             </Button>
+            {!draft &&
+              partner &&
+              resolvedContactLayout &&
+              contactStudio.data?.canEdit && (
+                <Button asChild variant="outline">
+                  <Link
+                    href={studioViewHref(
+                      project.id,
+                      partnerContactStudioView.key,
+                      contactWorkspaceHref(project.id, partner.id),
+                    )}
+                    prefetch={false}
+                  >
+                    {L("Layout bearbeiten", "Edit layout")}
+                  </Link>
+                </Button>
+              )}
+            {studioDraft && partner && draft?.recordId && (
+              <Button asChild variant="outline">
+                <Link
+                  href={contactWorkspaceHref(
+                    project.id,
+                    partner.id,
+                    draft.recordId,
+                    studioNavigation.selectionId,
+                    studioNavigation.tabFromLink,
+                  )}
+                  prefetch={false}
+                >
+                  {L(
+                    "Direktlink zu diesem Kontaktbereich",
+                    "Direct link to this contact section",
+                  )}
+                </Link>
+              </Button>
+            )}
           </div>
           <h1 ref={heading} tabIndex={-1} className={styles.recordTitle}>
             {partner?.name ?? listTitle}

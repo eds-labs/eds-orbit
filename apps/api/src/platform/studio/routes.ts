@@ -75,6 +75,7 @@ const detailShape = z.object({
   fields: z.array(jsonObject),
   components: z.array(jsonObject),
   standardLayout: jsonObject,
+  definition: jsonObject.optional(),
   layoutId: z.uuid().nullable(),
   revision: z.int(),
   draft: revisionShape.nullable(),
@@ -211,7 +212,22 @@ export function registerStudioRoutes(
   ) => ({
     view: describe(view, permissions),
     fields: view.fields,
-    components: studioComponents,
+    components: view.layoutTypes?.length
+      ? studioComponents
+      : studioComponents.filter(({ kind }) =>
+          ["field", "group", "section", "row", "column", "heading", "divider"].includes(kind),
+        ),
+    ...(view.layoutTypes?.length ? {
+      definition: {
+        layoutTypes: view.layoutTypes,
+        conditionSources: view.conditionSources,
+        complexComponents: view.complexComponents,
+        modes: view.modes,
+        limits: view.limits,
+        previewContexts: view.previewContexts,
+        conditionallyRequiredFields: view.conditionallyRequiredFields,
+      },
+    } : {}),
     standardLayout: view.standardLayout,
     ...state,
   });
@@ -256,12 +272,19 @@ export function registerStudioRoutes(
         ),
       ),
   );
+  const diagnostic = z.object({
+    path: z.string(),
+    message: z.string(),
+    nodeId: z.string().optional(),
+  });
   app.post(
     `${viewPath}/validate`,
     contract(
       z.object({
         valid: z.boolean(),
-        issues: z.array(z.object({ path: z.string(), message: z.string() })),
+        issues: z.array(diagnostic),
+        warnings: z.array(diagnostic).optional(),
+        information: z.array(diagnostic).optional(),
       }),
       layoutInput,
     ),
@@ -272,7 +295,14 @@ export function registerStudioRoutes(
           layoutInput.parse(req.body).layout,
           "publish",
         );
-        return { valid: result.ok, issues: result.ok ? [] : result.issues };
+        return {
+          valid: result.ok,
+          issues: result.ok ? [] : result.issues,
+          ...(view.layoutTypes?.length ? {
+            warnings: result.warnings,
+            information: result.information,
+          } : {}),
+        };
       }),
   );
   app.put(`${viewPath}/draft`, contract(detailShape, draftInput), (req) =>

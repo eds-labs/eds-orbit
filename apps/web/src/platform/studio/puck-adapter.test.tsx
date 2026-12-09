@@ -3,9 +3,21 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Render } from "@puckeditor/core";
 import {
   studioComponents,
+  validateStudioLayout,
   type StudioLayout,
 } from "../../../../../packages/studio/src/layout";
-import { articleStudioView } from "../../../../../packages/studio/src/inventory";
+import {
+  advancedArticleStudioView,
+  articleStockOverviewId,
+  articleStudioView,
+  articleTypeSourceId,
+} from "../../../../../packages/studio/src/inventory";
+import { changeStudioLayoutType } from "../../../../../packages/studio/src/layout-operations";
+import {
+  encodePlacement,
+  puckChildAllowed,
+  puckHierarchyValid,
+} from "./puck-layout-data";
 import { fromPuckData, studioPuckConfig, toPuckData } from "./puck-adapter";
 import { studioReturnHref, studioViewHref } from "./paths";
 
@@ -69,6 +81,83 @@ describe("Orbit's Puck adapter", () => {
     expect(edit).toContain("Sample help");
     expect(edit).not.toContain(fields[0].sample);
     expect(view).toContain(fields[0].sample);
+  });
+});
+
+describe("Studio V2 Puck integration", () => {
+  const view = advancedArticleStudioView;
+  const detail = {
+    fields: view.fields,
+    components: studioComponents,
+    definition: view,
+  };
+  const names = new Set(view.fields.map((field) => field.id));
+
+  it("round-trips an upgraded hybrid hierarchy without replacing existing field IDs", () => {
+    const layout = changeStudioLayoutType(view.standardLayout, "hybrid", "de")!;
+    expect(layout.layoutType).toBe("hybrid");
+    const result = fromPuckData(toPuckData(layout), detail);
+    expect(result).toEqual(layout);
+    expect(validateStudioLayout(view, result).ok).toBe(true);
+    for (const id of names) expect(JSON.stringify(result)).toContain(id);
+  });
+
+  it("preserves allowlisted visual settings and condition expressions while stripping foreign registered props", () => {
+    const layout: StudioLayout = {
+      schemaVersion: 2,
+      layoutType: "form",
+      nodes: [
+        {
+          id: "collapse",
+          kind: "collapse",
+          span: 12,
+          title: "Synthetic group",
+          description: "Synthetic description",
+          appearance: {
+            gap: "medium",
+            tabletSpan: 8,
+            initiallyCollapsed: true,
+          },
+          children: [
+            {
+              id: "stock",
+              kind: "registered",
+              span: 12,
+              componentId: articleStockOverviewId,
+              rule: { op: "eq", sourceId: articleTypeSourceId, value: "stock" },
+              props: {},
+            },
+          ],
+        },
+      ],
+    };
+    const data = toPuckData(layout);
+    const child = data.content[0].props.items[0];
+    child.props.componentProps = { unregistered: "ignored" };
+    expect(fromPuckData(data, detail)).toEqual(layout);
+  });
+
+  it("rejects placements that Puck emits outside the containment and singleton rules", () => {
+    const layout = changeStudioLayoutType(view.standardLayout, "hybrid")!;
+    const start = toPuckData(layout);
+    expect(puckHierarchyValid(start, detail)).toBe(true);
+    expect(puckChildAllowed(null, "layout-tab", "hybrid")).toBe(false);
+    expect(puckChildAllowed("layout-tab", "layout-tabContent", "hybrid")).toBe(
+      true,
+    );
+    expect(puckChildAllowed("layout-navItem", "layout-tabs", "tree")).toBe(
+      false,
+    );
+    const rootField = encodePlacement(view.standardLayout.nodes[0]);
+    expect(
+      puckHierarchyValid(
+        { ...start, content: [...start.content, rootField] },
+        detail,
+      ),
+    ).toBe(false);
+    const entry = start.content[0].props.items[0];
+    entry.props.items.push(entry.props.items[0]);
+    expect(puckHierarchyValid(start, detail)).toBe(false);
   });
 });
 

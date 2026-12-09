@@ -161,3 +161,44 @@ export const articleStudioView = {
     })),
   },
 } as const satisfies StudioView;
+
+export const articleStockOverviewId = "inventory.article.stock-overview";
+export const articleTypeSourceId = "inventory.article.type";
+
+export const advancedArticleStudioView = {
+  ...articleStudioView,
+  modes,
+  layoutTypes: ["form", "tabs", "tree", "hybrid"],
+  conditionSources: [{
+    id: articleTypeSourceId,
+    label: text("Artikeltyp", "Item type"),
+    type: "enum",
+    values: ["stock", "packaging", "service", "bundle"],
+  }],
+  previewContexts: [
+    { id: "stock", label: text("Lagerartikel", "Stock item"), values: { [articleTypeSourceId]: "stock" } },
+    { id: "service", label: text("Dienstleistung", "Service"), values: { [articleTypeSourceId]: "service" } },
+    { id: "bundle", label: text("Set", "Bundle"), values: { [articleTypeSourceId]: "bundle" } },
+  ],
+  complexComponents: [{
+    id: articleStockOverviewId,
+    label: text("Bestandsübersicht", "Stock overview"),
+    category: "information",
+    description: text(
+      "Zeigt die vorhandene Bestandsübersicht ohne Buchungsaktion.",
+      "Displays the existing stock overview.",
+    ),
+    entities: ["article"],
+    views: [articleStudioView.key],
+    modes,
+    permission: "inventory.read",
+    minSpan: 6,
+    defaultSpan: 12,
+    properties: {},
+    repeatable: false,
+    dataNeeds: ["article.positions"],
+    state: "none",
+    preview: "synthetic",
+    version: 1,
+  }],
+} as const satisfies StudioView;

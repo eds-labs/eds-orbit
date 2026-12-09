@@ -5,13 +5,15 @@ import { Field, FieldLabel, Input } from "@/components/ui/primitives";
 import {
   StudioLayoutRuntime,
   type StudioControlText,
+  type StudioNavigationState,
+  type StudioValues,
 } from "@/platform/studio/layout-runtime";
 import type { Locale } from "@/lib/i18n";
 import {
   articleStudioView,
   type ArticleStudioFieldId,
 } from "../../../../../packages/studio/src/inventory.ts";
-import type { StudioLayout } from "../../../../../packages/studio/src/layout.ts";
+import type { StudioComplexComponent, StudioLayout, StudioRegisteredNode, StudioView } from "../../../../../packages/studio/src/layout.ts";
 import type { ArticleDetail } from "./api";
 import { isArticleEan, type ArticleDraft } from "./article-drafts";
 import { ArticleMakerFields } from "./article-maker-fields";
@@ -172,6 +174,12 @@ export function ArticleGeneralFields({
   locale,
   baseUnitLabel,
   layout,
+  view = articleStudioView,
+  navigation,
+  conditionValues,
+  canReadComponent,
+  renderComponent,
+  errorFieldId,
 }: {
   article: ArticleDetail;
   draft: ArticleDraft;
@@ -181,6 +189,12 @@ export function ArticleGeneralFields({
   locale: Locale;
   baseUnitLabel?: string;
   layout: StudioLayout | null;
+  view?: StudioView;
+  navigation?: StudioNavigationState;
+  conditionValues?: StudioValues;
+  canReadComponent?: (component: StudioComplexComponent) => boolean;
+  renderComponent?: (node: StudioRegisteredNode, component: StudioComplexComponent) => ReactNode;
+  errorFieldId?: string;
 }) {
   const identityProps = {
     article,
@@ -238,7 +252,13 @@ export function ArticleGeneralFields({
             return (
               <StudioLayoutRuntime
                 layout={layout}
-                view={articleStudioView}
+                view={view}
+                locale={locale}
+                navigation={navigation}
+                conditionValues={conditionValues}
+                canReadComponent={canReadComponent}
+                renderComponent={renderComponent}
+                errorFieldId={errorFieldId}
                 mode={write ? "edit" : "view"}
                 canRead={(field) => field.readPermission === "inventory.read"}
                 canWrite={(field) =>

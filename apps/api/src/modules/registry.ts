@@ -57,7 +57,9 @@ import {
 import { platformContributions } from "../platform/modules/platform-contributions.ts";
 import type { RoutesContribution } from "../platform/http/routes.ts";
 import { registerStudioRoutes } from "../platform/studio/routes.ts";
-import { articleStudioView } from "../../../../packages/studio/src/inventory.ts";
+import { advancedArticleStudioView, articleStudioView } from "../../../../packages/studio/src/inventory.ts";
+import { partnerContactStudioView } from "../../../../packages/studio/src/crm.ts";
+import { READ as crmRead, WRITE as crmWrite } from "./crm/permissions.ts";
 import { READ as inventoryRead, WRITE as inventoryWrite } from "./inventory/permissions.ts";
 
 /**
@@ -129,9 +131,19 @@ export function moduleRegistry(): ValidatedRegistry {
 export const applicationPlatformRoutes: RoutesContribution = (context) => {
   platformContributions.routes?.(context);
   directFulfillmentRoutes(context);
-  registerStudioRoutes(context, context.config.ORBIT_STUDIO_ARTICLE === "true" ? [{
-    view: articleStudioView, runtimeRead: inventoryRead, runtimeWrite: inventoryWrite,
-  }] : []);
+  const { ORBIT_STUDIO_ARTICLE, ORBIT_STUDIO_ADVANCED, ORBIT_STUDIO_PARTNER } = context.config;
+  registerStudioRoutes(context, [
+    ...(ORBIT_STUDIO_ARTICLE === "true"
+      ? [{
+          view: ORBIT_STUDIO_ADVANCED === "true" ? advancedArticleStudioView : articleStudioView,
+          runtimeRead: inventoryRead,
+          runtimeWrite: inventoryWrite,
+        }]
+      : []),
+    ...(ORBIT_STUDIO_PARTNER === "true"
+      ? [{ view: partnerContactStudioView, runtimeRead: crmRead, runtimeWrite: crmWrite }]
+      : []),
+  ]);
 };
 
 /**
