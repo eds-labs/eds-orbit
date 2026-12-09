@@ -57,6 +57,8 @@ import {
 import { platformContributions } from "../platform/modules/platform-contributions.ts";
 import type { RoutesContribution } from "../platform/http/routes.ts";
 import { registerStudioRoutes } from "../platform/studio/routes.ts";
+import { registerStudioTableRoutes } from "../platform/studio/table-routes.ts";
+import { studioTableDefinitions } from "../../../../packages/studio/src/table-references.ts";
 import { advancedArticleStudioView, articleStudioView } from "../../../../packages/studio/src/inventory.ts";
 import { fullArticleStudioView } from "../../../../packages/studio/src/inventory-full.ts";
 import { partnerContactStudioView } from "../../../../packages/studio/src/crm.ts";
@@ -137,6 +139,7 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
     ORBIT_STUDIO_ARTICLE_FULL,
     ORBIT_STUDIO_ADVANCED,
     ORBIT_STUDIO_PARTNER,
+    ORBIT_STUDIO_TABLES,
   } = context.config;
   registerStudioRoutes(context, [
     ...(ORBIT_STUDIO_ARTICLE === "true"
@@ -153,6 +156,17 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
       ? [{ view: partnerContactStudioView, runtimeRead: crmRead, runtimeWrite: crmWrite }]
       : []),
   ]);
+  const formKeys = new Set([articleStudioView.key, advancedArticleStudioView.key, fullArticleStudioView.key, partnerContactStudioView.key]);
+  registerStudioTableRoutes(context, ORBIT_STUDIO_TABLES === "true" ? studioTableDefinitions.map((definition) => {
+    if (formKeys.has(definition.viewKey))
+      throw new Error(`Studio table key collides with a form: ${definition.viewKey}`);
+    const owner = modules.find((module) => module.id === definition.module);
+    const runtimeRead = owner?.permissions.find(({ key }) => key === definition.permission);
+    const runtimeWrite = owner?.permissions.find(({ key }) => key === definition.writePermission);
+    if (!runtimeRead || !runtimeWrite)
+      throw new Error(`Unregistered Studio table permissions: ${definition.id}`);
+    return { definition, runtimeRead, runtimeWrite };
+  }) : []);
 };
 
 /**

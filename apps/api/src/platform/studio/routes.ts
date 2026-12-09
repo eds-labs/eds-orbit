@@ -1,10 +1,11 @@
-import type { FastifyRequest, RouteShorthandOptions } from "fastify";
+import type { FastifyRequest } from "fastify";
 import { z } from "zod";
 import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
   studioComponents,
   validateStudioLayout,
+  type StudioLayout,
   type StudioView,
 } from "../../../../../packages/studio/src/layout.ts";
 import type { RouteContext } from "../http/routes.ts";
@@ -20,55 +21,35 @@ import {
 } from "./access.ts";
 import {
   changeStudioLayout,
+  formStudioLayout,
   readActiveStudioLayout,
   readStudioLayout,
   readStudioVersions,
 } from "./layouts.ts";
 
+import {
+  contract,
+  draftInput,
+  expectedInput,
+  jsonObject,
+  layoutInput,
+  permissionShape,
+  projectIdInput,
+  requireBusinessProject,
+  restoreInput,
+  revisionShape,
+  revisionSummary,
+  versionsInput,
+} from "./http.ts";
+
 const base = "/api/projects/:projectId/studio/views";
 const viewPath = `${base}/:viewKey`;
-const projectIdInput = z.uuid();
-const revisionInput = z.int().min(0).max(2147483646);
-const expectedInput = z.strictObject({ expectedRevision: revisionInput });
-const restoreInput = expectedInput.extend({ revision: revisionInput.min(1) });
-const jsonObject = z.looseObject({});
-const layoutInput = z.strictObject({ layout: jsonObject });
-const draftInput = layoutInput.extend({
-  expectedRevision: revisionInput,
-  name: z.string().trim().min(1).max(120).optional(),
-});
-const versionsInput = z.strictObject({
-  beforeRevision: z.coerce.number().int().positive().max(2147483647).optional(),
-});
-const permissionShape = z.object({
-  view: z.boolean(),
-  edit: z.boolean(),
-  publish: z.boolean(),
-  restore: z.boolean(),
-  admin: z.boolean(),
-});
 const viewShape = z.object({
   key: z.string(),
   module: z.string(),
   entity: z.string(),
   label: z.object({ en: z.string(), de: z.string() }),
   permissions: permissionShape,
-});
-const revisionSummary = z.object({
-  revision: z.int(),
-  status: z.enum(["draft", "published", "archived"]),
-  name: z.string(),
-  schemaVersion: z.int(),
-  createdBy: z.string(),
-  createdAt: z.iso.datetime(),
-  updatedBy: z.string(),
-  updatedAt: z.iso.datetime(),
-  publishedBy: z.string().nullable(),
-  publishedAt: z.iso.datetime().nullable(),
-});
-const revisionShape = revisionSummary.extend({
-  layout: jsonObject.nullable(),
-  compatible: z.boolean(),
 });
 const detailShape = z.object({
   view: viewShape,
@@ -82,32 +63,6 @@ const detailShape = z.object({
   published: revisionShape.nullable(),
 });
 
-function schemaFor(schema: z.ZodType, io: "input" | "output") {
-  const { $schema, ...contract } = z.toJSONSchema(schema, {
-    target: "draft-7",
-    io,
-  });
-  return contract;
-}
-
-function contract(
-  response: z.ZodType,
-  body?: z.ZodType,
-  query?: z.ZodType,
-): RouteShorthandOptions {
-  return {
-    bodyLimit: 65536,
-    config: { openApiResponse: "declared" },
-    schema: {
-      ...(body ? { body: schemaFor(body, "input") } : {}),
-      ...(query ? { querystring: schemaFor(query, "input") } : {}),
-      response: { 200: schemaFor(response, "output") },
-    },
-    // Validate the unmodified request after scope and permission checks.
-    validatorCompiler: () => (value) => ({ value }),
-  };
-}
-
 type StudioPermissions = ReturnType<typeof studioPermissions>;
 
 const describe = (view: StudioView, permissions: StudioPermissions) => ({
@@ -117,18 +72,6 @@ const describe = (view: StudioView, permissions: StudioPermissions) => ({
   label: view.label,
   permissions,
 });
-
-async function requireBusinessProject(tx: DbTx, scope: Scope) {
-  const project = await tx.project.findFirst({
-    where: {
-      workspaceId: scope.workspaceId,
-      id: scope.projectId,
-      kind: "project",
-    },
-    select: { id: true },
-  });
-  if (!project) throw new DomainError("NOT_FOUND", 404);
-}
 
 /** Modules contribute eligible views at the application composition root. */
 export function registerStudioRoutes(
@@ -208,33 +151,47 @@ export function registerStudioRoutes(
   const detail = (
     view: StudioView,
     permissions: StudioPermissions,
-    state: Awaited<ReturnType<typeof readStudioLayout>>,
+    state: Awaited<ReturnType<typeof readStudioLayout<StudioLayout>>>,
   ) => ({
     view: describe(view, permissions),
     fields: view.fields,
     components: view.layoutTypes?.length
       ? studioComponents
       : studioComponents.filter(({ kind }) =>
-          ["field", "group", "section", "row", "column", "heading", "divider"].includes(kind),
+          [
+            "field",
+            "group",
+            "section",
+            "row",
+            "column",
+            "heading",
+            "divider",
+          ].includes(kind),
         ),
-    ...(view.layoutTypes?.length ? {
-      definition: {
-        layoutTypes: view.layoutTypes,
-        conditionSources: view.conditionSources,
-        complexComponents: view.complexComponents,
-        modes: view.modes,
-        limits: view.limits,
-        previewContexts: view.previewContexts,
-        conditionallyRequiredFields: view.conditionallyRequiredFields,
-      },
-    } : {}),
+    ...(view.layoutTypes?.length
+      ? {
+          definition: {
+            layoutTypes: view.layoutTypes,
+            conditionSources: view.conditionSources,
+            complexComponents: view.complexComponents,
+            modes: view.modes,
+            limits: view.limits,
+            previewContexts: view.previewContexts,
+            conditionallyRequiredFields: view.conditionallyRequiredFields,
+          },
+        }
+      : {}),
     standardLayout: view.standardLayout,
     ...state,
   });
 
   app.get(viewPath, contract(detailShape), (req) =>
     inView(req, "view", async (tx, scope, view, permissions) =>
-      detail(view, permissions, await readStudioLayout(tx, scope, view)),
+      detail(
+        view,
+        permissions,
+        await readStudioLayout(tx, scope, formStudioLayout(view)),
+      ),
     ),
   );
   app.get(
@@ -248,7 +205,7 @@ export function registerStudioRoutes(
     ),
     (req) =>
       inView(req, "runtime", async (tx, scope, view, permissions) => ({
-        ...(await readActiveStudioLayout(tx, scope, view)),
+        ...(await readActiveStudioLayout(tx, scope, formStudioLayout(view))),
         canEdit: permissions.edit,
       })),
   );
@@ -298,10 +255,12 @@ export function registerStudioRoutes(
         return {
           valid: result.ok,
           issues: result.ok ? [] : result.issues,
-          ...(view.layoutTypes?.length ? {
-            warnings: result.warnings,
-            information: result.information,
-          } : {}),
+          ...(view.layoutTypes?.length
+            ? {
+                warnings: result.warnings,
+                information: result.information,
+              }
+            : {}),
         };
       }),
   );
@@ -311,11 +270,17 @@ export function registerStudioRoutes(
       return detail(
         view,
         permissions,
-        await changeStudioLayout(tx, scope, view, expectedRevision, {
-          kind: "save_draft",
-          layout,
-          name,
-        }),
+        await changeStudioLayout(
+          tx,
+          scope,
+          formStudioLayout(view),
+          expectedRevision,
+          {
+            kind: "save_draft",
+            layout,
+            name,
+          },
+        ),
       );
     }),
   );
@@ -325,9 +290,15 @@ export function registerStudioRoutes(
       return detail(
         view,
         permissions,
-        await changeStudioLayout(tx, scope, view, expectedRevision, {
-          kind: "publish",
-        }),
+        await changeStudioLayout(
+          tx,
+          scope,
+          formStudioLayout(view),
+          expectedRevision,
+          {
+            kind: "publish",
+          },
+        ),
       );
     }),
   );
@@ -337,10 +308,16 @@ export function registerStudioRoutes(
       return detail(
         view,
         permissions,
-        await changeStudioLayout(tx, scope, view, expectedRevision, {
-          kind: "restore",
-          revision,
-        }),
+        await changeStudioLayout(
+          tx,
+          scope,
+          formStudioLayout(view),
+          expectedRevision,
+          {
+            kind: "restore",
+            revision,
+          },
+        ),
       );
     }),
   );
@@ -353,9 +330,15 @@ export function registerStudioRoutes(
         return detail(
           view,
           permissions,
-          await changeStudioLayout(tx, scope, view, expectedRevision, {
-            kind: "restore_standard",
-          }),
+          await changeStudioLayout(
+            tx,
+            scope,
+            formStudioLayout(view),
+            expectedRevision,
+            {
+              kind: "restore_standard",
+            },
+          ),
         );
       }),
   );

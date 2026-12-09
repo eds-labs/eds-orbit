@@ -16,10 +16,14 @@ import {
   STUDIO_VIEW,
 } from "../tenancy/permissions.ts";
 
-export type StudioViewRegistration = {
-  view: StudioView;
+export type StudioAccessRegistration = {
+  view: Pick<StudioView, "module">;
   runtimeRead: PermissionDef;
   runtimeWrite: PermissionDef;
+};
+
+export type StudioViewRegistration = StudioAccessRegistration & {
+  view: StudioView;
 };
 
 export async function studioDesignerEntitled(
@@ -33,7 +37,7 @@ export async function studioDesignerEntitled(
 
 export function studioPermissions(
   scope: Scope,
-  registration: StudioViewRegistration,
+  registration: StudioAccessRegistration,
 ) {
   const project = { role: scope.projectRole ?? scope.role };
   const role = effectiveRole(scope, registration.view.module);

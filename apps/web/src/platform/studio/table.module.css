@@ -1,0 +1,352 @@
+.tools,
+.actions,
+.moveButtons,
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tools {
+  margin-block: 0.5rem;
+}
+.actions {
+  justify-content: flex-end;
+  margin-block-start: 1rem;
+}
+.toolbar {
+  justify-content: space-between;
+  margin-block: 0.75rem;
+}
+.fields {
+  display: grid;
+  gap: 0.55rem;
+  margin-block: 0.75rem;
+}
+.fields > label {
+  font-weight: 550;
+}
+
+.quickColumns {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.quickColumns > li {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 0.55rem;
+  border-bottom: 1px solid var(--border);
+  padding: 0.35rem 0;
+}
+
+.columnCheck {
+  flex: 1 1 8rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  overflow-wrap: anywhere;
+}
+.columnCheck small {
+  display: block;
+  color: var(--muted-foreground);
+}
+.compactField {
+  display: grid;
+  gap: 0.15rem;
+  flex: 0 1 6rem;
+  font-size: 0.8rem;
+}
+.compactField input,
+.compactField select {
+  width: 100%;
+}
+.drag {
+  display: inline-flex;
+  cursor: grab;
+  color: var(--muted-foreground);
+  touch-action: none;
+}
+.moveButtons {
+  gap: 0.15rem;
+  margin-inline-start: auto;
+}
+
+.readingSurface {
+  padding: 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 0.75rem);
+  background: var(--surface);
+  min-width: 0;
+}
+
+.workbench {
+  display: grid;
+  grid-template-columns: minmax(13rem, 0.7fr) minmax(0, 2fr) minmax(
+      15rem,
+      0.85fr
+    );
+  gap: 0.85rem;
+  align-items: start;
+}
+
+.workbench h2,
+.readingSurface h3 {
+  margin-block: 0 0.7rem;
+}
+.previewColumn {
+  min-width: 0;
+}
+.previewControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block-end: 0.75rem;
+}
+.previewControls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.library {
+  display: grid;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 34rem;
+  overflow: auto;
+}
+.library li {
+  border-bottom: 1px solid var(--border);
+}
+.library button {
+  display: grid;
+  width: 100%;
+  text-align: start;
+  padding: 0.55rem;
+  gap: 0.2rem;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  cursor: pointer;
+}
+.library button[aria-pressed="true"] {
+  background: var(--muted);
+  box-shadow: inset 3px 0 var(--primary);
+}
+.library small,
+.context {
+  color: var(--muted-foreground);
+  font-size: 0.8rem;
+}
+.library code,
+.fields code {
+  overflow-wrap: anywhere;
+}
+
+.scroll {
+  max-width: 100%;
+  overflow: auto;
+  isolation: isolate;
+  border: 1px solid var(--border);
+  border-radius: 0.55rem;
+}
+.preview {
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  width: max-content;
+  min-width: 100%;
+}
+.preview th,
+.preview td {
+  position: relative;
+  vertical-align: middle;
+  text-align: start;
+  padding: 0.65rem;
+  background-color: var(--surface);
+}
+.preview th {
+  padding-inline-end: 1.15rem;
+  background: var(--muted);
+}
+.preview th > button:not(.resize) {
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: 650;
+  color: inherit;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.preview th[aria-selected="true"] {
+  box-shadow: inset 0 -3px var(--primary);
+}
+.preview th[style*="sticky"] {
+  z-index: 3 !important;
+}
+.resize {
+  width: 0.7rem;
+  height: 100%;
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  background: transparent;
+  border: 0;
+  border-inline-end: 1px solid var(--border);
+  cursor: ew-resize;
+  padding: 0;
+  touch-action: none;
+}
+.resize:hover,
+.resize:focus-visible {
+  background: var(--muted);
+  border-inline-end-color: var(--primary);
+}
+.table.compact td {
+  padding-block: 0.28rem;
+}
+.table.normal td {
+  padding-block: 0.6rem;
+}
+.table.comfortable td {
+  padding-block: 0.95rem;
+}
+.table.striped tr:nth-child(even) td {
+  background: var(--muted);
+}
+.table.gridLines td {
+  border-bottom: 1px solid var(--border);
+}
+.table.stickyHeader th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background: var(--surface);
+}
+.table th[data-studio-pin] {
+  background: var(--surface);
+  z-index: 3 !important;
+}
+.table td[data-studio-pin] {
+  background: var(--surface);
+}
+.table [data-studio-pin="left"] {
+  border-inline-end: 1px solid var(--border);
+}
+.table [data-studio-pin="right"] {
+  border-inline-start: 1px solid var(--border);
+}
+.ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+}
+.wrapValue {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.valueBadge,
+.tags > span {
+  display: inline-flex;
+  background: var(--muted);
+  padding: 0.15rem 0.45rem;
+  border-radius: 0.35rem;
+}
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.ruleList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+.ruleList > li {
+  border-bottom: 1px solid var(--border);
+  padding-block: 0.4rem;
+  display: grid;
+  gap: 0.5rem;
+}
+.ruleMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.ruleValue {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  gap: 0.6rem;
+}
+.history {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+.history > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--border);
+  padding-block: 0.4rem;
+}
+
+@media (max-width: 1180px) {
+  .workbench {
+    grid-template-columns: minmax(12rem, 0.65fr) minmax(0, 2fr);
+  }
+  .inspector {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 760px) {
+  .workbench {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .inspector {
+    grid-column: auto;
+  }
+  .library {
+    max-height: 14rem;
+  }
+  .quickColumns > li {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .columnCheck {
+    flex: 1 1 70%;
+  }
+  .tools > button,
+  .tools > a,
+  .moveButtons > button {
+    min-height: 44px;
+  }
+  .moveButtons > button {
+    min-width: 44px;
+  }
+}
+
+.table.shortRow td {
+  height: 2rem;
+}
+.table.tallRow td {
+  height: 3.25rem;
+}

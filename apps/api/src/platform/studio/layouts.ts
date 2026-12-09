@@ -9,12 +9,40 @@ import { audit, DomainError } from "../shared.ts";
 const versionPageSize = 50;
 
 type LayoutScope = Pick<Scope, "workspaceId" | "projectId">;
+type VersionedLayout = { schemaVersion: number };
+type LayoutMode = "draft" | "publish" | "stored";
+type LayoutIssue = { path: string; message: string };
+
+export type StudioLayoutContract<Layout extends VersionedLayout> = Pick<
+  StudioView,
+  "key" | "module" | "entity" | "label"
+> & {
+  standardLayout: Layout;
+  validate(
+    input: unknown,
+    mode: LayoutMode,
+  ):
+    | { ok: true; layout: Layout }
+    | { ok: false; issues: readonly LayoutIssue[] };
+};
+
+export function formStudioLayout(view: StudioView) {
+  return {
+    key: view.key,
+    module: view.module,
+    entity: view.entity,
+    label: view.label,
+    standardLayout: view.standardLayout,
+    validate: (input, mode) =>
+      validateStudioLayout(view, input, mode === "draft" ? mode : "publish"),
+  } satisfies StudioLayoutContract<StudioView["standardLayout"]>;
+}
 
 function scopeKey(scope: LayoutScope) {
   return { workspaceId: scope.workspaceId, projectId: scope.projectId };
 }
 
-function layoutWhere(scope: LayoutScope, view: StudioView) {
+function layoutWhere(scope: LayoutScope, view: { key: string }) {
   return {
     workspaceId_projectId_viewKey: { ...scopeKey(scope), viewKey: view.key },
   };
@@ -33,29 +61,29 @@ const summaryFields = {
   publishedAt: true,
 } satisfies Prisma.StudioLayoutRevisionSelect;
 
-function validated(
-  view: StudioView,
+function validated<Layout extends VersionedLayout>(
+  view: StudioLayoutContract<Layout>,
   input: unknown,
-  mode: "draft" | "publish",
+  mode: LayoutMode,
 ) {
-  const result = validateStudioLayout(view, input, mode);
+  const result = view.validate(input, mode);
   if (!result.ok) {
     throw new StudioLayoutError(result.issues);
   }
   return result.layout;
 }
 
-class StudioLayoutError extends DomainError {
-  constructor(issues: { path: string; message: string }[]) {
+export class StudioLayoutError extends DomainError {
+  constructor(issues: readonly LayoutIssue[]) {
     super("STUDIO_LAYOUT_INVALID", 400);
     this.detail = { issues };
   }
 
-  readonly detail: { issues: { path: string; message: string }[] };
+  readonly detail: { issues: readonly LayoutIssue[] };
 }
 
-function readRevision(
-  view: StudioView,
+function readRevision<Layout extends VersionedLayout>(
+  view: StudioLayoutContract<Layout>,
   row:
     | Prisma.StudioLayoutRevisionGetPayload<{
         select: typeof summaryFields & { configuration: true };
@@ -67,10 +95,9 @@ function readRevision(
   const result =
     configuration === null
       ? null
-      : validateStudioLayout(
-          view,
+      : view.validate(
           configuration,
-          row.status === "draft" ? "draft" : "publish",
+          row.status === "draft" ? "draft" : "stored",
         );
   return {
     ...metadata,
@@ -79,10 +106,10 @@ function readRevision(
   };
 }
 
-export async function readStudioLayout(
+export async function readStudioLayout<Layout extends VersionedLayout>(
   tx: DbTx,
   scope: LayoutScope,
-  view: StudioView,
+  view: StudioLayoutContract<Layout>,
 ) {
   const head = await tx.studioLayout.findUnique({
     where: layoutWhere(scope, view),
@@ -109,10 +136,10 @@ export async function readStudioLayout(
   };
 }
 
-export async function readActiveStudioLayout(
+export async function readActiveStudioLayout<Layout extends VersionedLayout>(
   tx: DbTx,
   scope: LayoutScope,
-  view: StudioView,
+  view: StudioLayoutContract<Layout>,
 ) {
   const row = await tx.studioLayoutRevision.findFirst({
     where: {
@@ -123,7 +150,7 @@ export async function readActiveStudioLayout(
     select: { configuration: true },
   });
   if (row?.configuration) {
-    const result = validateStudioLayout(view, row.configuration, "publish");
+    const result = view.validate(row.configuration, "stored");
     if (result.ok)
       return { layout: result.layout, source: "published" as const };
   }
@@ -133,7 +160,7 @@ export async function readActiveStudioLayout(
 export async function readStudioVersions(
   tx: DbTx,
   scope: LayoutScope,
-  view: StudioView,
+  view: { key: string },
   beforeRevision?: number,
 ) {
   const revisions = await tx.studioLayoutRevision.findMany({
@@ -163,10 +190,10 @@ type Change =
   | { kind: "restore"; revision: number }
   | { kind: "restore_standard" };
 
-async function changeContent(
+async function changeContent<Layout extends VersionedLayout>(
   tx: DbTx,
   scope: Scope,
-  view: StudioView,
+  view: StudioLayoutContract<Layout>,
   layoutId: string | undefined,
   change: Change,
 ) {
@@ -207,21 +234,29 @@ async function changeContent(
         : "STUDIO_VERSION_NOT_FOUND",
       change.kind === "publish" ? 409 : 404,
     );
+  const restoring = change.kind === "restore";
+  const layout =
+    target.configuration === null
+      ? null
+      : validated(
+          view,
+          restoring
+            ? validated(view, target.configuration, "stored")
+            : target.configuration,
+          "publish",
+        );
   return {
-    layout:
-      target.configuration === null
-        ? null
-        : validated(view, target.configuration, "publish"),
+    layout,
     name: target.name,
-    author: change.kind === "publish" ? target : null,
+    author: restoring ? null : target,
   };
 }
 
 /** Runs inside the existing project writer lock. The expected revision catches stale clients. */
-export async function changeStudioLayout(
+export async function changeStudioLayout<Layout extends VersionedLayout>(
   tx: DbTx,
   scope: Scope,
-  view: StudioView,
+  view: StudioLayoutContract<Layout>,
   expectedRevision: number,
   change: Change,
 ) {

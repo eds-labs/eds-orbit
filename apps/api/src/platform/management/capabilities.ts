@@ -188,7 +188,13 @@ export async function managementCapabilities(
       aiCatalog: aiCatalogEnabled(),
       aiDefaults: aiDefaultsEnabled(),
       aiOrgBudget: aiOrgBudgetEnabled(),
-      ...(config.ORBIT_STUDIO_ARTICLE === "true" || config.ORBIT_STUDIO_ARTICLE_FULL === "true" || config.ORBIT_STUDIO_PARTNER === "true" ? { studio: true } : {}),
+      ...(config.ORBIT_STUDIO_ARTICLE === "true" ||
+      config.ORBIT_STUDIO_ARTICLE_FULL === "true" ||
+      config.ORBIT_STUDIO_PARTNER === "true" ||
+      config.ORBIT_STUDIO_TABLES === "true"
+        ? { studio: true }
+        : {}),
+      ...(config.ORBIT_STUDIO_TABLES === "true" ? { studioTables: true } : {}),
     },
     system,
     account,

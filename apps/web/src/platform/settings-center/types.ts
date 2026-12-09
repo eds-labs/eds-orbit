@@ -44,6 +44,7 @@ export type ManagementFlags = {
   aiDefaults: boolean;
   aiOrgBudget: boolean;
   studio?: boolean;
+  studioTables?: boolean;
 };
 
 export type ManagementCapabilities = {

@@ -6,10 +6,11 @@ import type { SectionProps } from "@/platform/settings-center/types";
 import { PageHead } from "@/platform/ui/collection";
 import { studioTitle } from "./paths";
 import { StudioViewList } from "./view-list";
+import { StudioTableList } from "./table-list";
 
 export const studioDescription = {
-  de: "Formularlayouts für ein Projekt bearbeiten und veröffentlichen.",
-  en: "Design and publish form layouts for a project.",
+  de: "Layouts für ein Projekt bearbeiten und veröffentlichen.",
+  en: "Design and publish layouts for a project.",
 } as const;
 
 export function StudioSystemEntry({ caps, locale }: SectionProps) {
@@ -56,6 +57,13 @@ export function StudioSystemEntry({ caps, locale }: SectionProps) {
             projectId={selected.id}
             locale={locale}
           />
+          {caps?.flags.studioTables && (
+            <StudioTableList
+              key={`tables-${selected.id}`}
+              projectId={selected.id}
+              locale={locale}
+            />
+          )}
         </section>
       ) : (
         <Alert>

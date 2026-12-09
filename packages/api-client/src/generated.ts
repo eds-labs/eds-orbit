@@ -16488,6 +16488,177 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/studio/tables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/studio/tables */
+        get: operations["GET__api_projects__projectId_studio_tables"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/tables/{tableId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/studio/tables/:tableId */
+        get: operations["GET__api_projects__projectId_studio_tables__tableId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/tables/{tableId}/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/studio/tables/:tableId/active */
+        get: operations["GET__api_projects__projectId_studio_tables__tableId_active"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/tables/{tableId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/studio/tables/:tableId/versions */
+        get: operations["GET__api_projects__projectId_studio_tables__tableId_versions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/tables/{tableId}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/studio/tables/:tableId/validate */
+        post: operations["POST__api_projects__projectId_studio_tables__tableId_validate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/tables/{tableId}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** /api/projects/:projectId/studio/tables/:tableId/draft */
+        put: operations["PUT__api_projects__projectId_studio_tables__tableId_draft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/tables/{tableId}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/studio/tables/:tableId/publish */
+        post: operations["POST__api_projects__projectId_studio_tables__tableId_publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/tables/{tableId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/studio/tables/:tableId/restore */
+        post: operations["POST__api_projects__projectId_studio_tables__tableId_restore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/tables/{tableId}/restore-standard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/studio/tables/:tableId/restore-standard */
+        post: operations["POST__api_projects__projectId_studio_tables__tableId_restore_standard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/tables/{tableId}/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/studio/tables/:tableId/preferences */
+        get: operations["GET__api_projects__projectId_studio_tables__tableId_preferences"];
+        /** /api/projects/:projectId/studio/tables/:tableId/preferences */
+        put: operations["PUT__api_projects__projectId_studio_tables__tableId_preferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/studio/views": {
         parameters: {
             query?: never;
@@ -185770,6 +185941,3886 @@ export interface operations {
                         deliveryTerms: string | null;
                         dispatchInstructions: string | null;
                         version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_studio_tables: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        tables: {
+                            id: string;
+                            key: string;
+                            module: string;
+                            entity: string;
+                            label: {
+                                en: string;
+                                de: string;
+                            };
+                            permissions: {
+                                view: boolean;
+                                edit: boolean;
+                                publish: boolean;
+                                restore: boolean;
+                                admin: boolean;
+                            };
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        tables: {
+                            id: string;
+                            key: string;
+                            module: string;
+                            entity: string;
+                            label: {
+                                en: string;
+                                de: string;
+                            };
+                            permissions: {
+                                view: boolean;
+                                edit: boolean;
+                                publish: boolean;
+                                restore: boolean;
+                                admin: boolean;
+                            };
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_studio_tables__tableId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                tableId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        table: {
+                            id: string;
+                            key: string;
+                            module: string;
+                            entity: string;
+                            label: {
+                                en: string;
+                                de: string;
+                            };
+                            permissions: {
+                                view: boolean;
+                                edit: boolean;
+                                publish: boolean;
+                                restore: boolean;
+                                admin: boolean;
+                            };
+                        };
+                        definition: {
+                            [key: string]: unknown;
+                        };
+                        standardLayout: {
+                            tableId: string;
+                            /** @enum {number} */
+                            schemaVersion: 1;
+                            columns: {
+                                id: string;
+                                visible: boolean;
+                                width: number;
+                                /** @enum {string} */
+                                pin?: "left" | "right";
+                                /** @enum {string} */
+                                format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                /** @enum {string} */
+                                align?: "left" | "center" | "right";
+                                label?: string;
+                                sortable?: boolean;
+                                filterable?: boolean;
+                            }[];
+                            sorting: {
+                                id: string;
+                                /** @enum {string} */
+                                direction: "asc" | "desc";
+                            }[];
+                            filters: {
+                                id: string;
+                                visible: boolean;
+                                value?: {
+                                    /** @enum {string} */
+                                    operator: "equals" | "contains" | "in" | "between";
+                                    value: string | number | boolean | (string | number)[];
+                                };
+                            }[];
+                            options: {
+                                /** @enum {string} */
+                                density: "compact" | "normal" | "comfortable";
+                                striped: boolean;
+                                gridLines: boolean;
+                                stickyHeader: boolean;
+                                /** @enum {string} */
+                                rowHeight?: "short" | "normal" | "tall";
+                            };
+                        };
+                        layoutId: string | null;
+                        revision: number;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                tableId: string;
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                columns: {
+                                    id: string;
+                                    visible: boolean;
+                                    width: number;
+                                    /** @enum {string} */
+                                    pin?: "left" | "right";
+                                    /** @enum {string} */
+                                    format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                    /** @enum {string} */
+                                    align?: "left" | "center" | "right";
+                                    label?: string;
+                                    sortable?: boolean;
+                                    filterable?: boolean;
+                                }[];
+                                sorting: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    direction: "asc" | "desc";
+                                }[];
+                                filters: {
+                                    id: string;
+                                    visible: boolean;
+                                    value?: {
+                                        /** @enum {string} */
+                                        operator: "equals" | "contains" | "in" | "between";
+                                        value: string | number | boolean | (string | number)[];
+                                    };
+                                }[];
+                                options: {
+                                    /** @enum {string} */
+                                    density: "compact" | "normal" | "comfortable";
+                                    striped: boolean;
+                                    gridLines: boolean;
+                                    stickyHeader: boolean;
+                                    /** @enum {string} */
+                                    rowHeight?: "short" | "normal" | "tall";
+                                };
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                tableId: string;
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                columns: {
+                                    id: string;
+                                    visible: boolean;
+                                    width: number;
+                                    /** @enum {string} */
+                                    pin?: "left" | "right";
+                                    /** @enum {string} */
+                                    format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                    /** @enum {string} */
+                                    align?: "left" | "center" | "right";
+                                    label?: string;
+                                    sortable?: boolean;
+                                    filterable?: boolean;
+                                }[];
+                                sorting: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    direction: "asc" | "desc";
+                                }[];
+                                filters: {
+                                    id: string;
+                                    visible: boolean;
+                                    value?: {
+                                        /** @enum {string} */
+                                        operator: "equals" | "contains" | "in" | "between";
+                                        value: string | number | boolean | (string | number)[];
+                                    };
+                                }[];
+                                options: {
+                                    /** @enum {string} */
+                                    density: "compact" | "normal" | "comfortable";
+                                    striped: boolean;
+                                    gridLines: boolean;
+                                    stickyHeader: boolean;
+                                    /** @enum {string} */
+                                    rowHeight?: "short" | "normal" | "tall";
+                                };
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        table: {
+                            id: string;
+                            key: string;
+                            module: string;
+                            entity: string;
+                            label: {
+                                en: string;
+                                de: string;
+                            };
+                            permissions: {
+                                view: boolean;
+                                edit: boolean;
+                                publish: boolean;
+                                restore: boolean;
+                                admin: boolean;
+                            };
+                        };
+                        definition: {
+                            [key: string]: unknown;
+                        };
+                        standardLayout: {
+                            tableId: string;
+                            /** @enum {number} */
+                            schemaVersion: 1;
+                            columns: {
+                                id: string;
+                                visible: boolean;
+                                width: number;
+                                /** @enum {string} */
+                                pin?: "left" | "right";
+                                /** @enum {string} */
+                                format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                /** @enum {string} */
+                                align?: "left" | "center" | "right";
+                                label?: string;
+                                sortable?: boolean;
+                                filterable?: boolean;
+                            }[];
+                            sorting: {
+                                id: string;
+                                /** @enum {string} */
+                                direction: "asc" | "desc";
+                            }[];
+                            filters: {
+                                id: string;
+                                visible: boolean;
+                                value?: {
+                                    /** @enum {string} */
+                                    operator: "equals" | "contains" | "in" | "between";
+                                    value: string | number | boolean | (string | number)[];
+                                };
+                            }[];
+                            options: {
+                                /** @enum {string} */
+                                density: "compact" | "normal" | "comfortable";
+                                striped: boolean;
+                                gridLines: boolean;
+                                stickyHeader: boolean;
+                                /** @enum {string} */
+                                rowHeight?: "short" | "normal" | "tall";
+                            };
+                        };
+                        layoutId: string | null;
+                        revision: number;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                tableId: string;
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                columns: {
+                                    id: string;
+                                    visible: boolean;
+                                    width: number;
+                                    /** @enum {string} */
+                                    pin?: "left" | "right";
+                                    /** @enum {string} */
+                                    format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                    /** @enum {string} */
+                                    align?: "left" | "center" | "right";
+                                    label?: string;
+                                    sortable?: boolean;
+                                    filterable?: boolean;
+                                }[];
+                                sorting: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    direction: "asc" | "desc";
+                                }[];
+                                filters: {
+                                    id: string;
+                                    visible: boolean;
+                                    value?: {
+                                        /** @enum {string} */
+                                        operator: "equals" | "contains" | "in" | "between";
+                                        value: string | number | boolean | (string | number)[];
+                                    };
+                                }[];
+                                options: {
+                                    /** @enum {string} */
+                                    density: "compact" | "normal" | "comfortable";
+                                    striped: boolean;
+                                    gridLines: boolean;
+                                    stickyHeader: boolean;
+                                    /** @enum {string} */
+                                    rowHeight?: "short" | "normal" | "tall";
+                                };
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                tableId: string;
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                columns: {
+                                    id: string;
+                                    visible: boolean;
+                                    width: number;
+                                    /** @enum {string} */
+                                    pin?: "left" | "right";
+                                    /** @enum {string} */
+                                    format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                    /** @enum {string} */
+                                    align?: "left" | "center" | "right";
+                                    label?: string;
+                                    sortable?: boolean;
+                                    filterable?: boolean;
+                                }[];
+                                sorting: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    direction: "asc" | "desc";
+                                }[];
+                                filters: {
+                                    id: string;
+                                    visible: boolean;
+                                    value?: {
+                                        /** @enum {string} */
+                                        operator: "equals" | "contains" | "in" | "between";
+                                        value: string | number | boolean | (string | number)[];
+                                    };
+                                }[];
+                                options: {
+                                    /** @enum {string} */
+                                    density: "compact" | "normal" | "comfortable";
+                                    striped: boolean;
+                                    gridLines: boolean;
+                                    stickyHeader: boolean;
+                                    /** @enum {string} */
+                                    rowHeight?: "short" | "normal" | "tall";
+                                };
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_studio_tables__tableId_active: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                tableId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        definition: {
+                            [key: string]: unknown;
+                        };
+                        layout: {
+                            tableId: string;
+                            /** @enum {number} */
+                            schemaVersion: 1;
+                            columns: {
+                                id: string;
+                                visible: boolean;
+                                width: number;
+                                /** @enum {string} */
+                                pin?: "left" | "right";
+                                /** @enum {string} */
+                                format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                /** @enum {string} */
+                                align?: "left" | "center" | "right";
+                                label?: string;
+                                sortable?: boolean;
+                                filterable?: boolean;
+                            }[];
+                            sorting: {
+                                id: string;
+                                /** @enum {string} */
+                                direction: "asc" | "desc";
+                            }[];
+                            filters: {
+                                id: string;
+                                visible: boolean;
+                                value?: {
+                                    /** @enum {string} */
+                                    operator: "equals" | "contains" | "in" | "between";
+                                    value: string | number | boolean | (string | number)[];
+                                };
+                            }[];
+                            options: {
+                                /** @enum {string} */
+                                density: "compact" | "normal" | "comfortable";
+                                striped: boolean;
+                                gridLines: boolean;
+                                stickyHeader: boolean;
+                                /** @enum {string} */
+                                rowHeight?: "short" | "normal" | "tall";
+                            };
+                        };
+                        /** @enum {string} */
+                        source: "published" | "standard";
+                        canEdit: boolean;
+                        permissions: {
+                            view: boolean;
+                            edit: boolean;
+                            publish: boolean;
+                            restore: boolean;
+                            admin: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        definition: {
+                            [key: string]: unknown;
+                        };
+                        layout: {
+                            tableId: string;
+                            /** @enum {number} */
+                            schemaVersion: 1;
+                            columns: {
+                                id: string;
+                                visible: boolean;
+                                width: number;
+                                /** @enum {string} */
+                                pin?: "left" | "right";
+                                /** @enum {string} */
+                                format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                /** @enum {string} */
+                                align?: "left" | "center" | "right";
+                                label?: string;
+                                sortable?: boolean;
+                                filterable?: boolean;
+                            }[];
+                            sorting: {
+                                id: string;
+                                /** @enum {string} */
+                                direction: "asc" | "desc";
+                            }[];
+                            filters: {
+                                id: string;
+                                visible: boolean;
+                                value?: {
+                                    /** @enum {string} */
+                                    operator: "equals" | "contains" | "in" | "between";
+                                    value: string | number | boolean | (string | number)[];
+                                };
+                            }[];
+                            options: {
+                                /** @enum {string} */
+                                density: "compact" | "normal" | "comfortable";
+                                striped: boolean;
+                                gridLines: boolean;
+                                stickyHeader: boolean;
+                                /** @enum {string} */
+                                rowHeight?: "short" | "normal" | "tall";
+                            };
+                        };
+                        /** @enum {string} */
+                        source: "published" | "standard";
+                        canEdit: boolean;
+                        permissions: {
+                            view: boolean;
+                            edit: boolean;
+                            publish: boolean;
+                            restore: boolean;
+                            admin: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_studio_tables__tableId_versions: {
+        parameters: {
+            query?: {
+                beforeRevision?: number;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                tableId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        versions: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: null | string;
+                            publishedAt: string | null;
+                        }[];
+                        nextBeforeRevision: number | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        versions: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: null | string;
+                            publishedAt: string | null;
+                        }[];
+                        nextBeforeRevision: number | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_studio_tables__tableId_validate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                tableId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    layout: {
+                        tableId: string;
+                        /** @enum {number} */
+                        schemaVersion: 1;
+                        columns: {
+                            id: string;
+                            visible: boolean;
+                            width: number;
+                            /** @enum {string} */
+                            pin?: "left" | "right";
+                            /** @enum {string} */
+                            format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                            /** @enum {string} */
+                            align?: "left" | "center" | "right";
+                            label?: string;
+                            sortable?: boolean;
+                            filterable?: boolean;
+                        }[];
+                        sorting: {
+                            id: string;
+                            /** @enum {string} */
+                            direction: "asc" | "desc";
+                        }[];
+                        filters: {
+                            id: string;
+                            visible: boolean;
+                            value?: {
+                                /** @enum {string} */
+                                operator: "equals" | "contains" | "in" | "between";
+                                value: string | number | boolean | (string | number)[];
+                            };
+                        }[];
+                        options: {
+                            /** @enum {string} */
+                            density: "compact" | "normal" | "comfortable";
+                            striped: boolean;
+                            gridLines: boolean;
+                            stickyHeader: boolean;
+                            /** @enum {string} */
+                            rowHeight?: "short" | "normal" | "tall";
+                        };
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        valid: boolean;
+                        issues: {
+                            path: string;
+                            message: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        valid: boolean;
+                        issues: {
+                            path: string;
+                            message: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_studio_tables__tableId_draft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                tableId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    layout: {
+                        tableId: string;
+                        /** @enum {number} */
+                        schemaVersion: 1;
+                        columns: {
+                            id: string;
+                            visible: boolean;
+                            width: number;
+                            /** @enum {string} */
+                            pin?: "left" | "right";
+                            /** @enum {string} */
+                            format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                            /** @enum {string} */
+                            align?: "left" | "center" | "right";
+                            label?: string;
+                            sortable?: boolean;
+                            filterable?: boolean;
+                        }[];
+                        sorting: {
+                            id: string;
+                            /** @enum {string} */
+                            direction: "asc" | "desc";
+                        }[];
+                        filters: {
+                            id: string;
+                            visible: boolean;
+                            value?: {
+                                /** @enum {string} */
+                                operator: "equals" | "contains" | "in" | "between";
+                                value: string | number | boolean | (string | number)[];
+                            };
+                        }[];
+                        options: {
+                            /** @enum {string} */
+                            density: "compact" | "normal" | "comfortable";
+                            striped: boolean;
+                            gridLines: boolean;
+                            stickyHeader: boolean;
+                            /** @enum {string} */
+                            rowHeight?: "short" | "normal" | "tall";
+                        };
+                    };
+                    expectedRevision: number;
+                    name?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        table: {
+                            id: string;
+                            key: string;
+                            module: string;
+                            entity: string;
+                            label: {
+                                en: string;
+                                de: string;
+                            };
+                            permissions: {
+                                view: boolean;
+                                edit: boolean;
+                                publish: boolean;
+                                restore: boolean;
+                                admin: boolean;
+                            };
+                        };
+                        definition: {
+                            [key: string]: unknown;
+                        };
+                        standardLayout: {
+                            tableId: string;
+                            /** @enum {number} */
+                            schemaVersion: 1;
+                            columns: {
+                                id: string;
+                                visible: boolean;
+                                width: number;
+                                /** @enum {string} */
+                                pin?: "left" | "right";
+                                /** @enum {string} */
+                                format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                /** @enum {string} */
+                                align?: "left" | "center" | "right";
+                                label?: string;
+                                sortable?: boolean;
+                                filterable?: boolean;
+                            }[];
+                            sorting: {
+                                id: string;
+                                /** @enum {string} */
+                                direction: "asc" | "desc";
+                            }[];
+                            filters: {
+                                id: string;
+                                visible: boolean;
+                                value?: {
+                                    /** @enum {string} */
+                                    operator: "equals" | "contains" | "in" | "between";
+                                    value: string | number | boolean | (string | number)[];
+                                };
+                            }[];
+                            options: {
+                                /** @enum {string} */
+                                density: "compact" | "normal" | "comfortable";
+                                striped: boolean;
+                                gridLines: boolean;
+                                stickyHeader: boolean;
+                                /** @enum {string} */
+                                rowHeight?: "short" | "normal" | "tall";
+                            };
+                        };
+                        layoutId: string | null;
+                        revision: number;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                tableId: string;
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                columns: {
+                                    id: string;
+                                    visible: boolean;
+                                    width: number;
+                                    /** @enum {string} */
+                                    pin?: "left" | "right";
+                                    /** @enum {string} */
+                                    format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                    /** @enum {string} */
+                                    align?: "left" | "center" | "right";
+                                    label?: string;
+                                    sortable?: boolean;
+                                    filterable?: boolean;
+                                }[];
+                                sorting: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    direction: "asc" | "desc";
+                                }[];
+                                filters: {
+                                    id: string;
+                                    visible: boolean;
+                                    value?: {
+                                        /** @enum {string} */
+                                        operator: "equals" | "contains" | "in" | "between";
+                                        value: string | number | boolean | (string | number)[];
+                                    };
+                                }[];
+                                options: {
+                                    /** @enum {string} */
+                                    density: "compact" | "normal" | "comfortable";
+                                    striped: boolean;
+                                    gridLines: boolean;
+                                    stickyHeader: boolean;
+                                    /** @enum {string} */
+                                    rowHeight?: "short" | "normal" | "tall";
+                                };
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                tableId: string;
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                columns: {
+                                    id: string;
+                                    visible: boolean;
+                                    width: number;
+                                    /** @enum {string} */
+                                    pin?: "left" | "right";
+                                    /** @enum {string} */
+                                    format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                    /** @enum {string} */
+                                    align?: "left" | "center" | "right";
+                                    label?: string;
+                                    sortable?: boolean;
+                                    filterable?: boolean;
+                                }[];
+                                sorting: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    direction: "asc" | "desc";
+                                }[];
+                                filters: {
+                                    id: string;
+                                    visible: boolean;
+                                    value?: {
+                                        /** @enum {string} */
+                                        operator: "equals" | "contains" | "in" | "between";
+                                        value: string | number | boolean | (string | number)[];
+                                    };
+                                }[];
+                                options: {
+                                    /** @enum {string} */
+                                    density: "compact" | "normal" | "comfortable";
+                                    striped: boolean;
+                                    gridLines: boolean;
+                                    stickyHeader: boolean;
+                                    /** @enum {string} */
+                                    rowHeight?: "short" | "normal" | "tall";
+                                };
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        table: {
+                            id: string;
+                            key: string;
+                            module: string;
+                            entity: string;
+                            label: {
+                                en: string;
+                                de: string;
+                            };
+                            permissions: {
+                                view: boolean;
+                                edit: boolean;
+                                publish: boolean;
+                                restore: boolean;
+                                admin: boolean;
+                            };
+                        };
+                        definition: {
+                            [key: string]: unknown;
+                        };
+                        standardLayout: {
+                            tableId: string;
+                            /** @enum {number} */
+                            schemaVersion: 1;
+                            columns: {
+                                id: string;
+                                visible: boolean;
+                                width: number;
+                                /** @enum {string} */
+                                pin?: "left" | "right";
+                                /** @enum {string} */
+                                format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                /** @enum {string} */
+                                align?: "left" | "center" | "right";
+                                label?: string;
+                                sortable?: boolean;
+                                filterable?: boolean;
+                            }[];
+                            sorting: {
+                                id: string;
+                                /** @enum {string} */
+                                direction: "asc" | "desc";
+                            }[];
+                            filters: {
+                                id: string;
+                                visible: boolean;
+                                value?: {
+                                    /** @enum {string} */
+                                    operator: "equals" | "contains" | "in" | "between";
+                                    value: string | number | boolean | (string | number)[];
+                                };
+                            }[];
+                            options: {
+                                /** @enum {string} */
+                                density: "compact" | "normal" | "comfortable";
+                                striped: boolean;
+                                gridLines: boolean;
+                                stickyHeader: boolean;
+                                /** @enum {string} */
+                                rowHeight?: "short" | "normal" | "tall";
+                            };
+                        };
+                        layoutId: string | null;
+                        revision: number;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                tableId: string;
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                columns: {
+                                    id: string;
+                                    visible: boolean;
+                                    width: number;
+                                    /** @enum {string} */
+                                    pin?: "left" | "right";
+                                    /** @enum {string} */
+                                    format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                    /** @enum {string} */
+                                    align?: "left" | "center" | "right";
+                                    label?: string;
+                                    sortable?: boolean;
+                                    filterable?: boolean;
+                                }[];
+                                sorting: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    direction: "asc" | "desc";
+                                }[];
+                                filters: {
+                                    id: string;
+                                    visible: boolean;
+                                    value?: {
+                                        /** @enum {string} */
+                                        operator: "equals" | "contains" | "in" | "between";
+                                        value: string | number | boolean | (string | number)[];
+                                    };
+                                }[];
+                                options: {
+                                    /** @enum {string} */
+                                    density: "compact" | "normal" | "comfortable";
+                                    striped: boolean;
+                                    gridLines: boolean;
+                                    stickyHeader: boolean;
+                                    /** @enum {string} */
+                                    rowHeight?: "short" | "normal" | "tall";
+                                };
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                tableId: string;
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                columns: {
+                                    id: string;
+                                    visible: boolean;
+                                    width: number;
+                                    /** @enum {string} */
+                                    pin?: "left" | "right";
+                                    /** @enum {string} */
+                                    format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                    /** @enum {string} */
+                                    align?: "left" | "center" | "right";
+                                    label?: string;
+                                    sortable?: boolean;
+                                    filterable?: boolean;
+                                }[];
+                                sorting: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    direction: "asc" | "desc";
+                                }[];
+                                filters: {
+                                    id: string;
+                                    visible: boolean;
+                                    value?: {
+                                        /** @enum {string} */
+                                        operator: "equals" | "contains" | "in" | "between";
+                                        value: string | number | boolean | (string | number)[];
+                                    };
+                                }[];
+                                options: {
+                                    /** @enum {string} */
+                                    density: "compact" | "normal" | "comfortable";
+                                    striped: boolean;
+                                    gridLines: boolean;
+                                    stickyHeader: boolean;
+                                    /** @enum {string} */
+                                    rowHeight?: "short" | "normal" | "tall";
+                                };
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_studio_tables__tableId_publish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                tableId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedRevision: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        table: {
+                            id: string;
+                            key: string;
+                            module: string;
+                            entity: string;
+                            label: {
+                                en: string;
+                                de: string;
+                            };
+                            permissions: {
+                                view: boolean;
+                                edit: boolean;
+                                publish: boolean;
+                                restore: boolean;
+                                admin: boolean;
+                            };
+                        };
+                        definition: {
+                            [key: string]: unknown;
+                        };
+                        standardLayout: {
+                            tableId: string;
+                            /** @enum {number} */
+                            schemaVersion: 1;
+                            columns: {
+                                id: string;
+                                visible: boolean;
+                                width: number;
+                                /** @enum {string} */
+                                pin?: "left" | "right";
+                                /** @enum {string} */
+                                format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                /** @enum {string} */
+                                align?: "left" | "center" | "right";
+                                label?: string;
+                                sortable?: boolean;
+                                filterable?: boolean;
+                            }[];
+                            sorting: {
+                                id: string;
+                                /** @enum {string} */
+                                direction: "asc" | "desc";
+                            }[];
+                            filters: {
+                                id: string;
+                                visible: boolean;
+                                value?: {
+                                    /** @enum {string} */
+                                    operator: "equals" | "contains" | "in" | "between";
+                                    value: string | number | boolean | (string | number)[];
+                                };
+                            }[];
+                            options: {
+                                /** @enum {string} */
+                                density: "compact" | "normal" | "comfortable";
+                                striped: boolean;
+                                gridLines: boolean;
+                                stickyHeader: boolean;
+                                /** @enum {string} */
+                                rowHeight?: "short" | "normal" | "tall";
+                            };
+                        };
+                        layoutId: string | null;
+                        revision: number;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                tableId: string;
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                columns: {
+                                    id: string;
+                                    visible: boolean;
+                                    width: number;
+                                    /** @enum {string} */
+                                    pin?: "left" | "right";
+                                    /** @enum {string} */
+                                    format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                    /** @enum {string} */
+                                    align?: "left" | "center" | "right";
+                                    label?: string;
+                                    sortable?: boolean;
+                                    filterable?: boolean;
+                                }[];
+                                sorting: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    direction: "asc" | "desc";
+                                }[];
+                                filters: {
+                                    id: string;
+                                    visible: boolean;
+                                    value?: {
+                                        /** @enum {string} */
+                                        operator: "equals" | "contains" | "in" | "between";
+                                        value: string | number | boolean | (string | number)[];
+                                    };
+                                }[];
+                                options: {
+                                    /** @enum {string} */
+                                    density: "compact" | "normal" | "comfortable";
+                                    striped: boolean;
+                                    gridLines: boolean;
+                                    stickyHeader: boolean;
+                                    /** @enum {string} */
+                                    rowHeight?: "short" | "normal" | "tall";
+                                };
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                tableId: string;
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                columns: {
+                                    id: string;
+                                    visible: boolean;
+                                    width: number;
+                                    /** @enum {string} */
+                                    pin?: "left" | "right";
+                                    /** @enum {string} */
+                                    format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                    /** @enum {string} */
+                                    align?: "left" | "center" | "right";
+                                    label?: string;
+                                    sortable?: boolean;
+                                    filterable?: boolean;
+                                }[];
+                                sorting: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    direction: "asc" | "desc";
+                                }[];
+                                filters: {
+                                    id: string;
+                                    visible: boolean;
+                                    value?: {
+                                        /** @enum {string} */
+                                        operator: "equals" | "contains" | "in" | "between";
+                                        value: string | number | boolean | (string | number)[];
+                                    };
+                                }[];
+                                options: {
+                                    /** @enum {string} */
+                                    density: "compact" | "normal" | "comfortable";
+                                    striped: boolean;
+                                    gridLines: boolean;
+                                    stickyHeader: boolean;
+                                    /** @enum {string} */
+                                    rowHeight?: "short" | "normal" | "tall";
+                                };
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        table: {
+                            id: string;
+                            key: string;
+                            module: string;
+                            entity: string;
+                            label: {
+                                en: string;
+                                de: string;
+                            };
+                            permissions: {
+                                view: boolean;
+                                edit: boolean;
+                                publish: boolean;
+                                restore: boolean;
+                                admin: boolean;
+                            };
+                        };
+                        definition: {
+                            [key: string]: unknown;
+                        };
+                        standardLayout: {
+                            tableId: string;
+                            /** @enum {number} */
+                            schemaVersion: 1;
+                            columns: {
+                                id: string;
+                                visible: boolean;
+                                width: number;
+                                /** @enum {string} */
+                                pin?: "left" | "right";
+                                /** @enum {string} */
+                                format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                /** @enum {string} */
+                                align?: "left" | "center" | "right";
+                                label?: string;
+                                sortable?: boolean;
+                                filterable?: boolean;
+                            }[];
+                            sorting: {
+                                id: string;
+                                /** @enum {string} */
+                                direction: "asc" | "desc";
+                            }[];
+                            filters: {
+                                id: string;
+                                visible: boolean;
+                                value?: {
+                                    /** @enum {string} */
+                                    operator: "equals" | "contains" | "in" | "between";
+                                    value: string | number | boolean | (string | number)[];
+                                };
+                            }[];
+                            options: {
+                                /** @enum {string} */
+                                density: "compact" | "normal" | "comfortable";
+                                striped: boolean;
+                                gridLines: boolean;
+                                stickyHeader: boolean;
+                                /** @enum {string} */
+                                rowHeight?: "short" | "normal" | "tall";
+                            };
+                        };
+                        layoutId: string | null;
+                        revision: number;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                tableId: string;
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                columns: {
+                                    id: string;
+                                    visible: boolean;
+                                    width: number;
+                                    /** @enum {string} */
+                                    pin?: "left" | "right";
+                                    /** @enum {string} */
+                                    format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                    /** @enum {string} */
+                                    align?: "left" | "center" | "right";
+                                    label?: string;
+                                    sortable?: boolean;
+                                    filterable?: boolean;
+                                }[];
+                                sorting: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    direction: "asc" | "desc";
+                                }[];
+                                filters: {
+                                    id: string;
+                                    visible: boolean;
+                                    value?: {
+                                        /** @enum {string} */
+                                        operator: "equals" | "contains" | "in" | "between";
+                                        value: string | number | boolean | (string | number)[];
+                                    };
+                                }[];
+                                options: {
+                                    /** @enum {string} */
+                                    density: "compact" | "normal" | "comfortable";
+                                    striped: boolean;
+                                    gridLines: boolean;
+                                    stickyHeader: boolean;
+                                    /** @enum {string} */
+                                    rowHeight?: "short" | "normal" | "tall";
+                                };
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                tableId: string;
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                columns: {
+                                    id: string;
+                                    visible: boolean;
+                                    width: number;
+                                    /** @enum {string} */
+                                    pin?: "left" | "right";
+                                    /** @enum {string} */
+                                    format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                    /** @enum {string} */
+                                    align?: "left" | "center" | "right";
+                                    label?: string;
+                                    sortable?: boolean;
+                                    filterable?: boolean;
+                                }[];
+                                sorting: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    direction: "asc" | "desc";
+                                }[];
+                                filters: {
+                                    id: string;
+                                    visible: boolean;
+                                    value?: {
+                                        /** @enum {string} */
+                                        operator: "equals" | "contains" | "in" | "between";
+                                        value: string | number | boolean | (string | number)[];
+                                    };
+                                }[];
+                                options: {
+                                    /** @enum {string} */
+                                    density: "compact" | "normal" | "comfortable";
+                                    striped: boolean;
+                                    gridLines: boolean;
+                                    stickyHeader: boolean;
+                                    /** @enum {string} */
+                                    rowHeight?: "short" | "normal" | "tall";
+                                };
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_studio_tables__tableId_restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                tableId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedRevision: number;
+                    revision: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        table: {
+                            id: string;
+                            key: string;
+                            module: string;
+                            entity: string;
+                            label: {
+                                en: string;
+                                de: string;
+                            };
+                            permissions: {
+                                view: boolean;
+                                edit: boolean;
+                                publish: boolean;
+                                restore: boolean;
+                                admin: boolean;
+                            };
+                        };
+                        definition: {
+                            [key: string]: unknown;
+                        };
+                        standardLayout: {
+                            tableId: string;
+                            /** @enum {number} */
+                            schemaVersion: 1;
+                            columns: {
+                                id: string;
+                                visible: boolean;
+                                width: number;
+                                /** @enum {string} */
+                                pin?: "left" | "right";
+                                /** @enum {string} */
+                                format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                /** @enum {string} */
+                                align?: "left" | "center" | "right";
+                                label?: string;
+                                sortable?: boolean;
+                                filterable?: boolean;
+                            }[];
+                            sorting: {
+                                id: string;
+                                /** @enum {string} */
+                                direction: "asc" | "desc";
+                            }[];
+                            filters: {
+                                id: string;
+                                visible: boolean;
+                                value?: {
+                                    /** @enum {string} */
+                                    operator: "equals" | "contains" | "in" | "between";
+                                    value: string | number | boolean | (string | number)[];
+                                };
+                            }[];
+                            options: {
+                                /** @enum {string} */
+                                density: "compact" | "normal" | "comfortable";
+                                striped: boolean;
+                                gridLines: boolean;
+                                stickyHeader: boolean;
+                                /** @enum {string} */
+                                rowHeight?: "short" | "normal" | "tall";
+                            };
+                        };
+                        layoutId: string | null;
+                        revision: number;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                tableId: string;
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                columns: {
+                                    id: string;
+                                    visible: boolean;
+                                    width: number;
+                                    /** @enum {string} */
+                                    pin?: "left" | "right";
+                                    /** @enum {string} */
+                                    format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                    /** @enum {string} */
+                                    align?: "left" | "center" | "right";
+                                    label?: string;
+                                    sortable?: boolean;
+                                    filterable?: boolean;
+                                }[];
+                                sorting: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    direction: "asc" | "desc";
+                                }[];
+                                filters: {
+                                    id: string;
+                                    visible: boolean;
+                                    value?: {
+                                        /** @enum {string} */
+                                        operator: "equals" | "contains" | "in" | "between";
+                                        value: string | number | boolean | (string | number)[];
+                                    };
+                                }[];
+                                options: {
+                                    /** @enum {string} */
+                                    density: "compact" | "normal" | "comfortable";
+                                    striped: boolean;
+                                    gridLines: boolean;
+                                    stickyHeader: boolean;
+                                    /** @enum {string} */
+                                    rowHeight?: "short" | "normal" | "tall";
+                                };
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                tableId: string;
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                columns: {
+                                    id: string;
+                                    visible: boolean;
+                                    width: number;
+                                    /** @enum {string} */
+                                    pin?: "left" | "right";
+                                    /** @enum {string} */
+                                    format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                    /** @enum {string} */
+                                    align?: "left" | "center" | "right";
+                                    label?: string;
+                                    sortable?: boolean;
+                                    filterable?: boolean;
+                                }[];
+                                sorting: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    direction: "asc" | "desc";
+                                }[];
+                                filters: {
+                                    id: string;
+                                    visible: boolean;
+                                    value?: {
+                                        /** @enum {string} */
+                                        operator: "equals" | "contains" | "in" | "between";
+                                        value: string | number | boolean | (string | number)[];
+                                    };
+                                }[];
+                                options: {
+                                    /** @enum {string} */
+                                    density: "compact" | "normal" | "comfortable";
+                                    striped: boolean;
+                                    gridLines: boolean;
+                                    stickyHeader: boolean;
+                                    /** @enum {string} */
+                                    rowHeight?: "short" | "normal" | "tall";
+                                };
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        table: {
+                            id: string;
+                            key: string;
+                            module: string;
+                            entity: string;
+                            label: {
+                                en: string;
+                                de: string;
+                            };
+                            permissions: {
+                                view: boolean;
+                                edit: boolean;
+                                publish: boolean;
+                                restore: boolean;
+                                admin: boolean;
+                            };
+                        };
+                        definition: {
+                            [key: string]: unknown;
+                        };
+                        standardLayout: {
+                            tableId: string;
+                            /** @enum {number} */
+                            schemaVersion: 1;
+                            columns: {
+                                id: string;
+                                visible: boolean;
+                                width: number;
+                                /** @enum {string} */
+                                pin?: "left" | "right";
+                                /** @enum {string} */
+                                format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                /** @enum {string} */
+                                align?: "left" | "center" | "right";
+                                label?: string;
+                                sortable?: boolean;
+                                filterable?: boolean;
+                            }[];
+                            sorting: {
+                                id: string;
+                                /** @enum {string} */
+                                direction: "asc" | "desc";
+                            }[];
+                            filters: {
+                                id: string;
+                                visible: boolean;
+                                value?: {
+                                    /** @enum {string} */
+                                    operator: "equals" | "contains" | "in" | "between";
+                                    value: string | number | boolean | (string | number)[];
+                                };
+                            }[];
+                            options: {
+                                /** @enum {string} */
+                                density: "compact" | "normal" | "comfortable";
+                                striped: boolean;
+                                gridLines: boolean;
+                                stickyHeader: boolean;
+                                /** @enum {string} */
+                                rowHeight?: "short" | "normal" | "tall";
+                            };
+                        };
+                        layoutId: string | null;
+                        revision: number;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                tableId: string;
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                columns: {
+                                    id: string;
+                                    visible: boolean;
+                                    width: number;
+                                    /** @enum {string} */
+                                    pin?: "left" | "right";
+                                    /** @enum {string} */
+                                    format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                    /** @enum {string} */
+                                    align?: "left" | "center" | "right";
+                                    label?: string;
+                                    sortable?: boolean;
+                                    filterable?: boolean;
+                                }[];
+                                sorting: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    direction: "asc" | "desc";
+                                }[];
+                                filters: {
+                                    id: string;
+                                    visible: boolean;
+                                    value?: {
+                                        /** @enum {string} */
+                                        operator: "equals" | "contains" | "in" | "between";
+                                        value: string | number | boolean | (string | number)[];
+                                    };
+                                }[];
+                                options: {
+                                    /** @enum {string} */
+                                    density: "compact" | "normal" | "comfortable";
+                                    striped: boolean;
+                                    gridLines: boolean;
+                                    stickyHeader: boolean;
+                                    /** @enum {string} */
+                                    rowHeight?: "short" | "normal" | "tall";
+                                };
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                tableId: string;
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                columns: {
+                                    id: string;
+                                    visible: boolean;
+                                    width: number;
+                                    /** @enum {string} */
+                                    pin?: "left" | "right";
+                                    /** @enum {string} */
+                                    format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                    /** @enum {string} */
+                                    align?: "left" | "center" | "right";
+                                    label?: string;
+                                    sortable?: boolean;
+                                    filterable?: boolean;
+                                }[];
+                                sorting: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    direction: "asc" | "desc";
+                                }[];
+                                filters: {
+                                    id: string;
+                                    visible: boolean;
+                                    value?: {
+                                        /** @enum {string} */
+                                        operator: "equals" | "contains" | "in" | "between";
+                                        value: string | number | boolean | (string | number)[];
+                                    };
+                                }[];
+                                options: {
+                                    /** @enum {string} */
+                                    density: "compact" | "normal" | "comfortable";
+                                    striped: boolean;
+                                    gridLines: boolean;
+                                    stickyHeader: boolean;
+                                    /** @enum {string} */
+                                    rowHeight?: "short" | "normal" | "tall";
+                                };
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_studio_tables__tableId_restore_standard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                tableId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedRevision: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        table: {
+                            id: string;
+                            key: string;
+                            module: string;
+                            entity: string;
+                            label: {
+                                en: string;
+                                de: string;
+                            };
+                            permissions: {
+                                view: boolean;
+                                edit: boolean;
+                                publish: boolean;
+                                restore: boolean;
+                                admin: boolean;
+                            };
+                        };
+                        definition: {
+                            [key: string]: unknown;
+                        };
+                        standardLayout: {
+                            tableId: string;
+                            /** @enum {number} */
+                            schemaVersion: 1;
+                            columns: {
+                                id: string;
+                                visible: boolean;
+                                width: number;
+                                /** @enum {string} */
+                                pin?: "left" | "right";
+                                /** @enum {string} */
+                                format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                /** @enum {string} */
+                                align?: "left" | "center" | "right";
+                                label?: string;
+                                sortable?: boolean;
+                                filterable?: boolean;
+                            }[];
+                            sorting: {
+                                id: string;
+                                /** @enum {string} */
+                                direction: "asc" | "desc";
+                            }[];
+                            filters: {
+                                id: string;
+                                visible: boolean;
+                                value?: {
+                                    /** @enum {string} */
+                                    operator: "equals" | "contains" | "in" | "between";
+                                    value: string | number | boolean | (string | number)[];
+                                };
+                            }[];
+                            options: {
+                                /** @enum {string} */
+                                density: "compact" | "normal" | "comfortable";
+                                striped: boolean;
+                                gridLines: boolean;
+                                stickyHeader: boolean;
+                                /** @enum {string} */
+                                rowHeight?: "short" | "normal" | "tall";
+                            };
+                        };
+                        layoutId: string | null;
+                        revision: number;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                tableId: string;
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                columns: {
+                                    id: string;
+                                    visible: boolean;
+                                    width: number;
+                                    /** @enum {string} */
+                                    pin?: "left" | "right";
+                                    /** @enum {string} */
+                                    format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                    /** @enum {string} */
+                                    align?: "left" | "center" | "right";
+                                    label?: string;
+                                    sortable?: boolean;
+                                    filterable?: boolean;
+                                }[];
+                                sorting: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    direction: "asc" | "desc";
+                                }[];
+                                filters: {
+                                    id: string;
+                                    visible: boolean;
+                                    value?: {
+                                        /** @enum {string} */
+                                        operator: "equals" | "contains" | "in" | "between";
+                                        value: string | number | boolean | (string | number)[];
+                                    };
+                                }[];
+                                options: {
+                                    /** @enum {string} */
+                                    density: "compact" | "normal" | "comfortable";
+                                    striped: boolean;
+                                    gridLines: boolean;
+                                    stickyHeader: boolean;
+                                    /** @enum {string} */
+                                    rowHeight?: "short" | "normal" | "tall";
+                                };
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                tableId: string;
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                columns: {
+                                    id: string;
+                                    visible: boolean;
+                                    width: number;
+                                    /** @enum {string} */
+                                    pin?: "left" | "right";
+                                    /** @enum {string} */
+                                    format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                    /** @enum {string} */
+                                    align?: "left" | "center" | "right";
+                                    label?: string;
+                                    sortable?: boolean;
+                                    filterable?: boolean;
+                                }[];
+                                sorting: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    direction: "asc" | "desc";
+                                }[];
+                                filters: {
+                                    id: string;
+                                    visible: boolean;
+                                    value?: {
+                                        /** @enum {string} */
+                                        operator: "equals" | "contains" | "in" | "between";
+                                        value: string | number | boolean | (string | number)[];
+                                    };
+                                }[];
+                                options: {
+                                    /** @enum {string} */
+                                    density: "compact" | "normal" | "comfortable";
+                                    striped: boolean;
+                                    gridLines: boolean;
+                                    stickyHeader: boolean;
+                                    /** @enum {string} */
+                                    rowHeight?: "short" | "normal" | "tall";
+                                };
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        table: {
+                            id: string;
+                            key: string;
+                            module: string;
+                            entity: string;
+                            label: {
+                                en: string;
+                                de: string;
+                            };
+                            permissions: {
+                                view: boolean;
+                                edit: boolean;
+                                publish: boolean;
+                                restore: boolean;
+                                admin: boolean;
+                            };
+                        };
+                        definition: {
+                            [key: string]: unknown;
+                        };
+                        standardLayout: {
+                            tableId: string;
+                            /** @enum {number} */
+                            schemaVersion: 1;
+                            columns: {
+                                id: string;
+                                visible: boolean;
+                                width: number;
+                                /** @enum {string} */
+                                pin?: "left" | "right";
+                                /** @enum {string} */
+                                format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                /** @enum {string} */
+                                align?: "left" | "center" | "right";
+                                label?: string;
+                                sortable?: boolean;
+                                filterable?: boolean;
+                            }[];
+                            sorting: {
+                                id: string;
+                                /** @enum {string} */
+                                direction: "asc" | "desc";
+                            }[];
+                            filters: {
+                                id: string;
+                                visible: boolean;
+                                value?: {
+                                    /** @enum {string} */
+                                    operator: "equals" | "contains" | "in" | "between";
+                                    value: string | number | boolean | (string | number)[];
+                                };
+                            }[];
+                            options: {
+                                /** @enum {string} */
+                                density: "compact" | "normal" | "comfortable";
+                                striped: boolean;
+                                gridLines: boolean;
+                                stickyHeader: boolean;
+                                /** @enum {string} */
+                                rowHeight?: "short" | "normal" | "tall";
+                            };
+                        };
+                        layoutId: string | null;
+                        revision: number;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                tableId: string;
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                columns: {
+                                    id: string;
+                                    visible: boolean;
+                                    width: number;
+                                    /** @enum {string} */
+                                    pin?: "left" | "right";
+                                    /** @enum {string} */
+                                    format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                    /** @enum {string} */
+                                    align?: "left" | "center" | "right";
+                                    label?: string;
+                                    sortable?: boolean;
+                                    filterable?: boolean;
+                                }[];
+                                sorting: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    direction: "asc" | "desc";
+                                }[];
+                                filters: {
+                                    id: string;
+                                    visible: boolean;
+                                    value?: {
+                                        /** @enum {string} */
+                                        operator: "equals" | "contains" | "in" | "between";
+                                        value: string | number | boolean | (string | number)[];
+                                    };
+                                }[];
+                                options: {
+                                    /** @enum {string} */
+                                    density: "compact" | "normal" | "comfortable";
+                                    striped: boolean;
+                                    gridLines: boolean;
+                                    stickyHeader: boolean;
+                                    /** @enum {string} */
+                                    rowHeight?: "short" | "normal" | "tall";
+                                };
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            name: string;
+                            schemaVersion: number;
+                            createdBy: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            updatedBy: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            publishedBy: string | null;
+                            publishedAt: string | null;
+                            layout: {
+                                tableId: string;
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                columns: {
+                                    id: string;
+                                    visible: boolean;
+                                    width: number;
+                                    /** @enum {string} */
+                                    pin?: "left" | "right";
+                                    /** @enum {string} */
+                                    format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                    /** @enum {string} */
+                                    align?: "left" | "center" | "right";
+                                    label?: string;
+                                    sortable?: boolean;
+                                    filterable?: boolean;
+                                }[];
+                                sorting: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    direction: "asc" | "desc";
+                                }[];
+                                filters: {
+                                    id: string;
+                                    visible: boolean;
+                                    value?: {
+                                        /** @enum {string} */
+                                        operator: "equals" | "contains" | "in" | "between";
+                                        value: string | number | boolean | (string | number)[];
+                                    };
+                                }[];
+                                options: {
+                                    /** @enum {string} */
+                                    density: "compact" | "normal" | "comfortable";
+                                    striped: boolean;
+                                    gridLines: boolean;
+                                    stickyHeader: boolean;
+                                    /** @enum {string} */
+                                    rowHeight?: "short" | "normal" | "tall";
+                                };
+                            } | null;
+                            compatible: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_studio_tables__tableId_preferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                tableId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        revision: number;
+                        preferences: {
+                            /** @enum {number} */
+                            schemaVersion: 1;
+                            activeId: string | null;
+                            defaultId: string | null;
+                            quick: {
+                                tableId: string;
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                columns: {
+                                    id: string;
+                                    visible: boolean;
+                                    width: number;
+                                    /** @enum {string} */
+                                    pin?: "left" | "right";
+                                    /** @enum {string} */
+                                    format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                    /** @enum {string} */
+                                    align?: "left" | "center" | "right";
+                                    label?: string;
+                                    sortable?: boolean;
+                                    filterable?: boolean;
+                                }[];
+                                sorting: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    direction: "asc" | "desc";
+                                }[];
+                                filters: {
+                                    id: string;
+                                    visible: boolean;
+                                    value?: {
+                                        /** @enum {string} */
+                                        operator: "equals" | "contains" | "in" | "between";
+                                        value: string | number | boolean | (string | number)[];
+                                    };
+                                }[];
+                                options: {
+                                    /** @enum {string} */
+                                    density: "compact" | "normal" | "comfortable";
+                                    striped: boolean;
+                                    gridLines: boolean;
+                                    stickyHeader: boolean;
+                                    /** @enum {string} */
+                                    rowHeight?: "short" | "normal" | "tall";
+                                };
+                            } | null;
+                            views: {
+                                id: string;
+                                name: string;
+                                layout: {
+                                    tableId: string;
+                                    /** @enum {number} */
+                                    schemaVersion: 1;
+                                    columns: {
+                                        id: string;
+                                        visible: boolean;
+                                        width: number;
+                                        /** @enum {string} */
+                                        pin?: "left" | "right";
+                                        /** @enum {string} */
+                                        format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                        /** @enum {string} */
+                                        align?: "left" | "center" | "right";
+                                        label?: string;
+                                        sortable?: boolean;
+                                        filterable?: boolean;
+                                    }[];
+                                    sorting: {
+                                        id: string;
+                                        /** @enum {string} */
+                                        direction: "asc" | "desc";
+                                    }[];
+                                    filters: {
+                                        id: string;
+                                        visible: boolean;
+                                        value?: {
+                                            /** @enum {string} */
+                                            operator: "equals" | "contains" | "in" | "between";
+                                            value: string | number | boolean | (string | number)[];
+                                        };
+                                    }[];
+                                    options: {
+                                        /** @enum {string} */
+                                        density: "compact" | "normal" | "comfortable";
+                                        striped: boolean;
+                                        gridLines: boolean;
+                                        stickyHeader: boolean;
+                                        /** @enum {string} */
+                                        rowHeight?: "short" | "normal" | "tall";
+                                    };
+                                };
+                            }[];
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        revision: number;
+                        preferences: {
+                            /** @enum {number} */
+                            schemaVersion: 1;
+                            activeId: string | null;
+                            defaultId: string | null;
+                            quick: {
+                                tableId: string;
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                columns: {
+                                    id: string;
+                                    visible: boolean;
+                                    width: number;
+                                    /** @enum {string} */
+                                    pin?: "left" | "right";
+                                    /** @enum {string} */
+                                    format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                    /** @enum {string} */
+                                    align?: "left" | "center" | "right";
+                                    label?: string;
+                                    sortable?: boolean;
+                                    filterable?: boolean;
+                                }[];
+                                sorting: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    direction: "asc" | "desc";
+                                }[];
+                                filters: {
+                                    id: string;
+                                    visible: boolean;
+                                    value?: {
+                                        /** @enum {string} */
+                                        operator: "equals" | "contains" | "in" | "between";
+                                        value: string | number | boolean | (string | number)[];
+                                    };
+                                }[];
+                                options: {
+                                    /** @enum {string} */
+                                    density: "compact" | "normal" | "comfortable";
+                                    striped: boolean;
+                                    gridLines: boolean;
+                                    stickyHeader: boolean;
+                                    /** @enum {string} */
+                                    rowHeight?: "short" | "normal" | "tall";
+                                };
+                            } | null;
+                            views: {
+                                id: string;
+                                name: string;
+                                layout: {
+                                    tableId: string;
+                                    /** @enum {number} */
+                                    schemaVersion: 1;
+                                    columns: {
+                                        id: string;
+                                        visible: boolean;
+                                        width: number;
+                                        /** @enum {string} */
+                                        pin?: "left" | "right";
+                                        /** @enum {string} */
+                                        format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                        /** @enum {string} */
+                                        align?: "left" | "center" | "right";
+                                        label?: string;
+                                        sortable?: boolean;
+                                        filterable?: boolean;
+                                    }[];
+                                    sorting: {
+                                        id: string;
+                                        /** @enum {string} */
+                                        direction: "asc" | "desc";
+                                    }[];
+                                    filters: {
+                                        id: string;
+                                        visible: boolean;
+                                        value?: {
+                                            /** @enum {string} */
+                                            operator: "equals" | "contains" | "in" | "between";
+                                            value: string | number | boolean | (string | number)[];
+                                        };
+                                    }[];
+                                    options: {
+                                        /** @enum {string} */
+                                        density: "compact" | "normal" | "comfortable";
+                                        striped: boolean;
+                                        gridLines: boolean;
+                                        stickyHeader: boolean;
+                                        /** @enum {string} */
+                                        rowHeight?: "short" | "normal" | "tall";
+                                    };
+                                };
+                            }[];
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_studio_tables__tableId_preferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                tableId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedRevision: number;
+                    preferences: {
+                        /** @enum {number} */
+                        schemaVersion: 1;
+                        activeId: string | null;
+                        defaultId: string | null;
+                        quick: {
+                            tableId: string;
+                            /** @enum {number} */
+                            schemaVersion: 1;
+                            columns: {
+                                id: string;
+                                visible: boolean;
+                                width: number;
+                                /** @enum {string} */
+                                pin?: "left" | "right";
+                                /** @enum {string} */
+                                format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                /** @enum {string} */
+                                align?: "left" | "center" | "right";
+                                label?: string;
+                                sortable?: boolean;
+                                filterable?: boolean;
+                            }[];
+                            sorting: {
+                                id: string;
+                                /** @enum {string} */
+                                direction: "asc" | "desc";
+                            }[];
+                            filters: {
+                                id: string;
+                                visible: boolean;
+                                value?: {
+                                    /** @enum {string} */
+                                    operator: "equals" | "contains" | "in" | "between";
+                                    value: string | number | boolean | (string | number)[];
+                                };
+                            }[];
+                            options: {
+                                /** @enum {string} */
+                                density: "compact" | "normal" | "comfortable";
+                                striped: boolean;
+                                gridLines: boolean;
+                                stickyHeader: boolean;
+                                /** @enum {string} */
+                                rowHeight?: "short" | "normal" | "tall";
+                            };
+                        } | null;
+                        views: {
+                            id: string;
+                            name: string;
+                            layout: {
+                                tableId: string;
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                columns: {
+                                    id: string;
+                                    visible: boolean;
+                                    width: number;
+                                    /** @enum {string} */
+                                    pin?: "left" | "right";
+                                    /** @enum {string} */
+                                    format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                    /** @enum {string} */
+                                    align?: "left" | "center" | "right";
+                                    label?: string;
+                                    sortable?: boolean;
+                                    filterable?: boolean;
+                                }[];
+                                sorting: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    direction: "asc" | "desc";
+                                }[];
+                                filters: {
+                                    id: string;
+                                    visible: boolean;
+                                    value?: {
+                                        /** @enum {string} */
+                                        operator: "equals" | "contains" | "in" | "between";
+                                        value: string | number | boolean | (string | number)[];
+                                    };
+                                }[];
+                                options: {
+                                    /** @enum {string} */
+                                    density: "compact" | "normal" | "comfortable";
+                                    striped: boolean;
+                                    gridLines: boolean;
+                                    stickyHeader: boolean;
+                                    /** @enum {string} */
+                                    rowHeight?: "short" | "normal" | "tall";
+                                };
+                            };
+                        }[];
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        revision: number;
+                        preferences: {
+                            /** @enum {number} */
+                            schemaVersion: 1;
+                            activeId: string | null;
+                            defaultId: string | null;
+                            quick: {
+                                tableId: string;
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                columns: {
+                                    id: string;
+                                    visible: boolean;
+                                    width: number;
+                                    /** @enum {string} */
+                                    pin?: "left" | "right";
+                                    /** @enum {string} */
+                                    format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                    /** @enum {string} */
+                                    align?: "left" | "center" | "right";
+                                    label?: string;
+                                    sortable?: boolean;
+                                    filterable?: boolean;
+                                }[];
+                                sorting: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    direction: "asc" | "desc";
+                                }[];
+                                filters: {
+                                    id: string;
+                                    visible: boolean;
+                                    value?: {
+                                        /** @enum {string} */
+                                        operator: "equals" | "contains" | "in" | "between";
+                                        value: string | number | boolean | (string | number)[];
+                                    };
+                                }[];
+                                options: {
+                                    /** @enum {string} */
+                                    density: "compact" | "normal" | "comfortable";
+                                    striped: boolean;
+                                    gridLines: boolean;
+                                    stickyHeader: boolean;
+                                    /** @enum {string} */
+                                    rowHeight?: "short" | "normal" | "tall";
+                                };
+                            } | null;
+                            views: {
+                                id: string;
+                                name: string;
+                                layout: {
+                                    tableId: string;
+                                    /** @enum {number} */
+                                    schemaVersion: 1;
+                                    columns: {
+                                        id: string;
+                                        visible: boolean;
+                                        width: number;
+                                        /** @enum {string} */
+                                        pin?: "left" | "right";
+                                        /** @enum {string} */
+                                        format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                        /** @enum {string} */
+                                        align?: "left" | "center" | "right";
+                                        label?: string;
+                                        sortable?: boolean;
+                                        filterable?: boolean;
+                                    }[];
+                                    sorting: {
+                                        id: string;
+                                        /** @enum {string} */
+                                        direction: "asc" | "desc";
+                                    }[];
+                                    filters: {
+                                        id: string;
+                                        visible: boolean;
+                                        value?: {
+                                            /** @enum {string} */
+                                            operator: "equals" | "contains" | "in" | "between";
+                                            value: string | number | boolean | (string | number)[];
+                                        };
+                                    }[];
+                                    options: {
+                                        /** @enum {string} */
+                                        density: "compact" | "normal" | "comfortable";
+                                        striped: boolean;
+                                        gridLines: boolean;
+                                        stickyHeader: boolean;
+                                        /** @enum {string} */
+                                        rowHeight?: "short" | "normal" | "tall";
+                                    };
+                                };
+                            }[];
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        revision: number;
+                        preferences: {
+                            /** @enum {number} */
+                            schemaVersion: 1;
+                            activeId: string | null;
+                            defaultId: string | null;
+                            quick: {
+                                tableId: string;
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                columns: {
+                                    id: string;
+                                    visible: boolean;
+                                    width: number;
+                                    /** @enum {string} */
+                                    pin?: "left" | "right";
+                                    /** @enum {string} */
+                                    format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                    /** @enum {string} */
+                                    align?: "left" | "center" | "right";
+                                    label?: string;
+                                    sortable?: boolean;
+                                    filterable?: boolean;
+                                }[];
+                                sorting: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    direction: "asc" | "desc";
+                                }[];
+                                filters: {
+                                    id: string;
+                                    visible: boolean;
+                                    value?: {
+                                        /** @enum {string} */
+                                        operator: "equals" | "contains" | "in" | "between";
+                                        value: string | number | boolean | (string | number)[];
+                                    };
+                                }[];
+                                options: {
+                                    /** @enum {string} */
+                                    density: "compact" | "normal" | "comfortable";
+                                    striped: boolean;
+                                    gridLines: boolean;
+                                    stickyHeader: boolean;
+                                    /** @enum {string} */
+                                    rowHeight?: "short" | "normal" | "tall";
+                                };
+                            } | null;
+                            views: {
+                                id: string;
+                                name: string;
+                                layout: {
+                                    tableId: string;
+                                    /** @enum {number} */
+                                    schemaVersion: 1;
+                                    columns: {
+                                        id: string;
+                                        visible: boolean;
+                                        width: number;
+                                        /** @enum {string} */
+                                        pin?: "left" | "right";
+                                        /** @enum {string} */
+                                        format?: "default" | "truncate" | "wrap" | "short" | "long" | "small" | "medium" | "number";
+                                        /** @enum {string} */
+                                        align?: "left" | "center" | "right";
+                                        label?: string;
+                                        sortable?: boolean;
+                                        filterable?: boolean;
+                                    }[];
+                                    sorting: {
+                                        id: string;
+                                        /** @enum {string} */
+                                        direction: "asc" | "desc";
+                                    }[];
+                                    filters: {
+                                        id: string;
+                                        visible: boolean;
+                                        value?: {
+                                            /** @enum {string} */
+                                            operator: "equals" | "contains" | "in" | "between";
+                                            value: string | number | boolean | (string | number)[];
+                                        };
+                                    }[];
+                                    options: {
+                                        /** @enum {string} */
+                                        density: "compact" | "normal" | "comfortable";
+                                        striped: boolean;
+                                        gridLines: boolean;
+                                        stickyHeader: boolean;
+                                        /** @enum {string} */
+                                        rowHeight?: "short" | "normal" | "tall";
+                                    };
+                                };
+                            }[];
+                        };
                     };
                 };
             };
