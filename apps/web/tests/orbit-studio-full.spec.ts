@@ -357,6 +357,7 @@ test("publishes the full designer and keeps native article panels and draft stat
     outline.locator('[data-puck-layer-tree-id="field-name"]'),
   ).toBeVisible();
   await screenshot(page, "studio-full-outline");
+  await page.getByRole("button", { name: "Outline", exact: true }).click();
   await outline
     .getByLabel("Select outline component")
     .selectOption("panel-stockOverview");

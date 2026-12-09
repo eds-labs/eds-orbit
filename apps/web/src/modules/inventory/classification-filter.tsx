@@ -1,3 +1,5 @@
+import { StudioNativeFilters } from "@/platform/studio/table-native-filters";
+import type { StudioTableFilterState } from "../../../../../packages/studio/src/table.ts";
 import { useId, useState } from "react";
 import type { Locale } from "@/lib/i18n";
 import type { ArticleTag } from "./api";
@@ -19,10 +21,14 @@ export function ArticleClassificationFilter({
   locale,
   value,
   onChange,
+  initiallyOpen,
+  studioFilters,
 }: {
   base: string;
   locale: Locale;
   value: Filters;
+  initiallyOpen?: boolean;
+  studioFilters?: readonly StudioTableFilterState[];
   onChange: (changes: Partial<Filters>) => void;
 }) {
   const L = (de: string, en: string) => (locale === "de" ? de : en);
@@ -30,7 +36,7 @@ export function ArticleClassificationFilter({
   const ids = value.tagIds ?? [];
   const [picked, setPicked] = useState<Record<string, ArticleTag>>({});
   const [open, setOpen] = useState(() =>
-    Boolean(
+    initiallyOpen ?? Boolean(
       value.itemGroupId ||
       ids.length ||
       value.withoutItemGroup ||
@@ -47,8 +53,8 @@ export function ArticleClassificationFilter({
       </summary>
       {open && (
         <div className={styles.filter}>
-          <div className={styles.stack}>
-            <ItemGroupPicker
+          <StudioNativeFilters filters={studioFilters} groupClassName={styles.filter} locale={locale}>
+            <ItemGroupPicker key="itemGroupId"
               base={base}
               locale={locale}
               id={`${id}-group`}
@@ -59,7 +65,7 @@ export function ArticleClassificationFilter({
                 onChange({ itemGroupId: choice?.id, withoutItemGroup: false })
               }
             />
-            <label className={styles.check}>
+            <label key="withoutItemGroup" className={styles.check}>
               <input
                 type="checkbox"
                 checked={Boolean(value.withoutItemGroup)}
@@ -72,8 +78,7 @@ export function ArticleClassificationFilter({
               />
               {L("Ohne Warengruppe", "Without item group")}
             </label>
-          </div>
-          <div className={styles.stack}>
+          <div key="tagIds" className={styles.stack}>
             <ArticleTagPicker
               base={base}
               locale={locale}
@@ -111,7 +116,8 @@ export function ArticleClassificationFilter({
                 )}
               </span>
             )}
-            <label className={styles.check}>
+          </div>
+            <label key="withoutTags" className={styles.check}>
               <input
                 type="checkbox"
                 checked={Boolean(value.withoutTags)}
@@ -124,7 +130,7 @@ export function ArticleClassificationFilter({
               />
               {L("Ohne Tags", "Without tags")}
             </label>
-          </div>
+          </StudioNativeFilters>
         </div>
       )}
     </details>

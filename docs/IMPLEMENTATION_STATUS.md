@@ -1,5 +1,13 @@
 # Implementation status
 
+## Orbit Studio 04 table designer (2026-12-09, local)
+
+Studio table registries and project publications cover the Inventory article
+list, CRM partner directory and the stock-position list within the article
+workspace. The native adapters keep domain queries and operations. Personal
+preferences use a separate user revision. The feature flag defaults off.
+See the [implementation record](plans/ORBIT_STUDIO_04.md).
+
 ## Orbit Studio 03 full article workspace (2026-12-09, local)
 
 The full Inventory article workspace registers existing fields, panels and safe

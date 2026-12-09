@@ -1,3 +1,5 @@
+import { StudioNativeFilters } from "@/platform/studio/table-native-filters";
+import type { StudioTableFilterState } from "../../../../../packages/studio/src/table.ts";
 import { useId } from "react";
 import { Field, FieldLabel } from "@/components/ui/primitives";
 import type { Locale } from "@/lib/i18n";
@@ -17,11 +19,14 @@ import mediaStyles from "./media-panel.module.css";
 export function MainArticleImage({
   base,
   row,
+  size = "default",
 }: {
   base: string;
   row: ArticleRow;
+  size?: "default" | "small" | "medium";
 }) {
   const image = row.mediaSummary?.mainImage;
+  const [width, height] = size === "small" ? [40, 34] : size === "medium" ? [76, 62] : [52, 44];
   if (!image) return "—";
   return (
     // Authenticated and version-bound derivative, served directly by Inventory.
@@ -36,8 +41,8 @@ export function MainArticleImage({
       )}
       alt={image.decorative ? "" : (image.alt ?? "")}
       loading="lazy"
-      width={52}
-      height={44}
+      width={width}
+      height={height}
     />
   );
 }
@@ -49,23 +54,28 @@ export function InventoryMediaFilter({
   selectedLanguage,
   onLanguage,
   onChange,
+  initiallyOpen,
+  studioFilters,
 }: {
   value: ArticleMediaFilters;
   locale: Locale;
   languages: { value: string; label: string }[];
   selectedLanguage: string;
   onLanguage: (language: string) => void;
+  initiallyOpen?: boolean;
+  studioFilters?: readonly StudioTableFilterState[];
   onChange: (filters: ArticleMediaFilters) => void;
 }) {
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const id = useId();
   return (
-    <details>
+    <details open={initiallyOpen}>
       <summary>
         {L("Medien und Dokumente filtern", "Filter media and documents")}
       </summary>
       <div className={styles.filters}>
-        <Field>
+        <StudioNativeFilters filters={studioFilters} groupClassName={styles.filters} locale={locale}>
+        <Field key="contentLocale">
           <FieldLabel htmlFor={id + "-language"}>
             {L("Sprache für Alt-Texte", "Alt text language")}
           </FieldLabel>
@@ -107,7 +117,7 @@ export function InventoryMediaFilter({
             </select>
           </Field>
         ))}
-        <Field>
+        <Field key="mediaDocumentType">
           <FieldLabel htmlFor={id + "-document"}>
             {L("Dokumenttyp", "Document type")}
           </FieldLabel>
@@ -134,7 +144,7 @@ export function InventoryMediaFilter({
             ))}
           </select>
         </Field>
-        <Field>
+        <Field key="mediaDocumentMissing">
           <FieldLabel htmlFor={id + "-document-missing"}>
             {L("Dokumentstatus im Artikel", "Document status on article")}
           </FieldLabel>
@@ -155,6 +165,7 @@ export function InventoryMediaFilter({
             <option value="missing">{L("Fehlt", "Missing")}</option>
           </select>
         </Field>
+        </StudioNativeFilters>
       </div>
     </details>
   );

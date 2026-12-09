@@ -4,6 +4,7 @@ import { ErpPageStar, useErpExplicitOpen } from "@/platform/erp/workspace";
 import {
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type DragEvent,
@@ -32,6 +33,18 @@ import {
 import { contentLanguageOptions } from "@/platform/project-settings/project-configuration";
 import { contentSummaryFields, contentSummaryLabel } from "./content-draft";
 import { PageHead } from "@/platform/ui/collection";
+import { useShell } from "@/platform/shell/shell-context";
+import {
+  StudioTableCell,
+  StudioTableTools,
+  studioColumnStyle,
+  studioTableClassName,
+  useStudioTable,
+} from "@/platform/studio/table-runtime";
+import { articleListTable } from "../../../../../packages/studio/src/table-references.ts";
+import { StudioNativeFilters } from "@/platform/studio/table-native-filters";
+import { studioTableFilterValues } from "../../../../../packages/studio/src/table.ts";
+import { articleFilterRegions, articleTableDefaults } from "./article-table-layout";
 import {
   ConfigurableTable,
   RecordWorkspace,
@@ -41,6 +54,7 @@ import {
 import { useRecordTransition } from "@/platform/ui/record-transition";
 import { useInventoryAccess } from "./access";
 import {
+  articleColumns,
   articleListPath,
   articlePath,
   articlePreferencePath,
@@ -71,6 +85,7 @@ import { useInventoryArticleDraft } from "./article-drafts";
 import {
   articleHref,
   articleVisit,
+  inventoryHref,
   clearArticleVisit,
   rememberArticleVisit,
   initialArticleList,
@@ -93,6 +108,30 @@ import { UnitCatalogDialog } from "./unit-catalog-dialog";
 import { useInventoryQuery } from "./use-inventory-query";
 import styles from "./inventory.module.css";
 
+const additionalArticleColumns = [
+  "customsSystem",
+  "releasedAt",
+  "successor",
+  "imageCount",
+  "documentCount",
+  "hasExpiredDocuments",
+  "missingAlt",
+  "hasUnreleasedDocuments",
+] as const;
+type ArticleDisplayColumn = ArticleColumn | (typeof additionalArticleColumns)[number];
+
+const articleColumnIds = new Set<string>(articleColumns);
+const articleDisplayColumnIds = new Set<string>([...articleColumns, ...additionalArticleColumns]);
+
+function isArticleSort(id: string): id is ArticleColumn {
+  return articleColumnIds.has(id);
+}
+
+function isArticleDisplayColumn(id: string): id is ArticleDisplayColumn {
+  return articleDisplayColumnIds.has(id);
+}
+
+const articleFilterGroups = ["identity", "taxonomy", "attributes", "master", "bundle", "content", "media"] as const;
 const pageSize = 25;
 const categoryDragType = "application/x-orbit-inventory-article";
 type AssignmentArticle = Pick<ArticleRow, "id" | "version">;
@@ -146,6 +185,13 @@ function ArticleWorkspace({
     if (explicitOpen) clearArticleVisit(scopeKey);
   }, [explicitOpen, scopeKey]);
   const { project } = useWorkspace();
+  const { features } = useShell();
+  const studioEnabled = features?.studioTables === true;
+  const studio = useStudioTable(projectId, articleListTable.id, studioEnabled);
+  const studioActive = studioEnabled && Boolean(studio.layout && studio.definition);
+  const studioLayout = studioActive ? studio.layout : undefined;
+  const legacyView = useArticleListPreference(scopeKey, articlePreferencePath(base), !studioActive && studio.ready);
+  const returnTo = inventoryHref(projectId) + (params.size ? `?${params}` : "");
   const contentLanguage = useId();
   const [context, setContext] = useState(() => {
     const remembered =
@@ -226,15 +272,62 @@ function ArticleWorkspace({
   const listSection = useRef<HTMLElement>(null);
   const returning = useRef(fromEditor ? visit : undefined);
   const quickDetails = useRef<HTMLDivElement>(null);
-  const preference = useArticleListPreference(
-    scopeKey,
-    articlePreferencePath(base),
+  const firstTableDefaults = useRef(true);
+  const [appliedTableDefaults, setAppliedTableDefaults] = useState("");
+  const firstTableContext = useRef(
+    fromEditor || ["manufacturerId", "brandId", "itemGroupId", "tagIds"].some((key) => params.has(key)),
   );
+  const tableDefaults = useMemo(
+    () => studioLayout ? articleTableDefaults(studioTableFilterValues(studioLayout)) : null,
+    [studioLayout],
+  );
+  const tableDefaultsPending = Boolean(studioLayout && appliedTableDefaults !== studio.resetQueryKey);
+  useEffect(() => {
+    if (!studio.ready || !tableDefaultsPending || !tableDefaults) return;
+    if (!firstTableDefaults.current || !firstTableContext.current) {
+      explicitSearch.current = null;
+      selectedAtCreation.current = null;
+      setSearch(tableDefaults.q);
+      setMpnInput(tableDefaults.mpn ?? "");
+      setContext((previous) => ({ ...tableDefaults, selectedId: previous.selectedId }));
+    }
+    firstTableDefaults.current = false;
+    setAppliedTableDefaults(studio.resetQueryKey);
+  }, [studio.ready, studio.resetQueryKey, tableDefaults, tableDefaultsPending]);
+
+  const studioColumnsById = useMemo(
+    () => new Map(studio.columns.map((column) => [column.id, column])),
+    [studio.columns],
+  );
+  const configuredById = useMemo(
+    () => new Map(studioLayout?.columns.map((column) => [column.id, column])),
+    [studioLayout],
+  );
+  const studioSortableIds = (studio.definition?.sorts ?? [])
+    .map(({ id }) => id)
+    .filter((id): id is ArticleColumn => isArticleSort(id) && configuredById.get(id)?.sortable !== false);
+  const studioSort = studioLayout?.sorting[0];
+  const effectiveSort =
+    studioLayout
+      ? studioSort && isArticleSort(studioSort.id) && studioSortableIds.includes(studioSort.id)
+        ? { id: studioSort.id, direction: studioSort.direction }
+        : defaultArticleView.sort
+      : legacyView.view.sort;
+  const effectiveColumns = studioLayout
+    ? studio.columns.filter((column): column is typeof column & { id: ArticleDisplayColumn } =>
+        isArticleDisplayColumn(column.id))
+    : legacyView.view.columns;
+  const effectiveView: TableView<ArticleDisplayColumn> = {
+    columns: effectiveColumns,
+    sort: effectiveSort,
+  };
+  const preference = legacyView;
   const selectedId = context.selectedId;
   const contentLanguages = contentLanguageOptions(project, locale);
   const selectedContentLocale = contentLanguages.find(({ value }) => value === context.contentFilters?.contentLocale)?.value;
   const listPath =
-    preference.status === "loading"
+    !studio.ready || tableDefaultsPending ||
+    (!studioActive && preference.status === "loading")
       ? null
       : articleListPath(base, {
           q: context.q,
@@ -256,11 +349,11 @@ function ArticleWorkspace({
           },
           contentFilters: { ...context.contentFilters, contentLocale: selectedContentLocale },
           mediaFilters: context.mediaFilters,
-          includeQuality: preference.view.columns.some(({ id, visible }) => visible && id === "attributeQuality"),
+          includeQuality: effectiveColumns.some(({ id, visible }) => visible && id === "attributeQuality"),
           page: context.page,
           pageSize,
-          sort: preference.view.sort.id,
-          direction: preference.view.sort.direction,
+          sort: effectiveSort.id,
+          direction: effectiveSort.direction,
         });
   const list = useInventoryQuery<ArticleList>(listPath);
   const detail = useInventoryQuery<ArticleDetail>(
@@ -481,19 +574,35 @@ function ArticleWorkspace({
     if (detail) setMatched(detail);
   }
 
-  function changeView(next: TableView<ArticleColumn>) {
+  function changeView(next: TableView<ArticleDisplayColumn>) {
+    if (!isArticleSort(next.sort.id)) return;
+    if (studioLayout) {
+      if (!studioSortableIds.includes(next.sort.id)) return;
+      transition.run(() => {
+        selectedAtCreation.current = null;
+        setNotice(null);
+        setContext((previous) => ({ ...previous, page: 1 }));
+        void studio.setSort([next.sort]).catch(() => undefined);
+      });
+      return;
+    }
+    const legacyNext: TableView<ArticleColumn> = {
+      sort: { ...next.sort, id: next.sort.id },
+      columns: next.columns.filter((column): column is typeof column & { id: ArticleColumn } =>
+        isArticleSort(column.id)),
+    };
     const sortChanged =
       next.sort.id !== preference.view.sort.id ||
       next.sort.direction !== preference.view.sort.direction;
     if (!sortChanged) {
-      preference.update(next);
+      preference.update(legacyNext);
       return;
     }
     transition.run(() => {
       selectedAtCreation.current = null;
       setNotice(null);
       setContext((previous) => ({ ...previous, page: 1 }));
-      preference.update(next);
+      preference.update(legacyNext);
     });
   }
 
@@ -617,7 +726,7 @@ function ArticleWorkspace({
   }
 
   const format = new Intl.NumberFormat(locale);
-  const columns: TableColumn<ArticleRow, ArticleColumn>[] = [
+  const nativeColumns: TableColumn<ArticleRow, ArticleDisplayColumn>[] = [
     {
       id: "mainImage", label: L("Hauptbild", "Main image"),
       render: (row) => <MainArticleImage base={base} row={row} />,
@@ -698,6 +807,46 @@ function ArticleWorkspace({
         : row.contentSummary[id] ? L("Ja", "Yes") : L("Nein", "No"),
     })),
   ];
+  const optionalValues = {
+    customsSystem: (row: ArticleRow) => row.master.customsSystem,
+    releasedAt: (row: ArticleRow) => row.master.releasedAt,
+    successor: (row: ArticleRow) => row.master.successor
+      ? `${row.master.successor.sku} · ${row.master.successor.name}`
+      : null,
+    imageCount: (row: ArticleRow) => row.mediaSummary?.imageCount,
+    documentCount: (row: ArticleRow) => row.mediaSummary?.documentCount,
+    hasExpiredDocuments: (row: ArticleRow) => row.mediaSummary?.hasExpiredDocuments,
+    missingAlt: (row: ArticleRow) => row.mediaSummary?.missingAlt,
+    hasUnreleasedDocuments: (row: ArticleRow) => row.mediaSummary?.hasUnreleasedDocuments,
+  } satisfies Record<(typeof additionalArticleColumns)[number], (row: ArticleRow) => unknown>;
+  const listedColumns = studioLayout ? nativeColumns.map((column) => {
+    const id = column.id;
+    const config = studioColumnsById.get(id);
+    const label = config?.label ?? column.label;
+    const metadata = studio.definition?.columns.find((entry) => entry.id === id);
+    if (id === "mainImage" && (config?.format === "small" || config?.format === "medium")) {
+      const size = config.format;
+      return { ...column, label, render: (row: ArticleRow) => <MainArticleImage base={base} row={row} size={size} /> };
+    }
+    if ((id === "releaseDate" || id === "discontinueDate") && metadata &&
+        (config?.format === "short" || config?.format === "long")) {
+      return { ...column, label, render: (row: ArticleRow) => <StudioTableCell column={metadata} config={config} value={row.master[id]} locale={locale} /> };
+    }
+    return label !== column.label ? { ...column, label } : column;
+  }) : nativeColumns;
+  const columns = studioLayout ? [
+    ...listedColumns,
+    ...additionalArticleColumns.flatMap((id): TableColumn<ArticleRow, ArticleDisplayColumn>[] => {
+      const column = studio.definition?.columns.find((entry) => entry.id === id);
+      if (!column) return [];
+      const config = studioColumnsById.get(id);
+      return [{
+        id,
+        label: config?.label ?? column.label[locale],
+        render: (row) => <StudioTableCell column={column} config={config} value={optionalValues[id](row)} locale={locale} />,
+      }];
+    }),
+  ] : listedColumns;
   const total = list.data?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const pageFrom = total ? (context.page - 1) * pageSize + 1 : 0;
@@ -733,6 +882,160 @@ function ArticleWorkspace({
       onCategoryDrop={canDrag ? dropOnCategory : undefined}
     />
   );
+
+  function renderArticleFilters(group: (typeof articleFilterGroups)[number], shown: boolean | undefined) {
+    switch (group) {
+      case "identity":
+        return (
+            <details open={shown}>
+              <summary>
+                {L(
+                  "Hersteller, Marke und HAN filtern",
+                  "Filter by manufacturer, brand and MPN",
+                )}
+              </summary>
+              <div className={styles.filters}>
+                <StudioNativeFilters filters={studioLayout?.filters} groupClassName={styles.filters} locale={locale}>
+                <ArticleMakerPicker key="manufacturerId"
+                  base={base}
+                  locale={locale}
+                  catalog="manufacturers"
+                  id={`${taxonomyFilterId}-manufacturer`}
+                  inactive
+                  label={L("Nach Hersteller filtern", "Filter by manufacturer")}
+                  value={context.manufacturerId ?? null}
+                  onChange={(choice) =>
+                    changeFilters({ manufacturerId: choice?.id })
+                  }
+                />
+                <ArticleMakerPicker key="brandId"
+                  base={base}
+                  locale={locale}
+                  catalog="brands"
+                  id={`${taxonomyFilterId}-brand`}
+                  inactive
+                  label={L("Nach Marke filtern", "Filter by brand")}
+                  value={context.brandId ?? null}
+                  onChange={(choice) => changeFilters({ brandId: choice?.id })}
+                />
+                <form key="mpn"
+                  className={styles.searchForm}
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const value = mpnInput.trim();
+                    if (!value || isInventoryManufacturerPartNumber(value))
+                      changeFilters({ mpn: value || undefined });
+                  }}
+                >
+                  <div className={styles.searchField}>
+                    <label
+                      className="field-label"
+                      htmlFor={`${taxonomyFilterId}-mpn`}
+                    >
+                      {L("Exakte HAN/MPN", "Exact manufacturer part number")}
+                    </label>
+                    <Input
+                      id={`${taxonomyFilterId}-mpn`}
+                      value={mpnInput}
+                      maxLength={160}
+                      onChange={(event) =>
+                        setMpnInput(event.currentTarget.value)
+                      }
+                    />
+                  </div>
+                  <Button
+                    type="submit"
+                    variant="outline"
+                    disabled={
+                      Boolean(mpnInput.trim()) &&
+                      !isInventoryManufacturerPartNumber(mpnInput)
+                    }
+                  >
+                    {L("HAN filtern", "Filter by MPN")}
+                  </Button>
+                </form>
+                </StudioNativeFilters>
+              </div>
+            </details>
+        );
+      case "taxonomy":
+        return (
+            <ArticleClassificationFilter initiallyOpen={shown} studioFilters={studioLayout?.filters}
+              base={base}
+              locale={locale}
+              value={context}
+              onChange={changeFilters}
+            />
+        );
+      case "attributes":
+        return (
+            <ArticleAttributeFilter initiallyOpen={shown} base={base} locale={locale}
+              value={context.attributeFilters ?? []}
+              onChange={(attributeFilters) => changeFilters({ attributeFilters })}
+            />
+        );
+      case "master":
+        return (
+            <ArticleMasterFilter initiallyOpen={shown} studioFilters={studioLayout?.filters} base={base} locale={locale} value={context.masterFilters ?? {}}
+              onChange={(masterFilters) => changeFilters({ masterFilters })} />
+        );
+      case "bundle":
+        return (
+            <BundleListFilters initiallyOpen={shown} studioFilters={studioLayout?.filters} locale={locale} value={context.bundleFilters ?? {}} location={context.location}
+              onChange={(bundleFilters) => changeFilters({ bundleFilters })} />
+        );
+      case "content":
+        return (
+            <details open={shown}>
+              <summary>{L("Artikeltexte filtern", "Filter article text")}</summary>
+              <div className={styles.filters}>
+                <StudioNativeFilters filters={studioLayout?.filters} groupClassName={styles.filters} locale={locale}>
+                <Field key="contentLocale">
+                  <FieldLabel htmlFor={contentLanguage}>{L("Sprache der Textprüfung", "Language for text checks")}</FieldLabel>
+                  <select id={contentLanguage} className="input"
+                    value={selectedContentLocale ?? project.language}
+                    onChange={(event) => changeFilters({
+                      contentFilters: { ...context.contentFilters, contentLocale: event.currentTarget.value === project.language ? undefined : event.currentTarget.value },
+                    })}>
+                    {contentLanguages.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+                  </select>
+                </Field>
+                {contentSummaryFields.map((field) => {
+                  const value = context.contentFilters?.[field];
+                  return (
+                    <Field key={field}>
+                      <FieldLabel htmlFor={`${contentLanguage}-${field}`}>{contentSummaryLabel(field, locale)}</FieldLabel>
+                      <select id={`${contentLanguage}-${field}`} className="input"
+                        value={value === undefined ? "" : String(value)}
+                        onChange={(event) => {
+                          const value = event.currentTarget.value;
+                          changeFilters({ contentFilters: { ...context.contentFilters, [field]: value === "" ? undefined : value === "true" } });
+                        }}>
+                        <option value="">{L("Alle", "All")}</option>
+                        <option value="true">{L("Ja", "Yes")}</option>
+                        <option value="false">{L("Nein", "No")}</option>
+                      </select>
+                    </Field>
+                  );
+                })}
+                </StudioNativeFilters>
+              </div>
+            </details>
+        );
+      case "media":
+        return (
+            <InventoryMediaFilter initiallyOpen={shown} studioFilters={studioLayout?.filters} locale={locale} value={context.mediaFilters ?? {}} languages={contentLanguages}
+              selectedLanguage={selectedContentLocale ?? project.language}
+              onLanguage={(code) => changeFilters({
+                contentFilters: { ...context.contentFilters, contentLocale: code === project.language ? undefined : code },
+              })}
+              onChange={(mediaFilters) => changeFilters({ mediaFilters })} />
+        );
+    }
+  }
+  const filterRegions = studioLayout && studio.definition
+    ? articleFilterRegions(articleFilterGroups, studio.definition.filters, studioLayout.filters)
+    : articleFilterGroups.map((group) => ({ group, shown: undefined }));
 
   return (
     <RecordWorkspace navigation={categoryNavigation}>
@@ -786,7 +1089,9 @@ function ArticleWorkspace({
             {L("Artikelübersicht", "Article list")}
           </h2>
           <div className={styles.filters}>
+            <StudioNativeFilters filters={studioLayout?.filters} groupClassName={styles.filters} locale={locale}>
             <form
+              key="q"
               role="search"
               className={styles.searchForm}
               onSubmit={submitSearch}
@@ -836,7 +1141,7 @@ function ArticleWorkspace({
                 </Button>
               </div>
             </form>
-            <div className={styles.locationField}>
+            <div key="location" className={styles.locationField}>
               <label className="field-label" htmlFor={locationId}>
                 {L("Lagerort", "Stock location")}
               </label>
@@ -859,142 +1164,13 @@ function ArticleWorkspace({
                 ))}
               </select>
             </div>
+            </StudioNativeFilters>
           </div>
-          {!unavailable && (
-            <details>
-              <summary>
-                {L(
-                  "Hersteller, Marke und HAN filtern",
-                  "Filter by manufacturer, brand and MPN",
-                )}
-              </summary>
-              <div className={styles.filters}>
-                <ArticleMakerPicker
-                  base={base}
-                  locale={locale}
-                  catalog="manufacturers"
-                  id={`${taxonomyFilterId}-manufacturer`}
-                  inactive
-                  label={L("Nach Hersteller filtern", "Filter by manufacturer")}
-                  value={context.manufacturerId ?? null}
-                  onChange={(choice) =>
-                    changeFilters({ manufacturerId: choice?.id })
-                  }
-                />
-                <ArticleMakerPicker
-                  base={base}
-                  locale={locale}
-                  catalog="brands"
-                  id={`${taxonomyFilterId}-brand`}
-                  inactive
-                  label={L("Nach Marke filtern", "Filter by brand")}
-                  value={context.brandId ?? null}
-                  onChange={(choice) => changeFilters({ brandId: choice?.id })}
-                />
-                <form
-                  className={styles.searchForm}
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    const value = mpnInput.trim();
-                    if (!value || isInventoryManufacturerPartNumber(value))
-                      changeFilters({ mpn: value || undefined });
-                  }}
-                >
-                  <div className={styles.searchField}>
-                    <label
-                      className="field-label"
-                      htmlFor={`${taxonomyFilterId}-mpn`}
-                    >
-                      {L("Exakte HAN/MPN", "Exact manufacturer part number")}
-                    </label>
-                    <Input
-                      id={`${taxonomyFilterId}-mpn`}
-                      value={mpnInput}
-                      maxLength={160}
-                      onChange={(event) =>
-                        setMpnInput(event.currentTarget.value)
-                      }
-                    />
-                  </div>
-                  <Button
-                    type="submit"
-                    variant="outline"
-                    disabled={
-                      Boolean(mpnInput.trim()) &&
-                      !isInventoryManufacturerPartNumber(mpnInput)
-                    }
-                  >
-                    {L("HAN filtern", "Filter by MPN")}
-                  </Button>
-                </form>
-              </div>
-            </details>
-          )}
-          {!unavailable && (
-            <ArticleClassificationFilter
-              base={base}
-              locale={locale}
-              value={context}
-              onChange={changeFilters}
-            />
-          )}
-          {!unavailable && (
-            <ArticleAttributeFilter base={base} locale={locale}
-              value={context.attributeFilters ?? []}
-              onChange={(attributeFilters) => changeFilters({ attributeFilters })}
-            />
-          )}
-          {!unavailable && (
-            <ArticleMasterFilter base={base} locale={locale} value={context.masterFilters ?? {}}
-              onChange={(masterFilters) => changeFilters({ masterFilters })} />
-          )}
-          {!unavailable && (
-            <BundleListFilters locale={locale} value={context.bundleFilters ?? {}} location={context.location}
-              onChange={(bundleFilters) => changeFilters({ bundleFilters })} />
-          )}
-          {!unavailable && (
-            <details>
-              <summary>{L("Artikeltexte filtern", "Filter article text")}</summary>
-              <div className={styles.filters}>
-                <Field>
-                  <FieldLabel htmlFor={contentLanguage}>{L("Sprache der Textprüfung", "Language for text checks")}</FieldLabel>
-                  <select id={contentLanguage} className="input"
-                    value={selectedContentLocale ?? project.language}
-                    onChange={(event) => changeFilters({
-                      contentFilters: { ...context.contentFilters, contentLocale: event.currentTarget.value === project.language ? undefined : event.currentTarget.value },
-                    })}>
-                    {contentLanguages.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-                  </select>
-                </Field>
-                {contentSummaryFields.map((field) => {
-                  const value = context.contentFilters?.[field];
-                  return (
-                    <Field key={field}>
-                      <FieldLabel htmlFor={`${contentLanguage}-${field}`}>{contentSummaryLabel(field, locale)}</FieldLabel>
-                      <select id={`${contentLanguage}-${field}`} className="input"
-                        value={value === undefined ? "" : String(value)}
-                        onChange={(event) => {
-                          const value = event.currentTarget.value;
-                          changeFilters({ contentFilters: { ...context.contentFilters, [field]: value === "" ? undefined : value === "true" } });
-                        }}>
-                        <option value="">{L("Alle", "All")}</option>
-                        <option value="true">{L("Ja", "Yes")}</option>
-                        <option value="false">{L("Nein", "No")}</option>
-                      </select>
-                    </Field>
-                  );
-                })}
-              </div>
-            </details>
-          )}
-          {!unavailable && (
-            <InventoryMediaFilter locale={locale} value={context.mediaFilters ?? {}} languages={contentLanguages}
-              selectedLanguage={selectedContentLocale ?? project.language}
-              onLanguage={(code) => changeFilters({
-                contentFilters: { ...context.contentFilters, contentLocale: code === project.language ? undefined : code },
-              })}
-              onChange={(mediaFilters) => changeFilters({ mediaFilters })} />
-          )}
+          {!unavailable && filterRegions.map(({ group, shown }) => (
+            <div key={`${group}:${shown ?? ""}`} data-studio-filter-region={studioActive ? group : undefined}>
+              {renderArticleFilters(group, shown)}
+            </div>
+          ))}
           {list.data?.mpnAmbiguous && (
             <Alert kind="warning">
               {L(
@@ -1060,7 +1236,7 @@ function ArticleWorkspace({
                   )}
             </Alert>
           )}
-          {(preference.status === "load-error" ||
+          {!studioActive && (preference.status === "load-error" ||
             preference.status === "save-error") && (
             <Alert kind="warning">
               <p>
@@ -1084,7 +1260,7 @@ function ArticleWorkspace({
               </Button>
             </Alert>
           )}
-          {preference.status === "saving" && (
+          {!studioActive && preference.status === "saving" && (
             <span className={styles.help} role="status">
               {L(
                 "Spalteneinstellungen werden gespeichert …",
@@ -1099,12 +1275,25 @@ function ArticleWorkspace({
               locale={locale}
             />
           )}
-          <ConfigurableTable
+          {studioActive && <StudioTableTools model={studio} returnTo={returnTo} locale={locale} />}
+          <ConfigurableTable<ArticleRow, ArticleDisplayColumn>
             label={L("Artikel", "Articles")}
             rows={list.data?.items ?? []}
             columns={columns}
-            view={preference.view}
+            view={effectiveView}
             defaults={defaultArticleView}
+            presentation={studioLayout ? {
+              id: articleListTable.id,
+              className: studioTableClassName(studioLayout),
+              sortColumns: studioSortableIds,
+              columnStyle: (id) => studioColumnStyle(studio.columns, id),
+              pin: (id) => studioColumnsById.get(id)?.pin,
+              format: (id) => studioColumnsById.get(id)?.format,
+              align: (id) => {
+                const align = studioColumnsById.get(id)?.align;
+                return align === "right" ? "end" : align === "left" ? "start" : align;
+              },
+            } : undefined}
             onViewChange={changeView}
             rowId={(row) => row.id}
             rowLabel={(row) => `${row.sku} · ${row.name}`}
@@ -1120,7 +1309,7 @@ function ArticleWorkspace({
                   }
                 : undefined
             }
-            loading={list.loading || preference.status === "loading"}
+            loading={list.loading || !studio.ready || tableDefaultsPending || (!studioActive && preference.status === "loading")}
             empty={
               !list.error && (
                 <Empty

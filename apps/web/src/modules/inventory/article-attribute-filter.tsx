@@ -90,14 +90,16 @@ export function ArticleAttributeFilter({
   locale,
   value,
   onChange,
+  initiallyOpen,
 }: {
   base: string;
   locale: Locale;
   value: AttributeFilter[];
+  initiallyOpen?: boolean;
   onChange: (filters: AttributeFilter[]) => void;
 }) {
   const de = locale === "de";
-  const [opened, setOpened] = useState(value.length > 0);
+  const [opened, setOpened] = useState(initiallyOpen ?? (value.length > 0));
   return (
     <details
       open={opened}

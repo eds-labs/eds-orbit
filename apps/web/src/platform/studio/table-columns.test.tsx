@@ -20,7 +20,7 @@ describe("Studio table column presentation", () => {
     expect(
       validateStudioTableLayout(
         articleListTable,
-        updateStudioColumn(result, "sku", { visible: false }),
+        updateStudioColumn(result, "name", { visible: false }),
       ).ok,
     ).toBe(false);
   });

@@ -37,16 +37,35 @@
 }
 
 .table th {
+  white-space: normal;
+  padding: 0 10px;
+}
+
+.stackedTable th {
   position: sticky;
   inset-block-start: 0;
   z-index: 1;
+}
+
+.table [data-studio-format="truncate"] .truncatedValue {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+}
+
+.table [data-studio-format="wrap"] {
+  overflow-wrap: anywhere;
   white-space: normal;
-  padding: 0 10px;
 }
 
 .table td {
   padding: 8px 10px;
   overflow-wrap: anywhere;
+}
+
+.table [data-align="center"] {
+  text-align: center;
 }
 
 .table [data-align="end"] {
@@ -61,6 +80,10 @@
 .table tbody tr[data-active] {
   background: color-mix(in srgb, var(--primary) 12%, var(--surface));
   box-shadow: inset 3px 0 var(--primary);
+}
+
+.table tbody tr[data-active] td[data-studio-pin] {
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
 }
 
 .sortButton {
@@ -202,28 +225,28 @@
     scrollbar-gutter: auto;
   }
 
-  .table {
+  .stackedTable {
     min-width: 0 !important;
   }
 
-  .table colgroup {
+  .stackedTable colgroup {
     display: none;
   }
 
-  .table :global(thead) button {
+  .stackedTable :global(thead) button {
     display: none;
   }
 
-  .table :global(thead) th {
+  .stackedTable :global(thead) th {
     position: static;
   }
 
-  .table :global(tbody) > tr > td[data-align="end"]:not([data-primary]) {
+  .stackedTable :global(tbody) > tr > td[data-align="end"]:not([data-primary]) {
     grid-column: auto;
     text-align: start;
   }
 
-  .table :global(tbody) > tr > td[data-primary] {
+  .stackedTable :global(tbody) > tr > td[data-primary] {
     grid-column: 1 / -1;
     grid-row: 1;
     text-align: start;

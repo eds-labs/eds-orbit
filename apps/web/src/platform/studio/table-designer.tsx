@@ -54,6 +54,45 @@ function initialSnapshot(detail: StudioTableDetail, locale: Locale): Snapshot {
   };
 }
 
+const exampleNames = {
+  de: [
+    "Hydraulischer Drucksensor",
+    "Digitaler Durchflussmesser",
+    "Adapter für Messanschluss",
+    "Temperaturfühler",
+    "Montagesatz Edelstahl",
+  ],
+  en: [
+    "Hydraulic pressure sensor",
+    "Digital flow meter",
+    "Gauge port adapter",
+    "Temperature probe",
+    "Stainless mounting kit",
+  ],
+};
+
+function previewValue(
+  definition: StudioTableDefinition,
+  field: StudioTableDefinition["columns"][number],
+  row: number,
+  locale: Locale,
+) {
+  if (definition.id === "inventory.article.list") {
+    if (field.id === "sku") return `ORB-${1042 + row}`;
+    if (field.id === "name") return exampleNames[locale][row];
+  }
+  if (definition.id === "inventory.article.stock" && field.id === "location") {
+    return locale === "de"
+      ? `Lagerbereich ${row + 1}`
+      : `Warehouse zone ${row + 1}`;
+  }
+  const sample = field.sample;
+  if (typeof sample === "number" && field.renderer !== "percent")
+    return sample + row * 3;
+  if (typeof sample === "boolean") return row % 2 === 0 && sample;
+  return sample;
+}
+
 function TablePreview({
   definition,
   layout,
@@ -87,6 +126,7 @@ function TablePreview({
   return (
     <div
       className={styles.scroll}
+      data-preview-size={width}
       role="region"
       tabIndex={0}
       aria-label={de ? "Tabellenvorschau" : "Table preview"}
@@ -94,7 +134,15 @@ function TablePreview({
     >
       <table
         className={`${styles.preview} ${studioTableClassName(previewLayout)}`}
+        style={{
+          width: columns.reduce((total, column) => total + column.width, 0),
+        }}
       >
+        <colgroup>
+          {columns.map(({ id, width }) => (
+            <col key={id} style={{ width }} />
+          ))}
+        </colgroup>
         <thead>
           <tr>
             {columns.map((column) => {
@@ -107,7 +155,7 @@ function TablePreview({
                   key={column.id}
                   data-studio-pin={column.pin}
                   style={studioColumnStyle(columns, column.id)}
-                  aria-selected={selectedId === column.id}
+                  data-selected={selectedId === column.id ? "true" : undefined}
                   onDragOver={(event) => {
                     if (dragging.current) event.preventDefault();
                   }}
@@ -122,6 +170,7 @@ function TablePreview({
                 >
                   <button
                     type="button"
+                    aria-pressed={selectedId === column.id}
                     draggable={editable}
                     onClick={() => onSelect(column.id)}
                     onDragStart={(event) => {
@@ -170,13 +219,7 @@ function TablePreview({
               {columns.map((column) => {
                 const field = registered.get(column.id);
                 if (!field) return null;
-                const sample = field.sample;
-                const value =
-                  typeof sample === "number" && field.renderer !== "percent"
-                    ? sample + index * 3
-                    : typeof sample === "boolean"
-                      ? index % 2 === 0 && sample
-                      : sample;
+                const value = previewValue(definition, field, index, locale);
                 return (
                   <td
                     key={column.id}
@@ -218,43 +261,16 @@ function ColumnLibrary({
   const [category, setCategory] = useState("");
   const query = search.trim().toLocaleLowerCase(locale);
   const categories = [
-    ...new Set(definition.columns.map(({ renderer }) => renderer)),
+    ...new Set(definition.columns.map((column) => column.category[locale])),
   ].sort();
   const results = definition.columns.filter(
     (column) =>
-      (!category || column.renderer === category) &&
+      (!category || column.category[locale] === category) &&
       (!query ||
         `${column.label[locale]} ${column.id} ${column.description[locale]}`
           .toLocaleLowerCase(locale)
           .includes(query)),
   );
-  const labels: Record<string, string> = de
-    ? {
-        text: "Text",
-        integer: "Ganzzahl",
-        decimal: "Dezimalzahl",
-        quantity: "Menge",
-        status: "Status",
-        tags: "Tags",
-        boolean: "Ja / Nein",
-        date: "Datum",
-        linked: "Verknüpfung",
-        computed: "Berechnet",
-        compound: "Zusammengesetzt",
-      }
-    : {
-        text: "Text",
-        integer: "Integer",
-        decimal: "Decimal",
-        quantity: "Quantity",
-        status: "Status",
-        tags: "Tags",
-        boolean: "Yes / no",
-        date: "Date",
-        linked: "Linked data",
-        computed: "Calculated",
-        compound: "Composite",
-      };
   return (
     <aside
       className={styles.readingSurface}
@@ -273,7 +289,7 @@ function ColumnLibrary({
           onChange={(event) => setSearch(event.target.value)}
         />
         <label htmlFor="studio-table-category">
-          {de ? "Spaltentyp" : "Column type"}
+          {de ? "Kategorie" : "Category"}
         </label>
         <select
           id="studio-table-category"
@@ -281,10 +297,10 @@ function ColumnLibrary({
           value={category}
           onChange={(event) => setCategory(event.target.value)}
         >
-          <option value="">{de ? "Alle Typen" : "All types"}</option>
+          <option value="">{de ? "Alle Kategorien" : "All categories"}</option>
           {categories.map((type) => (
             <option value={type} key={type}>
-              {labels[type] ?? type}
+              {type}
             </option>
           ))}
         </select>

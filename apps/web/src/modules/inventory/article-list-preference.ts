@@ -79,14 +79,15 @@ const writes = new Map<string, Promise<void>>();
 
 type Result = "loading" | "ready" | "saving" | "load-error" | "save-error";
 
-export function useArticleListPreference(scopeKey: string, path: string) {
-  return useInventoryListPreference(scopeKey, path, defaultArticleView);
+export function useArticleListPreference(scopeKey: string, path: string, enabled = true) {
+  return useInventoryListPreference(scopeKey, path, defaultArticleView, enabled);
 }
 
 export function useInventoryListPreference<Id extends string>(
   scopeKey: string,
   path: string,
   defaults: TableView<Id>,
+  enabled = true,
 ) {
   const [view, setView] = useState(defaults);
   const [status, setStatus] = useState<Result>("loading");
@@ -94,6 +95,7 @@ export function useInventoryListPreference<Id extends string>(
   const [loadAttempt, setLoadAttempt] = useState(0);
   const latest = useRef(defaults);
   useEffect(() => {
+    if (!enabled) return;
     const abort = new AbortController();
     const startedAt = revision.current;
     async function read() {
@@ -115,7 +117,7 @@ export function useInventoryListPreference<Id extends string>(
     }
     void read();
     return () => abort.abort();
-  }, [scopeKey, path, loadAttempt, defaults]);
+  }, [scopeKey, path, loadAttempt, defaults, enabled]);
 
   function update(next: TableView<Id>) {
     latest.current = next;

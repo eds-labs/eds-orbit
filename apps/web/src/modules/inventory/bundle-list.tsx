@@ -1,3 +1,5 @@
+import { StudioNativeFilters } from "@/platform/studio/table-native-filters";
+import type { StudioTableFilterState } from "../../../../../packages/studio/src/table.ts";
 import { useId, type FormEvent } from "react";
 import { Button, Field, FieldLabel } from "@/components/ui/primitives";
 import type { Locale } from "@/lib/i18n";
@@ -62,10 +64,14 @@ export function BundleListFilters({
   value,
   location,
   onChange,
+  initiallyOpen,
+  studioFilters,
 }: {
   locale: Locale;
   value: BundleFilters;
   location: string;
+  initiallyOpen?: boolean;
+  studioFilters?: readonly StudioTableFilterState[];
   onChange: (filters: BundleFilters) => void;
 }) {
   const L = (de: string, en: string) => (locale === "de" ? de : en);
@@ -84,14 +90,15 @@ export function BundleListFilters({
   }
 
   return (
-    <details>
+    <details open={initiallyOpen}>
       <summary>{L("Handelssets filtern", "Filter trade bundles")}</summary>
       <form
         className={styles.filters}
         key={JSON.stringify([value, location])}
         onSubmit={submit}
       >
-        <Field>
+        <StudioNativeFilters filters={studioFilters} groupClassName={styles.filters} locale={locale}>
+        <Field key="bundleStatus">
           <FieldLabel htmlFor={id + "-status"}>
             {L("Stücklistenstatus", "Bill of materials status")}
           </FieldLabel>
@@ -109,7 +116,7 @@ export function BundleListFilters({
             ))}
           </select>
         </Field>
-        <Field>
+        <Field key="bundleMissingComponents">
           <FieldLabel htmlFor={id + "-missing"}>
             {L("Fehlende Komponenten", "Missing components")}
           </FieldLabel>
@@ -138,6 +145,7 @@ export function BundleListFilters({
             </p>
           )}
         </Field>
+        </StudioNativeFilters>
         <Button type="submit" variant="outline" size="sm">
           {L("Filter anwenden", "Apply filters")}
         </Button>

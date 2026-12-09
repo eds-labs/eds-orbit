@@ -27,7 +27,9 @@ for (const port of [4320, 4321]) {
 }
 const children: ChildProcess[] = [];
 const studioMode = process.env.E2E_STUDIO;
-const advancedStudio = studioMode === "advanced" || studioMode === "full";
+const tables = studioMode === "tables";
+const fullStudio = studioMode === "full" || tables;
+const advancedStudio = studioMode === "advanced" || fullStudio;
 const env = {
   ...process.env,
   ORBIT_API_ORIGIN: "http://127.0.0.1:4321",
@@ -41,7 +43,8 @@ const env = {
     ? {
         E2E_INVENTORY: "1",
         ORBIT_STUDIO_ARTICLE: studioMode === "off" ? "false" : "true",
-        ORBIT_STUDIO_ARTICLE_FULL: studioMode === "full" ? "true" : "false",
+        ORBIT_STUDIO_ARTICLE_FULL: fullStudio ? "true" : "false",
+        ORBIT_STUDIO_TABLES: tables ? "true" : "false",
         ORBIT_STUDIO_ADVANCED: advancedStudio ? "true" : "false",
         ORBIT_STUDIO_PARTNER: advancedStudio ? "true" : "false",
       }
@@ -136,8 +139,12 @@ try {
   await ready(web, "http://localhost:4320");
   if (studioMode) {
     const spec = (name: string) => `apps/web/tests/${name}.spec.ts`;
-    const cases =
-      studioMode === "full"
+    const cases = tables
+      ? [
+          spec("orbit-studio-table-designer"),
+          spec("orbit-studio-table-references"),
+        ]
+      : studioMode === "full"
         ? [spec("orbit-studio-full")]
         : studioMode === "advanced"
           ? [spec("orbit-studio-advanced"), spec("orbit-studio-crm")]
@@ -147,6 +154,7 @@ try {
         spec("inventory-article-master"),
         spec("orbit-studio-crm"),
         spec("orbit-studio-full"),
+        spec("orbit-studio-table-designer"),
       );
     }
     await run(cases);

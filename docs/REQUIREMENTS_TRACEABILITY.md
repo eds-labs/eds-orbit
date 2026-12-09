@@ -1,5 +1,15 @@
 # Requirements traceability
 
+## Orbit Studio 04 table designer (local, 2026-12-09)
+
+| Requirement | Implementation / verification |
+| --- | --- |
+| UX-001 and UX-002 | Stable column IDs, visibility, alignment, order, width and pinning for the three reference tables. See `table.test.ts` and `orbit-studio-table-designer.spec.ts`. |
+| UX-003 and CF-021 | Scoped personal views and defaults, declarative filters and existing native query adapters. See `orbit-studio-tables.integration.test.ts` and `orbit-studio-table-references.spec.ts`. |
+| UX-015 | Studio entitlement and owning table authorization, tenant scope, and validated document projection. See `orbit-studio-tables.integration.test.ts`. |
+
+See the [catalog and coverage](erp/requirements/orbit-studio-04-table-catalog.md) and [implementation record](plans/ORBIT_STUDIO_04.md).
+
 ## Orbit Studio 03 full article workspace (local, 2026-12-09)
 
 | Requirement | Implementation / verification |

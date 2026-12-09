@@ -34,6 +34,9 @@
   padding: 0;
   margin: 0;
   list-style: none;
+  max-height: min(57vh, 36rem);
+  overflow: auto;
+  padding-inline-end: 0.35rem;
 }
 
 .quickColumns > li {
@@ -162,7 +165,6 @@
   border-collapse: separate;
   border-spacing: 0;
   width: max-content;
-  min-width: 100%;
 }
 .preview th,
 .preview td {
@@ -188,7 +190,7 @@
   text-align: start;
   overflow-wrap: anywhere;
 }
-.preview th[aria-selected="true"] {
+.preview th[data-selected="true"] {
   box-shadow: inset 0 -3px var(--primary);
 }
 .preview th[style*="sticky"] {
@@ -349,4 +351,23 @@
 }
 .table.tallRow td {
   height: 3.25rem;
+}
+
+/* Keep the horizontal scroll usable when fixed columns would cover a phone viewport. */
+.scroll[data-preview-size="mobile"] .table [data-studio-pin] {
+  position: static !important;
+  inset-inline: auto !important;
+}
+.scroll[data-preview-size="mobile"] .table.stickyHeader th[data-studio-pin] {
+  position: sticky !important;
+}
+
+@media (max-width: 760px) {
+  .table [data-studio-pin] {
+    position: static !important;
+    inset-inline: auto !important;
+  }
+  .table.stickyHeader th[data-studio-pin] {
+    position: sticky !important;
+  }
 }

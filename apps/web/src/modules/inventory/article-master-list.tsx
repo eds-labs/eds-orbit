@@ -1,5 +1,8 @@
 "use client";
 
+import { StudioNativeFilters } from "@/platform/studio/table-native-filters";
+import type { StudioTableFilterState } from "../../../../../packages/studio/src/table.ts";
+
 import { useId, useState, type FormEvent } from "react";
 import { Button, Input } from "@/components/ui/primitives";
 import type { Locale } from "@/lib/i18n";
@@ -59,19 +62,23 @@ export function ArticleMasterFilter({
   locale,
   value,
   onChange,
+  initiallyOpen,
+  studioFilters,
 }: {
   base: string;
   locale: Locale;
   value: ArticleMasterFilters;
+  initiallyOpen?: boolean;
+  studioFilters?: readonly StudioTableFilterState[];
   onChange: (filters: ArticleMasterFilters) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen ?? false);
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const count = Object.values(value).filter(
     (entry) => entry !== undefined && entry !== "",
   ).length;
   return (
-    <details onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>
         {L("Allgemeine Stammdaten filtern", "Filter general master data")}
         {count > 0 && " (" + count + ")"}
@@ -83,6 +90,7 @@ export function ArticleMasterFilter({
           locale={locale}
           value={value}
           active={count > 0}
+          studioFilters={studioFilters}
           onChange={onChange}
         />
       )}
@@ -95,12 +103,14 @@ function MasterFiltersForm({
   locale,
   value,
   active,
+  studioFilters,
   onChange,
 }: {
   base: string;
   locale: Locale;
   value: ArticleMasterFilters;
   active: boolean;
+  studioFilters?: readonly StudioTableFilterState[];
   onChange: (filters: ArticleMasterFilters) => void;
 }) {
   const L = (de: string, en: string) => (locale === "de" ? de : en);
@@ -147,6 +157,7 @@ function MasterFiltersForm({
 
   return (
     <form className={styles.filters} onSubmit={submit}>
+      <StudioNativeFilters filters={studioFilters} groupClassName={styles.filters} locale={locale}>
       {(Object.keys(enumControls) as (keyof typeof enumControls)[]).map(
         (field) => (
           <div className={styles.searchField} key={field}>
@@ -188,7 +199,7 @@ function MasterFiltersForm({
           </select>
         </div>
       ))}
-      <div className={styles.searchField}>
+      <div key="taxClassId" className={styles.searchField}>
         <label className="field-label" htmlFor={id + "-taxClassId"}>
           {fieldLabel("taxClassId")}
         </label>
@@ -220,7 +231,7 @@ function MasterFiltersForm({
           retry={catalog.refresh}
         />
       )}
-      <div className={styles.searchField}>
+      <div key="originCountry" className={styles.searchField}>
         <label className="field-label" htmlFor={id + "-originCountry"}>
           {fieldLabel("originCountry")}
         </label>
@@ -234,7 +245,7 @@ function MasterFiltersForm({
           <CountryOptions locale={locale} />
         </select>
       </div>
-      <div className={styles.searchField}>
+      <div key="customsCode" className={styles.searchField}>
         <label className="field-label" htmlFor={id + "-customsCode"}>
           {fieldLabel("customsCode")}
         </label>
@@ -260,6 +271,7 @@ function MasterFiltersForm({
           />
         </div>
       ))}
+      </StudioNativeFilters>
       <div className={styles.searchActions}>
         <Button type="submit" variant="outline">
           {L("Stammdatenfilter anwenden", "Apply master data filters")}

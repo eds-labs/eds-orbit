@@ -500,3 +500,98 @@ published layouts and deep links keep their meaning.
 
 The [implementation record](plans/ORBIT_STUDIO_03.md) provides the coverage
 matrix, exceptions, local verification and manual acceptance steps.
+
+## Studio 04 table layouts
+
+`ORBIT_STUDIO_TABLES` defaults to `false`. When enabled, Orbit Studio lists the
+registered project tables next to the form layouts. Each native table retains
+its data adapter and semantic HTML table. The specialized editor works with
+column and filter IDs and a synthetic preview. Puck remains responsible for
+composition of detail layouts. A table inside a registered detail component
+uses its own Studio layout history.
+
+The first tables are `inventory.article.list`, `crm.partner.list` and
+`inventory.article.stock`. The [table catalog](erp/requirements/orbit-studio-04-table-catalog.md)
+lists their 52 active columns, 41 filters, 40 sort keys, protected controls and
+exceptions. The [coverage matrix](erp/requirements/orbit-studio-04-coverage.json)
+is checked against the registries by a unit test.
+
+Schema 1 stores `tableId`, ordered column IDs, visibility, bounded widths, pinning,
+approved formatting and alignment, registered sort IDs and directions, approved
+filter options and presentation tokens. The existing Studio layout head stores
+the project and organization, and its revisions store draft/published state,
+version and audit metadata. Server-side validation precedes changes. Publication
+uses the same project transaction and expected revision as forms. Reset uses
+metadata for the delivered standard. On incompatible stored data the active
+endpoint uses the allowed standard configuration. Deprecated or removed optional
+placements are reconciled on read. New optional IDs are offered in the library
+while custom publications keep their saved placements.
+
+Personal preferences store a user's quick layout and up to 12 named views in the
+existing user-scoped project preference model. The personal revision protects
+multiple browser tabs from overwriting one another. A displayed table uses the
+selected personal view, quick preference or project layout. The configured
+personal default is selected when the table opens. Compatible old column order,
+visibility, widths and sort are imported on read if the user has no table
+preferences yet. A personal save never changes the publication or old settings.
+The original table uses its original preferences when the flag is disabled.
+Designer entitlement is checked for Studio operations. An authorized table user
+can read a published runtime and manage personal preferences without that
+entitlement.
+
+### How to register a Studio table
+
+Declare the stable table and view IDs, owning module, entity, localized names,
+license and read/write permissions in `packages/studio/src/table-references.ts`.
+Declare an adapter ID for the owning native API or parent record. Register the
+availability gate and permissions at the API composition root. Bind the native
+frontend table to `useStudioTable` and `StudioTableTools`. Keep the native entry
+point usable without a publication, with the flag disabled, or after an error.
+Use a server sort applied before pagination, existing row identity and the
+module's query contract. Test that changing the layout does not add domain
+writes or fetch a result set beyond its page. Only declare export modes that
+already have an independently authorized endpoint.
+
+### How to register a table column
+
+Use a stable Column ID and refer to a Field ID when they share the same business
+meaning. Set widths, alignment and format bounds, synthetic samples, lifecycle
+status and permission metadata. Every column is mapped to the authorized row by
+the data owner. A table may use existing cell components for status, media or
+links. Only pass trusted module-provided links and authorized image resources to
+these components. Use the existing locale rules for quantities and dates. Keep
+a protected identifier visible. When adding an optional column, preserve the
+shape of existing custom layouts and add a registry coverage case.
+
+### How to register a table filter
+
+Declare a stable Filter ID, its allowed operator and operand types, query key
+and owning source. Map registered defaults to the existing typed query builder.
+Domain controls render and validate the actual query. Where a filter depends on
+category-specific inputs, keep those inputs in the native editor and record that
+rule in the catalog. Keep category navigation and explicit user search available.
+Test unsupported operators, unregistered keys and combinations of dependent
+filters against the existing API. Empty and invalid defaults must not widen
+access or silently move sorting to the browser.
+
+### How to integrate a table into a Studio component
+
+Keep the component's original context and data source. Use a separate table ID
+and call the table hook inside the owner component so the table layout is read
+only when the panel mounts. Keep booking, editing and lifecycle actions outside
+the read-only table. The concrete example is the stock-position list in the
+Inventory article's Studio panel, with its own publication and user preferences.
+
+### How to protect sensitive table data
+
+Gate the table and restricted metadata through the owning module's permission
+and entitlement checks, independently of the designer license. Define row reads
+and exports on the server. Hiding a column never determines the projected row.
+Avoid adding per-cell data requests or joining values from a more restricted
+endpoint to populate an optional column. Protected data may affect a search,
+filter, sort or export only when the owning server authorizes that operation.
+Inventory protects Purchasing costs by leaving them in the existing Purchasing
+workflow. CRM exposes the projected partner directory to its own eligible roles.
+
+See the [AP04 implementation record](plans/ORBIT_STUDIO_04.md) for deployment
+flag behavior, local acceptance and performance evidence.

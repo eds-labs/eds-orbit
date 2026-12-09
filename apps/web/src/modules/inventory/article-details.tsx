@@ -26,6 +26,14 @@ import type { CountryRestrictions } from "../../../../../packages/schemas/src/in
 import { ApiError } from "@/lib/api";
 import { useDocumentVisible } from "@/lib/use-document-visible";
 import { useShell } from "@/platform/shell/shell-context";
+import {
+  StudioTableCell,
+  StudioTableTools,
+  studioColumnStyle,
+  studioTableClassName,
+  useStudioTable,
+} from "@/platform/studio/table-runtime";
+import { articleStockTable } from "../../../../../packages/studio/src/table-references.ts";
 import { moduleUsable } from "@/platform/shell/routes";
 import { ArticleSources } from "./article-sources";
 import type { Locale } from "@/lib/i18n";
@@ -495,10 +503,20 @@ function Overview({
   );
 }
 
+const stockColumnIds = ["location", "onHand", "reserved", "available"] as const;
+type StockColumnId = (typeof stockColumnIds)[number];
+
+function isStockColumn(id: string): id is StockColumnId {
+  return stockColumnIds.some((key) => key === id);
+}
+
 function Positions({
   article,
   locations,
   base,
+  projectId,
+  studioEnabled,
+  returnTo,
   write,
   locale,
   onChanged,
@@ -507,6 +525,9 @@ function Positions({
   article: ArticleDetail;
   locations: string[];
   base: string;
+  projectId: string;
+  studioEnabled: boolean;
+  returnTo: string;
   write: boolean;
   locale: Locale;
   onChanged: (detail?: ArticleDetail) => void;
@@ -514,6 +535,18 @@ function Positions({
   L: Localize;
 }) {
   const id = useId();
+  const studio = useStudioTable(projectId, articleStockTable.id, studioEnabled);
+  const stockLayout = studioEnabled ? studio.layout : undefined;
+  const stockColumns = stockLayout ? studio.columns.flatMap((config) => {
+    const column = studio.definition?.columns.find(({ id }) => id === config.id);
+    return column && isStockColumn(config.id) ? [{
+      id: config.id,
+      column,
+      config,
+      style: studioColumnStyle(studio.columns, config.id),
+    }] : [];
+  }) : [];
+  const tableWidth = stockColumns.reduce((width, { config }) => width + config.width, 0);
   const [location, setLocation] = useState("");
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<
@@ -553,6 +586,7 @@ function Positions({
           "Stock positions at all locations",
         )}
       </h3>
+      {stockLayout && <StudioTableTools model={studio} locale={locale} returnTo={returnTo} />}
       {article.positions.length ? (
         <div
           className="table-wrap"
@@ -560,7 +594,39 @@ function Positions({
           aria-label={L("Lagerpositionen", "Stock positions")}
           tabIndex={0}
         >
-          <table
+          {stockLayout ? (
+            <table
+              className={`table-plain-head ${studioTableClassName(stockLayout) ?? ""}`}
+              data-studio-table={articleStockTable.id}
+              style={{ width: tableWidth, minWidth: tableWidth, tableLayout: "fixed" }}
+              aria-label={L("Lagerpositionen", "Stock positions")}
+            >
+              <colgroup>
+                {stockColumns.map(({ id, config }) => <col key={id} style={{ width: config.width }} />)}
+              </colgroup>
+              <thead>
+                <tr>
+                  {stockColumns.map(({ id, column, config, style }) => (
+                    <th key={id} scope="col" style={style} data-studio-pin={config.pin}>
+                      {config.label ?? column.label[locale]}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {article.positions.map((position) => (
+                  <tr key={position.id}>
+                    {stockColumns.map(({ id, column, config, style }) => (
+                      <td key={id} style={style} data-studio-pin={config.pin} data-studio-format={config.format}>
+                        <StudioTableCell column={column} config={config} value={position[id]}
+                          locale={locale} unit={id !== "location" && config.format !== "number" ? article.unit : undefined} />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : <table
             className={`table-plain-head stacked-table ${styles.stockTable}`}
             role="table"
           >
@@ -595,7 +661,7 @@ function Positions({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table>}
         </div>
       ) : (
         <p>
@@ -1682,10 +1748,12 @@ export function ArticleDetails({
         errorField={draft.issue?.kind === "invalid-content" ? draft.issue.contentField : undefined}
         errorLocale={draft.issue?.kind === "invalid-content" ? draft.issue.locale : undefined} />
     ) : <p>{L("Artikeltexte sind nicht verfügbar.", "Article text is unavailable.")}</p>,
-    stockPositions: () => (
+    stockPositions: (controlId = id) => (
       <>
         {stockNotice}
         <Positions key={detail.id} article={detail} locations={locations} base={base}
+          projectId={projectId} studioEnabled={controlId === studioId && features?.studioTables === true}
+          returnTo={articleHref(projectId, detail.id) + (params.size ? `?${params}` : "")}
           write={write && !stockRestriction} locale={locale} onChanged={onChanged} L={L} />
       </>
     ),

@@ -73,3 +73,10 @@ Preserve server authorization and permission-based controls. Use synthetic data 
 ## Abschlusskriterien
 
 The affected views follow the existing Orbit patterns. Relevant layout and interaction checks pass, and the report makes any verification gaps clear.
+
+For tables explicitly enabled for Orbit Studio, use the shared column editor
+and scoped preference contract. Register new columns and filters instead of
+adding local preference storage. Preserve accessible row and column semantics,
+keyboard resizing and reordering, and a focusable scroll region for pinned
+columns. Verify the native off-flag path and continuity across publication and
+personal adjustments. See [Studio table layouts](../../../docs/ORBIT_STUDIO.md#studio-04-table-layouts).

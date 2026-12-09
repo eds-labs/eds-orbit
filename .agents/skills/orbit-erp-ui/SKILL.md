@@ -53,3 +53,11 @@ matrix. Protect the original data owner, validation, license and write boundary.
 Optional additions belong in the delivered standard where useful. Existing
 custom publications keep their saved placements. Add a compatibility check for
 newly mandatory input. See the [full article integration](../../../docs/ORBIT_STUDIO.md#studio-03-full-article-workspace).
+
+For a Studio-enabled table, register new eligible columns and filters with
+stable IDs, authorized projections and approved formats as part of the owning
+feature. Preserve the native adapter for paging, category navigation, filters,
+sort, record selection and actions. Validate saved layouts and user preferences
+against the effective permissions. Update the table coverage catalog when
+adding a supported control or a documented exception. See the [Orbit Studio
+table integration guides](../../../docs/ORBIT_STUDIO.md#studio-04-table-layouts).

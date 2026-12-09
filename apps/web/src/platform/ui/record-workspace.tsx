@@ -7,6 +7,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type DragEvent,
   type ReactNode,
 } from "react";
@@ -63,6 +64,16 @@ export type TableView<Id extends string> = {
   sort: { id: Id; direction: "asc" | "desc" };
 };
 
+export type TablePresentation<Id extends string> = {
+  id: string;
+  className?: string;
+  sortColumns: readonly Id[];
+  columnStyle: (id: Id, header: boolean) => CSSProperties | undefined;
+  pin: (id: Id) => "left" | "right" | undefined;
+  format: (id: Id) => string | undefined;
+  align: (id: Id) => "start" | "center" | "end" | undefined;
+};
+
 const scrollPositions = new Map<string, { left: number; top: number }>();
 const minimumWidth = 80;
 const maximumWidth = 600;
@@ -83,6 +94,7 @@ export function ConfigurableTable<Row, Id extends string>({
   empty,
   locale,
   scrollKey,
+  presentation,
 }: {
   label: string;
   rows: Row[];
@@ -102,6 +114,7 @@ export function ConfigurableTable<Row, Id extends string>({
   empty?: ReactNode;
   locale: Locale;
   scrollKey?: string;
+  presentation?: TablePresentation<Id>;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const restored = useRef<string | undefined>(undefined);
@@ -123,6 +136,10 @@ export function ConfigurableTable<Row, Id extends string>({
   const configured = view.columns.filter((column) => byId.has(column.id));
   const visible = configured.filter((column) => column.visible);
   const opener = visible.find(({ id }) => byId.get(id)?.primary) ?? visible[0];
+  const columnWidth = visible.reduce((width, column) => width + column.width, 0);
+  const sortableColumns = presentation
+    ? columns.filter(({ id }) => presentation.sortColumns.includes(id))
+    : columns;
 
   function sort(id: Id, direction: "asc" | "desc") {
     onViewChange({ ...view, sort: { id, direction } });
@@ -149,10 +166,13 @@ export function ConfigurableTable<Row, Id extends string>({
 
   return (
     <div className={styles.tableSurface}>
+      {(!presentation || sortableColumns.length > 0) && (
       <details className={styles.columnSettings}>
         <summary>
           <SlidersHorizontal aria-hidden="true" size={16} />
-          {L("Spalten und Sortierung", "Columns and sorting")}
+          {presentation
+            ? L("Sortierung", "Sorting")
+            : L("Spalten und Sortierung", "Columns and sorting")}
         </summary>
         <div className={styles.columnControls}>
           <div className={styles.sortControls}>
@@ -165,7 +185,7 @@ export function ConfigurableTable<Row, Id extends string>({
                   sort(event.currentTarget.value as Id, view.sort.direction)
                 }
               >
-                {columns.map(({ id, label: title }) => (
+                {sortableColumns.map(({ id, label: title }) => (
                   <option key={id} value={id}>
                     {title}
                   </option>
@@ -189,6 +209,7 @@ export function ConfigurableTable<Row, Id extends string>({
               </select>
             </label>
           </div>
+          {!presentation && <>
           <ul className={styles.columnList}>
             {configured.map(({ id, width, visible: shown }, index) => {
               const title = byId.get(id)!.label;
@@ -256,8 +277,10 @@ export function ConfigurableTable<Row, Id extends string>({
               "Restore default columns",
             )}
           </Button>
+          </>}
         </div>
       </details>
+      )}
       <div
         ref={box}
         className={`table-wrap ${styles.tableScroll}`}
@@ -275,14 +298,19 @@ export function ConfigurableTable<Row, Id extends string>({
         }}
       >
         <table
-          className={`table-plain-head stacked-table ${styles.table}`}
+          className={cn(
+            "table-plain-head",
+            styles.table,
+            presentation?.className,
+            !presentation && "stacked-table",
+            !presentation && styles.stackedTable,
+          )}
           aria-label={label}
+          data-studio-table={presentation?.id}
           role="table"
           style={{
-            minWidth: visible.reduce(
-              (width, column) => width + column.width,
-              0,
-            ),
+            minWidth: columnWidth,
+            ...(presentation ? { width: columnWidth } : {}),
           }}
         >
           <colgroup>
@@ -297,21 +325,24 @@ export function ConfigurableTable<Row, Id extends string>({
                 const current = view.sort.id === id;
                 const descending = view.sort.direction === "desc";
                 const Direction = descending ? ArrowDown : ArrowUp;
+                const sortable = sortableColumns.includes(column);
                 return (
                   <th
                     key={id}
                     scope="col"
                     role="columnheader"
-                    data-align={column.align}
+                    data-align={presentation?.align(id) ?? column.align}
+                    data-studio-pin={presentation?.pin(id)}
+                    style={presentation?.columnStyle(id, true)}
                     aria-sort={
-                      current
+                      current && sortable
                         ? descending
                           ? "descending"
                           : "ascending"
                         : undefined
                     }
                   >
-                    <button
+                    {sortable ? <button
                       className={styles.sortButton}
                       type="button"
                       onClick={() =>
@@ -320,8 +351,8 @@ export function ConfigurableTable<Row, Id extends string>({
                     >
                       {column.label}
                       {current && <Direction size={14} aria-hidden="true" />}
-                    </button>
-                    <span className={styles.mobileHeader}>{column.label}</span>
+                    </button> : column.label}
+                    {!presentation && <span className={styles.mobileHeader}>{column.label}</span>}
                   </th>
                 );
               })}
@@ -346,14 +377,22 @@ export function ConfigurableTable<Row, Id extends string>({
                   {visible.map((setting) => {
                     const column = byId.get(setting.id)!;
                     const primary = setting.id === opener?.id;
+                    const value = column.render(row);
+                    const format = presentation?.format(setting.id);
+                    const visibleValue = format === "truncate" && typeof value === "string"
+                      ? <span className={styles.truncatedValue} title={value}>{value}</span>
+                      : value;
                     return (
                       <td
                         key={setting.id}
                         role="cell"
-                        data-align={column.align}
+                        data-align={presentation?.align(setting.id) ?? column.align}
+                        data-studio-pin={presentation?.pin(setting.id)}
+                        data-studio-format={format}
+                        style={presentation?.columnStyle(setting.id, false)}
                         data-primary={primary || undefined}
                       >
-                        {!primary && (
+                        {!presentation && !primary && (
                           <span
                             className={styles.mobileLabel}
                             aria-hidden="true"
@@ -373,10 +412,10 @@ export function ConfigurableTable<Row, Id extends string>({
                               onSelect(row);
                             }}
                           >
-                            {column.render(row)}
+                            {visibleValue}
                           </button>
                         ) : (
-                          column.render(row)
+                          visibleValue
                         )}
                       </td>
                     );

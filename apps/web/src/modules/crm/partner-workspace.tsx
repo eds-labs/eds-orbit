@@ -33,6 +33,17 @@ import {
 } from "@/platform/ui/record-workspace";
 import { useRecordTransition } from "@/platform/ui/record-transition";
 import { studioDetailPath } from "@/platform/studio/api";
+import {
+  StudioTableCell,
+  StudioTableTools,
+  studioColumnStyle,
+  studioTableClassName,
+  useStudioTable,
+} from "@/platform/studio/table-runtime";
+import { studioTableFilterValues } from "../../../../../packages/studio/src/table.ts";
+import { partnerListTable } from "../../../../../packages/studio/src/table-references.ts";
+import { StudioNativeFilters } from "@/platform/studio/table-native-filters";
+import { partnerTableDefaults, type PartnerStatus, type PartnerView } from "./partner-table-layout";
 import { studioViewHref } from "@/platform/studio/paths";
 import {
   findStudioField,
@@ -99,7 +110,9 @@ type PartnerSection =
   | "conversation"
   | "customer_internal"
   | "supplier_internal";
-type ScopeFilter = "all" | "customer" | "supplier" | "multiple" | "blocked";
+function isPartnerColumn(id: string): id is Column {
+  return columns.some((column) => column === id);
+}
 const defaults: TableView<Column> = {
   columns: columns.map((id) => ({
     id,
@@ -109,8 +122,8 @@ const defaults: TableView<Column> = {
   sort: { id: "name", direction: "asc" },
 };
 
-function usePartnerPreferences(path: string) {
-  const resource = useResource<{ preference: TableView<Column> | null }>(path);
+function usePartnerPreferences(path: string, enabled: boolean) {
+  const resource = useResource<{ preference: TableView<Column> | null }>(enabled ? path : null);
   const [optimistic, setOptimistic] = useState<TableView<Column> | null>(null);
   const [failure, setFailure] = useState(false);
   const queue = useRef(Promise.resolve());
@@ -148,6 +161,7 @@ function usePartnerPreferences(path: string) {
     update,
     failure,
     readFailure: resource.error,
+    ready: Boolean(resource.data || resource.error),
     refresh: resource.refresh,
   };
 }
@@ -288,13 +302,53 @@ function ScopedWorkspace({
   const { owner, write } = useFinanceAccess();
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const base = `/projects/${project.id}/crm/partners`;
-  const preferences = usePartnerPreferences(base + "/list-preference");
   const [input, setInput] = useState("");
   const [q, setQ] = useState("");
-  const [view, setView] = useState<ScopeFilter>("all");
+  const [view, setView] = useState<PartnerView>("all");
+  const [status, setStatus] = useState<PartnerStatus>("");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState(initialPartnerId);
   const [full, setFull] = useState(initialPartnerId !== null);
+  const studioEnabled = features?.studioTables === true;
+  const studio = useStudioTable(project.id, partnerListTable.id, studioEnabled);
+  const studioLayout = studioEnabled && studio.definition ? studio.layout : undefined;
+  const preferences = usePartnerPreferences(base + "/list-preference", studio.ready && !studioLayout);
+  const [appliedTableDefaults, setAppliedTableDefaults] = useState("");
+  const tableDefaults = useMemo(
+    () => studioLayout ? partnerTableDefaults(studioTableFilterValues(studioLayout)) : null,
+    [studioLayout],
+  );
+  const tableDefaultsPending = Boolean(studioLayout && appliedTableDefaults !== studio.resetQueryKey);
+  useEffect(() => {
+    if (!studio.ready || !tableDefaultsPending || !tableDefaults) return;
+    setInput(tableDefaults.q);
+    setQ(tableDefaults.q);
+    setView(tableDefaults.view);
+    setStatus(tableDefaults.status);
+    setPage(1);
+    setAppliedTableDefaults(studio.resetQueryKey);
+  }, [studio.ready, studio.resetQueryKey, tableDefaults, tableDefaultsPending]);
+
+  const studioColumnsById = useMemo(
+    () => new Map(studio.columns.map((column) => [column.id, column])),
+    [studio.columns],
+  );
+  const studioSortableIds = (studio.definition?.sorts ?? [])
+    .map(({ id }) => id)
+    .filter((id): id is Column => isPartnerColumn(id) &&
+      studioLayout?.columns.find((column) => column.id === id)?.sortable !== false);
+  const studioSort = studioLayout?.sorting[0];
+  const effectiveSort =
+    studioLayout
+      ? studioSort && isPartnerColumn(studioSort.id) && studioSortableIds.includes(studioSort.id)
+        ? { id: studioSort.id, direction: studioSort.direction }
+        : defaults.sort
+      : preferences.view.sort;
+  const effectiveView: TableView<Column> = {
+    columns: studioLayout ? studio.columns.filter((column): column is typeof column & { id: Column } =>
+      isPartnerColumn(column.id)) : preferences.view.columns,
+    sort: effectiveSort,
+  };
   const [requestedSection, setSection] = useState<PartnerSection | "more">(
     initialSection,
   );
@@ -322,12 +376,17 @@ function ScopedWorkspace({
   const filters = new URLSearchParams({
     q,
     page: String(page),
-    sort: preferences.view.sort.id,
-    direction: preferences.view.sort.direction,
+    sort: effectiveSort.id,
+    direction: effectiveSort.direction,
   });
   if (view === "blocked") filters.set("status", "blocked");
-  else if (view !== "all") filters.set("role", view);
-  const listPath = base + "?" + filters;
+  else {
+    if (view !== "all") filters.set("role", view);
+    if (studioLayout && status) filters.set("status", status);
+  }
+  const listPath = !studio.ready || tableDefaultsPending || (!studioLayout && !preferences.ready)
+    ? null
+    : base + "?" + filters;
   const list = useResource<{
     items: PartnerRow[];
     total: number;
@@ -718,7 +777,7 @@ function ScopedWorkspace({
   if (otherGroups.length)
     quickTabs.push({ id: "more", label: L("Weitere", "More") });
   const activeQuickTab = core.find(({ id }) => id === section)?.id ?? "more";
-  const contexts: { id: ScopeFilter; label: string }[] = [
+  const contexts: { id: PartnerView; label: string }[] = [
     { id: "all", label: L("Alle Partner", "All partners") },
     { id: "customer", label: L("CRM-Etikett Kunde", "CRM label: customer") },
     {
@@ -742,7 +801,7 @@ function ScopedWorkspace({
         : "—";
   const statusLabel = (blocked: unknown) =>
     blocked ? L("Gesperrt", "Blocked") : L("Freigegeben", "Unblocked");
-  const tableColumns: TableColumn<PartnerRow, Column>[] = [
+  const nativeColumns: TableColumn<PartnerRow, Column>[] = [
     {
       id: "name",
       label: L("Name", "Name"),
@@ -770,6 +829,20 @@ function ScopedWorkspace({
       render: (row) => new Date(row.updatedAt).toLocaleDateString(locale),
     },
   ];
+
+  const tableColumns = studioLayout
+    ? nativeColumns.map((column) => {
+        const config = studioColumnsById.get(column.id);
+        const metadata = studio.definition?.columns.find(({ id }) => id === column.id);
+        return {
+          ...column,
+          label: config?.label ?? column.label,
+          render: column.id === "updatedAt" && metadata
+            ? (row: PartnerRow) => <StudioTableCell column={metadata} config={config} value={row.updatedAt} locale={locale} />
+            : column.render,
+        };
+      })
+    : nativeColumns;
 
   function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1001,6 +1074,7 @@ function ScopedWorkspace({
               value={view}
               onChange={(next) => {
                 setView(next);
+                setStatus("");
                 setPage(1);
               }}
             />
@@ -1092,7 +1166,8 @@ function ScopedWorkspace({
               </Button>
             )}
           </PageHead>
-          <form
+          <StudioNativeFilters filters={studioLayout?.filters} locale={locale}>
+          <form key="q"
             className="flex flex-wrap items-end gap-2"
             onSubmit={(event) => {
               event.preventDefault();
@@ -1113,7 +1188,28 @@ function ScopedWorkspace({
               {L("Suchen", "Search")}
             </Button>
           </form>
-          {preferences.failure && (
+          {studioLayout && (
+              <label key="status" className="grid gap-1">
+                {L("Partnerstatus", "Partner status")}
+                <select
+                  className="input"
+                  value={view === "blocked" ? "blocked" : status}
+                  onChange={(event) => {
+                    const value = event.currentTarget.value;
+                    if (view === "blocked") setView("all");
+                    setStatus(value === "active" || value === "blocked" ? value : "");
+                    setPage(1);
+                  }}
+                >
+                  <option value="">{L("Alle", "All")}</option>
+                  <option value="active">{L("Freigegeben", "Unblocked")}</option>
+                  <option value="blocked">{L("Gesperrt", "Blocked")}</option>
+                </select>
+              </label>
+          )}
+          </StudioNativeFilters>
+          {studioLayout && <StudioTableTools model={studio} locale={locale} returnTo={`/p/${project.id}/crm/partners`} />}
+          {!studioLayout && preferences.failure && (
             <Alert kind="error">
               <Button
                 type="button"
@@ -1127,7 +1223,7 @@ function ScopedWorkspace({
               </Button>
             </Alert>
           )}
-          {preferences.readFailure && (
+          {!studioLayout && preferences.readFailure && (
             <Alert kind="error">
               <Button
                 type="button"
@@ -1145,26 +1241,41 @@ function ScopedWorkspace({
               </Button>
             </Alert>
           ) : (
-            <ConfigurableTable
+            <ConfigurableTable<PartnerRow, Column>
               label={listTitle}
               rows={list.path === listPath ? (list.data?.items ?? []) : []}
               columns={tableColumns}
-              view={preferences.view}
+              view={effectiveView}
               defaults={defaults}
+              presentation={studioLayout ? {
+              id: partnerListTable.id,
+                className: studioTableClassName(studioLayout),
+                sortColumns: studioSortableIds,
+                columnStyle: (id) => studioColumnStyle(studio.columns, id),
+                pin: (id) => studioColumnsById.get(id)?.pin,
+                format: (id) => studioColumnsById.get(id)?.format,
+                align: (id) => {
+                  const align = studioColumnsById.get(id)?.align;
+                  return align === "right" ? "end" : align === "left" ? "start" : align;
+                },
+              } : undefined}
               onViewChange={(next) => {
                 if (
-                  next.sort.id !== preferences.view.sort.id ||
-                  next.sort.direction !== preferences.view.sort.direction
+                  next.sort.id !== effectiveSort.id ||
+                  next.sort.direction !== effectiveSort.direction
                 )
                   setPage(1);
-                preferences.update(next);
+                if (studioLayout) {
+                  if (studioSortableIds.includes(next.sort.id))
+                    void studio.setSort([next.sort]).catch(() => undefined);
+                } else preferences.update(next);
               }}
               rowId={(row) => row.id}
               selectedId={selected}
               onSelect={(row) => selectRecord(row.id)}
-              loading={list.loading}
+              loading={list.loading || !listPath}
               locale={locale}
-              scrollKey={listPath}
+              scrollKey={listPath ?? undefined}
               empty={
                 <Empty
                   title={L("Keine passenden Partner", "No matching partners")}

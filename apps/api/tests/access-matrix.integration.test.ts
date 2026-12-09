@@ -72,6 +72,7 @@ Object.assign(process.env, {
   // Marketing Creative Studio: its routes answer 404 while it is off.
   ORBIT_CREATIVE_STUDIO: "true",
   ORBIT_STUDIO_ARTICLE: "true",
+  ORBIT_STUDIO_TABLES: "true",
   // Agent mandates (ADR 0019): owner-only routes; nothing is granted here.
   ORBIT_AGENT_MANDATES: "true",
   // Agent platform (ADR 0021): routes answer 404 while it is off.
@@ -231,6 +232,7 @@ describe.skipIf(!enabled)("Route × role access matrix", () => {
         .replaceAll("{ownerKind}", "articles")
         .replaceAll("{caseId}", "missing-case")
         .replaceAll("{viewKey}", "inventory.article.general")
+        .replaceAll("{tableId}", "inventory.article.list")
         .replace(/\{[A-Za-z]+Id\}|\{id\}/g, () => randomUUID());
     if (template.endsWith("/{collection}"))
       return [...collections, "unknown_collection"].map((name) => ({
