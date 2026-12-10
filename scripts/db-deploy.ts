@@ -503,6 +503,12 @@ try {
   await migrator.query('GRANT UPDATE ("revision") ON "StudioLayout" TO orbit_app');
   await migrator.query('GRANT SELECT, INSERT, DELETE ON "StudioLayoutRevision" TO orbit_app');
   await migrator.query('GRANT UPDATE ("status") ON "StudioLayoutRevision" TO orbit_app');
+  await migrator.query(
+    'GRANT SELECT, INSERT ON "StudioProfile","StudioProfileRevision","StudioProfileLayoutReference","StudioOrganizationTemplate" TO orbit_app',
+  );
+  await migrator.query(
+    'GRANT UPDATE ("revision","draftRevision","publishedRevision","updatedAt","archivedAt") ON "StudioProfile" TO orbit_app',
+  );
   // Finance records (spec §4): no DELETE for the business role, so posted
   // entries, their documents and payments cannot be removed; project
   // deletion still cascades. Triggers keep posted lines and entries fixed.

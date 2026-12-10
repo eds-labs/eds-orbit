@@ -1,3 +1,5 @@
+import { studioProfileResolutionSchema } from "../../../../../packages/studio/src/profile.ts";
+import { resolveStudioProfileLayout } from "./profile-runtime.ts";
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { PermissionDef } from "../../../../../packages/module-contracts/src/index.ts";
@@ -48,6 +50,7 @@ import {
 } from "./layouts.ts";
 import {
   readStudioTablePreferences,
+  studioPreferenceContext,
   writeStudioTablePreferences,
 } from "./table-preferences.ts";
 
@@ -79,12 +82,15 @@ const activeShape = z.object({
   source: z.enum(["published", "standard"]),
   canEdit: z.boolean(),
   permissions: permissionShape,
+  profile: studioProfileResolutionSchema.optional(),
+  preferenceContext: z.string().optional(),
 });
 const preferenceState = z.object({
   revision: z.int(),
+  context: z.string().optional(),
   preferences: studioTablePreferencesSchema,
 });
-const preferenceInput = expectedInput.extend({ preferences: jsonObject });
+const preferenceInput = expectedInput.extend({ preferences: jsonObject, context: z.string().max(4096).optional() });
 
 type StudioPermissions = ReturnType<typeof studioPermissions>;
 type Access = keyof StudioPermissions | "runtime";
@@ -116,7 +122,7 @@ function summarize(
   };
 }
 
-function tableLayout(
+export function tableLayout(
   definition: StudioTableDefinition,
 ): StudioLayoutContract<StudioTableLayout> {
   return {
@@ -131,7 +137,7 @@ function tableLayout(
 }
 
 /** The resulting document does not expose metadata for inaccessible filters or fields. */
-async function allowedDefinition(
+export async function allowedDefinition(
   tx: DbTx,
   scope: Scope,
   definition: StudioTableDefinition,
@@ -188,9 +194,12 @@ async function allowedDefinition(
 }
 
 export function registerStudioTableRoutes(
-  { app, auth }: RouteContext,
+  { app, auth, config }: RouteContext,
   registrations: readonly StudioTableRegistration[],
 ) {
+  const profilesEnabled = config.ORBIT_STUDIO_PROFILES === "true";
+  const activeProfile = (tx: DbTx, scope: Scope, definition: StudioTableDefinition) =>
+    profilesEnabled ? resolveStudioProfileLayout(tx, scope, tableLayout(definition), "table") : undefined;
   const tables = new Map(
     registrations.map((entry) => [entry.definition.id, entry]),
   );
@@ -325,12 +334,15 @@ export function registerStudioTableRoutes(
     return inTable(
       req,
       "runtime",
-      async (tx, scope, definition, permissions) => ({
-        ...(await readActiveStudioLayout(tx, scope, tableLayout(definition))),
-        definition,
-        canEdit: permissions.edit,
-        permissions,
-      }),
+      async (tx, scope, definition, permissions) => {
+        const profile = await activeProfile(tx, scope, definition);
+        const { layout, source } = profile ?? await readActiveStudioLayout(tx, scope, tableLayout(definition));
+        return {
+          layout, source, definition, canEdit: permissions.edit, permissions,
+          profile: profile?.profile,
+          preferenceContext: studioPreferenceContext(profile),
+        };
+      },
     );
   });
   app.get(
@@ -429,16 +441,13 @@ export function registerStudioTableRoutes(
     contract(preferenceState),
     (req, reply) => {
       reply.header("Cache-Control", "private, no-store");
-      return inTable(req, "runtime", (tx, scope, definition) =>
-        readStudioTablePreferences(
-          tx,
-          scope,
-          definition,
-          async () =>
-            (await readActiveStudioLayout(tx, scope, tableLayout(definition)))
-              .layout,
-        ),
-      );
+      return inTable(req, "runtime", async (tx, scope, definition) => {
+        const profile = await activeProfile(tx, scope, definition);
+        return readStudioTablePreferences(tx, scope, definition, async () =>
+          (profile ?? await readActiveStudioLayout(tx, scope, tableLayout(definition))).layout,
+          profile,
+        );
+      });
     },
   );
   app.put(
@@ -453,7 +462,7 @@ export function registerStudioTableRoutes(
       bodyLimit: 262144,
     },
     (req) =>
-      inTable(req, "runtime", (tx, scope, definition) => {
+      inTable(req, "runtime", async (tx, scope, definition) => {
         const input = preferenceInput.parse(req.body);
         return writeStudioTablePreferences(
           tx,
@@ -461,6 +470,8 @@ export function registerStudioTableRoutes(
           definition,
           input.expectedRevision,
           input.preferences,
+          await activeProfile(tx, scope, definition),
+          input.context,
         );
       }),
   );

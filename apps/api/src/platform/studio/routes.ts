@@ -8,6 +8,11 @@ import {
   type StudioLayout,
   type StudioView,
 } from "../../../../../packages/studio/src/layout.ts";
+import { studioProfileResolutionSchema } from "../../../../../packages/studio/src/profile.ts";
+import { userScoped } from "../tenancy/scope.ts";
+import { registerStudioPersonalFormRoutes } from "./profile-personal-routes.ts";
+import { personalFormStatus, resolveStudioPersonalForm } from "./profile-personal.ts";
+import { resolveStudioProfileLayout } from "./profile-runtime.ts";
 import type { RouteContext } from "../http/routes.ts";
 import { assertModuleEnabled, enabledModules } from "../modules/enforcement.ts";
 import { DomainError } from "../shared.ts";
@@ -75,9 +80,10 @@ const describe = (view: StudioView, permissions: StudioPermissions) => ({
 
 /** Modules contribute eligible views at the application composition root. */
 export function registerStudioRoutes(
-  { app, auth }: RouteContext,
+  { app, auth, config }: RouteContext,
   registrations: readonly StudioViewRegistration[],
 ) {
+  const profilesEnabled = config.ORBIT_STUDIO_PROFILES === "true";
   const registered = new Map(
     registrations.map((entry) => [entry.view.key, entry]),
   );
@@ -103,7 +109,10 @@ export function registerStudioRoutes(
     const registration = registered.get(viewKey);
     if (!registration) throw new DomainError("NOT_FOUND", 404);
     return projectScope(req).then((scope) =>
-      scoped(scope.workspaceId, scope.projectId, async (tx) => {
+      (profilesEnabled && access === "runtime"
+        ? (work: (tx: DbTx) => Promise<T>) => userScoped(scope, work)
+        : (work: (tx: DbTx) => Promise<T>) => scoped(scope.workspaceId, scope.projectId, work)
+      )(async (tx) => {
         await requireBusinessProject(tx, scope);
         await assertModuleEnabled(tx, scope, registration.view.module);
         authorize(
@@ -194,6 +203,22 @@ export function registerStudioRoutes(
       ),
     ),
   );
+  const resolveBase = (tx: DbTx, scope: Scope, view: StudioView) =>
+    resolveStudioProfileLayout(tx, scope, formStudioLayout(view));
+  registerStudioPersonalFormRoutes(
+    app,
+    profilesEnabled,
+    (req, run) => inView(req, "runtime", run),
+    async (tx, scope, view) => {
+      const resolved = await resolveBase(tx, scope, view);
+      return { ...resolved.profile, layout: resolved.layout };
+    },
+    (view, permissions, layout) => ({
+      ...detail(view, permissions, { layoutId: null, revision: 0, draft: null, published: null }),
+      standardLayout: layout,
+    }),
+  );
+
   app.get(
     `${viewPath}/active`,
     contract(
@@ -201,13 +226,36 @@ export function registerStudioRoutes(
         layout: jsonObject,
         source: z.enum(["published", "standard"]),
         canEdit: z.boolean(),
+        profile: studioProfileResolutionSchema.optional(),
+        personalStatus: personalFormStatus.optional(),
+        canEditPersonal: z.boolean().optional(),
+        personalHasSaved: z.boolean().optional(),
       }),
     ),
-    (req) =>
-      inView(req, "runtime", async (tx, scope, view, permissions) => ({
-        ...(await readActiveStudioLayout(tx, scope, formStudioLayout(view))),
-        canEdit: permissions.edit,
-      })),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inView(req, "runtime", async (tx, scope, view, permissions) => {
+        if (!profilesEnabled) {
+          const { layout, source } = await readActiveStudioLayout(tx, scope, formStudioLayout(view));
+          return { layout, source, canEdit: permissions.edit };
+        }
+        const base = await resolveBase(tx, scope, view);
+        const personal = await resolveStudioPersonalForm(tx, scope, view, { ...base.profile, layout: base.layout });
+        const applied = personal.status === "applied" || personal.status === "rebased";
+        const diagnostics = [...base.profile.diagnostics];
+        if (personal.status === "incompatible") diagnostics.push("personal-incompatible");
+        if (personal.status === "locked") diagnostics.push("personal-paused");
+        return {
+          layout: personal.layout,
+          source: applied ? "published" as const : base.source,
+          canEdit: permissions.edit,
+          profile: { ...base.profile, level: applied ? "personal" as const : base.profile.level, diagnostics },
+          personalStatus: personal.status,
+          canEditPersonal: base.profile.policy.personalForm && await studioDesignerEntitled(scope.workspaceId),
+          personalHasSaved: personal.hasSaved,
+        };
+      });
+    },
   );
   app.get(
     `${viewPath}/versions`,

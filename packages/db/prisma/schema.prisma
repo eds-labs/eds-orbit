@@ -106,6 +106,7 @@ model Workspace {
   aiSpendCounters OrganizationSpendCounter[]
   organizationModules OrganizationModule[]
   organizationEntitlement OrganizationEntitlement?
+  studioOrganizationTemplates StudioOrganizationTemplate[]
 }
 
 model WorkspaceMember {
@@ -151,6 +152,7 @@ model Project {
   companyData      ProjectCompanyData?
   homeLayouts      ProjectHomeLayout[]
   studioLayouts    StudioLayout[]
+  studioProfiles   StudioProfile[]
   seoWebsites      SeoWebsite[]
   seoOAuthStates   SeoOAuthState[]
   entities         Entity[]
@@ -5885,7 +5887,78 @@ model StudioLayoutRevision {
   updatedAt     DateTime     @default(now()) @db.Timestamptz(3)
   publishedBy   String?
   publishedAt   DateTime?    @db.Timestamptz(3)
+  profileReferences StudioProfileLayoutReference[]
   layout        StudioLayout @relation(fields: [workspaceId, projectId, layoutId], references: [workspaceId, projectId, id], onDelete: Cascade, map: "StudioLayoutRevision_layout_fkey")
 
   @@id([workspaceId, projectId, layoutId, revision])
+}
+
+
+/// An organization or project presentation profile with immutable revisions.
+model StudioProfile {
+  id                String                 @id @default(uuid()) @db.Uuid
+  workspaceId       String                 @db.Uuid
+  projectId         String                 @db.Uuid
+  origin            String
+  revision          Int
+  draftRevision     Int?
+  publishedRevision Int?
+  createdBy         String
+  createdAt         DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime               @default(now()) @db.Timestamptz(3)
+  archivedAt        DateTime?              @db.Timestamptz(3)
+  project           Project                @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Cascade, map: "StudioProfile_project_fkey")
+  revisions         StudioProfileRevision[] @relation("StudioProfileRevisions")
+  activeDraft       StudioProfileRevision? @relation("StudioProfileDraft", fields: [workspaceId, projectId, id, draftRevision], references: [workspaceId, projectId, profileId, revision], onDelete: NoAction, onUpdate: NoAction, map: "StudioProfile_draft_fkey")
+  activePublication StudioProfileRevision? @relation("StudioProfilePublished", fields: [workspaceId, projectId, id, publishedRevision], references: [workspaceId, projectId, profileId, revision], onDelete: NoAction, onUpdate: NoAction, map: "StudioProfile_published_fkey")
+
+  @@unique([workspaceId, projectId, id], map: "StudioProfile_scope_key")
+  @@index([workspaceId, projectId, archivedAt], map: "StudioProfile_project_status_idx")
+}
+
+/// Every saved document is immutable. The current head selects the active revision.
+model StudioProfileRevision {
+  workspaceId String    @db.Uuid
+  projectId   String    @db.Uuid
+  profileId   String    @db.Uuid
+  revision    Int
+  state       String
+  document    Json
+  createdBy   String
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  profile     StudioProfile @relation("StudioProfileRevisions", fields: [workspaceId, projectId, profileId], references: [workspaceId, projectId, id], onDelete: Cascade, map: "StudioProfileRevision_profile_fkey")
+  activeDraftFor StudioProfile[] @relation("StudioProfileDraft")
+  activePublicationFor StudioProfile[] @relation("StudioProfilePublished")
+  layoutReferences StudioProfileLayoutReference[]
+
+  @@id([workspaceId, projectId, profileId, revision])
+}
+
+/// Pins an immutable, previously published layout revision in the same project.
+model StudioProfileLayoutReference {
+  workspaceId     String @db.Uuid
+  projectId       String @db.Uuid
+  profileId       String @db.Uuid
+  profileRevision Int
+  viewKey         String
+  layoutId        String @db.Uuid
+  layoutRevision  Int
+  profile         StudioProfileRevision @relation(fields: [workspaceId, projectId, profileId, profileRevision], references: [workspaceId, projectId, profileId, revision], onDelete: Cascade, map: "StudioProfileLayoutReference_profile_fkey")
+  layout          StudioLayoutRevision @relation(fields: [workspaceId, projectId, layoutId, layoutRevision], references: [workspaceId, projectId, layoutId, revision], onDelete: Cascade, map: "StudioProfileLayoutReference_layout_fkey")
+
+  @@id([workspaceId, projectId, profileId, profileRevision, viewKey], map: "StudioProfileLayoutReference_pkey")
+  @@index([workspaceId, projectId, layoutId, layoutRevision], map: "StudioProfileLayoutReference_layout_idx")
+}
+
+/// A portable snapshot of an explicitly shared profile. Applying it makes a project copy.
+model StudioOrganizationTemplate {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @db.Uuid
+  name        String
+  document    Json
+  createdBy   String
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade, map: "StudioOrganizationTemplate_workspace_fkey")
+
+  @@index([workspaceId, createdAt], map: "StudioOrganizationTemplate_workspace_idx")
 }

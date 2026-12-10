@@ -16812,6 +16812,265 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/studio/views/{viewKey}/personal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/studio/views/:viewKey/personal */
+        get: operations["GET__api_projects__projectId_studio_views__viewKey_personal"];
+        /** /api/projects/:projectId/studio/views/:viewKey/personal */
+        put: operations["PUT__api_projects__projectId_studio_views__viewKey_personal"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/views/{viewKey}/personal/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/studio/views/:viewKey/personal/reset */
+        post: operations["POST__api_projects__projectId_studio_views__viewKey_personal_reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/studio/profiles */
+        get: operations["GET__api_projects__projectId_studio_profiles"];
+        put?: never;
+        /** /api/projects/:projectId/studio/profiles */
+        post: operations["POST__api_projects__projectId_studio_profiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/profiles/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/studio/profiles/catalog */
+        get: operations["GET__api_projects__projectId_studio_profiles_catalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/profiles/candidate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/studio/profiles/candidate */
+        get: operations["GET__api_projects__projectId_studio_profiles_candidate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/profiles/{profileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/studio/profiles/:profileId */
+        get: operations["GET__api_projects__projectId_studio_profiles__profileId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/profiles/{profileId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/studio/profiles/:profileId/versions */
+        get: operations["GET__api_projects__projectId_studio_profiles__profileId_versions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/profiles/{profileId}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** /api/projects/:projectId/studio/profiles/:profileId/draft */
+        put: operations["PUT__api_projects__projectId_studio_profiles__profileId_draft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/profiles/{profileId}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/studio/profiles/:profileId/publish */
+        post: operations["POST__api_projects__projectId_studio_profiles__profileId_publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/profiles/{profileId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/studio/profiles/:profileId/archive */
+        post: operations["POST__api_projects__projectId_studio_profiles__profileId_archive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/profiles/{profileId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/studio/profiles/:profileId/restore */
+        post: operations["POST__api_projects__projectId_studio_profiles__profileId_restore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/profiles/{profileId}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/studio/profiles/:profileId/duplicate */
+        post: operations["POST__api_projects__projectId_studio_profiles__profileId_duplicate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/profiles/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/studio/profiles/templates */
+        get: operations["GET__api_projects__projectId_studio_profiles_templates"];
+        put?: never;
+        /** /api/projects/:projectId/studio/profiles/templates */
+        post: operations["POST__api_projects__projectId_studio_profiles_templates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/profiles/templates/{templateId}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/studio/profiles/templates/:templateId/apply */
+        post: operations["POST__api_projects__projectId_studio_profiles_templates__templateId_apply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/studio/profiles/selection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/studio/profiles/selection */
+        get: operations["GET__api_projects__projectId_studio_profiles_selection"];
+        /** /api/projects/:projectId/studio/profiles/selection */
+        put: operations["PUT__api_projects__projectId_studio_profiles_selection"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -186733,6 +186992,33 @@ export interface operations {
                             restore: boolean;
                             admin: boolean;
                         };
+                        profile?: {
+                            /** @enum {string} */
+                            level: "personal" | "user" | "choice" | "role" | "project-profile" | "project" | "organization" | "standard";
+                            profileId: string | null;
+                            profileName: null | string;
+                            profileRevision: number | null;
+                            layoutId: string | null;
+                            layoutRevision: number | null;
+                            policy: {
+                                tableColumns?: boolean;
+                                tableOrder?: boolean;
+                                tableWidths?: boolean;
+                                tablePinning?: boolean;
+                                tableFilters?: boolean;
+                                tableSorting?: boolean;
+                                tableViews?: boolean;
+                                personalForm?: boolean;
+                                fieldOrder?: boolean;
+                                optionalVisibility?: boolean;
+                                tabOrder?: boolean;
+                                customGroups?: boolean;
+                                profileChoice?: boolean;
+                                lockedNodeIds?: string[];
+                            };
+                            diagnostics: ("conflict" | "incompatible" | "personal-incompatible" | "personal-paused")[];
+                        };
+                        preferenceContext?: string;
                     };
                 };
             };
@@ -186798,6 +187084,33 @@ export interface operations {
                             restore: boolean;
                             admin: boolean;
                         };
+                        profile?: {
+                            /** @enum {string} */
+                            level: "personal" | "user" | "choice" | "role" | "project-profile" | "project" | "organization" | "standard";
+                            profileId: string | null;
+                            profileName: null | string;
+                            profileRevision: number | null;
+                            layoutId: string | null;
+                            layoutRevision: number | null;
+                            policy: {
+                                tableColumns?: boolean;
+                                tableOrder?: boolean;
+                                tableWidths?: boolean;
+                                tablePinning?: boolean;
+                                tableFilters?: boolean;
+                                tableSorting?: boolean;
+                                tableViews?: boolean;
+                                personalForm?: boolean;
+                                fieldOrder?: boolean;
+                                optionalVisibility?: boolean;
+                                tabOrder?: boolean;
+                                customGroups?: boolean;
+                                profileChoice?: boolean;
+                                lockedNodeIds?: string[];
+                            };
+                            diagnostics: ("conflict" | "incompatible" | "personal-incompatible" | "personal-paused")[];
+                        };
+                        preferenceContext?: string;
                     };
                 };
             };
@@ -189214,6 +189527,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         revision: number;
+                        context?: string;
                         preferences: {
                             /** @enum {number} */
                             schemaVersion: 1;
@@ -189319,6 +189633,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         revision: number;
+                        context?: string;
                         preferences: {
                             /** @enum {number} */
                             schemaVersion: 1;
@@ -189610,6 +189925,7 @@ export interface operations {
                             };
                         }[];
                     };
+                    context?: string;
                 };
             };
         };
@@ -189622,6 +189938,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         revision: number;
+                        context?: string;
                         preferences: {
                             /** @enum {number} */
                             schemaVersion: 1;
@@ -189727,6 +190044,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         revision: number;
+                        context?: string;
                         preferences: {
                             /** @enum {number} */
                             schemaVersion: 1;
@@ -190335,6 +190653,36 @@ export interface operations {
                         /** @enum {string} */
                         source: "published" | "standard";
                         canEdit: boolean;
+                        profile?: {
+                            /** @enum {string} */
+                            level: "personal" | "user" | "choice" | "role" | "project-profile" | "project" | "organization" | "standard";
+                            profileId: string | null;
+                            profileName: null | string;
+                            profileRevision: number | null;
+                            layoutId: string | null;
+                            layoutRevision: number | null;
+                            policy: {
+                                tableColumns?: boolean;
+                                tableOrder?: boolean;
+                                tableWidths?: boolean;
+                                tablePinning?: boolean;
+                                tableFilters?: boolean;
+                                tableSorting?: boolean;
+                                tableViews?: boolean;
+                                personalForm?: boolean;
+                                fieldOrder?: boolean;
+                                optionalVisibility?: boolean;
+                                tabOrder?: boolean;
+                                customGroups?: boolean;
+                                profileChoice?: boolean;
+                                lockedNodeIds?: string[];
+                            };
+                            diagnostics: ("conflict" | "incompatible" | "personal-incompatible" | "personal-paused")[];
+                        };
+                        /** @enum {string} */
+                        personalStatus?: "none" | "applied" | "rebased" | "incompatible" | "locked";
+                        canEditPersonal?: boolean;
+                        personalHasSaved?: boolean;
                     };
                 };
             };
@@ -190351,6 +190699,36 @@ export interface operations {
                         /** @enum {string} */
                         source: "published" | "standard";
                         canEdit: boolean;
+                        profile?: {
+                            /** @enum {string} */
+                            level: "personal" | "user" | "choice" | "role" | "project-profile" | "project" | "organization" | "standard";
+                            profileId: string | null;
+                            profileName: null | string;
+                            profileRevision: number | null;
+                            layoutId: string | null;
+                            layoutRevision: number | null;
+                            policy: {
+                                tableColumns?: boolean;
+                                tableOrder?: boolean;
+                                tableWidths?: boolean;
+                                tablePinning?: boolean;
+                                tableFilters?: boolean;
+                                tableSorting?: boolean;
+                                tableViews?: boolean;
+                                personalForm?: boolean;
+                                fieldOrder?: boolean;
+                                optionalVisibility?: boolean;
+                                tabOrder?: boolean;
+                                customGroups?: boolean;
+                                profileChoice?: boolean;
+                                lockedNodeIds?: string[];
+                            };
+                            diagnostics: ("conflict" | "incompatible" | "personal-incompatible" | "personal-paused")[];
+                        };
+                        /** @enum {string} */
+                        personalStatus?: "none" | "applied" | "rebased" | "incompatible" | "locked";
+                        canEditPersonal?: boolean;
+                        personalHasSaved?: boolean;
                     };
                 };
             };
@@ -191683,6 +192061,7496 @@ export interface operations {
                             } | null;
                             compatible: boolean;
                         } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_studio_views__viewKey_personal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                viewKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            [key: string]: unknown;
+                        };
+                        /** @enum {string} */
+                        status: "none" | "applied" | "rebased" | "incompatible" | "locked";
+                        revision: number;
+                        hasSaved: boolean;
+                        base: {
+                            layoutId: string | null;
+                            layoutRevision: number | null;
+                            profileId: string | null;
+                            profileRevision: number | null;
+                        };
+                        baseToken: string;
+                        policy: {
+                            personalForm?: boolean;
+                            fieldOrder?: boolean;
+                            optionalVisibility?: boolean;
+                            tabOrder?: boolean;
+                            customGroups?: boolean;
+                            lockedNodeIds?: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            [key: string]: unknown;
+                        };
+                        /** @enum {string} */
+                        status: "none" | "applied" | "rebased" | "incompatible" | "locked";
+                        revision: number;
+                        hasSaved: boolean;
+                        base: {
+                            layoutId: string | null;
+                            layoutRevision: number | null;
+                            profileId: string | null;
+                            profileRevision: number | null;
+                        };
+                        baseToken: string;
+                        policy: {
+                            personalForm?: boolean;
+                            fieldOrder?: boolean;
+                            optionalVisibility?: boolean;
+                            tabOrder?: boolean;
+                            customGroups?: boolean;
+                            lockedNodeIds?: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_studio_views__viewKey_personal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                viewKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedRevision: number;
+                    baseToken: string;
+                    policy: {
+                        personalForm?: boolean;
+                        fieldOrder?: boolean;
+                        optionalVisibility?: boolean;
+                        tabOrder?: boolean;
+                        customGroups?: boolean;
+                        lockedNodeIds?: string[];
+                    };
+                    layout: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            [key: string]: unknown;
+                        };
+                        /** @enum {string} */
+                        status: "none" | "applied" | "rebased" | "incompatible" | "locked";
+                        revision: number;
+                        hasSaved: boolean;
+                        base: {
+                            layoutId: string | null;
+                            layoutRevision: number | null;
+                            profileId: string | null;
+                            profileRevision: number | null;
+                        };
+                        baseToken: string;
+                        policy: {
+                            personalForm?: boolean;
+                            fieldOrder?: boolean;
+                            optionalVisibility?: boolean;
+                            tabOrder?: boolean;
+                            customGroups?: boolean;
+                            lockedNodeIds?: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            [key: string]: unknown;
+                        };
+                        /** @enum {string} */
+                        status: "none" | "applied" | "rebased" | "incompatible" | "locked";
+                        revision: number;
+                        hasSaved: boolean;
+                        base: {
+                            layoutId: string | null;
+                            layoutRevision: number | null;
+                            profileId: string | null;
+                            profileRevision: number | null;
+                        };
+                        baseToken: string;
+                        policy: {
+                            personalForm?: boolean;
+                            fieldOrder?: boolean;
+                            optionalVisibility?: boolean;
+                            tabOrder?: boolean;
+                            customGroups?: boolean;
+                            lockedNodeIds?: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_studio_views__viewKey_personal_reset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                viewKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedRevision: number;
+                    baseToken: string;
+                    policy: {
+                        personalForm?: boolean;
+                        fieldOrder?: boolean;
+                        optionalVisibility?: boolean;
+                        tabOrder?: boolean;
+                        customGroups?: boolean;
+                        lockedNodeIds?: string[];
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            [key: string]: unknown;
+                        };
+                        /** @enum {string} */
+                        status: "none" | "applied" | "rebased" | "incompatible" | "locked";
+                        revision: number;
+                        hasSaved: boolean;
+                        base: {
+                            layoutId: string | null;
+                            layoutRevision: number | null;
+                            profileId: string | null;
+                            profileRevision: number | null;
+                        };
+                        baseToken: string;
+                        policy: {
+                            personalForm?: boolean;
+                            fieldOrder?: boolean;
+                            optionalVisibility?: boolean;
+                            tabOrder?: boolean;
+                            customGroups?: boolean;
+                            lockedNodeIds?: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            [key: string]: unknown;
+                        };
+                        /** @enum {string} */
+                        status: "none" | "applied" | "rebased" | "incompatible" | "locked";
+                        revision: number;
+                        hasSaved: boolean;
+                        base: {
+                            layoutId: string | null;
+                            layoutRevision: number | null;
+                            profileId: string | null;
+                            profileRevision: number | null;
+                        };
+                        baseToken: string;
+                        policy: {
+                            personalForm?: boolean;
+                            fieldOrder?: boolean;
+                            optionalVisibility?: boolean;
+                            tabOrder?: boolean;
+                            customGroups?: boolean;
+                            lockedNodeIds?: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_studio_profiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        profiles: {
+                            /** Format: uuid */
+                            id: string;
+                            revision: number;
+                            /** @enum {string} */
+                            origin: "project" | "organization";
+                            archived: boolean;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            hasPublication: boolean;
+                        }[];
+                        canManage: boolean;
+                        canManageOrganizationTemplates: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        profiles: {
+                            /** Format: uuid */
+                            id: string;
+                            revision: number;
+                            /** @enum {string} */
+                            origin: "project" | "organization";
+                            archived: boolean;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            hasPublication: boolean;
+                        }[];
+                        canManage: boolean;
+                        canManageOrganizationTemplates: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_studio_profiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    document: {
+                        /** @enum {number} */
+                        schemaVersion: 1;
+                        name: string;
+                        /** @default  */
+                        description?: string;
+                        /** @default 0 */
+                        priority?: number;
+                        /**
+                         * @default {
+                         *       "userIds": [],
+                         *       "roles": []
+                         *     }
+                         */
+                        assignments?: {
+                            userIds: string[];
+                            roles: {
+                                /** @enum {string} */
+                                role: "owner" | "editor" | "viewer";
+                                module?: string;
+                            }[];
+                        };
+                        /** @default false */
+                        selectable?: boolean;
+                        /** @default false */
+                        defaultForProject?: boolean;
+                        /** @default {} */
+                        policy?: {
+                            tableColumns?: boolean;
+                            tableOrder?: boolean;
+                            tableWidths?: boolean;
+                            tablePinning?: boolean;
+                            tableFilters?: boolean;
+                            tableSorting?: boolean;
+                            tableViews?: boolean;
+                            personalForm?: boolean;
+                            fieldOrder?: boolean;
+                            optionalVisibility?: boolean;
+                            tabOrder?: boolean;
+                            customGroups?: boolean;
+                            profileChoice?: boolean;
+                            lockedNodeIds?: string[];
+                        };
+                        /** @default [] */
+                        views?: ({
+                            viewKey: string;
+                            /** @enum {string} */
+                            kind: "form" | "table";
+                            policy?: {
+                                tableColumns?: boolean;
+                                tableOrder?: boolean;
+                                tableWidths?: boolean;
+                                tablePinning?: boolean;
+                                tableFilters?: boolean;
+                                tableSorting?: boolean;
+                                tableViews?: boolean;
+                                personalForm?: boolean;
+                                fieldOrder?: boolean;
+                                optionalVisibility?: boolean;
+                                tabOrder?: boolean;
+                                customGroups?: boolean;
+                                profileChoice?: boolean;
+                                lockedNodeIds?: string[];
+                            };
+                            /** @enum {string} */
+                            source: "standard";
+                        } | {
+                            viewKey: string;
+                            /** @enum {string} */
+                            kind: "form" | "table";
+                            policy?: {
+                                tableColumns?: boolean;
+                                tableOrder?: boolean;
+                                tableWidths?: boolean;
+                                tablePinning?: boolean;
+                                tableFilters?: boolean;
+                                tableSorting?: boolean;
+                                tableViews?: boolean;
+                                personalForm?: boolean;
+                                fieldOrder?: boolean;
+                                optionalVisibility?: boolean;
+                                tabOrder?: boolean;
+                                customGroups?: boolean;
+                                profileChoice?: boolean;
+                                lockedNodeIds?: string[];
+                            };
+                            /** @enum {string} */
+                            source: "revision";
+                            /** Format: uuid */
+                            layoutId: string;
+                            revision: number;
+                        } | {
+                            viewKey: string;
+                            /** @enum {string} */
+                            kind: "form" | "table";
+                            policy?: {
+                                tableColumns?: boolean;
+                                tableOrder?: boolean;
+                                tableWidths?: boolean;
+                                tablePinning?: boolean;
+                                tableFilters?: boolean;
+                                tableSorting?: boolean;
+                                tableViews?: boolean;
+                                personalForm?: boolean;
+                                fieldOrder?: boolean;
+                                optionalVisibility?: boolean;
+                                tabOrder?: boolean;
+                                customGroups?: boolean;
+                                profileChoice?: boolean;
+                                lockedNodeIds?: string[];
+                            };
+                            /** @enum {string} */
+                            source: "configuration";
+                            configuration: {
+                                [key: string]: unknown;
+                            };
+                        })[];
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        revision: number;
+                        /** @enum {string} */
+                        origin: "project" | "organization";
+                        archived: boolean;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        revision: number;
+                        /** @enum {string} */
+                        origin: "project" | "organization";
+                        archived: boolean;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_studio_profiles_catalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        views: {
+                            key: string;
+                            id?: string;
+                            /** @enum {string} */
+                            kind: "form" | "table";
+                            module: string;
+                            label: {
+                                en: string;
+                                de: string;
+                            };
+                            layoutId: string | null;
+                            revisions: {
+                                revision: number;
+                                name: string;
+                            }[];
+                        }[];
+                        members: {
+                            id: string;
+                            name: string;
+                            /** @enum {string} */
+                            role: "owner" | "editor" | "viewer";
+                        }[];
+                        modules: {
+                            id: string;
+                        }[];
+                        canManageOrganizationTemplates: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        views: {
+                            key: string;
+                            id?: string;
+                            /** @enum {string} */
+                            kind: "form" | "table";
+                            module: string;
+                            label: {
+                                en: string;
+                                de: string;
+                            };
+                            layoutId: string | null;
+                            revisions: {
+                                revision: number;
+                                name: string;
+                            }[];
+                        }[];
+                        members: {
+                            id: string;
+                            name: string;
+                            /** @enum {string} */
+                            role: "owner" | "editor" | "viewer";
+                        }[];
+                        modules: {
+                            id: string;
+                        }[];
+                        canManageOrganizationTemplates: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_studio_profiles_candidate: {
+        parameters: {
+            query: {
+                viewKey: string;
+                kind: "form" | "table";
+                layoutId: string;
+                revision: number;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        layout: {
+                            [key: string]: unknown;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        layout: {
+                            [key: string]: unknown;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_studio_profiles__profileId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        revision: number;
+                        /** @enum {string} */
+                        origin: "project" | "organization";
+                        archived: boolean;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        revision: number;
+                        /** @enum {string} */
+                        origin: "project" | "organization";
+                        archived: boolean;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_studio_profiles__profileId_versions: {
+        parameters: {
+            query?: {
+                beforeRevision?: number;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        versions: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        }[];
+                        nextBeforeRevision: number | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        versions: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        }[];
+                        nextBeforeRevision: number | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_studio_profiles__profileId_draft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    document: {
+                        /** @enum {number} */
+                        schemaVersion: 1;
+                        name: string;
+                        /** @default  */
+                        description?: string;
+                        /** @default 0 */
+                        priority?: number;
+                        /**
+                         * @default {
+                         *       "userIds": [],
+                         *       "roles": []
+                         *     }
+                         */
+                        assignments?: {
+                            userIds: string[];
+                            roles: {
+                                /** @enum {string} */
+                                role: "owner" | "editor" | "viewer";
+                                module?: string;
+                            }[];
+                        };
+                        /** @default false */
+                        selectable?: boolean;
+                        /** @default false */
+                        defaultForProject?: boolean;
+                        /** @default {} */
+                        policy?: {
+                            tableColumns?: boolean;
+                            tableOrder?: boolean;
+                            tableWidths?: boolean;
+                            tablePinning?: boolean;
+                            tableFilters?: boolean;
+                            tableSorting?: boolean;
+                            tableViews?: boolean;
+                            personalForm?: boolean;
+                            fieldOrder?: boolean;
+                            optionalVisibility?: boolean;
+                            tabOrder?: boolean;
+                            customGroups?: boolean;
+                            profileChoice?: boolean;
+                            lockedNodeIds?: string[];
+                        };
+                        /** @default [] */
+                        views?: ({
+                            viewKey: string;
+                            /** @enum {string} */
+                            kind: "form" | "table";
+                            policy?: {
+                                tableColumns?: boolean;
+                                tableOrder?: boolean;
+                                tableWidths?: boolean;
+                                tablePinning?: boolean;
+                                tableFilters?: boolean;
+                                tableSorting?: boolean;
+                                tableViews?: boolean;
+                                personalForm?: boolean;
+                                fieldOrder?: boolean;
+                                optionalVisibility?: boolean;
+                                tabOrder?: boolean;
+                                customGroups?: boolean;
+                                profileChoice?: boolean;
+                                lockedNodeIds?: string[];
+                            };
+                            /** @enum {string} */
+                            source: "standard";
+                        } | {
+                            viewKey: string;
+                            /** @enum {string} */
+                            kind: "form" | "table";
+                            policy?: {
+                                tableColumns?: boolean;
+                                tableOrder?: boolean;
+                                tableWidths?: boolean;
+                                tablePinning?: boolean;
+                                tableFilters?: boolean;
+                                tableSorting?: boolean;
+                                tableViews?: boolean;
+                                personalForm?: boolean;
+                                fieldOrder?: boolean;
+                                optionalVisibility?: boolean;
+                                tabOrder?: boolean;
+                                customGroups?: boolean;
+                                profileChoice?: boolean;
+                                lockedNodeIds?: string[];
+                            };
+                            /** @enum {string} */
+                            source: "revision";
+                            /** Format: uuid */
+                            layoutId: string;
+                            revision: number;
+                        } | {
+                            viewKey: string;
+                            /** @enum {string} */
+                            kind: "form" | "table";
+                            policy?: {
+                                tableColumns?: boolean;
+                                tableOrder?: boolean;
+                                tableWidths?: boolean;
+                                tablePinning?: boolean;
+                                tableFilters?: boolean;
+                                tableSorting?: boolean;
+                                tableViews?: boolean;
+                                personalForm?: boolean;
+                                fieldOrder?: boolean;
+                                optionalVisibility?: boolean;
+                                tabOrder?: boolean;
+                                customGroups?: boolean;
+                                profileChoice?: boolean;
+                                lockedNodeIds?: string[];
+                            };
+                            /** @enum {string} */
+                            source: "configuration";
+                            configuration: {
+                                [key: string]: unknown;
+                            };
+                        })[];
+                    };
+                    expectedRevision: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        revision: number;
+                        /** @enum {string} */
+                        origin: "project" | "organization";
+                        archived: boolean;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        revision: number;
+                        /** @enum {string} */
+                        origin: "project" | "organization";
+                        archived: boolean;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_studio_profiles__profileId_publish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedRevision: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        revision: number;
+                        /** @enum {string} */
+                        origin: "project" | "organization";
+                        archived: boolean;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        revision: number;
+                        /** @enum {string} */
+                        origin: "project" | "organization";
+                        archived: boolean;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_studio_profiles__profileId_archive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedRevision: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        revision: number;
+                        /** @enum {string} */
+                        origin: "project" | "organization";
+                        archived: boolean;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        revision: number;
+                        /** @enum {string} */
+                        origin: "project" | "organization";
+                        archived: boolean;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_studio_profiles__profileId_restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedRevision: number;
+                    revision: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        revision: number;
+                        /** @enum {string} */
+                        origin: "project" | "organization";
+                        archived: boolean;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        revision: number;
+                        /** @enum {string} */
+                        origin: "project" | "organization";
+                        archived: boolean;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_studio_profiles__profileId_duplicate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedRevision: number;
+                    name?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        revision: number;
+                        /** @enum {string} */
+                        origin: "project" | "organization";
+                        archived: boolean;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        revision: number;
+                        /** @enum {string} */
+                        origin: "project" | "organization";
+                        archived: boolean;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_studio_profiles_templates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        templates: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        templates: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_studio_profiles_templates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    profileId: string;
+                    revision: number;
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_studio_profiles_templates__templateId_apply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        revision: number;
+                        /** @enum {string} */
+                        origin: "project" | "organization";
+                        archived: boolean;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        revision: number;
+                        /** @enum {string} */
+                        origin: "project" | "organization";
+                        archived: boolean;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        draft: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        } | null;
+                        published: {
+                            revision: number;
+                            /** @enum {string} */
+                            status: "draft" | "published" | "archived";
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdBy: string;
+                            document: {
+                                /** @enum {number} */
+                                schemaVersion: 1;
+                                name: string;
+                                /** @default  */
+                                description: string;
+                                /** @default 0 */
+                                priority: number;
+                                /**
+                                 * @default {
+                                 *       "userIds": [],
+                                 *       "roles": []
+                                 *     }
+                                 */
+                                assignments: {
+                                    userIds: string[];
+                                    roles: {
+                                        /** @enum {string} */
+                                        role: "owner" | "editor" | "viewer";
+                                        module?: string;
+                                    }[];
+                                };
+                                /** @default false */
+                                selectable: boolean;
+                                /** @default false */
+                                defaultForProject: boolean;
+                                /** @default {} */
+                                policy: {
+                                    tableColumns?: boolean;
+                                    tableOrder?: boolean;
+                                    tableWidths?: boolean;
+                                    tablePinning?: boolean;
+                                    tableFilters?: boolean;
+                                    tableSorting?: boolean;
+                                    tableViews?: boolean;
+                                    personalForm?: boolean;
+                                    fieldOrder?: boolean;
+                                    optionalVisibility?: boolean;
+                                    tabOrder?: boolean;
+                                    customGroups?: boolean;
+                                    profileChoice?: boolean;
+                                    lockedNodeIds?: string[];
+                                };
+                                /** @default [] */
+                                views: ({
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "standard";
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "revision";
+                                    /** Format: uuid */
+                                    layoutId: string;
+                                    revision: number;
+                                } | {
+                                    viewKey: string;
+                                    /** @enum {string} */
+                                    kind: "form" | "table";
+                                    policy?: {
+                                        tableColumns?: boolean;
+                                        tableOrder?: boolean;
+                                        tableWidths?: boolean;
+                                        tablePinning?: boolean;
+                                        tableFilters?: boolean;
+                                        tableSorting?: boolean;
+                                        tableViews?: boolean;
+                                        personalForm?: boolean;
+                                        fieldOrder?: boolean;
+                                        optionalVisibility?: boolean;
+                                        tabOrder?: boolean;
+                                        customGroups?: boolean;
+                                        profileChoice?: boolean;
+                                        lockedNodeIds?: string[];
+                                    };
+                                    /** @enum {string} */
+                                    source: "configuration";
+                                    configuration: {
+                                        [key: string]: unknown;
+                                    };
+                                })[];
+                            };
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_studio_profiles_selection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        allowed: boolean;
+                        choices: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        }[];
+                        selected: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        allowed: boolean;
+                        choices: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        }[];
+                        selected: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_studio_profiles_selection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    profileId: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        allowed: boolean;
+                        choices: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        }[];
+                        selected: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        allowed: boolean;
+                        choices: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        }[];
+                        selected: string | null;
                     };
                 };
             };

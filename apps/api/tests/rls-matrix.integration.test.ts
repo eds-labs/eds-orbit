@@ -45,7 +45,14 @@ const AP02_TABLES = [
   "PurchasingStockPolicy", "PurchasingStockObservationBatch", "PurchasingStockObservation",
   "PurchasingSupplierFeedProfile",
 ];
-const STUDIO_TABLES = ["StudioLayout", "StudioLayoutRevision"];
+const STUDIO_TABLES = [
+  "StudioLayout",
+  "StudioLayoutRevision",
+  "StudioProfile",
+  "StudioProfileRevision",
+  "StudioProfileLayoutReference",
+  "StudioOrganizationTemplate",
+];
 
 const PROJECT_TABLES = [
   "AgentRun",
@@ -2442,6 +2449,19 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       expect({ name, grants: [t.select, t.insert, t.update, t.delete] })
         .toEqual({ name, grants: [true, true, false, false] });
     }
+  });
+
+  it("limits profile revision, pin and organization template grants to immutable reads and inserts", async () => {
+    for (const name of ["StudioProfile", "StudioProfileRevision", "StudioProfileLayoutReference", "StudioOrganizationTemplate"]) {
+      const t = tables.find((row) => row.relname === name)!;
+      expect({ name, grants: [t.select, t.insert, t.update, t.delete] })
+        .toEqual({ name, grants: [true, true, false, false] });
+    }
+    const [grants] = await db.$queryRaw<{ draft: boolean; origin: boolean; document: boolean }[]>`
+      SELECT has_column_privilege(current_user, '"StudioProfile"', 'draftRevision', 'UPDATE') AS draft,
+             has_column_privilege(current_user, '"StudioProfile"', 'origin', 'UPDATE') AS origin,
+             has_column_privilege(current_user, '"StudioProfileRevision"', 'document', 'UPDATE') AS document`;
+    expect(grants).toEqual({ draft: true, origin: false, document: false });
   });
 
   it("limits the Studio business role to scoped drafts and publication transitions", async () => {

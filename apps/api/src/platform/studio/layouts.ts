@@ -147,14 +147,14 @@ export async function readActiveStudioLayout<Layout extends VersionedLayout>(
       status: "published",
       layout: { viewKey: view.key },
     },
-    select: { configuration: true },
+    select: { configuration: true, layoutId: true, revision: true },
   });
   if (row?.configuration) {
     const result = view.validate(row.configuration, "stored");
     if (result.ok)
-      return { layout: result.layout, source: "published" as const };
+      return { layout: result.layout, source: "published" as const, layoutId: row.layoutId, layoutRevision: row.revision };
   }
-  return { layout: view.standardLayout, source: "standard" as const };
+  return { layout: view.standardLayout, source: "standard" as const, layoutId: null, layoutRevision: null };
 }
 
 export async function readStudioVersions(

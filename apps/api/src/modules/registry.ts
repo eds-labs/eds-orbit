@@ -56,8 +56,12 @@ import {
 } from "../platform/modules/contributions.ts";
 import { platformContributions } from "../platform/modules/platform-contributions.ts";
 import type { RoutesContribution } from "../platform/http/routes.ts";
+import { studioProfileCatalog } from "../platform/studio/profile-catalog.ts";
+import { registerStudioProfileAdminRoutes } from "../platform/studio/profile-admin-routes.ts";
+import { registerStudioProfileRuntimeRoutes } from "../platform/studio/profile-runtime-routes.ts";
+import type { StudioViewRegistration } from "../platform/studio/access.ts";
 import { registerStudioRoutes } from "../platform/studio/routes.ts";
-import { registerStudioTableRoutes } from "../platform/studio/table-routes.ts";
+import { registerStudioTableRoutes, type StudioTableRegistration } from "../platform/studio/table-routes.ts";
 import { studioTableDefinitions } from "../../../../packages/studio/src/table-references.ts";
 import { advancedArticleStudioView, articleStudioView } from "../../../../packages/studio/src/inventory.ts";
 import { fullArticleStudioView } from "../../../../packages/studio/src/inventory-full.ts";
@@ -144,7 +148,7 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
     ORBIT_STUDIO_TABLES,
     ORBIT_STUDIO_QUICK_EDIT,
   } = context.config;
-  registerStudioRoutes(context, [
+  const forms: StudioViewRegistration[] = [
     ...(ORBIT_STUDIO_ARTICLE === "true"
       ? [{
           view: ORBIT_STUDIO_ADVANCED === "true" ? advancedArticleStudioView : articleStudioView,
@@ -164,7 +168,7 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
           { view: quickPartnerStudioView, runtimeRead: crmRead, runtimeWrite: crmWrite },
         ]
       : []),
-  ]);
+  ];
   const formKeys = new Set([
     articleStudioView.key,
     advancedArticleStudioView.key,
@@ -173,7 +177,7 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
     quickArticleStudioView.key,
     quickPartnerStudioView.key,
   ]);
-  registerStudioTableRoutes(context, ORBIT_STUDIO_TABLES === "true" ? studioTableDefinitions.map((definition) => {
+  const tables: StudioTableRegistration[] = ORBIT_STUDIO_TABLES === "true" ? studioTableDefinitions.map((definition) => {
     if (formKeys.has(definition.viewKey))
       throw new Error(`Studio table key collides with a form: ${definition.viewKey}`);
     const owner = modules.find((module) => module.id === definition.module);
@@ -182,7 +186,11 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
     if (!runtimeRead || !runtimeWrite)
       throw new Error(`Unregistered Studio table permissions: ${definition.id}`);
     return { definition, runtimeRead, runtimeWrite };
-  }) : []);
+  }) : [];
+  registerStudioRoutes(context, forms);
+  registerStudioTableRoutes(context, tables);
+  registerStudioProfileAdminRoutes(context, studioProfileCatalog(forms, tables));
+  registerStudioProfileRuntimeRoutes(context);
 };
 
 /**
