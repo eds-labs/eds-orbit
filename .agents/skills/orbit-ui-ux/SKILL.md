@@ -82,3 +82,5 @@ columns. Verify the native off-flag path and continuity across publication and
 personal adjustments. See [Studio table layouts](../../../docs/ORBIT_STUDIO.md#studio-04-table-layouts).
 
 For Studio quick edit, use the shared master–detail workspace with a separate Studio view key. Keep Save, Discard and other required controls outside the configurable content. Preserve the active record and draft during resizing, tab changes and collapse. See [Studio quick edit workspaces](../../../docs/ORBIT_STUDIO.md#studio-05-quick-edit-workspaces).
+
+For profile-enabled Studio views, surface the effective layout source and inherited restrictions in the existing workspace. Preserve stable view IDs and offer personal settings only within the server policy. Reuse existing Studio editors and retain the record draft across presentation changes. See [Studio layout profiles](../../../docs/ORBIT_STUDIO.md#studio-06-layout-profiles).

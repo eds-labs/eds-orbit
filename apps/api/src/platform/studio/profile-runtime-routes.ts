@@ -34,7 +34,7 @@ export function registerStudioProfileRuntimeRoutes({
         await requireBusinessProject(tx, scope);
         const requested = write ? input.parse(req.body).profileId : undefined;
         const candidates = await readStudioProfileRuntimeCandidates(tx, scope);
-        const state = studioProfileChoices(candidates, scope);
+        const state = await studioProfileChoices(tx, candidates, scope);
         const selected =
           requested === undefined
             ? await readStudioProfileSelection(tx, scope)

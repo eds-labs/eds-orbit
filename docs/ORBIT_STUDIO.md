@@ -621,3 +621,33 @@ Register the authorized native table as a complex component eligible for quick v
 When a field or component is visible, route the validation feedback to its location, expand a collapsed pane and focus the input. Preserve the same record draft when an authorized native view must repair fields the Studio layout omitted. Private operations retain their own save boundaries and may prevent shared Save and continue while they have unsaved inputs. Observe existing role and license gates before requesting or rendering sensitive data. Test view-only users, unavailable modules, stale versions and malformed layout references against the APIs.
 
 See [AP Studio 05 plan and local acceptance](plans/ORBIT_STUDIO_05.md) for the architecture, validation results and manual check.
+
+## Studio 06 layout profiles
+
+Project-scoped layout profiles group published forms, tables and quick views. An organization owner can export an eligible profile's presentation as an organization template and apply it as a new project draft. A project admin reviews and publishes the copy. Existing published layouts remain the project's baseline. Table preferences and privately adjusted forms use the existing user-scoped preference storage.
+
+### How to register a profile-enabled view
+
+Register the view in the Studio composition root with its stable key, presentation kind and existing business read/write permissions. Preserve the canonical Field, Component, Table, Column and Filter registry IDs. Profile administration uses the same registration availability and entitlement checks as Studio. Supply a validated standard layout and retain required fields, stable actions and appropriate synthetic examples.
+
+### How Studio resolves layouts
+
+For each registered view the runtime considers an explicit user assignment, an authorized personal choice, a matching existing role, an explicitly published project profile default, the project's published layout, a project-applied organization template, and the delivered standard. A valid personal variant is applied last, after its base and policy have been evaluated. Missing entries fall through per view. A pinned reference uses an exact previously published revision. Incompatible references and equal-priority conflicts fall back with a diagnostic. The runtime exposes the selected profile and the effective layout source.
+
+### How to assign a layout profile
+
+Create the draft in System → Orbit Studio → Layout profiles. Add eligible views and optionally assign existing project roles, module roles or current members. Supply a priority where applicable. A person can choose a published and explicitly offered profile only while the project permits it and they satisfy its assignments. Help text and previews use synthetic examples. Publish the draft after reviewing the target views and policies.
+
+### How to configure personal customization policies
+
+Use the policy to allow or restrict column visibility, order, width, pinning, filters, sorting, saved views, profile choice and registered form changes. Form customization requires explicit enablement and the designer entitlement. Individual dimensions can control field arrangement, optional visibility, tab order and personal groups. Locked node IDs preserve protected paths and descendants. An applicable parent restriction wins. The server validates previously saved user state against the effective policy again on read.
+
+### How to preserve preferences when updating a layout
+
+Keep existing stable IDs. AP04's original project table preference and named views remain under their original keys. An active profile uses the same storage and optimistic revision contract with a distinct table/profile key. If layout context changes, stale writes conflict. Personal forms track their validated basis and use a conservative rebase. Unresolved changes remain saved privately and the effective display uses the current permitted base. Reset returns the current basis. Devices still own the AP05 split preferences.
+
+### How to protect profile and tenant boundaries
+
+The owning business route authorizes the current membership and module before reading any active layout. Exact references are restricted to the same project and view. Organization templates are created by workspace owners and stripped of project-specific values before reuse. Publishing a template copy creates a new project-owned revision. The application role is constrained by FORCE RLS, composite foreign keys and immutable revision grants. Administration and personal editing use the designer license. Published layouts can render without that license while the underlying business view remains authorized.
+
+See [AP Studio 06](plans/ORBIT_STUDIO_06.md) for the architecture, migration and local acceptance.

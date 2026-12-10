@@ -115,17 +115,33 @@ export function StudioColumnList({
   layout,
   locale,
   onChange,
+  policy,
 }: {
   definition: StudioTableDefinition;
   layout: StudioTableLayout;
   locale: Locale;
+  policy?: Pick<
+    import("../../../../../packages/studio/src/profile").EffectiveStudioProfilePolicy,
+    | "tableColumns"
+    | "tableOrder"
+    | "tableWidths"
+    | "tablePinning"
+    | "lockedNodeIds"
+  >;
   onChange: (layout: StudioTableLayout) => void;
 }) {
   const moving = useRef<string | null>(null);
   const uid = useId();
   const de = locale === "de";
   const [announcement, setAnnouncement] = useState("");
+  const locked = new Set(policy?.lockedNodeIds);
+  const allowMove = (id: string, target: string | undefined) =>
+    policy?.tableOrder !== false &&
+    Boolean(target) &&
+    !locked.has(id) &&
+    !locked.has(target ?? "");
   const move = (columnId: string, targetId: string, label: string) => {
+    if (!allowMove(columnId, targetId)) return;
     onChange(moveStudioColumn(layout, columnId, targetId));
     setAnnouncement(de ? `${label} verschoben.` : `${label} moved.`);
   };
@@ -144,7 +160,8 @@ export function StudioColumnList({
             <li
               key={column.id}
               onDragOver={(event) => {
-                if (moving.current) event.preventDefault();
+                if (moving.current && allowMove(moving.current, column.id))
+                  event.preventDefault();
               }}
               onDrop={(event) => {
                 if (!moving.current) return;
@@ -158,7 +175,9 @@ export function StudioColumnList({
             >
               <span
                 className={styles.drag}
-                draggable
+                draggable={
+                  policy?.tableOrder !== false && !locked.has(column.id)
+                }
                 onDragStart={(event) => {
                   moving.current = column.id;
                   event.dataTransfer.effectAllowed = "move";
@@ -175,7 +194,11 @@ export function StudioColumnList({
                 <input
                   type="checkbox"
                   checked={column.visible}
-                  disabled={metadata.protected}
+                  disabled={
+                    metadata.protected ||
+                    locked.has(column.id) ||
+                    policy?.tableColumns === false
+                  }
                   onChange={(event) =>
                     onChange(
                       updateStudioColumn(layout, column.id, {
@@ -201,6 +224,9 @@ export function StudioColumnList({
                   min={metadata.minWidth}
                   max={metadata.maxWidth}
                   step={1}
+                  disabled={
+                    locked.has(column.id) || policy?.tableWidths === false
+                  }
                   defaultValue={column.width}
                   aria-label={`${label} · ${de ? "Breite" : "Width"}`}
                   onBlur={(event) => {
@@ -227,6 +253,9 @@ export function StudioColumnList({
                     id={pinId}
                     aria-label={`${label} · ${de ? "Fixierung" : "Pinning"}`}
                     value={column.pin ?? ""}
+                    disabled={
+                      locked.has(column.id) || policy?.tablePinning === false
+                    }
                     onChange={(event) =>
                       onChange(
                         updateStudioColumn(layout, column.id, {
@@ -251,7 +280,9 @@ export function StudioColumnList({
                   type="button"
                   size="icon"
                   variant="ghost"
-                  disabled={index === 0}
+                  disabled={
+                    !allowMove(column.id, layout.columns[index - 1]?.id)
+                  }
                   aria-label={`${label} · ${de ? "Nach oben" : "Move up"}`}
                   onClick={() =>
                     move(column.id, layout.columns[index - 1]!.id, label)
@@ -263,7 +294,9 @@ export function StudioColumnList({
                   type="button"
                   size="icon"
                   variant="ghost"
-                  disabled={index === layout.columns.length - 1}
+                  disabled={
+                    !allowMove(column.id, layout.columns[index + 1]?.id)
+                  }
                   aria-label={`${label} · ${de ? "Nach unten" : "Move down"}`}
                   onClick={() =>
                     move(column.id, layout.columns[index + 1]!.id, label)

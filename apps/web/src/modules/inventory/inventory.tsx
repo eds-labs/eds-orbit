@@ -55,6 +55,7 @@ import {
   type TableColumn,
   type TableView,
 } from "@/platform/ui/record-workspace";
+import { StudioProfilePicker } from "@/platform/studio/profile-runtime";
 import { useRecordTransition } from "@/platform/ui/record-transition";
 import { MasterDetailWorkspace } from "@/platform/ui/master-detail-workspace";
 import { quickArticleStudioViewKey } from "../../../../../packages/studio/src/inventory-quick.ts";
@@ -1121,6 +1122,7 @@ function ArticleWorkspace({
           )}
         >
           <ErpPageStar />
+          {features?.studioProfiles && <StudioProfilePicker projectId={projectId} locale={locale} />}
           {write && !unavailable && (
             <div className={styles.pageActions}>
               <Button

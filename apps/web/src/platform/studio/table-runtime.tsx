@@ -23,6 +23,7 @@ import {
   studioVisibleColumns,
   type StudioColumnLayout,
 } from "./table-columns";
+import { StudioProfileSource, useProfiledStudioPath } from "./profile-runtime";
 import styles from "./table.module.css";
 
 export { studioColumnStyle, studioTableClassName } from "./table-columns";
@@ -46,8 +47,12 @@ export function useStudioTable(
   enabled: boolean,
 ) {
   const path = enabled ? studioTablePath(projectId, tableId) : null;
-  const activePath = path ? `${path}/active` : null;
-  const preferencesPath = path ? `${path}/preferences` : null;
+  const activePath = useProfiledStudioPath(
+    projectId,
+    path ? `${path}/active` : null,
+  );
+  const preferenceEndpoint = path ? `${path}/preferences` : null;
+  const preferencesPath = useProfiledStudioPath(projectId, preferenceEndpoint);
   const active = useResource<ActiveStudioTable>(activePath);
   const personal = useResource<StudioTablePreferenceResource>(preferencesPath);
   const [lastWrite, setLastWrite] = useState<{
@@ -63,17 +68,22 @@ export function useStudioTable(
       : undefined;
   const optimistic =
     lastWrite?.path === preferencesPath ? lastWrite?.resource : undefined;
+  const activeResource = active.path === activePath ? active.data : undefined;
   const remote =
-    optimistic && optimistic.revision >= (personalResponse?.revision ?? -1)
+    optimistic &&
+    optimistic.context === activeResource?.preferenceContext &&
+    optimistic.revision >= (personalResponse?.revision ?? -1)
       ? optimistic
-      : personalResponse;
+      : personalResponse?.context === activeResource?.preferenceContext
+        ? personalResponse
+        : undefined;
   const preferences = useMemo(() => {
     if (!remote) return emptyPreferences;
     if (remote === optimistic || !remote.preferences.defaultId)
       return remote.preferences;
     return { ...remote.preferences, activeId: remote.preferences.defaultId };
   }, [optimistic, remote]);
-  const activeResource = active.path === activePath ? active.data : undefined;
+  const profile = activeResource?.profile;
   const standardLayout = activeResource?.layout;
   const definition = activeResource?.definition;
   const selected = preferences.views.find(
@@ -92,20 +102,27 @@ export function useStudioTable(
     ? JSON.stringify([
         selected?.id,
         activeResource?.source,
+        profile?.profileId,
+        profile?.profileRevision,
         layout.filters.map(({ id, value }) => [id, value]),
       ])
     : "";
 
   async function savePreferences(next: StudioTablePreferences): Promise<void> {
-    if (!preferencesPath || !remote || working.current) return;
+    if (!preferencesPath || !preferenceEndpoint || !remote || working.current)
+      return;
     working.current = true;
     setPending(true);
     setError(null);
     try {
-      const saved = await put<StudioTablePreferenceResource>(preferencesPath, {
-        expectedRevision: remote.revision,
-        preferences: next,
-      });
+      const saved = await put<StudioTablePreferenceResource>(
+        preferenceEndpoint,
+        {
+          expectedRevision: remote.revision,
+          context: remote.context,
+          preferences: next,
+        },
+      );
       setLastWrite({ path: preferencesPath, resource: saved });
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 409) {
@@ -147,6 +164,7 @@ export function useStudioTable(
     standardLayout,
     canEdit: activeResource?.canEdit ?? false,
     canSavePreferences: Boolean(remote && definition),
+    profile,
     pending,
     error,
     savePreferences,
@@ -203,6 +221,7 @@ function QuickStudioColumns({
         layout={draft}
         locale={locale}
         onChange={setDraft}
+        policy={model.profile?.policy}
       />
       {error && <Alert kind="error">{error}</Alert>}
       <div className={styles.actions}>
@@ -545,26 +564,35 @@ export function StudioTableTools({
   const de = locale === "de";
   return (
     <div className={styles.tools}>
+      <StudioProfileSource profile={model.profile} locale={locale} />
       {model.canSavePreferences && (
         <>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setDialog("columns")}
-          >
-            <Columns3 aria-hidden="true" />
-            {de ? "Spalten anpassen" : "Customize columns"}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setDialog("views")}
-          >
-            <ListFilter aria-hidden="true" />
-            {de ? "Gespeicherte Ansichten" : "Saved views"}
-          </Button>
+          {(!model.profile ||
+            model.profile.policy.tableColumns ||
+            model.profile.policy.tableOrder ||
+            model.profile.policy.tableWidths ||
+            model.profile.policy.tablePinning) && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setDialog("columns")}
+            >
+              <Columns3 aria-hidden="true" />
+              {de ? "Spalten anpassen" : "Customize columns"}
+            </Button>
+          )}
+          {model.profile?.policy.tableViews !== false && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setDialog("views")}
+            >
+              <ListFilter aria-hidden="true" />
+              {de ? "Gespeicherte Ansichten" : "Saved views"}
+            </Button>
+          )}
         </>
       )}
       {model.canEdit && (

@@ -180,12 +180,14 @@ type ProfileSubject = {
   userId: string;
   role: StudioProfileRole["role"];
   moduleRoles?: Readonly<Record<string, StudioProfileRole["role"] | "none">>;
+  disabledModules?: ReadonlySet<string>;
 };
 
 export function matchesStudioProfileRole(
   subject: ProfileSubject,
   role: StudioProfileRole,
 ): boolean {
+  if (role.module && subject.disabledModules?.has(role.module)) return false;
   const effective =
     role.module && subject.role !== "owner"
       ? (subject.moduleRoles?.[role.module] ?? subject.role)
@@ -201,6 +203,7 @@ export function canSelectStudioProfile(
   return (
     candidate.origin === "project" &&
     selectable &&
+    candidate.document.policy.profileChoice !== false &&
     (assignments.userIds.includes(subject.userId) ||
       assignments.roles.some((role) =>
         matchesStudioProfileRole(subject, role),
@@ -266,46 +269,35 @@ export function studioProfileTiers(
     entry.document.policy,
     viewPolicy(entry),
   ]);
-  const projectPolicy = studioProfilePolicy(...inheritedPolicies);
+  const sortByPriority = (entries: StudioProfileCandidate[]) =>
+    entries.sort((left, right) => right.document.priority - left.document.priority || left.id.localeCompare(right.id, "en"));
+  const direct = sortByPriority(project.filter((entry) => entry.document.assignments.userIds.includes(subject.userId)));
+  const roles = sortByPriority(project.filter((entry) =>
+    entry.document.assignments.roles.some((role) => matchesStudioProfileRole(subject, role)),
+  ));
+  const highest = (entries: StudioProfileCandidate[]) =>
+    entries[0] && entries[0].document.priority !== entries[1]?.document.priority ? entries[0] : undefined;
+  const assigned = highest(direct) ?? highest(roles);
+  const choiceAllowed = studioProfilePolicy(...inheritedPolicies, assigned?.document.policy).profileChoice;
+  const picked = choiceAllowed ? project.find(
+    (entry) => entry.id === selection && canSelectStudioProfile(entry, subject),
+  ) : undefined;
+  const context = highest(direct) ?? picked ?? highest(roles);
   const tiers: StudioProfileTier[] = [
-    {
-      level: "user",
-      candidates: project.filter((entry) =>
-        entry.document.assignments.userIds.includes(subject.userId),
-      ),
-    },
-    {
-      level: "choice",
-      candidates: projectPolicy.profileChoice
-        ? project.filter(
-            (entry) =>
-              entry.id === selection && canSelectStudioProfile(entry, subject),
-          )
-        : [],
-    },
-    {
-      level: "role",
-      candidates: project.filter((entry) =>
-        entry.document.assignments.roles.some((role) =>
-          matchesStudioProfileRole(subject, role),
-        ),
-      ),
-    },
+    { level: "user", candidates: direct },
+    { level: "choice", candidates: picked ? [picked] : [] },
+    { level: "role", candidates: roles },
     { level: "project-profile", candidates: defaults },
     { level: "project", candidates: [] },
     { level: "organization", candidates: organizations },
   ];
   return {
-    inheritedPolicies,
+    choiceAllowed,
+    context,
+    inheritedPolicies: [...inheritedPolicies, context?.document.policy],
     tiers: tiers.map((tier) => ({
       ...tier,
-      candidates: tier.candidates
-        .filter(applies)
-        .sort(
-          (left, right) =>
-            right.document.priority - left.document.priority ||
-            left.id.localeCompare(right.id, "en"),
-        ),
+      candidates: sortByPriority(tier.candidates.filter(applies)),
     })),
   };
 }

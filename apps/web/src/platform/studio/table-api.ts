@@ -1,3 +1,4 @@
+import type { StudioProfileResolution } from "../../../../../packages/studio/src/profile";
 import type {
   StudioTableDefinition,
   StudioTableLayout,
@@ -18,6 +19,8 @@ export type ActiveStudioTable = {
   source: "standard" | "published";
   canEdit: boolean;
   definition?: StudioTableDefinition;
+  profile?: StudioProfileResolution;
+  preferenceContext?: string;
 };
 
 export type StudioTableDetail = {
@@ -30,6 +33,7 @@ export type StudioTableDetail = {
 
 export type StudioTablePreferenceResource = {
   revision: number;
+  context?: string;
   preferences: StudioTablePreferences;
 };
 

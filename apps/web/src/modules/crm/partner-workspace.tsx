@@ -36,6 +36,9 @@ import { useRecordTransition } from "@/platform/ui/record-transition";
 import { MasterDetailWorkspace } from "@/platform/ui/master-detail-workspace";
 import { PartnerQuickStudio, usePartnerQuickLayout } from "./partner-quick-studio";
 import { quickPartnerStudioViewKey } from "../../../../../packages/studio/src/crm-quick.ts";
+import { StudioProfilePicker, StudioProfileSource, useProfiledStudioPath } from "@/platform/studio/profile-runtime";
+import { studioPersonalViewHref } from "@/platform/studio/paths";
+import type { StudioProfileResolution } from "../../../../../packages/studio/src/profile.ts";
 import { studioDetailPath } from "@/platform/studio/api";
 import {
   StudioTableCell,
@@ -649,18 +652,21 @@ function ScopedWorkspace({
     !full && requestedSection === "more" && otherGroups.length > 0;
   const showQuickStudio = quickEnabled && !full && requestedSection === "studio-summary";
   const section = showMore || showQuickStudio ? null : (activeSection?.id ?? "identity");
-  const contactStudioPath =
+  const contactStudioPath = useProfiledStudioPath(project.id,
     features?.studioPartner &&
     full &&
     write &&
     partner &&
     section === "contacts"
       ? studioDetailPath(project.id, partnerContactStudioView.key) + "/active"
-      : null;
+      : null);
   const contactStudio = useResource<{
     layout: unknown;
     source: "standard" | "published";
     canEdit: boolean;
+    canEditPersonal?: boolean;
+    personalHasSaved?: boolean;
+    profile?: StudioProfileResolution;
   }>(contactStudioPath);
   const resolvedContactLayout = useMemo(() => {
     if (
@@ -1160,6 +1166,11 @@ function ScopedWorkspace({
             >
               {L("Zurück zur Liste", "Back to list")}
             </Button>
+            {features?.studioProfiles && <StudioProfilePicker projectId={project.id} locale={locale} />}
+            {partner && contactStudio.path === contactStudioPath && <StudioProfileSource profile={contactStudio.data?.profile}
+              locale={locale} personalHref={contactStudio.data?.canEditPersonal || contactStudio.data?.personalHasSaved
+                ? studioPersonalViewHref(project.id, partnerContactStudioView.key, contactWorkspaceHref(project.id, partner.id))
+                : undefined} />}
             {!draft &&
               partner &&
               resolvedContactLayout &&
@@ -1213,6 +1224,7 @@ function ScopedWorkspace({
             )}
           >
             <ErpPageStar />
+            {features?.studioProfiles && <StudioProfilePicker projectId={project.id} locale={locale} />}
             {write && (
               <Button
                 type="button"

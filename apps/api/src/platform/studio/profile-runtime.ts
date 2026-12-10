@@ -1,3 +1,4 @@
+import { enabledModules } from "../modules/enforcement.ts";
 import { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -26,11 +27,16 @@ function preferenceKey(scope: Scope) {
   };
 }
 
-function subject(scope: Scope) {
+async function profileSubject(tx: DbTx, scope: Scope, candidates: StudioProfileCandidate[]) {
+  const relatedModules = new Set(candidates.flatMap(({ document }) =>
+    document.assignments.roles.flatMap(({ module }) => module ? [module] : []),
+  ));
+  const active = relatedModules.size ? await enabledModules(tx, scope) : null;
   return {
     userId: scope.userId,
     role: scope.projectRole ?? scope.role,
     moduleRoles: scope.moduleRoles,
+    disabledModules: new Set([...relatedModules].filter((module) => !active?.has(module))),
   };
 }
 
@@ -64,24 +70,25 @@ export async function writeStudioProfileSelection(
   });
 }
 
-export function studioProfileChoices(
+export async function studioProfileChoices(
+  tx: DbTx,
   candidates: StudioProfileCandidate[],
   scope: Scope,
 ) {
-  const { inheritedPolicies } = studioProfileTiers(
+  const subject = await profileSubject(tx, scope, candidates);
+  const { choiceAllowed: allowed } = studioProfileTiers(
     candidates,
-    subject(scope),
+    subject,
     null,
     "",
     "form",
   );
-  const allowed = studioProfilePolicy(...inheritedPolicies).profileChoice;
   return {
     allowed,
     choices: allowed
       ? candidates
           .filter((candidate) =>
-            canSelectStudioProfile(candidate, subject(scope)),
+            canSelectStudioProfile(candidate, subject),
           )
           .map(({ id, document }) => ({ id, name: document.name }))
           .sort(
@@ -168,9 +175,9 @@ export async function resolveStudioProfileLayout<
   const selection = candidates.length
     ? await readStudioProfileSelection(tx, scope)
     : null;
-  const { tiers, inheritedPolicies } = studioProfileTiers(
+  const { tiers, inheritedPolicies, context } = studioProfileTiers(
     candidates,
-    subject(scope),
+    await profileSubject(tx, scope, candidates),
     selection,
     contract.key,
     kind,
@@ -183,15 +190,16 @@ export async function resolveStudioProfileLayout<
   for (const tier of tiers) {
     if (tier.level === "project") {
       project = await readActiveStudioLayout(tx, scope, contract);
+      if (project.incompatible) diagnostics.add("incompatible");
       if (project.source === "published") {
         return {
           layout: project.layout,
           source: project.source,
           profile: {
             level: "project",
-            profileId: null,
-            profileName: null,
-            profileRevision: null,
+            profileId: context?.id ?? null,
+            profileName: context?.document.name ?? null,
+            profileRevision: context?.revision ?? null,
             layoutId: project.layoutId,
             layoutRevision: project.layoutRevision,
             policy: inheritedPolicy,
@@ -230,7 +238,7 @@ export async function resolveStudioProfileLayout<
         profileName: candidate.document.name,
         profileRevision: candidate.revision,
         layoutId: resolved.layoutId,
-        layoutRevision: resolved.layoutRevision,
+        layoutRevision: resolved.layoutRevision ?? candidate.revision,
         policy: studioProfilePolicy(
           ...inheritedPolicies,
           candidate.document.policy,
@@ -245,9 +253,9 @@ export async function resolveStudioProfileLayout<
     source: "standard",
     profile: {
       level: "standard",
-      profileId: null,
-      profileName: null,
-      profileRevision: null,
+      profileId: context?.id ?? null,
+      profileName: context?.document.name ?? null,
+      profileRevision: context?.revision ?? null,
       layoutId: null,
       layoutRevision: null,
       policy: inheritedPolicy,

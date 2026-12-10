@@ -152,9 +152,9 @@ export async function readActiveStudioLayout<Layout extends VersionedLayout>(
   if (row?.configuration) {
     const result = view.validate(row.configuration, "stored");
     if (result.ok)
-      return { layout: result.layout, source: "published" as const, layoutId: row.layoutId, layoutRevision: row.revision };
+      return { layout: result.layout, source: "published" as const, layoutId: row.layoutId, layoutRevision: row.revision, incompatible: false };
   }
-  return { layout: view.standardLayout, source: "standard" as const, layoutId: null, layoutRevision: null };
+  return { layout: view.standardLayout, source: "standard" as const, layoutId: null, layoutRevision: null, incompatible: Boolean(row?.configuration) };
 }
 
 export async function readStudioVersions(

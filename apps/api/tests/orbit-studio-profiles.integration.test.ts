@@ -9,6 +9,7 @@ import {
   type StudioProfileView,
 } from "../../../packages/studio/src/profile.ts";
 import { makeAuth } from "../src/auth.ts";
+import { defaultEntitlements, setEntitlementsResolver } from "../src/platform/entitlements/entitlements.ts";
 import { buildServer } from "../src/server.ts";
 
 const profilesPath = "/studio/profiles";
@@ -200,6 +201,35 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         where: { id: { in: [...actors.values()].map(({ id }) => id) } },
       });
       vi.unstubAllEnvs();
+    });
+
+    it("keeps an existing profile available after the designer entitlement is lost", async () => {
+      const current = await project();
+      const saved = await save(current, document("Licensed project profile", { defaultForProject: true }));
+      await response(publication(current, saved.id, saved.revision));
+      await authDb.organizationModule.upsert({
+        where: { workspaceId_moduleId: { workspaceId: current.workspaceId, moduleId: "inventory" } },
+        create: {
+          workspaceId: current.workspaceId, moduleId: "inventory", enabled: true,
+          changedBy: actors.get("owner")!.id,
+        },
+        update: { enabled: true },
+      });
+      setEntitlementsResolver(() => ({ ...defaultEntitlements(), features: {} }));
+      process.env.ORBIT_ENTITLEMENT_MODE = "licensed";
+      try {
+        expect(await response(call(current, articlePath + "/active"))).toMatchObject({
+          canEdit: false, canEditPersonal: false, profile: { profileId: saved.id, level: "project-profile" },
+        });
+        await response(call(current, profilesPath + "/" + saved.id), 403, "STUDIO_ENTITLEMENT_REQUIRED");
+        setEntitlementsResolver(() => ({
+          ...defaultEntitlements(), modulesAllowed: new Set(), features: { studioDesigner: true },
+        }));
+        await response(call(current, articlePath + "/active"), 403, "MODULE_ENTITLEMENT_REQUIRED");
+      } finally {
+        setEntitlementsResolver();
+        process.env.ORBIT_ENTITLEMENT_MODE = "internal";
+      }
     });
 
     it("isolates immutable drafts, publication, archive, undo and duplicate across project boundaries", async () => {

@@ -1,6 +1,11 @@
 "use client";
 
 import {
+  StudioProfilePicker, StudioProfileSource, useProfiledStudioPath,
+} from "@/platform/studio/profile-runtime";
+import { studioPersonalViewHref } from "@/platform/studio/paths";
+import type { StudioProfileResolution } from "../../../../../packages/studio/src/profile.ts";
+import {
   Activity,
   useEffect,
   useId,
@@ -1461,11 +1466,18 @@ export function ArticleDetails({
     ? fullArticleStudioView
     : quickStudioEnabled ? quickArticleStudioView
       : features?.studioArticleAdvanced ? advancedArticleStudioView : articleStudioView;
-  const studioLayout = useInventoryQuery<{ layout: unknown; canEdit: boolean; source: "standard" | "published" }>(
+  const activeStudioPath = useProfiledStudioPath(projectId,
     (full && (fullStudioEnabled || features?.studioArticle)) || quickStudioEnabled
-      ? studioDetailPath(projectId, registeredView.key) + "/active"
-      : null,
+      ? studioDetailPath(projectId, registeredView.key) + "/active" : null,
   );
+  const studioLayout = useInventoryQuery<{
+    layout: unknown;
+    canEdit: boolean;
+    source: "standard" | "published";
+    profile?: StudioProfileResolution;
+    canEditPersonal?: boolean;
+    personalHasSaved?: boolean;
+  }>(activeStudioPath);
   const validatedLayout = useMemo(() => {
     if (!studioLayout.data?.layout) return null;
     const standardLayout = studioLayout.data.source === "standard"
@@ -1900,6 +1912,14 @@ export function ArticleDetails({
       </Link>
     </Button>
   );
+  const profileControls = features?.studioProfiles && <>
+    {full && <StudioProfilePicker projectId={projectId} locale={locale} />}
+    <StudioProfileSource profile={studioLayout.data?.profile} locale={locale}
+      onPersonalNavigate={quickWorkspace?.rememberArticle}
+      personalHref={studioLayout.data?.canEditPersonal || studioLayout.data?.personalHasSaved
+        ? studioPersonalViewHref(projectId, registeredView.key, quickWorkspace?.returnTo ?? articleHref(projectId, detail.id))
+        : undefined} />
+  </>;
   const readOnlyNotice = !write && <p>{L("Du hast Lesezugriff auf diesen Artikel.", "You have read-only access to this article.")}</p>;
   const studioBody = retainStudio && (
     <ArticleStudioMediaResources key={detail.id} base={base} articleId={detail.id} active={Boolean(workspaceLayout)}>
@@ -2045,6 +2065,7 @@ export function ArticleDetails({
           {fullStudioEnabled && (
             <div className={styles.actions}>
               {editLayout}
+              {profileControls}
               {fullLayout ? (
                 <Button type="button" variant="outline" size="sm" onClick={() => setNativeWorkspace(detail.id)}>
                   {L("Standardbereiche öffnen", "Open standard sections")}
@@ -2083,6 +2104,7 @@ export function ArticleDetails({
         <div className={styles.actions}>
           {navigation?.action}
           {editLayout}
+          {profileControls}
           {quickLayout ? (
             <Button type="button" variant="outline" size="sm" onClick={() => setNativeWorkspace(detail.id)}>
               {L("Standardbereiche öffnen", "Open standard sections")}

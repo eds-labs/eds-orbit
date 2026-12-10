@@ -63,3 +63,5 @@ adding a supported control or a documented exception. See the [Orbit Studio
 table integration guides](../../../docs/ORBIT_STUDIO.md#studio-04-table-layouts).
 
 For Studio quick edit, use the existing sparse, versioned domain draft across quick and full detail. Guard context changes, preserve independent business actions and document layout-specific field and component eligibility in the registry coverage. See [Studio quick edit workspaces](../../../docs/ORBIT_STUDIO.md#studio-05-quick-edit-workspaces).
+
+Use the central resolver for profile-enabled ERP views. Keep current authorization and the native editor for required controls. Route profile changes through the existing record transition guard and preserve device-scoped workspace preferences. See [Studio layout profiles](../../../docs/ORBIT_STUDIO.md#studio-06-layout-profiles).

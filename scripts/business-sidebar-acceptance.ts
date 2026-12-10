@@ -27,8 +27,9 @@ for (const port of [4320, 4321]) {
 }
 const children: ChildProcess[] = [];
 const studioMode = process.env.E2E_STUDIO;
-const quick = studioMode === "quick" || studioMode === "quick-only";
-const tables = studioMode === "tables" || studioMode === "quick";
+const profiles = studioMode === "profiles";
+const quick = profiles || studioMode === "quick" || studioMode === "quick-only";
+const tables = profiles || studioMode === "tables" || studioMode === "quick";
 const fullStudio = studioMode === "full" || tables;
 const advancedStudio = studioMode === "advanced" || fullStudio;
 const env = {
@@ -47,6 +48,7 @@ const env = {
           studioMode === "off" || studioMode === "quick-only"
             ? "false"
             : "true",
+        ORBIT_STUDIO_PROFILES: profiles ? "true" : "false",
         ORBIT_STUDIO_QUICK_EDIT: quick ? "true" : "false",
         ORBIT_STUDIO_ARTICLE_FULL: fullStudio ? "true" : "false",
         ORBIT_STUDIO_TABLES: tables ? "true" : "false",
@@ -144,22 +146,30 @@ try {
   await ready(web, "http://localhost:4320");
   if (studioMode) {
     const spec = (name: string) => `apps/web/tests/${name}.spec.ts`;
-    const cases = quick
-      ? [spec("orbit-studio-quick"), spec("orbit-studio-quick-transitions")]
-      : tables
-        ? [
-            spec("orbit-studio-table-designer"),
-            spec("orbit-studio-table-references"),
-          ]
-        : studioMode === "full"
-          ? [spec("orbit-studio-full")]
-          : studioMode === "advanced"
-            ? [spec("orbit-studio-advanced"), spec("orbit-studio-crm")]
-            : [spec("orbit-studio")];
+    const cases = profiles
+      ? [
+          spec("orbit-studio-profiles"),
+          spec("orbit-studio-profiles-admin"),
+          spec("orbit-studio-profile-personal"),
+        ]
+      : quick
+        ? [spec("orbit-studio-quick"), spec("orbit-studio-quick-transitions")]
+        : tables
+          ? [
+              spec("orbit-studio-table-designer"),
+              spec("orbit-studio-table-references"),
+            ]
+          : studioMode === "full"
+            ? [spec("orbit-studio-full")]
+            : studioMode === "advanced"
+              ? [spec("orbit-studio-advanced"), spec("orbit-studio-crm")]
+              : [spec("orbit-studio")];
     if (studioMode === "off") {
       cases.push(
         spec("inventory-article-master"),
         spec("orbit-studio-quick"),
+        spec("orbit-studio-profiles"),
+        spec("orbit-studio-profiles-admin"),
         spec("orbit-studio-crm"),
         spec("orbit-studio-full"),
         spec("orbit-studio-table-designer"),

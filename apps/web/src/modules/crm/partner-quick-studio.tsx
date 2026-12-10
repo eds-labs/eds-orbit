@@ -7,6 +7,9 @@ import { useResource } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import { studioDetailPath } from "@/platform/studio/api";
 import { StudioLayoutRuntime } from "@/platform/studio/layout-runtime";
+import { StudioProfileSource, useProfiledStudioPath } from "@/platform/studio/profile-runtime";
+import { studioPersonalViewHref } from "@/platform/studio/paths";
+import type { StudioProfileResolution } from "../../../../../packages/studio/src/profile.ts";
 import { studioViewHref } from "@/platform/studio/paths";
 import {
   quickPartnerStandardLayout,
@@ -18,12 +21,14 @@ import { validateStudioLayout } from "../../../../../packages/studio/src/layout.
 import { childLabel, type Partner } from "./partner-editor";
 
 export function usePartnerQuickLayout(projectId: string, enabled: boolean) {
-  const path = enabled
-    ? studioDetailPath(projectId, quickPartnerStudioViewKey) + "/active"
-    : null;
+  const path = useProfiledStudioPath(projectId, enabled
+    ? studioDetailPath(projectId, quickPartnerStudioViewKey) + "/active" : null);
   const resource = useResource<{
     layout: unknown;
     canEdit: boolean;
+    canEditPersonal?: boolean;
+    personalHasSaved?: boolean;
+    profile?: StudioProfileResolution;
     source: "standard" | "published";
   }>(path);
   return {
@@ -100,6 +105,10 @@ export function PartnerQuickStudio({
           </Link>
         </Button>
       )}
+      <StudioProfileSource locale={locale} profile={active?.profile}
+        personalHref={active?.canEditPersonal || active?.personalHasSaved
+          ? studioPersonalViewHref(projectId, quickPartnerStudioViewKey, `/p/${projectId}/crm/partners`)
+          : undefined} />
       <StudioLayoutRuntime
         view={quickPartnerStudioView}
         layout={layout}
