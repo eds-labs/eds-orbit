@@ -58,7 +58,10 @@ export type ShellContextValue = {
   homeSections: ReadonlyArray<{ moduleId: string; component: ComponentType }>;
   /** Project Home can supply capabilities resolved by its scoped UI providers. */
   homeWidgets?: (scopedFeatures: Record<string, boolean>) => readonly HomeWidget[];
-  partnerOverview?: ComponentType<{ partnerId: string }>;
+  partnerOverview?: ComponentType<{
+    partnerId: string;
+    sections?: readonly ("identity" | "addresses" | "contacts")[];
+  }>;
   /** The URL of a page in the open project. */
   hrefOf: (key: string) => string;
   /**

@@ -1,0 +1,681 @@
+{
+  "baselineInventory": "orbit-studio-07-sales-inventory.json",
+  "tableId": "sales.customers",
+  "tableViewKey": "sales.customer.list",
+  "formViewKeys": [
+    "sales.customer.quick",
+    "sales.customer.detail"
+  ],
+  "counting": "Count unique registered IDs per registry kind. Shared fields/components count once across quick and detail. Native history lists remain in their registered composite components.",
+  "rows": [
+    {
+      "inventoryId": "id",
+      "status": "native-internal",
+      "registeredIds": [],
+      "supportedViews": [],
+      "reason": "Record and draft scope; opaque internal customer ID."
+    },
+    {
+      "inventoryId": "partnerId",
+      "status": "native-internal",
+      "registeredIds": [],
+      "supportedViews": [],
+      "reason": "Foreign key for module-owned projections and links; layouts cannot change it."
+    },
+    {
+      "inventoryId": "version",
+      "status": "native-internal",
+      "registeredIds": [],
+      "supportedViews": [],
+      "reason": "Optimistic update control held in the draft; layouts cannot change it."
+    },
+    {
+      "inventoryId": "number",
+      "status": "registered-field",
+      "registeredIds": [
+        "sales.customer.number"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ]
+    },
+    {
+      "inventoryId": "sequenceNumber",
+      "status": "registered-field",
+      "registeredIds": [
+        "sales.customer.sequenceNumber"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ]
+    },
+    {
+      "inventoryId": "legacyNumber",
+      "status": "registered-field",
+      "registeredIds": [
+        "sales.customer.legacyNumber"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ]
+    },
+    {
+      "inventoryId": "name",
+      "status": "registered-field",
+      "registeredIds": [
+        "sales.customer.name"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ]
+    },
+    {
+      "inventoryId": "blocked",
+      "status": "registered-field",
+      "registeredIds": [
+        "sales.customer.blocked"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ]
+    },
+    {
+      "inventoryId": "customerSince",
+      "status": "registered-field",
+      "registeredIds": [
+        "sales.customer.customerSince"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ]
+    },
+    {
+      "inventoryId": "legalForm",
+      "status": "registered-field",
+      "registeredIds": [
+        "sales.customer.legalForm"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ]
+    },
+    {
+      "inventoryId": "industry",
+      "status": "registered-field",
+      "registeredIds": [
+        "sales.customer.industry"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ]
+    },
+    {
+      "inventoryId": "website",
+      "status": "registered-field",
+      "registeredIds": [
+        "sales.customer.website"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ]
+    },
+    {
+      "inventoryId": "registryNumber",
+      "status": "registered-field",
+      "registeredIds": [
+        "sales.customer.registryNumber"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ]
+    },
+    {
+      "inventoryId": "registryCountry",
+      "status": "registered-field",
+      "registeredIds": [
+        "sales.customer.registryCountry"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ]
+    },
+    {
+      "inventoryId": "registryAuthority",
+      "status": "registered-field",
+      "registeredIds": [
+        "sales.customer.registryAuthority"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ]
+    },
+    {
+      "inventoryId": "active",
+      "status": "registered-field",
+      "registeredIds": [
+        "sales.customer.active"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ]
+    },
+    {
+      "inventoryId": "groupId",
+      "status": "registered-field",
+      "registeredIds": [
+        "sales.customer.groupId"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ]
+    },
+    {
+      "inventoryId": "territoryId",
+      "status": "registered-field",
+      "registeredIds": [
+        "sales.customer.territoryId"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ]
+    },
+    {
+      "inventoryId": "assignedEmployeeUserId",
+      "status": "registered-field",
+      "registeredIds": [
+        "sales.customer.assignedEmployeeUserId"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ]
+    },
+    {
+      "inventoryId": "defaultCurrency",
+      "status": "registered-field",
+      "registeredIds": [
+        "sales.customer.defaultCurrency"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ]
+    },
+    {
+      "inventoryId": "defaultBusinessType",
+      "status": "registered-field",
+      "registeredIds": [
+        "sales.customer.defaultBusinessType"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ]
+    },
+    {
+      "inventoryId": "defaultPaymentMethodId",
+      "status": "registered-field",
+      "registeredIds": [
+        "sales.customer.defaultPaymentMethodId"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ]
+    },
+    {
+      "inventoryId": "defaultPaymentTermId",
+      "status": "registered-field",
+      "registeredIds": [
+        "sales.customer.defaultPaymentTermId"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ]
+    },
+    {
+      "inventoryId": "deliveryTerms",
+      "status": "registered-field",
+      "registeredIds": [
+        "sales.customer.deliveryTerms"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ]
+    },
+    {
+      "inventoryId": "dispatchInstructions",
+      "status": "registered-field",
+      "registeredIds": [
+        "sales.customer.dispatchInstructions"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ]
+    },
+    {
+      "inventoryId": "sales.customers",
+      "status": "registered-table",
+      "registeredIds": [
+        "sales.customers"
+      ],
+      "supportedViews": [
+        "sales.customer.list"
+      ]
+    },
+    {
+      "inventoryId": "sales.customers.number",
+      "status": "registered-column",
+      "registeredIds": [
+        "sales.customers.number"
+      ],
+      "supportedViews": [
+        "sales.customer.list"
+      ]
+    },
+    {
+      "inventoryId": "sales.customers.name",
+      "status": "registered-column",
+      "registeredIds": [
+        "sales.customers.name"
+      ],
+      "supportedViews": [
+        "sales.customer.list"
+      ]
+    },
+    {
+      "inventoryId": "sales.customers.groupName",
+      "status": "registered-column",
+      "registeredIds": [
+        "sales.customers.groupName"
+      ],
+      "supportedViews": [
+        "sales.customer.list"
+      ]
+    },
+    {
+      "inventoryId": "sales.customers.active",
+      "status": "registered-column",
+      "registeredIds": [
+        "sales.customers.active"
+      ],
+      "supportedViews": [
+        "sales.customer.list"
+      ]
+    },
+    {
+      "inventoryId": "sales.customers.territoryName",
+      "status": "registered-column",
+      "registeredIds": [
+        "sales.customers.territoryName"
+      ],
+      "supportedViews": [
+        "sales.customer.list"
+      ]
+    },
+    {
+      "inventoryId": "sales.customers.q",
+      "status": "registered-filter",
+      "registeredIds": [
+        "sales.customers.q"
+      ],
+      "supportedViews": [
+        "sales.customer.list"
+      ]
+    },
+    {
+      "inventoryId": "sales.customers.groupId",
+      "status": "registered-filter",
+      "registeredIds": [
+        "sales.customers.groupId"
+      ],
+      "supportedViews": [
+        "sales.customer.list"
+      ]
+    },
+    {
+      "inventoryId": "sales.customers.active",
+      "status": "registered-filter",
+      "registeredIds": [
+        "sales.customers.active"
+      ],
+      "supportedViews": [
+        "sales.customer.list"
+      ]
+    },
+    {
+      "inventoryId": "sales.customers.partnerId",
+      "status": "native-internal",
+      "registeredIds": [],
+      "supportedViews": [],
+      "reason": "Deep-link/context selector, not exposed as a user filter."
+    },
+    {
+      "inventoryId": "sales.customers.preferences",
+      "status": "integrated-platform-preference",
+      "registeredIds": [
+        "sales.customers"
+      ],
+      "supportedViews": [
+        "sales.customer.list"
+      ],
+      "reason": "The existing Studio adapter imports the native user and project preference when no default-context Studio override exists. Native storage remains readable when the flag is off."
+    },
+    {
+      "inventoryId": "shared-partner-overview",
+      "status": "registered-component",
+      "registeredIds": [
+        "sales.customer.shared-partner"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ],
+      "reason": "Native CRM projection for the selected section. All writes and full address/contact management stay in CRM."
+    },
+    {
+      "inventoryId": "shared-partner-contacts",
+      "status": "registered-component",
+      "registeredIds": [
+        "sales.customer.shared-contacts"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ],
+      "reason": "Native CRM projection for the selected section. All writes and full address/contact management stay in CRM."
+    },
+    {
+      "inventoryId": "shared-partner-addresses",
+      "status": "registered-component",
+      "registeredIds": [
+        "sales.customer.shared-addresses"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ],
+      "reason": "Native CRM projection for the selected section. All writes and full address/contact management stay in CRM."
+    },
+    {
+      "inventoryId": "payment-conditions",
+      "status": "composed-fields",
+      "registeredIds": [
+        "sales.customer.defaultPaymentMethodId",
+        "sales.customer.defaultPaymentTermId",
+        "sales.customer.defaultCurrency"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ],
+      "reason": "Payment chooser keeps its existing Sales and Finance checks; each control is individually placeable."
+    },
+    {
+      "inventoryId": "delivery-defaults",
+      "status": "composed-fields",
+      "registeredIds": [
+        "sales.customer.deliveryTerms",
+        "sales.customer.dispatchInstructions"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ],
+      "reason": "Both controls share one native defaults read after first display and update the same versioned Sales draft."
+    },
+    {
+      "inventoryId": "sales-history.offer",
+      "status": "registered-component-list",
+      "registeredIds": [
+        "sales.customer.sales-history"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ],
+      "reason": "Existing cursor-paged responsive document list keeps its document-type selection, native actions and protected source URLs. No generic table rewrite."
+    },
+    {
+      "inventoryId": "sales-history.order",
+      "status": "registered-component-list",
+      "registeredIds": [
+        "sales.customer.sales-history"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ],
+      "reason": "Existing cursor-paged responsive document list keeps its document-type selection, native actions and protected source URLs. No generic table rewrite."
+    },
+    {
+      "inventoryId": "sales-history.delivery",
+      "status": "registered-component-list",
+      "registeredIds": [
+        "sales.customer.sales-history"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ],
+      "reason": "Existing cursor-paged responsive document list keeps its document-type selection, native actions and protected source URLs. No generic table rewrite."
+    },
+    {
+      "inventoryId": "sales-history.invoice",
+      "status": "registered-component-list",
+      "registeredIds": [
+        "sales.customer.sales-history"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ],
+      "reason": "Existing cursor-paged responsive document list keeps its document-type selection, native actions and protected source URLs. No generic table rewrite."
+    },
+    {
+      "inventoryId": "open-items-and-finance-history",
+      "status": "registered-component",
+      "registeredIds": [
+        "sales.customer.finance-history"
+      ],
+      "supportedViews": [
+        "sales.customer.detail"
+      ],
+      "reason": "Reuse the native source-gated Finance view. Its account numbering editor remains on the CRM partner record."
+    },
+    {
+      "inventoryId": "logistics-history",
+      "status": "registered-component",
+      "registeredIds": [
+        "sales.customer.logistics-history"
+      ],
+      "supportedViews": [
+        "sales.customer.detail"
+      ]
+    },
+    {
+      "inventoryId": "change-history",
+      "status": "registered-component",
+      "registeredIds": [
+        "sales.customer.change-history"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ]
+    },
+    {
+      "inventoryId": "communication-and-notes",
+      "status": "registered-native-link",
+      "registeredIds": [
+        "sales.customer.communication"
+      ],
+      "supportedViews": [
+        "sales.customer.detail"
+      ],
+      "reason": "Open the authoritative CRM customer notes section. The notes audience and independent mutation checks remain there."
+    },
+    {
+      "inventoryId": "tax-identifiers",
+      "status": "registered-native-link",
+      "registeredIds": [
+        "sales.customer.tax-identifiers"
+      ],
+      "supportedViews": [
+        "sales.customer.detail"
+      ],
+      "reason": "Open the CRM owner-only tax section with its dedicated write and version boundary."
+    },
+    {
+      "inventoryId": "debtor-number",
+      "status": "protected-native",
+      "registeredIds": [],
+      "supportedViews": [],
+      "reason": "Independent Finance assignment and audit."
+    },
+    {
+      "inventoryId": "create-profile",
+      "status": "protected-native",
+      "registeredIds": [],
+      "supportedViews": [],
+      "reason": "Protected native dialog and server create transaction. Existing same-role profile guarded."
+    },
+    {
+      "inventoryId": "save-or-discard-profile",
+      "status": "protected-native",
+      "registeredIds": [],
+      "supportedViews": [],
+      "reason": "SalesCustomerProfile sparse PATCH with the loaded version. One in-memory Sales draft across native tabs, quick view and full detail. Blank changed fields explicitly clear; omitted fields stay intact."
+    },
+    {
+      "inventoryId": "create-offer",
+      "status": "protected-native",
+      "registeredIds": [],
+      "supportedViews": [],
+      "reason": "Link renders no write. Native offer owns explicit save, address/default snapshots and prior company reference."
+    },
+    {
+      "inventoryId": "customer-groups",
+      "status": "protected-native",
+      "registeredIds": [],
+      "supportedViews": [],
+      "reason": "Directory and settings dialog write their own entity with independent version; existing archived links retained."
+    },
+    {
+      "inventoryId": "sales-territories",
+      "status": "protected-native",
+      "registeredIds": [],
+      "supportedViews": [],
+      "reason": "Independent managed list and edit with version guard. Customer assignment is in the sparse profile draft."
+    },
+    {
+      "inventoryId": "customer-numbering",
+      "status": "protected-native",
+      "registeredIds": [],
+      "supportedViews": [],
+      "reason": "Native preview and separately confirmed atomic apply. Existing canonical IDs/numbers and snapshots are preserved."
+    },
+    {
+      "inventoryId": "birth-date",
+      "status": "missing-domain-capability",
+      "registeredIds": [],
+      "supportedViews": [],
+      "reason": "KUN-015 requires purpose and retention; no Sales profile field."
+    },
+    {
+      "inventoryId": "document-language",
+      "status": "missing-domain-capability",
+      "registeredIds": [],
+      "supportedViews": [],
+      "reason": "No native Sales customer default in the profile schema or patch contract."
+    },
+    {
+      "inventoryId": "tax-classification-and-exemption",
+      "status": "missing-domain-capability",
+      "registeredIds": [],
+      "supportedViews": [],
+      "reason": "KUN-030/031 rules and snapshots are unimplemented."
+    },
+    {
+      "inventoryId": "customer-price-lists-discounts-and-special-prices",
+      "status": "missing-domain-capability",
+      "registeredIds": [],
+      "supportedViews": [],
+      "reason": "KUN-033/034/035 have no native profile assignment or pricing workflow."
+    },
+    {
+      "inventoryId": "credit-limit-and-hold",
+      "status": "missing-domain-capability",
+      "registeredIds": [],
+      "supportedViews": [],
+      "reason": "KUN-041/042/043 require approved Finance exposure, holds and reminders."
+    },
+    {
+      "inventoryId": "bank-data-and-sepa",
+      "status": "missing-domain-capability",
+      "registeredIds": [],
+      "supportedViews": [],
+      "reason": "KUN-044/045 have no protected profile relation or mandate workflow."
+    },
+    {
+      "inventoryId": "preferred-carrier",
+      "status": "missing-domain-capability",
+      "registeredIds": [],
+      "supportedViews": [],
+      "reason": "KUN-046 retains native Logistics carrier decisions; no customer-level standard carrier."
+    },
+    {
+      "inventoryId": "representatives-and-commissions",
+      "status": "missing-domain-capability",
+      "registeredIds": [],
+      "supportedViews": [],
+      "reason": "KUN-049 lacks a representative assignment model. A Sales employee assignment is implemented separately."
+    },
+    {
+      "inventoryId": "linked-email-and-consent",
+      "status": "missing-domain-capability",
+      "registeredIds": [],
+      "supportedViews": [],
+      "reason": "KUN-053/068/069 lack stable linked mail and consent/subscription contracts."
+    },
+    {
+      "inventoryId": "repair-and-warranty",
+      "status": "missing-domain-capability",
+      "registeredIds": [],
+      "supportedViews": [],
+      "reason": "KUN-062/063 require native Service records and links."
+    },
+    {
+      "inventoryId": "external-ids-and-sales-channels",
+      "status": "missing-domain-capability",
+      "registeredIds": [],
+      "supportedViews": [],
+      "reason": "KUN-065/066/067 need scoped Commerce mappings to identify external history."
+    },
+    {
+      "inventoryId": "custom-fields-and-tags",
+      "status": "missing-domain-capability",
+      "registeredIds": [],
+      "supportedViews": [],
+      "reason": "KUN-071/072 need a typed partner field and taxonomy policy."
+    }
+  ]
+}

@@ -8,7 +8,19 @@ import { useShell } from "@/platform/shell/shell-context";
 import { AppLink } from "@/platform/ui/app-link";
 import type { Partner, Section } from "./partner-editor";
 
-export function PartnerOverview({ partnerId }: { partnerId: string }) {
+export type PartnerOverviewSection = Extract<
+  Section,
+  "identity" | "addresses" | "contacts"
+>;
+export type PartnerOverviewProps = {
+  partnerId: string;
+  sections?: readonly PartnerOverviewSection[];
+};
+
+export function PartnerOverview({
+  partnerId,
+  sections: sectionFilter,
+}: PartnerOverviewProps) {
   const { project, locale } = useWorkspace();
   const { hrefOf } = useShell();
   const titleId = useId();
@@ -45,7 +57,7 @@ export function PartnerOverview({ partnerId }: { partnerId: string }) {
       ].filter(Boolean)
     : [];
   const sections: {
-    id: Section;
+    id: PartnerOverviewSection;
     label: string;
     lines: readonly (string | boolean | null | undefined)[];
     empty?: string;
@@ -75,6 +87,9 @@ export function PartnerOverview({ partnerId }: { partnerId: string }) {
       empty: L("Noch kein Ansprechpartner", "No contact yet"),
     },
   ];
+  const visible = sectionFilter
+    ? sections.filter(({ id }) => sectionFilter.includes(id))
+    : sections;
 
   return (
     <section
@@ -82,7 +97,9 @@ export function PartnerOverview({ partnerId }: { partnerId: string }) {
       className="my-3 min-w-0 space-y-3 rounded-lg border border-border p-3"
     >
       <h3 id={titleId}>
-        {L("Gemeinsame Stammdaten", "Shared partner details")}
+        {visible.length === 1
+          ? visible[0].label
+          : L("Gemeinsame Stammdaten", "Shared partner details")}
       </h3>
       {error ? (
         <Alert kind="error">
@@ -101,8 +118,14 @@ export function PartnerOverview({ partnerId }: { partnerId: string }) {
       ) : !partner ? (
         <Loading />
       ) : (
-        <dl className="grid gap-3 min-[761px]:grid-cols-3">
-          {sections.map(({ id, label, lines, empty }) => {
+        <dl
+          className={
+            visible.length > 1
+              ? "grid gap-3 min-[761px]:grid-cols-3"
+              : "min-w-0"
+          }
+        >
+          {visible.map(({ id, label, lines, empty }) => {
             const values = [...new Set(lines)].filter(
               (line): line is string =>
                 typeof line === "string" && line.length > 0,

@@ -69,6 +69,12 @@ import {
   partnerDetailStudioView,
   partnerQuickEditStudioView,
 } from "../../../../packages/studio/src/crm-partner.ts";
+import {
+  customerDetailStudioView,
+  customerListTable,
+  customerQuickStudioView,
+} from "../../../../packages/studio/src/sales-customer.ts";
+import { READ as salesRead, WRITE as salesWrite } from "./sales/permissions.ts";
 import { partnerContactStudioView } from "../../../../packages/studio/src/crm.ts";
 import { quickArticleStudioView } from "../../../../packages/studio/src/inventory-quick.ts";
 import { quickPartnerStudioView } from "../../../../packages/studio/src/crm-quick.ts";
@@ -150,6 +156,7 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
     ORBIT_STUDIO_ADVANCED,
     ORBIT_STUDIO_PARTNER,
     ORBIT_STUDIO_PARTNER_FULL,
+    ORBIT_STUDIO_CUSTOMERS,
     ORBIT_STUDIO_TABLES,
     ORBIT_STUDIO_QUICK_EDIT,
   } = context.config;
@@ -173,6 +180,12 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
           { view: partnerQuickEditStudioView, runtimeRead: crmRead, runtimeWrite: crmWrite },
         ]
       : []),
+    ...(ORBIT_STUDIO_CUSTOMERS === "true"
+      ? [
+          { view: customerDetailStudioView, runtimeRead: salesRead, runtimeWrite: salesWrite },
+          { view: customerQuickStudioView, runtimeRead: salesRead, runtimeWrite: salesWrite },
+        ]
+      : []),
     ...(ORBIT_STUDIO_QUICK_EDIT === "true"
       ? [
           { view: quickArticleStudioView, runtimeRead: inventoryRead, runtimeWrite: inventoryWrite },
@@ -189,9 +202,12 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
     quickPartnerStudioView.key,
     partnerDetailStudioView.key,
     partnerQuickEditStudioView.key,
+    customerDetailStudioView.key,
+    customerQuickStudioView.key,
   ]);
   const childTables = new Set(partnerChildStudioTables);
   const tables: StudioTableRegistration[] = studioTableDefinitions.filter((definition) => {
+    if (definition === customerListTable) return ORBIT_STUDIO_CUSTOMERS === "true";
     if (childTables.has(definition)) return ORBIT_STUDIO_PARTNER_FULL === "true";
     return ORBIT_STUDIO_TABLES === "true" ||
       (definition === partnerListTable && ORBIT_STUDIO_PARTNER_FULL === "true");

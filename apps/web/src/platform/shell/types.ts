@@ -278,7 +278,10 @@ export type WebModule = {
   views: readonly ViewDef[];
   homeWidgets?: readonly HomeWidget[];
   /** Authorized common partner data shown in business-role profiles. */
-  partnerOverview?: ComponentType<{ partnerId: string }>;
+  partnerOverview?: ComponentType<{
+    partnerId: string;
+    sections?: readonly ("identity" | "addresses" | "contacts")[];
+  }>;
   /** Message cards and sections of the platform chat (WP2.3). */
   chat?: ChatExtension;
   /** The approvals inbox view of the module's action request types (WP2.3). */

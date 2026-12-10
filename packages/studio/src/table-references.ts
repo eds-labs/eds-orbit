@@ -1,3 +1,4 @@
+import { customerListTable } from "./sales-customer.ts";
 import type { StudioText } from "./layout.ts";
 import {
   studioTableDefaultOptions,
@@ -1056,6 +1057,7 @@ export const studioTableDefinitions = [
   articleListTable,
   partnerListTable,
   ...partnerChildStudioTables,
+  customerListTable,
   articleStockTable,
 ] as const;
 export const studioTableRegistry: ReadonlyMap<string, StudioTableDefinition> =

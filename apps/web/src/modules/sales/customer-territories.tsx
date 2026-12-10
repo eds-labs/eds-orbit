@@ -23,6 +23,7 @@ export function TerritoryChoice({
   currentArchived,
   onChange,
   L,
+  label,
 }: {
   path: string;
   value: string;
@@ -30,6 +31,7 @@ export function TerritoryChoice({
   currentArchived: boolean;
   onChange: (value: string) => void;
   L: Label;
+  label?: string;
 }) {
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<SalesTerritory | null>(null);
@@ -50,7 +52,7 @@ export function TerritoryChoice({
         />
       </label>
       <label className="grid gap-1">
-        {L("Vertriebsgebiet", "Sales territory")}
+        {label ?? L("Vertriebsgebiet", "Sales territory")}
         <select
           className="min-h-11 w-full min-w-0 rounded border border-border bg-background px-2"
           value={value}

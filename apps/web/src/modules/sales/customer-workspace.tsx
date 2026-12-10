@@ -1,7 +1,13 @@
 "use client";
 
 import { ErpPageStar } from "@/platform/erp/workspace";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { useSearchParams } from "next/navigation";
 import { z } from "zod";
 import { useWorkspace } from "@/components/workspace-context";
@@ -27,6 +33,26 @@ import {
   type TableView,
 } from "@/platform/ui/record-workspace";
 import { useRecordTransition } from "@/platform/ui/record-transition";
+import { MasterDetailWorkspace } from "@/platform/ui/master-detail-workspace";
+import { ErpStudioLayoutTools } from "@/platform/studio/erp-layout";
+import { StudioNativeFilters } from "@/platform/studio/table-native-filters";
+import {
+  StudioTableTools,
+  studioColumnStyle,
+  studioTableClassName,
+  useStudioTable,
+} from "@/platform/studio/table-runtime";
+import { studioTableFilterValues } from "../../../../../packages/studio/src/table";
+import {
+  customerListColumns,
+  customerListTable,
+  customerQuickStudioViewKey,
+} from "../../../../../packages/studio/src/sales-customer";
+import {
+  customerStudioErrorField,
+  useCustomerStudio,
+  type CustomerStudioIssue,
+} from "./customer-studio";
 import { useFinanceAccess } from "./access";
 import { CustomerCreateDialog } from "./customer-create-dialog";
 import {
@@ -38,6 +64,7 @@ import {
   type Customer,
   type CustomerDraft,
   type CustomerSection,
+  type CustomerProfileLookup,
   type Group,
 } from "./customer-profile";
 import { TerritoriesDialog } from "./customer-territories";
@@ -46,13 +73,7 @@ import type { CustomerEmployeeOptions } from "../../../../../packages/schemas/sr
 import type { CustomerConditionOptions } from "../../../../../packages/schemas/src/sales-customer-conditions";
 
 type Page<T> = { items: T[]; total: number; pageSize: number };
-const columns = [
-  "number",
-  "name",
-  "groupName",
-  "active",
-  "territoryName",
-] as const;
+const columns = customerListColumns;
 type Column = (typeof columns)[number];
 const defaults: TableView<Column> = {
   columns: columns.map((id) => ({
@@ -63,7 +84,7 @@ const defaults: TableView<Column> = {
   sort: { id: "name", direction: "asc" },
 };
 
-function useCustomerPreferences(path: string) {
+function useCustomerPreferences(path: string | null) {
   const resource = useResource<{ preference: TableView<Column> | null }>(path);
   const [optimistic, setOptimistic] = useState<TableView<Column> | null>(null);
   const [saveError, setSaveError] = useState(false);
@@ -85,6 +106,7 @@ function useCustomerPreferences(path: string) {
       : defaults);
 
   function update(next: TableView<Column>) {
+    if (!path) return;
     setOptimistic(next);
     setSaveError(false);
     const revision = ++serial.current;
@@ -107,6 +129,9 @@ function customerUrl(
   const url = new URL(window.location.href);
   url.searchParams.delete("customer");
   url.searchParams.delete("addCustomer");
+  url.searchParams.delete("quickCustomer");
+  url.searchParams.delete("studioSection");
+  url.searchParams.delete("studioTab");
   if (value) url.searchParams.set(parameter, value);
   window.history.replaceState(null, "", url);
 }
@@ -117,8 +142,13 @@ export function CustomerWorkspace() {
 }
 
 function ScopedCustomers() {
-  const { project, locale } = useWorkspace();
-  const { modules, hrefOf, partnerOverview: PartnerOverview } = useShell();
+  const { project, locale, identity } = useWorkspace();
+  const {
+    modules,
+    hrefOf,
+    features,
+    partnerOverview: PartnerOverview,
+  } = useShell();
   const { owner, write } = useFinanceAccess();
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const base = `/projects/${project.id}/sales`;
@@ -134,10 +164,26 @@ function ScopedCustomers() {
     moduleUsable(crm) &&
     accessReaches(crm?.access, "editor");
   const title = L("Kunden", "Customers");
-  const preferences = useCustomerPreferences(
-    base + "/customers/list-preference",
+  const studioEnabled = features?.studioCustomers === true;
+  const [visitedList, setVisitedList] = useState(!full);
+  if (!full && !visitedList) setVisitedList(true);
+  const studioTable = useStudioTable(
+    project.id,
+    customerListTable.id,
+    studioEnabled && (!full || visitedList),
   );
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const tableLayout =
+    studioTable.layout && studioTable.definition
+      ? studioTable.layout
+      : undefined;
+  const preferences = useCustomerPreferences(
+    studioTable.ready && !tableLayout && (!full || visitedList)
+      ? base + "/customers/list-preference"
+      : null,
+  );
+  const [selectedId, setSelectedId] = useState<string | null>(
+    () => z.uuid().safeParse(params?.get("quickCustomer")).data ?? null,
+  );
   const activeId = full ? fullId : selectedId;
   const [snapshot, setSnapshot] = useState<Customer | null>(null);
   const [draft, setDraft] = useState<CustomerDraft | null>(null);
@@ -153,6 +199,14 @@ function ScopedCustomers() {
   const [territories, setTerritories] = useState(false);
   const [groupEditor, setGroupEditor] = useState<Group | "new" | null>(null);
   const [error, setError] = useState("");
+  const [studioIssue, setStudioIssue] = useState<CustomerStudioIssue | null>(
+    null,
+  );
+  const [lastQueryKey, setLastQueryKey] = useState("");
+  const [lookups, setLookups] = useState<{
+    id: string;
+    fields: readonly CustomerProfileLookup[];
+  } | null>(null);
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState(false);
   const lock = useRef(false);
@@ -163,17 +217,75 @@ function ScopedCustomers() {
   const recordContent = useRef<HTMLDivElement>(null);
   const errorFocus = useRef<HTMLDivElement>(null);
 
+  const isColumn = (id: string): id is Column =>
+    columns.some((column) => column === id);
+  const sortColumns = (studioTable.definition?.sorts ?? [])
+    .map(({ id }) => id)
+    .filter(
+      (id): id is Column =>
+        isColumn(id) &&
+        tableLayout?.columns.find((column) => column.id === id)?.sortable !==
+          false,
+    );
+  const studioSort = tableLayout?.sorting[0];
+  const sort = tableLayout
+    ? studioSort &&
+      isColumn(studioSort.id) &&
+      sortColumns.includes(studioSort.id)
+      ? { id: studioSort.id, direction: studioSort.direction }
+      : defaults.sort
+    : preferences.view.sort;
+  const tableView: TableView<Column> = {
+    columns: tableLayout
+      ? studioTable.columns.filter(
+          (column): column is typeof column & { id: Column } =>
+            isColumn(column.id),
+        )
+      : preferences.view.columns,
+    sort,
+  };
+  const registryColumns = new Map(
+    studioTable.columns.map((column) => [column.id, column]),
+  );
+  const defaultsPending = Boolean(
+    tableLayout && lastQueryKey !== studioTable.resetQueryKey,
+  );
+  useEffect(() => {
+    if (!studioTable.ready || !tableLayout || !defaultsPending) return;
+    const values = studioTableFilterValues(tableLayout);
+    const q = typeof values.q === "string" ? values.q : "";
+    setSearch(q);
+    setQuery(q);
+    setGroup(z.uuid().safeParse(values.groupId).data ?? "");
+    setActive(
+      values.active === "true" || values.active === "false"
+        ? values.active
+        : "",
+    );
+    setPage(1);
+    setLastQueryKey(studioTable.resetQueryKey);
+  }, [
+    studioTable.ready,
+    studioTable.resetQueryKey,
+    tableLayout,
+    defaultsPending,
+  ]);
+
   const queryParams = new URLSearchParams({
     q: query,
-    sort: preferences.view.sort.id,
-    direction: preferences.view.sort.direction,
+    sort: sort.id,
+    direction: sort.direction,
     page: String(page),
   });
   if (group) queryParams.set("groupId", group);
   if (active) queryParams.set("active", active);
-  const listPath = `${base}/customers?${queryParams}`;
+  const listPath =
+    studioEnabled &&
+    ((full && !visitedList) || !studioTable.ready || defaultsPending)
+      ? null
+      : `${base}/customers?${queryParams}`;
   const customers = useResource<Page<Customer>>(listPath);
-  const list = customers.path === listPath ? customers.data : null;
+  const list = listPath && customers.path === listPath ? customers.data : null;
   const detailPath = activeId ? `${base}/customers/${activeId}` : null;
   const detail = useResource<Customer>(detailPath);
   const currentDetail = detail.path === detailPath ? detail.data : null;
@@ -188,8 +300,37 @@ function ScopedCustomers() {
       (!currentDetail || currentSnapshot.version > currentDetail.version)
         ? currentSnapshot
         : currentDetail));
+  const studio = useCustomerStudio({
+    selected,
+    full,
+    enabled: studioEnabled,
+    write,
+    owner,
+    editing: Boolean(activeDraft),
+    issue: studioIssue,
+  });
+  const selectedRecordId = selected?.id;
+  const loadLookup = useCallback(
+    (lookup: CustomerProfileLookup) => {
+      if (!selectedRecordId) return;
+      setLookups((current) => {
+        const fields = current?.id === selectedRecordId ? current.fields : [];
+        return fields.includes(lookup)
+          ? current
+          : { id: selectedRecordId, fields: [...fields, lookup] };
+      });
+    },
+    [selectedRecordId],
+  );
+  const needs = (
+    lookup: CustomerProfileLookup,
+    nativeSection: CustomerSection,
+  ) =>
+    studio.layout
+      ? lookups?.id === selectedRecordId && lookups?.fields.includes(lookup)
+      : section === nativeSection;
   const deliveryPath =
-    selected && section === "terms"
+    selected && needs("delivery", "terms")
       ? `${base}/customers/${selected.id}/delivery-defaults`
       : null;
   const delivery = useResource<SalesDeliveryDefaults>(deliveryPath);
@@ -202,12 +343,12 @@ function ScopedCustomers() {
   );
   const groupItems = groups.data?.items ?? [];
   const conditionOptions = useResource<CustomerConditionOptions>(
-    activeDraft && write && section === "terms"
+    activeDraft && write && needs("currency", "terms")
       ? base + "/customer-condition-options"
       : null,
   );
   const employeeOptions = useResource<CustomerEmployeeOptions>(
-    owner && activeDraft && section === "sales"
+    owner && activeDraft && needs("assignee", "sales")
       ? base + "/customer-assignees"
       : null,
   );
@@ -247,7 +388,22 @@ function ScopedCustomers() {
 
   function clearFeedback() {
     setError("");
+    setStudioIssue(null);
     setSuccess(false);
+  }
+
+  function focusProfileIssue(control: string, targetSection: CustomerSection) {
+    const fieldId = studio.layout && customerStudioErrorField(control);
+    if (fieldId) {
+      needsErrorFocus.current = false;
+      setStudioIssue((prior) => ({
+        fieldId,
+        attempt: (prior?.attempt ?? 0) + 1,
+      }));
+    } else {
+      needsErrorFocus.current = control;
+      setSection(targetSection);
+    }
   }
 
   async function mutate<T>(
@@ -278,21 +434,21 @@ function ScopedCustomers() {
       if (profile) {
         needsErrorFocus.current = true;
         if (employeeUnavailable || territoryUnavailable) {
-          needsErrorFocus.current = employeeUnavailable
-            ? "assignedEmployeeUserId"
-            : "territoryId";
-          setSection("sales");
+          focusProfileIssue(
+            employeeUnavailable ? "assignedEmployeeUserId" : "territoryId",
+            "sales",
+          );
         } else if (groupUnavailable) {
-          needsErrorFocus.current = "groupId";
-          setSection("general");
+          focusProfileIssue("groupId", "general");
         } else if (payment && !denied) {
-          needsErrorFocus.current =
+          focusProfileIssue(
             activeDraft &&
-            activeDraft.defaultPaymentMethodId !==
-              activeDraft.record.defaultPaymentMethodId
+              activeDraft.defaultPaymentMethodId !==
+                (activeDraft.record.defaultPaymentMethodId ?? "")
               ? "payment-method"
-              : "payment-term";
-          setSection("terms");
+              : "payment-term",
+            "terms",
+          );
         }
       }
       if (employeeUnavailable) employeeOptions.refresh();
@@ -362,8 +518,7 @@ function ScopedCustomers() {
     }
     const website = activeDraft.website.trim();
     if (website && (!URL.canParse(website) || !/^https?:\/\//i.test(website))) {
-      needsErrorFocus.current = "website";
-      setSection("general");
+      focusProfileIssue("website", "general");
       setError(
         L(
           "Gib für die Website eine HTTP- oder HTTPS-Adresse an.",
@@ -433,12 +588,19 @@ function ScopedCustomers() {
     });
   }
 
+  function changeList(task: () => void) {
+    if (studioEnabled) transition.run(task);
+    else task();
+  }
+
   function resetFilters() {
-    setGroup("");
-    setActive("");
-    setSearch("");
-    setQuery("");
-    setPage(1);
+    changeList(() => {
+      setGroup("");
+      setActive("");
+      setSearch("");
+      setQuery("");
+      setPage(1);
+    });
   }
 
   function configure(task: () => void) {
@@ -477,7 +639,7 @@ function ScopedCustomers() {
     });
   }
 
-  const tableColumns: TableColumn<Customer, Column>[] = [
+  const nativeColumns: TableColumn<Customer, Column>[] = [
     {
       id: "number",
       label: L("Kundennummer", "Customer number"),
@@ -505,6 +667,12 @@ function ScopedCustomers() {
       render: (row) => row.territoryName ?? "—",
     },
   ];
+  const tableColumns = tableLayout
+    ? nativeColumns.map((column) => ({
+        ...column,
+        label: registryColumns.get(column.id)?.label ?? column.label,
+      }))
+    : nativeColumns;
   const partnerLink = selected && canOpenPartner && (
     <AppLink
       className="text-link"
@@ -515,98 +683,105 @@ function ScopedCustomers() {
   );
   const readonly = detailError?.status === 403;
   const missing = detailError?.status === 404 || (full && !fullId);
-  const detailContent = selected ? (
-    <div ref={recordContent} className="space-y-4">
-      {section === "general" && PartnerOverview && (
-        <PartnerOverview partnerId={selected.partnerId} />
-      )}
-      <CustomerProfile
-        base={base}
-        projectId={project.id}
-        selected={selected}
-        section={section}
-        groups={groupItems}
-        draft={activeDraft}
-        setDraft={setDraft}
-        locale={locale}
-        owner={owner}
-        write={write}
-        saving={saving}
-        currencies={conditionOptions.data?.currencies}
-        employeeOptions={employeeOptions.data}
-        employeeLoading={employeeOptions.loading}
-        employeeError={Boolean(employeeOptions.error)}
-        delivery={{
-          current: currentDelivery,
-          loading: Boolean(deliveryPath && !currentDelivery && !deliveryError),
-          message: deliveryError && (
-            <Alert kind="error">
-              <p>
-                {L(
-                  "Liefervorgaben sind nicht verfügbar.",
-                  "Delivery defaults are unavailable.",
-                )}
-              </p>
-              {deliveryError.status !== 403 && (
-                <Button
-                  variant="outline"
-                  type="button"
-                  onClick={delivery.refresh}
-                >
-                  {L("Erneut versuchen", "Try again")}
-                </Button>
-              )}
-            </Alert>
-          ),
-        }}
-        onEdit={() => {
-          clearFeedback();
-          setDraft(newCustomerDraft(selected));
-        }}
-        onSave={() => void save()}
-        onCancel={discard}
-      />
-      {activeDraft && !write && (
-        <Alert kind="error">
-          <p>
-            {L(
-              "Deine Berechtigung hat sich geändert. Dein Entwurf bleibt erhalten.",
-              "Your permissions changed. Your draft is still open.",
-            )}
-          </p>
-          <Button type="button" variant="outline" onClick={discard}>
-            {L("Entwurf verwerfen", "Discard draft")}
-          </Button>
-        </Alert>
-      )}
-    </div>
-  ) : readonly || missing ? (
-    <Alert>
-      {readonly
-        ? L(
-            "Du hast keinen Zugriff auf dieses Kundenprofil.",
-            "You do not have access to this customer profile.",
-          )
-        : L(
-            "Dieses Kundenprofil ist nicht verfügbar.",
-            "This customer profile is unavailable.",
-          )}
-    </Alert>
-  ) : detailError ? (
-    <Alert kind="error">
-      <p>
-        {L(
-          "Kundenprofil konnte nicht geladen werden.",
-          "Could not load the customer profile.",
+  const detailContent =
+    selected && studio.loading && !studio.layout ? (
+      <Loading />
+    ) : selected ? (
+      <div ref={recordContent} className="space-y-4">
+        {!studio.layout && section === "general" && PartnerOverview && (
+          <PartnerOverview partnerId={selected.partnerId} />
         )}
-      </p>
-      <Button variant="outline" type="button" onClick={detail.refresh}>
-        {L("Erneut versuchen", "Try again")}
-      </Button>
-    </Alert>
-  ) : (
-    <Loading />
-  );
+        <CustomerProfile
+          base={base}
+          projectId={project.id}
+          selected={selected}
+          section={section}
+          renderLayout={studio.render}
+          onLookup={studio.layout ? loadLookup : undefined}
+          groups={groupItems}
+          draft={activeDraft}
+          setDraft={setDraft}
+          locale={locale}
+          owner={owner}
+          write={write}
+          saving={saving}
+          currencies={conditionOptions.data?.currencies}
+          employeeOptions={employeeOptions.data}
+          employeeLoading={employeeOptions.loading}
+          employeeError={Boolean(employeeOptions.error)}
+          delivery={{
+            current: currentDelivery,
+            loading: Boolean(
+              deliveryPath && !currentDelivery && !deliveryError,
+            ),
+            message: deliveryError && (
+              <Alert kind="error">
+                <p>
+                  {L(
+                    "Liefervorgaben sind nicht verfügbar.",
+                    "Delivery defaults are unavailable.",
+                  )}
+                </p>
+                {deliveryError.status !== 403 && (
+                  <Button
+                    variant="outline"
+                    type="button"
+                    onClick={delivery.refresh}
+                  >
+                    {L("Erneut versuchen", "Try again")}
+                  </Button>
+                )}
+              </Alert>
+            ),
+          }}
+          onEdit={() => {
+            clearFeedback();
+            setDraft(newCustomerDraft(selected));
+          }}
+          onSave={() => void save()}
+          onCancel={discard}
+        />
+        {activeDraft && !write && (
+          <Alert kind="error">
+            <p>
+              {L(
+                "Deine Berechtigung hat sich geändert. Dein Entwurf bleibt erhalten.",
+                "Your permissions changed. Your draft is still open.",
+              )}
+            </p>
+            <Button type="button" variant="outline" onClick={discard}>
+              {L("Entwurf verwerfen", "Discard draft")}
+            </Button>
+          </Alert>
+        )}
+      </div>
+    ) : readonly || missing ? (
+      <Alert>
+        {readonly
+          ? L(
+              "Du hast keinen Zugriff auf dieses Kundenprofil.",
+              "You do not have access to this customer profile.",
+            )
+          : L(
+              "Dieses Kundenprofil ist nicht verfügbar.",
+              "This customer profile is unavailable.",
+            )}
+      </Alert>
+    ) : detailError ? (
+      <Alert kind="error">
+        <p>
+          {L(
+            "Kundenprofil konnte nicht geladen werden.",
+            "Could not load the customer profile.",
+          )}
+        </p>
+        <Button variant="outline" type="button" onClick={detail.refresh}>
+          {L("Erneut versuchen", "Try again")}
+        </Button>
+      </Alert>
+    ) : (
+      <Loading />
+    );
 
   const changeSection = (next: CustomerSection) => setSection(next);
   const sectionName = L("Kundenabschnitte", "Customer sections");
@@ -619,6 +794,14 @@ function ScopedCustomers() {
         <div tabIndex={-1} ref={errorFocus}>
           <Alert kind="error">{error}</Alert>
         </div>
+      )}
+      {studio.repair && (
+        <Alert>
+          {L(
+            "Der Standardbereich ist geöffnet. Prüfe dort die markierte Eingabe.",
+            "The standard section is open. Check the highlighted field there.",
+          )}
+        </Alert>
       )}
       {success && <Alert kind="success">{L("Gespeichert", "Saved")}</Alert>}
     </>
@@ -633,12 +816,361 @@ function ScopedCustomers() {
       </AppLink>
     </Button>
   );
+  const customerHref = hrefOf("sales-customers");
+  const layoutReturnHref = activeId
+    ? `${customerHref}?${new URLSearchParams({ [full ? "customer" : "quickCustomer"]: activeId })}`
+    : customerHref;
+  const studioTools = studio.layout && (
+    <ErpStudioLayoutTools
+      projectId={project.id}
+      viewKey={studio.viewKey}
+      locale={locale}
+      returnTo={layoutReturnHref}
+      active={studio.active}
+    />
+  );
   const statusText = selected && (
     <span>
       {customerStatus(selected.active, L)}
       {selected.blocked &&
         ` · ${L("Geschäftspartner gesperrt", "Business partner blocked")}`}
     </span>
+  );
+
+  const groupFilter = (
+    <div className="grid min-w-0 gap-2" key="groupId">
+      <label className="grid min-w-0 gap-1">
+        {L("Gruppe", "Group")}
+        <select
+          className={selectClass}
+          value={group}
+          onChange={(event) => {
+            const value = event.currentTarget.value;
+            changeList(() => {
+              setGroup(value);
+              setPage(1);
+            });
+          }}
+        >
+          <option value="">
+            {L("Alle Kundengruppen", "All customer groups")}
+          </option>
+          {groupItems.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {(groups.data?.total ?? 0) > 100 && (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={pageGroups <= 1}
+            onClick={() =>
+              changeList(() => {
+                setGroup("");
+                setPage(1);
+                setPageGroups(pageGroups - 1);
+              })
+            }
+          >
+            {L("Vorige Gruppen", "Previous groups")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={pageGroups * 100 >= (groups.data?.total ?? 0)}
+            onClick={() =>
+              changeList(() => {
+                setGroup("");
+                setPage(1);
+                setPageGroups(pageGroups + 1);
+              })
+            }
+          >
+            {L("Weitere Gruppen", "More groups")}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+  const activeFilter = (
+    <label className="grid min-w-0 gap-1" key="active">
+      {L("Kundenstatus", "Customer status")}
+      <select
+        className={selectClass}
+        value={active}
+        onChange={(event) => {
+          const value = event.currentTarget.value;
+          changeList(() => {
+            setActive(value);
+            setPage(1);
+          });
+        }}
+      >
+        <option value="">{L("Alle", "All")}</option>
+        <option value="true">{customerStatus(true, L)}</option>
+        <option value="false">{customerStatus(false, L)}</option>
+      </select>
+    </label>
+  );
+  const searchFilter = (
+    <form
+      key="q"
+      className="flex min-w-0 flex-wrap items-end gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        changeList(() => {
+          setQuery(search.trim());
+          setPage(1);
+        });
+      }}
+    >
+      <label className="grid min-w-0 flex-1 gap-1">
+        {L("Name oder Kundennummer", "Name or customer number")}
+        <Input
+          type="search"
+          maxLength={160}
+          value={search}
+          onChange={(event) => setSearch(event.currentTarget.value)}
+        />
+      </label>
+      <Button type="submit" variant="outline">
+        {L("Suchen", "Search")}
+      </Button>
+    </form>
+  );
+  const listBody = (
+    <>
+      {listError ? (
+        <Alert kind="error">
+          <p>
+            {listError.status === 403
+              ? L(
+                  "Du hast keinen Zugriff auf die Kundenliste.",
+                  "You do not have access to the customer list.",
+                )
+              : L(
+                  "Kundenliste konnte nicht geladen werden.",
+                  "Could not load the customer list.",
+                )}
+          </p>
+          {listError.status !== 403 && (
+            <Button type="button" variant="outline" onClick={customers.refresh}>
+              {L("Kundenliste erneut laden", "Reload customers")}
+            </Button>
+          )}
+        </Alert>
+      ) : (
+        <div ref={tableRegion} className="min-w-0">
+          <ConfigurableTable
+            label={title}
+            rows={list?.items ?? []}
+            columns={tableColumns}
+            view={tableView}
+            defaults={defaults}
+            presentation={
+              tableLayout
+                ? {
+                    id: customerListTable.id,
+                    className: studioTableClassName(tableLayout),
+                    sortColumns,
+                    columnStyle: (id) =>
+                      studioColumnStyle(studioTable.columns, id),
+                    pin: (id) => registryColumns.get(id)?.pin,
+                    format: (id) => registryColumns.get(id)?.format,
+                    align: (id) => {
+                      const align = registryColumns.get(id)?.align;
+                      return align === "right"
+                        ? "end"
+                        : align === "left"
+                          ? "start"
+                          : align;
+                    },
+                  }
+                : undefined
+            }
+            onViewChange={(next) =>
+              changeList(() => {
+                if (
+                  next.sort.id !== sort.id ||
+                  next.sort.direction !== sort.direction
+                )
+                  setPage(1);
+                if (tableLayout) {
+                  if (sortColumns.includes(next.sort.id))
+                    void studioTable
+                      .setSort([next.sort])
+                      .catch(() => undefined);
+                } else {
+                  preferences.update(next);
+                }
+              })
+            }
+            rowId={(row) => row.id}
+            rowLabel={(row) => row.name}
+            selectedId={selectedId}
+            onSelect={selectCustomer}
+            loading={listLoading}
+            locale={locale}
+            scrollKey={listPath ?? undefined}
+            empty={
+              listLoading ? (
+                <Loading />
+              ) : hasFilters ? (
+                <Empty
+                  title={L(
+                    "Keine Treffer für diese Suche",
+                    "No results match this search",
+                  )}
+                >
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={resetFilters}
+                  >
+                    {L("Filter zurücksetzen", "Reset filters")}
+                  </Button>
+                </Empty>
+              ) : list?.total ? (
+                <Empty
+                  title={L(
+                    "Auf dieser Seite sind keine Kunden verfügbar",
+                    "No customers are available on this page",
+                  )}
+                >
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => changeList(() => setPage(1))}
+                  >
+                    {L("Erste Seite öffnen", "Open first page")}
+                  </Button>
+                </Empty>
+              ) : (
+                <Empty
+                  title={L("Noch keine Kunden angelegt", "No customers yet")}
+                >
+                  {write && (
+                    <Button type="button" onClick={openCreate}>
+                      {L("Ersten Kunden anlegen", "Create the first customer")}
+                    </Button>
+                  )}
+                </Empty>
+              )
+            }
+          />
+        </div>
+      )}
+      {list && list.total > list.pageSize && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={page === 1}
+            onClick={() => changeList(() => setPage(page - 1))}
+          >
+            {L("Zurück", "Previous")}
+          </Button>
+          <span>
+            {L("Seite", "Page")} {page} /{" "}
+            {Math.ceil(list.total / list.pageSize)}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={page * list.pageSize >= list.total}
+            onClick={() => changeList(() => setPage(page + 1))}
+          >
+            {L("Weiter", "Next")}
+          </Button>
+        </div>
+      )}
+    </>
+  );
+  const quickTitle = (
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <strong className="wrap-anywhere">
+        {selected?.name ?? L("Kundenprofil", "Customer profile")}
+      </strong>
+      {selected && (
+        <span className="muted">
+          {selected.formattedNumber ?? selected.number}
+        </span>
+      )}
+      {statusText}
+      <Button
+        type="button"
+        variant="outline"
+        disabled={!selected}
+        onClick={() => activeId && customerUrl("customer", activeId)}
+      >
+        {L("Vollansicht", "Full record")}
+      </Button>
+      {partnerLink}
+      {offerLink}
+      {studioTools}
+    </div>
+  );
+  const noSelection = list?.items.length ? (
+    <Empty title={L("Kein Kunde ausgewählt", "No customer selected")} />
+  ) : null;
+  const selectedOutsidePage = selectedId &&
+    list &&
+    !list.items.some((row) => row.id === selectedId) && (
+      <p className="muted" role="status">
+        {L(
+          "Der ausgewählte Kunde liegt außerhalb der aktuellen Listenansicht.",
+          "The selected customer is outside the current list view.",
+        )}
+      </p>
+    );
+  const studioWorkspace = (
+    <MasterDetailWorkspace
+      scope={{
+        userId: identity.user.id,
+        workspaceId: project.workspaceId,
+        projectId: project.id,
+        viewKey: customerQuickStudioViewKey,
+      }}
+      locale={locale}
+      master={
+        <>
+          {listBody}
+          {selectedOutsidePage}
+        </>
+      }
+      masterLabel={title}
+      detail={
+        activeId ? (
+          <>
+            {!groupEditor && feedback}
+            {studio.layout ? (
+              detailContent
+            ) : (
+              <RecordTabs
+                tabs={tabs}
+                active={section}
+                onChange={changeSection}
+                label={sectionName}
+              >
+                {detailContent}
+              </RecordTabs>
+            )}
+          </>
+        ) : (
+          noSelection
+        )
+      }
+      detailLabel={L("Kunden-Schnellbearbeitung", "Customer quick edit")}
+      detailActive={Boolean(activeId)}
+      detailTitle={activeId ? quickTitle : undefined}
+      detailAttention={studioIssue ?? (error || null)}
+    />
   );
 
   return (
@@ -657,115 +1189,54 @@ function ScopedCustomers() {
             >
               {L("Zurück zur Liste", "Back to list")}
             </Button>
-            {selected && (
-              <>
-                <div className="grid gap-1 max-[760px]:hidden">
-                  {tabs.map((tab) => (
-                    <Button
-                      key={tab.id}
-                      type="button"
-                      variant={tab.id === section ? "outline" : "ghost"}
-                      className="justify-start"
-                      aria-pressed={tab.id === section}
-                      onClick={() => changeSection(tab.id)}
-                    >
-                      {tab.label}
-                    </Button>
-                  ))}
-                </div>
-                <label className="hidden gap-1 max-[760px]:grid">
-                  {sectionName}
-                  <select
-                    className="input"
-                    value={section}
-                    onChange={(event) => {
-                      const next = tabs.find(
-                        (tab) => tab.id === event.currentTarget.value,
-                      );
-                      if (next) changeSection(next.id);
-                    }}
-                  >
-                    {tabs.map((tab) => (
-                      <option key={tab.id} value={tab.id}>
-                        {tab.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </>
-            )}
+            {studio.layout
+              ? studio.rail
+              : selected && (
+                  <>
+                    <div className="grid gap-1 max-[760px]:hidden">
+                      {tabs.map((tab) => (
+                        <Button
+                          key={tab.id}
+                          type="button"
+                          variant={tab.id === section ? "outline" : "ghost"}
+                          className="justify-start"
+                          aria-pressed={tab.id === section}
+                          onClick={() => changeSection(tab.id)}
+                        >
+                          {tab.label}
+                        </Button>
+                      ))}
+                    </div>
+                    <label className="hidden gap-1 max-[760px]:grid">
+                      {sectionName}
+                      <select
+                        className="input"
+                        value={section}
+                        onChange={(event) => {
+                          const next = tabs.find(
+                            (tab) => tab.id === event.currentTarget.value,
+                          );
+                          if (next) changeSection(next.id);
+                        }}
+                      >
+                        {tabs.map((tab) => (
+                          <option key={tab.id} value={tab.id}>
+                            {tab.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </>
+                )}
           </aside>
-        ) : (
+        ) : tableLayout ? null : (
           <>
             <aside
               className="mt-3 grid gap-3"
               aria-label={L("Kundenfilter", "Customer filters")}
             >
-              <label className="grid min-w-0 gap-1">
-                {L("Gruppe", "Group")}
-                <select
-                  className={selectClass}
-                  value={group}
-                  onChange={(event) => {
-                    setGroup(event.currentTarget.value);
-                    setPage(1);
-                  }}
-                >
-                  <option value="">
-                    {L("Alle Kundengruppen", "All customer groups")}
-                  </option>
-                  {groupItems.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {(groups.data?.total ?? 0) > 100 && (
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={pageGroups <= 1}
-                    onClick={() => {
-                      setGroup("");
-                      setPage(1);
-                      setPageGroups(pageGroups - 1);
-                    }}
-                  >
-                    {L("Vorige Gruppen", "Previous groups")}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={pageGroups * 100 >= (groups.data?.total ?? 0)}
-                    onClick={() => {
-                      setGroup("");
-                      setPage(1);
-                      setPageGroups(pageGroups + 1);
-                    }}
-                  >
-                    {L("Weitere Gruppen", "More groups")}
-                  </Button>
-                </div>
-              )}
-              <label className="grid min-w-0 gap-1">
-                {L("Kundenstatus", "Customer status")}
-                <select
-                  className={selectClass}
-                  value={active}
-                  onChange={(event) => {
-                    setActive(event.currentTarget.value);
-                    setPage(1);
-                  }}
-                >
-                  <option value="">{L("Alle", "All")}</option>
-                  <option value="true">{customerStatus(true, L)}</option>
-                  <option value="false">{customerStatus(false, L)}</option>
-                </select>
-              </label>
+              {groupFilter}
+              {activeFilter}
             </aside>
           </>
         )
@@ -788,9 +1259,12 @@ function ScopedCustomers() {
             <div className="page-actions">
               {partnerLink}
               {offerLink}
+              {studioTools}
             </div>
           </div>
-          {selected && <h2>{tabs.find((tab) => tab.id === section)?.label}</h2>}
+          {selected && !studio.layout && (
+            <h2>{tabs.find((tab) => tab.id === section)?.label}</h2>
+          )}
           {feedback}
           {detailContent}
         </>
@@ -876,28 +1350,30 @@ function ScopedCustomers() {
               </Button>
             </Alert>
           )}
-          <form
-            className="flex min-w-0 flex-wrap items-end gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              setQuery(search.trim());
-              setPage(1);
-            }}
-          >
-            <label className="grid min-w-0 flex-1 gap-1">
-              {L("Name oder Kundennummer", "Name or customer number")}
-              <Input
-                type="search"
-                maxLength={160}
-                value={search}
-                onChange={(event) => setSearch(event.currentTarget.value)}
-              />
-            </label>
-            <Button type="submit" variant="outline">
-              {L("Suchen", "Search")}
-            </Button>
-          </form>
-          {preferences.saveError && (
+          {tableLayout ? (
+            <div className="grid items-start gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+              <StudioNativeFilters
+                filters={tableLayout.filters}
+                locale={locale}
+                groupClassName="grid gap-3 md:grid-cols-3"
+              >
+                {searchFilter}
+                {groupFilter}
+                {activeFilter}
+              </StudioNativeFilters>
+            </div>
+          ) : (
+            searchFilter
+          )}
+          {tableLayout && (
+            <StudioTableTools
+              model={studioTable}
+              locale={locale}
+              returnTo={customerHref}
+              guardViewChange={transition.run}
+            />
+          )}
+          {!tableLayout && preferences.saveError && (
             <Alert kind="error">
               <Button
                 type="button"
@@ -911,7 +1387,7 @@ function ScopedCustomers() {
               </Button>
             </Alert>
           )}
-          {preferences.resource.error && (
+          {!tableLayout && preferences.resource.error && (
             <Alert kind="error">
               <Button
                 type="button"
@@ -922,182 +1398,32 @@ function ScopedCustomers() {
               </Button>
             </Alert>
           )}
-          {listError ? (
-            <Alert kind="error">
-              <p>
-                {listError.status === 403
-                  ? L(
-                      "Du hast keinen Zugriff auf die Kundenliste.",
-                      "You do not have access to the customer list.",
-                    )
-                  : L(
-                      "Kundenliste konnte nicht geladen werden.",
-                      "Could not load the customer list.",
-                    )}
-              </p>
-              {listError.status !== 403 && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={customers.refresh}
-                >
-                  {L("Kundenliste erneut laden", "Reload customers")}
-                </Button>
-              )}
-            </Alert>
+          {studioEnabled ? (
+            studioWorkspace
           ) : (
-            <div ref={tableRegion} className="min-w-0">
-              <ConfigurableTable
-                label={title}
-                rows={list?.items ?? []}
-                columns={tableColumns}
-                view={preferences.view}
-                defaults={defaults}
-                onViewChange={(next) => {
-                  if (
-                    next.sort.id !== preferences.view.sort.id ||
-                    next.sort.direction !== preferences.view.sort.direction
-                  )
-                    setPage(1);
-                  preferences.update(next);
-                }}
-                rowId={(row) => row.id}
-                rowLabel={(row) => row.name}
-                selectedId={selectedId}
-                onSelect={selectCustomer}
-                loading={listLoading}
-                locale={locale}
-                scrollKey={listPath}
-                empty={
-                  listLoading ? (
-                    <Loading />
-                  ) : hasFilters ? (
-                    <Empty
-                      title={L(
-                        "Keine Treffer für diese Suche",
-                        "No results match this search",
-                      )}
-                    >
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={resetFilters}
-                      >
-                        {L("Filter zurücksetzen", "Reset filters")}
-                      </Button>
-                    </Empty>
-                  ) : list?.total ? (
-                    <Empty
-                      title={L(
-                        "Auf dieser Seite sind keine Kunden verfügbar",
-                        "No customers are available on this page",
-                      )}
-                    >
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => setPage(1)}
-                      >
-                        {L("Erste Seite öffnen", "Open first page")}
-                      </Button>
-                    </Empty>
-                  ) : (
-                    <Empty
-                      title={L(
-                        "Noch keine Kunden angelegt",
-                        "No customers yet",
-                      )}
-                    >
-                      {write && (
-                        <Button type="button" onClick={openCreate}>
-                          {L(
-                            "Ersten Kunden anlegen",
-                            "Create the first customer",
-                          )}
-                        </Button>
-                      )}
-                    </Empty>
-                  )
-                }
-              />
-            </div>
-          )}
-          {list && list.total > list.pageSize && (
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={page === 1}
-                onClick={() => setPage(page - 1)}
-              >
-                {L("Zurück", "Previous")}
-              </Button>
-              <span>
-                {L("Seite", "Page")} {page} /{" "}
-                {Math.ceil(list.total / list.pageSize)}
-              </span>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={page * list.pageSize >= list.total}
-                onClick={() => setPage(page + 1)}
-              >
-                {L("Weiter", "Next")}
-              </Button>
-            </div>
-          )}
-          {!groupEditor && feedback}
-          {selectedId &&
-            list &&
-            !list.items.some((row) => row.id === selectedId) && (
-              <p className="muted" role="status">
-                {L(
-                  "Der ausgewählte Kunde liegt außerhalb der aktuellen Listenansicht.",
-                  "The selected customer is outside the current list view.",
-                )}
-              </p>
-            )}
-          {activeId ? (
-            <ResizableRecordPane
-              title={
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  <strong className="wrap-anywhere">
-                    {selected?.name ?? L("Kundenprofil", "Customer profile")}
-                  </strong>
-                  {selected && (
-                    <span className="muted">
-                      {selected.formattedNumber ?? selected.number}
-                    </span>
-                  )}
-                  {statusText}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={!selected}
-                    onClick={() =>
-                      activeId && customerUrl("customer", activeId)
-                    }
+            <>
+              {listBody}
+              {!groupEditor && feedback}
+              {selectedOutsidePage}
+              {activeId ? (
+                <ResizableRecordPane
+                  title={quickTitle}
+                  label={L("Höhe der Detailansicht", "Resize record details")}
+                >
+                  <RecordTabs
+                    tabs={tabs}
+                    active={section}
+                    onChange={changeSection}
+                    label={sectionName}
                   >
-                    {L("Vollansicht", "Full record")}
-                  </Button>
-                  {partnerLink}
-                  {offerLink}
-                </div>
-              }
-              label={L("Höhe der Detailansicht", "Resize record details")}
-            >
-              <RecordTabs
-                tabs={tabs}
-                active={section}
-                onChange={changeSection}
-                label={sectionName}
-              >
-                {detailContent}
-              </RecordTabs>
-            </ResizableRecordPane>
-          ) : list?.items.length ? (
-            <Empty title={L("Kein Kunde ausgewählt", "No customer selected")} />
-          ) : null}
+                    {detailContent}
+                  </RecordTabs>
+                </ResizableRecordPane>
+              ) : (
+                noSelection
+              )}
+            </>
+          )}
         </>
       )}
       {transition.dialog}
