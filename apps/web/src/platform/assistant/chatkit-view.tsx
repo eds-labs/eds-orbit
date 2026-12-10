@@ -60,6 +60,9 @@ export function ChatKitConversation(props: ChatKitViewProps) {
   const current = useRef(props);
   current.current = props;
   const [error, setError] = useState("");
+  const messageLengthError = chatErrorText("CHAT_MESSAGE_TOO_LONG", de);
+  const connectionError =
+    conversation.error === messageLengthError ? "" : error;
   const [connectionRevision, reconnect] = useState(0);
   useEffect(() => {
     const online = () => reconnect((value) => value + 1);
@@ -84,15 +87,21 @@ export function ChatKitConversation(props: ChatKitViewProps) {
         type: string;
         params?: { input?: { content?: Array<{ text?: string }> } };
       };
+      const sendingMessage =
+        operation.type === "threads.create" ||
+        operation.type === "threads.add_user_message";
       if (
         p.blocked &&
-        [
-          "threads.create",
-          "threads.add_user_message",
-          "input.transcribe",
-        ].includes(operation.type)
+        (sendingMessage || operation.type === "input.transcribe")
       )
         throw new Error("BUDGET_NOT_APPROVED");
+      if (
+        sendingMessage &&
+        p.conversation.error === chatErrorText("CHAT_MESSAGE_TOO_LONG", p.de)
+      ) {
+        setError("");
+        p.conversation.setError("");
+      }
       const extras = p.conversation.sendExtras();
       const body = requests.prepare(raw, {
         locale: p.de ? "de" : "en",
@@ -116,10 +125,7 @@ export function ChatKitConversation(props: ChatKitViewProps) {
         p.conversation.setError(chatErrorText(code, p.de, p.personal));
         throw new Error(code);
       }
-      if (
-        ["threads.create", "threads.add_user_message"].includes(operation.type)
-      )
-        p.conversation.refresh();
+      if (sendingMessage) p.conversation.refresh();
       return response;
     },
     [endpoint, requests],
@@ -290,7 +296,7 @@ export function ChatKitConversation(props: ChatKitViewProps) {
       />
       <ChatKit control={kit.control} className="orbit-chatkit-frame" />
       {props.notice}
-      {error && <Alert kind="error">{error}</Alert>}
+      {connectionError && <Alert kind="error">{connectionError}</Alert>}
       {!activeResponse && failedRun && (
         <Alert kind="warning">
           {statusLabel(failedRun.status, de)}:{" "}
@@ -306,7 +312,7 @@ export function ChatKitConversation(props: ChatKitViewProps) {
       )}
       {conversation.error && <Alert kind="error">{conversation.error}</Alert>}
       <div className="orbit-chatkit-tools">
-        {error && (
+        {connectionError && (
           <Button
             variant="outline"
             disabled={!ready}
@@ -320,7 +326,7 @@ export function ChatKitConversation(props: ChatKitViewProps) {
             {de ? "Verbindung wiederherstellen" : "Reconnect"}
           </Button>
         )}
-        {error && props.onFallback && (
+        {connectionError && props.onFallback && (
           <Button variant="outline" onClick={props.onFallback}>
             {de ? "Bisherige Chatansicht" : "Previous chat view"}
           </Button>

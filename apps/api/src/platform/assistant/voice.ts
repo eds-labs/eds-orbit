@@ -49,7 +49,7 @@ export const voiceEnabled = () => process.env.ORBIT_VOICE === "true";
 export const TRANSCRIBE_TIMEOUT_MS = 30_000;
 /** A read-aloud stream is cut after this long. */
 export const SPEECH_TIMEOUT_MS = 120_000;
-/** The composer's limit; a transcript never exceeds it. */
+/** Maximum length of a speech transcript returned to the composer. */
 export const TRANSCRIPT_MAX_CHARS = 4000;
 
 /** Why the user may not use voice in this organization, or null. */

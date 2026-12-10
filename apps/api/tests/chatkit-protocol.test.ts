@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { sendInput } from "../src/platform/assistant/chat.ts";
 import {
   chatKitConversationId,
   chatKitItemEvents,
@@ -23,6 +24,48 @@ const detail: ChatKitDetail = {
   runs: [],
   proposals: [],
 };
+describe("Assistant message length", () => {
+  const validators = [
+    {
+      name: "previous chat view",
+      parse: (text: string) =>
+        sendInput.safeParse({ text, clientRequestId: id }),
+    },
+    {
+      name: "first ChatKit message",
+      parse: (text: string) =>
+        chatKitRequest.safeParse({
+          type: "threads.create",
+          params: { input: { content: [{ type: "input_text", text }] } },
+        }),
+    },
+    {
+      name: "ChatKit follow-up",
+      parse: (text: string) =>
+        chatKitRequest.safeParse({
+          type: "threads.add_user_message",
+          params: {
+            thread_id: id,
+            input: { content: [{ type: "input_text", text }] },
+          },
+        }),
+    },
+  ];
+
+  it.each(validators)(
+    "accepts long briefs and enforces the cap in $name",
+    ({ parse }) => {
+      expect(parse("x".repeat(6_713)).success).toBe(true);
+      expect(parse("x".repeat(12_000)).success).toBe(true);
+      expect(parse("x".repeat(12_001)).error?.issues).toEqual([
+        expect.objectContaining({
+          code: "custom",
+          message: "CHAT_MESSAGE_TOO_LONG",
+        }),
+      ]);
+    },
+  );
+});
 describe("ChatKit projection", () => {
   it("neutralizes nested links, entities and malformed fences, but keeps blockquotes", () => {
     const value = chatKitText(
