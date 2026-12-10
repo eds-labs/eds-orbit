@@ -86,6 +86,7 @@ x-api-environment: &api-environment
   ORBIT_STUDIO_PARTNER: ${ORBIT_STUDIO_PARTNER:-false}
   ORBIT_STUDIO_PARTNER_FULL: ${ORBIT_STUDIO_PARTNER_FULL:-false}
   ORBIT_STUDIO_CUSTOMERS: ${ORBIT_STUDIO_CUSTOMERS:-false}
+  ORBIT_STUDIO_SUPPLIERS: ${ORBIT_STUDIO_SUPPLIERS:-false}
   # External customer access: explicit object grants still required.
   ORBIT_CUSTOMER_PORTAL: ${ORBIT_CUSTOMER_PORTAL:-false}
   # Webmail module (ADR 0026); see also ORBIT_WEBMAIL_REPLICAS on the services.

@@ -31,6 +31,8 @@ import {
   supplierImportRequestUncertain,
   writeImportRequestId,
 } from "./supplier-import-requests";
+import { supplierStockTable } from "../../../../../packages/studio/src/purchasing-supplier";
+import { SupplierEmbeddedTable } from "./supplier-embedded-table";
 import styles from "./supplier-workspace.module.css";
 
 type SourceStock = SupplierStockPage["items"][number];
@@ -93,10 +95,14 @@ export function SupplierStock({
   base,
   supplier,
   canWrite,
+  studioEnabled = false,
+  feedRevision = 0,
 }: {
   base: string;
   supplier: Supplier;
   canWrite: boolean;
+  studioEnabled?: boolean;
+  feedRevision?: number;
 }) {
   const { identity, locale } = useWorkspace();
   const purchasing = useModuleAccess("purchasing");
@@ -108,6 +114,13 @@ export function SupplierStock({
   const [result, setResult] = useState<RecordStatus | null>(null);
   const reports = useScopedResource<SupplierStockPage>(`${path}?page=${page}`);
   const { data, refresh } = reports;
+  const seenFeedRevision = useRef(feedRevision);
+
+  useEffect(() => {
+    if (feedRevision === seenFeedRevision.current) return;
+    seenFeedRevision.current = feedRevision;
+    refresh();
+  }, [feedRevision, refresh]);
 
   useEffect(() => {
     if (!data) return;
@@ -183,17 +196,34 @@ export function SupplierStock({
       {data && (
         <>
           {data.items.length ? (
-            <ul
-              className={styles.sourceList}
-              aria-label={L(
-                "Gemeldete Lieferantenbestände",
-                "Reported supplier stock",
-              )}
-            >
-              {data.items.map((row) => (
-                <li className={styles.sourceRow} key={row.sourceId}>
-                  <div className={styles.field}>
-                    <strong>{row.supplierSku}</strong>
+            <SupplierEmbeddedTable
+              enabled={studioEnabled}
+              definition={supplierStockTable}
+              supplierId={supplier.id}
+              section="stock"
+              rows={data.items}
+              rowId={(row) => row.sourceId}
+              cell={(row, id) => {
+                if (id === "supplierSku")
+                  return (
+                    <div className={styles.stack}>
+                      <strong>{row.supplierSku}</strong>
+                      {canWrite && supplier.active && row.active && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => {
+                            setResult(null);
+                            setSource(row);
+                          }}
+                        >
+                          {L("Bestand melden", "Report stock")}
+                        </Button>
+                      )}
+                    </div>
+                  );
+                if (id === "status")
+                  return (
                     <div className={styles.actions}>
                       <Badge
                         tone={
@@ -210,39 +240,83 @@ export function SupplierStock({
                         <Badge>{L("Archiviert", "Archived")}</Badge>
                       )}
                     </div>
-                    {row.observation && (
-                      <>
-                        <span>
-                          {L("Gemeldete Menge", "Reported quantity")}{" "}
-                          {quantityLabel(row.observation.quantity, locale)}{" "}
-                          {row.observation.unitCode}
-                        </span>
-                        <span>
-                          {L("Gemeldet am", "Reported at")}{" "}
-                          <time dateTime={row.observation.observedAt}>
-                            {dateTime(row.observation.observedAt, locale)}
-                          </time>
-                          {" · "}
-                          {reportAge(row.observation.ageSeconds, locale)}
-                        </span>
-                      </>
-                    )}
-                  </div>
-                  {canWrite && supplier.active && row.active && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => {
-                        setResult(null);
-                        setSource(row);
-                      }}
-                    >
-                      {L("Bestand melden", "Report stock")}
-                    </Button>
+                  );
+                const observation = row.observation;
+                if (!observation) return null;
+                if (id === "quantity")
+                  return `${quantityLabel(observation.quantity, locale)} ${observation.unitCode}`;
+                if (id === "observedAt")
+                  return (
+                    <time dateTime={observation.observedAt}>
+                      {dateTime(observation.observedAt, locale)} ·{" "}
+                      {reportAge(observation.ageSeconds, locale)}
+                    </time>
+                  );
+                return null;
+              }}
+              fallback={
+                <ul
+                  className={styles.sourceList}
+                  aria-label={L(
+                    "Gemeldete Lieferantenbestände",
+                    "Reported supplier stock",
                   )}
-                </li>
-              ))}
-            </ul>
+                >
+                  {data.items.map((row) => (
+                    <li className={styles.sourceRow} key={row.sourceId}>
+                      <div className={styles.field}>
+                        <strong>{row.supplierSku}</strong>
+                        <div className={styles.actions}>
+                          <Badge
+                            tone={
+                              row.status === "fresh"
+                                ? "success"
+                                : row.status === "stale"
+                                  ? "warning"
+                                  : "neutral"
+                            }
+                          >
+                            {statuses[row.status]}
+                          </Badge>
+                          {!row.active && (
+                            <Badge>{L("Archiviert", "Archived")}</Badge>
+                          )}
+                        </div>
+                        {row.observation && (
+                          <>
+                            <span>
+                              {L("Gemeldete Menge", "Reported quantity")}{" "}
+                              {quantityLabel(row.observation.quantity, locale)}{" "}
+                              {row.observation.unitCode}
+                            </span>
+                            <span>
+                              {L("Gemeldet am", "Reported at")}{" "}
+                              <time dateTime={row.observation.observedAt}>
+                                {dateTime(row.observation.observedAt, locale)}
+                              </time>
+                              {" · "}
+                              {reportAge(row.observation.ageSeconds, locale)}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                      {canWrite && supplier.active && row.active && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => {
+                            setResult(null);
+                            setSource(row);
+                          }}
+                        >
+                          {L("Bestand melden", "Report stock")}
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              }
+            />
           ) : (
             <Empty title={L("Keine Bezugsquellen", "No supplier sources")} />
           )}
@@ -271,11 +345,13 @@ export function SupplierStock({
           )}
         </>
       )}
-      <SupplierFeeds
-        supplierPath={supplierPath}
-        supplierActive={supplier.active}
-        onStockFetched={refresh}
-      />
+      {!studioEnabled && (
+        <SupplierFeeds
+          supplierPath={supplierPath}
+          supplierActive={supplier.active}
+          onStockFetched={refresh}
+        />
+      )}
       {source && (
         <RecordStockDialog
           key={source.sourceId}

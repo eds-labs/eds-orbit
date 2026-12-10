@@ -34,6 +34,8 @@ import {
   sourceDropshippingError,
   useSourceDropshippingEditor,
 } from "./supplier-source-dropshipping";
+import { supplierSourcesTable } from "../../../../../packages/studio/src/purchasing-supplier";
+import { SupplierEmbeddedTable } from "./supplier-embedded-table";
 import styles from "./supplier-workspace.module.css";
 
 function Pagination({
@@ -75,10 +77,12 @@ export function SupplierSources({
   base,
   supplier,
   canWrite,
+  studioEnabled = false,
 }: {
   base: string;
   supplier: Supplier;
   canWrite: boolean;
+  studioEnabled?: boolean;
 }) {
   const { locale, project } = useWorkspace();
   const L = label(locale);
@@ -109,43 +113,70 @@ export function SupplierSources({
       {list.data.items.length === 0 && (
         <Empty title={L("Keine Bezugsquellen", "No supplier sources")} />
       )}
-      <ul className={styles.sourceList}>
-        {list.data.items.map((row) => {
-          const leadTime = row.leadTimeDays ?? supplier.defaultLeadTimeDays;
-          const dropshipping = sourceDropshippingSummary(
-            row.dropshipping,
-            locale,
-          );
-          return (
-            <li key={row.id} className={styles.sourceRow}>
-              <div className={styles.field}>
-                <Link
-                  href={`/p/${encodeURIComponent(project.id)}/inventory/articles/${row.article.id}`}
-                >
-                  {row.article.name}
-                </Link>
-                <span>
-                  {row.article.sku} · {row.supplierSku}
-                  {row.supplierLabel && ` · ${row.supplierLabel}`}
-                </span>
-                {leadTime !== null && (
-                  <span>
-                    {L("Lieferzeit", "Lead time")}: {leadTime}{" "}
-                    {L("Kalendertage", "calendar days")}
-                    {row.leadTimeDays === null &&
-                      L(" · Lieferantenstandard", " · Supplier default")}
-                  </span>
-                )}
-                {row.packagingUnitCode && (
-                  <span>
-                    {L("Verpackungseinheit", "Packaging unit")}:{" "}
-                    {row.packagingUnit
-                      ? `${row.packagingUnit.label} · ${packagingConversion(row.packagingUnit)}`
-                      : `${row.packagingUnitCode} · ${L("Nicht verfügbar", "Unavailable")}`}
-                  </span>
-                )}
-                {dropshipping && <span>{dropshipping}</span>}
-                {row.productUrl && (
+      {list.data.items.length > 0 && (
+        <SupplierEmbeddedTable
+          enabled={studioEnabled}
+          definition={supplierSourcesTable}
+          supplierId={supplier.id}
+          section="sources"
+          rows={list.data.items}
+          rowId={(row) => row.id}
+          cell={(row, id) => {
+            switch (id) {
+              case "supplierSku":
+                return (
+                  <div className={styles.stack}>
+                    <strong>{row.supplierSku}</strong>
+                    {canWrite && (
+                      <div className={styles.actions}>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setPrices(row)}
+                        >
+                          {L("Preise", "Prices")}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setEditor({ source: row })}
+                          aria-label={`${L("Bezugsquelle bearbeiten", "Edit source")} ${row.supplierSku}`}
+                        >
+                          {L("Bearbeiten", "Edit")}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                );
+              case "article":
+                return (
+                  <Link
+                    href={`/p/${encodeURIComponent(project.id)}/inventory/articles/${row.article.id}`}
+                  >
+                    {row.article.sku} · {row.article.name}
+                  </Link>
+                );
+              case "supplierLabel":
+                return row.supplierLabel;
+              case "leadTimeDays": {
+                const days = row.leadTimeDays ?? supplier.defaultLeadTimeDays;
+                return days === null
+                  ? null
+                  : `${days} ${L("Kalendertage", "calendar days")}${row.leadTimeDays === null ? L(" · Lieferantenstandard", " · Supplier default") : ""}`;
+              }
+              case "packagingUnit": {
+                if (row.packagingUnit)
+                  return `${row.packagingUnit.label} · ${packagingConversion(row.packagingUnit)}`;
+                return row.packagingUnitCode
+                  ? `${row.packagingUnitCode} · ${L("Nicht verfügbar", "Unavailable")}`
+                  : null;
+              }
+              case "dropshipping":
+                return sourceDropshippingSummary(row.dropshipping, locale);
+              case "productUrl":
+                return row.productUrl ? (
                   <a
                     href={row.productUrl}
                     target="_blank"
@@ -153,37 +184,114 @@ export function SupplierSources({
                   >
                     {L("Produkt beim Lieferanten", "Supplier product page")}
                   </a>
-                )}
-              </div>
-              <div className={styles.actions}>
-                {row.preferred && (
-                  <Badge tone="success">{L("Bevorzugt", "Preferred")}</Badge>
-                )}
-                {!row.active && <Badge>{L("Archiviert", "Archived")}</Badge>}
-                {canWrite && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setPrices(row)}
-                  >
-                    {L("Preise", "Prices")}
-                  </Button>
-                )}
-                {canWrite && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setEditor({ source: row })}
-                    aria-label={`${L("Bezugsquelle bearbeiten", "Edit source")} ${row.supplierSku}`}
-                  >
-                    {L("Bearbeiten", "Edit")}
-                  </Button>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+                ) : null;
+              case "status":
+                return (
+                  <div className={styles.actions}>
+                    {row.preferred && (
+                      <Badge tone="success">
+                        {L("Bevorzugt", "Preferred")}
+                      </Badge>
+                    )}
+                    <Badge tone={row.active ? "success" : "neutral"}>
+                      {row.active
+                        ? L("Aktiv", "Active")
+                        : L("Archiviert", "Archived")}
+                    </Badge>
+                  </div>
+                );
+              default:
+                return null;
+            }
+          }}
+          fallback={
+            <ul className={styles.sourceList}>
+              {list.data.items.map((row) => {
+                const leadTime =
+                  row.leadTimeDays ?? supplier.defaultLeadTimeDays;
+                const dropshipping = sourceDropshippingSummary(
+                  row.dropshipping,
+                  locale,
+                );
+                return (
+                  <li key={row.id} className={styles.sourceRow}>
+                    <div className={styles.field}>
+                      <Link
+                        href={`/p/${encodeURIComponent(project.id)}/inventory/articles/${row.article.id}`}
+                      >
+                        {row.article.name}
+                      </Link>
+                      <span>
+                        {row.article.sku} · {row.supplierSku}
+                        {row.supplierLabel && ` · ${row.supplierLabel}`}
+                      </span>
+                      {leadTime !== null && (
+                        <span>
+                          {L("Lieferzeit", "Lead time")}: {leadTime}{" "}
+                          {L("Kalendertage", "calendar days")}
+                          {row.leadTimeDays === null &&
+                            L(" · Lieferantenstandard", " · Supplier default")}
+                        </span>
+                      )}
+                      {row.packagingUnitCode && (
+                        <span>
+                          {L("Verpackungseinheit", "Packaging unit")}:{" "}
+                          {row.packagingUnit
+                            ? `${row.packagingUnit.label} · ${packagingConversion(row.packagingUnit)}`
+                            : `${row.packagingUnitCode} · ${L("Nicht verfügbar", "Unavailable")}`}
+                        </span>
+                      )}
+                      {dropshipping && <span>{dropshipping}</span>}
+                      {row.productUrl && (
+                        <a
+                          href={row.productUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {L(
+                            "Produkt beim Lieferanten",
+                            "Supplier product page",
+                          )}
+                        </a>
+                      )}
+                    </div>
+                    <div className={styles.actions}>
+                      {row.preferred && (
+                        <Badge tone="success">
+                          {L("Bevorzugt", "Preferred")}
+                        </Badge>
+                      )}
+                      {!row.active && (
+                        <Badge>{L("Archiviert", "Archived")}</Badge>
+                      )}
+                      {canWrite && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => setPrices(row)}
+                        >
+                          {L("Preise", "Prices")}
+                        </Button>
+                      )}
+                      {canWrite && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => setEditor({ source: row })}
+                          aria-label={`${L("Bezugsquelle bearbeiten", "Edit source")} ${row.supplierSku}`}
+                        >
+                          {L("Bearbeiten", "Edit")}
+                        </Button>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          }
+        />
+      )}
+
       {(page > 1 || list.data.total > list.data.pageSize) && (
         <Pagination
           locale={locale}

@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { fullArticleStudioFields } from "./inventory-full-fields.ts";
+import { partnerFields } from "./crm-partner.ts";
+import { customerDetailStudioView } from "./sales-customer.ts";
+import { supplierDetailStudioView } from "./purchasing-supplier.ts";
 import {
   emptyStudioTablePreferences,
   migrateLegacyStudioTableLayout,
@@ -67,7 +70,12 @@ function editedArticleLayout(): StudioTableLayout {
 
 describe("Studio table registries", () => {
   it("has unique scoped IDs, registered field references and valid delivered layouts", () => {
-    const fields = fullArticleStudioFields.map(({ id }) => id);
+    const fields = [
+      ...fullArticleStudioFields,
+      ...partnerFields,
+      ...customerDetailStudioView.fields,
+      ...supplierDetailStudioView.fields,
+    ].map(({ id }) => id);
     expect(studioTableRegistry.size).toBe(studioTableDefinitions.length);
     expect(
       new Set(studioTableDefinitions.map(({ viewKey }) => viewKey)).size,

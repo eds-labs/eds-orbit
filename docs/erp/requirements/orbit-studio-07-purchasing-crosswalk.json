@@ -1,0 +1,429 @@
+{
+  "schemaVersion": 1,
+  "baselineInventory": "orbit-studio-07-purchasing-inventory.json",
+  "viewKeys": [
+    "purchasing.supplier.list",
+    "purchasing.supplier.quick",
+    "purchasing.supplier.detail"
+  ],
+  "coverageNote": "Registered is independently placeable or configurable. Composed is delivered inside a registered native component. Protected remains available in the owning native editor or action. Missing is an AP02 dependency and supplies no Studio coverage.",
+  "entries": [
+    {
+      "baselineId": "purchasing.supplier.name",
+      "status": "registered",
+      "registryId": "purchasing.supplier.name",
+      "registryType": "field"
+    },
+    {
+      "baselineId": "purchasing.supplier.blocked",
+      "status": "registered",
+      "registryId": "purchasing.supplier.blocked",
+      "registryType": "field"
+    },
+    {
+      "baselineId": "purchasing.supplier.number",
+      "status": "registered",
+      "registryId": "purchasing.supplier.number",
+      "registryType": "field"
+    },
+    {
+      "baselineId": "purchasing.supplier.sequenceNumber",
+      "status": "registered",
+      "registryId": "purchasing.supplier.sequenceNumber",
+      "registryType": "field"
+    },
+    {
+      "baselineId": "purchasing.supplier.legacyNumber",
+      "status": "registered",
+      "registryId": "purchasing.supplier.legacyNumber",
+      "registryType": "field"
+    },
+    {
+      "baselineId": "purchasing.supplier.ownCustomerNumber",
+      "status": "registered",
+      "registryId": "purchasing.supplier.ownCustomerNumber",
+      "registryType": "field"
+    },
+    {
+      "baselineId": "purchasing.supplier.legalForm",
+      "status": "registered",
+      "registryId": "purchasing.supplier.legalForm",
+      "registryType": "field"
+    },
+    {
+      "baselineId": "purchasing.supplier.website",
+      "status": "registered",
+      "registryId": "purchasing.supplier.website",
+      "registryType": "field"
+    },
+    {
+      "baselineId": "purchasing.supplier.defaultPurchaseCurrency",
+      "status": "registered",
+      "registryId": "purchasing.supplier.defaultPurchaseCurrency",
+      "registryType": "field"
+    },
+    {
+      "baselineId": "purchasing.supplier.defaultLeadTimeDays",
+      "status": "registered",
+      "registryId": "purchasing.supplier.defaultLeadTimeDays",
+      "registryType": "field"
+    },
+    {
+      "baselineId": "purchasing.supplier.active",
+      "status": "registered",
+      "registryId": "purchasing.supplier.active",
+      "registryType": "field"
+    },
+    {
+      "baselineId": "purchasing.supplier.groupId",
+      "status": "registered",
+      "registryId": "purchasing.supplier.groupId",
+      "registryType": "field"
+    },
+    {
+      "baselineId": "purchasing.supplier.defaultPaymentTermId",
+      "status": "registered",
+      "registryId": "purchasing.supplier.defaultPaymentTermId",
+      "registryType": "field"
+    },
+    {
+      "baselineId": "purchasing.supplier.defaultPaymentMethodId",
+      "status": "registered",
+      "registryId": "purchasing.supplier.defaultPaymentMethodId",
+      "registryType": "field"
+    },
+    {
+      "baselineId": "purchasing.supplier.list",
+      "status": "registered",
+      "registryId": "purchasing.supplier.list",
+      "registryType": "table"
+    },
+    {
+      "baselineId": "purchasing.supplier.list.search",
+      "status": "registered",
+      "registryId": "q",
+      "registryType": "filter",
+      "tableId": "purchasing.supplier.list"
+    },
+    {
+      "baselineId": "purchasing.supplier.list.group",
+      "status": "registered",
+      "registryId": "groupId",
+      "registryType": "filter",
+      "tableId": "purchasing.supplier.list",
+      "reason": "The native group choose/filter rail is protected and uses the scoped Purchasing group directory."
+    },
+    {
+      "baselineId": "purchasing.supplier.list.status",
+      "status": "registered",
+      "registryId": "state",
+      "registryType": "filter",
+      "tableId": "purchasing.supplier.list"
+    },
+    {
+      "baselineId": "purchasing.supplier.list.partner-identity",
+      "status": "protected",
+      "registryId": null,
+      "reason": "No generic profile picker or extra list control exists for this API-only filter."
+    },
+    {
+      "baselineId": "purchasing.supplier.partner-overview",
+      "status": "registered",
+      "registryId": "purchasing.supplier.partner-overview",
+      "registryType": "component"
+    },
+    {
+      "baselineId": "purchasing.supplier.order-addresses",
+      "status": "composed",
+      "registryId": "purchasing.supplier.order-document-options",
+      "registryType": "component",
+      "reason": "The native document directory renders paired definition lists with one scoped query and filter. Keep those paired lists within the component."
+    },
+    {
+      "baselineId": "purchasing.supplier.order-contacts",
+      "status": "composed",
+      "registryId": "purchasing.supplier.order-document-options",
+      "registryType": "component",
+      "reason": "The native document directory renders paired definition lists with one scoped query and filter. Keep those paired lists within the component."
+    },
+    {
+      "baselineId": "purchasing.supplier.order-document-options",
+      "status": "registered",
+      "registryId": "purchasing.supplier.order-document-options",
+      "registryType": "component"
+    },
+    {
+      "baselineId": "purchasing.supplier.orders",
+      "status": "composed",
+      "registryId": "purchasing.supplier.history",
+      "registryType": "component",
+      "reason": "The scoped native projection is available inside the registered component and retains its exact links and own API."
+    },
+    {
+      "baselineId": "purchasing.supplier.history",
+      "status": "registered",
+      "registryId": "purchasing.supplier.history",
+      "registryType": "component"
+    },
+    {
+      "baselineId": "purchasing.supplier.order-conditions",
+      "status": "registered",
+      "registryId": "purchasing.supplier.order-conditions",
+      "registryType": "component"
+    },
+    {
+      "baselineId": "purchasing.supplier.order-minimum",
+      "status": "composed",
+      "registryId": "purchasing.supplier.order-conditions",
+      "registryType": "component",
+      "reason": "Kept with its native versioned editor and confirmation inside order conditions."
+    },
+    {
+      "baselineId": "purchasing.supplier.freight",
+      "status": "composed",
+      "registryId": "purchasing.supplier.order-conditions",
+      "registryType": "component",
+      "reason": "Kept with its native versioned editor and confirmation inside order conditions."
+    },
+    {
+      "baselineId": "purchasing.supplier.delivery-days",
+      "status": "composed",
+      "registryId": "purchasing.supplier.order-conditions",
+      "registryType": "component",
+      "reason": "Kept with its native versioned editor and confirmation inside order conditions."
+    },
+    {
+      "baselineId": "purchasing.supplier.delivery-term",
+      "status": "composed",
+      "registryId": "purchasing.supplier.order-conditions",
+      "registryType": "component",
+      "reason": "Kept with its native versioned editor and confirmation inside order conditions."
+    },
+    {
+      "baselineId": "purchasing.supplier.agreement",
+      "status": "composed",
+      "registryId": "purchasing.supplier.order-conditions",
+      "registryType": "component",
+      "reason": "Kept with its native versioned editor and confirmation inside order conditions."
+    },
+    {
+      "baselineId": "purchasing.supplier.delivery-term-directory",
+      "status": "protected",
+      "registryId": null,
+      "reason": "Native catalog editor with create and archive outside the supplier draft."
+    },
+    {
+      "baselineId": "purchasing.supplier.dropshipping",
+      "status": "registered",
+      "registryId": "purchasing.supplier.dropshipping",
+      "registryType": "component"
+    },
+    {
+      "baselineId": "purchasing.supplier.sources",
+      "status": "registered",
+      "registryId": "purchasing.supplier.sources",
+      "registryType": "component"
+    },
+    {
+      "baselineId": "purchasing.supplier.source-prices",
+      "status": "protected",
+      "registryId": null,
+      "reason": "Price conditions, tiers, discount rules, minimum, step and unit validation belong to one coherent editor."
+    },
+    {
+      "baselineId": "purchasing.supplier.price-lists",
+      "status": "registered",
+      "registryId": "purchasing.supplier.price-lists",
+      "registryType": "component"
+    },
+    {
+      "baselineId": "purchasing.supplier.stock",
+      "status": "registered",
+      "registryId": "purchasing.supplier.stock",
+      "registryType": "component"
+    },
+    {
+      "baselineId": "purchasing.supplier.feeds",
+      "status": "registered",
+      "registryId": "purchasing.supplier.feeds",
+      "registryType": "component"
+    },
+    {
+      "baselineId": "purchasing.supplier.import",
+      "status": "registered",
+      "registryId": "purchasing.supplier.import",
+      "registryType": "component"
+    },
+    {
+      "baselineId": "purchasing.supplier.table.source-directory",
+      "status": "registered",
+      "registryId": "purchasing.supplier.sources.list",
+      "registryType": "table"
+    },
+    {
+      "baselineId": "purchasing.supplier.table.price-editions",
+      "status": "registered",
+      "registryId": "purchasing.supplier.price-lists.list",
+      "registryType": "table"
+    },
+    {
+      "baselineId": "purchasing.supplier.table.price-edition-entries",
+      "status": "protected",
+      "registryId": null,
+      "reason": "Entries are native exact-revision drilldown and a coherent price editor. The baseline renders lists and definition rows, not a standalone generic table."
+    },
+    {
+      "baselineId": "purchasing.supplier.table.source-price-history",
+      "status": "protected",
+      "registryId": null,
+      "reason": "History belongs to the source-price dialog, with native exact-date query and pagination. The baseline renders lists and definition rows, not a standalone generic table."
+    },
+    {
+      "baselineId": "purchasing.supplier.table.stock-observations",
+      "status": "registered",
+      "registryId": "purchasing.supplier.stock.list",
+      "registryType": "table"
+    },
+    {
+      "baselineId": "purchasing.supplier.table.import-history",
+      "status": "composed",
+      "registryId": "purchasing.supplier.import",
+      "registryType": "component",
+      "reason": "Existing selection and revision staging actions are bound to batch and request identities. The baseline renders lists and definition rows, not a standalone generic table."
+    },
+    {
+      "baselineId": "purchasing.supplier.table.import-diff",
+      "status": "protected",
+      "registryId": null,
+      "reason": "Exact approved price diff is reviewed as one native editor. The baseline renders lists and definition rows, not a standalone generic table."
+    },
+    {
+      "baselineId": "purchasing.supplier.table.orders",
+      "status": "composed",
+      "registryId": "purchasing.supplier.history",
+      "registryType": "component",
+      "reason": "Native cursor-paged projected list with authorized exact order links. The baseline renders lists and definition rows, not a standalone generic table."
+    },
+    {
+      "baselineId": "purchasing.supplier.table.price-history",
+      "status": "composed",
+      "registryId": "purchasing.supplier.history",
+      "registryType": "component",
+      "reason": "Native cursor-paged projection preserves exact revision open and date filtering. The baseline renders lists and definition rows, not a standalone generic table."
+    },
+    {
+      "baselineId": "purchasing.supplier.action.register",
+      "status": "protected",
+      "registryId": null,
+      "reason": "Keep protected actions outside the layout document. The designer uses synthetic previews."
+    },
+    {
+      "baselineId": "purchasing.supplier.action.save-profile",
+      "status": "protected",
+      "registryId": null,
+      "reason": "Keep protected actions outside the layout document. The designer uses synthetic previews."
+    },
+    {
+      "baselineId": "purchasing.supplier.action.group-editor",
+      "status": "protected",
+      "registryId": null,
+      "reason": "Keep protected actions outside the layout document. The designer uses synthetic previews."
+    },
+    {
+      "baselineId": "purchasing.supplier.action.numbering",
+      "status": "protected",
+      "registryId": null,
+      "reason": "Keep protected actions outside the layout document. The designer uses synthetic previews."
+    },
+    {
+      "baselineId": "purchasing.supplier.action.edit-source",
+      "status": "protected",
+      "registryId": null,
+      "reason": "Keep protected actions outside the layout document. The designer uses synthetic previews."
+    },
+    {
+      "baselineId": "purchasing.supplier.action.publish-price-list",
+      "status": "protected",
+      "registryId": null,
+      "reason": "Keep protected actions outside the layout document. The designer uses synthetic previews."
+    },
+    {
+      "baselineId": "purchasing.supplier.action.record-stock",
+      "status": "protected",
+      "registryId": null,
+      "reason": "Keep protected actions outside the layout document. The designer uses synthetic previews."
+    },
+    {
+      "baselineId": "purchasing.supplier.action.configure-stock-policy",
+      "status": "protected",
+      "registryId": null,
+      "reason": "Keep protected actions outside the layout document. The designer uses synthetic previews."
+    },
+    {
+      "baselineId": "purchasing.supplier.action.manage-feed",
+      "status": "protected",
+      "registryId": null,
+      "reason": "Keep protected actions outside the layout document. The designer uses synthetic previews."
+    },
+    {
+      "baselineId": "purchasing.supplier.action.decide-import",
+      "status": "protected",
+      "registryId": null,
+      "reason": "Keep protected actions outside the layout document. The designer uses synthetic previews."
+    },
+    {
+      "baselineId": "purchasing.supplier.action.apply-import",
+      "status": "protected",
+      "registryId": null,
+      "reason": "Keep protected actions outside the layout document. The designer uses synthetic previews."
+    },
+    {
+      "baselineId": "purchasing.supplier.action.purchase-order-workspace",
+      "status": "protected",
+      "registryId": null,
+      "reason": "Keep protected actions outside the layout document. The designer uses synthetic previews."
+    },
+    {
+      "baselineId": "purchasing.supplier.gap.live-feeds",
+      "status": "missing",
+      "registryId": null,
+      "reason": "Actual external provider protocol, credentials and explicit authorization are outside AP02. The scheduler supports synthetic local API, SFTP and EDI fixtures only."
+    },
+    {
+      "baselineId": "purchasing.supplier.gap.supplier-quality",
+      "status": "missing",
+      "registryId": null,
+      "reason": "AP02 LIE-053 lacks approved Quality association and denominator."
+    },
+    {
+      "baselineId": "purchasing.supplier.gap.supplier-incoterms",
+      "status": "missing",
+      "registryId": null,
+      "reason": "AP02 STD-016 lacks a coded edition/name-of-place commercial snapshot."
+    },
+    {
+      "baselineId": "purchasing.supplier.gap.supplier-bank-tax",
+      "status": "missing",
+      "registryId": null,
+      "reason": "Use current scoped CRM tax and Finance creditor/ledger contracts in owning views; the Purchasing profile has no standalone supplier bank or tax-category editor. No bank or tax projection is introduced."
+    },
+    {
+      "baselineId": "purchasing.supplier.gap.separate-order-day-policy",
+      "status": "missing",
+      "registryId": null,
+      "reason": "The native single recurring delivery-weekday policy is available. There is no separate supplier order-weekday configuration in the profile."
+    },
+    {
+      "baselineId": "purchasing.supplier.gap.standalone-assortment",
+      "status": "missing",
+      "registryId": null,
+      "reason": "Existing linked supplier articles are represented by native sources; no distinct supplier assortment object exists."
+    },
+    {
+      "baselineId": "purchasing.supplier.gap.supplier-file-directory",
+      "status": "missing",
+      "registryId": null,
+      "reason": "Native order contact/address directory, order documents, Contracts linkage and feed fixture selection exist. No standalone authorized supplier attachment list is present in the supplier workspace."
+    }
+  ]
+}

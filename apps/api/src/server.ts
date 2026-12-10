@@ -894,6 +894,7 @@ export async function buildServer(
         studioPartner: config.ORBIT_STUDIO_PARTNER === "true",
         studioPartnerFull: config.ORBIT_STUDIO_PARTNER_FULL === "true",
         studioCustomers: config.ORBIT_STUDIO_CUSTOMERS === "true",
+        studioSuppliers: config.ORBIT_STUDIO_SUPPLIERS === "true",
         // External work orders (MCP 2.0): the project's activity log.
         workOrders: mcp2Enabled(),
       },

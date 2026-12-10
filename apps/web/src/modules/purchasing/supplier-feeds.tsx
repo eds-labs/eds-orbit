@@ -170,10 +170,12 @@ export function SupplierFeeds({
   supplierPath,
   supplierActive,
   onStockFetched,
+  showUnavailable = false,
 }: {
   supplierPath: string;
   supplierActive: boolean;
   onStockFetched: () => void;
+  showUnavailable?: boolean;
 }) {
   const { identity, locale } = useWorkspace();
   const purchasing = useModuleAccess("purchasing");
@@ -214,6 +216,16 @@ export function SupplierFeeds({
 
   if (!visible?.available) {
     if (error) return <Alert kind="error">{feedError(error, locale)}</Alert>;
+    if (showUnavailable && data && !data.available) {
+      return (
+        <Alert>
+          {L(
+            "Lieferantenabrufe sind derzeit nicht verfügbar.",
+            "Supplier feeds are currently unavailable.",
+          )}
+        </Alert>
+      );
+    }
     return null;
   }
   return (

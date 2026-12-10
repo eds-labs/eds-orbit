@@ -39,6 +39,8 @@ import {
   useScopedResource,
   type Page,
 } from "./requests";
+import { supplierPriceListsTable } from "../../../../../packages/studio/src/purchasing-supplier";
+import { SupplierEmbeddedTable } from "./supplier-embedded-table";
 import styles from "./supplier-workspace.module.css";
 
 type Line = {
@@ -112,11 +114,13 @@ export function SupplierPriceLists({
   supplierId,
   canPublish,
   visible,
+  studioEnabled = false,
 }: {
   base: string;
   supplierId: string;
   canPublish: boolean;
   visible: boolean;
+  studioEnabled?: boolean;
 }) {
   const { locale, project } = useWorkspace();
   const L = label(locale);
@@ -161,27 +165,62 @@ export function SupplierPriceLists({
       )}
       {editions.data && editions.data.items.length > 0 && (
         <>
-          <ul
-            className={styles.sourceList}
-            aria-label={L("Preislistenfassungen", "Price list editions")}
-          >
-            {editions.data.items.map((row) => (
-              <li className={styles.sourceRow} key={row.id}>
-                <span>
-                  {row.code} · {row.name} · {row.currency}
-                </span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  aria-pressed={selectedId === row.id}
-                  onClick={() => setSelectedId(row.id)}
-                >
-                  {L("Fassung", "Edition")} {row.revision}
-                </Button>
-              </li>
-            ))}
-          </ul>
+          <SupplierEmbeddedTable
+            enabled={studioEnabled}
+            definition={supplierPriceListsTable}
+            supplierId={supplierId}
+            section="price-lists"
+            rows={editions.data.items}
+            rowId={(row) => row.id}
+            selectedId={selectedId}
+            cell={(row, id) => {
+              if (id === "revision")
+                return (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    aria-pressed={selectedId === row.id}
+                    onClick={() => setSelectedId(row.id)}
+                  >
+                    {L("Fassung", "Edition")} {row.revision}
+                  </Button>
+                );
+              if (
+                id === "code" ||
+                id === "name" ||
+                id === "currency" ||
+                id === "validFrom" ||
+                id === "validUntil" ||
+                id === "entryCount"
+              )
+                return row[id];
+              return null;
+            }}
+            fallback={
+              <ul
+                className={styles.sourceList}
+                aria-label={L("Preislistenfassungen", "Price list editions")}
+              >
+                {editions.data.items.map((row) => (
+                  <li className={styles.sourceRow} key={row.id}>
+                    <span>
+                      {row.code} · {row.name} · {row.currency}
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      aria-pressed={selectedId === row.id}
+                      onClick={() => setSelectedId(row.id)}
+                    >
+                      {L("Fassung", "Edition")} {row.revision}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            }
+          />
           <Pager
             page={page}
             total={editions.data.total}

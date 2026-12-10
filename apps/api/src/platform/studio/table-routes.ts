@@ -165,18 +165,24 @@ export async function allowedDefinition(
         )
       : [],
   );
-  const needsAdditionalModules = [...permissionMap.values()].some(
-    ({ moduleId }) => moduleId !== definition.module,
+  const licenses = [definition.license, ...entries.map(({ license }) => license)].filter(
+    (license): license is string => Boolean(license),
   );
-  const needsFeatures =
-    (definition.license || entries.some(({ license }) => license)) &&
-    entitlementMode() !== "internal";
+  const needsAdditionalModules =
+    licenses.some((license) => license.startsWith("module:")) ||
+    [...permissionMap.values()].some(({ moduleId }) => moduleId !== definition.module);
+  const needsFeatures = entitlementMode() !== "internal" &&
+    licenses.some((license) => !license.startsWith("module:"));
   const [authority, activeModules] = await Promise.all([
     needsFeatures ? entitlementsFor(scope.workspaceId) : null,
     needsAdditionalModules ? (knownModules ?? enabledModules(tx, scope)) : null,
   ]);
-  const licensed = (feature: string | undefined) =>
-    !feature || !authority || entitled(authority, { feature });
+  const licensed = (license: string | undefined) => {
+    if (!license) return true;
+    if (license.startsWith("module:"))
+      return activeModules?.has(license.slice("module:".length)) === true;
+    return !authority || entitled(authority, { feature: license });
+  };
   if (!licensed(definition.license)) return null;
   return projectStudioTableDefinition(definition, ({ permission, license }) => {
     if (!licensed(license)) return false;
