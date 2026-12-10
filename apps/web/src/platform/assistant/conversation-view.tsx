@@ -556,7 +556,6 @@ export function ConversationViewLegacy(props: ConversationViewProps) {
           id={props.inputId}
           value={input}
           onChange={(event) => setInput(event.target.value)}
-          maxLength={4000}
           rows={3}
           disabled={busy || blocked}
           placeholder={props.placeholder}

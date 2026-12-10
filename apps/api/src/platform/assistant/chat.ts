@@ -3,6 +3,7 @@ import { splitNotice } from "./notices.ts";
 import { afterCommit, DbTx } from "../../../../../packages/db/src/index.ts";
 import { userScoped } from "../tenancy/scope.ts";
 import { type Scope } from "../../../../../packages/schemas/src/index.ts";
+import { ASSISTANT_MESSAGE_MAX_LENGTH } from "../../../../../packages/schemas/src/assistant-chat.ts";
 import { data, create, DomainError, entity, update } from "../../shared.ts";
 import { enqueue } from "../jobs/enqueue.ts";
 import { registeredConversationSections } from "../modules/contributions.ts";
@@ -25,7 +26,13 @@ import {
 
 export const sendInput = z
   .object({
-    text: z.string().trim().min(1).max(4000),
+    text: z
+      .string()
+      .trim()
+      .min(1)
+      .refine((text) => text.length <= ASSISTANT_MESSAGE_MAX_LENGTH, {
+        message: "CHAT_MESSAGE_TOO_LONG",
+      }),
     clientRequestId: z.uuid(),
     // Personal mode only (ADR 0022 §9): hints the server checks and keeps
     // only for a business project the sender may read; ignored elsewhere.

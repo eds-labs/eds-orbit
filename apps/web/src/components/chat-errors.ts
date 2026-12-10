@@ -1,4 +1,5 @@
 import { budgetRefusalText } from "@/lib/budget-refusals";
+import { ASSISTANT_MESSAGE_MAX_LENGTH } from "../../../../packages/schemas/src/assistant-chat";
 
 // Readable texts for the codes a chat turn or request can end with
 // (plan agent-platform-phase-3 §2.7): every CHAT_* code of the runner, the
@@ -13,6 +14,10 @@ const texts: Record<string, [string, string]> = {
     "Orbit konnte diese Antwort nicht abschließen. Bitte versuche es erneut.",
   ],
   CHAT_CANCELED: ["The answer was canceled.", "Die Antwort wurde abgebrochen."],
+  CHAT_MESSAGE_TOO_LONG: [
+    `One message can contain up to ${ASSISTANT_MESSAGE_MAX_LENGTH.toLocaleString("en-US")} characters. Shorten it or send it in parts.`,
+    `Eine Nachricht darf bis zu ${ASSISTANT_MESSAGE_MAX_LENGTH.toLocaleString("de-DE")} Zeichen enthalten. Kürze den Text oder sende ihn in Teilen.`,
+  ],
   CHAT_RUN_IN_PROGRESS: [
     "Orbit is still answering in this conversation. Wait for the answer or cancel it.",
     "Orbit antwortet in dieser Unterhaltung noch. Warte auf die Antwort oder brich sie ab.",

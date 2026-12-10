@@ -1,6 +1,7 @@
 import type { ChatWidgetContribution } from "../../../../../packages/module-contracts/src/index.ts";
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { ASSISTANT_MESSAGE_MAX_LENGTH } from "../../../../../packages/schemas/src/assistant-chat.ts";
 import { pageContextInput } from "./personal-mode.ts";
 
 /** Wire subset pinned to @openai/chatkit 1.9.0. Inference hints never grant authority. */
@@ -9,7 +10,14 @@ const messageInput = z
     content: z
       .array(
         z
-          .object({ type: z.literal("input_text"), text: z.string().max(4000) })
+          .object({
+            type: z.literal("input_text"),
+            text: z
+              .string()
+              .refine((text) => text.length <= ASSISTANT_MESSAGE_MAX_LENGTH, {
+                message: "CHAT_MESSAGE_TOO_LONG",
+              }),
+          })
           .strict(),
       )
       .min(1)

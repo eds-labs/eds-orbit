@@ -7,6 +7,7 @@ import { chatErrorOf, chatErrorText } from "./chat-errors";
 const CODES = [
   "CHAT_FAILED",
   "CHAT_CANCELED",
+  "CHAT_MESSAGE_TOO_LONG",
   "CHAT_RUN_IN_PROGRESS",
   "CHAT_TOOL_LIMIT",
   "CHAT_MAX_TOOL_CALLS",

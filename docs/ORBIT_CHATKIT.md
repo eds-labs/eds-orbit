@@ -74,6 +74,10 @@ History, archive, explicit cancellation, review and confirmations continue to us
 Orbit's existing REST routes. Model/tool selection, attachments, arbitrary client
 tool results, destructive thread operations and SDK retry/regeneration are refused.
 
+Both chat views accept up to 12,000 characters per typed message, measured as
+UTF-16 code units. Longer messages receive `CHAT_MESSAGE_TOO_LONG` before a
+chat run is created.
+
 Every write has a client request UUID. A first thread ID is derived from that UUID
 and the authenticated organization/project/user. Creation and enqueue share the
 existing user-scoped transaction. Identical retries return the same durable run.

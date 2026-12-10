@@ -1,8 +1,9 @@
 "use client";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { api, collectionPath, post, useResource } from "@/lib/api";
-import { chatErrorOf } from "@/components/chat-errors";
+import { chatErrorOf, chatErrorText } from "@/components/chat-errors";
 import { runToFollow } from "@/components/chat-resume";
+import { ASSISTANT_MESSAGE_MAX_LENGTH } from "../../../../../packages/schemas/src/assistant-chat";
 import {
   messageBody,
   type ChatRun,
@@ -311,6 +312,10 @@ export function useAssistantConversation(
   async function send(input: string): Promise<boolean> {
     const text = input.trim();
     if (!base || !canSend(state, text)) return false;
+    if (text.length > ASSISTANT_MESSAGE_MAX_LENGTH) {
+      setError(chatErrorText("CHAT_MESSAGE_TOO_LONG", de));
+      return false;
+    }
     dispatch({ type: "busy" });
     try {
       let id = state.conversationId;
