@@ -9,6 +9,9 @@ import {
 import { advancedArticleStudioView, articleStockOverviewId, articleStudioView } from "../../../packages/studio/src/inventory.ts";
 import { fullArticleStudioView } from "../../../packages/studio/src/inventory-full.ts";
 import { partnerContactStudioView } from "../../../packages/studio/src/crm.ts";
+import { quickArticleStudioView } from "../../../packages/studio/src/inventory-quick.ts";
+import { quickPartnerStudioView } from "../../../packages/studio/src/crm-quick.ts";
+import { fullArticleStudioComponentIds } from "../../../packages/studio/src/inventory-full-components.ts";
 import { changeStudioLayoutType, migrateStudioLayout, walkStudioNodes } from "../../../packages/studio/src/layout.ts";
 import type { StudioLayout } from "../../../packages/studio/src/layout.ts";
 import { makeAuth } from "../src/auth.ts";
@@ -129,6 +132,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
 
     beforeAll(async () => {
       vi.stubEnv("ORBIT_STUDIO_ARTICLE", "true");
+      vi.stubEnv("ORBIT_STUDIO_QUICK_EDIT", "false");
       vi.stubEnv("ORBIT_INVENTORY", "true");
       vi.stubEnv("ORBIT_MODULES", "true");
       vi.stubEnv("ORBIT_MODULE_ROLES", "true");
@@ -653,6 +657,154 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       } finally {
         await enabled.close();
         delete process.env.ORBIT_STUDIO_ARTICLE_FULL;
+      }
+    });
+
+    it("keeps quick-workspace publications independent and enforces the owning module access", async () => {
+      const project = await makeProject();
+      const peer = await makeProject();
+      const foreign = await makeProject(isolatedWorkspace);
+      const quick = `/studio/views/${quickArticleStudioView.key}`;
+      const crm = `/studio/views/${quickPartnerStudioView.key}`;
+      const full = `/studio/views/${fullArticleStudioView.key}`;
+      await scoped(project.workspaceId, project.id, (tx) =>
+        tx.projectModule.create({
+          data: {
+            workspaceId: project.workspaceId,
+            projectId: project.id,
+            moduleId: "crm",
+            moduleVersion: "1.0.0",
+            enabled: true,
+          },
+        }),
+      );
+      for (const path of [quick, crm]) {
+        await response(call(project, `${path}/active`), 404, "NOT_FOUND");
+      }
+      expect(
+        (await response(call(project, "/modules"))).features.studioQuickEdit,
+      ).toBe(false);
+
+      const flags = {
+        ORBIT_STUDIO_ARTICLE: "false",
+        ORBIT_STUDIO_ARTICLE_FULL: "false",
+        ORBIT_STUDIO_PARTNER: "false",
+        ORBIT_STUDIO_TABLES: "false",
+        ORBIT_STUDIO_QUICK_EDIT: "true",
+        ORBIT_CRM: "true",
+      };
+      const oldFlags = Object.keys(flags).map(
+        (key) => [key, process.env[key]] as const,
+      );
+      Object.assign(process.env, flags);
+      let quickOnly: Awaited<ReturnType<typeof buildServer>> | undefined;
+      let withFull: Awaited<ReturnType<typeof buildServer>> | undefined;
+      try {
+        quickOnly = await buildServer();
+        const get = (
+          path: string,
+          scope = project,
+          role: Role = "owner",
+          server = quickOnly,
+        ) => call(scope, path, "GET", undefined, role, server);
+        const change = (path: string, method: "PUT" | "POST", body: object) =>
+          call(project, quick + path, method, body, "owner", quickOnly);
+        expect((await response(get("/modules"))).features.studioQuickEdit).toBe(
+          true,
+        );
+        const capabilities = await quickOnly.inject({
+          method: "GET",
+          url: "/api/management/capabilities",
+          headers: {
+            origin: process.env.APP_ORIGIN!,
+            cookie: accounts.get("owner")!.cookie,
+          },
+        });
+        expect(capabilities.statusCode).toBe(200);
+        expect(capabilities.json().flags.studio).toBe(true);
+        const list = await response(get("/studio/views"));
+        expect(
+          list.views.map(({ key }: { key: string }) => key).sort(),
+        ).toEqual([quickPartnerStudioView.key, quickArticleStudioView.key]);
+        await response(get(`${full}/active`), 404, "NOT_FOUND");
+        await response(get(`${studioPath}/active`), 404, "NOT_FOUND");
+        await response(
+          get(`${quick}/active`, project, "viewer"),
+          403,
+          "FORBIDDEN",
+        );
+        await response(get(`${quick}/active`, foreign), 404, "NOT_FOUND");
+        await response(get(`${crm}/active`, peer), 404, "MODULE_DISABLED");
+        await response(
+          get(`${crm}/active`, project, "viewer"),
+          403,
+          "FORBIDDEN",
+        );
+        expect(await response(get(`${crm}/active`))).toMatchObject({
+          source: "standard",
+          layout: quickPartnerStudioView.standardLayout,
+        });
+
+        const draft = structuredClone(quickArticleStudioView.standardLayout);
+        const master = [...walkStudioNodes(draft.nodes)].find(
+          ({ node }) => node.id === "master",
+        )?.node;
+        if (master?.kind !== "tab") throw new Error("Missing quick master tab");
+        master.title = "Quick-edit master record";
+        const invalid = structuredClone(draft);
+        invalid.nodes.push({
+          id: "stock-booking",
+          kind: "registered",
+          componentId: fullArticleStudioComponentIds.stockBooking,
+          span: 12,
+        });
+        await response(
+          change("/draft", "PUT", { expectedRevision: 0, layout: invalid }),
+          400,
+          "STUDIO_LAYOUT_INVALID",
+        );
+        const saveDraft = () =>
+          change("/draft", "PUT", { expectedRevision: 0, layout: draft });
+        await response(saveDraft());
+        await response(saveDraft(), 409, "STUDIO_REVISION_CONFLICT");
+        await response(change("/publish", "POST", { expectedRevision: 1 }));
+        expect(await response(get(`${quick}/active`))).toMatchObject({
+          source: "published",
+          layout: draft,
+        });
+        expect(await response(get(`${quick}/active`, peer))).toMatchObject({
+          source: "standard",
+          layout: quickArticleStudioView.standardLayout,
+        });
+        await response(
+          change("/restore-standard", "POST", { expectedRevision: 2 }),
+        );
+        expect(await response(get(`${quick}/active`))).toMatchObject({
+          source: "standard",
+        });
+        await response(
+          change("/restore", "POST", { expectedRevision: 3, revision: 2 }),
+        );
+        await response(call(project, `${quick}/active`), 404, "NOT_FOUND");
+
+        process.env.ORBIT_STUDIO_ARTICLE_FULL = "true";
+        withFull = await buildServer();
+        expect(
+          await response(get(`${quick}/active`, project, "owner", withFull)),
+        ).toMatchObject({ source: "published", layout: draft });
+        expect(
+          await response(get(`${full}/active`, project, "owner", withFull)),
+        ).toMatchObject({
+          source: "standard",
+          layout: fullArticleStudioView.standardLayout,
+        });
+      } finally {
+        await withFull?.close();
+        await quickOnly?.close();
+        for (const [key, value] of oldFlags) {
+          if (value === undefined) delete process.env[key];
+          else process.env[key] = value;
+        }
       }
     });
 

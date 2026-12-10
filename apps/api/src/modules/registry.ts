@@ -62,6 +62,8 @@ import { studioTableDefinitions } from "../../../../packages/studio/src/table-re
 import { advancedArticleStudioView, articleStudioView } from "../../../../packages/studio/src/inventory.ts";
 import { fullArticleStudioView } from "../../../../packages/studio/src/inventory-full.ts";
 import { partnerContactStudioView } from "../../../../packages/studio/src/crm.ts";
+import { quickArticleStudioView } from "../../../../packages/studio/src/inventory-quick.ts";
+import { quickPartnerStudioView } from "../../../../packages/studio/src/crm-quick.ts";
 import { READ as crmRead, WRITE as crmWrite } from "./crm/permissions.ts";
 import { READ as inventoryRead, WRITE as inventoryWrite } from "./inventory/permissions.ts";
 
@@ -140,6 +142,7 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
     ORBIT_STUDIO_ADVANCED,
     ORBIT_STUDIO_PARTNER,
     ORBIT_STUDIO_TABLES,
+    ORBIT_STUDIO_QUICK_EDIT,
   } = context.config;
   registerStudioRoutes(context, [
     ...(ORBIT_STUDIO_ARTICLE === "true"
@@ -155,8 +158,21 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
     ...(ORBIT_STUDIO_PARTNER === "true"
       ? [{ view: partnerContactStudioView, runtimeRead: crmRead, runtimeWrite: crmWrite }]
       : []),
+    ...(ORBIT_STUDIO_QUICK_EDIT === "true"
+      ? [
+          { view: quickArticleStudioView, runtimeRead: inventoryRead, runtimeWrite: inventoryWrite },
+          { view: quickPartnerStudioView, runtimeRead: crmRead, runtimeWrite: crmWrite },
+        ]
+      : []),
   ]);
-  const formKeys = new Set([articleStudioView.key, advancedArticleStudioView.key, fullArticleStudioView.key, partnerContactStudioView.key]);
+  const formKeys = new Set([
+    articleStudioView.key,
+    advancedArticleStudioView.key,
+    fullArticleStudioView.key,
+    partnerContactStudioView.key,
+    quickArticleStudioView.key,
+    quickPartnerStudioView.key,
+  ]);
   registerStudioTableRoutes(context, ORBIT_STUDIO_TABLES === "true" ? studioTableDefinitions.map((definition) => {
     if (formKeys.has(definition.viewKey))
       throw new Error(`Studio table key collides with a form: ${definition.viewKey}`);

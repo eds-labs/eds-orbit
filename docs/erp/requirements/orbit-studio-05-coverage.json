@@ -1,0 +1,168 @@
+{
+  "schemaVersion": 1,
+  "viewKey": "inventory.article.quick",
+  "fullViewKey": "inventory.article.detail",
+  "featureFlag": "ORBIT_STUDIO_QUICK_EDIT",
+  "fieldIds": [
+    "erp.article.sku",
+    "erp.article.baseUnit",
+    "erp.article.name",
+    "erp.article.gtin",
+    "erp.article.manufacturer",
+    "erp.article.brand",
+    "erp.article.manufacturerPartNumber",
+    "erp.article.condition",
+    "erp.article.articleType",
+    "erp.article.salesEnabled",
+    "erp.article.purchasingEnabled",
+    "erp.article.stockMode",
+    "erp.article.releaseDate",
+    "erp.article.discontinueDate",
+    "erp.article.successorArticleId",
+    "erp.article.originCountry",
+    "erp.article.customsCode",
+    "erp.article.customsSystem",
+    "erp.article.taxClassId",
+    "erp.article.internalNote"
+  ],
+  "components": [
+    {
+      "id": "inventory.article.stock-overview",
+      "mode": "read-only",
+      "integration": "Vorhandene Bestandsübersicht und Mengen ohne Buchungsaktion."
+    },
+    {
+      "id": "inventory.article.overview",
+      "mode": "read-only",
+      "integration": "Vorhandene Artikelübersicht mit Kennungen."
+    },
+    {
+      "id": "inventory.article.classification",
+      "mode": "shared-draft",
+      "integration": "Warengruppe und Tags bleiben im gemeinsamen Artikelentwurf."
+    },
+    {
+      "id": "inventory.article.categories",
+      "mode": "shared-draft",
+      "integration": "Kategoriezuordnung bleibt im gemeinsamen Artikelentwurf."
+    },
+    {
+      "id": "inventory.article.attributes",
+      "mode": "shared-draft",
+      "integration": "Merkmale und bestehende Pflichtmerkmale bleiben im gemeinsamen Artikelentwurf."
+    },
+    {
+      "id": "inventory.article.identifiers",
+      "mode": "shared-draft",
+      "integration": "Mehrwertige Kennungen bleiben im gemeinsamen Artikelentwurf."
+    },
+    {
+      "id": "inventory.article.units",
+      "mode": "shared-draft",
+      "integration": "Mengeneinheiten und Umrechnungen bleiben im gemeinsamen Artikelentwurf."
+    },
+    {
+      "id": "inventory.article.content",
+      "mode": "full-detail-only",
+      "integration": "Der vorhandene mehrsprachige Editor und sein KI-Entwurfsweg bleiben in der Vollansicht."
+    },
+    {
+      "id": "inventory.article.eligibility",
+      "mode": "read-only",
+      "integration": "Vorhandene fachliche Gründe für Verkaufs-, Einkaufs- und Bestandseinschränkungen."
+    },
+    {
+      "id": "inventory.article.stock-positions",
+      "mode": "read-only",
+      "integration": "Verwendet den bestehenden AP04-Tabellenvertrag und dessen unabhängig gespeichertes Layout.",
+      "tableId": "inventory.article.stock"
+    },
+    {
+      "id": "inventory.article.stock-booking",
+      "mode": "protected-action",
+      "integration": "Buchungsbestätigung, Fachberechtigung und Auftragsidentität bleiben im eigenständigen Ablauf."
+    },
+    {
+      "id": "inventory.article.bundle-availability",
+      "mode": "read-only",
+      "integration": "Vorhandene Verfügbarkeitsmengen eines Handelssets."
+    },
+    {
+      "id": "inventory.article.bundle",
+      "mode": "full-detail-only",
+      "integration": "Eigenständige versionierte Stücklistenbearbeitung und Freigabe bleiben in der Vollansicht."
+    },
+    {
+      "id": "inventory.article.bundle-usage",
+      "mode": "read-only",
+      "integration": "Vorhandene Verwendungen eines Artikels in Stücklisten."
+    },
+    {
+      "id": "inventory.article.variants",
+      "mode": "read-only",
+      "integration": "Vorhandene Variantenansicht. Vererbung und Überschreibungen werden in der Vollansicht bearbeitet."
+    },
+    {
+      "id": "inventory.article.relations",
+      "mode": "full-detail-only",
+      "integration": "Eigenständige Beziehungsmutationen und Kompatibilitätsregeln bleiben in der Vollansicht."
+    },
+    {
+      "id": "inventory.article.supplier-sources",
+      "mode": "read-only",
+      "integration": "Vorhandene Bezugsquellen und Preisangaben nur mit purchasing.read und Einkaufslizenz."
+    },
+    {
+      "id": "inventory.article.safety",
+      "mode": "full-detail-only",
+      "integration": "Eigenständige Sicherheits-, Rückruf- und Transporteingriffe bleiben in der Vollansicht."
+    },
+    {
+      "id": "inventory.article.media",
+      "mode": "read-only",
+      "integration": "Vorhandene Bilder und Medien. Dateioperationen bleiben in der Vollansicht."
+    },
+    {
+      "id": "inventory.article.documents",
+      "mode": "read-only",
+      "integration": "Vorhandene Dokumente und Datenblätter. Schreiben und Versionieren bleiben in der Vollansicht."
+    }
+  ],
+  "exceptions": [
+    {
+      "id": "article-lifecycle",
+      "mode": "protected-action",
+      "integration": "Vorhandene Anlage-, Archivierungs- und Lebenszyklusaktionen bleiben native Fachaktionen."
+    },
+    {
+      "id": "article-file-writes",
+      "mode": "protected-action",
+      "integration": "Dateioperationen behalten ihren vorhandenen gesonderten Upload-, Lösch- und Bestätigungsablauf."
+    },
+    {
+      "id": "article-stock-movements",
+      "mode": "unavailable",
+      "integration": "Der vorhandene Lagerbewegungsablauf bleibt über seine Fachansicht erreichbar. Die Artikel-Schnellansicht verwendet die bestehende Bestandstabellenprojektion."
+    },
+    {
+      "id": "article-history",
+      "mode": "unavailable",
+      "integration": "Kein dafür freigegebener nativer Artikel-Historienbaustein in AP03."
+    },
+    {
+      "id": "article-sales-prices",
+      "mode": "unavailable",
+      "integration": "Kein eigener Verkaufspreisbaustein in der vorhandenen Artikelvollansicht. Die kaufmännische Karte zeigt fachliche Verfügbarkeit und autorisierte Bezugsquellen."
+    }
+  ],
+  "secondReference": {
+    "viewKey": "crm.partner.quick",
+    "components": [
+      "crm.partner.quick.summary",
+      "crm.partner.quick.addresses",
+      "crm.partner.quick.contacts"
+    ],
+    "mode": "read-only",
+    "integration": "Vorhandene Geschäftspartnerprojektion mit crm.read. Eigene Ansicht und Layoutrevisionen."
+  }
+}

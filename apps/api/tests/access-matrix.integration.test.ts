@@ -3,6 +3,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { authDb, closeDatabase } from "../../../packages/db/src/index.ts";
 import { collections } from "../../../packages/schemas/src/index.ts";
+import { quickArticleStudioViewKey } from "../../../packages/studio/src/inventory-quick.ts";
+import { quickPartnerStudioViewKey } from "../../../packages/studio/src/crm-quick.ts";
 import { makeAuth } from "../src/auth.ts";
 import { CLIENT_IP_HEADER } from "../src/client-ip.ts";
 import { buildServer } from "../src/server.ts";
@@ -73,6 +75,7 @@ Object.assign(process.env, {
   ORBIT_CREATIVE_STUDIO: "true",
   ORBIT_STUDIO_ARTICLE: "true",
   ORBIT_STUDIO_TABLES: "true",
+  ORBIT_STUDIO_QUICK_EDIT: "true",
   // Agent mandates (ADR 0019): owner-only routes; nothing is granted here.
   ORBIT_AGENT_MANDATES: "true",
   // Agent platform (ADR 0021): routes answer 404 while it is off.
@@ -244,6 +247,11 @@ describe.skipIf(!enabled)("Route × role access matrix", () => {
         key: `${method} ${template.replace("{action}", name)}`,
         url: fill(template.replace("{action}", name)),
       }));
+    if (template.includes("/studio/views/{viewKey}")) {
+      const quickViews = [quickArticleStudioViewKey, quickPartnerStudioViewKey];
+      return [template, ...quickViews.map((key) => template.replace("{viewKey}", key))]
+        .map((path) => ({ key: `${method} ${path}`, url: fill(path) }));
+    }
     return [{ key: `${method} ${template}`, url: fill(template) }];
   }
 
