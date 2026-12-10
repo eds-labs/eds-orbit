@@ -61,3 +61,5 @@ sort, record selection and actions. Validate saved layouts and user preferences
 against the effective permissions. Update the table coverage catalog when
 adding a supported control or a documented exception. See the [Orbit Studio
 table integration guides](../../../docs/ORBIT_STUDIO.md#studio-04-table-layouts).
+
+For Studio quick edit, use the existing sparse, versioned domain draft across quick and full detail. Guard context changes, preserve independent business actions and document layout-specific field and component eligibility in the registry coverage. See [Studio quick edit workspaces](../../../docs/ORBIT_STUDIO.md#studio-05-quick-edit-workspaces).

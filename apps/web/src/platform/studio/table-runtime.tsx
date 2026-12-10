@@ -233,11 +233,13 @@ function PersonalStudioViews({
   locale,
   close,
   layout,
+  guardViewChange,
 }: {
   model: StudioTableModel;
   locale: Locale;
   close: () => void;
   layout: StudioTableLayout;
+  guardViewChange?: (action: () => void) => void;
 }) {
   const de = locale === "de";
   const { preferences } = model;
@@ -255,7 +257,29 @@ function PersonalStudioViews({
   const disabled = model.pending;
   const error = localizedError(model.error, de);
   const mutate = (next: StudioTablePreferences, after?: () => void) => {
-    void model.savePreferences(next).then(after, () => undefined);
+    const save = () => {
+      void model.savePreferences(next).then(after, () => undefined);
+    };
+    const nextLayout =
+      next.views.find(({ id }) => id === next.activeId)?.layout ??
+      next.quick ??
+      model.standardLayout;
+    const queryDefaults = (configuration?: StudioTableLayout) =>
+      JSON.stringify([
+        configuration?.sorting,
+        configuration?.filters
+          .filter(({ value }) => value !== undefined)
+          .map(({ id, value }) => [id, value]),
+      ]);
+    if (
+      guardViewChange &&
+      (next.activeId !== preferences.activeId ||
+        queryDefaults(nextLayout) !== queryDefaults(layout))
+    ) {
+      guardViewChange(save);
+    } else {
+      save();
+    }
   };
   const add = (configuration: StudioTableLayout) => {
     const id = crypto.randomUUID();
@@ -509,10 +533,12 @@ export function StudioTableTools({
   model,
   returnTo,
   locale,
+  guardViewChange,
 }: {
   model: StudioTableModel;
   returnTo: string;
   locale: Locale;
+  guardViewChange?: (action: () => void) => void;
 }) {
   const [dialog, setDialog] = useState<"columns" | "views" | null>(null);
   if (!model.layout || !model.definition || !model.ready) return null;
@@ -570,6 +596,7 @@ export function StudioTableTools({
           locale={locale}
           close={() => setDialog(null)}
           layout={model.layout}
+          guardViewChange={guardViewChange}
         />
       )}
     </div>

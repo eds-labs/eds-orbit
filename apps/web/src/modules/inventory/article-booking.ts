@@ -128,6 +128,28 @@ export function bookingQuantity(value: BookingDraft) {
   return delta;
 }
 
+/** Stock movements retain their own confirmation and recovery flow. */
+export function useArticleBookingTransition(scopeKey: string, articleId: string | null) {
+  const state = useSyncExternalStore(
+    subscribe,
+    () => snapshot(scopeKey),
+    () => emptyState,
+  );
+  const operation = state.result;
+  const unresolvedDraft = unresolved(operation) && operation?.operation.articleId === articleId;
+  return {
+    dirty: Boolean(articleId && state.drafts.has(articleId) && !unresolvedDraft),
+    saving: unresolvedDraft && (operation?.status === "sending" || operation?.status === "checking"),
+    discard() {
+      if (!articleId) return;
+      const current = snapshot(scopeKey);
+      if (unresolved(current.result) && current.result?.operation.articleId === articleId) return;
+      const drafts = new Map(current.drafts);
+      if (drafts.delete(articleId)) publish(scopeKey, { ...current, drafts });
+    },
+  };
+}
+
 /** A booking is retained under the scope and stock ID of the original request. */
 export function useArticleBooking({
   scopeKey,

@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type ReactNode,
 } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -32,6 +33,9 @@ import {
   type TableView,
 } from "@/platform/ui/record-workspace";
 import { useRecordTransition } from "@/platform/ui/record-transition";
+import { MasterDetailWorkspace } from "@/platform/ui/master-detail-workspace";
+import { PartnerQuickStudio, usePartnerQuickLayout } from "./partner-quick-studio";
+import { quickPartnerStudioViewKey } from "../../../../../packages/studio/src/crm-quick.ts";
 import { studioDetailPath } from "@/platform/studio/api";
 import {
   StudioTableCell,
@@ -297,8 +301,9 @@ function ScopedWorkspace({
   initialSection: Section;
   initialContactId: string | null;
 }) {
-  const { project, locale } = useWorkspace();
+  const { project, locale, identity } = useWorkspace();
   const { modules, features } = useShell();
+  const quickEnabled = features?.studioQuickEdit === true;
   const { owner, write } = useFinanceAccess();
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const base = `/projects/${project.id}/crm/partners`;
@@ -309,6 +314,7 @@ function ScopedWorkspace({
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState(initialPartnerId);
   const [full, setFull] = useState(initialPartnerId !== null);
+  const quickLayout = usePartnerQuickLayout(project.id, quickEnabled && Boolean(selected) && !full);
   const studioEnabled = features?.studioTables === true;
   const studio = useStudioTable(project.id, partnerListTable.id, studioEnabled);
   const studioLayout = studioEnabled && studio.definition ? studio.layout : undefined;
@@ -349,7 +355,7 @@ function ScopedWorkspace({
       isPartnerColumn(column.id)) : preferences.view.columns,
     sort: effectiveSort,
   };
-  const [requestedSection, setSection] = useState<PartnerSection | "more">(
+  const [requestedSection, setSection] = useState<PartnerSection | "more" | "studio-summary">(
     initialSection,
   );
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -493,6 +499,11 @@ function ScopedWorkspace({
     locale,
   });
 
+  function changeListContext(action: () => void) {
+    if (quickEnabled) transition.run(action);
+    else action();
+  }
+
   function selectRecord(id: string) {
     if (id === selected) return;
     transition.run(() => {
@@ -500,7 +511,7 @@ function ScopedWorkspace({
       setSnapshot(null);
       setError("");
       setMessage("");
-      setSection("identity");
+      setSection(quickEnabled ? "studio-summary" : "identity");
     });
   }
 
@@ -636,7 +647,8 @@ function ScopedWorkspace({
   );
   const showMore =
     !full && requestedSection === "more" && otherGroups.length > 0;
-  const section = showMore ? null : (activeSection?.id ?? "identity");
+  const showQuickStudio = quickEnabled && !full && requestedSection === "studio-summary";
+  const section = showMore || showQuickStudio ? null : (activeSection?.id ?? "identity");
   const contactStudioPath =
     features?.studioPartner &&
     full &&
@@ -773,10 +785,12 @@ function ScopedWorkspace({
     });
   }
 
-  const quickTabs: Choice<Section | "more">[] = [...core];
+  const quickTabs: Choice<Section | "more" | "studio-summary">[] = quickEnabled
+    ? [{ id: "studio-summary", label: L("Studio-Übersicht", "Studio overview") }, ...core]
+    : [...core];
   if (otherGroups.length)
     quickTabs.push({ id: "more", label: L("Weitere", "More") });
-  const activeQuickTab = core.find(({ id }) => id === section)?.id ?? "more";
+  const activeQuickTab = showQuickStudio ? "studio-summary" : core.find(({ id }) => id === section)?.id ?? "more";
   const contexts: { id: PartnerView; label: string }[] = [
     { id: "all", label: L("Alle Partner", "All partners") },
     { id: "customer", label: L("CRM-Etikett Kunde", "CRM label: customer") },
@@ -1050,6 +1064,53 @@ function ScopedWorkspace({
       <Empty title={L("Partner auswählen", "Select a partner")} />
     );
 
+  const quickContents = <RecordTabs
+    tabs={quickTabs}
+    active={activeQuickTab}
+    onChange={(next) => {
+      if (next !== activeQuickTab) {
+        if (quickEnabled) transition.run(() => setSection(next));
+        else setSection(next);
+      }
+    }}
+    label={L("Partnerabschnitte", "Partner sections")}
+  >
+    {activeQuickTab === "more" && partner && (
+      <label className={styles.moreSections}>
+        <span className="field-label">{L("Weitere Partnerabschnitte", "More partner sections")}</span>
+        <select className="input" value={section ?? ""} onChange={(event) => {
+          const choice = moreChoices.find(({ id }) => id === event.currentTarget.value);
+          if (quickEnabled) transition.run(() => setSection(choice?.id ?? "more"));
+          else setSection(choice?.id ?? "more");
+        }}>
+          <option value="">{L("Abschnitt auswählen", "Choose a section")}</option>
+          <PartnerOptions groups={otherGroups} />
+        </select>
+      </label>
+    )}
+    {partner && showQuickStudio ? <PartnerQuickStudio partner={partner} projectId={project.id} locale={locale} resource={quickLayout} /> : body}
+  </RecordTabs>;
+  const quickTitle = <div className="flex flex-wrap items-center gap-2">
+    <strong>{partner?.name ?? L("Partner", "Partner")}</strong>
+    <Button ref={openButton} type="button" variant="outline" disabled={!partner} onClick={() => {
+      if (showQuickStudio) setSection("identity");
+      setFull(true);
+    }}>{L("Vollansicht", "Full record")}</Button>
+  </div>;
+
+  const renderWorkspace = (master: ReactNode) => quickEnabled ? <MasterDetailWorkspace
+    scope={{ workspaceId: project.workspaceId, projectId: project.id, userId: identity.user.id, viewKey: quickPartnerStudioViewKey }}
+    locale={locale}
+    master={master}
+    detail={selected ? quickContents : <Empty title={L("Partner auswählen", "Select a partner")} />}
+    detailLabel={L("Partner-Schnelldetails", "Partner quick details")}
+    detailTitle={selected ? quickTitle : undefined}
+    detailActive={Boolean(selected)}
+  /> : <>
+    {master}
+    {selected && <ResizableRecordPane title={quickTitle} label={L("Höhe der Detailansicht", "Resize record details")}>{quickContents}</ResizableRecordPane>}
+  </>;
+
   return (
     <RecordWorkspace
       navigation={
@@ -1072,11 +1133,11 @@ function ScopedWorkspace({
               label={L("Partneransichten", "Partner views")}
               groups={[{ choices: contexts }]}
               value={view}
-              onChange={(next) => {
+              onChange={(next) => changeListContext(() => {
                 setView(next);
                 setStatus("");
                 setPage(1);
-              }}
+              })}
             />
           </div>
         )
@@ -1142,7 +1203,7 @@ function ScopedWorkspace({
           <h2>{activeSection?.label ?? core[0].label}</h2>
           {body}
         </>
-      ) : (
+      ) : renderWorkspace(
         <>
           <PageHead
             title={listTitle}
@@ -1171,8 +1232,10 @@ function ScopedWorkspace({
             className="flex flex-wrap items-end gap-2"
             onSubmit={(event) => {
               event.preventDefault();
-              setQ(input);
-              setPage(1);
+              if (input !== q || page !== 1) changeListContext(() => {
+                setQ(input);
+                setPage(1);
+              });
             }}
           >
             <label className="grid flex-1 gap-1">
@@ -1196,9 +1259,11 @@ function ScopedWorkspace({
                   value={view === "blocked" ? "blocked" : status}
                   onChange={(event) => {
                     const value = event.currentTarget.value;
-                    if (view === "blocked") setView("all");
-                    setStatus(value === "active" || value === "blocked" ? value : "");
-                    setPage(1);
+                    changeListContext(() => {
+                      if (view === "blocked") setView("all");
+                      setStatus(value === "active" || value === "blocked" ? value : "");
+                      setPage(1);
+                    });
                   }}
                 >
                   <option value="">{L("Alle", "All")}</option>
@@ -1208,7 +1273,7 @@ function ScopedWorkspace({
               </label>
           )}
           </StudioNativeFilters>
-          {studioLayout && <StudioTableTools model={studio} locale={locale} returnTo={`/p/${project.id}/crm/partners`} />}
+          {studioLayout && <StudioTableTools model={studio} locale={locale} returnTo={`/p/${project.id}/crm/partners`} guardViewChange={quickEnabled ? transition.run : undefined} />}
           {!studioLayout && preferences.failure && (
             <Alert kind="error">
               <Button
@@ -1260,15 +1325,17 @@ function ScopedWorkspace({
                 },
               } : undefined}
               onViewChange={(next) => {
-                if (
-                  next.sort.id !== effectiveSort.id ||
-                  next.sort.direction !== effectiveSort.direction
-                )
-                  setPage(1);
-                if (studioLayout) {
-                  if (studioSortableIds.includes(next.sort.id))
-                    void studio.setSort([next.sort]).catch(() => undefined);
-                } else preferences.update(next);
+                const sortChanged = next.sort.id !== effectiveSort.id
+                  || next.sort.direction !== effectiveSort.direction;
+                const change = () => {
+                  if (sortChanged) setPage(1);
+                  if (studioLayout) {
+                    if (studioSortableIds.includes(next.sort.id))
+                      void studio.setSort([next.sort]).catch(() => undefined);
+                  } else preferences.update(next);
+                };
+                if (sortChanged) changeListContext(change);
+                else change();
               }}
               rowId={(row) => row.id}
               selectedId={selected}
@@ -1289,7 +1356,7 @@ function ScopedWorkspace({
                 type="button"
                 variant="outline"
                 disabled={page === 1}
-                onClick={() => setPage(page - 1)}
+                onClick={() => changeListContext(() => setPage(page - 1))}
               >
                 {L("Zurück", "Previous")}
               </Button>
@@ -1304,63 +1371,11 @@ function ScopedWorkspace({
                 type="button"
                 variant="outline"
                 disabled={page * list.data.pageSize >= list.data.total}
-                onClick={() => setPage(page + 1)}
+                onClick={() => changeListContext(() => setPage(page + 1))}
               >
                 {L("Weiter", "Next")}
               </Button>
             </div>
-          )}
-          {selected && (
-            <ResizableRecordPane
-              title={
-                <div className="flex flex-wrap items-center gap-2">
-                  <strong>{partner?.name ?? L("Partner", "Partner")}</strong>
-                  <Button
-                    ref={openButton}
-                    type="button"
-                    variant="outline"
-                    disabled={!partner}
-                    onClick={() => setFull(true)}
-                  >
-                    {L("Vollansicht", "Full record")}
-                  </Button>
-                </div>
-              }
-              label={L("Höhe der Detailansicht", "Resize record details")}
-            >
-              <RecordTabs
-                tabs={quickTabs}
-                active={activeQuickTab}
-                onChange={(next) => {
-                  if (next !== activeQuickTab) setSection(next);
-                }}
-                label={L("Partnerabschnitte", "Partner sections")}
-              >
-                {activeQuickTab === "more" && partner && (
-                  <label className={styles.moreSections}>
-                    <span className="field-label">
-                      {L("Weitere Partnerabschnitte", "More partner sections")}
-                    </span>
-                    <select
-                      className="input"
-                      value={section ?? ""}
-                      onChange={(event) => {
-                        const choice = moreChoices.find(
-                          ({ id }) => id === event.currentTarget.value,
-                        );
-                        setSection(choice?.id ?? "more");
-                      }}
-                    >
-                      <option value="">
-                        {L("Abschnitt auswählen", "Choose a section")}
-                      </option>
-                      <PartnerOptions groups={otherGroups} />
-                    </select>
-                  </label>
-                )}
-                {body}
-              </RecordTabs>
-            </ResizableRecordPane>
           )}
         </>
       )}

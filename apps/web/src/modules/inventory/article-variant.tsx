@@ -20,6 +20,7 @@ export function ArticleVariantInfo({
   articleId,
   locale,
   editable,
+  compact = false,
   onSaved,
   onDraftStateChange,
 }: {
@@ -27,6 +28,7 @@ export function ArticleVariantInfo({
   articleId: string;
   locale: Locale;
   editable: boolean;
+  compact?: boolean;
   onSaved?: () => void;
   onDraftStateChange?: (state: VariantChildDraftState) => void;
 }) {
@@ -70,14 +72,16 @@ export function ArticleVariantInfo({
         )}
       </div>
       <p>{child.label}</p>
-      <VariantChildMasterPanel
-        base={base}
-        articleId={articleId}
-        locale={locale}
-        editable={editable}
-        onSaved={onSaved}
-        onDraftStateChange={onDraftStateChange}
-      />
+      {!compact && (
+        <VariantChildMasterPanel
+          base={base}
+          articleId={articleId}
+          locale={locale}
+          editable={editable}
+          onSaved={onSaved}
+          onDraftStateChange={onDraftStateChange}
+        />
+      )}
     </div>
   );
 }

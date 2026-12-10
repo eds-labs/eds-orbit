@@ -21,6 +21,8 @@ export function useRecordTransition({
   discard,
   locale,
   preserveDraftOnPath,
+  preserveDraftOnHref,
+  preserveDraftOnAuxiliaryPath,
   saveBlockReason,
 }: {
   dirty: boolean;
@@ -30,6 +32,10 @@ export function useRecordTransition({
   locale: Locale;
   /** A sibling editor that reads the same in-memory draft. */
   preserveDraftOnPath?: string;
+  /** A sibling workspace whose query string is part of the selection context. */
+  preserveDraftOnHref?: string;
+  /** A layout editor that returns to the same record workspace. */
+  preserveDraftOnAuxiliaryPath?: string;
   /** An independent editor still requires its own explicit save. */
   saveBlockReason?: string;
 }) {
@@ -83,7 +89,9 @@ export function useRecordTransition({
       const destination = new URL(link.href, location.href);
       if (
         destination.origin !== location.origin ||
-        (preserveDraftOnPath && destination.pathname === preserveDraftOnPath) ||
+        destination.pathname === preserveDraftOnPath ||
+        destination.pathname + destination.search === preserveDraftOnHref ||
+        destination.pathname === preserveDraftOnAuxiliaryPath ||
         (destination.pathname === location.pathname &&
           destination.search === location.search &&
           link.dataset.recordNavigation !== "reset")
@@ -104,7 +112,7 @@ export function useRecordTransition({
       document.removeEventListener("click", routeClick, true);
       window.removeEventListener("beforeunload", beforeUnload);
     };
-  }, [dirty, saving, preserveDraftOnPath]);
+  }, [dirty, saving, preserveDraftOnPath, preserveDraftOnHref, preserveDraftOnAuxiliaryPath]);
 
   async function saveAndContinue() {
     if (!next || saving || lock.current || saveBlockReason) return;

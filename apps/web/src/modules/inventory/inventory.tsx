@@ -2,6 +2,7 @@
 
 import { ErpPageStar, useErpExplicitOpen } from "@/platform/erp/workspace";
 import {
+  useCallback,
   useEffect,
   useId,
   useMemo,
@@ -9,6 +10,7 @@ import {
   useState,
   type DragEvent,
   type FormEvent,
+  type ReactNode,
 } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -16,6 +18,7 @@ import { ArrowUpRight, Plus } from "lucide-react";
 import { useWorkspace } from "@/components/workspace-context";
 import {
   Alert,
+  Badge,
   Button,
   Empty,
   Field,
@@ -43,6 +46,7 @@ import {
 } from "@/platform/studio/table-runtime";
 import { articleListTable } from "../../../../../packages/studio/src/table-references.ts";
 import { StudioNativeFilters } from "@/platform/studio/table-native-filters";
+import { studioViewHref } from "@/platform/studio/paths";
 import { studioTableFilterValues } from "../../../../../packages/studio/src/table.ts";
 import { articleFilterRegions, articleTableDefaults } from "./article-table-layout";
 import {
@@ -52,6 +56,8 @@ import {
   type TableView,
 } from "@/platform/ui/record-workspace";
 import { useRecordTransition } from "@/platform/ui/record-transition";
+import { MasterDetailWorkspace } from "@/platform/ui/master-detail-workspace";
+import { quickArticleStudioViewKey } from "../../../../../packages/studio/src/inventory-quick.ts";
 import { useInventoryAccess } from "./access";
 import {
   articleColumns,
@@ -74,6 +80,9 @@ import { BundleListFilters, bundleListColumns } from "./bundle-list";
 import { useBundleDraft } from "./bundle-draft";
 import { relationPath, useRelationDraft } from "./relation-draft";
 import { ArticleDetails } from "./article-details";
+import { useArticleBookingTransition } from "./article-booking";
+import type { VariantChildDraftState } from "./variant-master-form";
+import { masterValueLabel } from "./article-master-api";
 import { safetyPath, useSafetyDraft } from "./safety-draft";
 import { ArticleMakerPicker } from "./article-maker-fields";
 import { ArticleClassificationFilter } from "./classification-filter";
@@ -155,6 +164,10 @@ export function InventoryView() {
   );
 }
 
+function UnsplitArticleWorkspace({ master, detail }: { master: ReactNode; detail: ReactNode }) {
+  return <>{master}{detail}</>;
+}
+
 function ArticleWorkspace({
   base,
   projectId,
@@ -184,8 +197,16 @@ function ArticleWorkspace({
   useEffect(() => {
     if (explicitOpen) clearArticleVisit(scopeKey);
   }, [explicitOpen, scopeKey]);
-  const { project } = useWorkspace();
+  const { project, identity } = useWorkspace();
   const { features } = useShell();
+  const quickEnabled = features?.studioQuickEdit === true;
+  const WorkspacePanes = quickEnabled ? MasterDetailWorkspace : UnsplitArticleWorkspace;
+  const quickScope = {
+    workspaceId: project.workspaceId,
+    projectId,
+    userId: identity.user.id,
+    viewKey: quickArticleStudioViewKey,
+  };
   const studioEnabled = features?.studioTables === true;
   const studio = useStudioTable(projectId, articleListTable.id, studioEnabled);
   const studioActive = studioEnabled && Boolean(studio.layout && studio.definition);
@@ -196,6 +217,7 @@ function ArticleWorkspace({
   const [context, setContext] = useState(() => {
     const remembered =
       canonical && !fromEditor ? initialArticleList : readArticleList(scopeKey);
+    if (quickEnabled && fromEditor) return remembered;
     const manufacturerId = params.get("manufacturerId");
     const brandId = params.get("brandId");
     const itemGroupId = params.get("itemGroupId");
@@ -271,7 +293,7 @@ function ArticleWorkspace({
   const listHeading = useRef<HTMLHeadingElement>(null);
   const listSection = useRef<HTMLElement>(null);
   const returning = useRef(fromEditor ? visit : undefined);
-  const quickDetails = useRef<HTMLDivElement>(null);
+  const quickDetails = useRef<HTMLElement>(null);
   const firstTableDefaults = useRef(true);
   const [appliedTableDefaults, setAppliedTableDefaults] = useState("");
   const firstTableContext = useRef(
@@ -362,7 +384,7 @@ function ArticleWorkspace({
       : null,
   );
   const article =
-    detail.data ??
+    (detail.data?.id === selectedId ? detail.data : null) ??
     (detail.loading && createdDetail.current?.id === selectedId
       ? createdDetail.current
       : null);
@@ -414,8 +436,22 @@ function ArticleWorkspace({
     write: write && !detail.error && !list.error,
     onChanged,
   });
-  const dirty = draft.dirty || bundleDraft.dirty || relationDraft.dirty || safetyDraft.dirty;
-  const saving = draft.saving || bundleDraft.saving || relationDraft.saving || safetyDraft.saving;
+  const [privateVariant, setPrivateVariant] = useState<{ articleId: string; state: VariantChildDraftState } | null>(null);
+  const [privateStock, setPrivateStock] = useState<{ articleId: string; state: VariantChildDraftState } | null>(null);
+  const [privateReset, setPrivateReset] = useState(0);
+  const onVariantState = useCallback((state: VariantChildDraftState) => {
+    if (selectedId) setPrivateVariant({ articleId: selectedId, state });
+  }, [selectedId]);
+  const onStockState = useCallback((state: VariantChildDraftState) => {
+    if (selectedId) setPrivateStock({ articleId: selectedId, state });
+  }, [selectedId]);
+  const booking = useArticleBookingTransition(scopeKey, quickEnabled ? selectedId : null);
+  const variant = quickEnabled && privateVariant?.articleId === selectedId ? privateVariant?.state : undefined;
+  const stock = quickEnabled && privateStock?.articleId === selectedId ? privateStock?.state : undefined;
+  const privateDirty = Boolean(variant?.dirty || stock?.dirty || booking.dirty);
+  const privateSaving = Boolean(variant?.saving || stock?.saving || booking.saving);
+  const dirty = draft.dirty || bundleDraft.dirty || relationDraft.dirty || safetyDraft.dirty || privateDirty;
+  const saving = draft.saving || bundleDraft.saving || relationDraft.saving || safetyDraft.saving || privateSaving;
   const selectedArticlePath = article ? articleHref(projectId, article.id) : undefined;
   const selectedArticleHref = selectedArticlePath && safetyOrderLineId
     ? `${selectedArticlePath}?${new URLSearchParams({ safetyOrderLineId })}`
@@ -428,8 +464,28 @@ function ArticleWorkspace({
       (!bundleDraft.dirty || await bundleDraft.save()) &&
       (!relationDraft.dirty || await relationDraft.save()) &&
       (!safetyDraft.dirty || await safetyDraft.save()),
-    discard: () => { draft.discard(); bundleDraft.discard(); relationDraft.discard(); safetyDraft.discard(); },
-    preserveDraftOnPath: selectedArticlePath,
+    discard: () => {
+      draft.discard();
+      bundleDraft.discard();
+      relationDraft.discard();
+      safetyDraft.discard();
+      if (privateDirty) {
+        booking.discard();
+        setPrivateVariant(null);
+        setPrivateStock(null);
+        setPrivateReset((current) => current + 1);
+      }
+    },
+    saveBlockReason: privateDirty
+      ? L("Speichere die Änderungen in ihrem Fachbereich oder verwirf den Entwurf.",
+          "Save the changes in their own section or discard the draft.")
+      : quickEnabled && (!write || restrictedInventoryError(detail.error) || restrictedInventoryError(list.error))
+        ? L("Der Artikel kann derzeit nicht gespeichert werden.", "This article cannot currently be saved.")
+        : undefined,
+    preserveDraftOnPath: privateDirty || privateSaving ? undefined : selectedArticlePath,
+    preserveDraftOnAuxiliaryPath: quickEnabled && article && !privateDirty && !privateSaving
+      ? studioViewHref(projectId, quickArticleStudioViewKey)
+      : undefined,
     locale,
   });
 
@@ -1036,6 +1092,15 @@ function ArticleWorkspace({
   const filterRegions = studioLayout && studio.definition
     ? articleFilterRegions(articleFilterGroups, studio.definition.filters, studioLayout.filters)
     : articleFilterGroups.map((group) => ({ group, shown: undefined }));
+  const primaryFilters = quickEnabled ? filterRegions.filter(({ shown }) => shown === true) : filterRegions;
+  const additionalFilters = quickEnabled ? filterRegions.filter(({ shown }) => shown !== true) : [];
+  function filterRegion({ group, shown }: (typeof filterRegions)[number]) {
+    return (
+      <div key={`${group}:${shown ?? ""}`} data-studio-filter-region={studioActive ? group : undefined}>
+        {renderArticleFilters(group, shown)}
+      </div>
+    );
+  }
 
   return (
     <RecordWorkspace navigation={categoryNavigation}>
@@ -1075,6 +1140,29 @@ function ArticleWorkspace({
             </div>
           )}
         </PageHead>
+        <WorkspacePanes
+          scope={quickScope}
+          locale={locale}
+          masterLabel={L("Artikelergebnisse", "Article results")}
+          detailLabel={L("Artikelschnelldetails", "Article quick details")}
+          detailActive={Boolean(selectedId)}
+          detailRef={quickDetails}
+          detailAttention={draft.issue}
+          detailTitle={article && (
+            <div className={styles.detailIdentity}>
+              <h2>{article.name}</h2>
+              <span>{article.sku}</span>
+              <Badge tone={article.master.lifecycle === "active" ? "success" : "neutral"}>
+                {masterValueLabel(article.master.lifecycle, locale)}
+              </Badge>
+              {(dirty || saving) && (
+                <Badge tone="neutral">
+                  {saving ? L("Wird gespeichert …", "Saving…") : L("Ungespeicherte Änderungen", "Unsaved changes")}
+                </Badge>
+              )}
+            </div>
+          )}
+          master={
         <section
           ref={listSection}
           className={styles.results}
@@ -1166,11 +1254,13 @@ function ArticleWorkspace({
             </div>
             </StudioNativeFilters>
           </div>
-          {!unavailable && filterRegions.map(({ group, shown }) => (
-            <div key={`${group}:${shown ?? ""}`} data-studio-filter-region={studioActive ? group : undefined}>
-              {renderArticleFilters(group, shown)}
-            </div>
-          ))}
+          {!unavailable && primaryFilters.map(filterRegion)}
+          {!unavailable && additionalFilters.length > 0 && (
+            <details className={styles.moreFilters}>
+              <summary>{L("Weitere Filter", "More filters")}</summary>
+              <div>{additionalFilters.map(filterRegion)}</div>
+            </details>
+          )}
           {list.data?.mpnAmbiguous && (
             <Alert kind="warning">
               {L(
@@ -1275,7 +1365,8 @@ function ArticleWorkspace({
               locale={locale}
             />
           )}
-          {studioActive && <StudioTableTools model={studio} returnTo={returnTo} locale={locale} />}
+          {studioActive && <StudioTableTools model={studio} returnTo={returnTo} locale={locale}
+            guardViewChange={quickEnabled ? transition.run : undefined} />}
           <ConfigurableTable<ArticleRow, ArticleDisplayColumn>
             label={L("Artikel", "Articles")}
             rows={list.data?.items ?? []}
@@ -1388,6 +1479,8 @@ function ArticleWorkspace({
             </Button>
           )}
         </section>
+          }
+          detail={<>
         {selectedId && detail.loading && !article && (
           <Loading
             label={L(
@@ -1404,15 +1497,15 @@ function ArticleWorkspace({
           />
         )}
         <div
-          ref={quickDetails}
-          tabIndex={article ? -1 : undefined}
+          ref={quickEnabled ? undefined : (element) => { quickDetails.current = element; }}
+          tabIndex={article && !quickEnabled ? -1 : undefined}
           className={styles.detailTarget}
           aria-label={
-            article
+            article && !quickEnabled
               ? L("Artikelschnelldetails", "Article quick details")
               : undefined
           }
-          role={article ? "region" : undefined}
+          role={article && !quickEnabled ? "region" : undefined}
         >
           <ArticleDetails
             attributeRevision={attributeRevision}
@@ -1438,10 +1531,21 @@ function ArticleWorkspace({
             scopeKey={scopeKey}
             onChanged={onChanged}
             onShowCategory={selectCategory}
+            privateDraftControls={quickEnabled ? {
+              reset: privateReset,
+              dirty: privateDirty || privateSaving,
+              onVariantState,
+              onStockState,
+            } : undefined}
             navigation={
               article && selectedArticleHref
                 ? {
                     kind: "quick",
+                    workspace: quickEnabled ? {
+                      scope: quickScope,
+                      returnTo,
+                      rememberArticle: () => rememberArticleVisit(scopeKey, article.id),
+                    } : undefined,
                     action: (
                       <Button asChild size="sm" variant="outline">
                         <Link
@@ -1468,6 +1572,8 @@ function ArticleWorkspace({
             )}
           </div>
         )}
+          </>}
+        />
       </div>
       {transition.dialog}
       {write && !unavailable && createOpen && (

@@ -80,3 +80,5 @@ adding local preference storage. Preserve accessible row and column semantics,
 keyboard resizing and reordering, and a focusable scroll region for pinned
 columns. Verify the native off-flag path and continuity across publication and
 personal adjustments. See [Studio table layouts](../../../docs/ORBIT_STUDIO.md#studio-04-table-layouts).
+
+For Studio quick edit, use the shared master–detail workspace with a separate Studio view key. Keep Save, Discard and other required controls outside the configurable content. Preserve the active record and draft during resizing, tab changes and collapse. See [Studio quick edit workspaces](../../../docs/ORBIT_STUDIO.md#studio-05-quick-edit-workspaces).

@@ -595,3 +595,29 @@ workflow. CRM exposes the projected partner directory to its own eligible roles.
 
 See the [AP04 implementation record](plans/ORBIT_STUDIO_04.md) for deployment
 flag behavior, local acceptance and performance evidence.
+
+## Studio 05 quick edit workspaces
+
+Studio 05 makes the lower Inventory and CRM workspaces configurable through a dedicated view. In Inventory the keys `inventory.article.list`, `inventory.article.quick` and `inventory.article.detail` identify the article table, lower pane and full detail respectively. The keys have independent revision history. The CRM partner directory pairs `crm.partner.list` with the read-only `crm.partner.quick` view. The default-off API flag is `ORBIT_STUDIO_QUICK_EDIT`. Module access, designer permissions and product licensing still apply independently.
+
+### How to register a quick edit view
+
+Define a stable quick view key in `packages/studio/src`, an explicit field and component allowlist, and a validated standard layout. Prefer tabs organized for routine work in a narrow pane. Register the view alongside the owning module in the API composition root. The Puck editor, synthetic previews, versioning, draft publication and restore use the existing Studio routes. Put Save, Discard, navigation, and access-dependent layout actions outside configurable content.
+
+### How to reuse fields across quick and full detail
+
+Use the full view's field registry ID and native binding for all supported fields. Declare which view and mode supports each component. Keep ERP writes and validation on the existing domain route. Document write permissions, conditional and category-required inputs, and how the user can repair errors in a tab, native section or the full detail. Check [Inventory coverage](erp/requirements/orbit-studio-05-coverage.json) whenever registered fields or components change.
+
+### How to connect a shared editor to a workspace
+
+Pass the list, selected record content and accessible labels to `MasterDetailWorkspace`. Pass user, workspace, project and view key only for presentation preferences. The module owns all queries and selection. Load one matching detail record, reject stale responses and use its existing sparse, versioned draft. The article draft can follow the same record into the authorized full view. Separate transactions, uploads and draft owners retain their own actions and guards. Use `useRecordTransition` before record or query context changes and verify that layout changes do not initiate domain writes.
+
+### How to place a Studio table in a quick view
+
+Register the authorized native table as a complex component eligible for quick view and reuse its AP04 table ID for layout, columns and preference resolution. Pass the already authorized data from the parent where available. For example, the quick stock-position component shares the published stock table with the full article. Keep stock mutations with the native Inventory action. Provide a separate table view key only when different publications are a product requirement.
+
+### How to handle validation and protected operations
+
+When a field or component is visible, route the validation feedback to its location, expand a collapsed pane and focus the input. Preserve the same record draft when an authorized native view must repair fields the Studio layout omitted. Private operations retain their own save boundaries and may prevent shared Save and continue while they have unsaved inputs. Observe existing role and license gates before requesting or rendering sensitive data. Test view-only users, unavailable modules, stale versions and malformed layout references against the APIs.
+
+See [AP Studio 05 plan and local acceptance](plans/ORBIT_STUDIO_05.md) for the architecture, validation results and manual check.

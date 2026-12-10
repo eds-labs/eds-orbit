@@ -8,6 +8,8 @@ import { Button, Loading } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { useRecordTransition } from "@/platform/ui/record-transition";
 import { useModuleAccess } from "@/platform/ui/module-access";
+import { useShell } from "@/platform/shell/shell-context";
+import { useArticleBookingTransition } from "./article-booking";
 import { useInventoryAccess } from "./access";
 import {
   articlePath,
@@ -75,6 +77,7 @@ function ArticlePage({
   locale: "en" | "de";
 }) {
   const { settings, write } = useInventoryAccess();
+  const quickEnabled = useShell().features?.studioQuickEdit === true;
   const canReadOrders = useModuleAccess("purchasing").write;
   const safetyOrderLineId = useSearchParams().get("safetyOrderLineId");
   const router = useRouter();
@@ -138,21 +141,48 @@ function ArticlePage({
     dirty: false,
     saving: false,
   });
+  const [nativeVariantDraft, setNativeVariantDraft] = useState<VariantChildDraftState>();
+  const [nativeStockDraft, setNativeStockDraft] = useState<VariantChildDraftState>();
+  const [studioStockDraft, setStudioStockDraft] = useState<VariantChildDraftState>();
+  const [privateReset, setPrivateReset] = useState(0);
+  const booking = useArticleBookingTransition(scopeKey, quickEnabled ? articleId : null);
+  const independentDrafts = [variantDraft, nativeVariantDraft, nativeStockDraft, studioStockDraft];
+  const privateDirty = independentDrafts.some((state) => state?.dirty) || booking.dirty;
+  const privateSaving = independentDrafts.some((state) => state?.saving) || booking.saving;
   const transition = useRecordTransition({
-    dirty: draft.dirty || bundleDraft.dirty || relationDraft.dirty || safetyDraft.dirty || variantDraft.dirty,
-    saving: draft.saving || bundleDraft.saving || relationDraft.saving || safetyDraft.saving || variantDraft.saving,
-    saveBlockReason: variantDraft.dirty
+    dirty: draft.dirty || bundleDraft.dirty || relationDraft.dirty || safetyDraft.dirty || privateDirty,
+    saving: draft.saving || bundleDraft.saving || relationDraft.saving || safetyDraft.saving || privateSaving,
+    saveBlockReason: variantDraft.dirty || nativeVariantDraft?.dirty
       ? locale === "de"
         ? "Speichere die Variantenvererbung in ihrem Abschnitt oder verwirf den Entwurf."
         : "Save the inheritance settings in the Variants section or discard the draft."
-      : undefined,
+      : privateDirty
+        ? locale === "de"
+          ? "Speichere die Änderungen in ihrem Fachbereich oder verwirf den Entwurf."
+          : "Save the changes in their own section or discard the draft."
+        : quickEnabled && (!write || restrictedInventoryError(detail.error) || restrictedInventoryError(metadata.error))
+        ? locale === "de" ? "Der Artikel kann derzeit nicht gespeichert werden." : "This article cannot currently be saved."
+        : undefined,
     save: async () =>
       (!draft.dirty || await draft.save()) &&
       (!bundleDraft.dirty || await bundleDraft.save()) &&
       (!relationDraft.dirty || await relationDraft.save()) &&
       (!safetyDraft.dirty || await safetyDraft.save()),
-    discard: () => { draft.discard(); bundleDraft.discard(); relationDraft.discard(); safetyDraft.discard(); },
-    preserveDraftOnPath: sharesDraft && !variantDraft.dirty && !variantDraft.saving ? listHref : undefined,
+    discard: () => {
+      draft.discard();
+      bundleDraft.discard();
+      relationDraft.discard();
+      safetyDraft.discard();
+      if (quickEnabled && privateDirty) {
+        booking.discard();
+        setVariantDraft({ dirty: false, saving: false });
+        setNativeVariantDraft(undefined);
+        setNativeStockDraft(undefined);
+        setStudioStockDraft(undefined);
+        setPrivateReset((current) => current + 1);
+      }
+    },
+    preserveDraftOnHref: sharesDraft && !privateDirty && !privateSaving ? listHref : undefined,
     locale,
   });
   const de = locale === "de";
@@ -205,6 +235,13 @@ function ArticlePage({
             locale={locale}
             onChanged={detail.refresh}
             onStudioVariantState={setVariantDraft}
+            privateDraftControls={quickEnabled ? {
+              reset: privateReset,
+              dirty: privateDirty || privateSaving,
+              onVariantState: setNativeVariantDraft,
+              onStockState: setNativeStockDraft,
+              onStudioStockState: setStudioStockDraft,
+            } : undefined}
             onShowCategory={(categoryId) =>
               transition.run(() => {
                 rememberArticleList(scopeKey, {

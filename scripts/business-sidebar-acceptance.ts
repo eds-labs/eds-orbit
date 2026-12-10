@@ -27,7 +27,8 @@ for (const port of [4320, 4321]) {
 }
 const children: ChildProcess[] = [];
 const studioMode = process.env.E2E_STUDIO;
-const tables = studioMode === "tables";
+const quick = studioMode === "quick" || studioMode === "quick-only";
+const tables = studioMode === "tables" || studioMode === "quick";
 const fullStudio = studioMode === "full" || tables;
 const advancedStudio = studioMode === "advanced" || fullStudio;
 const env = {
@@ -42,7 +43,11 @@ const env = {
   ...(studioMode
     ? {
         E2E_INVENTORY: "1",
-        ORBIT_STUDIO_ARTICLE: studioMode === "off" ? "false" : "true",
+        ORBIT_STUDIO_ARTICLE:
+          studioMode === "off" || studioMode === "quick-only"
+            ? "false"
+            : "true",
+        ORBIT_STUDIO_QUICK_EDIT: quick ? "true" : "false",
         ORBIT_STUDIO_ARTICLE_FULL: fullStudio ? "true" : "false",
         ORBIT_STUDIO_TABLES: tables ? "true" : "false",
         ORBIT_STUDIO_ADVANCED: advancedStudio ? "true" : "false",
@@ -139,19 +144,22 @@ try {
   await ready(web, "http://localhost:4320");
   if (studioMode) {
     const spec = (name: string) => `apps/web/tests/${name}.spec.ts`;
-    const cases = tables
-      ? [
-          spec("orbit-studio-table-designer"),
-          spec("orbit-studio-table-references"),
-        ]
-      : studioMode === "full"
-        ? [spec("orbit-studio-full")]
-        : studioMode === "advanced"
-          ? [spec("orbit-studio-advanced"), spec("orbit-studio-crm")]
-          : [spec("orbit-studio")];
+    const cases = quick
+      ? [spec("orbit-studio-quick"), spec("orbit-studio-quick-transitions")]
+      : tables
+        ? [
+            spec("orbit-studio-table-designer"),
+            spec("orbit-studio-table-references"),
+          ]
+        : studioMode === "full"
+          ? [spec("orbit-studio-full")]
+          : studioMode === "advanced"
+            ? [spec("orbit-studio-advanced"), spec("orbit-studio-crm")]
+            : [spec("orbit-studio")];
     if (studioMode === "off") {
       cases.push(
         spec("inventory-article-master"),
+        spec("orbit-studio-quick"),
         spec("orbit-studio-crm"),
         spec("orbit-studio-full"),
         spec("orbit-studio-table-designer"),
