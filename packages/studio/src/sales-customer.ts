@@ -491,7 +491,43 @@ export function customerDetailStandardLayout(
   };
 }
 
+const statusPreview = {
+  conditionSources: [
+    {
+      id: customerStudioFieldIds.active,
+      type: "boolean",
+      label: fieldMetadata.active[0],
+    },
+    {
+      id: customerStudioFieldIds.blocked,
+      type: "boolean",
+      label: fieldMetadata.blocked[0],
+    },
+  ],
+  previewContexts: [
+    {
+      id: "synthetic-active-customer",
+      label: text("Aktiver Kunde", "Active customer"),
+      mode: "edit",
+      values: {
+        [customerStudioFieldIds.active]: true,
+        [customerStudioFieldIds.blocked]: false,
+      },
+    },
+    {
+      id: "synthetic-archived-customer",
+      label: text("Archivierter Kunde", "Archived customer"),
+      mode: "view",
+      values: {
+        [customerStudioFieldIds.active]: false,
+        [customerStudioFieldIds.blocked]: false,
+      },
+    },
+  ],
+} as const;
+
 export const customerQuickStudioView = {
+  ...statusPreview,
   key: customerQuickStudioViewKey,
   module: "sales",
   entity: "customer",
@@ -506,6 +542,7 @@ export const customerQuickStudioView = {
 } satisfies StudioView;
 
 export const customerDetailStudioView = {
+  ...statusPreview,
   key: customerDetailStudioViewKey,
   module: "sales",
   entity: "customer",

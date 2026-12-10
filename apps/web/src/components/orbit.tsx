@@ -702,6 +702,7 @@ function OrbitSession({
       })),
       homeSections: homeSections(registry.modules, enabled),
       partnerOverview: active.find((module) => module.partnerOverview)?.partnerOverview,
+      partnerHistories: registry.partnerHistories,
       homeWidgets:
         features.homeWidgets === true
           ? (scopedFeatures) =>

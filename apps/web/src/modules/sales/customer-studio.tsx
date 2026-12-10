@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo } from "react";
-import dynamic from "next/dynamic";
 import { Button, Loading } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { useShell } from "@/platform/shell/shell-context";
@@ -32,35 +31,6 @@ import {
   type CustomerStudioField,
 } from "../../../../../packages/studio/src/sales-customer";
 import type { Customer, RenderCustomerField } from "./customer-profile";
-
-const SalesHistory = dynamic(
-  () =>
-    import("../crm/partner-sales-history").then(
-      (module) => module.PartnerSalesHistory,
-    ),
-  { loading: () => <Loading /> },
-);
-const FinanceHistory = dynamic(
-  () =>
-    import("../crm/partner-finance-history").then(
-      (module) => module.PartnerFinanceHistory,
-    ),
-  { loading: () => <Loading /> },
-);
-const LogisticsHistory = dynamic(
-  () =>
-    import("../crm/partner-logistics-history").then(
-      (module) => module.PartnerLogisticsHistory,
-    ),
-  { loading: () => <Loading /> },
-);
-const ChangeHistory = dynamic(
-  () =>
-    import("../crm/partner-change-history").then(
-      (module) => module.PartnerChangeHistory,
-    ),
-  { loading: () => <Loading /> },
-);
 
 const summarySection = new Map([
   ["website", "website"],
@@ -98,7 +68,16 @@ export function useCustomerStudio({
   issue: CustomerStudioIssue | null;
 }) {
   const { project, locale } = useWorkspace();
-  const { modules, hrefOf, partnerOverview: PartnerOverview } = useShell();
+  const {
+    modules,
+    hrefOf,
+    partnerOverview: PartnerOverview,
+    partnerHistories,
+  } = useShell();
+  const SalesHistory = partnerHistories?.sales;
+  const FinanceHistory = partnerHistories?.finance;
+  const LogisticsHistory = partnerHistories?.logistics;
+  const ChangeHistory = partnerHistories?.crmAudit;
   const view = full ? customerDetailStudioView : customerQuickStudioView;
   const standard = full
     ? customerDetailStandardLayout
@@ -120,15 +99,19 @@ export function useCustomerStudio({
     return {
       view,
       mode: editing && write ? "edit" : "view",
+      conditionValues: {
+        [customerStudioFieldIds.active]: selected?.active ?? null,
+        [customerStudioFieldIds.blocked]: selected?.blocked ?? null,
+      },
       canRead: (field) => field.readPermission === "sales.read",
       canReadComponent: (component) => {
         switch (component.permission) {
           case "sales.read":
-            return allowed("sales");
+            return Boolean(SalesHistory && allowed("sales"));
           case "finance.read":
-            return allowed("finance");
+            return Boolean(FinanceHistory && allowed("finance"));
           case "logistics.read":
-            return allowed("logistics");
+            return Boolean(LogisticsHistory && allowed("logistics"));
           case "crm.read":
             return (
               allowed("crm") &&
@@ -136,6 +119,7 @@ export function useCustomerStudio({
                 Boolean(PartnerOverview))
             );
           case "crm.partner.audit.read":
+            return Boolean(ChangeHistory && allowed("crm", "owner"));
           case "crm.partner.tax.manage":
             return allowed("crm", "owner");
           default:
@@ -143,7 +127,19 @@ export function useCustomerStudio({
         }
       },
     };
-  }, [modules, PartnerOverview, view, editing, write]);
+  }, [
+    modules,
+    PartnerOverview,
+    SalesHistory,
+    FinanceHistory,
+    LogisticsHistory,
+    ChangeHistory,
+    selected?.active,
+    selected?.blocked,
+    view,
+    editing,
+    write,
+  ]);
 
   const errorLeaf =
     issue && state.layout
@@ -167,6 +163,8 @@ export function useCustomerStudio({
     layout,
     locale,
     errorFieldId: issue?.fieldId,
+    conditionSources: view.conditionSources,
+    conditionValues: access.conditionValues,
     canOpen: (node) => studioNodeReachable(node, access),
     syncUrl: full,
   });
@@ -193,15 +191,24 @@ export function useCustomerStudio({
           )
         );
       case componentIds.salesHistory:
-        return <SalesHistory partnerId={partnerId} collapsible={false} />;
+        return (
+          SalesHistory && (
+            <SalesHistory partnerId={partnerId} collapsible={false} />
+          )
+        );
       case componentIds.financeHistory:
         return (
-          <FinanceHistory partnerId={partnerId} showAccountingNumbers={false} />
+          FinanceHistory && (
+            <FinanceHistory
+              partnerId={partnerId}
+              showAccountingNumbers={false}
+            />
+          )
         );
       case componentIds.logisticsHistory:
-        return <LogisticsHistory partnerId={partnerId} />;
+        return LogisticsHistory && <LogisticsHistory partnerId={partnerId} />;
       case componentIds.changeHistory:
-        return <ChangeHistory partnerId={partnerId} />;
+        return ChangeHistory && <ChangeHistory partnerId={partnerId} />;
       case componentIds.communication:
       case componentIds.taxIdentifiers: {
         const tax = component.id === componentIds.taxIdentifiers;

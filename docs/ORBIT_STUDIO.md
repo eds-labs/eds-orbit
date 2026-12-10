@@ -651,3 +651,58 @@ Keep existing stable IDs. AP04's original project table preference and named vie
 The owning business route authorizes the current membership and module before reading any active layout. Exact references are restricted to the same project and view. Organization templates are created by workspace owners and stripped of project-specific values before reuse. Publishing a template copy creates a new project-owned revision. The application role is constrained by FORCE RLS, composite foreign keys and immutable revision grants. Administration and personal editing use the designer license. Published layouts can render without that license while the underlying business view remains authorized.
 
 See [AP Studio 06](plans/ORBIT_STUDIO_06.md) for the architecture, migration and local acceptance.
+
+## Studio 07 partner master workspaces
+
+AP07 connects the native CRM, Sales and Purchasing workspaces. Each module has
+a separately configurable list, quick editor and detail layout. The existing
+CRM contact editor and readonly quick pilot retain their stable keys and
+revisions. AP07 uses these keys:
+
+| Owner | List layout | Quick editor | Full detail |
+| --- | --- | --- | --- |
+| CRM | `crm.partner.list` | `crm.partner.quick-edit` | `crm.partner.detail` |
+| Sales | `sales.customer.list` | `sales.customer.quick` | `sales.customer.detail` |
+| Purchasing | `purchasing.supplier.list` | `purchasing.supplier.quick` | `purchasing.supplier.detail` |
+
+Sales keeps the table registry ID and legacy preference key `sales.customers`
+with `sales.customer.list` as its layout view key. Buying uses
+`purchasing.suppliers` for pre-Studio preferences. Existing widths, visible
+columns and compatible single sorting are read on the initial personal
+configuration. Named views and current profile rules use the existing
+Studio preference store.
+
+The feature flags `ORBIT_STUDIO_PARTNER_FULL`, `ORBIT_STUDIO_CUSTOMERS`
+and `ORBIT_STUDIO_SUPPLIERS` default off. Each enables its registered
+forms and tables independently of the earlier Inventory and CRM pilot
+flags. When `ORBIT_STUDIO_PROFILES` is enabled, these views use the same
+project, role, user, organization and personal resolution as AP06. The
+reference documents for Sales, Purchasing and Warehouse are synthetic
+configuration examples. Filter their view entries against an authorized
+catalog before using them in a project with an incomplete module set.
+Module activation and entitlement remain independent of all Studio flags.
+
+### Data and action ownership
+
+Canonical partner identity stays in CRM. Sales and Purchasing profile IDs,
+numbers, versions and lifecycle status stay with their respective modules.
+The global partner block is visible separately from both profile states.
+CRM address and contact operations keep their audiences and their expected
+partner version. The contact pilot retains all stable field IDs and
+preferred-channel validation. CRM tax updates, Finance accounting numbers,
+native registration and numbering, Purchasing price and import approvals,
+and source history links keep the original module authority and save action.
+Layout changes, designer preview and restoration only use the Studio API.
+
+In the CRM detail layout, child address and contact tables configure the
+existing authorized arrays. In Purchasing, source, price-edition and external
+stock tables use native queries and retain protected native editors and
+action controls. Inventory-dependent supplier tables require effective
+Inventory availability as well as native Purchasing access. Histories and
+their document links keep their native projections, paging and exact domain
+checks. Existing sensitive document writers and complex edit surfaces are
+cataloged with their exceptions.
+
+See the [AP07 plan](plans/ORBIT_STUDIO_07.md),
+[coverage and catalogs](erp/requirements/orbit-studio-07-coverage.json),
+and [integration standard for future ERP modules](erp/requirements/orbit-studio-07-integration-guide.md).

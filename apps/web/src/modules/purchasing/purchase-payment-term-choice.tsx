@@ -133,7 +133,7 @@ export function PurchasePaymentTermChoice({
       <label className={styles.field}>
         <span className="field-label">{fieldLabel}</span>
         <select
-          className="input"
+          className={`input ${styles.paymentChoice}`}
           disabled={disabled}
           value={
             value ??

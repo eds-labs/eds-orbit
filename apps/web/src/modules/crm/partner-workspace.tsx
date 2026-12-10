@@ -371,14 +371,18 @@ function ScopedWorkspace({
   );
   const partnerStudio = full ? fullEditStudio : quickEditStudio;
   const partnerStudioView = full ? partnerDetailStudioView : partnerQuickEditStudioView;
-  const partnerLayout = standardRepair && partnerStudio.layout
-    ? full ? partnerDetailStandardLayout(locale) : partnerQuickEditStandardLayout(locale)
-    : partnerStudio.layout;
+  const repairLayout = useMemo(
+    () => full ? partnerDetailStandardLayout(locale) : partnerQuickEditStandardLayout(locale),
+    [full, locale],
+  );
+  const partnerLayout = standardRepair && partnerStudio.layout ? repairLayout : partnerStudio.layout;
   const studioEnabled = partnerStudioEnabled || features?.studioTables === true;
   const studio = useStudioTable(project.id, partnerListTable.id, studioEnabled);
   const studioLayout = studioEnabled && studio.definition ? studio.layout : undefined;
   const preferences = usePartnerPreferences(base + "/list-preference", studio.ready && !studioLayout);
   const [appliedTableDefaults, setAppliedTableDefaults] = useState("");
+  const firstTableDefaults = useRef(true);
+  const searchEdited = useRef(false);
   const tableDefaults = useMemo(
     () => studioLayout ? partnerTableDefaults(studioTableFilterValues(studioLayout)) : null,
     [studioLayout],
@@ -386,8 +390,11 @@ function ScopedWorkspace({
   const tableDefaultsPending = Boolean(studioLayout && appliedTableDefaults !== studio.resetQueryKey);
   useEffect(() => {
     if (!studio.ready || !tableDefaultsPending || !tableDefaults) return;
-    setInput(tableDefaults.q);
-    setQ(tableDefaults.q);
+    if (!firstTableDefaults.current || !searchEdited.current) {
+      setInput(tableDefaults.q);
+      setQ(tableDefaults.q);
+    }
+    firstTableDefaults.current = false;
     setView(tableDefaults.view);
     setStatus(tableDefaults.status);
     setPage(1);
@@ -964,6 +971,7 @@ function ScopedWorkspace({
   const canReadPartnerComponent = (component: StudioComplexComponent) => {
     switch (component.id) {
       case partnerStudioPanelId("profiles"):
+        return modules.some(({ id }) => id === "sales" || id === "purchasing");
       case partnerStudioPanelId("addresses"):
       case partnerStudioPanelId("contacts"):
         return true;
@@ -979,9 +987,19 @@ function ScopedWorkspace({
     const source = modules.find((module) => module.id === id);
     return Boolean(source && moduleUsable(source));
   };
+  const masterDraft = draft?.section === "identity" ? draft : null;
+  const partnerPresentationValues = {
+    "erp.partner.kind": typeof masterDraft?.fields.kind === "string"
+      ? masterDraft.fields.kind || null
+      : partner?.kind ?? null,
+    "erp.partner.blocked": masterDraft
+      ? Boolean(masterDraft.fields.blocked)
+      : Boolean(partner?.blockedAt),
+  };
   const partnerLayoutAccess = {
     view: partnerStudioView,
     mode,
+    conditionValues: partnerPresentationValues,
     canRead: canReadContactStudioField,
     canReadComponent: canReadPartnerComponent,
     hasComponentLicense: hasPartnerComponentLicense,
@@ -991,6 +1009,8 @@ function ScopedWorkspace({
     layout: full && partner ? partnerLayout : null,
     locale,
     canOpen: (node) => studioNodeReachable(node, partnerLayoutAccess),
+    conditionValues: partnerPresentationValues,
+    conditionSources: partnerStudioView.conditionSources,
     initialEntryId: initialStudioSection,
     errorFieldId: identityFieldId,
   });
@@ -1207,6 +1227,13 @@ function ScopedWorkspace({
         <Button type="button" variant="ghost" aria-pressed={standardRepair} onClick={() => setStandardRepair((value) => !value)}>
           {standardRepair ? L("Eigenes Layout", "Configured layout") : L("Standardlayout öffnen", "Open standard layout")}
         </Button>
+        {full && !draft && fullStudioNavigation.selectionId && (
+          <Button asChild size="sm" variant="ghost">
+            <Link prefetch={false} href={recordHref(partner.id, "detail", fullStudioNavigation.selectionId)}>
+              {L("Direktlink zum Bereich", "Direct link to section")}
+            </Link>
+          </Button>
+        )}
         {full && !draft && (
           <Button type="button" variant="ghost" onClick={() => setNativeFull(true)}>
             {L("Native Partneransicht", "Native partner view")}
@@ -1480,7 +1507,10 @@ function ScopedWorkspace({
                 type="search"
                 value={input}
                 maxLength={160}
-                onChange={(event) => setInput(event.target.value)}
+                onChange={(event) => {
+                  searchEdited.current = true;
+                  setInput(event.target.value);
+                }}
               />
             </label>
             <Button type="submit" variant="outline">

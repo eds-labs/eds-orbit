@@ -315,11 +315,20 @@ export type WebModule = {
   };
 };
 
+export type PartnerHistoryPanels = Readonly<
+  Record<
+    "sales" | "finance" | "logistics" | "crmAudit" | "purchasing",
+    ComponentType<{ partnerId: string; collapsible?: boolean; showAccountingNumbers?: boolean }>
+  >
+>;
+
 /** Everything the shell can show, assembled by the composition root. */
 export type WebRegistry = {
   /** Platform pages, mounted at /p/:projectId/<path>. */
   platform: readonly ViewDef[];
   modules: readonly WebModule[];
+  /** Cross-module record panels retain their own source gates and API contracts. */
+  partnerHistories?: PartnerHistoryPanels;
   homeWidgets?: readonly HomeWidget[];
   /** Texts of the platform's own attention items, by kind. */
   attention?: Readonly<Record<string, AttentionRenderer>>;

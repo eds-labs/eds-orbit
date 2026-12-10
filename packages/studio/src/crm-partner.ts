@@ -370,6 +370,33 @@ const common = {
   entity: "partner",
   fields: partnerFields,
   modes,
+  conditionSources: [
+    {
+      id: "erp.partner.kind",
+      type: "enum",
+      label: fieldInputs.kind.label,
+      values: ["business", "person"],
+    },
+    {
+      id: "erp.partner.blocked",
+      type: "boolean",
+      label: fieldInputs.blocked.label,
+    },
+  ],
+  previewContexts: [
+    {
+      id: "synthetic-company",
+      label: text("Unternehmen", "Business"),
+      mode: "edit",
+      values: { "erp.partner.kind": "business", "erp.partner.blocked": false },
+    },
+    {
+      id: "synthetic-blocked-individual",
+      label: text("Gesperrte Privatperson", "Blocked individual"),
+      mode: "view",
+      values: { "erp.partner.kind": "person", "erp.partner.blocked": true },
+    },
+  ],
 } as const;
 
 export const partnerDetailStudioView = {

@@ -1005,7 +1005,7 @@ const partnerChildTable = (
         { id: "edit", label: text("Bearbeiten", "Edit"), placement: "row", permission: "crm.write", protected: true },
         { id: "remove", label: text("Entfernen", "Remove"), placement: "row", permission: "crm.write", protected: true },
       ],
-      pagination: { mode: "embedded", pageSize: 30, maxPageSize: 100 },
+      pagination: { mode: "embedded", pageSize: 0, maxPageSize: 0 },
       features: { ...tableFeatures, pinning: false },
       filters: [],
     },

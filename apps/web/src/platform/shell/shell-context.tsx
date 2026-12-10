@@ -10,6 +10,7 @@ import type {
   IntegrationContribution,
   HomeWidget,
   Label,
+  PartnerHistoryPanels,
   SettingsSection,
 } from "./types";
 import type { AttentionResponse } from "@/lib/api";
@@ -62,6 +63,7 @@ export type ShellContextValue = {
     partnerId: string;
     sections?: readonly ("identity" | "addresses" | "contacts")[];
   }>;
+  partnerHistories?: PartnerHistoryPanels;
   /** The URL of a page in the open project. */
   hrefOf: (key: string) => string;
   /**

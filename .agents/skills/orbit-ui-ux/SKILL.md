@@ -84,3 +84,10 @@ personal adjustments. See [Studio table layouts](../../../docs/ORBIT_STUDIO.md#s
 For Studio quick edit, use the shared master–detail workspace with a separate Studio view key. Keep Save, Discard and other required controls outside the configurable content. Preserve the active record and draft during resizing, tab changes and collapse. See [Studio quick edit workspaces](../../../docs/ORBIT_STUDIO.md#studio-05-quick-edit-workspaces).
 
 For profile-enabled Studio views, surface the effective layout source and inherited restrictions in the existing workspace. Preserve stable view IDs and offer personal settings only within the server policy. Reuse existing Studio editors and retain the record draft across presentation changes. See [Studio layout profiles](../../../docs/ORBIT_STUDIO.md#studio-06-layout-profiles).
+
+For new Studio-enabled ERP screens, follow the
+[partner master and ERP integration standard](../../../docs/erp/requirements/orbit-studio-07-integration-guide.md).
+Keep permitted table preferences and each quick and full presentation
+independent. Surface a native correction path when a custom layout hides
+the required control. Test keyboard and mobile behavior with authorized
+synthetic business records.

@@ -352,7 +352,7 @@
       ]
     },
     {
-      "inventoryId": "sales.customers.active",
+      "inventoryId": "sales.customers.active:filter",
       "status": "registered-filter",
       "registeredIds": [
         "sales.customers.active"

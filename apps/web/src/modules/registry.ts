@@ -1,5 +1,8 @@
+import dynamic from "next/dynamic";
+import { createElement } from "react";
 import { installedModuleDefinitions, moduleDefinition } from "../../../../packages/module-contracts/src/catalog";
 import type { WebModule } from "@/platform/shell/types";
+import { Loading } from "@/components/ui/primitives";
 import { crmWeb } from "./crm/manifest";
 import { salesWeb } from "./sales/manifest";
 import { inventoryWeb } from "./inventory/manifest";
@@ -164,6 +167,28 @@ const platformAttention: Readonly<Record<string, AttentionRenderer>> = {
 };
 
 export const webRegistry: WebRegistry = {
+  partnerHistories: {
+    sales: dynamic(
+      () => import("./crm/partner-sales-history").then(({ PartnerSalesHistory }) => PartnerSalesHistory),
+      { loading: () => createElement(Loading) },
+    ),
+    finance: dynamic(
+      () => import("./crm/partner-finance-history").then(({ PartnerFinanceHistory }) => PartnerFinanceHistory),
+      { loading: () => createElement(Loading) },
+    ),
+    logistics: dynamic(
+      () => import("./crm/partner-logistics-history").then(({ PartnerLogisticsHistory }) => PartnerLogisticsHistory),
+      { loading: () => createElement(Loading) },
+    ),
+    crmAudit: dynamic(
+      () => import("./crm/partner-change-history").then(({ PartnerChangeHistory }) => PartnerChangeHistory),
+      { loading: () => createElement(Loading) },
+    ),
+    purchasing: dynamic(
+      () => import("./crm/partner-purchasing-history").then(({ PartnerPurchasingHistory }) => PartnerPurchasingHistory),
+      { loading: () => createElement(Loading) },
+    ),
+  },
   platform: [
     { key: "orbit-studio", path: "studio", subpaths: true, title: studioTitle, component: StudioView },
     {

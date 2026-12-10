@@ -6,10 +6,30 @@ import {
   quickArticleStandardLayout,
   quickArticleStudioViewKey,
 } from "./inventory-quick.ts";
+import {
+  partnerDetailStandardLayout,
+  partnerDetailViewKey,
+  partnerQuickEditStandardLayout,
+  partnerQuickEditViewKey,
+} from "./crm-partner.ts";
+import {
+  customerDetailStandardLayout,
+  customerDetailStudioViewKey,
+  customerListTable,
+  customerQuickStandardLayout,
+  customerQuickStudioViewKey,
+} from "./sales-customer.ts";
+import {
+  supplierDetailStudioViewKey,
+  supplierListTable,
+  supplierQuickStudioViewKey,
+  supplierStandardLayout,
+} from "./purchasing-supplier.ts";
 import type { StudioLayout, StudioNode } from "./layout.ts";
 import {
   studioProfileDocumentSchema,
   type StudioProfileDocument,
+  type StudioProfileView,
 } from "./profile.ts";
 import { articleListTable, partnerListTable } from "./table-references.ts";
 import type { StudioTableDefinition } from "./table.ts";
@@ -104,58 +124,135 @@ function arrangeColumns(
 export function studioReferenceProfile(
   key: StudioReferenceProfile,
   locale: "de" | "en",
+  availableViewKeys?: ReadonlySet<string>,
 ): StudioProfileDocument {
   const reference = references[key];
   const name = reference.names[locale];
-  const views = [
-    {
-      viewKey: articleListTable.viewKey,
+  const caption = (de: string, en: string) =>
+    `${locale === "de" ? de : en} · ${name}`;
+  function table(
+    definition: StudioTableDefinition,
+    columns: readonly string[],
+    label: string,
+  ): StudioProfileView {
+    return {
+      viewKey: definition.viewKey,
       kind: "table",
       source: "configuration",
-      configuration: arrangeColumns(
-        articleListTable,
-        reference.columns,
-        locale === "de" ? "Artikel · " + name : "Article · " + name,
-      ),
-    },
-    {
-      viewKey: quickArticleStudioViewKey,
-      kind: "form",
-      source: "configuration",
-      configuration: arrangeNodes(
+      configuration: arrangeColumns(definition, columns, label),
+    };
+  }
+  function form(
+    viewKey: string,
+    configuration: StudioLayout,
+  ): StudioProfileView {
+    return { viewKey, kind: "form", source: "configuration", configuration };
+  }
+
+  const views: StudioProfileView[] = [
+    table(articleListTable, reference.columns, caption("Artikel", "Article")),
+    form(
+      quickArticleStudioViewKey,
+      arrangeNodes(
         quickArticleStandardLayout(locale),
         null,
         "quick-article-tabs",
         reference.quickTab,
       ),
-    },
-    {
-      viewKey: fullArticleStudioViewKey,
-      kind: "form",
-      source: "configuration",
-      configuration: arrangeNodes(
+    ),
+    form(
+      fullArticleStudioViewKey,
+      arrangeNodes(
         fullArticleStandardLayout(locale),
         reference.fullEntry,
         "master-tabs",
         reference.fullTab,
       ),
-    },
-    ...(key === "sales"
-      ? [
-          {
-            viewKey: partnerListTable.viewKey,
-            kind: "table",
-            source: "configuration",
-            configuration: arrangeColumns(
-              partnerListTable,
-              ["name", "roles", "kind", "status", "updatedAt"],
-              locale === "de"
-                ? "Geschäftspartner · Vertrieb"
-                : "Business partner · Sales",
-            ),
-          },
-        ]
-      : []),
+    ),
   ];
-  return studioProfileDocumentSchema.parse({ schemaVersion: 1, name, views });
+
+  if (key === "sales" || key === "purchasing") {
+    const initial = key === "sales" ? "identity" : "profiles";
+    views.push(
+      table(
+        partnerListTable,
+        ["name", "roles", "kind", "blockedAt", "updatedAt"],
+        caption("Geschäftspartner", "Business partner"),
+      ),
+      form(
+        partnerDetailViewKey,
+        arrangeNodes(partnerDetailStandardLayout(locale), initial, "", ""),
+      ),
+      form(
+        partnerQuickEditViewKey,
+        arrangeNodes(
+          partnerQuickEditStandardLayout(locale),
+          null,
+          "partner-quick-tabs",
+          initial,
+        ),
+      ),
+    );
+  }
+  if (key === "sales") {
+    views.push(
+      table(
+        customerListTable,
+        ["name", "number", "territoryName", "groupName", "active"],
+        caption("Kunden", "Customers"),
+      ),
+      form(
+        customerQuickStudioViewKey,
+        arrangeNodes(
+          customerQuickStandardLayout(locale),
+          null,
+          "quick-customer-tabs",
+          "master",
+        ),
+      ),
+      form(customerDetailStudioViewKey, customerDetailStandardLayout(locale)),
+    );
+  }
+  if (key === "purchasing") {
+    views.push(
+      table(
+        supplierListTable,
+        ["name", "number", "groupName", "active"],
+        caption("Lieferanten", "Suppliers"),
+      ),
+      form(
+        supplierQuickStudioViewKey,
+        arrangeNodes(
+          supplierStandardLayout(locale, "quick"),
+          null,
+          "supplier-quick-tabs",
+          "master",
+        ),
+      ),
+      form(
+        supplierDetailStudioViewKey,
+        arrangeNodes(
+          supplierStandardLayout(locale, "detail"),
+          "general",
+          "",
+          "",
+        ),
+      ),
+    );
+  }
+  if (key === "warehouse") {
+    const lookup = ["number", "name", "active"];
+    views.push(
+      table(customerListTable, lookup, caption("Kunden", "Customers")),
+      table(supplierListTable, lookup, caption("Lieferanten", "Suppliers")),
+    );
+  }
+
+  return studioProfileDocumentSchema.parse({
+    schemaVersion: 1,
+    name,
+    views: availableViewKeys
+      ? views.filter(({ viewKey }) => availableViewKeys.has(viewKey))
+      : views,
+  });
 }

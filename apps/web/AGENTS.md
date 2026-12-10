@@ -7,3 +7,10 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## ERP workspaces
+
+For ERP views explicitly designated as Studio-enabled, follow the
+[ERP Studio integration standard](../../docs/erp/requirements/orbit-studio-07-integration-guide.md).
+Keep the owning native draft and permissions outside Studio layouts. Use
+versioned registry keys and test quick/full transitions in the product shell.

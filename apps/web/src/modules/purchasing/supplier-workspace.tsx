@@ -55,7 +55,6 @@ import {
   supplierStudioComponentIds,
   type SupplierStudioFieldKey,
 } from "../../../../../packages/studio/src/purchasing-supplier";
-import { PartnerPurchasingHistory } from "../crm/partner-purchasing-history";
 import { SupplierProfileControl } from "./supplier-profile-controls";
 import {
   supplierDraftPatch,
@@ -139,8 +138,10 @@ function Workspace() {
   const {
     modules: shellModules,
     partnerOverview: PartnerOverview,
+    partnerHistories,
     features,
   } = useShell();
+  const PartnerPurchasingHistory = partnerHistories?.purchasing;
   const studioEnabled = features?.studioSuppliers === true;
   const module = shellModules.find(({ id }) => id === "purchasing");
   const inventory = shellModules.find(({ id }) => id === "inventory");
@@ -744,8 +745,9 @@ function Workspace() {
         return priceListsAllowed;
       case supplierStudioComponentIds.stock:
       case supplierStudioComponentIds.feeds:
-      case supplierStudioComponentIds.history:
         return canReadPurchasingDetails;
+      case supplierStudioComponentIds.history:
+        return Boolean(PartnerPurchasingHistory && canReadPurchasingDetails);
       case supplierStudioComponentIds.import:
         return canWrite;
       case supplierStudioComponentIds.dropshipping:
@@ -877,7 +879,7 @@ function Workspace() {
         );
       case supplierStudioComponentIds.history:
         return (
-          <PartnerPurchasingHistory
+          PartnerPurchasingHistory && <PartnerPurchasingHistory
             key={record.id}
             partnerId={record.partnerId}
           />

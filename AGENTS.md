@@ -213,3 +213,17 @@ Mindestens zu prüfen sind `.agentic/quality-gates/definition-of-done.md`, `.age
 - For a Studio-enabled table, register every eligible new business column and configurable filter with stable IDs. Use the central table preference and publication contracts. Preserve owning query, row and action permissions and record coverage or exceptions with tests. See [Studio table layouts](docs/ORBIT_STUDIO.md#studio-04-table-layouts).
 - For a Studio-enabled quick edit view, declare eligible fields and components per view and mode. Reuse the owning draft and authorized APIs, keep protected actions outside the layout, and update the quick coverage matrix and compatibility tests. See [Studio quick edit workspaces](docs/ORBIT_STUDIO.md#studio-05-quick-edit-workspaces).
 - For Studio layout profiles, declare supported views and personal policy through the central resolver. Preserve stable IDs, required controls and current domain permissions. Give new profile changes a validated default, tenant-isolation checks and backward-compatible preference behavior. See [Studio layout profiles](docs/ORBIT_STUDIO.md#studio-06-layout-profiles).
+
+## Studio-enabled ERP views
+
+- For an ERP view explicitly designated as Studio-enabled, use the owning
+  domain model, API and versioned draft. Register independent layouts,
+  fields, components, tables and filters, and resolve presentation centrally
+  through Orbit Studio. Reuse the master–detail workspace when suited to the
+  domain.
+- Keep lifecycle actions and complex editors in their owning native module.
+  Designer previews use synthetic metadata. Cover activation, entitlement,
+  module role, project and organization isolation, the off-flag path, and
+  draft continuity in local verification.
+- Follow [the ERP Studio integration standard](docs/erp/requirements/orbit-studio-07-integration-guide.md)
+  when building ERP AP08 and subsequent Studio-enabled workflows.

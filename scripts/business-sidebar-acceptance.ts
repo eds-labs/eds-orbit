@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { existsSync, mkdirSync, openSync, closeSync } from "node:fs";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { loadWorktreeTestEnv, testUrlKeys } from "./test-database.ts";
 const root = process.cwd();
 const config = resolve(process.env.ORBIT_CONFIG_FILE ?? ".runtime/local.env");
 if (!existsSync(config) || !existsSync(".runtime/test.env"))
@@ -27,16 +28,71 @@ for (const port of [4320, 4321]) {
 }
 const children: ChildProcess[] = [];
 const studioMode = process.env.E2E_STUDIO;
-const profiles = studioMode === "profiles";
-const quick = profiles || studioMode === "quick" || studioMode === "quick-only";
-const tables = profiles || studioMode === "tables" || studioMode === "quick";
+const partnerStudio = studioMode === "partners";
+const fullNativePartners =
+  partnerStudio && process.env.E2E_STUDIO_PARTNER_NATIVE === "full";
+const nativePartners =
+  fullNativePartners ||
+  (partnerStudio && process.env.E2E_STUDIO_PARTNER_NATIVE === "1");
+const studio07Enabled = partnerStudio && !nativePartners;
+const partnerLegacy =
+  studio07Enabled && process.env.E2E_STUDIO_PARTNER_LEGACY !== "0";
+const partnerMatrix =
+  studio07Enabled && process.env.E2E_STUDIO_PARTNER_MATRIX === "1";
+const partnerPerformance =
+  studio07Enabled && process.env.E2E_STUDIO_PARTNER_PERF === "1";
+const partnerReferenceIds = ["crm", "customers", "suppliers"] as const;
+const partnerReferences = new Set(
+  studio07Enabled
+    ? (
+        process.env.E2E_STUDIO_PARTNER_REFERENCES ??
+        partnerReferenceIds.join(",")
+      )
+        .split(",")
+        .filter(Boolean)
+    : [],
+);
+for (const id of partnerReferences)
+  if (!partnerReferenceIds.some((reference) => reference === id))
+    throw new Error(`Unknown Studio partner reference: ${id}`);
+const studio07Fixture = resolve(
+  ".runtime/ap02",
+  nativePartners
+    ? "studio07-native"
+    : partnerPerformance
+      ? "studio07-perf"
+      : "studio07",
+);
+const profiles =
+  studioMode === "profiles" ||
+  (studio07Enabled && process.env.E2E_STUDIO_PARTNER_PROFILES !== "0");
+const quick =
+  studioMode === "profiles" ||
+  partnerLegacy ||
+  studioMode === "quick" ||
+  studioMode === "quick-only";
+const tables =
+  studioMode === "profiles" ||
+  partnerLegacy ||
+  studioMode === "tables" ||
+  studioMode === "quick";
 const fullStudio = studioMode === "full" || tables;
 const advancedStudio = studioMode === "advanced" || fullStudio;
 const env = {
   ...process.env,
   ORBIT_API_ORIGIN: "http://127.0.0.1:4321",
   PLAYWRIGHT_BASE_URL: "http://localhost:4320",
-  E2E_SEED: resolve(".runtime/business-sidebar-e2e-user.json"),
+  E2E_SEED: partnerStudio
+    ? resolve(studio07Fixture, "browser-user.json")
+    : resolve(".runtime/business-sidebar-e2e-user.json"),
+  ...(nativePartners ? { E2E_AP02: "1" } : {}),
+  ...(fullNativePartners
+    ? {
+        E2E_SUPPLIER_IMPORT: "1",
+        E2E_SUPPLIER_STOCK: "1",
+        E2E_SUPPLIER_FEEDS: "1",
+      }
+    : {}),
   E2E_SUPPORT: "1",
   E2E_SOCIAL: "1",
   E2E_CMS: "1",
@@ -45,7 +101,9 @@ const env = {
     ? {
         E2E_INVENTORY: "1",
         ORBIT_STUDIO_ARTICLE:
-          studioMode === "off" || studioMode === "quick-only"
+          studioMode === "off" ||
+          studioMode === "quick-only" ||
+          (partnerStudio && !partnerLegacy)
             ? "false"
             : "true",
         ORBIT_STUDIO_PROFILES: profiles ? "true" : "false",
@@ -54,14 +112,22 @@ const env = {
         ORBIT_STUDIO_TABLES: tables ? "true" : "false",
         ORBIT_STUDIO_ADVANCED: advancedStudio ? "true" : "false",
         ORBIT_STUDIO_PARTNER: advancedStudio ? "true" : "false",
+        ORBIT_STUDIO_PARTNER_FULL: String(partnerReferences.has("crm")),
+        ORBIT_STUDIO_CUSTOMERS: String(partnerReferences.has("customers")),
+        ORBIT_STUDIO_SUPPLIERS: String(partnerReferences.has("suppliers")),
       }
     : {}),
 };
-function start(args: string[], cwd: string, log?: string) {
+function start(
+  args: string[],
+  cwd: string,
+  log?: string,
+  childEnv: NodeJS.ProcessEnv = env,
+) {
   const fd = log ? openSync(log, "w", 0o600) : undefined;
   const child = spawn(process.execPath, args, {
     cwd,
-    env,
+    env: childEnv,
     stdio: fd === undefined ? "inherit" : ["ignore", fd, fd],
   });
   if (fd !== undefined) closeSync(fd);
@@ -111,25 +177,74 @@ async function ready(child: ChildProcess, url: string) {
 }
 const require = createRequire(import.meta.url);
 const cli = require.resolve("@playwright/test/cli");
-async function run(args: string[]) {
-  const child = start([cli, "test", ...args], root);
-  const code = await new Promise<number>((done) => {
+async function exitCode(child: ChildProcess) {
+  return new Promise<number>((done) => {
     child.once("exit", (code) => done(code ?? 1));
     child.once("error", () => done(1));
   });
+}
+async function run(args: string[]) {
+  const child = start([cli, "test", ...args], root);
+  const code = await exitCode(child);
   if (code !== 0) throw new Error(`Browser acceptance exited ${code}.`);
 }
-try {
-  const api = start(
-    [
-      `--env-file=${config}`,
-      "--import",
-      "tsx",
-      "scripts/business-sidebar-browser.ts",
-    ],
+
+async function startPartnerFixture() {
+  const database = loadWorktreeTestEnv();
+  if (!database?.startsWith("orbit_test_"))
+    throw new Error(
+      "The partner fixture requires an isolated worktree database.",
+    );
+  mkdirSync(studio07Fixture, { recursive: true });
+  const fixtureEnv: NodeJS.ProcessEnv = {
+    ...env,
+    AP02_BROWSER_SEED_FILE: env.E2E_SEED,
+    EXECUTION_MODE: "test",
+    ENABLE_EXTERNAL_WRITES: "false",
+    QUEUE_NAMESPACE: process.env.QUEUE_NAMESPACE,
+    PUBLISHER_INSTANCE_ID: process.env.PUBLISHER_INSTANCE_ID,
+  };
+  for (const key of testUrlKeys) {
+    fixtureEnv[key] = process.env[key];
+    fixtureEnv[key.slice(5)] = process.env[key];
+  }
+  const command = [
+    `--env-file=${config}`,
+    "--import",
+    "tsx",
+    "scripts/ap02-browser-fixture.ts",
+  ];
+  const seed = start(
+    [...command, "seed"],
+    root,
+    ".runtime/studio07-seed.log",
+    fixtureEnv,
+  );
+  if (await exitCode(seed))
+    throw new Error(
+      "Seeding the local partner fixture failed. See .runtime/studio07-seed.log.",
+    );
+  return start(
+    [...command, "serve"],
     root,
     ".runtime/sidebar-api.log",
+    fixtureEnv,
   );
+}
+
+try {
+  const api = partnerStudio
+    ? await startPartnerFixture()
+    : start(
+        [
+          `--env-file=${config}`,
+          "--import",
+          "tsx",
+          "scripts/business-sidebar-browser.ts",
+        ],
+        root,
+        ".runtime/sidebar-api.log",
+      );
   await ready(api, "http://127.0.0.1:4321/api/setup");
   const web = start(
     [
@@ -144,8 +259,45 @@ try {
     ".runtime/sidebar-web.log",
   );
   await ready(web, "http://localhost:4320");
-  if (studioMode) {
-    const spec = (name: string) => `apps/web/tests/${name}.spec.ts`;
+  const spec = (name: string) => `apps/web/tests/${name}.spec.ts`;
+  if (partnerStudio) {
+    await run(
+      nativePartners
+        ? [
+            "ap02-native-customer-offer",
+            "ap02-dual-partner-profiles",
+            "ap02-business-partner-navigation",
+            "ap02-sales-customers",
+            "ap02-partner-overview",
+            "ap02-supplier-profile",
+            ...(fullNativePartners
+              ? [
+                  "ap02-crm-partner-fields",
+                  "ap02-crm-partners",
+                  "ap02-partner-contract-history",
+                  "ap02-partner-finance-history",
+                  "ap02-partner-notes",
+                  "ap02-partner-purchasing-history",
+                  "ap02-partner-tax-identifiers",
+                  "ap02-sales-customer-conditions",
+                  "ap02-source-dropshipping",
+                  "ap02-supplier-price-lists",
+                  "supplier-import-preview",
+                  "supplier-feeds",
+                  "supplier-stock",
+                ]
+              : []),
+          ].map(spec)
+        : [
+            spec("orbit-studio-partner-masters"),
+            ...(partnerPerformance
+              ? ["--grep", "measures repeated"]
+              : partnerMatrix
+                ? ["--grep", "AP07 flags independently"]
+                : []),
+          ],
+    );
+  } else if (studioMode) {
     const cases = profiles
       ? [
           spec("orbit-studio-profiles"),

@@ -179,8 +179,11 @@ export async function allowedDefinition(
   ]);
   const licensed = (license: string | undefined) => {
     if (!license) return true;
-    if (license.startsWith("module:"))
-      return activeModules?.has(license.slice("module:".length)) === true;
+    if (license.startsWith("module:")) {
+      const moduleId = license.slice("module:".length);
+      return activeModules?.has(moduleId) === true &&
+        effectiveRole(scope, moduleId) !== "none";
+    }
     return !authority || entitled(authority, { feature: license });
   };
   if (!licensed(definition.license)) return null;

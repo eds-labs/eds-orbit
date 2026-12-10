@@ -968,7 +968,7 @@
       "dispositionAtBaseline": "native"
     },
     {
-      "id": "sales.customers.active",
+      "id": "sales.customers.active:filter",
       "kind": "filter",
       "module": "sales",
       "entity": "customer",

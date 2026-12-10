@@ -68,7 +68,12 @@ async function availableProfiles(page: Page, path: string, nameSuffix = "") {
   const roles: StudioReferenceProfile[] = ["sales", "purchasing", "warehouse"];
   const values = [];
   for (const role of roles) {
-    const base = studioReferenceProfile(role, "en");
+    const base = studioReferenceProfile(role, "en", new Set([
+      articleListTable.viewKey,
+      "inventory.article.quick",
+      "inventory.article.detail",
+      "crm.partner.list",
+    ]));
     const name = base.name + nameSuffix;
     const created = await request<ProfileRef>(page, "POST", path, {
       document: {

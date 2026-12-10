@@ -10,7 +10,22 @@ import {
   profileTablePreferences,
   storeProfileTablePreferences,
 } from "./profile-table.ts";
-import { articleListTable, partnerListTable } from "./table-references.ts";
+import {
+  articleListTable,
+  studioTableDefinitions,
+} from "./table-references.ts";
+import {
+  partnerDetailStudioView,
+  partnerQuickEditStudioView,
+} from "./crm-partner.ts";
+import {
+  customerDetailStudioView,
+  customerQuickStudioView,
+} from "./sales-customer.ts";
+import {
+  supplierDetailStudioView,
+  supplierQuickStudioView,
+} from "./purchasing-supplier.ts";
 import { quickArticleStudioView } from "./inventory-quick.ts";
 import { fullArticleStudioView } from "./inventory-full.ts";
 import { validateStudioLayout } from "./layout.ts";
@@ -127,7 +142,7 @@ describe("Studio profile contracts", () => {
     ).toBe(false);
   });
 
-  it("uses existing Inventory and CRM registries for all three synthetic profiles", () => {
+  it("uses authorized Inventory and partner master registry keys in all three synthetic profiles", () => {
     for (const key of ["sales", "purchasing", "warehouse"] as const) {
       for (const locale of ["de", "en"] as const) {
         const document = studioReferenceProfile(key, locale);
@@ -144,16 +159,23 @@ describe("Studio profile contracts", () => {
           const registration = [
             quickArticleStudioView,
             fullArticleStudioView,
+            partnerDetailStudioView,
+            partnerQuickEditStudioView,
+            customerDetailStudioView,
+            customerQuickStudioView,
+            supplierDetailStudioView,
+            supplierQuickStudioView,
           ].find(({ key }) => key === view.viewKey);
           if (registration)
             expect(
               validateStudioLayout(registration, view.configuration, "publish"),
             ).toMatchObject({ ok: true });
           else {
-            const table =
-              view.viewKey === articleListTable.viewKey
-                ? articleListTable
-                : partnerListTable;
+            const table = studioTableDefinitions.find(
+              ({ viewKey }) => viewKey === view.viewKey,
+            );
+            expect(table).toBeDefined();
+            if (!table) throw new Error("Missing registered profile table");
             expect(
               validateStudioTableLayout(table, view.configuration, "publish"),
             ).toMatchObject({ ok: true });

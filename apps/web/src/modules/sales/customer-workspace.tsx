@@ -35,6 +35,7 @@ import {
 import { useRecordTransition } from "@/platform/ui/record-transition";
 import { MasterDetailWorkspace } from "@/platform/ui/master-detail-workspace";
 import { ErpStudioLayoutTools } from "@/platform/studio/erp-layout";
+import { StudioProfilePicker } from "@/platform/studio/profile-runtime";
 import { StudioNativeFilters } from "@/platform/studio/table-native-filters";
 import {
   StudioTableTools,
@@ -227,6 +228,9 @@ function ScopedCustomers() {
         tableLayout?.columns.find((column) => column.id === id)?.sortable !==
           false,
     );
+  const canCustomizeSort =
+    studioTable.canSavePreferences &&
+    studioTable.profile?.policy.tableSorting !== false;
   const studioSort = tableLayout?.sorting[0];
   const sort = tableLayout
     ? studioSort &&
@@ -829,6 +833,9 @@ function ScopedCustomers() {
       active={studio.active}
     />
   );
+  const profilePicker = studioEnabled && features?.studioProfiles && (
+    <StudioProfilePicker projectId={project.id} locale={locale} />
+  );
   const statusText = selected && (
     <span>
       {customerStatus(selected.active, L)}
@@ -855,6 +862,11 @@ function ScopedCustomers() {
           <option value="">
             {L("Alle Kundengruppen", "All customer groups")}
           </option>
+          {group && !chosenGroup && (
+            <option value={group}>
+              {L("Ausgewählte Kundengruppe", "Selected customer group")}
+            </option>
+          )}
           {groupItems.map((item) => (
             <option key={item.id} value={item.id}>
               {item.name}
@@ -978,7 +990,7 @@ function ScopedCustomers() {
                 ? {
                     id: customerListTable.id,
                     className: studioTableClassName(tableLayout),
-                    sortColumns,
+                    sortColumns: canCustomizeSort ? sortColumns : [],
                     columnStyle: (id) =>
                       studioColumnStyle(studioTable.columns, id),
                     pin: (id) => registryColumns.get(id)?.pin,
@@ -996,17 +1008,22 @@ function ScopedCustomers() {
             }
             onViewChange={(next) =>
               changeList(() => {
-                if (
+                const changed =
                   next.sort.id !== sort.id ||
-                  next.sort.direction !== sort.direction
-                )
-                  setPage(1);
+                  next.sort.direction !== sort.direction;
                 if (tableLayout) {
-                  if (sortColumns.includes(next.sort.id))
-                    void studioTable
-                      .setSort([next.sort])
-                      .catch(() => undefined);
+                  if (
+                    changed &&
+                    canCustomizeSort &&
+                    sortColumns.includes(next.sort.id)
+                  ) {
+                    void studioTable.setSort([next.sort]).then(
+                      () => setPage(1),
+                      () => undefined,
+                    );
+                  }
                 } else {
+                  if (changed) setPage(1);
                   preferences.update(next);
                 }
               })
@@ -1147,7 +1164,7 @@ function ScopedCustomers() {
       masterLabel={title}
       detail={
         activeId ? (
-          <>
+          <div className="space-y-3 p-3">
             {!groupEditor && feedback}
             {studio.layout ? (
               detailContent
@@ -1161,7 +1178,7 @@ function ScopedCustomers() {
                 {detailContent}
               </RecordTabs>
             )}
-          </>
+          </div>
         ) : (
           noSelection
         )
@@ -1257,6 +1274,7 @@ function ScopedCustomers() {
               )}
             </div>
             <div className="page-actions">
+              {profilePicker}
               {partnerLink}
               {offerLink}
               {studioTools}
@@ -1278,6 +1296,7 @@ function ScopedCustomers() {
             </div>
             <div className="page-actions">
               <ErpPageStar />
+              {profilePicker}
               {write &&
                 (listLoading ||
                   Boolean(list?.total) ||

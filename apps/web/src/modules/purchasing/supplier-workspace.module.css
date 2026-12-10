@@ -17,6 +17,12 @@
   min-inline-size: 0;
 }
 
+/* WebKit can include long option text in the label's scrollable width. */
+.paymentChoice {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .context {
   align-content: start;
   gap: 8px;
