@@ -68,10 +68,10 @@ function editedArticleLayout(): StudioTableLayout {
 describe("Studio table registries", () => {
   it("has unique scoped IDs, registered field references and valid delivered layouts", () => {
     const fields = fullArticleStudioFields.map(({ id }) => id);
-    expect(studioTableRegistry.size).toBe(3);
+    expect(studioTableRegistry.size).toBe(studioTableDefinitions.length);
     expect(
       new Set(studioTableDefinitions.map(({ viewKey }) => viewKey)).size,
-    ).toBe(3);
+    ).toBe(studioTableDefinitions.length);
     for (const def of studioTableDefinitions) {
       expect(new Set(def.columns.map(({ id }) => id)).size).toBe(
         def.columns.length,
@@ -119,8 +119,9 @@ describe("Studio table registries", () => {
       }>;
       exceptions: unknown[];
     };
-    expect(coverage.tables).toHaveLength(studioTableDefinitions.length);
-    for (const def of studioTableDefinitions) {
+    const ap04 = [articleListTable, partnerListTable, articleStockTable];
+    expect(coverage.tables).toHaveLength(ap04.length);
+    for (const def of ap04) {
       const entry = coverage.tables.find(({ tableId }) => tableId === def.id);
       expect(entry?.columns.map(({ id, status }) => `${id}:${status}`)).toEqual(
         def.columns.map(({ id, status }) => `${id}:${status}`),

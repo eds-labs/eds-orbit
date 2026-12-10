@@ -191,6 +191,7 @@ export async function managementCapabilities(
       ...(config.ORBIT_STUDIO_ARTICLE === "true" ||
       config.ORBIT_STUDIO_ARTICLE_FULL === "true" ||
       config.ORBIT_STUDIO_PARTNER === "true" ||
+      config.ORBIT_STUDIO_PARTNER_FULL === "true" ||
       config.ORBIT_STUDIO_TABLES === "true" ||
       config.ORBIT_STUDIO_QUICK_EDIT === "true" ||
       config.ORBIT_STUDIO_PROFILES === "true"

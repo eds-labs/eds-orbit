@@ -1,0 +1,1312 @@
+{
+  "baseline": "ee0a6ba3",
+  "sourceRoot": "apps/web/src/modules/crm",
+  "items": [
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.name",
+      "source": "partner-editor.tsx / FinanceCounterparty",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id",
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read",
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical, versioned identity",
+      "notes": ""
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.kind",
+      "source": "partner-editor.tsx / FinanceCounterparty",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id",
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read",
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical, versioned identity",
+      "notes": ""
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.blocked",
+      "source": "partner-editor.tsx / FinanceCounterparty",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id",
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read",
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical, versioned identity",
+      "notes": "Global status, not a profile lifecycle."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.confirmDistinct",
+      "source": "partner-editor.tsx / FinanceCounterparty",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id",
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read",
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical, versioned identity",
+      "notes": "Explicit change-only duplicate confirmation."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.roles",
+      "source": "partner-editor.tsx / FinanceCounterparty",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read"
+      ],
+      "license": "crm",
+      "storage": "Canonical, versioned identity",
+      "notes": ""
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.id",
+      "source": "partner-editor.tsx / FinanceCounterparty",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read"
+      ],
+      "license": "crm",
+      "storage": "Canonical, versioned identity",
+      "notes": ""
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.version",
+      "source": "partner-editor.tsx / FinanceCounterparty",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read"
+      ],
+      "license": "crm",
+      "storage": "Canonical, versioned identity",
+      "notes": ""
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.updatedAt",
+      "source": "partner-editor.tsx / FinanceCounterparty",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read"
+      ],
+      "license": "crm",
+      "storage": "Canonical, versioned identity",
+      "notes": ""
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.address.id",
+      "source": "partner-editor.tsx / BusinessPartnerAddress",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id",
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read",
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical CRM editor; expected partner version and crm audience",
+      "notes": "The source uses only the crm audience."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.address.kind",
+      "source": "partner-editor.tsx / BusinessPartnerAddress",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id",
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read",
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical CRM editor; expected partner version and crm audience",
+      "notes": "The source uses only the crm audience."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.address.label",
+      "source": "partner-editor.tsx / BusinessPartnerAddress",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id",
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read",
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical CRM editor; expected partner version and crm audience",
+      "notes": "The source uses only the crm audience."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.address.street",
+      "source": "partner-editor.tsx / BusinessPartnerAddress",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id",
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read",
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical CRM editor; expected partner version and crm audience",
+      "notes": "The source uses only the crm audience."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.address.houseNumber",
+      "source": "partner-editor.tsx / BusinessPartnerAddress",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id",
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read",
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical CRM editor; expected partner version and crm audience",
+      "notes": "The source uses only the crm audience."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.address.extra",
+      "source": "partner-editor.tsx / BusinessPartnerAddress",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id",
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read",
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical CRM editor; expected partner version and crm audience",
+      "notes": "The source uses only the crm audience."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.address.postalCode",
+      "source": "partner-editor.tsx / BusinessPartnerAddress",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id",
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read",
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical CRM editor; expected partner version and crm audience",
+      "notes": "The source uses only the crm audience."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.address.city",
+      "source": "partner-editor.tsx / BusinessPartnerAddress",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id",
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read",
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical CRM editor; expected partner version and crm audience",
+      "notes": "The source uses only the crm audience."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.address.region",
+      "source": "partner-editor.tsx / BusinessPartnerAddress",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id",
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read",
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical CRM editor; expected partner version and crm audience",
+      "notes": "The source uses only the crm audience."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.address.countryCode",
+      "source": "partner-editor.tsx / BusinessPartnerAddress",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id",
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read",
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical CRM editor; expected partner version and crm audience",
+      "notes": "The source uses only the crm audience."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.address.isDefault",
+      "source": "partner-editor.tsx / BusinessPartnerAddress",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id",
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read",
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical CRM editor; expected partner version and crm audience",
+      "notes": "The source uses only the crm audience."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "table",
+      "id": "crm.partner.address.list",
+      "source": "partner-workspace.tsx",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read"
+      ],
+      "license": "crm",
+      "storage": "Native detail projection",
+      "notes": "Actions and child version checks belong to the partner editor."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "action",
+      "id": "crm.partner.address.save",
+      "source": "partner-workspace.tsx",
+      "api": [
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical CRM editor; expected partner version and crm audience",
+      "notes": ""
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "action",
+      "id": "crm.partner.address.remove",
+      "source": "partner-workspace.tsx",
+      "api": [
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical CRM editor; expected partner version and crm audience",
+      "notes": ""
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.contact.id",
+      "source": "partner-editor.tsx / BusinessPartnerContact",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id",
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read",
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical CRM editor; expected partner version and crm audience",
+      "notes": "The source uses only the crm audience."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.contact.kind",
+      "source": "partner-editor.tsx / BusinessPartnerContact",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id",
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read",
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical CRM editor; expected partner version and crm audience",
+      "notes": "The source uses only the crm audience."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.contact.name",
+      "source": "partner-editor.tsx / BusinessPartnerContact",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id",
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read",
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical CRM editor; expected partner version and crm audience",
+      "notes": "The source uses only the crm audience."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.contact.salutation",
+      "source": "partner-editor.tsx / BusinessPartnerContact",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id",
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read",
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical CRM editor; expected partner version and crm audience",
+      "notes": "The source uses only the crm audience."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.contact.title",
+      "source": "partner-editor.tsx / BusinessPartnerContact",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id",
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read",
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical CRM editor; expected partner version and crm audience",
+      "notes": "The source uses only the crm audience."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.contact.firstName",
+      "source": "partner-editor.tsx / BusinessPartnerContact",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id",
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read",
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical CRM editor; expected partner version and crm audience",
+      "notes": "The source uses only the crm audience."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.contact.lastName",
+      "source": "partner-editor.tsx / BusinessPartnerContact",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id",
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read",
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical CRM editor; expected partner version and crm audience",
+      "notes": "The source uses only the crm audience."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.contact.department",
+      "source": "partner-editor.tsx / BusinessPartnerContact",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id",
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read",
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical CRM editor; expected partner version and crm audience",
+      "notes": "The source uses only the crm audience."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.contact.jobTitle",
+      "source": "partner-editor.tsx / BusinessPartnerContact",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id",
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read",
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical CRM editor; expected partner version and crm audience",
+      "notes": "The source uses only the crm audience."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.contact.email",
+      "source": "partner-editor.tsx / BusinessPartnerContact",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id",
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read",
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical CRM editor; expected partner version and crm audience",
+      "notes": "The source uses only the crm audience."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.contact.phone",
+      "source": "partner-editor.tsx / BusinessPartnerContact",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id",
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read",
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical CRM editor; expected partner version and crm audience",
+      "notes": "The source uses only the crm audience."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.contact.mobile",
+      "source": "partner-editor.tsx / BusinessPartnerContact",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id",
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read",
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical CRM editor; expected partner version and crm audience",
+      "notes": "The source uses only the crm audience."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.contact.preferred",
+      "source": "partner-editor.tsx / BusinessPartnerContact",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id",
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read",
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical CRM editor; expected partner version and crm audience",
+      "notes": "The source uses only the crm audience."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.contact.preferredChannel",
+      "source": "partner-editor.tsx / BusinessPartnerContact",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id",
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read",
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical CRM editor; expected partner version and crm audience",
+      "notes": "Preferred contact channel requires a matching value."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "table",
+      "id": "crm.partner.contact.list",
+      "source": "partner-workspace.tsx",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.read"
+      ],
+      "license": "crm",
+      "storage": "Native detail projection",
+      "notes": "Actions and child version checks belong to the partner editor."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "action",
+      "id": "crm.partner.contact.save",
+      "source": "partner-workspace.tsx",
+      "api": [
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical CRM editor; expected partner version and crm audience",
+      "notes": ""
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "action",
+      "id": "crm.partner.contact.remove",
+      "source": "partner-workspace.tsx",
+      "api": [
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Canonical CRM editor; expected partner version and crm audience",
+      "notes": ""
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "action",
+      "id": "crm.partner.create",
+      "source": "partner-workspace.tsx",
+      "api": [
+        "POST /api/projects/:projectId/crm/partners"
+      ],
+      "permissions": [
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "CRM identity creation",
+      "notes": "Native duplicate detection and explicit distinct confirmation."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "action",
+      "id": "crm.partner.edit",
+      "source": "partner-editor.tsx",
+      "api": [
+        "PATCH /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Sparse partner write, expected version",
+      "notes": ""
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "table",
+      "id": "crm.partners",
+      "source": "partner-table-layout.ts",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners",
+        "GET /api/projects/:projectId/crm/partners/list-preference",
+        "PUT /api/projects/:projectId/crm/partners/list-preference"
+      ],
+      "permissions": [
+        "crm.read"
+      ],
+      "license": "crm",
+      "storage": "Project-scoped personal list preference",
+      "notes": "Server pagination, stable tie break. AP04 Studio supports five columns and compatible legacy preferences. Native preference key: crm.partner_master. Registry ID and view key: crm.partner.list."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "column",
+      "id": "crm.partners.name",
+      "source": "partner-workspace.tsx",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners"
+      ],
+      "permissions": [
+        "crm.read"
+      ],
+      "license": "crm",
+      "storage": "Personal list presentation",
+      "notes": "Server sortable."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "column",
+      "id": "crm.partners.kind",
+      "source": "partner-workspace.tsx",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners"
+      ],
+      "permissions": [
+        "crm.read"
+      ],
+      "license": "crm",
+      "storage": "Personal list presentation",
+      "notes": "Server sortable."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "column",
+      "id": "crm.partners.roles",
+      "source": "partner-workspace.tsx",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners"
+      ],
+      "permissions": [
+        "crm.read"
+      ],
+      "license": "crm",
+      "storage": "Personal list presentation",
+      "notes": "Server sortable."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "column",
+      "id": "crm.partners.blockedAt",
+      "source": "partner-workspace.tsx",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners"
+      ],
+      "permissions": [
+        "crm.read"
+      ],
+      "license": "crm",
+      "storage": "Personal list presentation",
+      "notes": "Server sortable."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "column",
+      "id": "crm.partners.updatedAt",
+      "source": "partner-workspace.tsx",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners"
+      ],
+      "permissions": [
+        "crm.read"
+      ],
+      "license": "crm",
+      "storage": "Personal list presentation",
+      "notes": "Server sortable."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "filter",
+      "id": "crm.partners.q",
+      "source": "partner-workspace.tsx",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners"
+      ],
+      "permissions": [
+        "crm.read"
+      ],
+      "license": "crm",
+      "storage": "Native list query",
+      "notes": ""
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "filter",
+      "id": "crm.partners.role",
+      "source": "partner-workspace.tsx",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners"
+      ],
+      "permissions": [
+        "crm.read"
+      ],
+      "license": "crm",
+      "storage": "Native list query",
+      "notes": ""
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "filter",
+      "id": "crm.partners.status",
+      "source": "partner-workspace.tsx",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners"
+      ],
+      "permissions": [
+        "crm.read"
+      ],
+      "license": "crm",
+      "storage": "Native list query",
+      "notes": ""
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "component",
+      "id": "crm.partner.profiles",
+      "source": "partner-profiles.tsx",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers?partnerId=:id",
+        "GET /api/projects/:projectId/purchasing/suppliers?partnerId=:id"
+      ],
+      "permissions": [
+        "crm.read",
+        "sales.read or purchasing.read for the respective profile"
+      ],
+      "license": "crm",
+      "storage": "Independent Sales and Purchasing records",
+      "notes": "Unavailable access never means no profile. Create links open native dialogs."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "component",
+      "id": "crm.partner.tax",
+      "source": "partner-tax-identifiers.tsx",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id/tax-identifiers",
+        "PATCH /api/projects/:projectId/crm/partners/:id/tax-identifiers"
+      ],
+      "permissions": [
+        "crm.partner.tax.manage"
+      ],
+      "license": "crm",
+      "storage": "Versioned confidential CRM tax record",
+      "notes": "Country, VAT ID, national tax number. Explicit sparse update and owner role."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "component",
+      "id": "crm.partner.changes",
+      "source": "partner-change-history.tsx",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id/changes"
+      ],
+      "permissions": [
+        "crm.partner.audit.read"
+      ],
+      "license": "crm",
+      "storage": "Read-only paged CRM audit projection",
+      "notes": "Uses redacted action summaries."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "component",
+      "id": "crm.partner.notes.conversation",
+      "source": "partner-notes.tsx",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id/notes",
+        "POST /api/projects/:projectId/crm/partners/:id/notes",
+        "POST /api/projects/:projectId/crm/partners/:id/notes/:noteId/redact"
+      ],
+      "permissions": [
+        "crm.partner.notes.read",
+        "crm.partner.notes.write for writes"
+      ],
+      "license": "crm",
+      "storage": "CRM note, independent create/redact and owner/audience policy",
+      "notes": "Kind, body and retention policy stay in native editor."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "component",
+      "id": "crm.partner.notes.customer_internal",
+      "source": "partner-notes.tsx",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id/notes",
+        "POST /api/projects/:projectId/crm/partners/:id/notes",
+        "POST /api/projects/:projectId/crm/partners/:id/notes/:noteId/redact"
+      ],
+      "permissions": [
+        "crm.partner.notes.read",
+        "crm.partner.notes.write for writes"
+      ],
+      "license": "crm",
+      "storage": "CRM note, independent create/redact and owner/audience policy",
+      "notes": "Kind, body and retention policy stay in native editor."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "component",
+      "id": "crm.partner.notes.supplier_internal",
+      "source": "partner-notes.tsx",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id/notes",
+        "POST /api/projects/:projectId/crm/partners/:id/notes",
+        "POST /api/projects/:projectId/crm/partners/:id/notes/:noteId/redact"
+      ],
+      "permissions": [
+        "crm.partner.notes.read",
+        "crm.partner.notes.write for writes"
+      ],
+      "license": "crm",
+      "storage": "CRM note, independent create/redact and owner/audience policy",
+      "notes": "Kind, body and retention policy stay in native editor."
+    },
+    {
+      "module": "sales",
+      "entity": "partner",
+      "type": "component",
+      "id": "crm.partner.history.sales",
+      "source": "partner-sales-history.tsx",
+      "api": [
+        "GET /api/projects/:projectId/finance/sales/partners/:id/history"
+      ],
+      "permissions": [
+        "sales.read"
+      ],
+      "license": "sales",
+      "storage": "Native source data and pagination",
+      "notes": "Native offer, order, delivery and invoice drilldowns. This path belongs to Sales."
+    },
+    {
+      "module": "finance",
+      "entity": "partner",
+      "type": "component",
+      "id": "crm.partner.history.finance",
+      "source": "partner-finance-history.tsx",
+      "api": [
+        "GET /api/projects/:projectId/finance/partners/:id/history"
+      ],
+      "permissions": [
+        "finance.read"
+      ],
+      "license": "finance",
+      "storage": "Native source data and pagination",
+      "notes": "Own ledger projection for invoices and payments."
+    },
+    {
+      "module": "logistics",
+      "entity": "partner",
+      "type": "component",
+      "id": "crm.partner.history.logistics",
+      "source": "partner-logistics-history.tsx",
+      "api": [
+        "GET /api/projects/:projectId/finance/shipping/partners/:id/history"
+      ],
+      "permissions": [
+        "logistics.read"
+      ],
+      "license": "logistics",
+      "storage": "Native source data and pagination",
+      "notes": "Native shipment and return drilldowns."
+    },
+    {
+      "module": "contracts",
+      "entity": "partner",
+      "type": "component",
+      "id": "crm.partner.history.contract",
+      "source": "partner-contract-history.tsx",
+      "api": [
+        "GET /api/projects/:projectId/finance/contracts/partners/:id/history"
+      ],
+      "permissions": [
+        "contracts.read"
+      ],
+      "license": "contracts",
+      "storage": "Native source data and pagination",
+      "notes": "Native object-reader scope and revisions."
+    },
+    {
+      "module": "purchasing",
+      "entity": "partner",
+      "type": "component",
+      "id": "crm.partner.history.purchasing",
+      "source": "partner-purchasing-history.tsx",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/partners/:id/{orders,prices,reliability}"
+      ],
+      "permissions": [
+        "purchasing.prices.read",
+        "crm.read",
+        "inventory.read for price revisions"
+      ],
+      "license": "purchasing",
+      "storage": "Native source data and pagination",
+      "notes": "Orders, source prices and reliability keep separate policies."
+    },
+    {
+      "module": "support",
+      "entity": "partner",
+      "type": "component",
+      "id": "crm.partner.history.support",
+      "source": "partner-support-history.tsx",
+      "api": [
+        "GET /api/projects/:projectId/support/partners/:id/history"
+      ],
+      "permissions": [
+        "support.tickets.read and crm.read"
+      ],
+      "license": "support",
+      "storage": "Native source data and pagination",
+      "notes": "Native ticket read, linking and unlinking keep source and CRM guards."
+    },
+    {
+      "module": "work",
+      "entity": "partner",
+      "type": "component",
+      "id": "crm.partner.history.work",
+      "source": "partner-work-history.tsx",
+      "api": [
+        "GET /api/projects/:projectId/work/partners/:id/history"
+      ],
+      "permissions": [
+        "work.read and crm.read"
+      ],
+      "license": "work",
+      "storage": "Native source data and pagination",
+      "notes": "Native task and explicit link scope."
+    },
+    {
+      "module": "collaboration",
+      "entity": "partner",
+      "type": "component",
+      "id": "crm.partner.history.calendar",
+      "source": "partner-calendar-history.tsx",
+      "api": [
+        "GET /api/projects/:projectId/collaboration/partners/:id/history"
+      ],
+      "permissions": [
+        "collaboration.read and crm.read"
+      ],
+      "license": "collaboration",
+      "storage": "Native source data and pagination",
+      "notes": "Participant audiences and organizer-managed links."
+    },
+    {
+      "module": "finance",
+      "entity": "partner",
+      "type": "component",
+      "id": "crm.partner.history.turnover",
+      "source": "partner-finance-history.tsx",
+      "api": [
+        "GET /api/projects/:projectId/finance/partners/:id/turnover"
+      ],
+      "permissions": [
+        "finance.read"
+      ],
+      "license": "finance",
+      "storage": "Read-only posted turnover, separate currencies",
+      "notes": ""
+    },
+    {
+      "module": "finance",
+      "entity": "partner",
+      "type": "component",
+      "id": "crm.partner.accounting-numbers",
+      "source": "partner-accounting-numbers.tsx",
+      "api": [
+        "GET /api/projects/:projectId/finance/partners/:id/accounting-numbers",
+        "POST /api/projects/:projectId/finance/partners/:id/accounting-numbers"
+      ],
+      "permissions": [
+        "finance.read",
+        "finance.settings for assignment"
+      ],
+      "license": "finance",
+      "storage": "Finance-only immutable debtor and creditor numbers",
+      "notes": "Existing Finance history panel owns loading and assignment."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "editor",
+      "id": "crm.client-documents",
+      "source": "client-records.tsx",
+      "api": [
+        "POST /api/projects/:projectId/crm/client-documents",
+        "PUT /api/projects/:projectId/crm/client-documents/:id/versions/:number/release",
+        "GET /api/projects/:projectId/crm/client-documents/:id/versions/:number/file"
+      ],
+      "permissions": [
+        "crm.read",
+        "crm.write for writes",
+        "protected Files grant when applicable"
+      ],
+      "license": "crm",
+      "storage": "Native CRM company document versions",
+      "notes": "The company document workflow uses its own exact company and version IDs. The partner directory detail does not expose a generic document projection."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "editor",
+      "id": "crm.contacts.import",
+      "source": "client-records.tsx",
+      "api": [
+        "POST /api/projects/:projectId/crm/clients/import"
+      ],
+      "permissions": [
+        "crm.write"
+      ],
+      "license": "crm",
+      "storage": "Native contact import",
+      "notes": "No Studio preview or record layout executes this action."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "missing",
+      "id": "crm.partner.partner-number",
+      "source": "AP02 status matrix",
+      "api": [],
+      "permissions": [],
+      "license": "crm",
+      "storage": "No approved native partner-directory contract",
+      "notes": "Sales/Purchasing numbering and Finance accounting numbers remain available through their owners."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "missing",
+      "id": "crm.partner.partner-bank-account",
+      "source": "AP02 status matrix",
+      "api": [],
+      "permissions": [],
+      "license": "crm",
+      "storage": "No approved native partner-directory contract",
+      "notes": "Sales/Purchasing numbering and Finance accounting numbers remain available through their owners."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "missing",
+      "id": "crm.partner.unified-partner-document-list",
+      "source": "AP02 status matrix",
+      "api": [],
+      "permissions": [],
+      "license": "crm",
+      "storage": "No approved native partner-directory contract",
+      "notes": "Sales/Purchasing numbering and Finance accounting numbers remain available through their owners."
+    },
+    {
+      "module": "support",
+      "entity": "partner",
+      "type": "action",
+      "id": "crm.partner.history.tickets.link",
+      "source": "apps/api/src/modules/support/",
+      "api": [
+        "POST /api/projects/:projectId/support/partners/:id/tickets",
+        "DELETE /api/projects/:projectId/support/partners/:id/tickets/:linkId"
+      ],
+      "permissions": [
+        "native ticket assignment and CRM write"
+      ],
+      "license": "support",
+      "storage": "Native project ObjectLink status and content-free audit",
+      "notes": "Protected explicit link and unlink based on ticket number and exact link ID."
+    },
+    {
+      "module": "work",
+      "entity": "partner",
+      "type": "action",
+      "id": "crm.partner.history.tasks.link",
+      "source": "apps/api/src/modules/work/",
+      "api": [
+        "POST /api/projects/:projectId/work/partners/:id/tasks",
+        "DELETE /api/projects/:projectId/work/partners/:id/tasks/:linkId"
+      ],
+      "permissions": [
+        "native task scope, Work write and CRM write"
+      ],
+      "license": "work",
+      "storage": "Native project ObjectLink status and content-free audit",
+      "notes": "Protected explicit link and unlink. Restricted tasks keep their independent object scope."
+    },
+    {
+      "module": "collaboration",
+      "entity": "partner",
+      "type": "action",
+      "id": "crm.partner.history.sessions.link",
+      "source": "apps/api/src/modules/collaboration/",
+      "api": [
+        "POST /api/projects/:projectId/collaboration/partners/:id/sessions",
+        "DELETE /api/projects/:projectId/collaboration/partners/:id/sessions/:linkId"
+      ],
+      "permissions": [
+        "native Collaboration write, organizer and CRM write"
+      ],
+      "license": "collaboration",
+      "storage": "Native project ObjectLink status and content-free audit",
+      "notes": "Protected explicit association and release. Participant scope for reads."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.tax.countryCode",
+      "source": "partner-tax-identifiers.tsx",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id/tax-identifiers",
+        "PATCH /api/projects/:projectId/crm/partners/:id/tax-identifiers"
+      ],
+      "permissions": [
+        "crm.partner.tax.manage"
+      ],
+      "license": "crm",
+      "storage": "Separate confidential versioned write",
+      "notes": "Kept in its own protected tax editor."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.tax.vatId",
+      "source": "partner-tax-identifiers.tsx",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id/tax-identifiers",
+        "PATCH /api/projects/:projectId/crm/partners/:id/tax-identifiers"
+      ],
+      "permissions": [
+        "crm.partner.tax.manage"
+      ],
+      "license": "crm",
+      "storage": "Separate confidential versioned write",
+      "notes": "Kept in its own protected tax editor."
+    },
+    {
+      "module": "crm",
+      "entity": "partner",
+      "type": "field",
+      "id": "crm.partner.tax.nationalTaxId",
+      "source": "partner-tax-identifiers.tsx",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id/tax-identifiers",
+        "PATCH /api/projects/:projectId/crm/partners/:id/tax-identifiers"
+      ],
+      "permissions": [
+        "crm.partner.tax.manage"
+      ],
+      "license": "crm",
+      "storage": "Separate confidential versioned write",
+      "notes": "Kept in its own protected tax editor."
+    }
+  ]
+}

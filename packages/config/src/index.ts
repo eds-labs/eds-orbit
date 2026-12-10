@@ -229,6 +229,7 @@ const baseConfigSchema = z.object({
   ORBIT_STUDIO_QUICK_EDIT: z.enum(["false", "true"]).default("false"),
   ORBIT_STUDIO_ADVANCED: z.enum(["false", "true"]).default("false"),
   ORBIT_STUDIO_PARTNER: z.enum(["false", "true"]).default("false"),
+  ORBIT_STUDIO_PARTNER_FULL: z.enum(["false", "true"]).default("false"),
   ORBIT_PURCHASING: z.enum(["false", "true"]).default("false"),
   ORBIT_LOGISTICS: z.enum(["false", "true"]).optional(),
   ORBIT_CONTRACTS: z.enum(["false", "true"]).optional(),

@@ -41,7 +41,7 @@ const StudioProfileAdmin = dynamic(
 export function StudioView() {
   const { project, locale } = useWorkspace();
   const { features } = useShell();
-  const tablesEnabled = features?.studioTables === true;
+  const tablesEnabled = Boolean(features?.studioTables || features?.studioPartnerFull);
   const pathname = usePathname();
   const search = useSearchParams();
   const prefix = studioProjectHref(project.id);

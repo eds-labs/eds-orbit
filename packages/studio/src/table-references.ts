@@ -982,9 +982,80 @@ export const articleStockTable = registeredView(
   ],
 );
 
+const partnerChildTable = (
+  kind: "addresses" | "contacts",
+  label: StudioText,
+  columns: readonly NativeColumn[],
+) => {
+  const id = `crm.partner.${kind}`;
+  return registeredView(
+    {
+      id,
+      viewKey: id,
+      module: "crm",
+      entity: "partner",
+      label,
+      adapterId: `${id}.detail`,
+      permission: "crm.read",
+      writePermission: "crm.write",
+      rowSelection: "none",
+      actions: [
+        { id: "edit", label: text("Bearbeiten", "Edit"), placement: "row", permission: "crm.write", protected: true },
+        { id: "remove", label: text("Entfernen", "Remove"), placement: "row", permission: "crm.write", protected: true },
+      ],
+      pagination: { mode: "embedded", pageSize: 30, maxPageSize: 100 },
+      features: { ...tableFeatures, pinning: false },
+      filters: [],
+    },
+    columns.map((entry) => ({ ...entry, sortable: false })),
+  );
+};
+
+export const partnerAddressesTable = partnerChildTable(
+  "addresses",
+  text("Geschäftspartner · Adressen", "Business partners · Addresses"),
+  [
+    nativeColumn("summary", text("Adresse", "Address"), identity, "text", "Gartenweg 4 · 10115 Berlin", { defaultWidth: 320, defaultVisible: true, protected: true }),
+    nativeColumn("kind", text("Verwendung", "Purpose"), identity, "status", "Billing"),
+    nativeColumn("label", text("Bezeichnung", "Label"), identity, "text", "Head office"),
+    nativeColumn("street", text("Straße", "Street"), identity, "text", "Gartenweg"),
+    nativeColumn("houseNumber", text("Hausnummer", "House number"), identity, "text", "4"),
+    nativeColumn("extra", text("Adresszusatz", "Address line"), identity, "text", "Building A"),
+    nativeColumn("city", text("Ort", "City"), identity, "text", "Berlin", { defaultVisible: true }),
+    nativeColumn("postalCode", text("Postleitzahl", "Postcode"), identity, "text", "10115"),
+    nativeColumn("region", text("Region", "Region"), identity, "text", "Berlin"),
+    nativeColumn("countryCode", text("Ländercode", "Country code"), identity, "text", "DE"),
+    nativeColumn("isDefault", text("Standard", "Default"), identity, "boolean", true, { defaultVisible: true }),
+  ],
+);
+
+export const partnerContactsTable = partnerChildTable(
+  "contacts",
+  text("Geschäftspartner · Ansprechpartner", "Business partners · Contacts"),
+  [
+    nativeColumn("summary", text("Ansprechpartner", "Contact"), identity, "text", "Sofia Weber", { defaultWidth: 230, defaultVisible: true, protected: true }),
+    nativeColumn("kind", text("Funktion", "Function"), identity, "status", "Support"),
+    nativeColumn("name", text("Anzeigename", "Display name"), identity, "text", "Sofia Weber"),
+    nativeColumn("salutation", text("Anrede", "Salutation"), identity, "text", "Ms."),
+    nativeColumn("title", text("Titel", "Title"), identity, "text", ""),
+    nativeColumn("firstName", text("Vorname", "First name"), identity, "text", "Sofia"),
+    nativeColumn("lastName", text("Nachname", "Last name"), identity, "text", "Weber"),
+    nativeColumn("department", text("Abteilung", "Department"), identity, "text", "Service"),
+    nativeColumn("jobTitle", text("Position", "Job title"), identity, "text", "Coordinator"),
+    nativeColumn("email", text("E-Mail", "Email"), identity, "text", "contact@example.invalid", { defaultVisible: true }),
+    nativeColumn("phone", text("Telefon", "Phone"), identity, "text", "+49 30 555 0100"),
+    nativeColumn("mobile", text("Mobil", "Mobile"), identity, "text", "+49 151 555 0100"),
+    nativeColumn("preferredChannel", text("Bevorzugter Kontaktweg", "Preferred contact channel"), identity, "status", "Email"),
+    nativeColumn("preferred", text("Bevorzugt", "Preferred"), identity, "boolean", true),
+  ],
+);
+
+export const partnerChildStudioTables = [partnerAddressesTable, partnerContactsTable] as const;
+
 export const studioTableDefinitions = [
   articleListTable,
   partnerListTable,
+  ...partnerChildStudioTables,
   articleStockTable,
 ] as const;
 export const studioTableRegistry: ReadonlyMap<string, StudioTableDefinition> =

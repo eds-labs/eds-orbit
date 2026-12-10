@@ -1,0 +1,1841 @@
+{
+  "schemaVersion": 1,
+  "baseline": "ee0a6ba3",
+  "module": "purchasing",
+  "state": "pre-migration-inventory",
+  "sources": [
+    "apps/web/src/modules/purchasing/supplier-workspace.tsx",
+    "apps/web/src/modules/purchasing/supplier-*.tsx",
+    "apps/api/src/modules/purchasing/routes.ts",
+    "apps/api/src/modules/purchasing/permissions.ts",
+    "apps/api/src/modules/purchasing/suppliers.ts",
+    "apps/api/src/modules/purchasing/supplier-*-routes.ts",
+    "apps/api/src/modules/crm/supplier-document-details.ts",
+    "packages/schemas/src/purchasing*.ts",
+    "docs/erp/requirements/ap02-status-matrix.md"
+  ],
+  "notes": [
+    "Every Purchasing API operation uses project-scoped permission, organization and effective module checks. Native preferences also use user scope.",
+    "Standalone supplier rows and detail are available with Purchasing alone. CRM, Inventory, Finance and Contracts integrations require their existing source contracts.",
+    "Roles: purchasing.read allows viewer through owner; write, prices and stock read/write allow editor and owner; settings, supplier policy, import decision and stock settings require owner.",
+    "The listed Studio view IDs are planned destinations on AP07, and status is the native baseline state."
+  ],
+  "items": [
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.name",
+      "type": "field",
+      "dataSource": "Scoped canonical partner identity projection",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id"
+      ],
+      "permissions": [
+        "purchasing.read"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.quick",
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Read only. Identity editing is CRM-owned.",
+      "status": "native",
+      "exception": null
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.blocked",
+      "type": "field",
+      "dataSource": "Scoped canonical partner identity projection",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id"
+      ],
+      "permissions": [
+        "purchasing.read"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.quick",
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Read only. Global block is independent from profile status.",
+      "status": "native",
+      "exception": null
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.number",
+      "type": "field",
+      "dataSource": "PurchasingSupplier.formattedNumber or number",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id"
+      ],
+      "permissions": [
+        "purchasing.read"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.quick",
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Read only, immutable project supplier numbering contract.",
+      "status": "native",
+      "exception": null
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.sequenceNumber",
+      "type": "field",
+      "dataSource": "PurchasingSupplier.number",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id"
+      ],
+      "permissions": [
+        "purchasing.read"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.quick",
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Read only, immutable project allocation.",
+      "status": "native",
+      "exception": null
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.legacyNumber",
+      "type": "field",
+      "dataSource": "PurchasingSupplier.legacyNumber",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id"
+      ],
+      "permissions": [
+        "purchasing.read"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.quick",
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Read only in profile; explicit protected numbering review/apply.",
+      "status": "native",
+      "exception": null
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.ownCustomerNumber",
+      "type": "field",
+      "dataSource": "PurchasingSupplier.ownCustomerNumber",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id",
+        "PATCH /api/projects/:projectId/purchasing/suppliers/:id"
+      ],
+      "permissions": [
+        "purchasing.read",
+        "purchasing.write"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.quick",
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Explicit supplier draft PATCH, scoped compare-and-set on supplier version. Profile archival clears preferred source assignments; it changes no other profile or partner block.",
+      "status": "native",
+      "exception": null
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.legalForm",
+      "type": "field",
+      "dataSource": "PurchasingSupplier.legalForm",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id",
+        "PATCH /api/projects/:projectId/purchasing/suppliers/:id"
+      ],
+      "permissions": [
+        "purchasing.read",
+        "purchasing.write"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.quick",
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Explicit supplier draft PATCH, scoped compare-and-set on supplier version. Profile archival clears preferred source assignments; it changes no other profile or partner block.",
+      "status": "native",
+      "exception": null
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.website",
+      "type": "field",
+      "dataSource": "PurchasingSupplier.website",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id",
+        "PATCH /api/projects/:projectId/purchasing/suppliers/:id"
+      ],
+      "permissions": [
+        "purchasing.read",
+        "purchasing.write"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.quick",
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Explicit supplier draft PATCH, scoped compare-and-set on supplier version. Profile archival clears preferred source assignments; it changes no other profile or partner block.",
+      "status": "native",
+      "exception": null
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.defaultPurchaseCurrency",
+      "type": "field",
+      "dataSource": "PurchasingSupplier.defaultPurchaseCurrency",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id",
+        "PATCH /api/projects/:projectId/purchasing/suppliers/:id"
+      ],
+      "permissions": [
+        "purchasing.read",
+        "purchasing.write"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.quick",
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Explicit supplier draft PATCH, scoped compare-and-set on supplier version. Profile archival clears preferred source assignments; it changes no other profile or partner block.",
+      "status": "native",
+      "exception": null
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.defaultLeadTimeDays",
+      "type": "field",
+      "dataSource": "PurchasingSupplier.defaultLeadTimeDays",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id",
+        "PATCH /api/projects/:projectId/purchasing/suppliers/:id"
+      ],
+      "permissions": [
+        "purchasing.read",
+        "purchasing.write"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.quick",
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Explicit supplier draft PATCH, scoped compare-and-set on supplier version. Profile archival clears preferred source assignments; it changes no other profile or partner block.",
+      "status": "native",
+      "exception": null
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.active",
+      "type": "field",
+      "dataSource": "PurchasingSupplier.active",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id",
+        "PATCH /api/projects/:projectId/purchasing/suppliers/:id"
+      ],
+      "permissions": [
+        "purchasing.read",
+        "purchasing.write"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.quick",
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Explicit supplier draft PATCH, scoped compare-and-set on supplier version. Profile archival clears preferred source assignments; it changes no other profile or partner block.",
+      "status": "native",
+      "exception": null
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.groupId",
+      "type": "composite-field",
+      "dataSource": "PurchasingSupplier.groupId + paged PurchasingSupplierGroup",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id",
+        "PATCH /api/projects/:projectId/purchasing/suppliers/:id",
+        "GET /api/projects/:projectId/purchasing/supplier-groups"
+      ],
+      "permissions": [
+        "purchasing.read",
+        "purchasing.write"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.quick",
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Explicit supplier draft PATCH, scoped compare-and-set on supplier version. Profile archival clears preferred source assignments; it changes no other profile or partner block.",
+      "status": "native",
+      "exception": null,
+      "fields": [
+        "groupId",
+        "groupName"
+      ]
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.defaultPaymentTermId",
+      "type": "composite-field",
+      "dataSource": "PurchasingSupplier reference + FinancePaymentCondition commercial option labels",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id",
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/payment-term-options",
+        "PATCH /api/projects/:projectId/purchasing/suppliers/:id"
+      ],
+      "permissions": [
+        "purchasing.read",
+        "purchasing.prices.write (option projection)",
+        "purchasing.write (profile update)"
+      ],
+      "license": [
+        "module:purchasing",
+        "module:finance (only the optional commercial choices)"
+      ],
+      "views": [
+        "purchasing.supplier.quick",
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Explicit supplier draft PATCH, scoped compare-and-set on supplier version. Profile archival clears preferred source assignments; it changes no other profile or partner block.",
+      "status": "native",
+      "exception": null
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.defaultPaymentMethodId",
+      "type": "composite-field",
+      "dataSource": "PurchasingSupplier reference + FinancePaymentCondition commercial option labels",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id",
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/payment-method-options",
+        "PATCH /api/projects/:projectId/purchasing/suppliers/:id"
+      ],
+      "permissions": [
+        "purchasing.read",
+        "purchasing.prices.write (option projection)",
+        "purchasing.write (profile update)"
+      ],
+      "license": [
+        "module:purchasing",
+        "module:finance (only the optional commercial choices)"
+      ],
+      "views": [
+        "purchasing.supplier.quick",
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Explicit supplier draft PATCH, scoped compare-and-set on supplier version. Profile archival clears preferred source assignments; it changes no other profile or partner block.",
+      "status": "native",
+      "exception": null
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.list",
+      "type": "table",
+      "dataSource": "Native PurchasingSupplier page joined to canonical partner identity and PurchasingSupplierGroup",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers",
+        "GET /api/projects/:projectId/purchasing/supplier-list-preference",
+        "PUT /api/projects/:projectId/purchasing/supplier-list-preference"
+      ],
+      "permissions": [
+        "purchasing.read"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.list"
+      ],
+      "saveBoundary": "Personal native ProjectRecordListPreference under purchasing.suppliers; listing is paged and sorted on the server with id tie-breaker.",
+      "status": "native",
+      "exception": null,
+      "fields": [
+        "number",
+        "name",
+        "groupName",
+        "active",
+        "ownCustomerNumber"
+      ]
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.list.search",
+      "type": "filter",
+      "dataSource": "Supplier list query.q",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers"
+      ],
+      "permissions": [
+        "purchasing.read"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.list"
+      ],
+      "saveBoundary": "Native query filter before pagination.",
+      "status": "native",
+      "exception": null,
+      "fields": [
+        "Free search over name, sequence number, exact formatted/legacy number and own customer number."
+      ]
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.list.group",
+      "type": "filter",
+      "dataSource": "Supplier list query.groupId",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers"
+      ],
+      "permissions": [
+        "purchasing.read"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.list"
+      ],
+      "saveBoundary": "Native query filter before pagination.",
+      "status": "native",
+      "exception": null,
+      "fields": [
+        "Native authorized PurchasingSupplierGroup UUID chooser with retained selection across pages."
+      ]
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.list.status",
+      "type": "filter",
+      "dataSource": "Supplier list query.state",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers"
+      ],
+      "permissions": [
+        "purchasing.read"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.list"
+      ],
+      "saveBoundary": "Native query filter before pagination.",
+      "status": "native",
+      "exception": null,
+      "fields": [
+        "Optional active/archived Purchasing profile state."
+      ]
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.list.partner-identity",
+      "type": "filter",
+      "dataSource": "Supplier list query.partnerId",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers"
+      ],
+      "permissions": [
+        "purchasing.read"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.list"
+      ],
+      "saveBoundary": "Native relation lookup for scoped integrations.",
+      "status": "protected",
+      "exception": "No generic profile picker or extra list control exists for this API-only filter."
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.partner-overview",
+      "type": "component",
+      "dataSource": "Shell CRM PartnerOverview contribution using the supplier partnerId",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id"
+      ],
+      "permissions": [
+        "purchasing.read",
+        "CRM contribution performs its own access checks"
+      ],
+      "license": [
+        "module:purchasing",
+        "module:crm (optional summary contribution)"
+      ],
+      "views": [
+        "purchasing.supplier.quick",
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "CRM-owned summary; profile identity is never re-created.",
+      "status": "native",
+      "exception": null
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplierDocumentOptions",
+      "id": "purchasing.supplier.order-addresses",
+      "type": "composite-field",
+      "dataSource": "BusinessPartnerAddress and BusinessPartnerContact, CRM audience and supplier-specific kinds",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/document-options"
+      ],
+      "permissions": [
+        "purchasing.supplier_document.read",
+        "crm.read (native UI requires CRM editor)"
+      ],
+      "license": [
+        "module:purchasing",
+        "module:crm"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Read-only bounded directory with partner version checked before and after the read. Document choice/snapshot remains in native ordering process.",
+      "status": "native",
+      "exception": "The native document directory renders paired definition lists with one scoped query and filter. Keep those paired lists within the component.",
+      "fields": [
+        "kind",
+        "label",
+        "street",
+        "houseNumber",
+        "extra",
+        "postalCode",
+        "city",
+        "region",
+        "countryCode",
+        "isDefault"
+      ]
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplierDocumentOptions",
+      "id": "purchasing.supplier.order-contacts",
+      "type": "composite-field",
+      "dataSource": "BusinessPartnerAddress and BusinessPartnerContact, CRM audience and supplier-specific kinds",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/document-options"
+      ],
+      "permissions": [
+        "purchasing.supplier_document.read",
+        "crm.read (native UI requires CRM editor)"
+      ],
+      "license": [
+        "module:purchasing",
+        "module:crm"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Read-only bounded directory with partner version checked before and after the read. Document choice/snapshot remains in native ordering process.",
+      "status": "native",
+      "exception": "The native document directory renders paired definition lists with one scoped query and filter. Keep those paired lists within the component.",
+      "fields": [
+        "kind",
+        "name",
+        "firstName",
+        "lastName",
+        "department",
+        "jobTitle",
+        "email",
+        "phone",
+        "mobile",
+        "preferred",
+        "preferredChannel"
+      ]
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplierDocumentOptions",
+      "id": "purchasing.supplier.order-document-options",
+      "type": "component",
+      "dataSource": "SupplierDocumentDirectory; CRM supplier-specific contact and ordering address projections",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/document-options"
+      ],
+      "permissions": [
+        "purchasing.supplier_document.read",
+        "crm.read (native UI requires CRM editor)"
+      ],
+      "license": [
+        "module:purchasing",
+        "module:crm"
+      ],
+      "views": [
+        "purchasing.supplier.quick",
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Read-only; exact address/contact snapshot is selected in native order draft, never in Studio.",
+      "status": "native",
+      "exception": null
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplierOrder",
+      "id": "purchasing.supplier.orders",
+      "type": "component",
+      "dataSource": "Existing PartnerPurchasingHistory on canonical partner ID and native filtered order workspace",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/partners/:id/orders",
+        "GET /api/projects/:projectId/purchasing/orders"
+      ],
+      "permissions": [
+        "purchasing.prices.read"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Read-only and exact native drilldown; draft/release/receipt operations remain separate.",
+      "status": "native",
+      "exception": null,
+      "fields": [
+        "number",
+        "issuedAt",
+        "promisedOn",
+        "deliveryDate",
+        "state",
+        "currency",
+        "total"
+      ]
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplierHistory",
+      "id": "purchasing.supplier.history",
+      "type": "component",
+      "dataSource": "Existing PartnerPurchasingHistory orders, price revisions and delivery reliability",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/partners/:id/orders",
+        "GET /api/projects/:projectId/purchasing/partners/:id/prices",
+        "GET /api/projects/:projectId/purchasing/partners/:id/reliability"
+      ],
+      "permissions": [
+        "purchasing.prices.read"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.quick",
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Read-only scope and cursor/date filters. Exact price revision links remain native.",
+      "status": "native",
+      "exception": null
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.order-conditions",
+      "type": "component",
+      "dataSource": "SupplierOrderConditions embeds native minimum, freight, day, term and agreement contracts",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/order-minimum",
+        "PUT /api/projects/:projectId/purchasing/suppliers/:id/order-minimum",
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/freight",
+        "PUT /api/projects/:projectId/purchasing/suppliers/:id/freight",
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/delivery-days",
+        "PUT /api/projects/:projectId/purchasing/suppliers/:id/delivery-days",
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/delivery-term",
+        "PUT /api/projects/:projectId/purchasing/suppliers/:id/delivery-term",
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/agreement",
+        "PUT /api/projects/:projectId/purchasing/suppliers/:id/agreement"
+      ],
+      "permissions": [
+        "purchasing.order_minimum.manage",
+        "purchasing.freight.manage",
+        "purchasing.delivery_days.manage",
+        "purchasing.settings",
+        "purchasing.agreement.manage"
+      ],
+      "license": [
+        "module:purchasing",
+        "module:contracts (agreement availability and exact source rights)"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Separate owner controls and versioned writes, each revalidates the current supplier version and refreshes the master readback.",
+      "status": "native",
+      "exception": null
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.order-minimum",
+      "type": "composite-field",
+      "dataSource": "PurchasingSupplier.minimumOrder",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/order-minimum",
+        "PUT /api/projects/:projectId/purchasing/suppliers/:id/order-minimum"
+      ],
+      "permissions": [
+        "purchasing.order_minimum.manage"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Independent owner action pins the current version and preserves scoped historical order snapshots.",
+      "status": "protected",
+      "exception": "Kept with its native versioned editor and confirmation inside order conditions.",
+      "fields": [
+        "currency",
+        "minimumNet",
+        "surchargeNet"
+      ]
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.freight",
+      "type": "composite-field",
+      "dataSource": "PurchasingSupplier.freight",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/freight",
+        "PUT /api/projects/:projectId/purchasing/suppliers/:id/freight"
+      ],
+      "permissions": [
+        "purchasing.freight.manage"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Independent owner action pins the current version and preserves scoped historical order snapshots.",
+      "status": "protected",
+      "exception": "Kept with its native versioned editor and confirmation inside order conditions.",
+      "fields": [
+        "currency",
+        "net",
+        "freeFromNet"
+      ]
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.delivery-days",
+      "type": "composite-field",
+      "dataSource": "PurchasingSupplier.deliveryWeekdays",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/delivery-days",
+        "PUT /api/projects/:projectId/purchasing/suppliers/:id/delivery-days"
+      ],
+      "permissions": [
+        "purchasing.delivery_days.manage"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Independent owner action pins the current version and preserves scoped historical order snapshots.",
+      "status": "protected",
+      "exception": "Kept with its native versioned editor and confirmation inside order conditions.",
+      "fields": [
+        "deliveryWeekdays"
+      ]
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.delivery-term",
+      "type": "composite-field",
+      "dataSource": "PurchasingSupplier delivery term + PurchasingDeliveryTerm",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/delivery-term",
+        "PUT /api/projects/:projectId/purchasing/suppliers/:id/delivery-term"
+      ],
+      "permissions": [
+        "purchasing.settings"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Independent owner action pins the current version and preserves scoped historical order snapshots.",
+      "status": "protected",
+      "exception": "Kept with its native versioned editor and confirmation inside order conditions.",
+      "fields": [
+        "termId",
+        "supplierVersion",
+        "defaultTerm.code",
+        "defaultTerm.name",
+        "defaultTerm.terms",
+        "defaultTerm.active"
+      ]
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.agreement",
+      "type": "composite-field",
+      "dataSource": "Supplier agreement + exact approved Contracts revision",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/agreement",
+        "PUT /api/projects/:projectId/purchasing/suppliers/:id/agreement"
+      ],
+      "permissions": [
+        "purchasing.agreement.manage"
+      ],
+      "license": [
+        "module:purchasing",
+        "module:contracts"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Independent owner action pins the current version and preserves scoped historical order snapshots.",
+      "status": "protected",
+      "exception": "Kept with its native versioned editor and confirmation inside order conditions.",
+      "fields": [
+        "revisionId",
+        "contractId",
+        "validFrom",
+        "validUntil",
+        "version"
+      ]
+    },
+    {
+      "module": "purchasing",
+      "entity": "deliveryTerm",
+      "id": "purchasing.supplier.delivery-term-directory",
+      "type": "native-editor",
+      "dataSource": "PurchasingDeliveryTerm",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/delivery-terms",
+        "POST /api/projects/:projectId/purchasing/delivery-terms",
+        "PATCH /api/projects/:projectId/purchasing/delivery-terms/:id"
+      ],
+      "permissions": [
+        "purchasing.read",
+        "purchasing.settings"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Separate versioned project settings and immutable pinning in past order snapshots.",
+      "status": "protected",
+      "exception": "Native catalog editor with create and archive outside the supplier draft.",
+      "fields": [
+        "code",
+        "name",
+        "terms",
+        "active",
+        "version"
+      ]
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.dropshipping",
+      "type": "component",
+      "dataSource": "SupplierDropshipping / PurchasingSupplier dropshipping policy + fee",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/dropshipping",
+        "PUT /api/projects/:projectId/purchasing/suppliers/:id/dropshipping",
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/dropshipping-fee",
+        "PUT /api/projects/:projectId/purchasing/suppliers/:id/dropshipping-fee"
+      ],
+      "permissions": [
+        "purchasing.read",
+        "purchasing.dropshipping.manage"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Versioned explicit owner policy save; never releases or dispatches an order.",
+      "status": "native",
+      "exception": null,
+      "fields": [
+        "enabled",
+        "countries",
+        "version",
+        "fee.currency",
+        "fee.net"
+      ]
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplierSource",
+      "id": "purchasing.supplier.sources",
+      "type": "component",
+      "dataSource": "SupplierSources with native paged PurchasingSupplierSource and scoped Inventory article contract",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/sources",
+        "GET /api/projects/:projectId/purchasing/articles",
+        "GET /api/projects/:projectId/purchasing/articles/:id/packaging-options",
+        "POST /api/projects/:projectId/purchasing/suppliers/:id/sources",
+        "PATCH /api/projects/:projectId/purchasing/suppliers/:id/sources/:sourceId"
+      ],
+      "permissions": [
+        "purchasing.read",
+        "purchasing.write",
+        "current Inventory source access"
+      ],
+      "license": [
+        "module:purchasing",
+        "module:inventory"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Versioned source commands distinct from supplier save; current preferred-source selection uses compare-and-set.",
+      "status": "native",
+      "exception": null,
+      "fields": [
+        "article.id",
+        "article.sku",
+        "article.name",
+        "article.baseUnitCode",
+        "supplierSku",
+        "supplierLabel",
+        "leadTimeDays",
+        "productUrl",
+        "packagingUnitCode",
+        "packagingUnit",
+        "dropshipping",
+        "active",
+        "preferred",
+        "version"
+      ]
+    },
+    {
+      "module": "purchasing",
+      "entity": "sourcePrice",
+      "id": "purchasing.supplier.source-prices",
+      "type": "native-editor",
+      "dataSource": "SupplierPricesDialog, SupplierPriceConditionsEditor and SupplierPriceRevision",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/sources/:sourceId/prices",
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/sources/:sourceId/prices/effective",
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/sources/:sourceId/prices/:priceId",
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/sources/:sourceId/price-options",
+        "POST /api/projects/:projectId/purchasing/suppliers/:id/sources/:sourceId/prices"
+      ],
+      "permissions": [
+        "purchasing.prices.read",
+        "purchasing.prices.write",
+        "current Inventory source access"
+      ],
+      "license": [
+        "module:purchasing",
+        "module:inventory"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "An explicit append pins source version and an exact purchase unit/ratio, currency and validity. Prior revisions and order snapshots remain immutable.",
+      "status": "protected",
+      "exception": "Price conditions, tiers, discount rules, minimum, step and unit validation belong to one coherent editor.",
+      "fields": [
+        "currency",
+        "net",
+        "unitCode",
+        "baseUnitCode",
+        "numerator",
+        "denominator",
+        "validFrom",
+        "validUntil",
+        "minOrderQuantity",
+        "orderMultiple",
+        "tiers",
+        "discounts",
+        "version"
+      ]
+    },
+    {
+      "module": "purchasing",
+      "entity": "priceListEdition",
+      "id": "purchasing.supplier.price-lists",
+      "type": "component",
+      "dataSource": "SupplierPriceLists with native price-list editions, entries and linked exact revisions",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/price-lists",
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/price-lists/:editionId",
+        "POST /api/projects/:projectId/purchasing/suppliers/:id/price-lists"
+      ],
+      "permissions": [
+        "purchasing.prices.read",
+        "purchasing.prices.write",
+        "current Inventory source access"
+      ],
+      "license": [
+        "module:purchasing",
+        "module:inventory"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Atomic edition publication with exact expected edition and source versions; opens protected native editor.",
+      "status": "native",
+      "exception": null,
+      "fields": [
+        "code",
+        "name",
+        "currency",
+        "version",
+        "validFrom",
+        "validUntil",
+        "createdAt",
+        "entryCount",
+        "entries.sourceId",
+        "entries.expectedSourceVersion",
+        "entries.price"
+      ]
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplierStock",
+      "id": "purchasing.supplier.stock",
+      "type": "component",
+      "dataSource": "SupplierStock, PurchasingStockPolicy / PurchasingStockObservationBatch / PurchasingStockObservation",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/stock-observations",
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/stock-observations/by-request/:requestId",
+        "POST /api/projects/:projectId/purchasing/suppliers/:id/stock-observations",
+        "PUT /api/projects/:projectId/purchasing/suppliers/:id/stock-policy"
+      ],
+      "permissions": [
+        "purchasing.stock.read",
+        "purchasing.stock.write",
+        "purchasing.stock.settings"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Separate idempotent observations with scoped source identity and timestamp, independent of company Inventory stock.",
+      "status": "native",
+      "exception": null,
+      "fields": [
+        "sourceId",
+        "supplierSku",
+        "active",
+        "status",
+        "quantity",
+        "unitCode",
+        "observedAt",
+        "recordedAt",
+        "freshUntil",
+        "ageSeconds",
+        "maxAgeMinutes"
+      ]
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplierFeed",
+      "id": "purchasing.supplier.feeds",
+      "type": "component",
+      "dataSource": "SupplierFeeds / PurchasingSupplierFeedProfile and native worker execution record",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/feed-profiles",
+        "PUT /api/projects/:projectId/purchasing/suppliers/:id/feed-profiles/:kind",
+        "POST /api/projects/:projectId/purchasing/suppliers/:id/feed-profiles/:kind/run"
+      ],
+      "permissions": [
+        "purchasing.stock.read",
+        "purchasing.stock.settings"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Separate fixture-based configuration with optimistic version and explicit idempotent enqueue; live provider integration absent.",
+      "status": "native",
+      "exception": null,
+      "fields": [
+        "kind",
+        "fileId",
+        "fileName",
+        "expectedVersion",
+        "enabled",
+        "intervalMinutes",
+        "transport",
+        "format",
+        "delimiter",
+        "columns",
+        "observedAt",
+        "nextFetchAt",
+        "lastRun",
+        "requestId"
+      ]
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplierImport",
+      "id": "purchasing.supplier.import",
+      "type": "component",
+      "dataSource": "SupplierImportPreview and SupplierImportBatches native CSV/XML workflow",
+      "api": [
+        "POST /api/projects/:projectId/purchasing/suppliers/:id/import-preview",
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/import-batches",
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/import-batches/:batchId",
+        "POST /api/projects/:projectId/purchasing/suppliers/:id/import-batches",
+        "POST /api/projects/:projectId/purchasing/suppliers/:id/import-batches/:batchId/decision",
+        "POST /api/projects/:projectId/purchasing/suppliers/:id/import-batches/:batchId/apply"
+      ],
+      "permissions": [
+        "purchasing.write",
+        "purchasing.prices.read",
+        "purchasing.prices.write",
+        "purchasing.imports.decide"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Read-only file preview, separate staging, explicit owner decision on exact package hash, and independent idempotent apply.",
+      "status": "native",
+      "exception": null,
+      "fields": [
+        "file",
+        "format",
+        "delimiter",
+        "columns.supplierSku",
+        "columns.gtin",
+        "priceColumnMapping",
+        "rows",
+        "rowIssue",
+        "packageHash",
+        "previous",
+        "next",
+        "expectedSourceVersion",
+        "status",
+        "decision",
+        "application"
+      ]
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplierSource",
+      "id": "purchasing.supplier.table.source-directory",
+      "type": "table",
+      "dataSource": "Native scoped response /suppliers/:id/sources",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/sources"
+      ],
+      "permissions": [
+        "purchasing.read"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Read-only presentation with existing native actions where authorized.",
+      "status": "native-list",
+      "exception": "Native paged action rows own source editing, exact links and preferred assignment. The baseline renders lists and definition rows, not a standalone generic table.",
+      "fields": [
+        "article",
+        "supplierSku",
+        "supplierLabel",
+        "leadTimeDays",
+        "packagingUnit",
+        "productUrl",
+        "dropshipping",
+        "active",
+        "preferred"
+      ]
+    },
+    {
+      "module": "purchasing",
+      "entity": "priceListEdition",
+      "id": "purchasing.supplier.table.price-editions",
+      "type": "table",
+      "dataSource": "Native scoped response /suppliers/:id/price-lists",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/price-lists"
+      ],
+      "permissions": [
+        "purchasing.prices.read"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Read-only presentation with existing native actions where authorized.",
+      "status": "native-list",
+      "exception": "Native paged selectable edition rows retain the linked immutable entry editor. The baseline renders lists and definition rows, not a standalone generic table.",
+      "fields": [
+        "code",
+        "name",
+        "currency",
+        "version",
+        "validFrom",
+        "validUntil",
+        "entryCount"
+      ]
+    },
+    {
+      "module": "purchasing",
+      "entity": "priceListEditionEntry",
+      "id": "purchasing.supplier.table.price-edition-entries",
+      "type": "table",
+      "dataSource": "Native scoped response /suppliers/:id/price-lists/:editionId",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/price-lists/:editionId"
+      ],
+      "permissions": [
+        "purchasing.prices.read"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Read-only presentation with existing native actions where authorized.",
+      "status": "native-list",
+      "exception": "Entries are native exact-revision drilldown and a coherent price editor. The baseline renders lists and definition rows, not a standalone generic table.",
+      "fields": [
+        "sourceId",
+        "supplierSku",
+        "articleId",
+        "price"
+      ]
+    },
+    {
+      "module": "purchasing",
+      "entity": "sourcePrice",
+      "id": "purchasing.supplier.table.source-price-history",
+      "type": "table",
+      "dataSource": "Native scoped response /suppliers/:id/sources/:sourceId/prices",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/sources/:sourceId/prices"
+      ],
+      "permissions": [
+        "purchasing.prices.read"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Read-only presentation with existing native actions where authorized.",
+      "status": "native-list",
+      "exception": "History belongs to the source-price dialog, with native exact-date query and pagination. The baseline renders lists and definition rows, not a standalone generic table.",
+      "fields": [
+        "currency",
+        "net",
+        "unit",
+        "validFrom",
+        "validUntil",
+        "conditions",
+        "version"
+      ]
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplierStock",
+      "id": "purchasing.supplier.table.stock-observations",
+      "type": "table",
+      "dataSource": "Native scoped response /suppliers/:id/stock-observations",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/stock-observations"
+      ],
+      "permissions": [
+        "purchasing.stock.read"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Read-only presentation with existing native actions where authorized.",
+      "status": "native-list",
+      "exception": "Existing stock rows handle expiry, fresh/zero/missing distinctions and native observation actions. The baseline renders lists and definition rows, not a standalone generic table.",
+      "fields": [
+        "supplierSku",
+        "quantity",
+        "unitCode",
+        "status",
+        "observedAt",
+        "freshUntil"
+      ]
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplierImport",
+      "id": "purchasing.supplier.table.import-history",
+      "type": "table",
+      "dataSource": "Native scoped response /suppliers/:id/import-batches",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/import-batches"
+      ],
+      "permissions": [
+        "purchasing.prices.read"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Read-only presentation with existing native actions where authorized.",
+      "status": "native-list",
+      "exception": "Existing selection and revision staging actions are bound to batch and request identities. The baseline renders lists and definition rows, not a standalone generic table.",
+      "fields": [
+        "status",
+        "preparedAt",
+        "rowCount",
+        "unchangedCount"
+      ]
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplierImportRow",
+      "id": "purchasing.supplier.table.import-diff",
+      "type": "table",
+      "dataSource": "Native scoped response /suppliers/:id/import-batches/:batchId",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/import-batches/:batchId"
+      ],
+      "permissions": [
+        "purchasing.prices.read"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Read-only presentation with existing native actions where authorized.",
+      "status": "native-list",
+      "exception": "Exact approved price diff is reviewed as one native editor. The baseline renders lists and definition rows, not a standalone generic table.",
+      "fields": [
+        "row",
+        "article",
+        "supplierSku",
+        "previous",
+        "next"
+      ]
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplierOrder",
+      "id": "purchasing.supplier.table.orders",
+      "type": "table",
+      "dataSource": "Native scoped response /partners/:id/orders",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/partners/:id/orders"
+      ],
+      "permissions": [
+        "purchasing.prices.read"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Read-only presentation with existing native actions where authorized.",
+      "status": "native-list",
+      "exception": "Native cursor-paged projected list with authorized exact order links. The baseline renders lists and definition rows, not a standalone generic table.",
+      "fields": [
+        "number",
+        "state",
+        "issuedAt",
+        "total"
+      ]
+    },
+    {
+      "module": "purchasing",
+      "entity": "sourcePrice",
+      "id": "purchasing.supplier.table.price-history",
+      "type": "table",
+      "dataSource": "Native scoped response /partners/:id/prices",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/partners/:id/prices"
+      ],
+      "permissions": [
+        "purchasing.prices.read"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Read-only presentation with existing native actions where authorized.",
+      "status": "native-list",
+      "exception": "Native cursor-paged projection preserves exact revision open and date filtering. The baseline renders lists and definition rows, not a standalone generic table.",
+      "fields": [
+        "supplierSku",
+        "net",
+        "currency",
+        "unitCode",
+        "validFrom"
+      ]
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.action.register",
+      "type": "protected-action",
+      "dataSource": "Existing native Purchasing route and view",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/partner-choices",
+        "GET /api/projects/:projectId/purchasing/partners",
+        "POST /api/projects/:projectId/purchasing/suppliers"
+      ],
+      "permissions": [
+        "purchasing.write"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.list"
+      ],
+      "saveBoundary": "Protected native duplicate choice, existing identity reuse or confirmed new identity, profile allocation and supplier number issuance.",
+      "status": "protected",
+      "exception": "Keep protected actions outside the layout document. The designer uses synthetic previews."
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.action.save-profile",
+      "type": "protected-action",
+      "dataSource": "Existing native Purchasing route and view",
+      "api": [
+        "PATCH /api/projects/:projectId/purchasing/suppliers/:id"
+      ],
+      "permissions": [
+        "purchasing.write"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Explicit supplier draft PATCH, scoped compare-and-set on supplier version. Profile archival clears preferred source assignments; it changes no other profile or partner block.",
+      "status": "protected",
+      "exception": "Keep protected actions outside the layout document. The designer uses synthetic previews."
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplierGroup",
+      "id": "purchasing.supplier.action.group-editor",
+      "type": "protected-action",
+      "dataSource": "Existing native Purchasing route and view",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/supplier-groups",
+        "POST /api/projects/:projectId/purchasing/supplier-groups",
+        "PATCH /api/projects/:projectId/purchasing/supplier-groups/:id"
+      ],
+      "permissions": [
+        "purchasing.read",
+        "purchasing.settings"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.list"
+      ],
+      "saveBoundary": "Separate scoped group creation and versioned name/archive; group code retained.",
+      "status": "protected",
+      "exception": "Keep protected actions outside the layout document. The designer uses synthetic previews."
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplierNumbering",
+      "id": "purchasing.supplier.action.numbering",
+      "type": "protected-action",
+      "dataSource": "Existing native Purchasing route and view",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/supplier-numbering",
+        "PATCH /api/projects/:projectId/purchasing/supplier-numbering",
+        "POST /api/projects/:projectId/purchasing/supplier-numbering/legacy-preview",
+        "POST /api/projects/:projectId/purchasing/supplier-numbering/legacy-apply"
+      ],
+      "permissions": [
+        "purchasing.settings"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.list"
+      ],
+      "saveBoundary": "Privileged scoped counter configuration and explicit exact legacy review/apply without changing supplier/profile identity.",
+      "status": "protected",
+      "exception": "Keep protected actions outside the layout document. The designer uses synthetic previews."
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplierSource",
+      "id": "purchasing.supplier.action.edit-source",
+      "type": "protected-action",
+      "dataSource": "Existing native Purchasing route and view",
+      "api": [
+        "POST /api/projects/:projectId/purchasing/suppliers/:id/sources",
+        "PATCH /api/projects/:projectId/purchasing/suppliers/:id/sources/:sourceId"
+      ],
+      "permissions": [
+        "purchasing.write"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Separate native source editor with stable article, supplier identity, version and preferred-source compare-and-set.",
+      "status": "protected",
+      "exception": "Keep protected actions outside the layout document. The designer uses synthetic previews."
+    },
+    {
+      "module": "purchasing",
+      "entity": "priceListEdition",
+      "id": "purchasing.supplier.action.publish-price-list",
+      "type": "protected-action",
+      "dataSource": "Existing native Purchasing route and view",
+      "api": [
+        "POST /api/projects/:projectId/purchasing/suppliers/:id/price-lists"
+      ],
+      "permissions": [
+        "purchasing.prices.write"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Atomically publishes exact native price revisions after validating expected edition and source versions.",
+      "status": "protected",
+      "exception": "Keep protected actions outside the layout document. The designer uses synthetic previews."
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplierStock",
+      "id": "purchasing.supplier.action.record-stock",
+      "type": "protected-action",
+      "dataSource": "Existing native Purchasing route and view",
+      "api": [
+        "POST /api/projects/:projectId/purchasing/suppliers/:id/stock-observations",
+        "GET /api/projects/:projectId/purchasing/suppliers/:id/stock-observations/by-request/:requestId"
+      ],
+      "permissions": [
+        "purchasing.stock.write",
+        "purchasing.stock.read"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Explicit request identity and readback reconcile an ambiguous response.",
+      "status": "protected",
+      "exception": "Keep protected actions outside the layout document. The designer uses synthetic previews."
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplierStockPolicy",
+      "id": "purchasing.supplier.action.configure-stock-policy",
+      "type": "protected-action",
+      "dataSource": "Existing native Purchasing route and view",
+      "api": [
+        "PUT /api/projects/:projectId/purchasing/suppliers/:id/stock-policy"
+      ],
+      "permissions": [
+        "purchasing.stock.settings"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Owner-managed expiry policy, separate from observations and supplier profile.",
+      "status": "protected",
+      "exception": "Keep protected actions outside the layout document. The designer uses synthetic previews."
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplierFeed",
+      "id": "purchasing.supplier.action.manage-feed",
+      "type": "protected-action",
+      "dataSource": "Existing native Purchasing route and view",
+      "api": [
+        "PUT /api/projects/:projectId/purchasing/suppliers/:id/feed-profiles/:kind",
+        "POST /api/projects/:projectId/purchasing/suppliers/:id/feed-profiles/:kind/run"
+      ],
+      "permissions": [
+        "purchasing.stock.settings"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Exact version and request identity; job dispatch requires native action.",
+      "status": "protected",
+      "exception": "Keep protected actions outside the layout document. The designer uses synthetic previews."
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplierImport",
+      "id": "purchasing.supplier.action.decide-import",
+      "type": "protected-action",
+      "dataSource": "Existing native Purchasing route and view",
+      "api": [
+        "POST /api/projects/:projectId/purchasing/suppliers/:id/import-batches/:batchId/decision"
+      ],
+      "permissions": [
+        "purchasing.imports.decide"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Owner decision binds exact prepared package hash.",
+      "status": "protected",
+      "exception": "Keep protected actions outside the layout document. The designer uses synthetic previews."
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplierImport",
+      "id": "purchasing.supplier.action.apply-import",
+      "type": "protected-action",
+      "dataSource": "Existing native Purchasing route and view",
+      "api": [
+        "POST /api/projects/:projectId/purchasing/suppliers/:id/import-batches/:batchId/apply"
+      ],
+      "permissions": [
+        "purchasing.prices.write"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Idempotent application revalidates package, approval and source versions before writes.",
+      "status": "protected",
+      "exception": "Keep protected actions outside the layout document. The designer uses synthetic previews."
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplierOrder",
+      "id": "purchasing.supplier.action.purchase-order-workspace",
+      "type": "protected-action",
+      "dataSource": "Existing native Purchasing route and view",
+      "api": [
+        "GET /api/projects/:projectId/purchasing/orders"
+      ],
+      "permissions": [
+        "purchasing.prices.read"
+      ],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [
+        "purchasing.supplier.detail"
+      ],
+      "saveBoundary": "Open native order workspace with supplier filter. Issue, receipts, cancellation, returns and replacement actions retain their own paths, roles, requests and snapshots.",
+      "status": "protected",
+      "exception": "Keep protected actions outside the layout document. The designer uses synthetic previews."
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.gap.live-feeds",
+      "type": "missing-business-function",
+      "dataSource": "AP02 ledger and AP06 source audit",
+      "api": [],
+      "permissions": [],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [],
+      "saveBoundary": "No available supplier edit/presentation contract to register.",
+      "status": "missing",
+      "exception": "Actual external provider protocol, credentials and explicit authorization are outside AP02. The scheduler supports synthetic local API, SFTP and EDI fixtures only."
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.gap.supplier-quality",
+      "type": "missing-business-function",
+      "dataSource": "AP02 ledger and AP06 source audit",
+      "api": [],
+      "permissions": [],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [],
+      "saveBoundary": "No available supplier edit/presentation contract to register.",
+      "status": "missing",
+      "exception": "AP02 LIE-053 lacks approved Quality association and denominator."
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.gap.supplier-incoterms",
+      "type": "missing-business-function",
+      "dataSource": "AP02 ledger and AP06 source audit",
+      "api": [],
+      "permissions": [],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [],
+      "saveBoundary": "No available supplier edit/presentation contract to register.",
+      "status": "missing",
+      "exception": "AP02 STD-016 lacks a coded edition/name-of-place commercial snapshot."
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.gap.supplier-bank-tax",
+      "type": "missing-business-function",
+      "dataSource": "AP02 ledger and AP06 source audit",
+      "api": [],
+      "permissions": [],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [],
+      "saveBoundary": "No available supplier edit/presentation contract to register.",
+      "status": "missing",
+      "exception": "Use current scoped CRM tax and Finance creditor/ledger contracts in owning views; the Purchasing profile has no standalone supplier bank or tax-category editor. No bank or tax projection is introduced."
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.gap.separate-order-day-policy",
+      "type": "missing-business-function",
+      "dataSource": "AP02 ledger and AP06 source audit",
+      "api": [],
+      "permissions": [],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [],
+      "saveBoundary": "No available supplier edit/presentation contract to register.",
+      "status": "missing",
+      "exception": "The native single recurring delivery-weekday policy is available. There is no separate supplier order-weekday configuration in the profile."
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.gap.standalone-assortment",
+      "type": "missing-business-function",
+      "dataSource": "AP02 ledger and AP06 source audit",
+      "api": [],
+      "permissions": [],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [],
+      "saveBoundary": "No available supplier edit/presentation contract to register.",
+      "status": "missing",
+      "exception": "Existing linked supplier articles are represented by native sources; no distinct supplier assortment object exists."
+    },
+    {
+      "module": "purchasing",
+      "entity": "supplier",
+      "id": "purchasing.supplier.gap.supplier-file-directory",
+      "type": "missing-business-function",
+      "dataSource": "AP02 ledger and AP06 source audit",
+      "api": [],
+      "permissions": [],
+      "license": [
+        "module:purchasing"
+      ],
+      "views": [],
+      "saveBoundary": "No available supplier edit/presentation contract to register.",
+      "status": "missing",
+      "exception": "Native order contact/address directory, order documents, Contracts linkage and feed fixture selection exist. No standalone authorized supplier attachment list is present in the supplier workspace."
+    }
+  ]
+}

@@ -361,6 +361,7 @@ export function useStudioNavigation({
   canOpen,
   onActivate,
   syncUrl = true,
+  initialEntryId,
 }: {
   layout: StudioLayout | null;
   locale: Locale;
@@ -372,6 +373,7 @@ export function useStudioNavigation({
   canOpen?: (item: StudioNode) => boolean;
   onActivate?: () => void;
   syncUrl?: boolean;
+  initialEntryId?: string;
 }): StudioNavigationState {
   const values = conditionValues ?? emptyValues;
   const nodes = layout?.nodes ?? emptyNodes;
@@ -391,6 +393,7 @@ export function useStudioNavigation({
   const errorEntry = errorPath?.findLast((node) => node.kind === "navItem")?.id;
   const entry =
     entries.find(({ id }) => id === request.entry) ??
+    entries.find(({ id }) => id === initialEntryId) ??
     entries.find(({ isDefault }) => isDefault) ??
     entries[0];
   const selection = entry?.id ?? null;

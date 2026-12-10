@@ -62,9 +62,13 @@ import { registerStudioProfileRuntimeRoutes } from "../platform/studio/profile-r
 import type { StudioViewRegistration } from "../platform/studio/access.ts";
 import { registerStudioRoutes } from "../platform/studio/routes.ts";
 import { registerStudioTableRoutes, type StudioTableRegistration } from "../platform/studio/table-routes.ts";
-import { studioTableDefinitions } from "../../../../packages/studio/src/table-references.ts";
+import { partnerChildStudioTables, partnerListTable, studioTableDefinitions } from "../../../../packages/studio/src/table-references.ts";
 import { advancedArticleStudioView, articleStudioView } from "../../../../packages/studio/src/inventory.ts";
 import { fullArticleStudioView } from "../../../../packages/studio/src/inventory-full.ts";
+import {
+  partnerDetailStudioView,
+  partnerQuickEditStudioView,
+} from "../../../../packages/studio/src/crm-partner.ts";
 import { partnerContactStudioView } from "../../../../packages/studio/src/crm.ts";
 import { quickArticleStudioView } from "../../../../packages/studio/src/inventory-quick.ts";
 import { quickPartnerStudioView } from "../../../../packages/studio/src/crm-quick.ts";
@@ -145,6 +149,7 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
     ORBIT_STUDIO_ARTICLE_FULL,
     ORBIT_STUDIO_ADVANCED,
     ORBIT_STUDIO_PARTNER,
+    ORBIT_STUDIO_PARTNER_FULL,
     ORBIT_STUDIO_TABLES,
     ORBIT_STUDIO_QUICK_EDIT,
   } = context.config;
@@ -162,6 +167,12 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
     ...(ORBIT_STUDIO_PARTNER === "true"
       ? [{ view: partnerContactStudioView, runtimeRead: crmRead, runtimeWrite: crmWrite }]
       : []),
+    ...(ORBIT_STUDIO_PARTNER_FULL === "true"
+      ? [
+          { view: partnerDetailStudioView, runtimeRead: crmRead, runtimeWrite: crmWrite },
+          { view: partnerQuickEditStudioView, runtimeRead: crmRead, runtimeWrite: crmWrite },
+        ]
+      : []),
     ...(ORBIT_STUDIO_QUICK_EDIT === "true"
       ? [
           { view: quickArticleStudioView, runtimeRead: inventoryRead, runtimeWrite: inventoryWrite },
@@ -176,8 +187,15 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
     partnerContactStudioView.key,
     quickArticleStudioView.key,
     quickPartnerStudioView.key,
+    partnerDetailStudioView.key,
+    partnerQuickEditStudioView.key,
   ]);
-  const tables: StudioTableRegistration[] = ORBIT_STUDIO_TABLES === "true" ? studioTableDefinitions.map((definition) => {
+  const childTables = new Set(partnerChildStudioTables);
+  const tables: StudioTableRegistration[] = studioTableDefinitions.filter((definition) => {
+    if (childTables.has(definition)) return ORBIT_STUDIO_PARTNER_FULL === "true";
+    return ORBIT_STUDIO_TABLES === "true" ||
+      (definition === partnerListTable && ORBIT_STUDIO_PARTNER_FULL === "true");
+  }).map((definition) => {
     if (formKeys.has(definition.viewKey))
       throw new Error(`Studio table key collides with a form: ${definition.viewKey}`);
     const owner = modules.find((module) => module.id === definition.module);
@@ -186,7 +204,7 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
     if (!runtimeRead || !runtimeWrite)
       throw new Error(`Unregistered Studio table permissions: ${definition.id}`);
     return { definition, runtimeRead, runtimeWrite };
-  }) : [];
+  });
   registerStudioRoutes(context, forms);
   registerStudioTableRoutes(context, tables);
   registerStudioProfileAdminRoutes(context, studioProfileCatalog(forms, tables));

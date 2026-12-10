@@ -1,0 +1,1895 @@
+{
+  "baseline": "ee0a6ba3",
+  "scope": "Native Sales customer workspace and existing authorized partner projections. Coverage status at the AP06 baseline, before Studio registration.",
+  "sources": [
+    "apps/web/src/modules/sales/customer-workspace.tsx",
+    "apps/web/src/modules/sales/customer-profile.tsx",
+    "apps/web/src/modules/sales/customer-create-dialog.tsx",
+    "apps/web/src/modules/sales/customer-territories.tsx",
+    "apps/web/src/modules/sales/payment-condition-choice.tsx",
+    "apps/web/src/modules/sales/delivery-details.tsx",
+    "apps/web/src/modules/crm/partner-sales-history.tsx",
+    "apps/web/src/modules/crm/partner-overview.tsx",
+    "apps/web/src/modules/crm/partner-finance-history.tsx",
+    "apps/web/src/modules/crm/partner-logistics-history.tsx",
+    "apps/web/src/modules/crm/partner-change-history.tsx",
+    "apps/web/src/modules/crm/partner-notes.tsx",
+    "apps/web/src/modules/crm/partner-editor.tsx",
+    "apps/api/src/modules/sales/customer-master-routes.ts",
+    "apps/api/src/modules/sales/customer-master.ts",
+    "docs/erp/requirements/ap02-status-matrix.md"
+  ],
+  "rows": [
+    {
+      "id": "id",
+      "kind": "internal-field",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-profile.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "SalesCustomerProfile.id",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers/:id",
+        "GET /api/projects/:projectId/sales/customers"
+      ],
+      "permissions": [
+        "sales.read"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "Read-only internal metadata.",
+      "dispositionAtBaseline": "internal",
+      "exception": "Record and draft scope; opaque internal customer ID."
+    },
+    {
+      "id": "partnerId",
+      "kind": "internal-field",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-profile.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "SalesCustomerProfile.partnerId",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers/:id",
+        "GET /api/projects/:projectId/sales/customers"
+      ],
+      "permissions": [
+        "sales.read"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "Read-only internal metadata.",
+      "dispositionAtBaseline": "internal",
+      "exception": "Foreign key for module-owned projections and links; layouts cannot change it."
+    },
+    {
+      "id": "version",
+      "kind": "internal-field",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-profile.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "SalesCustomerProfile.version",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers/:id",
+        "GET /api/projects/:projectId/sales/customers"
+      ],
+      "permissions": [
+        "sales.read"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "Read-only internal metadata.",
+      "dispositionAtBaseline": "internal",
+      "exception": "Optimistic update control held in the draft; layouts cannot change it."
+    },
+    {
+      "id": "number",
+      "kind": "field",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-profile.tsx",
+        "apps/web/src/modules/sales/customer-workspace.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "SalesCustomerProfile.formattedNumber or number",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers/:id",
+        "GET /api/projects/:projectId/sales/customers"
+      ],
+      "permissions": [
+        "sales.read"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "Read-only projection in Sales. Native owner action is required to change its source.",
+      "dispositionAtBaseline": "native"
+    },
+    {
+      "id": "sequenceNumber",
+      "kind": "field",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-profile.tsx",
+        "apps/web/src/modules/sales/customer-workspace.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "SalesCustomerProfile.number",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers/:id",
+        "GET /api/projects/:projectId/sales/customers"
+      ],
+      "permissions": [
+        "sales.read"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "Read-only projection in Sales. Native owner action is required to change its source.",
+      "dispositionAtBaseline": "native"
+    },
+    {
+      "id": "legacyNumber",
+      "kind": "field",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-profile.tsx",
+        "apps/web/src/modules/sales/customer-workspace.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "SalesCustomerProfile.legacyNumber",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers/:id",
+        "GET /api/projects/:projectId/sales/customers"
+      ],
+      "permissions": [
+        "sales.read"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "Read-only projection in Sales. Native owner action is required to change its source.",
+      "dispositionAtBaseline": "native"
+    },
+    {
+      "id": "name",
+      "kind": "field",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-profile.tsx",
+        "apps/web/src/modules/sales/customer-workspace.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "Canonical partner identity projected to Sales",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers/:id",
+        "GET /api/projects/:projectId/sales/customers"
+      ],
+      "permissions": [
+        "sales.read"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "Read-only projection in Sales. Native owner action is required to change its source.",
+      "dispositionAtBaseline": "native"
+    },
+    {
+      "id": "blocked",
+      "kind": "field",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-profile.tsx",
+        "apps/web/src/modules/sales/customer-workspace.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "Canonical global partner block projected to Sales",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers/:id",
+        "GET /api/projects/:projectId/sales/customers"
+      ],
+      "permissions": [
+        "sales.read"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "Read-only projection in Sales. Native owner action is required to change its source.",
+      "dispositionAtBaseline": "native"
+    },
+    {
+      "id": "customerSince",
+      "kind": "field",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-profile.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "SalesCustomerProfile.customerSince. Optional ISO date.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers/:id",
+        "PATCH /api/projects/:projectId/sales/customers/:id"
+      ],
+      "permissions": [
+        "sales.read",
+        "sales.write"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "SalesCustomerProfile sparse PATCH with the loaded version. One in-memory Sales draft across native tabs, quick view and full detail. Blank changed fields explicitly clear; omitted fields stay intact.",
+      "dispositionAtBaseline": "native"
+    },
+    {
+      "id": "legalForm",
+      "kind": "field",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-profile.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "SalesCustomerProfile.legalForm. Optional trimmed text, max 80.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers/:id",
+        "PATCH /api/projects/:projectId/sales/customers/:id"
+      ],
+      "permissions": [
+        "sales.read",
+        "sales.write"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "SalesCustomerProfile sparse PATCH with the loaded version. One in-memory Sales draft across native tabs, quick view and full detail. Blank changed fields explicitly clear; omitted fields stay intact.",
+      "dispositionAtBaseline": "native"
+    },
+    {
+      "id": "industry",
+      "kind": "field",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-profile.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "SalesCustomerProfile.industry. Optional trimmed text, max 100.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers/:id",
+        "PATCH /api/projects/:projectId/sales/customers/:id"
+      ],
+      "permissions": [
+        "sales.read",
+        "sales.write"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "SalesCustomerProfile sparse PATCH with the loaded version. One in-memory Sales draft across native tabs, quick view and full detail. Blank changed fields explicitly clear; omitted fields stay intact.",
+      "dispositionAtBaseline": "native"
+    },
+    {
+      "id": "website",
+      "kind": "field",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-profile.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "SalesCustomerProfile.website. Optional HTTP(S) URL, max 400.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers/:id",
+        "PATCH /api/projects/:projectId/sales/customers/:id"
+      ],
+      "permissions": [
+        "sales.read",
+        "sales.write"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "SalesCustomerProfile sparse PATCH with the loaded version. One in-memory Sales draft across native tabs, quick view and full detail. Blank changed fields explicitly clear; omitted fields stay intact.",
+      "dispositionAtBaseline": "native"
+    },
+    {
+      "id": "registryNumber",
+      "kind": "field",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-profile.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "SalesCustomerProfile.registryNumber. Optional trimmed text, max 100.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers/:id",
+        "PATCH /api/projects/:projectId/sales/customers/:id"
+      ],
+      "permissions": [
+        "sales.read",
+        "sales.write"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "SalesCustomerProfile sparse PATCH with the loaded version. One in-memory Sales draft across native tabs, quick view and full detail. Blank changed fields explicitly clear; omitted fields stay intact.",
+      "dispositionAtBaseline": "native"
+    },
+    {
+      "id": "registryCountry",
+      "kind": "field",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-profile.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "SalesCustomerProfile.registryCountry. Optional ERP ISO alpha-2 country code.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers/:id",
+        "PATCH /api/projects/:projectId/sales/customers/:id"
+      ],
+      "permissions": [
+        "sales.read",
+        "sales.write"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "SalesCustomerProfile sparse PATCH with the loaded version. One in-memory Sales draft across native tabs, quick view and full detail. Blank changed fields explicitly clear; omitted fields stay intact.",
+      "dispositionAtBaseline": "native"
+    },
+    {
+      "id": "registryAuthority",
+      "kind": "field",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-profile.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "SalesCustomerProfile.registryAuthority. Optional trimmed text, max 160, no control characters.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers/:id",
+        "PATCH /api/projects/:projectId/sales/customers/:id"
+      ],
+      "permissions": [
+        "sales.read",
+        "sales.write"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "SalesCustomerProfile sparse PATCH with the loaded version. One in-memory Sales draft across native tabs, quick view and full detail. Blank changed fields explicitly clear; omitted fields stay intact.",
+      "dispositionAtBaseline": "native"
+    },
+    {
+      "id": "active",
+      "kind": "field",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-profile.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "SalesCustomerProfile.active. Independent Sales active/archive state.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers/:id",
+        "PATCH /api/projects/:projectId/sales/customers/:id"
+      ],
+      "permissions": [
+        "sales.read",
+        "sales.write"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "SalesCustomerProfile sparse PATCH with the loaded version. One in-memory Sales draft across native tabs, quick view and full detail. Blank changed fields explicitly clear; omitted fields stay intact.",
+      "dispositionAtBaseline": "native"
+    },
+    {
+      "id": "groupId",
+      "kind": "field",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-profile.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "SalesCustomerProfile.groupId. Optional ID of current eligible group; archived assignment can remain unchanged.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers/:id",
+        "PATCH /api/projects/:projectId/sales/customers/:id",
+        "GET /api/projects/:projectId/sales/customer-groups"
+      ],
+      "permissions": [
+        "sales.read",
+        "sales.write"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "SalesCustomerProfile sparse PATCH with the loaded version. One in-memory Sales draft across native tabs, quick view and full detail. Blank changed fields explicitly clear; omitted fields stay intact.",
+      "dispositionAtBaseline": "native"
+    },
+    {
+      "id": "territoryId",
+      "kind": "field",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-profile.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "SalesCustomerProfile.territoryId. Optional ID of current eligible territory; archived assignment can remain unchanged.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers/:id",
+        "PATCH /api/projects/:projectId/sales/customers/:id",
+        "GET /api/projects/:projectId/sales/customer-territories"
+      ],
+      "permissions": [
+        "sales.read",
+        "sales.write"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "SalesCustomerProfile sparse PATCH with the loaded version. One in-memory Sales draft across native tabs, quick view and full detail. Blank changed fields explicitly clear; omitted fields stay intact.",
+      "dispositionAtBaseline": "native"
+    },
+    {
+      "id": "assignedEmployeeUserId",
+      "kind": "field",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-profile.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "SalesCustomerProfile.assignedEmployeeUserId. Optional project Sales member with owner/editor access; revoked assignment displays only as unavailable.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers/:id",
+        "PATCH /api/projects/:projectId/sales/customers/:id",
+        "GET /api/projects/:projectId/sales/customer-assignees"
+      ],
+      "permissions": [
+        "sales.read",
+        "sales.write",
+        "sales.settings"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "SalesCustomerProfile sparse PATCH with the loaded version. One in-memory Sales draft across native tabs, quick view and full detail. Blank changed fields explicitly clear; omitted fields stay intact.",
+      "dispositionAtBaseline": "native"
+    },
+    {
+      "id": "defaultCurrency",
+      "kind": "field",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-profile.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "SalesCustomerProfile.defaultCurrency. Optional offered ISO currency.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers/:id",
+        "PATCH /api/projects/:projectId/sales/customers/:id",
+        "GET /api/projects/:projectId/sales/customer-condition-options"
+      ],
+      "permissions": [
+        "sales.read",
+        "sales.write"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "SalesCustomerProfile sparse PATCH with the loaded version. One in-memory Sales draft across native tabs, quick view and full detail. Blank changed fields explicitly clear; omitted fields stay intact.",
+      "dispositionAtBaseline": "native"
+    },
+    {
+      "id": "defaultBusinessType",
+      "kind": "field",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-profile.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "SalesCustomerProfile.defaultBusinessType. Optional B2B or B2C.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers/:id",
+        "PATCH /api/projects/:projectId/sales/customers/:id"
+      ],
+      "permissions": [
+        "sales.read",
+        "sales.write"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "SalesCustomerProfile sparse PATCH with the loaded version. One in-memory Sales draft across native tabs, quick view and full detail. Blank changed fields explicitly clear; omitted fields stay intact.",
+      "dispositionAtBaseline": "native"
+    },
+    {
+      "id": "defaultPaymentMethodId",
+      "kind": "field",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-profile.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "SalesCustomerProfile.defaultPaymentMethodId. Optional eligible Finance method reference.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers/:id",
+        "PATCH /api/projects/:projectId/sales/customers/:id",
+        "GET /api/projects/:projectId/sales/customer-condition-options?kind=method"
+      ],
+      "permissions": [
+        "sales.read",
+        "sales.write",
+        "Effective Finance capability for payment-condition projection/validation"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales",
+        "Finance availability for referenced choice"
+      ],
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "SalesCustomerProfile sparse PATCH with the loaded version. One in-memory Sales draft across native tabs, quick view and full detail. Blank changed fields explicitly clear; omitted fields stay intact.",
+      "dispositionAtBaseline": "native"
+    },
+    {
+      "id": "defaultPaymentTermId",
+      "kind": "field",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-profile.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "SalesCustomerProfile.defaultPaymentTermId. Optional eligible Finance term reference.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers/:id",
+        "PATCH /api/projects/:projectId/sales/customers/:id",
+        "GET /api/projects/:projectId/sales/customer-condition-options?kind=term"
+      ],
+      "permissions": [
+        "sales.read",
+        "sales.write",
+        "Effective Finance capability for payment-condition projection/validation"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales",
+        "Finance availability for referenced choice"
+      ],
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "SalesCustomerProfile sparse PATCH with the loaded version. One in-memory Sales draft across native tabs, quick view and full detail. Blank changed fields explicitly clear; omitted fields stay intact.",
+      "dispositionAtBaseline": "native"
+    },
+    {
+      "id": "deliveryTerms",
+      "kind": "field",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-profile.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "SalesCustomerProfile.deliveryTerms. Optional bounded free text inherited by new offers when selected.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers/:id",
+        "PATCH /api/projects/:projectId/sales/customers/:id",
+        "GET /api/projects/:projectId/sales/customers/:id/delivery-defaults"
+      ],
+      "permissions": [
+        "sales.read",
+        "sales.write"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "SalesCustomerProfile sparse PATCH with the loaded version. One in-memory Sales draft across native tabs, quick view and full detail. Blank changed fields explicitly clear; omitted fields stay intact.",
+      "dispositionAtBaseline": "native"
+    },
+    {
+      "id": "dispatchInstructions",
+      "kind": "field",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-profile.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "SalesCustomerProfile.dispatchInstructions. Optional bounded internal free text inherited by new offers when selected.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers/:id",
+        "PATCH /api/projects/:projectId/sales/customers/:id",
+        "GET /api/projects/:projectId/sales/customers/:id/delivery-defaults"
+      ],
+      "permissions": [
+        "sales.read",
+        "sales.write"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "SalesCustomerProfile sparse PATCH with the loaded version. One in-memory Sales draft across native tabs, quick view and full detail. Blank changed fields explicitly clear; omitted fields stay intact.",
+      "dispositionAtBaseline": "native"
+    },
+    {
+      "id": "sales.customers",
+      "kind": "table",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-workspace.tsx",
+        "apps/api/src/modules/sales/customer-master-routes.ts",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "SalesCustomerProfile, canonical partner identity, SalesCustomerGroup, SalesTerritory.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers"
+      ],
+      "permissions": [
+        "sales.read"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "list"
+      ],
+      "saveBoundary": "Read-only paged query. Sort before paging; stable UUID tie-break.",
+      "dispositionAtBaseline": "configurable-native"
+    },
+    {
+      "id": "sales.customers.number",
+      "kind": "column",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-workspace.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "Field from the native customer list projection.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers"
+      ],
+      "permissions": [
+        "sales.read"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "list"
+      ],
+      "saveBoundary": "Read-only. Existing ascending/descending server sort.",
+      "dispositionAtBaseline": "configurable-native"
+    },
+    {
+      "id": "sales.customers.name",
+      "kind": "column",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-workspace.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "Field from the native customer list projection.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers"
+      ],
+      "permissions": [
+        "sales.read"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "list"
+      ],
+      "saveBoundary": "Read-only. Existing ascending/descending server sort.",
+      "dispositionAtBaseline": "configurable-native"
+    },
+    {
+      "id": "sales.customers.groupName",
+      "kind": "column",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-workspace.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "Field from the native customer list projection.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers"
+      ],
+      "permissions": [
+        "sales.read"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "list"
+      ],
+      "saveBoundary": "Read-only. Existing ascending/descending server sort.",
+      "dispositionAtBaseline": "configurable-native"
+    },
+    {
+      "id": "sales.customers.active",
+      "kind": "column",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-workspace.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "Field from the native customer list projection.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers"
+      ],
+      "permissions": [
+        "sales.read"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "list"
+      ],
+      "saveBoundary": "Read-only. Existing ascending/descending server sort.",
+      "dispositionAtBaseline": "configurable-native"
+    },
+    {
+      "id": "sales.customers.territoryName",
+      "kind": "column",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-workspace.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "Field from the native customer list projection.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers"
+      ],
+      "permissions": [
+        "sales.read"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "list"
+      ],
+      "saveBoundary": "Read-only. Existing ascending/descending server sort.",
+      "dispositionAtBaseline": "configurable-native"
+    },
+    {
+      "id": "sales.customers.q",
+      "kind": "filter",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-workspace.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "Name contains text, or exact sequence/formatted/legacy number.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers"
+      ],
+      "permissions": [
+        "sales.read"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "list"
+      ],
+      "saveBoundary": "Query only.",
+      "dispositionAtBaseline": "native"
+    },
+    {
+      "id": "sales.customers.groupId",
+      "kind": "filter",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-workspace.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "Scoped customer group ID.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers"
+      ],
+      "permissions": [
+        "sales.read"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "list"
+      ],
+      "saveBoundary": "Query only.",
+      "dispositionAtBaseline": "native"
+    },
+    {
+      "id": "sales.customers.active",
+      "kind": "filter",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-workspace.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "Sales profile is active or archived.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers"
+      ],
+      "permissions": [
+        "sales.read"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "list"
+      ],
+      "saveBoundary": "Query only.",
+      "dispositionAtBaseline": "native"
+    },
+    {
+      "id": "sales.customers.partnerId",
+      "kind": "filter",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-workspace.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "Exact partner UUID for native role routing.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers"
+      ],
+      "permissions": [
+        "sales.read"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "list"
+      ],
+      "saveBoundary": "Query only.",
+      "dispositionAtBaseline": "internal",
+      "exception": "Deep-link/context selector, not exposed as a user filter."
+    },
+    {
+      "id": "sales.customers.preferences",
+      "kind": "preference",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-workspace.tsx",
+        "apps/api/src/modules/sales/customer-master-routes.ts"
+      ],
+      "dataSource": "RecordListPreference under sales.customers, workspace user and project.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers/list-preference",
+        "PUT /api/projects/:projectId/sales/customers/list-preference"
+      ],
+      "permissions": [
+        "sales.read"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "list"
+      ],
+      "saveBoundary": "Five stable column IDs, widths, visibility, order and sort. No profile data or draft.",
+      "dispositionAtBaseline": "configurable-native"
+    },
+    {
+      "id": "shared-partner-overview",
+      "kind": "composite",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/crm/partner-overview.tsx",
+        "apps/web/src/modules/sales/customer-workspace.tsx"
+      ],
+      "dataSource": "Existing CRM name/kind, preferred/main contact and address, and native deep links.",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "sales.read",
+        "crm.read"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales",
+        "ORBIT_CRM",
+        "module:crm"
+      ],
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "Read-only. CRM owns edits and audience projection.",
+      "dispositionAtBaseline": "native"
+    },
+    {
+      "id": "shared-partner-contacts",
+      "kind": "component",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/crm/partner-overview.tsx",
+        "apps/web/src/modules/crm/partner-editor.tsx"
+      ],
+      "dataSource": "Native CRM contacts including distinct contact audiences.",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "sales.read",
+        "crm.read",
+        "crm.write for CRM writes"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales",
+        "ORBIT_CRM",
+        "module:crm"
+      ],
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "Navigate to native CRM contact editor. Keep original contact audience and validation.",
+      "dispositionAtBaseline": "native-deep-link"
+    },
+    {
+      "id": "shared-partner-addresses",
+      "kind": "component",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/crm/partner-overview.tsx",
+        "apps/web/src/modules/crm/partner-editor.tsx"
+      ],
+      "dataSource": "Native CRM addresses including billing/shipping kinds and audiences.",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id"
+      ],
+      "permissions": [
+        "sales.read",
+        "crm.read",
+        "crm.write for CRM writes"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales",
+        "ORBIT_CRM",
+        "module:crm"
+      ],
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "Navigate to native CRM address editor. Offer snapshots use the existing Sales address projection separately.",
+      "dispositionAtBaseline": "native-deep-link"
+    },
+    {
+      "id": "payment-conditions",
+      "kind": "composite",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/payment-condition-choice.tsx",
+        "apps/api/src/modules/sales/customer-master-routes.ts"
+      ],
+      "dataSource": "Finance-origin method and term IDs and limited choices; Sales currency options.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customer-condition-options",
+        "PATCH /api/projects/:projectId/sales/customers/:id"
+      ],
+      "permissions": [
+        "sales.read",
+        "sales.write",
+        "Finance contract gate"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales",
+        "Finance availability for referenced choice"
+      ],
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "SalesCustomerProfile sparse PATCH with the loaded version. One in-memory Sales draft across native tabs, quick view and full detail. Blank changed fields explicitly clear; omitted fields stay intact.",
+      "dispositionAtBaseline": "native"
+    },
+    {
+      "id": "delivery-defaults",
+      "kind": "composite",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/delivery-details.tsx",
+        "apps/web/src/modules/sales/customer-profile.tsx",
+        "apps/api/src/modules/sales/customer-master-routes.ts"
+      ],
+      "dataSource": "SalesDeliveryDefaults for exact profile. Explicit inherit, override, or suppress in offer workflow.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customers/:id/delivery-defaults",
+        "PATCH /api/projects/:projectId/sales/customers/:id",
+        "GET /api/projects/:projectId/sales/offer-defaults"
+      ],
+      "permissions": [
+        "sales.read",
+        "sales.write"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "SalesCustomerProfile sparse PATCH with the loaded version. One in-memory Sales draft across native tabs, quick view and full detail. Blank changed fields explicitly clear; omitted fields stay intact.",
+      "dispositionAtBaseline": "native"
+    },
+    {
+      "id": "sales-history.offer",
+      "kind": "table",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/crm/partner-sales-history.tsx"
+      ],
+      "dataSource": "Sales-owned FinanceSaleOffer behind the existing legacy route and scoped shared company identity.",
+      "api": [
+        "GET /api/projects/:projectId/finance/sales/partners/:id/history?kind=offer",
+        "GET /api/projects/:projectId/finance/sales/records/offer/:id"
+      ],
+      "permissions": [
+        "sales.read"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "detail"
+      ],
+      "saveBoundary": "Read-only cursor paging. Exact native record retains source authorization and document snapshots.",
+      "dispositionAtBaseline": "crm-native-history"
+    },
+    {
+      "id": "sales-history.order",
+      "kind": "table",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/crm/partner-sales-history.tsx"
+      ],
+      "dataSource": "Sales-owned FinanceSaleOrder behind the existing legacy route and scoped shared company identity.",
+      "api": [
+        "GET /api/projects/:projectId/finance/sales/partners/:id/history?kind=order",
+        "GET /api/projects/:projectId/finance/sales/records/order/:id"
+      ],
+      "permissions": [
+        "sales.read"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "detail"
+      ],
+      "saveBoundary": "Read-only cursor paging. Exact native record retains source authorization and document snapshots.",
+      "dispositionAtBaseline": "crm-native-history"
+    },
+    {
+      "id": "sales-history.delivery",
+      "kind": "table",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/crm/partner-sales-history.tsx"
+      ],
+      "dataSource": "Sales-owned FinanceDelivery behind the existing legacy route and scoped shared company identity.",
+      "api": [
+        "GET /api/projects/:projectId/finance/sales/partners/:id/history?kind=delivery",
+        "GET /api/projects/:projectId/finance/sales/records/delivery/:id"
+      ],
+      "permissions": [
+        "sales.read"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "detail"
+      ],
+      "saveBoundary": "Read-only cursor paging. Exact native record retains source authorization and document snapshots.",
+      "dispositionAtBaseline": "crm-native-history"
+    },
+    {
+      "id": "sales-history.invoice",
+      "kind": "table",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/crm/partner-sales-history.tsx"
+      ],
+      "dataSource": "Sales-owned FinanceIssuedInvoice behind the existing legacy route and scoped shared company identity.",
+      "api": [
+        "GET /api/projects/:projectId/finance/sales/partners/:id/history?kind=invoice",
+        "GET /api/projects/:projectId/finance/sales/records/invoice/:id"
+      ],
+      "permissions": [
+        "sales.read"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "detail"
+      ],
+      "saveBoundary": "Read-only cursor paging. Exact native record retains source authorization and document snapshots.",
+      "dispositionAtBaseline": "crm-native-history"
+    },
+    {
+      "id": "open-items-and-finance-history",
+      "kind": "component",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/crm/partner-finance-history.tsx",
+        "docs/erp/requirements/ap02-status-matrix.md"
+      ],
+      "dataSource": "Scoped open documents, posted invoices, payments, credits and turnover.",
+      "api": [
+        "GET /api/projects/:projectId/finance/partners/:id/history",
+        "GET /api/projects/:projectId/finance/partners/:id/turnover"
+      ],
+      "permissions": [
+        "sales.read",
+        "finance.read"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales",
+        "module:finance"
+      ],
+      "nativeViews": [
+        "detail"
+      ],
+      "saveBoundary": "Read-only Finance projection; source records and any edits remain in Finance.",
+      "dispositionAtBaseline": "crm-native-history"
+    },
+    {
+      "id": "logistics-history",
+      "kind": "component",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/crm/partner-logistics-history.tsx",
+        "docs/erp/requirements/ap02-status-matrix.md"
+      ],
+      "dataSource": "Native shipments and returns by exact partner.",
+      "api": [
+        "GET /api/projects/:projectId/finance/shipping/partners/:id/history"
+      ],
+      "permissions": [
+        "sales.read",
+        "logistics.read"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales",
+        "module:logistics"
+      ],
+      "nativeViews": [
+        "detail"
+      ],
+      "saveBoundary": "Read-only Logistics projection; exact record opens in Logistics.",
+      "dispositionAtBaseline": "crm-native-history"
+    },
+    {
+      "id": "change-history",
+      "kind": "component",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/crm/partner-change-history.tsx",
+        "docs/erp/requirements/ap02-status-matrix.md"
+      ],
+      "dataSource": "CRM owner projection of source-authorized allowlisted mutation events.",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id/changes"
+      ],
+      "permissions": [
+        "sales.read",
+        "CRM owner permission",
+        "Source-module authorization before paging"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales",
+        "ORBIT_CRM",
+        "module:crm"
+      ],
+      "nativeViews": [
+        "detail"
+      ],
+      "saveBoundary": "Read-only. No event payload values.",
+      "dispositionAtBaseline": "crm-native-history"
+    },
+    {
+      "id": "communication-and-notes",
+      "kind": "component",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/crm/partner-editor.tsx",
+        "docs/erp/requirements/ap02-status-matrix.md"
+      ],
+      "dataSource": "CRM conversation notes and role-scoped internal notes.",
+      "api": [
+        "GET /api/projects/:projectId/crm/partners/:id/notes",
+        "POST /api/projects/:projectId/crm/partners/:id/notes"
+      ],
+      "permissions": [
+        "sales.read",
+        "crm.read",
+        "note audience and owner/author checks"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "detail"
+      ],
+      "saveBoundary": "Independent note writes and retention remain entirely in native CRM.",
+      "dispositionAtBaseline": "crm-native"
+    },
+    {
+      "id": "tax-identifiers",
+      "kind": "editor",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/crm/partner-editor.tsx",
+        "docs/erp/requirements/ap02-status-matrix.md"
+      ],
+      "dataSource": "CRM-scoped VAT and national tax identifiers, with separate issuing countries.",
+      "api": [
+        "/api/projects/:projectId/crm/partners/:id/tax-identifiers"
+      ],
+      "permissions": [
+        "sales.read",
+        "Sensitive CRM owner permission"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales",
+        "ORBIT_CRM",
+        "module:crm"
+      ],
+      "nativeViews": [
+        "detail"
+      ],
+      "saveBoundary": "Dedicated CRM edit and version checks, outside Sales profile.",
+      "dispositionAtBaseline": "protected-native"
+    },
+    {
+      "id": "debtor-number",
+      "kind": "editor",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/crm/partner-editor.tsx",
+        "docs/erp/requirements/ap02-status-matrix.md"
+      ],
+      "dataSource": "Immutable Finance partner number, independently allocated and scope checked.",
+      "api": [
+        "/api/projects/:projectId/finance/partners/:id/accounting-numbers"
+      ],
+      "permissions": [
+        "sales.read",
+        "Finance role; assignment requires owner"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales",
+        "module:finance"
+      ],
+      "nativeViews": [
+        "detail"
+      ],
+      "saveBoundary": "Independent Finance assignment and audit.",
+      "dispositionAtBaseline": "protected-native"
+    },
+    {
+      "id": "create-profile",
+      "kind": "action",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-create-dialog.tsx",
+        "apps/api/src/modules/sales/customer-master-routes.ts",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "Native match picker, new business/person name/type, explicit distinct confirmation, existing partner ID or transactional new shared identity. Project number is allocated atomically.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customer-partners",
+        "POST /api/projects/:projectId/sales/customers"
+      ],
+      "permissions": [
+        "sales.read",
+        "sales.write"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "list"
+      ],
+      "saveBoundary": "Protected native dialog and server create transaction. Existing same-role profile guarded.",
+      "dispositionAtBaseline": "protected-native"
+    },
+    {
+      "id": "save-or-discard-profile",
+      "kind": "action",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-workspace.tsx",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": "Existing current Sales draft and confirmed record.",
+      "api": [
+        "PATCH /api/projects/:projectId/sales/customers/:id"
+      ],
+      "permissions": [
+        "sales.read",
+        "sales.write"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "SalesCustomerProfile sparse PATCH with the loaded version. One in-memory Sales draft across native tabs, quick view and full detail. Blank changed fields explicitly clear; omitted fields stay intact.",
+      "dispositionAtBaseline": "protected-native"
+    },
+    {
+      "id": "create-offer",
+      "kind": "action",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-workspace.tsx",
+        "docs/erp/requirements/ap02-status-matrix.md"
+      ],
+      "dataSource": "Open native Sales offer editor with exact customer ID; eligible when the profile is active, global partner unblocked, and Sales write granted.",
+      "api": [
+        "GET /api/projects/:projectId/sales/offer-defaults",
+        "POST /api/projects/:projectId/finance/sales/offers"
+      ],
+      "permissions": [
+        "sales.read",
+        "sales.write"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "Link renders no write. Native offer owns explicit save, address/default snapshots and prior company reference.",
+      "dispositionAtBaseline": "protected-native"
+    },
+    {
+      "id": "customer-groups",
+      "kind": "editor",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-workspace.tsx",
+        "apps/api/src/modules/sales/customer-master-routes.ts"
+      ],
+      "dataSource": "SalesCustomerGroup scope, immutable code, name, optional description, active/archive, version.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customer-groups",
+        "POST /api/projects/:projectId/sales/customer-groups",
+        "PATCH /api/projects/:projectId/sales/customer-groups/:id"
+      ],
+      "permissions": [
+        "sales.read",
+        "sales.write"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "list"
+      ],
+      "saveBoundary": "Directory and settings dialog write their own entity with independent version; existing archived links retained.",
+      "dispositionAtBaseline": "protected-native"
+    },
+    {
+      "id": "sales-territories",
+      "kind": "editor",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-territories.tsx",
+        "apps/api/src/modules/sales/customer-master-routes.ts"
+      ],
+      "dataSource": "SalesTerritory scope, immutable code, name, active/archive, version, name/code search.",
+      "api": [
+        "GET /api/projects/:projectId/sales/customer-territories",
+        "POST /api/projects/:projectId/sales/customer-territories",
+        "PATCH /api/projects/:projectId/sales/customer-territories/:id"
+      ],
+      "permissions": [
+        "sales.read",
+        "sales.write",
+        "sales.settings"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "list"
+      ],
+      "saveBoundary": "Independent managed list and edit with version guard. Customer assignment is in the sparse profile draft.",
+      "dispositionAtBaseline": "protected-native"
+    },
+    {
+      "id": "customer-numbering",
+      "kind": "editor",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "apps/web/src/modules/sales/customer-workspace.tsx",
+        "apps/api/src/modules/sales/customer-master-routes.ts"
+      ],
+      "dataSource": "SalesCustomerNumber format prefix/width/version and explicit batch legacy alias assignment.",
+      "api": [
+        "/api/projects/:projectId/sales/customer-numbering"
+      ],
+      "permissions": [
+        "sales.read",
+        "sales.write",
+        "sales.settings"
+      ],
+      "license": [
+        "ORBIT_SALES",
+        "module:sales"
+      ],
+      "nativeViews": [
+        "list"
+      ],
+      "saveBoundary": "Native preview and separately confirmed atomic apply. Existing canonical IDs/numbers and snapshots are preserved.",
+      "dispositionAtBaseline": "protected-native"
+    },
+    {
+      "id": "birth-date",
+      "kind": "missing-domain-capability",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "docs/erp/requirements/ap02-status-matrix.md",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": null,
+      "api": [],
+      "permissions": [],
+      "license": [
+        "Owning domain to be determined or verified"
+      ],
+      "nativeViews": [],
+      "saveBoundary": null,
+      "dispositionAtBaseline": "not-implemented",
+      "exception": "KUN-015 requires purpose and retention; no Sales profile field."
+    },
+    {
+      "id": "document-language",
+      "kind": "missing-domain-capability",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "docs/erp/requirements/ap02-status-matrix.md",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": null,
+      "api": [],
+      "permissions": [],
+      "license": [
+        "Owning domain to be determined or verified"
+      ],
+      "nativeViews": [],
+      "saveBoundary": null,
+      "dispositionAtBaseline": "not-implemented",
+      "exception": "No native Sales customer default in the profile schema or patch contract."
+    },
+    {
+      "id": "tax-classification-and-exemption",
+      "kind": "missing-domain-capability",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "docs/erp/requirements/ap02-status-matrix.md",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": null,
+      "api": [],
+      "permissions": [],
+      "license": [
+        "Owning domain to be determined or verified"
+      ],
+      "nativeViews": [],
+      "saveBoundary": null,
+      "dispositionAtBaseline": "not-implemented",
+      "exception": "KUN-030/031 rules and snapshots are unimplemented."
+    },
+    {
+      "id": "customer-price-lists-discounts-and-special-prices",
+      "kind": "missing-domain-capability",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "docs/erp/requirements/ap02-status-matrix.md",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": null,
+      "api": [],
+      "permissions": [],
+      "license": [
+        "Owning domain to be determined or verified"
+      ],
+      "nativeViews": [],
+      "saveBoundary": null,
+      "dispositionAtBaseline": "not-implemented",
+      "exception": "KUN-033/034/035 have no native profile assignment or pricing workflow."
+    },
+    {
+      "id": "credit-limit-and-hold",
+      "kind": "missing-domain-capability",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "docs/erp/requirements/ap02-status-matrix.md",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": null,
+      "api": [],
+      "permissions": [],
+      "license": [
+        "Owning domain to be determined or verified"
+      ],
+      "nativeViews": [],
+      "saveBoundary": null,
+      "dispositionAtBaseline": "not-implemented",
+      "exception": "KUN-041/042/043 require approved Finance exposure, holds and reminders."
+    },
+    {
+      "id": "bank-data-and-sepa",
+      "kind": "missing-domain-capability",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "docs/erp/requirements/ap02-status-matrix.md",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": null,
+      "api": [],
+      "permissions": [],
+      "license": [
+        "Owning domain to be determined or verified"
+      ],
+      "nativeViews": [],
+      "saveBoundary": null,
+      "dispositionAtBaseline": "not-implemented",
+      "exception": "KUN-044/045 have no protected profile relation or mandate workflow."
+    },
+    {
+      "id": "preferred-carrier",
+      "kind": "missing-domain-capability",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "docs/erp/requirements/ap02-status-matrix.md",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": null,
+      "api": [],
+      "permissions": [],
+      "license": [
+        "Owning domain to be determined or verified"
+      ],
+      "nativeViews": [],
+      "saveBoundary": null,
+      "dispositionAtBaseline": "not-implemented",
+      "exception": "KUN-046 retains native Logistics carrier decisions; no customer-level standard carrier."
+    },
+    {
+      "id": "representatives-and-commissions",
+      "kind": "missing-domain-capability",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "docs/erp/requirements/ap02-status-matrix.md",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": null,
+      "api": [],
+      "permissions": [],
+      "license": [
+        "Owning domain to be determined or verified"
+      ],
+      "nativeViews": [],
+      "saveBoundary": null,
+      "dispositionAtBaseline": "not-implemented",
+      "exception": "KUN-049 lacks a representative assignment model. A Sales employee assignment is implemented separately."
+    },
+    {
+      "id": "linked-email-and-consent",
+      "kind": "missing-domain-capability",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "docs/erp/requirements/ap02-status-matrix.md",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": null,
+      "api": [],
+      "permissions": [],
+      "license": [
+        "Owning domain to be determined or verified"
+      ],
+      "nativeViews": [],
+      "saveBoundary": null,
+      "dispositionAtBaseline": "not-implemented",
+      "exception": "KUN-053/068/069 lack stable linked mail and consent/subscription contracts."
+    },
+    {
+      "id": "repair-and-warranty",
+      "kind": "missing-domain-capability",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "docs/erp/requirements/ap02-status-matrix.md",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": null,
+      "api": [],
+      "permissions": [],
+      "license": [
+        "Owning domain to be determined or verified"
+      ],
+      "nativeViews": [],
+      "saveBoundary": null,
+      "dispositionAtBaseline": "not-implemented",
+      "exception": "KUN-062/063 require native Service records and links."
+    },
+    {
+      "id": "external-ids-and-sales-channels",
+      "kind": "missing-domain-capability",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "docs/erp/requirements/ap02-status-matrix.md",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": null,
+      "api": [],
+      "permissions": [],
+      "license": [
+        "Owning domain to be determined or verified"
+      ],
+      "nativeViews": [],
+      "saveBoundary": null,
+      "dispositionAtBaseline": "not-implemented",
+      "exception": "KUN-065/066/067 need scoped Commerce mappings to identify external history."
+    },
+    {
+      "id": "custom-fields-and-tags",
+      "kind": "missing-domain-capability",
+      "module": "sales",
+      "entity": "customer",
+      "source": [
+        "docs/erp/requirements/ap02-status-matrix.md",
+        "apps/api/src/modules/sales/customer-master.ts"
+      ],
+      "dataSource": null,
+      "api": [],
+      "permissions": [],
+      "license": [
+        "Owning domain to be determined or verified"
+      ],
+      "nativeViews": [],
+      "saveBoundary": null,
+      "dispositionAtBaseline": "not-implemented",
+      "exception": "KUN-071/072 need a typed partner field and taxonomy policy."
+    }
+  ]
+}

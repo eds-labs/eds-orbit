@@ -33,6 +33,15 @@ import {
   type TableView,
 } from "@/platform/ui/record-workspace";
 import { useRecordTransition } from "@/platform/ui/record-transition";
+import { ErpStudioLayoutTools, useErpStudioLayout } from "@/platform/studio/erp-layout";
+import { EmbeddedErpStudioTable } from "@/platform/studio/embedded-erp-table";
+import {
+  partnerDetailStandardLayout,
+  partnerDetailStudioView,
+  partnerQuickEditStandardLayout,
+  partnerQuickEditStudioView,
+  partnerStudioPanelId,
+} from "../../../../../packages/studio/src/crm-partner.ts";
 import { MasterDetailWorkspace } from "@/platform/ui/master-detail-workspace";
 import { PartnerQuickStudio, usePartnerQuickLayout } from "./partner-quick-studio";
 import { quickPartnerStudioViewKey } from "../../../../../packages/studio/src/crm-quick.ts";
@@ -48,7 +57,7 @@ import {
   useStudioTable,
 } from "@/platform/studio/table-runtime";
 import { studioTableFilterValues } from "../../../../../packages/studio/src/table.ts";
-import { partnerListTable } from "../../../../../packages/studio/src/table-references.ts";
+import { partnerAddressesTable, partnerContactsTable, partnerListTable } from "../../../../../packages/studio/src/table-references.ts";
 import { StudioNativeFilters } from "@/platform/studio/table-native-filters";
 import { partnerTableDefaults, type PartnerStatus, type PartnerView } from "./partner-table-layout";
 import { studioViewHref } from "@/platform/studio/paths";
@@ -57,6 +66,7 @@ import {
   visibleStudioNode,
 } from "@/platform/studio/layout-navigation";
 import {
+  StudioLayoutRuntime,
   studioNodeReachable,
   useStudioNavigation,
 } from "@/platform/studio/layout-runtime";
@@ -70,8 +80,10 @@ import {
   studioFieldVisible,
   validateStudioLayout,
   type StudioField,
+  type StudioComplexComponent,
+  type StudioMode,
 } from "../../../../../packages/studio/src/layout.ts";
-import { accessReaches } from "@/platform/shell/routes";
+import { accessReaches, moduleUsable } from "@/platform/shell/routes";
 import { useShell } from "@/platform/shell/shell-context";
 import { useFinanceAccess } from "./access";
 import { PartnerProfiles } from "./partner-profiles";
@@ -79,6 +91,7 @@ import { PartnerChangeHistory } from "./partner-change-history";
 import { PartnerNotes } from "./partner-notes";
 import { PartnerCalendarHistory } from "./partner-calendar-history";
 import { PartnerContractHistory } from "./partner-contract-history";
+import { PartnerAccountingNumbers } from "./partner-accounting-numbers";
 import { PartnerFinanceHistory } from "./partner-finance-history";
 import { PartnerLogisticsHistory } from "./partner-logistics-history";
 import { PartnerPurchasingHistory } from "./partner-purchasing-history";
@@ -92,9 +105,11 @@ import {
   partnerChange,
   partnerContactConditions,
   partnerContactDraftIssues,
+  PartnerDraftField,
   PartnerEditor,
   type Draft,
   type Partner,
+  type PartnerChild,
   type PartnerRow,
   type Section,
 } from "./partner-editor";
@@ -117,6 +132,16 @@ type PartnerSection =
   | "conversation"
   | "customer_internal"
   | "supplier_internal";
+const partnerSections = [
+  "identity", "addresses", "contacts", "sales", "finance", "tax", "logistics",
+  "contracts", "support", "changes", "purchasing", "tasks", "calendar",
+  "conversation", "customer_internal", "supplier_internal",
+] as const satisfies readonly PartnerSection[];
+
+function isPartnerSection(value: string | null | undefined): value is PartnerSection {
+  return partnerSections.some((section) => section === value);
+}
+
 function isPartnerColumn(id: string): id is Column {
   return columns.some((column) => column === id);
 }
@@ -279,18 +304,22 @@ export function PartnerWorkspace() {
   const params = useSearchParams();
   const parameter = z.uuid().safeParse(params?.get("partner"));
   const section = params?.get("section");
-  const initialSection: Section =
-    section === "addresses" || section === "contacts" ? section : "identity";
+  const initialSection = isPartnerSection(section) ? section : "identity";
+  const initialQuick = params?.get("quick") === "1";
+  const initialNative = params?.get("native") === "1";
   const partnerId = parameter.success ? parameter.data : null;
   const contact = z.uuid().safeParse(params?.get("contact"));
   const contactId =
     initialSection === "contacts" && contact.success ? contact.data : null;
   return (
     <ScopedWorkspace
-      key={`${project.id}:${partnerId ?? ""}:${initialSection}:${contactId ?? ""}`}
+      key={`${project.id}:${partnerId ?? ""}:${initialSection}:${contactId ?? ""}:${initialQuick}:${initialNative}`}
       initialPartnerId={partnerId}
       initialSection={initialSection}
+      initialStudioSection={isPartnerSection(section) ? section : undefined}
       initialContactId={contactId}
+      initialQuick={initialQuick}
+      initialNative={initialNative}
     />
   );
 }
@@ -298,15 +327,23 @@ export function PartnerWorkspace() {
 function ScopedWorkspace({
   initialPartnerId,
   initialSection,
+  initialStudioSection,
   initialContactId,
+  initialQuick,
+  initialNative,
 }: {
   initialPartnerId: string | null;
-  initialSection: Section;
+  initialSection: PartnerSection;
+  initialStudioSection?: PartnerSection;
   initialContactId: string | null;
+  initialQuick: boolean;
+  initialNative: boolean;
 }) {
   const { project, locale, identity } = useWorkspace();
   const { modules, features } = useShell();
-  const quickEnabled = features?.studioQuickEdit === true;
+  const partnerStudioEnabled = features?.studioPartnerFull === true;
+  const legacyQuickEnabled = features?.studioQuickEdit === true;
+  const quickEnabled = partnerStudioEnabled || legacyQuickEnabled;
   const { owner, write } = useFinanceAccess();
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const base = `/projects/${project.id}/crm/partners`;
@@ -316,9 +353,28 @@ function ScopedWorkspace({
   const [status, setStatus] = useState<PartnerStatus>("");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState(initialPartnerId);
-  const [full, setFull] = useState(initialPartnerId !== null);
-  const quickLayout = usePartnerQuickLayout(project.id, quickEnabled && Boolean(selected) && !full);
-  const studioEnabled = features?.studioTables === true;
+  const [full, setFull] = useState(initialPartnerId !== null && !initialQuick);
+  const [nativeFull, setNativeFull] = useState(initialNative || Boolean(initialContactId));
+  const [standardRepair, setStandardRepair] = useState(false);
+  const [legacyPreview, setLegacyPreview] = useState(false);
+  const quickLayout = usePartnerQuickLayout(
+    project.id,
+    legacyQuickEnabled && Boolean(selected) && !full && (!partnerStudioEnabled || legacyPreview),
+  );
+  const fullEditStudio = useErpStudioLayout(
+    project.id, partnerStudioEnabled && Boolean(selected) && full && !nativeFull,
+    partnerDetailStudioView, locale, partnerDetailStandardLayout,
+  );
+  const quickEditStudio = useErpStudioLayout(
+    project.id, partnerStudioEnabled && Boolean(selected) && !full,
+    partnerQuickEditStudioView, locale, partnerQuickEditStandardLayout,
+  );
+  const partnerStudio = full ? fullEditStudio : quickEditStudio;
+  const partnerStudioView = full ? partnerDetailStudioView : partnerQuickEditStudioView;
+  const partnerLayout = standardRepair && partnerStudio.layout
+    ? full ? partnerDetailStandardLayout(locale) : partnerQuickEditStandardLayout(locale)
+    : partnerStudio.layout;
+  const studioEnabled = partnerStudioEnabled || features?.studioTables === true;
   const studio = useStudioTable(project.id, partnerListTable.id, studioEnabled);
   const studioLayout = studioEnabled && studio.definition ? studio.layout : undefined;
   const preferences = usePartnerPreferences(base + "/list-preference", studio.ready && !studioLayout);
@@ -362,6 +418,8 @@ function ScopedWorkspace({
     initialSection,
   );
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [identityIssue, setIdentityIssue] = useState("");
+  const [duplicateName, setDuplicateName] = useState(false);
   const [studioValidationRequested, setStudioValidationRequested] =
     useState(false);
   const [studioErrorFieldId, setStudioErrorFieldId] =
@@ -403,7 +461,7 @@ function ScopedWorkspace({
   }>(listPath);
   const detailPath = selected ? base + "/" + selected : null;
   const detail = useResource<Partner>(detailPath);
-  const partner = detail.error
+  const partner = detail.error && detail.errorPath === detailPath
     ? null
     : snapshot?.id === selected
       ? snapshot
@@ -417,6 +475,7 @@ function ScopedWorkspace({
 
   function reportFailure(reason: unknown) {
     const code = reason instanceof ApiError ? reason.code : "";
+    setDuplicateName(code === "PARTNER_NAME_CONFLICT");
     setError(
       code === "VERSION_CONFLICT"
         ? L(
@@ -456,6 +515,8 @@ function ScopedWorkspace({
   }
 
   function resetStudioValidation() {
+    setIdentityIssue("");
+    setDuplicateName(false);
     setStudioValidationRequested(false);
     setStudioErrorFieldId(undefined);
     setStudioRepairLayout(false);
@@ -467,7 +528,11 @@ function ScopedWorkspace({
     resetStudioValidation();
   }
   function save() {
-    if (!draft || !partner || !detailPath) return Promise.resolve(false);
+    if (!draft || !partner || !detailPath || !write) return Promise.resolve(false);
+    if (partnerLayout && draft.section === "identity" && !String(draft.fields.name).trim()) {
+      setIdentityIssue(L("Gib einen Namen ein.", "Enter a name."));
+      return Promise.resolve(false);
+    }
     if (studioDraft) {
       const issues = partnerContactDraftIssues(draft, locale);
       if (issues.length) {
@@ -514,7 +579,10 @@ function ScopedWorkspace({
       setSnapshot(null);
       setError("");
       setMessage("");
-      setSection(quickEnabled ? "studio-summary" : "identity");
+      setStandardRepair(false);
+      setNativeFull(false);
+      setLegacyPreview(false);
+      setSection(legacyQuickEnabled && !partnerStudioEnabled ? "studio-summary" : "identity");
     });
   }
 
@@ -650,14 +718,14 @@ function ScopedWorkspace({
   );
   const showMore =
     !full && requestedSection === "more" && otherGroups.length > 0;
-  const showQuickStudio = quickEnabled && !full && requestedSection === "studio-summary";
+  const showQuickStudio = legacyQuickEnabled && !full && requestedSection === "studio-summary";
   const section = showMore || showQuickStudio ? null : (activeSection?.id ?? "identity");
   const contactStudioPath = useProfiledStudioPath(project.id,
     features?.studioPartner &&
-    full &&
+    (full || Boolean(partnerLayout)) &&
     write &&
     partner &&
-    section === "contacts"
+    (section === "contacts" || draft?.section === "contacts")
       ? studioDetailPath(project.id, partnerContactStudioView.key) + "/active"
       : null);
   const contactStudio = useResource<{
@@ -738,6 +806,7 @@ function ScopedWorkspace({
     conditionSources: partnerContactStudioView.conditionSources,
     errorFieldId: activeStudioErrorFieldId,
     canOpen: canOpenStudioNode,
+    syncUrl: !partnerLayout,
   });
 
   useEffect(() => {
@@ -791,7 +860,7 @@ function ScopedWorkspace({
     });
   }
 
-  const quickTabs: Choice<Section | "more" | "studio-summary">[] = quickEnabled
+  const quickTabs: Choice<Section | "more" | "studio-summary">[] = legacyQuickEnabled
     ? [{ id: "studio-summary", label: L("Studio-Übersicht", "Studio overview") }, ...core]
     : [...core];
   if (otherGroups.length)
@@ -890,179 +959,224 @@ function ScopedWorkspace({
     </>
   );
   const editLabel = L("Bearbeiten", "Edit");
+  const mode: StudioMode = draft?.section === "identity" ? "edit" : "view";
+  const finance = modules.find(({ id }) => id === "finance");
+  const canReadPartnerComponent = (component: StudioComplexComponent) => {
+    switch (component.id) {
+      case partnerStudioPanelId("profiles"):
+      case partnerStudioPanelId("addresses"):
+      case partnerStudioPanelId("contacts"):
+        return true;
+      case partnerStudioPanelId("accounting"):
+        return Boolean(finance && moduleUsable(finance) && accessReaches(finance.access, "editor"));
+      default:
+        return moreChoices.some(({ id }) => partnerStudioPanelId(
+          id as Parameters<typeof partnerStudioPanelId>[0],
+        ) === component.id);
+    }
+  };
+  const hasPartnerComponentLicense = (id: string) => {
+    const source = modules.find((module) => module.id === id);
+    return Boolean(source && moduleUsable(source));
+  };
+  const partnerLayoutAccess = {
+    view: partnerStudioView,
+    mode,
+    canRead: canReadContactStudioField,
+    canReadComponent: canReadPartnerComponent,
+    hasComponentLicense: hasPartnerComponentLicense,
+  };
+  const identityFieldId = identityIssue ? "erp.partner.name" : undefined;
+  const fullStudioNavigation = useStudioNavigation({
+    layout: full && partner ? partnerLayout : null,
+    locale,
+    canOpen: (node) => studioNodeReachable(node, partnerLayoutAccess),
+    initialEntryId: initialStudioSection,
+    errorFieldId: identityFieldId,
+  });
+
+  function recordHref(id: string, presentation: "quick" | "detail", entry?: string) {
+    const query = new URLSearchParams({ partner: id });
+    if (presentation === "quick") query.set("quick", "1");
+    if (entry) query.set("studioSection", entry);
+    return `/p/${encodeURIComponent(project.id)}/crm/partners?${query}`;
+  }
+
+  function startDraft(record: Partner, target: Section, child?: PartnerChild) {
+    transition.run(() => {
+      setError("");
+      setMessage("");
+      setDraft(newPartnerDraft(record, target, child));
+    });
+  }
+
+  function renderEditor(editing: Draft, embedded: boolean) {
+    return (
+      <>
+        {embedded && studioDraft && studioNavigation.rail}
+        <PartnerEditor
+          draft={editing}
+          locale={locale}
+          saving={saving}
+          onChange={setDraft}
+          onSubmit={() => void save()}
+          onCancel={discard}
+          studio={studioDraft && contactLayout ? {
+            layout: contactLayout,
+            navigation: studioNavigation,
+            issues: studioIssues,
+            conditionValues,
+            errorFieldId: activeStudioErrorFieldId,
+            repairLayout: studioRepairLayout,
+            onFocusIssue: focusStudioIssue,
+          } : undefined}
+        />
+      </>
+    );
+  }
+
+  function childActions(record: Partner, section: "addresses" | "contacts", child: PartnerChild) {
+    const label = childLabel(locale, section, child);
+    return (
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          aria-label={editLabel + " " + label}
+          onClick={() => startDraft(record, section, child)}
+        >
+          {editLabel}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          aria-label={L("Entfernen", "Remove") + " " + label}
+          onClick={() => transition.run(() => setRemoving({
+            id: child.id,
+            section,
+            version: record.version,
+          }))}
+        >
+          {L("Entfernen", "Remove")}
+        </Button>
+      </div>
+    );
+  }
+
+  function renderChildren(record: Partner, section: "addresses" | "contacts", embedded: boolean) {
+    const rows = record[section];
+    const fallback = rows.length ? (
+      <ul className="space-y-2">
+        {rows.map((child) => (
+          <li key={child.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-border p-3">
+            <span className="wrap-anywhere">
+              {childLabel(locale, section, child)}
+              {child.isDefault || child.preferred ? L(" (Standard)", " (Default)") : ""}
+            </span>
+            {write && childActions(record, section, child)}
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <p>{L("Keine CRM-Einträge vorhanden.", "No CRM records yet.")}</p>
+    );
+    return (
+      <>
+        {write && (
+          <Button type="button" onClick={() => startDraft(record, section)}>
+            {L("Hinzufügen", "Add")}
+          </Button>
+        )}
+        {embedded ? (
+          <EmbeddedErpStudioTable
+            projectId={project.id}
+            table={section === "addresses" ? partnerAddressesTable : partnerContactsTable}
+            locale={locale}
+            returnTo={recordHref(record.id, full ? "detail" : "quick", section)}
+            rows={rows}
+            rowId={(row) => row.id}
+            value={(row, id) => id === "summary" ? childLabel(locale, section, row) : row[id]}
+            actions={write ? (row) => childActions(record, section, row) : undefined}
+            fallback={fallback}
+          />
+        ) : fallback}
+      </>
+    );
+  }
+
+  function renderSection(
+    record: Partner,
+    target: PartnerSection | "profiles" | "accounting",
+    embedded = false,
+  ): ReactNode {
+    switch (target) {
+      case "sales":
+        return <PartnerSalesHistory partnerId={record.id} collapsible={false} />;
+      case "finance":
+        return <PartnerFinanceHistory partnerId={record.id} showAccountingNumbers={!embedded} />;
+      case "accounting":
+        return finance && moduleUsable(finance) && accessReaches(finance.access, "editor") ? (
+          <PartnerAccountingNumbers
+            base={`/projects/${encodeURIComponent(project.id)}/finance/partners/${encodeURIComponent(record.id)}`}
+            german={locale === "de"}
+            canAssign={finance.access === "owner"}
+          />
+        ) : null;
+      case "tax":
+        return owner ? (
+          <PartnerTaxIdentifiers
+            key={record.id}
+            path={base + "/" + record.id + "/tax-identifiers"}
+            locale={locale}
+            blocked={Boolean(record.blockedAt)}
+          />
+        ) : null;
+      case "logistics":
+        return <PartnerLogisticsHistory partnerId={record.id} />;
+      case "contracts":
+        return <PartnerContractHistory partnerId={record.id} />;
+      case "support":
+        return <PartnerSupportHistory partnerId={record.id} />;
+      case "tasks":
+        return <PartnerWorkHistory partnerId={record.id} />;
+      case "calendar":
+        return <PartnerCalendarHistory partnerId={record.id} />;
+      case "purchasing":
+        return <PartnerPurchasingHistory partnerId={record.id} />;
+      case "conversation":
+      case "customer_internal":
+      case "supplier_internal":
+        return <PartnerNotes key={`${record.id}:${target}`} partnerId={record.id} kind={target} blocked={Boolean(record.blockedAt)} />;
+      case "changes":
+        return owner ? <PartnerChangeHistory partnerId={record.id} /> : null;
+      case "profiles":
+        return <PartnerProfiles partnerId={record.id} />;
+      default:
+        if (!embedded && draft?.section === target && write) return renderEditor(draft, false);
+        if (target !== "identity") return renderChildren(record, target, embedded);
+        return (
+          <>
+            <dl className="grid gap-3 sm:grid-cols-3">
+              <div><dt>{L("Typ", "Type")}</dt><dd>{kindLabel(record.kind)}</dd></div>
+              <div><dt>{L("CRM-Etiketten", "CRM labels")}</dt><dd>{record.roles.map(roleLabel).join(", ") || "—"}</dd></div>
+              <div><dt>{L("Partnersperre", "Partner block")}</dt><dd>{statusLabel(record.blockedAt)}</dd></div>
+            </dl>
+            <PartnerProfiles partnerId={record.id} />
+            {write && <Button type="button" onClick={() => startDraft(record, target)}>{editLabel}</Button>}
+          </>
+        );
+    }
+  }
+
   const body =
     partner && section ? (
       <div className="min-w-0 space-y-4">
         {!creating && !removing && feedback}
-        {section === "sales" ? (
-          <PartnerSalesHistory partnerId={partner.id} collapsible={false} />
-        ) : section === "finance" ? (
-          <PartnerFinanceHistory partnerId={partner.id} />
-        ) : section === "tax" ? (
-          owner ? (
-            <PartnerTaxIdentifiers
-              key={partner.id}
-              path={base + "/" + partner.id + "/tax-identifiers"}
-              locale={locale}
-              blocked={Boolean(partner.blockedAt)}
-            />
-          ) : null
-        ) : section === "logistics" ? (
-          <PartnerLogisticsHistory partnerId={partner.id} />
-        ) : section === "contracts" ? (
-          <PartnerContractHistory partnerId={partner.id} />
-        ) : section === "support" ? (
-          <PartnerSupportHistory partnerId={partner.id} />
-        ) : section === "tasks" ? (
-          <PartnerWorkHistory partnerId={partner.id} />
-        ) : section === "calendar" ? (
-          <PartnerCalendarHistory partnerId={partner.id} />
-        ) : section === "purchasing" ? (
-          <PartnerPurchasingHistory partnerId={partner.id} />
-        ) : section === "conversation" ||
-          section === "customer_internal" ||
-          section === "supplier_internal" ? (
-          <PartnerNotes
-            key={`${partner.id}:${section}`}
-            partnerId={partner.id}
-            kind={section}
-            blocked={Boolean(partner.blockedAt)}
-          />
-        ) : section === "changes" ? (
-          owner ? (
-            <PartnerChangeHistory partnerId={partner.id} />
-          ) : null
-        ) : draft?.section === section && write ? (
-          <PartnerEditor
-            draft={draft}
-            locale={locale}
-            saving={saving}
-            onChange={setDraft}
-            onSubmit={() => void save()}
-            onCancel={discard}
-            studio={
-              studioDraft && contactLayout
-                ? {
-                    layout: contactLayout,
-                    navigation: studioNavigation,
-                    issues: studioIssues,
-                    conditionValues,
-                    errorFieldId: activeStudioErrorFieldId,
-                    repairLayout: studioRepairLayout,
-                    onFocusIssue: focusStudioIssue,
-                  }
-                : undefined
-            }
-          />
-        ) : section === "identity" ? (
-          <>
-            <dl className="grid gap-3 sm:grid-cols-3">
-              <div>
-                <dt>{L("Typ", "Type")}</dt>
-                <dd>{kindLabel(partner.kind)}</dd>
-              </div>
-              <div>
-                <dt>{L("CRM-Etiketten", "CRM labels")}</dt>
-                <dd>{partner.roles.map(roleLabel).join(", ") || "—"}</dd>
-              </div>
-              <div>
-                <dt>{L("Partnersperre", "Partner block")}</dt>
-                <dd>{statusLabel(partner.blockedAt)}</dd>
-              </div>
-            </dl>
-            <PartnerProfiles partnerId={partner.id} />
-            {write && (
-              <Button
-                type="button"
-                onClick={() =>
-                  transition.run(() =>
-                    setDraft(newPartnerDraft(partner, section)),
-                  )
-                }
-              >
-                {editLabel}
-              </Button>
-            )}
-          </>
-        ) : (
-          <>
-            {write && (
-              <Button
-                type="button"
-                onClick={() =>
-                  transition.run(() =>
-                    setDraft(newPartnerDraft(partner, section)),
-                  )
-                }
-              >
-                {L("Hinzufügen", "Add")}
-              </Button>
-            )}
-            {partner[section].length === 0 && (
-              <p>{L("Keine CRM-Einträge vorhanden.", "No CRM records yet.")}</p>
-            )}
-            <ul className="space-y-2">
-              {partner[section].map((child) => (
-                <li
-                  key={child.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded border border-border p-3"
-                >
-                  <span className="break-all">
-                    {childLabel(locale, section, child)}
-                    {child.isDefault || child.preferred
-                      ? L(" (Standard)", " (Default)")
-                      : ""}
-                  </span>
-                  {write && (
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        aria-label={
-                          editLabel + " " + childLabel(locale, section, child)
-                        }
-                        onClick={() =>
-                          transition.run(() =>
-                            setDraft(newPartnerDraft(partner, section, child)),
-                          )
-                        }
-                      >
-                        {editLabel}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        aria-label={
-                          L("Entfernen", "Remove") +
-                          " " +
-                          childLabel(locale, section, child)
-                        }
-                        onClick={() =>
-                          transition.run(() =>
-                            setRemoving({
-                              id: child.id,
-                              section,
-                              version: partner.version,
-                            }),
-                          )
-                        }
-                      >
-                        {L("Entfernen", "Remove")}
-                      </Button>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
+        {renderSection(partner, section)}
       </div>
     ) : partner ? null : detail.error ? (
       <Alert kind="error">
-        {L(
-          "Partnerdaten konnten nicht geladen werden.",
-          "Could not load partner details.",
-        )}
+        {L("Partnerdaten konnten nicht geladen werden.", "Could not load partner details.")}
       </Alert>
     ) : selected ? (
       <Loading />
@@ -1070,7 +1184,109 @@ function ScopedWorkspace({
       <Empty title={L("Partner auswählen", "Select a partner")} />
     );
 
-  const quickContents = <RecordTabs
+  const eligibleSections = ["profiles", "accounting", ...partnerSections] as const;
+  const studioRecord = partner && partnerLayout ? (
+    <section className="min-w-0 space-y-4" aria-label={partnerStudioView.label[locale]}>
+      <div className="flex flex-wrap items-center gap-2">
+        <ErpStudioLayoutTools
+          projectId={project.id}
+          locale={locale}
+          viewKey={partnerStudioView.key}
+          returnTo={recordHref(partner.id, full ? "detail" : "quick", fullStudioNavigation.selectionId ?? undefined)}
+          active={partnerStudio.active}
+          hideLinks={Boolean(draft)}
+        />
+        {write && !draft && (
+          <Button type="button" variant="outline" onClick={() => {
+            startDraft(partner, "identity");
+            if (full) fullStudioNavigation.activateError("erp.partner.name");
+          }}>
+            {L("Identität bearbeiten", "Edit identity")}
+          </Button>
+        )}
+        <Button type="button" variant="ghost" aria-pressed={standardRepair} onClick={() => setStandardRepair((value) => !value)}>
+          {standardRepair ? L("Eigenes Layout", "Configured layout") : L("Standardlayout öffnen", "Open standard layout")}
+        </Button>
+        {full && !draft && (
+          <Button type="button" variant="ghost" onClick={() => setNativeFull(true)}>
+            {L("Native Partneransicht", "Native partner view")}
+          </Button>
+        )}
+      </div>
+      {!creating && !removing && feedback}
+      {draft && draft.section !== "identity" && write && renderEditor(draft, true)}
+      {draft?.section === "identity" && write && (
+        <div className="space-y-2">
+          {identityIssue && <Alert kind="error">{identityIssue}</Alert>}
+          {duplicateName && (
+            <PartnerDraftField binding="confirmDistinct" draft={draft} locale={locale} onChange={setDraft} editable={!saving} />
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" disabled={saving} onClick={() => void save()}>{L("Speichern", "Save")}</Button>
+            <Button type="button" variant="outline" disabled={saving} onClick={discard}>{L("Verwerfen", "Discard")}</Button>
+          </div>
+        </div>
+      )}
+      <StudioLayoutRuntime
+        key={`${partner.id}:${partnerStudioView.key}`}
+        {...partnerLayoutAccess}
+        layout={partnerLayout}
+        locale={locale}
+        navigation={full ? fullStudioNavigation : undefined}
+        retainPanels
+        errorFieldId={identityFieldId}
+        canWrite={(field) => write && !saving && field.writePermission === "crm.write"}
+        renderField={(node, field, editable) => {
+          const label = node.label ?? field.label[locale];
+          if (editable && draft?.section === "identity") {
+            return (
+              <PartnerDraftField
+                binding={field.binding}
+                draft={draft}
+                locale={locale}
+                label={label}
+                helpText={node.helpText}
+                issue={field.binding === "name" ? identityIssue || undefined : undefined}
+                onChange={(next) => {
+                  setIdentityIssue("");
+                  setDraft(next);
+                }}
+              />
+            );
+          }
+          const value = ({
+            name: partner.name,
+            kind: kindLabel(partner.kind),
+            blocked: statusLabel(partner.blockedAt),
+            roles: partner.roles.map(roleLabel).join(", ") || "—",
+            updatedAt: new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: project.timezone }).format(new Date(partner.updatedAt)),
+          } as Record<string, string>)[field.binding];
+          return <dl><dt>{label}</dt><dd>{value ?? "—"}</dd></dl>;
+        }}
+        renderComponent={(_node, component) => {
+          const key = eligibleSections.find((section) => section !== "identity" && partnerStudioPanelId(section) === component.id);
+          return key ? (
+            <div className="min-w-0 space-y-3">
+              {renderSection(partner, key, true)}
+            </div>
+          ) : null;
+        }}
+      />
+    </section>
+  ) : null;
+
+  const quickContents = studioRecord && partner && !full ? (
+    <>
+      {legacyQuickEnabled && !draft && (
+        <Button type="button" variant="ghost" aria-pressed={legacyPreview} onClick={() => setLegacyPreview((value) => !value)}>
+          {legacyPreview ? L("Schnellbearbeitung öffnen", "Open quick edit") : L("Schreibgeschützte Schnellansicht", "Read-only quick overview")}
+        </Button>
+      )}
+      {legacyQuickEnabled && legacyPreview ? (
+        <PartnerQuickStudio partner={partner} projectId={project.id} locale={locale} resource={quickLayout} />
+      ) : studioRecord}
+    </>
+  ) : <RecordTabs
     tabs={quickTabs}
     active={activeQuickTab}
     onChange={(next) => {
@@ -1100,12 +1316,13 @@ function ScopedWorkspace({
     <strong>{partner?.name ?? L("Partner", "Partner")}</strong>
     <Button ref={openButton} type="button" variant="outline" disabled={!partner} onClick={() => {
       if (showQuickStudio) setSection("identity");
+      setLegacyPreview(false);
       setFull(true);
     }}>{L("Vollansicht", "Full record")}</Button>
   </div>;
 
   const renderWorkspace = (master: ReactNode) => quickEnabled ? <MasterDetailWorkspace
-    scope={{ workspaceId: project.workspaceId, projectId: project.id, userId: identity.user.id, viewKey: quickPartnerStudioViewKey }}
+    scope={{ workspaceId: project.workspaceId, projectId: project.id, userId: identity.user.id, viewKey: partnerStudioEnabled ? partnerQuickEditStudioView.key : quickPartnerStudioViewKey }}
     locale={locale}
     master={master}
     detail={selected ? quickContents : <Empty title={L("Partner auswählen", "Select a partner")} />}
@@ -1121,7 +1338,7 @@ function ScopedWorkspace({
     <RecordWorkspace
       navigation={
         full ? (
-          (studioDraft && studioNavigation.rail) || (
+          (studioRecord ? fullStudioNavigation.rail : null) || (studioDraft && studioNavigation.rail) || (
             <PartnerNavigation
               label={L("Partnerabschnitte", "Partner sections")}
               groups={groups}
@@ -1160,18 +1377,21 @@ function ScopedWorkspace({
                   setFull(false);
                   requestAnimationFrame(() => openButton.current?.focus());
                 };
-                if (studioDraft) transition.run(back);
+                if (studioDraft && !partnerStudioEnabled) transition.run(back);
                 else back();
               }}
             >
               {L("Zurück zur Liste", "Back to list")}
             </Button>
             {features?.studioProfiles && <StudioProfilePicker projectId={project.id} locale={locale} />}
-            {partner && contactStudio.path === contactStudioPath && <StudioProfileSource profile={contactStudio.data?.profile}
+            {partnerStudioEnabled && nativeFull && (
+              <Button type="button" variant="outline" onClick={() => setNativeFull(false)}>{L("Studio-Ansicht öffnen", "Open Studio view")}</Button>
+            )}
+            {!studioRecord && partner && contactStudio.path === contactStudioPath && <StudioProfileSource profile={contactStudio.data?.profile}
               locale={locale} personalHref={contactStudio.data?.canEditPersonal || contactStudio.data?.personalHasSaved
                 ? studioPersonalViewHref(project.id, partnerContactStudioView.key, contactWorkspaceHref(project.id, partner.id))
                 : undefined} />}
-            {!draft &&
+            {!studioRecord && !draft &&
               partner &&
               resolvedContactLayout &&
               contactStudio.data?.canEdit && (
@@ -1188,7 +1408,7 @@ function ScopedWorkspace({
                   </Link>
                 </Button>
               )}
-            {studioDraft && partner && draft?.recordId && (
+            {!studioRecord && studioDraft && partner && draft?.recordId && (
               <Button asChild variant="outline">
                 <Link
                   href={contactWorkspaceHref(
@@ -1211,8 +1431,12 @@ function ScopedWorkspace({
           <h1 ref={heading} tabIndex={-1} className={styles.recordTitle}>
             {partner?.name ?? listTitle}
           </h1>
-          <h2>{activeSection?.label ?? core[0].label}</h2>
-          {body}
+          {studioRecord ?? (
+            <>
+              <h2>{activeSection?.label ?? core[0].label}</h2>
+              {body}
+            </>
+          )}
         </>
       ) : renderWorkspace(
         <>

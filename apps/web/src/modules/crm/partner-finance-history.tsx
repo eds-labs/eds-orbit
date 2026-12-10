@@ -154,9 +154,11 @@ const text = {
 export function PartnerFinanceHistory({
   partnerId,
   collapsible = false,
+  showAccountingNumbers = true,
 }: {
   partnerId: string;
   collapsible?: boolean;
+  showAccountingNumbers?: boolean;
 }) {
   const { locale, project } = useWorkspace();
   const finance = useShell().modules.find(({ id }) => id === "finance");
@@ -169,6 +171,7 @@ export function PartnerFinanceHistory({
       key={`${project.id}:${partnerId}:${finance.access}`}
       partnerId={partnerId}
       canAssignNumbers={accessReaches(finance.access, "owner")}
+      showAccountingNumbers={showAccountingNumbers}
     />
   ) : (
     <Alert>{text[locale].unavailable}</Alert>
@@ -195,9 +198,11 @@ function calendarYear(timeZone: string) {
 function FinanceHistory({
   partnerId,
   canAssignNumbers,
+  showAccountingNumbers,
 }: {
   partnerId: string;
   canAssignNumbers: boolean;
+  showAccountingNumbers: boolean;
 }) {
   const { locale, project } = useWorkspace();
   const copy = text[locale];
@@ -243,11 +248,13 @@ function FinanceHistory({
 
   return (
     <div className="work-stack">
-      <PartnerAccountingNumbers
-        base={basePath}
-        german={locale === "de"}
-        canAssign={canAssignNumbers}
-      />
+      {showAccountingNumbers && (
+        <PartnerAccountingNumbers
+          base={basePath}
+          german={locale === "de"}
+          canAssign={canAssignNumbers}
+        />
+      )}
       <Field>
         <FieldLabel htmlFor={id}>{copy.kind}</FieldLabel>
         <select

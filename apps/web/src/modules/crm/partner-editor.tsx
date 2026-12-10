@@ -33,7 +33,7 @@ export type PartnerRow = {
   version: number;
   updatedAt: string;
 };
-type PartnerChild = {
+export type PartnerChild = {
   id: string;
   kind: string;
   [field: string]: string | boolean | null;
@@ -309,6 +309,107 @@ type StudioContactEditor = {
   onFocusIssue: (fieldId: PartnerContactFieldId) => void;
 };
 
+export function PartnerDraftField({
+  binding,
+  draft,
+  locale,
+  onChange,
+  label: overrideLabel,
+  helpText,
+  issue,
+  editable = true,
+}: {
+  binding: string;
+  draft: Draft;
+  locale: Locale;
+  onChange: (draft: Draft) => void;
+  label?: string;
+  helpText?: string;
+  issue?: string;
+  editable?: boolean;
+}) {
+  const prefix = useId();
+  const field = forms[draft.section].find(({ key }) => key === binding);
+  if (!field) return null;
+  const label = overrideLabel ?? textFor(locale, field.label);
+  const id = prefix + field.key;
+  const helpId = helpText ? `${id}-help` : undefined;
+  const issueId = issue ? `${id}-issue` : undefined;
+  const describedBy =
+    [helpId, issueId].filter(Boolean).join(" ") || undefined;
+  const val = draft.fields[field.key];
+  const update = (value: string | boolean) =>
+    onChange({
+      ...draft,
+      fields: { ...draft.fields, [field.key]: value },
+    });
+  const constraints = {
+    id,
+    disabled: !editable,
+    "aria-invalid": Boolean(issue) || undefined,
+    "aria-describedby": describedBy,
+  };
+
+  return (
+    <div key={field.key}>
+      <label
+        htmlFor={id}
+        className={
+          field.type === "checkbox"
+            ? "flex min-h-11 items-center gap-2"
+            : "grid gap-1"
+        }
+      >
+        {field.type === "checkbox" && (
+          <input
+            {...constraints}
+            type="checkbox"
+            checked={Boolean(val)}
+            onChange={(event) => update(event.target.checked)}
+          />
+        )}
+        <span>{label}</span>
+        {field.options ? (
+          <select
+            {...constraints}
+            value={String(val)}
+            required={field.required}
+            onChange={(event) => update(event.target.value)}
+            className="min-h-11 rounded border border-border bg-background px-2"
+          >
+            <option value="">
+              {textFor(locale, ["Auswählen", "Choose"])}
+            </option>
+            {Object.entries(field.options).map(([key, option]) => (
+              <option key={key} value={key}>
+                {textFor(locale, option)}
+              </option>
+            ))}
+          </select>
+        ) : field.type !== "checkbox" ? (
+          <Input
+            {...constraints}
+            type={field.type ?? "text"}
+            value={String(val)}
+            required={field.required}
+            onChange={(event) => update(event.target.value)}
+          />
+        ) : null}
+      </label>
+      {helpText && (
+        <p className="field-hint" id={helpId}>
+          {helpText}
+        </p>
+      )}
+      {issue && (
+        <p className="text-sm text-destructive" id={issueId}>
+          {issue}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function PartnerEditor({
   draft,
   locale,
@@ -326,93 +427,28 @@ export function PartnerEditor({
   onCancel: () => void;
   studio?: StudioContactEditor;
 }) {
-  const prefix = useId();
   function submit(event: FormEvent) {
     event.preventDefault();
     onSubmit();
   }
   function renderField(
     field: Field,
-    label = textFor(locale, field.label),
+    label?: string,
     helpText?: string,
     editable = true,
   ) {
-    const id = prefix + field.key;
-    const helpId = helpText ? `${id}-help` : undefined;
-    const issue = studio?.issues.find(({ key }) => key === field.key);
-    const issueId = issue ? `${id}-issue` : undefined;
-    const describedBy =
-      [helpId, issueId].filter(Boolean).join(" ") || undefined;
-    const val = draft.fields[field.key];
-    const update = (value: string | boolean) =>
-      onChange({
-        ...draft,
-        fields: { ...draft.fields, [field.key]: value },
-      });
-    const constraints = {
-      id,
-      disabled: !editable,
-      "aria-invalid": Boolean(issue) || undefined,
-      "aria-describedby": describedBy,
-    };
-
     return (
-      <div key={field.key}>
-        <label
-          htmlFor={id}
-          className={
-            field.type === "checkbox"
-              ? "flex min-h-11 items-center gap-2"
-              : "grid gap-1"
-          }
-        >
-          {field.type === "checkbox" && (
-            <input
-              {...constraints}
-              type="checkbox"
-              checked={Boolean(val)}
-              onChange={(event) => update(event.target.checked)}
-            />
-          )}
-          <span>{label}</span>
-          {field.options ? (
-            <select
-              {...constraints}
-              value={String(val)}
-              required={field.required}
-              onChange={(event) => update(event.target.value)}
-              className="min-h-11 rounded border border-border bg-background px-2"
-            >
-              <option value="">
-                {textFor(locale, ["Auswählen", "Choose"])}
-              </option>
-              {Object.entries(field.options).map(([key, option]) => (
-                <option key={key} value={key}>
-                  {textFor(locale, option)}
-                </option>
-              ))}
-            </select>
-          ) : field.type !== "checkbox" ? (
-            <Input
-              {...constraints}
-              type={field.type ?? "text"}
-              value={String(val)}
-              required={field.required}
-              onChange={(event) => update(event.target.value)}
-            />
-          ) : null}
-        </label>
-        {helpText && (
-          <p className="field-hint" id={helpId}>
-            {helpText}
-          </p>
-        )}
-        {issue && (
-          <p className="text-sm text-destructive" id={issueId}>
-            {issue.message}
-          </p>
-        )}
-      </div>
+      <PartnerDraftField
+        key={field.key}
+        binding={field.key}
+        draft={draft}
+        locale={locale}
+        onChange={onChange}
+        label={label}
+        helpText={helpText}
+        issue={studio?.issues.find(({ key }) => key === field.key)?.message}
+        editable={editable}
+      />
     );
   }
   return (
