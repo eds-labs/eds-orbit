@@ -452524,6 +452524,12 @@
                       "type": "string",
                       "pattern": "^[a-f0-9]{64}$"
                     },
+                    "baseNodeIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
                     "policy": {
                       "type": "object",
                       "properties": {
@@ -452561,6 +452567,7 @@
                     "hasSaved",
                     "base",
                     "baseToken",
+                    "baseNodeIds",
                     "policy"
                   ],
                   "additionalProperties": false
@@ -452662,6 +452669,12 @@
                       "type": "string",
                       "pattern": "^[a-f0-9]{64}$"
                     },
+                    "baseNodeIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
                     "policy": {
                       "type": "object",
                       "properties": {
@@ -452699,6 +452712,7 @@
                     "hasSaved",
                     "base",
                     "baseToken",
+                    "baseNodeIds",
                     "policy"
                   ],
                   "additionalProperties": false
@@ -452907,35 +452921,6 @@
                     "type": "string",
                     "pattern": "^[a-f0-9]{64}$"
                   },
-                  "policy": {
-                    "type": "object",
-                    "properties": {
-                      "personalForm": {
-                        "type": "boolean"
-                      },
-                      "fieldOrder": {
-                        "type": "boolean"
-                      },
-                      "optionalVisibility": {
-                        "type": "boolean"
-                      },
-                      "tabOrder": {
-                        "type": "boolean"
-                      },
-                      "customGroups": {
-                        "type": "boolean"
-                      },
-                      "lockedNodeIds": {
-                        "maxItems": 128,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
-                        }
-                      }
-                    },
-                    "additionalProperties": false
-                  },
                   "layout": {
                     "type": "object",
                     "properties": {},
@@ -452945,7 +452930,6 @@
                 "required": [
                   "expectedRevision",
                   "baseToken",
-                  "policy",
                   "layout"
                 ],
                 "additionalProperties": false
@@ -453067,6 +453051,12 @@
                       "type": "string",
                       "pattern": "^[a-f0-9]{64}$"
                     },
+                    "baseNodeIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
                     "policy": {
                       "type": "object",
                       "properties": {
@@ -453104,6 +453094,7 @@
                     "hasSaved",
                     "base",
                     "baseToken",
+                    "baseNodeIds",
                     "policy"
                   ],
                   "additionalProperties": false
@@ -453205,6 +453196,12 @@
                       "type": "string",
                       "pattern": "^[a-f0-9]{64}$"
                     },
+                    "baseNodeIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
                     "policy": {
                       "type": "object",
                       "properties": {
@@ -453242,6 +453239,7 @@
                     "hasSaved",
                     "base",
                     "baseToken",
+                    "baseNodeIds",
                     "policy"
                   ],
                   "additionalProperties": false
@@ -453451,41 +453449,11 @@
                   "baseToken": {
                     "type": "string",
                     "pattern": "^[a-f0-9]{64}$"
-                  },
-                  "policy": {
-                    "type": "object",
-                    "properties": {
-                      "personalForm": {
-                        "type": "boolean"
-                      },
-                      "fieldOrder": {
-                        "type": "boolean"
-                      },
-                      "optionalVisibility": {
-                        "type": "boolean"
-                      },
-                      "tabOrder": {
-                        "type": "boolean"
-                      },
-                      "customGroups": {
-                        "type": "boolean"
-                      },
-                      "lockedNodeIds": {
-                        "maxItems": 128,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
-                        }
-                      }
-                    },
-                    "additionalProperties": false
                   }
                 },
                 "required": [
                   "expectedRevision",
-                  "baseToken",
-                  "policy"
+                  "baseToken"
                 ],
                 "additionalProperties": false
               }
@@ -453606,6 +453574,12 @@
                       "type": "string",
                       "pattern": "^[a-f0-9]{64}$"
                     },
+                    "baseNodeIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
                     "policy": {
                       "type": "object",
                       "properties": {
@@ -453643,6 +453617,7 @@
                     "hasSaved",
                     "base",
                     "baseToken",
+                    "baseNodeIds",
                     "policy"
                   ],
                   "additionalProperties": false
@@ -453744,6 +453719,12 @@
                       "type": "string",
                       "pattern": "^[a-f0-9]{64}$"
                     },
+                    "baseNodeIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
                     "policy": {
                       "type": "object",
                       "properties": {
@@ -453781,6 +453762,7 @@
                     "hasSaved",
                     "base",
                     "baseToken",
+                    "baseNodeIds",
                     "policy"
                   ],
                   "additionalProperties": false

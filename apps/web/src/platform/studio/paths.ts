@@ -34,3 +34,13 @@ export function studioViewHref(
   const path = `${studioProjectHref(projectId)}/${encodeURIComponent(viewKey)}`;
   return returnTo ? `${path}?${new URLSearchParams({ returnTo })}` : path;
 }
+
+export function studioPersonalViewHref(
+  projectId: string,
+  viewKey: string,
+  returnTo?: string,
+): string {
+  const values = new URLSearchParams({ personal: "1" });
+  if (returnTo) values.set("returnTo", returnTo);
+  return `${studioViewHref(projectId, viewKey)}?${values}`;
+}

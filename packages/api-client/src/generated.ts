@@ -192183,6 +192183,7 @@ export interface operations {
                             profileRevision: number | null;
                         };
                         baseToken: string;
+                        baseNodeIds: string[];
                         policy: {
                             personalForm?: boolean;
                             fieldOrder?: boolean;
@@ -192215,6 +192216,7 @@ export interface operations {
                             profileRevision: number | null;
                         };
                         baseToken: string;
+                        baseNodeIds: string[];
                         policy: {
                             personalForm?: boolean;
                             fieldOrder?: boolean;
@@ -192327,14 +192329,6 @@ export interface operations {
                 "application/json": {
                     expectedRevision: number;
                     baseToken: string;
-                    policy: {
-                        personalForm?: boolean;
-                        fieldOrder?: boolean;
-                        optionalVisibility?: boolean;
-                        tabOrder?: boolean;
-                        customGroups?: boolean;
-                        lockedNodeIds?: string[];
-                    };
                     layout: {
                         [key: string]: unknown;
                     };
@@ -192363,6 +192357,7 @@ export interface operations {
                             profileRevision: number | null;
                         };
                         baseToken: string;
+                        baseNodeIds: string[];
                         policy: {
                             personalForm?: boolean;
                             fieldOrder?: boolean;
@@ -192395,6 +192390,7 @@ export interface operations {
                             profileRevision: number | null;
                         };
                         baseToken: string;
+                        baseNodeIds: string[];
                         policy: {
                             personalForm?: boolean;
                             fieldOrder?: boolean;
@@ -192507,14 +192503,6 @@ export interface operations {
                 "application/json": {
                     expectedRevision: number;
                     baseToken: string;
-                    policy: {
-                        personalForm?: boolean;
-                        fieldOrder?: boolean;
-                        optionalVisibility?: boolean;
-                        tabOrder?: boolean;
-                        customGroups?: boolean;
-                        lockedNodeIds?: string[];
-                    };
                 };
             };
         };
@@ -192540,6 +192528,7 @@ export interface operations {
                             profileRevision: number | null;
                         };
                         baseToken: string;
+                        baseNodeIds: string[];
                         policy: {
                             personalForm?: boolean;
                             fieldOrder?: boolean;
@@ -192572,6 +192561,7 @@ export interface operations {
                             profileRevision: number | null;
                         };
                         baseToken: string;
+                        baseNodeIds: string[];
                         policy: {
                             personalForm?: boolean;
                             fieldOrder?: boolean;

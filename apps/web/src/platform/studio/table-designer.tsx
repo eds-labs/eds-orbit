@@ -342,6 +342,104 @@ function ColumnLibrary({
   );
 }
 
+/** Shared table designer workbench. Its parent owns the selected layout and its persistence. */
+export function StudioTableWorkbench({
+  definition,
+  layout,
+  locale,
+  editable,
+  pending = false,
+  onChange,
+}: {
+  definition: StudioTableDefinition;
+  layout: StudioTableLayout;
+  locale: Locale;
+  editable: boolean;
+  pending?: boolean;
+  onChange: (layout: StudioTableLayout) => void;
+}) {
+  const de = locale === "de";
+  const [selectedId, setSelectedId] = useState(definition.columns[0]?.id ?? "");
+  const [tab, setTab] = useState<Tab>("column");
+  const [width, setWidth] = useState<PreviewWidth>("desktop");
+
+  function selectColumn(id: string) {
+    setSelectedId(id);
+    setTab("column");
+  }
+
+  return (
+    <div className={editable ? styles.workbench : undefined}>
+      {editable && (
+        <ColumnLibrary
+          definition={definition}
+          layout={layout}
+          locale={locale}
+          selectedId={selectedId}
+          onSelect={selectColumn}
+        />
+      )}
+      <section className={`${styles.readingSurface} ${styles.previewColumn}`}>
+        <div className={styles.previewControls}>
+          <h2>{de ? "Tabellenvorschau" : "Table preview"}</h2>
+          <label>
+            {de ? "Ansichtsgröße" : "Viewport"}
+            <select
+              className="input"
+              value={width}
+              onChange={(event) => setWidth(event.target.value as PreviewWidth)}
+            >
+              <option value="desktop">Desktop</option>
+              <option value="tablet">Tablet</option>
+              <option value="mobile">{de ? "Mobil" : "Mobile"}</option>
+            </select>
+          </label>
+          <small className={styles.context}>
+            {de ? "Synthetische Daten" : "Synthetic data"}
+          </small>
+        </div>
+        <TablePreview
+          definition={definition}
+          layout={layout}
+          locale={locale}
+          selectedId={selectedId}
+          width={width}
+          editable={editable && !pending}
+          onSelect={selectColumn}
+          onChange={(nextLayout) => onChange(nextLayout)}
+        />
+      </section>
+      {editable && (
+        <section
+          className={`${styles.readingSurface} ${styles.inspector}`}
+          aria-label={de ? "Eigenschaften" : "Properties"}
+        >
+          <h2>{de ? "Eigenschaften" : "Properties"}</h2>
+          <Tabs
+            idPrefix="studio-table-properties"
+            label={de ? "Tabelleneinstellungen" : "Table settings"}
+            tabs={[
+              { key: "column", label: de ? "Spalte" : "Column" },
+              { key: "filters", label: "Filter" },
+              { key: "options", label: de ? "Darstellung" : "Appearance" },
+            ]}
+            value={tab}
+            onChange={(value) => setTab(value as Tab)}
+          />
+          <StudioTableSettings
+            definition={definition}
+            layout={layout}
+            locale={locale}
+            selectedId={selectedId}
+            tab={tab}
+            onChange={(nextLayout) => onChange(nextLayout)}
+          />
+        </section>
+      )}
+    </div>
+  );
+}
+
 export function StudioTableDesigner({
   initial,
   locale,
@@ -361,12 +459,7 @@ export function StudioTableDesigner({
     current: initialSnapshot(initial, locale),
     next: [],
   }));
-  const [selectedId, setSelectedId] = useState(
-    initial.definition.columns[0]?.id ?? "",
-  );
-  const [tab, setTab] = useState<Tab>("column");
   const [preview, setPreview] = useState(!initial.table.permissions.edit);
-  const [width, setWidth] = useState<PreviewWidth>("desktop");
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [versions, setVersions] = useState<StudioVersions>();
@@ -406,10 +499,6 @@ export function StudioTableDesigner({
     }));
     setMessage(undefined);
     setIssues([]);
-  }
-  function selectColumn(id: string) {
-    setSelectedId(id);
-    setTab("column");
   }
   function handleExit(event: MouseEvent<HTMLAnchorElement>) {
     if (!dirty) return;
@@ -705,76 +794,14 @@ export function StudioTableDesigner({
           </ul>
         </Alert>
       )}
-      <div className={editor ? styles.workbench : undefined}>
-        {editor && (
-          <ColumnLibrary
-            definition={definition}
-            layout={layout}
-            locale={locale}
-            selectedId={selectedId}
-            onSelect={selectColumn}
-          />
-        )}
-        <section className={`${styles.readingSurface} ${styles.previewColumn}`}>
-          <div className={styles.previewControls}>
-            <h2>{de ? "Tabellenvorschau" : "Table preview"}</h2>
-            <label>
-              {de ? "Ansichtsgröße" : "Viewport"}
-              <select
-                className="input"
-                value={width}
-                onChange={(event) =>
-                  setWidth(event.target.value as PreviewWidth)
-                }
-              >
-                <option value="desktop">Desktop</option>
-                <option value="tablet">Tablet</option>
-                <option value="mobile">{de ? "Mobil" : "Mobile"}</option>
-              </select>
-            </label>
-            <small className={styles.context}>
-              {de ? "Synthetische Daten" : "Synthetic data"}
-            </small>
-          </div>
-          <TablePreview
-            definition={definition}
-            layout={layout}
-            locale={locale}
-            selectedId={selectedId}
-            width={width}
-            editable={editor && !pending}
-            onSelect={selectColumn}
-            onChange={(nextLayout) => edit({ layout: nextLayout })}
-          />
-        </section>
-        {editor && (
-          <section
-            className={`${styles.readingSurface} ${styles.inspector}`}
-            aria-label={de ? "Eigenschaften" : "Properties"}
-          >
-            <h2>{de ? "Eigenschaften" : "Properties"}</h2>
-            <Tabs
-              idPrefix="studio-table-properties"
-              label={de ? "Tabelleneinstellungen" : "Table settings"}
-              tabs={[
-                { key: "column", label: de ? "Spalte" : "Column" },
-                { key: "filters", label: "Filter" },
-                { key: "options", label: de ? "Darstellung" : "Appearance" },
-              ]}
-              value={tab}
-              onChange={(value) => setTab(value as Tab)}
-            />
-            <StudioTableSettings
-              definition={definition}
-              layout={layout}
-              locale={locale}
-              selectedId={selectedId}
-              tab={tab}
-              onChange={(nextLayout) => edit({ layout: nextLayout })}
-            />
-          </section>
-        )}
-      </div>
+      <StudioTableWorkbench
+        definition={definition}
+        layout={layout}
+        locale={locale}
+        editable={editor}
+        pending={pending}
+        onChange={(nextLayout) => edit({ layout: nextLayout })}
+      />
       {versionsOpen && !confirmation && (
         <Modal
           title={de ? "Layoutversionen" : "Layout versions"}

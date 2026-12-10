@@ -2,9 +2,10 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
-import type {
-  StudioLayout,
-  StudioView,
+import {
+  walkStudioNodes,
+  type StudioLayout,
+  type StudioView,
 } from "../../../../../packages/studio/src/layout.ts";
 import { studioProfilePolicySchema } from "../../../../../packages/studio/src/profile.ts";
 import type { RouteContext } from "../http/routes.ts";
@@ -32,6 +33,7 @@ const result = z.strictObject({
   hasSaved: z.boolean(),
   base: studioPersonalBaseReference,
   baseToken: studioPersonalBaseToken,
+  baseNodeIds: z.array(z.string()),
   policy: studioProfilePolicySchema.pick({
     personalForm: true,
     fieldOrder: true,
@@ -95,6 +97,10 @@ export function registerStudioPersonalFormRoutes(
         return {
           ...metadata,
           policy: base.policy,
+          baseNodeIds: Array.from(
+            walkStudioNodes(base.layout.nodes),
+            ({ node }) => node.id,
+          ),
           detail: editorDetail(
             view,
             { view: true, edit, publish: false, restore: false, admin: false },

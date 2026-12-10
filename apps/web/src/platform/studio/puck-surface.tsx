@@ -26,7 +26,11 @@ import type {
   StudioNode,
   StudioPreviewContext,
 } from "../../../../../packages/studio/src/layout";
-import type { StudioDetail } from "./api";
+import type { StudioDetail, StudioPersonalDetail } from "./api";
+import {
+  applyPersonalPuckControls,
+  personalPuckOptions,
+} from "./puck-personal";
 import { studioPuckConfig } from "./puck-adapter";
 import {
   fromPuckData,
@@ -162,9 +166,11 @@ export function StudioPuckEditor({
   initialLayout,
   locale,
   onChange,
+  personal,
 }: {
   detail: StudioDetail;
   initialLayout: StudioLayout;
+  personal?: StudioPersonalDetail;
   locale: Locale;
   onChange: (layout: StudioLayout) => void;
 }) {
@@ -181,20 +187,44 @@ export function StudioPuckEditor({
   const clipboard = useMemo(() => ({ branch, copy: setBranch }), [branch]);
   const version = initialLayout.schemaVersion;
   const structure = initialLayout.layoutType ?? null;
-  const config = useMemo(
+  const personalOptions = useMemo(
     () =>
-      studioPuckConfig(detail.fields, detail.components, locale, "edit", {
+      personal
+        ? personalPuckOptions(detail, personal.detail.standardLayout, personal)
+        : undefined,
+    [detail, personal],
+  );
+  const config = useMemo(() => {
+    const shared = studioPuckConfig(
+      detail.fields,
+      detail.components,
+      locale,
+      "edit",
+      {
         definition: detail.definition,
         version,
         layoutType: structure,
-      }),
-    [detail, locale, version, structure],
-  );
+      },
+    );
+    return personalOptions
+      ? applyPersonalPuckControls(shared, personalOptions)
+      : shared;
+  }, [detail, locale, version, structure, personalOptions]);
   const overrides = useMemo<Partial<Overrides>>(
     () => ({
-      drawer: () => <StudioPuckLibrary detail={detail} locale={locale} />,
+      drawer: () => (
+        <StudioPuckLibrary
+          detail={detail}
+          locale={locale}
+          personal={personalOptions}
+        />
+      ),
       fields: ({ children }) => (
-        <StudioPuckInspector detail={detail} locale={locale}>
+        <StudioPuckInspector
+          detail={detail}
+          locale={locale}
+          personal={personalOptions}
+        >
           {children}
         </StudioPuckInspector>
       ),
@@ -205,13 +235,17 @@ export function StudioPuckEditor({
       ),
       iframe: StudioFrame,
       headerActions: () => (
-        <StudioStructureControl detail={detail} locale={locale} />
+        <StudioStructureControl
+          detail={detail}
+          locale={locale}
+          fixedType={Boolean(personalOptions)}
+        />
       ),
       puck: ({ children }) => (
         <StudioPuckBridge connect={reconnect}>{children}</StudioPuckBridge>
       ),
     }),
-    [detail, locale, reconnect],
+    [detail, locale, reconnect, personalOptions],
   );
 
   function handleChange(data: Data) {

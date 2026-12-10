@@ -42,6 +42,11 @@ import {
 import type { StudioDetail } from "./api";
 import { studioPuckField } from "./puck-adapter";
 import {
+  personalPuckCanInsert,
+  personalPuckOperations,
+  type PersonalPuckOptions,
+} from "./puck-personal";
+import {
   advancedKind,
   encodePlacement,
   fromPuckData,
@@ -170,9 +175,11 @@ const types = {
 export function StudioStructureControl({
   detail,
   locale,
+  fixedType = false,
 }: {
   detail: StudioDetail;
   locale: Locale;
+  fixedType?: boolean;
 }) {
   const id = useId();
   const data = useStudioPuck((store) => store.appState.data);
@@ -217,60 +224,68 @@ export function StudioStructureControl({
           </Button>
         ))}
       </div>
-      <FieldLabel htmlFor={id}>{de ? "Layouttyp" : "Layout type"}</FieldLabel>
-      <select
-        id={id}
-        className="input"
-        value={current ?? "legacy"}
-        onChange={(event) => {
-          const type = supported.find((value) => value === event.target.value);
-          if (!type) return;
-          const result = changeStudioLayoutType(
-            fromPuckData(data, detail),
-            type,
-            locale,
-          );
-          if (!result) {
-            setUnavailable(true);
-            return;
-          }
-          dispatch({
-            type: "setUi",
-            ui: { itemSelector: null },
-            recordHistory: false,
-          });
-          dispatch({
-            type: "setData",
-            data: () => toPuckData(result),
-            recordHistory: true,
-          });
-        }}
-      >
-        {!current && (
-          <option value="legacy" disabled>
-            {types.legacy[locale]}
-          </option>
-        )}
-        {supported.map((type) => (
-          <option value={type} key={type}>
-            {types[type][locale]}
-          </option>
-        ))}
-      </select>
-      {unavailable && (
-        <Modal
-          title={de ? "Struktur beibehalten" : "Keep existing structure"}
-          onClose={() => setUnavailable(false)}
-          description={
-            de
-              ? "Der gewählte Layouttyp kann die vorhandene Navigation oder ihre Regeln nicht abbilden. Wähle eine passende Struktur."
-              : "The selected layout type cannot represent the existing navigation or its rules. Choose a compatible structure."
-          }
-        >
-          <Button type="button" onClick={() => setUnavailable(false)}>
-            {de ? "Schließen" : "Close"}
-          </Button>
-        </Modal>
+      {!fixedType && (
+        <>
+          <FieldLabel htmlFor={id}>
+            {de ? "Layouttyp" : "Layout type"}
+          </FieldLabel>
+          <select
+            id={id}
+            className="input"
+            value={current ?? "legacy"}
+            onChange={(event) => {
+              const type = supported.find(
+                (value) => value === event.target.value,
+              );
+              if (!type) return;
+              const result = changeStudioLayoutType(
+                fromPuckData(data, detail),
+                type,
+                locale,
+              );
+              if (!result) {
+                setUnavailable(true);
+                return;
+              }
+              dispatch({
+                type: "setUi",
+                ui: { itemSelector: null },
+                recordHistory: false,
+              });
+              dispatch({
+                type: "setData",
+                data: () => toPuckData(result),
+                recordHistory: true,
+              });
+            }}
+          >
+            {!current && (
+              <option value="legacy" disabled>
+                {types.legacy[locale]}
+              </option>
+            )}
+            {supported.map((type) => (
+              <option value={type} key={type}>
+                {types[type][locale]}
+              </option>
+            ))}
+          </select>
+          {unavailable && (
+            <Modal
+              title={de ? "Struktur beibehalten" : "Keep existing structure"}
+              onClose={() => setUnavailable(false)}
+              description={
+                de
+                  ? "Der gewählte Layouttyp kann die vorhandene Navigation oder ihre Regeln nicht abbilden. Wähle eine passende Struktur."
+                  : "The selected layout type cannot represent the existing navigation or its rules. Choose a compatible structure."
+              }
+            >
+              <Button type="button" onClick={() => setUnavailable(false)}>
+                {de ? "Schließen" : "Close"}
+              </Button>
+            </Modal>
+          )}
+        </>
       )}
     </div>
   );
@@ -373,9 +388,11 @@ function inserting(
 export function StudioPuckLibrary({
   locale,
   detail,
+  personal,
 }: {
   locale: Locale;
   detail: StudioDetail;
+  personal?: PersonalPuckOptions;
 }) {
   const labelId = useId();
   const categoryId = useId();
@@ -398,7 +415,10 @@ export function StudioPuckLibrary({
   );
   const library = libraryItems(detail, locale).filter((item) => {
     const kind = puckKind(item.type);
-    return layoutType !== null || !advancedKind(kind);
+    return (
+      (layoutType !== null || !advancedKind(kind)) &&
+      (!personal || personalPuckCanInsert(personal, item.type))
+    );
   });
   const groups = new Map<string, LibraryItem[]>();
   const selected = useStudioPuck((store) => store.selectedItem?.props.id);
@@ -645,10 +665,12 @@ export function StudioPuckInspector({
   detail,
   locale,
   children,
+  personal,
 }: {
   detail: StudioDetail;
   locale: Locale;
   children: ReactNode;
+  personal?: PersonalPuckOptions;
 }) {
   const selectId = useId();
   const [destination, setDestination] = useState("");
@@ -678,6 +700,8 @@ export function StudioPuckInspector({
       </p>
     );
   }
+  const personalOperations =
+    personal && personalPuckOperations(personal, current.type, current.id);
   const field = studioPuckField(detail.fields, selected.type);
   const complex = detail.definition?.complexComponents?.find(
     (component) => puckType("registered", component.id) === selected.type,
@@ -705,6 +729,7 @@ export function StudioPuckInspector({
     .filter(
       (item) =>
         item.childCount !== null &&
+        !personal?.locked.has(item.id) &&
         item.id !== current.id &&
         !item.parents.includes(current.id) &&
         current.parents.at(-1) !== item.id,
@@ -858,7 +883,7 @@ export function StudioPuckInspector({
             type="button"
             size="sm"
             variant="outline"
-            disabled={current.index === 0}
+            disabled={personalOperations?.drag === false || current.index === 0}
             onClick={() => move(current.index - 1, current.zone)}
           >
             <ArrowUp aria-hidden="true" size={14} />{" "}
@@ -868,53 +893,61 @@ export function StudioPuckInspector({
             type="button"
             size="sm"
             variant="outline"
-            disabled={current.index === current.siblingCount - 1}
+            disabled={
+              personalOperations?.drag === false ||
+              current.index === current.siblingCount - 1
+            }
             onClick={() => move(current.index + 1, current.zone)}
           >
             <ArrowDown aria-hidden="true" size={14} />{" "}
             {de ? "Nach unten" : "Move down"}
           </Button>
         </div>
-        {(destinations.length > 0 || current.parents.length > 0) && (
-          <div className={styles.moveGroup}>
-            <FieldLabel htmlFor={selectId}>{moveLabel}</FieldLabel>
-            <select
-              id={selectId}
-              className="input"
-              value={value}
-              onChange={(event) => setDestination(event.target.value)}
-            >
-              <option value="">
-                {de ? "Bereich auswählen" : "Select region"}
-              </option>
-              {current.parents.length > 0 && (
-                <option value="root" disabled={!rootAllowed}>
-                  {de ? "Formular" : "Form"}
+        {(personalOperations?.allowMoveAcross ?? true) &&
+          (destinations.length > 0 || current.parents.length > 0) && (
+            <div className={styles.moveGroup}>
+              <FieldLabel htmlFor={selectId}>{moveLabel}</FieldLabel>
+              <select
+                id={selectId}
+                className="input"
+                value={value}
+                onChange={(event) => setDestination(event.target.value)}
+              >
+                <option value="">
+                  {de ? "Bereich auswählen" : "Select region"}
                 </option>
-              )}
-              {destinations.map((item) => (
-                <option key={item.id} value={item.id} disabled={!item.valid}>
-                  {`${item.label || config.components[item.type]?.label || item.type} · ${item.id}`}
-                  {!item.valid && (de ? " (nicht zulässig)" : " (unavailable)")}
-                </option>
-              ))}
-            </select>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={!value}
-              onClick={() => {
-                if (value === "root") move(data.length, puckRootZone);
-                else if (target)
-                  move(target.childCount!, `${target.id}:${puckChildrenSlot}`);
-                setDestination("");
-              }}
-            >
-              {de ? "Verschieben" : "Move"}
-            </Button>
-          </div>
-        )}
+                {current.parents.length > 0 && (
+                  <option value="root" disabled={!rootAllowed}>
+                    {de ? "Formular" : "Form"}
+                  </option>
+                )}
+                {destinations.map((item) => (
+                  <option key={item.id} value={item.id} disabled={!item.valid}>
+                    {`${item.label || config.components[item.type]?.label || item.type} · ${item.id}`}
+                    {!item.valid &&
+                      (de ? " (nicht zulässig)" : " (unavailable)")}
+                  </option>
+                ))}
+              </select>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!value}
+                onClick={() => {
+                  if (value === "root") move(data.length, puckRootZone);
+                  else if (target)
+                    move(
+                      target.childCount!,
+                      `${target.id}:${puckChildrenSlot}`,
+                    );
+                  setDestination("");
+                }}
+              >
+                {de ? "Verschieben" : "Move"}
+              </Button>
+            </div>
+          )}
         {layoutType && canonicalSelection && (
           <>
             <div className={styles.inlineActions}>
@@ -936,84 +969,92 @@ export function StudioPuckInspector({
                 <LocateFixed size={14} aria-hidden="true" />{" "}
                 {de ? "Auf Arbeitsfläche zeigen" : "Show on canvas"}
               </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  clipboard?.copy(canonicalSelection);
-                  setNotice(de ? "Komponente kopiert." : "Component copied.");
-                }}
-              >
-                <Copy size={14} aria-hidden="true" />{" "}
-                {de ? "Komponente kopieren" : "Copy component"}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={!clipboard?.branch}
-                onClick={() => {
-                  if (!clipboard?.branch) return;
-                  const branch = clipboard.branch;
-                  const type = puckType(
-                    branch.kind,
-                    branch.kind === "field"
-                      ? branch.fieldId
-                      : branch.kind === "registered"
-                        ? branch.componentId
-                        : undefined,
-                  );
-                  copyTo(
-                    branch,
-                    inserting(
-                      placements,
-                      current,
-                      type,
-                      layoutType,
-                      limits.depth,
-                    ),
-                  );
-                }}
-              >
-                {de ? "Komponente einfügen" : "Paste component"}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={
-                  !!field ||
-                  complex?.repeatable === false ||
-                  !zoneAllows(
-                    placements,
-                    placements.find(
-                      (node) => node.id === current.parents.at(-1),
-                    ),
-                    current.type,
-                    layoutType,
-                  )
-                }
-                onClick={() => {
-                  copyTo(canonicalSelection, {
-                    zone: current.zone,
-                    index: current.index + 1,
-                  });
-                }}
-              >
-                {de ? "Komponente duplizieren" : "Duplicate component"}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  fieldCount ? setRemove(true) : removeSelected()
-                }
-              >
-                <Trash2 size={14} aria-hidden="true" />{" "}
-                {de ? "Komponente entfernen" : "Remove component"}
-              </Button>
+              {!personal && (
+                <>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      clipboard?.copy(canonicalSelection);
+                      setNotice(
+                        de ? "Komponente kopiert." : "Component copied.",
+                      );
+                    }}
+                  >
+                    <Copy size={14} aria-hidden="true" />{" "}
+                    {de ? "Komponente kopieren" : "Copy component"}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={!clipboard?.branch}
+                    onClick={() => {
+                      if (!clipboard?.branch) return;
+                      const branch = clipboard.branch;
+                      const type = puckType(
+                        branch.kind,
+                        branch.kind === "field"
+                          ? branch.fieldId
+                          : branch.kind === "registered"
+                            ? branch.componentId
+                            : undefined,
+                      );
+                      copyTo(
+                        branch,
+                        inserting(
+                          placements,
+                          current,
+                          type,
+                          layoutType,
+                          limits.depth,
+                        ),
+                      );
+                    }}
+                  >
+                    {de ? "Komponente einfügen" : "Paste component"}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={
+                      !!field ||
+                      complex?.repeatable === false ||
+                      !zoneAllows(
+                        placements,
+                        placements.find(
+                          (node) => node.id === current.parents.at(-1),
+                        ),
+                        current.type,
+                        layoutType,
+                      )
+                    }
+                    onClick={() => {
+                      copyTo(canonicalSelection, {
+                        zone: current.zone,
+                        index: current.index + 1,
+                      });
+                    }}
+                  >
+                    {de ? "Komponente duplizieren" : "Duplicate component"}
+                  </Button>
+                </>
+              )}
+              {(personalOperations?.delete ?? true) && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    fieldCount ? setRemove(true) : removeSelected()
+                  }
+                >
+                  <Trash2 size={14} aria-hidden="true" />{" "}
+                  {de ? "Komponente entfernen" : "Remove component"}
+                </Button>
+              )}
             </div>
             {notice && (
               <p role="status" className={styles.sampleHelp}>

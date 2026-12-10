@@ -1,0 +1,196 @@
+.page,
+.section,
+.form,
+.history,
+.choiceList {
+  display: grid;
+  min-width: 0;
+  gap: var(--gap-3, 0.875rem);
+}
+
+.section {
+  padding: clamp(0.75rem, 2vw, 1.125rem);
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 0.75rem);
+  background: var(--panel);
+}
+
+.page > :global(.page-head),
+.section h2,
+.section h3,
+.section p,
+.history {
+  margin: 0;
+}
+
+.actions,
+.checks,
+.previewHead,
+.assignmentAdd {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: var(--gap-2, 0.625rem);
+  align-items: center;
+}
+
+.previewHead {
+  justify-content: space-between;
+}
+
+.assignmentAdd {
+  align-items: end;
+}
+
+.assignmentAdd > * {
+  flex: 1 1 12rem;
+}
+
+.assignmentAdd > :global(.button) {
+  flex-grow: 0;
+}
+
+.columns,
+.policy,
+.summary {
+  display: grid;
+  gap: var(--gap-3, 0.875rem);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  min-width: 0;
+}
+
+.summary {
+  margin: 0;
+}
+
+.summary dt,
+.muted,
+.meta {
+  color: var(--muted-foreground);
+}
+
+.summary dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.scroller {
+  min-width: 0;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 0.75rem);
+  background: var(--surface);
+}
+
+.table caption {
+  padding: 0.875rem;
+  text-align: start;
+  font-weight: 650;
+}
+
+.table th,
+.table td {
+  border-block-start: 1px solid var(--border);
+  padding: 0.625rem 0.875rem;
+  vertical-align: middle;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.table th {
+  font-size: 0.8125rem;
+}
+
+.history,
+.choiceList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history > li,
+.choiceList > li {
+  border-top: 1px solid var(--border);
+  padding-top: 0.625rem;
+}
+
+.choiceLabel {
+  display: flex;
+  align-items: start;
+  gap: 0.625rem;
+  overflow-wrap: anywhere;
+}
+
+.choiceLabel input {
+  margin-top: 0.2rem;
+}
+
+.inlineDetail {
+  padding-top: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.inlineDetail[open] > summary {
+  margin-bottom: 0.625rem;
+}
+
+.preview {
+  min-width: 0;
+  overflow: auto;
+}
+
+.previewDevice {
+  width: 100%;
+  max-width: var(--profile-preview-width, 100%);
+}
+
+@media (max-width: 760px) {
+  .actions > :global(.button),
+  .assignmentAdd > :global(.button) {
+    min-height: 44px;
+    white-space: normal;
+  }
+
+  .table th,
+  .table td {
+    min-width: 7rem;
+  }
+}
+
+.page fieldset {
+  min-inline-size: 0;
+  padding: 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 0.75rem);
+}
+
+.page legend {
+  padding: 0 0.25rem;
+  color: var(--foreground);
+  font-weight: 650;
+}
+
+.table tbody th {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--foreground);
+  background: transparent;
+  text-transform: none;
+}
+
+.table tbody th > a {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}

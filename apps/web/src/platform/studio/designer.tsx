@@ -31,6 +31,7 @@ import type {
 import type {
   StudioDetail,
   StudioIssue,
+  StudioPersonalDetail,
   StudioValidation,
   StudioVersions,
 } from "./api";
@@ -40,7 +41,7 @@ import { StudioPuckEditor, StudioPuckPreview } from "./puck-surface";
 import styles from "./studio.module.css";
 
 type Confirmation =
-  | { kind: "publish" | "standard" | "reload" }
+  | { kind: "publish" | "standard" | "reload" | "personal-reset" }
   | { kind: "restore"; revision: number };
 
 function editorLayout(detail: StudioDetail): StudioLayout {
@@ -198,11 +199,13 @@ function HistoryDialog({
 
 export function StudioDesigner({
   initial,
+  initialPersonal,
   locale,
   path,
   returnTo,
 }: {
   initial: StudioDetail;
+  initialPersonal?: StudioPersonalDetail;
   locale: Locale;
   path: string;
   returnTo: string;
@@ -212,6 +215,7 @@ export function StudioDesigner({
   const deviceId = useId();
   const sampleId = useId();
   const [detail, setDetail] = useState(initial);
+  const [personal, setPersonal] = useState(initialPersonal);
   const [editorRegistry, setEditorRegistry] = useState(initial);
   const [layout, setLayout] = useState(() => editorLayout(initial));
   const [name, setName] = useState(() => editorName(initial, locale));
@@ -238,7 +242,8 @@ export function StudioDesigner({
   const changedLayout =
     JSON.stringify(toPuckData(layout)) !==
     JSON.stringify(toPuckData(editorLayout(detail)));
-  const dirty = changedLayout || name !== editorName(detail, locale);
+  const dirty =
+    changedLayout || (!personal && name !== editorName(detail, locale));
   const canSave = permissions.edit && name.trim().length > 0 && dirty;
   const savedDraft = detail.draft?.layout != null && !dirty;
   const showPreview = preview || !permissions.edit;
@@ -288,7 +293,10 @@ export function StudioDesigner({
     } catch (failure) {
       if (failure instanceof ApiError) {
         const revisionConflict =
-          failure.status === 409 && failure.code === "STUDIO_REVISION_CONFLICT";
+          failure.status === 409 &&
+          (failure.code === "STUDIO_REVISION_CONFLICT" ||
+            failure.code === "STUDIO_PERSONAL_BASE_CONFLICT" ||
+            failure.code === "STUDIO_PERSONAL_REVISION_CONFLICT");
         setConflict(revisionConflict);
         setError(
           revisionConflict
@@ -325,6 +333,23 @@ export function StudioDesigner({
   function save() {
     if (!canSave || conflict) return Promise.resolve(false);
     return run(async () => {
+      if (personal) {
+        const updated = await put<StudioPersonalDetail>(path, {
+          layout,
+          expectedRevision: personal.revision,
+          baseToken: personal.baseToken,
+        });
+        setPersonal(updated);
+        applyDetail(
+          updated.detail,
+          JSON.stringify(toPuckData(updated.detail.standardLayout)) !==
+            JSON.stringify(toPuckData(layout)),
+        );
+        setNotice(
+          t("Persönliches Layout gespeichert.", "Personal layout saved."),
+        );
+        return;
+      }
       const updated = await put<StudioDetail>(`${path}/draft`, {
         layout,
         name: name.trim(),
@@ -371,9 +396,26 @@ export function StudioDesigner({
     const action = confirmation;
     return run(async () => {
       if (action.kind === "reload") {
-        const reloaded = await api<StudioDetail>(path);
-        applyDetail(reloaded, true);
+        if (personal) {
+          const reloaded = await api<StudioPersonalDetail>(path);
+          setPersonal(reloaded);
+          applyDetail(reloaded.detail, true);
+        } else {
+          const reloaded = await api<StudioDetail>(path);
+          applyDetail(reloaded, true);
+        }
         setNotice(t("Aktuelle Version geladen.", "Latest version loaded."));
+      } else if (action.kind === "personal-reset") {
+        if (!personal) return;
+        const updated = await post<StudioPersonalDetail>(`${path}/reset`, {
+          expectedRevision: personal.revision,
+          baseToken: personal.baseToken,
+        });
+        setPersonal(updated);
+        applyDetail(updated.detail, true);
+        setNotice(
+          t("Persönliches Layout zurückgesetzt.", "Personal layout reset."),
+        );
       } else {
         const operation = {
           publish: "publish",
@@ -421,6 +463,14 @@ export function StudioDesigner({
       ),
       action: t("Wiederherstellen", "Restore"),
     },
+    "personal-reset": {
+      title: t("Persönliches Layout zurücksetzen", "Reset personal layout"),
+      description: t(
+        "Für diese Ansicht wird wieder das Layout deines Profils oder Projekts verwendet.",
+        "This view will use your profile or project layout again.",
+      ),
+      action: t("Zurücksetzen", "Reset"),
+    },
     reload: {
       title: t("Aktuelle Version laden", "Load latest version"),
       description: t(
@@ -464,9 +514,16 @@ export function StudioDesigner({
   }
 
   return (
-    <div className={styles.designer}>
+    <div
+      className={styles.designer}
+      data-studio-personal={personal ? "" : undefined}
+    >
       <PageHead
-        title={studioTitle[locale]}
+        title={
+          personal
+            ? t("Persönliches Formularlayout", "Personal form layout")
+            : studioTitle[locale]
+        }
         description={detail.view.label[locale]}
       >
         <Button type="button" variant="outline" asChild>
@@ -481,30 +538,45 @@ export function StudioDesigner({
         aria-label={t("Layoutaktionen", "Layout actions")}
       >
         <div className={styles.layoutState}>
-          <div className={styles.name}>
-            <FieldLabel htmlFor={nameId}>
-              {t("Layoutname", "Layout name")}
-            </FieldLabel>
-            <Input
-              id={nameId}
-              value={name}
-              onChange={(event) => {
-                setName(event.target.value);
-                if (!conflict) clearNotice();
-              }}
-              maxLength={120}
-              readOnly={!permissions.edit}
-              disabled={pending}
-            />
-          </div>
+          {!personal && (
+            <div className={styles.name}>
+              <FieldLabel htmlFor={nameId}>
+                {t("Layoutname", "Layout name")}
+              </FieldLabel>
+              <Input
+                id={nameId}
+                value={name}
+                onChange={(event) => {
+                  setName(event.target.value);
+                  if (!conflict) clearNotice();
+                }}
+                maxLength={120}
+                readOnly={!permissions.edit}
+                disabled={pending}
+              />
+            </div>
+          )}
           <div className={styles.badges} role="status">
-            <Badge tone={detail.published?.layout ? "success" : "neutral"}>
-              {detail.published?.layout
-                ? t(
-                    `Aktiv · Version ${detail.published.revision}`,
-                    `Active · Version ${detail.published.revision}`,
-                  )
-                : t("Aktiv · Standardlayout", "Active · Standard layout")}
+            <Badge
+              tone={
+                personal?.status === "applied" || detail.published?.layout
+                  ? "success"
+                  : "neutral"
+              }
+            >
+              {personal
+                ? personal.status === "applied" || personal.status === "rebased"
+                  ? t(
+                      "Persönliche Anpassung aktiv",
+                      "Personal customization active",
+                    )
+                  : t("Basislayout aktiv", "Base layout active")
+                : detail.published?.layout
+                  ? t(
+                      `Aktiv · Version ${detail.published.revision}`,
+                      `Active · Version ${detail.published.revision}`,
+                    )
+                  : t("Aktiv · Standardlayout", "Active · Standard layout")}
             </Badge>
             {dirty ? (
               <Badge tone="warning">{t("Ungespeichert", "Unsaved")}</Badge>
@@ -532,7 +604,7 @@ export function StudioDesigner({
                 : t("Vorschau", "Preview")}
             </Button>
           )}
-          {permissions.edit && (
+          {!personal && permissions.edit && (
             <Button
               type="button"
               variant="outline"
@@ -543,15 +615,31 @@ export function StudioDesigner({
               {t("Layout prüfen", "Validate layout")}
             </Button>
           )}
-          <Button
-            type="button"
-            variant="outline"
-            disabled={pending}
-            onClick={() => setHistory(true)}
-          >
-            <History aria-hidden="true" size={16} />{" "}
-            {t("Layoutversionen", "Layout versions")}
-          </Button>
+          {!personal && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pending}
+              onClick={() => setHistory(true)}
+            >
+              <History aria-hidden="true" size={16} />{" "}
+              {t("Layoutversionen", "Layout versions")}
+            </Button>
+          )}
+          {personal?.hasSaved && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pending || conflict}
+              onClick={() => {
+                clearNotice();
+                setConfirmation({ kind: "personal-reset" });
+              }}
+            >
+              <RotateCcw aria-hidden="true" size={16} />{" "}
+              {t("Persönliches Layout zurücksetzen", "Reset personal layout")}
+            </Button>
+          )}
           {permissions.admin && (
             <Button
               type="button"
@@ -579,7 +667,9 @@ export function StudioDesigner({
               onClick={() => void save()}
             >
               <Save aria-hidden="true" size={16} />{" "}
-              {t("Entwurf speichern", "Save draft")}
+              {personal
+                ? t("Persönliches Layout speichern", "Save personal layout")
+                : t("Entwurf speichern", "Save draft")}
             </Button>
           )}
           {permissions.publish && (
@@ -597,6 +687,78 @@ export function StudioDesigner({
           )}
         </div>
       </section>
+      {personal && permissions.edit && (
+        <Alert>
+          <strong>{t("Erlaubte Anpassungen", "Allowed customizations")}</strong>
+          <ul className={styles.issues}>
+            {(
+              [
+                [
+                  "fieldOrder",
+                  t(
+                    "Felder verschieben und Breite ändern",
+                    "Move and resize fields",
+                  ),
+                ],
+                [
+                  "optionalVisibility",
+                  t(
+                    "Optionale Felder ein- und ausblenden",
+                    "Show and hide optional fields",
+                  ),
+                ],
+                ["tabOrder", t("Register umsortieren", "Reorder tabs")],
+                [
+                  "customGroups",
+                  t(
+                    "Eigene Register und Gruppen hinzufügen",
+                    "Add custom tabs and groups",
+                  ),
+                ],
+              ] as const
+            ).map(([key, label]) => (
+              <li key={key}>
+                {label} ·{" "}
+                {personal.policy[key]
+                  ? t("Erlaubt", "Allowed")
+                  : t("Gesperrt", "Locked")}
+              </li>
+            ))}
+          </ul>
+          {personal.policy.lockedNodeIds.length > 0 && (
+            <p>
+              {t(
+                "Gesperrte Layoutbereiche und ihre Inhalte bleiben fest.",
+                "Locked regions and their contents retain their positions.",
+              )}
+            </p>
+          )}
+        </Alert>
+      )}
+      {personal?.status === "incompatible" && (
+        <Alert kind="warning">
+          {t(
+            "Deine persönliche Variante passt nicht mehr zum aktuellen Basislayout. Sie bleibt gespeichert. Du siehst jetzt das Basislayout.",
+            "Your saved variant conflicts with the current base layout. The editor shows the base layout and keeps your saved variant.",
+          )}
+        </Alert>
+      )}
+      {personal?.status === "rebased" && (
+        <Alert>
+          {t(
+            "Das Basislayout wurde aktualisiert. Deine kompatiblen Anpassungen sind aktiv.",
+            "The base layout changed. Your compatible personal changes are active.",
+          )}
+        </Alert>
+      )}
+      {personal && !permissions.edit && (
+        <Alert>
+          {t(
+            "Persönliche Änderungen sind für dieses Layout gesperrt.",
+            "Personal changes are locked for this layout.",
+          )}
+        </Alert>
+      )}
       {(detail.draft?.compatible === false ||
         detail.published?.compatible === false) && (
         <Alert kind="warning">
@@ -633,6 +795,7 @@ export function StudioDesigner({
           <StudioPuckEditor
             key={mount}
             detail={editorRegistry}
+            personal={personal}
             initialLayout={layout}
             locale={locale}
             onChange={(value) => {

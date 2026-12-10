@@ -4,6 +4,7 @@ import type {
   StudioView,
   studioComponents,
 } from "../../../../../packages/studio/src/layout";
+import type { StudioPersonalFormPolicy } from "../../../../../packages/studio/src/profile-personal.ts";
 import type { Label } from "@/platform/shell/types";
 
 export type StudioPermissions = {
@@ -46,12 +47,39 @@ export type StudioDetail = {
   view: StudioViewSummary;
   fields: readonly StudioField[];
   components: ReadonlyArray<(typeof studioComponents)[number]>;
-  definition?: Partial<Pick<StudioView, "layoutTypes" | "conditionSources" | "complexComponents" | "modes" | "limits" | "previewContexts" | "conditionallyRequiredFields">>;
+  definition?: Partial<
+    Pick<
+      StudioView,
+      | "layoutTypes"
+      | "conditionSources"
+      | "complexComponents"
+      | "modes"
+      | "limits"
+      | "previewContexts"
+      | "conditionallyRequiredFields"
+    >
+  >;
   standardLayout: StudioLayout;
   layoutId: string | null;
   draft: StudioStoredVersion | null;
   published: StudioStoredVersion | null;
   revision: number;
+};
+
+export type StudioPersonalDetail = {
+  detail: StudioDetail;
+  status: "none" | "applied" | "rebased" | "incompatible" | "locked";
+  revision: number;
+  hasSaved: boolean;
+  base: {
+    layoutId: string | null;
+    layoutRevision: number | null;
+    profileId: string | null;
+    profileRevision: number | null;
+  };
+  baseToken: string;
+  policy: StudioPersonalFormPolicy;
+  baseNodeIds: string[];
 };
 
 export type StudioVersions = {

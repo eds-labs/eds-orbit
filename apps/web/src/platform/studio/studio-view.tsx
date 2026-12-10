@@ -8,11 +8,20 @@ import { Alert, Button, Loading } from "@/components/ui/primitives";
 import { useResource } from "@/lib/api";
 import { useShell } from "@/platform/shell/shell-context";
 import { PageHead } from "@/platform/ui/collection";
-import { studioDetailPath, type StudioDetail } from "./api";
+import {
+  studioDetailPath,
+  type StudioDetail,
+  type StudioPersonalDetail,
+} from "./api";
 import { studioProjectHref, studioReturnHref, studioTitle } from "./paths";
 import { StudioViewList } from "./view-list";
 import { StudioTableList } from "./table-list";
 import { studioTablePath, type StudioTableDetail } from "./table-api";
+import {
+  isProfileAdminId,
+  profileAdminHref,
+  studioProfilesLabel,
+} from "./profile-admin-api";
 
 const StudioDesigner = dynamic(
   () => import("./designer").then((module) => module.StudioDesigner),
@@ -21,6 +30,11 @@ const StudioDesigner = dynamic(
 
 const StudioTableDesigner = dynamic(
   () => import("./table-designer").then((module) => module.StudioTableDesigner),
+  { ssr: false, loading: () => <Loading /> },
+);
+
+const StudioProfileAdmin = dynamic(
+  () => import("./profile-admin").then((module) => module.StudioProfileAdmin),
   { ssr: false, loading: () => <Loading /> },
 );
 
@@ -35,11 +49,20 @@ export function StudioView() {
     ? pathname.slice(prefix.length + 1)
     : "";
   const parts = suffix.split("/");
+  const profilesEnabled = features?.studioProfiles === true;
+  const profilesRoute = profilesEnabled && parts[0] === "profiles";
   const viewKey =
-    parts.length === 1 && /^[a-z][a-z0-9.-]{0,99}$/.test(parts[0])
+    !profilesRoute &&
+    parts.length === 1 &&
+    /^[a-z][a-z0-9.-]{0,99}$/.test(parts[0])
       ? parts[0]
       : null;
+  const personal = search.get("personal") === "1";
   const path = viewKey ? studioDetailPath(project.id, viewKey) : null;
+  const personalPath =
+    personal && path && features?.studioProfiles === true
+      ? path + "/personal"
+      : null;
   const tableId =
     parts.length === 2 &&
     parts[0] === "tables" &&
@@ -48,12 +71,41 @@ export function StudioView() {
       : null;
   const tablePath =
     tableId && tablesEnabled ? studioTablePath(project.id, tableId) : null;
-  const resource = useResource<StudioDetail>(path);
+  const resource = useResource<StudioDetail>(personal ? null : path);
+  const own = useResource<StudioPersonalDetail>(personalPath);
   const table = useResource<StudioTableDetail>(tablePath);
   const de = locale === "de";
   const returnTo = studioReturnHref(project.id, search.get("returnTo"));
 
-  if (resource.data && path && resource.path === path && viewKey) {
+  if (
+    profilesRoute &&
+    (parts.length === 1 || (parts.length === 2 && isProfileAdminId(parts[1])))
+  ) {
+    return (
+      <StudioProfileAdmin
+        key={project.id + ":" + suffix}
+        projectId={project.id}
+        profileId={parts[1]}
+        projectName={project.name}
+        locale={locale}
+      />
+    );
+  }
+
+  if (personalPath && own.path === personalPath && own.data) {
+    return (
+      <StudioDesigner
+        key={personalPath}
+        initial={own.data.detail}
+        initialPersonal={own.data}
+        locale={locale}
+        path={personalPath}
+        returnTo={returnTo}
+      />
+    );
+  }
+
+  if (!personal && resource.data && path && resource.path === path && viewKey) {
     return (
       <StudioDesigner
         key={path}
@@ -77,11 +129,18 @@ export function StudioView() {
     );
   }
 
-  const currentPath = path ?? tablePath;
-  const currentResource = tableId ? table : resource;
+  const currentPath = personal ? personalPath : (path ?? tablePath);
+  const currentResource = tableId ? table : personal ? own : resource;
   return (
     <>
       <PageHead title={studioTitle[locale]} description={project.name}>
+        {profilesEnabled && project.role === "owner" && !suffix && (
+          <Button variant="outline" asChild>
+            <Link href={profileAdminHref(project.id)}>
+              {studioProfilesLabel[locale]}
+            </Link>
+          </Button>
+        )}
         {(currentPath || tableId) && (
           <Button variant="outline" asChild>
             <Link href={returnTo}>
