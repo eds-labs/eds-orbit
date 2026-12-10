@@ -77,6 +77,7 @@ x-api-environment: &api-environment
   ORBIT_SUPPORT: ${ORBIT_SUPPORT:-false}
   # Finance module: off until its rollout is approved.
   ORBIT_FINANCE: ${ORBIT_FINANCE:-false}
+  ORBIT_PURCHASING: ${ORBIT_PURCHASING:-false}
   ORBIT_STUDIO_ARTICLE: ${ORBIT_STUDIO_ARTICLE:-false}
   ORBIT_STUDIO_ARTICLE_FULL: ${ORBIT_STUDIO_ARTICLE_FULL:-false}
   ORBIT_STUDIO_TABLES: ${ORBIT_STUDIO_TABLES:-false}
