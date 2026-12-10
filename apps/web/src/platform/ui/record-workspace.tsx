@@ -9,6 +9,7 @@ import {
   useState,
   type CSSProperties,
   type DragEvent,
+  type PointerEvent,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
@@ -474,6 +475,111 @@ function ColumnWidth({
 const minimumPaneHeight = 170;
 const maximumPaneHeight = 780;
 
+export function RecordPaneDivider({
+  label,
+  controls,
+  height,
+  minimum,
+  maximum,
+  onChange,
+  onPreview,
+  expandOnUp = false,
+}: {
+  label: string;
+  controls: string;
+  height: number;
+  minimum: number;
+  maximum: number;
+  onChange: (height: number) => void;
+  onPreview?: (height: number | null) => void;
+  expandOnUp?: boolean;
+}) {
+  const drag = useRef<{
+    pointerId: number;
+    startY: number;
+    startHeight: number;
+    height: number;
+  } | null>(null);
+  const direction = expandOnUp ? -1 : 1;
+  const clamp = (value: number) => Math.min(maximum, Math.max(minimum, value));
+  useLayoutEffect(() => () => onPreview?.(null), [onPreview]);
+
+  function finish(event: PointerEvent<HTMLDivElement>, cancelled = false) {
+    const active = drag.current;
+    if (!active || active.pointerId !== event.pointerId) return;
+    drag.current = null;
+    if (!onPreview) return;
+    onPreview(null);
+    const next = cancelled ? active.startHeight : active.height;
+    event.currentTarget.setAttribute("aria-valuenow", String(next));
+    if (next !== active.startHeight) onChange(next);
+  }
+
+  return (
+    <div
+      className={styles.divider}
+      role="separator"
+      aria-controls={controls}
+      aria-label={label}
+      aria-orientation="horizontal"
+      aria-valuenow={height}
+      aria-valuemin={minimum}
+      aria-valuemax={maximum}
+      tabIndex={0}
+      onPointerDown={(event) => {
+        if (event.button !== 0 || drag.current) return;
+        drag.current = {
+          pointerId: event.pointerId,
+          startY: event.clientY,
+          startHeight: height,
+          height,
+        };
+        event.currentTarget.setPointerCapture(event.pointerId);
+        event.currentTarget.focus();
+      }}
+      onPointerMove={(event) => {
+        const active = drag.current;
+        if (!active || active.pointerId !== event.pointerId) return;
+        const next = clamp(active.startHeight + direction * (event.clientY - active.startY));
+        if (next === active.height) return;
+        active.height = next;
+        if (onPreview) {
+          onPreview(next);
+          event.currentTarget.setAttribute("aria-valuenow", String(next));
+        } else {
+          onChange(next);
+        }
+      }}
+      onPointerUp={(event) => finish(event)}
+      onPointerCancel={(event) => finish(event, true)}
+      onLostPointerCapture={(event) => finish(event)}
+      onKeyDown={(event) => {
+        let next: number;
+        switch (event.key) {
+          case "ArrowUp":
+            next = height - direction * 24;
+            break;
+          case "ArrowDown":
+            next = height + direction * 24;
+            break;
+          case "Home":
+            next = minimum;
+            break;
+          case "End":
+            next = maximum;
+            break;
+          default:
+            return;
+        }
+        event.preventDefault();
+        if (!drag.current) onChange(clamp(next));
+      }}
+    >
+      <GripHorizontal size={17} aria-hidden="true" />
+    </div>
+  );
+}
+
 export function ResizableRecordPane({
   title,
   label,
@@ -484,53 +590,20 @@ export function ResizableRecordPane({
   children: ReactNode;
 }) {
   const [height, setHeight] = useState(330);
-  const drag = useRef<{ y: number; height: number } | null>(null);
   const bodyId = useId();
-  function resize(value: number) {
-    setHeight(Math.min(maximumPaneHeight, Math.max(minimumPaneHeight, value)));
-  }
   return (
     <section
       className={styles.recordPane}
       aria-label={typeof title === "string" ? title : undefined}
     >
-      <div
-        className={styles.divider}
-        role="separator"
-        aria-controls={bodyId}
-        aria-label={label}
-        aria-orientation="horizontal"
-        aria-valuenow={height}
-        aria-valuemin={minimumPaneHeight}
-        aria-valuemax={maximumPaneHeight}
-        tabIndex={0}
-        onPointerDown={(event) => {
-          if (event.button !== 0) return;
-          drag.current = { y: event.clientY, height };
-          event.currentTarget.setPointerCapture(event.pointerId);
-          event.currentTarget.focus();
-        }}
-        onPointerMove={(event) => {
-          if (drag.current)
-            resize(drag.current.height + event.clientY - drag.current.y);
-        }}
-        onLostPointerCapture={() => {
-          drag.current = null;
-        }}
-        onKeyDown={(event) => {
-          const value = {
-            ArrowUp: height - 24,
-            ArrowDown: height + 24,
-            Home: minimumPaneHeight,
-            End: maximumPaneHeight,
-          }[event.key as "ArrowUp" | "ArrowDown" | "Home" | "End"];
-          if (typeof value !== "number") return;
-          event.preventDefault();
-          resize(value);
-        }}
-      >
-        <GripHorizontal size={17} aria-hidden="true" />
-      </div>
+      <RecordPaneDivider
+        label={label}
+        controls={bodyId}
+        height={height}
+        minimum={minimumPaneHeight}
+        maximum={maximumPaneHeight}
+        onChange={setHeight}
+      />
       <div className={styles.recordIdentity}>{title}</div>
       <div
         className={styles.recordBody}

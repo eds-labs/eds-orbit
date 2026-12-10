@@ -27,7 +27,7 @@
 }
 
 .tableScroll {
-  max-block-size: clamp(260px, 48vh, 550px);
+  max-block-size: var(--record-table-max-height, clamp(260px, 48vh, 550px));
   border-radius: 0 0 12px 12px;
   scrollbar-gutter: stable;
 }
@@ -182,6 +182,11 @@
   color: var(--muted-foreground);
   cursor: ns-resize;
   touch-action: none;
+}
+
+.divider:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: -3px;
 }
 
 .recordIdentity {

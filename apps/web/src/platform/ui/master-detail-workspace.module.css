@@ -1,0 +1,103 @@
+.workspace {
+  --pane-height: var(--preview-height, var(--detail-height));
+  display: grid;
+  min-inline-size: 0;
+  align-content: start;
+}
+
+.workspace > [hidden],
+.detailBody[hidden] {
+  display: none;
+}
+
+.master,
+.detail,
+.header,
+.title,
+.detailBody {
+  min-inline-size: 0;
+}
+
+.workspace[data-mode="split"] > .master {
+  --master-height: calc(clamp(780px, 100dvh - 180px, 1060px) - var(--pane-height));
+  --record-table-max-height: max(160px, var(--master-height) - 96px);
+  max-block-size: var(--master-height);
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.workspace[data-mode="stacked"] {
+  gap: var(--space-3, 12px);
+}
+
+.detail {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2, 8px);
+  min-block-size: 46px;
+  padding: var(--space-1, 4px) var(--space-3, 12px);
+}
+
+.title {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1, 4px);
+  margin-inline-start: auto;
+}
+
+.detailBody {
+  border-block-start: 1px solid var(--border);
+  border-radius: 0 0 12px 12px;
+}
+
+.workspace[data-mode="split"] .detailBody,
+.workspace[data-mode="maximized"] .detailBody {
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.workspace[data-mode="split"] .detailBody {
+  block-size: var(--pane-height);
+}
+
+.workspace[data-mode="maximized"] .detailBody {
+  min-block-size: min(80dvh, 330px);
+  max-block-size: min(80dvh, 960px);
+}
+
+@media (max-width: 760px) {
+  .workspace[data-mode="split"] {
+    gap: var(--space-3, 12px);
+  }
+
+  .workspace[data-mode="split"] > .master,
+  .workspace[data-mode="split"] .detailBody,
+  .workspace[data-mode="maximized"] .detailBody {
+    block-size: auto;
+    max-block-size: none;
+    overflow: visible;
+    scrollbar-gutter: auto;
+  }
+
+  .workspace[data-mode="split"] > .master {
+    --record-table-max-height: initial;
+  }
+
+  .controls > button {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+}
