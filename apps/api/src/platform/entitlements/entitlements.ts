@@ -59,20 +59,29 @@ export const AGENT_TRIGGER_KINDS: readonly AgentTriggerKind[] = [
   "event",
 ];
 
-/** The explicit noncommercial compatibility mode, limited to the frozen module inventory. */
-export function defaultEntitlements(): Entitlements {
+/** Noncommercial compatibility grants with an optional operator-approved Purchasing entitlement. */
+export function defaultEntitlements(allowPurchasing = false): Entitlements {
+  const modulesAllowed = new Set<string>(INTERNAL_MODULE_GRANTS);
+  if (allowPurchasing) modulesAllowed.add("purchasing");
   return {
     agentsMax: null,
     limits: { membersMax: null },
     agentsAutomation: true,
     agentTriggerKinds: new Set(AGENT_TRIGGER_KINDS),
-    modulesAllowed: new Set(INTERNAL_MODULE_GRANTS),
+    modulesAllowed,
     modelsAllowed: null,
     assistantPersonal: true,
     assistantVoice: true,
     integrationsAdvanced: true,
     seoWebsitesMax: null,
-    license: { mode: "internal", state: "internal", revision: null, source: "internal", offlineUntil: null, modules: Object.fromEntries(INTERNAL_MODULE_GRANTS.map((id) => [id, "active" as const])) },
+    license: {
+      mode: "internal",
+      state: "internal",
+      revision: null,
+      source: "internal",
+      offlineUntil: null,
+      modules: Object.fromEntries(Array.from(modulesAllowed, (id) => [id, "active" as const])),
+    },
   };
 }
 
@@ -93,7 +102,11 @@ function deniedEntitlements(): Entitlements {
 
 const codeDefault: EntitlementsResolver = async (workspaceId, authorityTx) => {
   const config = loadConfig();
-  if (config.ORBIT_ENTITLEMENT_MODE === "internal") return defaultEntitlements();
+  if (config.ORBIT_ENTITLEMENT_MODE === "internal") {
+    const allowPurchasing =
+      config.ORBIT_INTERNAL_PURCHASING_WORKSPACE_ID === workspaceId.toLowerCase();
+    return defaultEntitlements(allowPurchasing);
+  }
   // Read through the existing organization authority connection. No remote call
   // is made in a business transaction, and no unsigned fallback is possible.
   const row = await (authorityTx ?? authDb).organizationEntitlement.findUnique({ where: { workspaceId } });

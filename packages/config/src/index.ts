@@ -217,6 +217,7 @@ const baseConfigSchema = z.object({
   // finance works only in projects whose owner enabled the module.
   // Explicit noncommercial compatibility; licensed mode never falls back to this.
   ORBIT_ENTITLEMENT_MODE: z.enum(["internal", "licensed"]).default("internal"),
+  ORBIT_INTERNAL_PURCHASING_WORKSPACE_ID: unset(z.uuid().toLowerCase().optional()),
   ORBIT_INSTALLATION_ID: z.string().default("orbit-internal"),
   ORBIT_LICENSE_PUBLIC_KEYS: z.string().optional(),
   ORBIT_CRM: z.enum(["false", "true"]).optional(),

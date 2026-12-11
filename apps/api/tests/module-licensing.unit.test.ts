@@ -4,14 +4,17 @@ import type { Scope } from "../../../packages/schemas/src/index.ts";
 import { registeredJobOwner } from "../src/platform/modules/contributions.ts";
 import { moduleRegistry } from "../src/modules/registry.ts";
 import { assertModuleEnabled, enabledModules } from "../src/platform/modules/enforcement.ts";
-import { defaultEntitlements, setEntitlementsResolver } from "../src/platform/entitlements/entitlements.ts";
+import { defaultEntitlements, entitlementsFor, setEntitlementsResolver } from "../src/platform/entitlements/entitlements.ts";
 import { listModuleStates } from "../src/platform/modules/activation.ts";
 import { jobModuleDecision } from "../src/platform/jobs/module-access.ts";
 
 const state = vi.hoisted(() => ({ organization: [] as Array<{ moduleId: string; enabled: boolean }> }));
 vi.mock("../../../packages/db/src/index.ts", async (original) => ({
   ...await original<object>(),
-  authDb: { organizationModule: { findMany: async () => state.organization } },
+  authDb: {
+    organizationModule: { findMany: async () => state.organization },
+    organizationEntitlement: { findUnique: async () => null },
+  },
 }));
 const scope: Scope = { workspaceId: "00000000-0000-4000-8000-000000000001", projectId: "00000000-0000-4000-8000-000000000002", userId: "test", role: "owner" };
 const tx = (rows: Array<{ moduleId: string; enabled: boolean }> = []) => ({ projectModule: { findMany: async () => rows.map((r) => ({ ...r, updatedAt: new Date(), changedBy: null })) } }) as unknown as DbTx;
@@ -50,6 +53,34 @@ describe("module licensing across execution paths", () => {
     state.organization = [{ moduleId: "knowledge", enabled: true }, { moduleId: "marketing", enabled: true }];
     await expect(assertModuleEnabled(tx(), scope, "marketing")).resolves.toBeUndefined();
   });
+  it("grants internal Purchasing to one organization and preserves activation checks", async () => {
+    vi.stubEnv("ORBIT_ENTITLEMENT_MODE", "internal");
+    vi.stubEnv("ORBIT_MODULES", "true");
+    vi.stubEnv("ORBIT_PURCHASING", "true");
+    vi.stubEnv("ORBIT_INTERNAL_PURCHASING_WORKSPACE_ID", scope.workspaceId);
+    const anotherScope = { ...scope, workspaceId: "00000000-0000-4000-8000-000000000003" };
+    const purchasingOn = tx([{ moduleId: "purchasing", enabled: true }]);
+
+    expect((await entitlementsFor(scope.workspaceId)).license?.modules.purchasing).toBe("active");
+    await expect(assertModuleEnabled(purchasingOn, scope, "purchasing")).resolves.toBeUndefined();
+    await expect(assertModuleEnabled(purchasingOn, anotherScope, "purchasing")).rejects.toMatchObject({ code: "MODULE_ENTITLEMENT_REQUIRED" });
+    await expect(assertModuleEnabled(tx(), scope, "purchasing")).rejects.toMatchObject({ code: "MODULE_DISABLED" });
+
+    state.organization = [{ moduleId: "purchasing", enabled: false }];
+    await expect(assertModuleEnabled(purchasingOn, scope, "purchasing")).rejects.toMatchObject({ code: "ORGANIZATION_MODULE_DISABLED" });
+    state.organization = [];
+    vi.stubEnv("ORBIT_PURCHASING", "false");
+    await expect(assertModuleEnabled(purchasingOn, scope, "purchasing")).rejects.toMatchObject({ code: "PURCHASING_DISABLED" });
+  });
+
+  it("ignores the targeted Purchasing configuration in licensed mode", async () => {
+    vi.stubEnv("ORBIT_ENTITLEMENT_MODE", "licensed");
+    vi.stubEnv("ORBIT_INTERNAL_PURCHASING_WORKSPACE_ID", scope.workspaceId);
+    const entitlements = await entitlementsFor(scope.workspaceId);
+    expect(entitlements.license?.state).toBe("unavailable");
+    expect(entitlements.modulesAllowed?.has("purchasing")).toBe(false);
+  });
+
   it("reactivation returns access without changing domain records", async () => {
     vi.stubEnv("ORBIT_MODULES", "true"); allow("knowledge", "marketing");
     const rows = [{ moduleId: "marketing", enabled: false }];

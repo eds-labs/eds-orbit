@@ -109,6 +109,11 @@ authority and approval remain binding. Shared ingestion and retrieval stay Platf
 
 - `ORBIT_ENTITLEMENT_MODE=internal|licensed`: default internal is the explicitly
   noncommercial compatibility policy, not a fallback for invalid commercial evidence.
+- `ORBIT_INTERNAL_PURCHASING_WORKSPACE_ID`: optional UUID of one organization
+  with an explicitly approved noncommercial Purchasing entitlement. It applies
+  only in `internal` mode. Set it in the runtime environment of the API and worker.
+  Installation, organization and project activation and member permissions still
+  apply. Clear the variable and redeploy to withdraw this entitlement.
 - `ORBIT_INSTALLATION_ID`: stable operator-provided binding; the default `orbit-internal`
   identity is deliberately invalid for signed licensed evidence.
 - `ORBIT_LICENSE_PUBLIC_KEYS`: JSON object from key ID to Ed25519 public PEM. Store no
