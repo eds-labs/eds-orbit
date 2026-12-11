@@ -13499,25 +13499,28 @@
     {
       "requirementId": "SAL-001",
       "status": {
-        "database": "not_reviewed",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "not_applicable",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
         "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.01.md#acceptance",
         "apps/api/tests/sales-order-list.integration.test.ts",
         "apps/web/tests/ap08-order-list.spec.ts",
         "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.02.md#acceptance",
-        "apps/web/tests/ap08-order-record.spec.ts"
+        "apps/web/tests/ap08-order-record.spec.ts",
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.03.md#acceptance",
+        "apps/api/tests/orbit-studio-tables.integration.test.ts",
+        "apps/web/tests/ap08-order-preferences.spec.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "AP08.01 delivers the scoped server-paginated order list and Studio table. AP08.02 adds the native order quick pane and full record with separate Studio layouts. AP08.03 supplies the role-specific starter profiles.",
-        "The list and record read the existing Sales and Finance schema. The status tracks the combined SAL-001 scope across its three tasks."
+        "AP08.01 verifies the scoped, server-paginated order list. AP08.02 verifies the native quick pane and full record with separate Studio layouts. AP08.03 verifies personal preferences, work-group facets and all three Orders profiles in the same local workspace.",
+        "The requirement adds no independent database deliverable. The list and record read the existing Sales and Finance schema, and presentation settings use the existing Studio persistence."
       ],
-      "lastReviewedAt": "2026-12-11T18:12:05+01:00"
+      "lastReviewedAt": "2026-12-11T18:29:10+01:00"
     },
     {
       "requirementId": "SAL-002",
