@@ -13500,15 +13500,22 @@
       "requirementId": "SAL-001",
       "status": {
         "database": "not_reviewed",
-        "backend": "not_reviewed",
-        "frontend": "not_reviewed",
-        "tests": "not_reviewed"
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
-      "evidence": [],
+      "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.01.md#acceptance",
+        "apps/api/tests/sales-order-list.integration.test.ts",
+        "apps/web/tests/ap08-order-list.spec.ts"
+      ],
       "relatedIssues": [],
       "relatedPullRequests": [],
-      "notes": [],
-      "lastReviewedAt": null
+      "notes": [
+        "AP08.01 delivers the scoped server-paginated order list, native record entry, and Studio table. Quick/detail layouts and the role-specific starter profiles remain AP08.02 and AP08.03.",
+        "The list is a reader over the existing Sales and Finance schema. The status tracks the combined SAL-001 scope across its three tasks."
+      ],
+      "lastReviewedAt": "2026-12-11T16:57:38+01:00"
     },
     {
       "requirementId": "SAL-002",

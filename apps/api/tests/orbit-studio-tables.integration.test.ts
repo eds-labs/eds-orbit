@@ -10,6 +10,7 @@ import {
   articleStockTable,
   partnerListTable,
 } from "../../../packages/studio/src/table-references.ts";
+import { salesOrderListTable } from "../../../packages/studio/src/sales-order-list.ts";
 import { makeAuth } from "../src/auth.ts";
 import {
   defaultEntitlements,
@@ -465,6 +466,283 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         },
       );
       expect(privateRows).toEqual([]);
+    });
+
+    it("isolates Orders discovery, publication, profile and Finance permissions from the older table pilots", async () => {
+      const flags = {
+        ORBIT_STUDIO_TABLES: "false",
+        ORBIT_STUDIO_ARTICLE_FULL: "false",
+        ORBIT_STUDIO_PARTNER_FULL: "false",
+        ORBIT_STUDIO_CUSTOMERS: "false",
+        ORBIT_STUDIO_SUPPLIERS: "false",
+        ORBIT_STUDIO_SALES_WORKSPACES: "true",
+        ORBIT_STUDIO_PROFILES: "true",
+        ORBIT_SALES: "true",
+        ORBIT_FINANCE: "true",
+      };
+      const previous = Object.entries(flags).map(
+        ([key]) => [key, process.env[key]] as const,
+      );
+      Object.assign(process.env, flags);
+      let ordersServer: Awaited<ReturnType<typeof buildServer>> | undefined;
+      try {
+        const server = await buildServer();
+        ordersServer = server;
+        const project = await makeProject();
+        const sibling = await makeProject();
+        for (const target of [project, sibling]) {
+          await scoped(target.workspaceId, target.id, (tx) =>
+            tx.projectModule.createMany({
+              data: ["sales", "finance"].map((moduleId) => ({
+                workspaceId: target.workspaceId,
+                projectId: target.id,
+                moduleId,
+                moduleVersion: "1.0.0",
+                enabled: true,
+              })),
+            }),
+          );
+        }
+        const definition = salesOrderListTable;
+        const path = `${studio}/${definition.id}`;
+        const call = (
+          path: string,
+          method: "GET" | "POST" | "PUT" = "GET",
+          payload?: object,
+          role?: Role,
+        ) => request(project, path, method, payload, role, server);
+        const active = (role?: Role) =>
+          call(path + "/active", "GET", undefined, role);
+        const setRole = (
+          role: "editor" | "viewer",
+          moduleId: "finance" | "sales",
+          moduleRole: "editor" | "viewer" | "none",
+        ) =>
+          authDb.projectMemberModuleRole.create({
+            data: {
+              workspaceId: project.workspaceId,
+              projectId: project.id,
+              userId: accounts.get(role)!.id,
+              moduleId,
+              role: moduleRole,
+            },
+          });
+
+        expect(await response(call(studio))).toMatchObject({
+          tables: [{ id: definition.id, key: definition.viewKey }],
+        });
+        expect(await response(call("/modules"))).toMatchObject({
+          features: {
+            studioSalesWorkspaces: true,
+            studioTables: false,
+            studioCustomers: false,
+          },
+        });
+        expect(
+          await response(
+            server.inject({
+              method: "GET",
+              url: "/api/management/capabilities",
+              headers: { cookie: accounts.get("owner")!.cookie },
+            }),
+          ),
+        ).toMatchObject({ flags: { studio: true, studioTables: true } });
+        await response(call(`${article}/active`), 404, "NOT_FOUND");
+        await response(active("outsider"), 404, "NOT_FOUND");
+        await response(active("viewer"), 403, "FORBIDDEN");
+
+        const delivered = definition.standardLayout;
+        expect(await response(active())).toMatchObject({
+          source: "standard",
+          layout: delivered,
+        });
+
+        await setRole("editor", "finance", "viewer");
+        const limited = await response(active("editor"));
+        expect(
+          limited.layout.columns.map(({ id }: { id: string }) => id),
+        ).not.toContain("paymentStatus");
+        expect(
+          limited.definition.columns.map(({ id }: { id: string }) => id),
+        ).not.toContain("paymentStatus");
+        const custom = {
+          ...delivered,
+          columns: delivered.columns.map((column) =>
+            column.id === "customerName" ? { ...column, width: 350 } : column,
+          ),
+        };
+        const draft = {
+          expectedRevision: 0,
+          name: "Synthetic Orders layout",
+          layout: custom,
+        };
+        await response(
+          call(path + "/draft", "PUT", draft, "editor"),
+          400,
+          "STUDIO_LAYOUT_INVALID",
+        );
+        await response(call(path + "/draft", "PUT", draft));
+        await response(
+          call(path + "/draft", "PUT", draft),
+          409,
+          "STUDIO_REVISION_CONFLICT",
+        );
+        await response(
+          call(path + "/publish", "POST", { expectedRevision: 1 }),
+        );
+        expect(await response(active())).toMatchObject({
+          source: "published",
+          layout: custom,
+        });
+        const projected = await response(active("editor"));
+        expect(projected.source).toBe("published");
+        expect(projected.layout.columns).toContainEqual({
+          id: "customerName",
+          visible: true,
+          width: 350,
+        });
+        expect(
+          projected.layout.columns.map(({ id }: { id: string }) => id),
+        ).not.toContain("paymentStatus");
+        expect(
+          await response(
+            request(
+              sibling,
+              `${path}/active`,
+              "GET",
+              undefined,
+              "owner",
+              server,
+            ),
+          ),
+        ).toMatchObject({
+          source: "standard",
+          layout: delivered,
+        });
+
+        await response(
+          call(path + "/restore-standard", "POST", { expectedRevision: 2 }),
+        );
+        expect(await response(active())).toMatchObject({
+          source: "standard",
+          layout: delivered,
+        });
+        const profilePath = "/studio/profiles";
+        const managed = await response(
+          call(profilePath, "POST", {
+            document: {
+              schemaVersion: 1,
+              name: "Synthetic Orders profile",
+              defaultForProject: true,
+              policy: { tableWidths: false },
+              views: [
+                {
+                  viewKey: definition.viewKey,
+                  kind: "table",
+                  source: "configuration",
+                  configuration: custom,
+                },
+              ],
+            },
+          }),
+        );
+        await response(
+          call(`${profilePath}/${managed.id}/publish`, "POST", {
+            expectedRevision: managed.revision,
+          }),
+        );
+        const selected = await response(active("editor"));
+        expect(selected.profile).toMatchObject({
+          level: "project-profile",
+          profileId: managed.id,
+          policy: { tableWidths: false },
+        });
+        expect(selected.layout.columns).toContainEqual({
+          id: "customerName",
+          visible: true,
+          width: 350,
+        });
+        expect(
+          selected.layout.columns.map(({ id }: { id: string }) => id),
+        ).not.toContain("paymentStatus");
+        await response(
+          call(`${profilePath}/${managed.id}/archive`, "POST", {
+            expectedRevision: 2,
+          }),
+        );
+        await response(
+          call(
+            path + "/preferences",
+            "PUT",
+            {
+              expectedRevision: 0,
+              context: selected.preferenceContext,
+              preferences: emptyStudioTablePreferences,
+            },
+            "editor",
+          ),
+          409,
+          "STUDIO_PREFERENCES_REVISION_CONFLICT",
+        );
+        expect(await response(active())).toMatchObject({
+          profile: { level: "standard" },
+          layout: delivered,
+        });
+
+        await scoped(project.workspaceId, project.id, (tx) =>
+          tx.projectModule.updateMany({
+            where: { projectId: project.id, moduleId: "finance" },
+            data: { enabled: false },
+          }),
+        );
+        const withoutFinance = await response(active());
+        expect(
+          withoutFinance.definition.columns.map(({ id }: { id: string }) => id),
+        ).not.toContain("paymentStatus");
+        await setRole("editor", "sales", "none");
+        await response(active("editor"), 404, "MODULE_NOT_AVAILABLE");
+
+        await authDb.organizationModule.create({
+          data: {
+            workspaceId: project.workspaceId,
+            moduleId: "sales",
+            enabled: true,
+            changedBy: accounts.get("owner")!.id,
+          },
+        });
+        setEntitlementsResolver(() => ({
+          ...defaultEntitlements(),
+          features: {},
+        }));
+        process.env.ORBIT_ENTITLEMENT_MODE = "licensed";
+        expect(await response(active())).toMatchObject({
+          source: "standard",
+          canEdit: false,
+        });
+        expect(await response(call(studio))).toEqual({ tables: [] });
+        await response(
+          call(path + "/draft", "PUT", { ...draft, expectedRevision: 3 }),
+          403,
+          "STUDIO_ENTITLEMENT_REQUIRED",
+        );
+
+        setEntitlementsResolver(() => ({
+          ...defaultEntitlements(),
+          modulesAllowed: new Set(),
+          features: { studioDesigner: true },
+        }));
+        await response(active(), 403, "MODULE_ENTITLEMENT_REQUIRED");
+
+        await response(request(project, path + "/active"), 404, "NOT_FOUND");
+      } finally {
+        setEntitlementsResolver();
+        process.env.ORBIT_ENTITLEMENT_MODE = "internal";
+        for (const [key, value] of previous) {
+          if (value === undefined) delete process.env[key];
+          else process.env[key] = value;
+        }
+        await ordersServer?.close();
+      }
     });
 
     it("keeps published layouts and preferences independent of designer licensing and supports flag-off fallback", async () => {

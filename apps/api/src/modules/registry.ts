@@ -62,6 +62,7 @@ import { registerStudioProfileRuntimeRoutes } from "../platform/studio/profile-r
 import type { StudioViewRegistration } from "../platform/studio/access.ts";
 import { registerStudioRoutes } from "../platform/studio/routes.ts";
 import { registerStudioTableRoutes, type StudioTableRegistration } from "../platform/studio/table-routes.ts";
+import { salesOrderListTable } from "../../../../packages/studio/src/sales-order-list.ts";
 import { partnerChildStudioTables, partnerListTable, studioTableDefinitions } from "../../../../packages/studio/src/table-references.ts";
 import { advancedArticleStudioView, articleStudioView } from "../../../../packages/studio/src/inventory.ts";
 import { fullArticleStudioView } from "../../../../packages/studio/src/inventory-full.ts";
@@ -163,6 +164,7 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
     ORBIT_STUDIO_PARTNER,
     ORBIT_STUDIO_PARTNER_FULL,
     ORBIT_STUDIO_CUSTOMERS,
+    ORBIT_STUDIO_SALES_WORKSPACES,
     ORBIT_STUDIO_SUPPLIERS,
     ORBIT_STUDIO_TABLES,
     ORBIT_STUDIO_QUICK_EDIT,
@@ -224,6 +226,7 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
   const supplierTables = new Set(supplierStudioTables);
   const tables: StudioTableRegistration[] = studioTableDefinitions.filter((definition) => {
     if (supplierTables.has(definition)) return ORBIT_STUDIO_SUPPLIERS === "true";
+    if (definition === salesOrderListTable) return ORBIT_STUDIO_SALES_WORKSPACES === "true";
     if (definition === customerListTable) return ORBIT_STUDIO_CUSTOMERS === "true";
     if (childTables.has(definition)) return ORBIT_STUDIO_PARTNER_FULL === "true";
     return ORBIT_STUDIO_TABLES === "true" ||

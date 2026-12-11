@@ -7,6 +7,7 @@ import { useState } from "react";
 import { useWorkspace } from "@/components/workspace-context";
 import { Alert, Button, Empty, Loading } from "@/components/ui/primitives";
 import { api, ApiError, post, put, useResource } from "@/lib/api";
+import { AppLink } from "@/platform/ui/app-link";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
 import {
   ActionForm,
@@ -333,6 +334,11 @@ export function SalesView() {
           "Offers, reservations, partial deliveries and invoices with outstanding quantities.",
         )}
       >
+        <Button asChild size="sm" variant="outline">
+          <AppLink href={shell.hrefOf("sales-orders")}>
+            {L("Auftragsliste", "Orders")}
+          </AppLink>
+        </Button>
         <ErpPageStar />
       </PageHead>
       {isOwner && (

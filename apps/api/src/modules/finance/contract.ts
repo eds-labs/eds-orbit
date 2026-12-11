@@ -6,7 +6,7 @@ import { audit, DomainError, hash } from "../../shared.ts";
 import { authorize } from "../../platform/tenancy/permissions.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { requireFinance } from "./gate.ts";
-import { FINANCE_WRITE } from "./permissions.ts";
+import { FINANCE_READ, FINANCE_WRITE } from "./permissions.ts";
 import { bookingInput, createInvoice } from "./invoices.ts";
 export * from "./money.ts";
 export {
@@ -24,6 +24,45 @@ export {
 } from "./common.ts";
 export { assertAllocationTargets } from "./cost-centers.ts";
 export { reconcileSubscriptionPayment } from "./payment-notice-record.ts";
+
+export type IssuedPaymentState = "open" | "partially_paid" | "settled";
+
+/** Project only Finance's settlement state for the caller's linked Sales invoices. */
+export async function readIssuedPaymentStates(
+  tx: DbTx,
+  s: Scope,
+  invoiceIds: readonly string[],
+): Promise<Map<string, IssuedPaymentState> | null> {
+  try {
+    await requireFinance(tx, s);
+    const actor = await actorScope(s.workspaceId, s.projectId, s.userId);
+    if (!actor) throw new DomainError("NOT_FOUND", 404);
+    authorize(moduleScope(actor, "finance"), FINANCE_READ);
+  } catch (error) {
+    if (error instanceof DomainError && [403, 404].includes(error.status))
+      return null;
+    throw error;
+  }
+  const states = new Map<string, IssuedPaymentState>();
+  if (!invoiceIds.length) return states;
+  const invoices = await tx.financeInvoice.findMany({
+    where: {
+      workspaceId: s.workspaceId,
+      projectId: s.projectId,
+      id: { in: [...new Set(invoiceIds)] },
+      direction: "receivable",
+      kind: "invoice",
+    },
+    select: { id: true, status: true },
+  });
+  for (const { id, status } of invoices) {
+    // Finance's paid state includes settlement through applied credits.
+    if (status === "paid") states.set(id, "settled");
+    else if (status === "open" || status === "partially_paid") states.set(id, status);
+  }
+  return states;
+}
+
 /** Availability does not imply a member may post a financial record. */
 export async function canPostIssuedDocument(tx: DbTx, s: Scope) {
   try {

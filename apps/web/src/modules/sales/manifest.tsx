@@ -3,6 +3,7 @@ import type { WebModule } from "@/platform/shell/types";
 import { SalesView } from "./sales";
 import { SalesRecordView } from "./sales-record";
 import { CustomerWorkspace } from "./customer-workspace";
+import { SalesOrdersView } from "./order-workspace";
 export const salesWeb: WebModule = {
   id: "sales",
   optIn: true,
@@ -17,6 +18,13 @@ export const salesWeb: WebModule = {
       component: SalesView,
       legacyPaths: ["/finance/sales"],
       nav: { label: { en: "Sales", de: "Vertrieb" }, icon: Receipt, order: 0 },
+    },
+    {
+      key: "sales-orders",
+      path: "orders",
+      component: SalesOrdersView,
+      navKey: "sales",
+      title: { en: "Orders", de: "Aufträge" },
     },
     {
       key: "sales-record",

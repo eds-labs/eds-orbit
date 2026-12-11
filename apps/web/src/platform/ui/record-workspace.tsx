@@ -66,7 +66,7 @@ export type TableView<Id extends string> = {
 };
 
 export type TablePresentation<Id extends string> = {
-  id: string;
+  id?: string;
   className?: string;
   sortColumns: readonly Id[];
   columnStyle: (id: Id, header: boolean) => CSSProperties | undefined;

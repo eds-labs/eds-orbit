@@ -69,14 +69,18 @@ export function useStudioTable(
   const optimistic =
     lastWrite?.path === preferencesPath ? lastWrite?.resource : undefined;
   const activeResource = active.path === activePath ? active.data : undefined;
+  const activeContext = activeResource?.preferenceContext;
+  const matchingPersonal =
+    activeResource && personalResponse?.context === activeContext
+      ? personalResponse
+      : undefined;
   const remote =
+    activeResource &&
     optimistic &&
-    optimistic.context === activeResource?.preferenceContext &&
-    optimistic.revision >= (personalResponse?.revision ?? -1)
+    optimistic.context === activeContext &&
+    optimistic.revision >= (matchingPersonal?.revision ?? -1)
       ? optimistic
-      : personalResponse?.context === activeResource?.preferenceContext
-        ? personalResponse
-        : undefined;
+      : matchingPersonal;
   const preferences = useMemo(() => {
     if (!remote) return emptyPreferences;
     if (remote === optimistic || !remote.preferences.defaultId)
@@ -92,11 +96,13 @@ export function useStudioTable(
   const published = activeResource?.source === "published";
   const layout = selected?.layout ?? preferences.quick ?? standardLayout;
   const columns = useMemo(() => studioVisibleColumns(layout), [layout]);
+  // Settled requests can still yield incompatible preferences. In that case
+  // the view can render the active or native fallback without applying them.
   const ready =
     !path ||
     Boolean(
       (activeResource || active.errorPath === activePath) &&
-      (remote || personal.errorPath === preferencesPath),
+      (personalResponse || personal.errorPath === preferencesPath),
     );
   const resetQueryKey = layout
     ? JSON.stringify([

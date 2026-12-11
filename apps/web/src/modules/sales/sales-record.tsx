@@ -21,7 +21,7 @@ import {
   type SalesRecord,
   type SalesRecordKind,
 } from "../../../../../packages/schemas/src/sales-record";
-import { financePath } from "./api";
+import { financePath, salesOrdersResume } from "./api";
 import { DeliveryDetailsReadout } from "./delivery-details";
 import { DocumentAddressDetails } from "./document-address-fields";
 
@@ -111,6 +111,10 @@ export function SalesRecordView() {
   }, []);
 
   const copy = labels[locale];
+  const returnToOrders =
+    selected.success &&
+    selected.data.kind === "order" &&
+    search.get(salesOrdersResume) === "1";
   return (
     <div className="support-page">
       <PageHead
@@ -119,7 +123,19 @@ export function SalesRecordView() {
       >
         {allowed && (
           <Button asChild size="sm" variant="outline">
-            <AppLink href={hrefOf("sales")}>{copy.overview}</AppLink>
+            <AppLink
+              href={
+                returnToOrders
+                  ? `${hrefOf("sales-orders")}?${salesOrdersResume}=1`
+                  : hrefOf("sales")
+              }
+            >
+              {returnToOrders
+                ? locale === "de"
+                  ? "Zurück zu Aufträgen"
+                  : "Back to orders"
+                : copy.overview}
+            </AppLink>
           </Button>
         )}
       </PageHead>

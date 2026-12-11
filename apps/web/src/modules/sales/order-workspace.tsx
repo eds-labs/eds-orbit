@@ -1,0 +1,762 @@
+"use client";
+
+import { ExternalLink, Search } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useWorkspace } from "@/components/workspace-context";
+import {
+  Alert,
+  Badge,
+  Button,
+  Empty,
+  Input,
+  Loading,
+} from "@/components/ui/primitives";
+import { useResource } from "@/lib/api";
+import { accessReaches, moduleUsable } from "@/platform/shell/routes";
+import { useShell } from "@/platform/shell/shell-context";
+import { StudioProfilePicker } from "@/platform/studio/profile-runtime";
+import { StudioNativeFilters } from "@/platform/studio/table-native-filters";
+import {
+  StudioTableTools,
+  studioColumnStyle,
+  studioTableClassName,
+  useStudioTable,
+  type StudioTableModel,
+} from "@/platform/studio/table-runtime";
+import { studioVisibleColumns } from "@/platform/studio/table-columns";
+import { AppLink } from "@/platform/ui/app-link";
+import { PageHead } from "@/platform/ui/collection";
+import {
+  ConfigurableTable,
+  RecordWorkspace,
+  type TableColumn,
+  type TableView,
+} from "@/platform/ui/record-workspace";
+import {
+  salesOrderSorts,
+  salesOrderStatuses,
+  type SalesOrderList,
+  type SalesOrderListItem,
+  type SalesOrderSort,
+  type SalesOrderStatus,
+} from "../../../../../packages/schemas/src/sales-order-list";
+import {
+  salesOrderListColumns,
+  salesOrderListTable,
+} from "../../../../../packages/studio/src/sales-order-list";
+import {
+  studioTableFilterValues,
+  type StudioTableLayout,
+} from "../../../../../packages/studio/src/table";
+import { financePath, salesOrdersResume } from "./api";
+import styles from "./order-workspace.module.css";
+
+type OrderColumn = (typeof salesOrderListColumns)[number];
+type Column = OrderColumn | "selection";
+type Status = SalesOrderStatus | "all";
+type OrderSort = { id: SalesOrderSort; direction: "asc" | "desc" };
+
+type ListContext = {
+  q: string;
+  status: Status;
+  page: number;
+  pageSize: number;
+};
+
+type OrderVisit = {
+  layoutKey: string;
+  context: ListContext;
+  sort: OrderSort;
+  orderId: string;
+  selected: string[];
+  scroll: { x: number; y: number };
+};
+
+const visits = new Map<string, OrderVisit>();
+const defaultLayout = salesOrderListTable.standardLayout;
+const orderColumns = new Set<string>(salesOrderListColumns);
+const sorts = new Set<string>(salesOrderSorts);
+const statuses = ["all", ...salesOrderStatuses] as const;
+const pageSizes = [10, salesOrderListTable.pagination.pageSize, 50, 100];
+const selectableColumn = { id: "selection", width: 84, visible: true } as const;
+
+const isSort = (value: string): value is SalesOrderSort => sorts.has(value);
+const isOrderColumn = (value: string): value is OrderColumn =>
+  orderColumns.has(value);
+const toStatus = (value: unknown): Status =>
+  value === "open" || value === "closed" ? value : "all";
+
+const statusNames = {
+  all: { de: "Alle Aufträge", en: "All orders" },
+  open: { de: "Offen", en: "Open" },
+  closed: { de: "Geschlossen", en: "Closed" },
+  offer_accepted: { de: "Angebot angenommen", en: "Offer accepted" },
+  unavailable: { de: "Nicht verfügbar", en: "Unavailable" },
+  not_delivered: { de: "Nicht geliefert", en: "Not delivered" },
+  partially_delivered: { de: "Teilgeliefert", en: "Partially delivered" },
+  delivered: { de: "Geliefert", en: "Delivered" },
+  not_issued: { de: "Nicht ausgestellt", en: "Not issued" },
+  partially_issued: { de: "Teilweise ausgestellt", en: "Partially issued" },
+  issued: { de: "Ausgestellt", en: "Issued" },
+  not_invoiced: { de: "Ohne Rechnung", en: "No invoice" },
+  not_posted: { de: "Übergabe offen", en: "Handoff pending" },
+  partially_paid: { de: "Teilweise ausgeglichen", en: "Partly settled" },
+  settled: { de: "Ausgeglichen", en: "Settled" },
+} satisfies Record<
+  | SalesOrderListItem[
+      "releaseStatus" | "deliveryStatus" | "invoiceStatus" | "paymentStatus"]
+  | Status,
+  { de: string; en: string }
+>;
+
+type OrderStage = Exclude<keyof typeof statusNames, "all">;
+
+function stageTone(value: OrderStage) {
+  switch (value) {
+    case "delivered":
+    case "settled":
+      return "success";
+    case "partially_delivered":
+    case "partially_issued":
+    case "partially_paid":
+    case "not_posted":
+      return "warning";
+    case "offer_accepted":
+    case "issued":
+      return "blue";
+    default:
+      return "neutral";
+  }
+}
+
+function configuredSort(layout: StudioTableLayout): OrderSort {
+  const preferred = layout.sorting[0] ?? defaultLayout.sorting[0]!;
+  return {
+    id: isSort(preferred.id) ? preferred.id : "createdAt",
+    direction: preferred.direction,
+  };
+}
+
+function contextFromLayout(layout: StudioTableLayout): ListContext {
+  const filters = studioTableFilterValues(layout);
+  return {
+    q: typeof filters.q === "string" ? filters.q.trim() : "",
+    status: toStatus(filters.orderStatus),
+    page: 1,
+    pageSize: salesOrderListTable.pagination.pageSize,
+  };
+}
+
+function OrderPage({ children }: { children: React.ReactNode }) {
+  const { locale } = useWorkspace();
+  return (
+    <>
+      <PageHead
+        title={locale === "de" ? "Aufträge" : "Orders"}
+        description=""
+      />
+      {children}
+    </>
+  );
+}
+
+export function SalesOrdersView() {
+  const { identity, project, locale } = useWorkspace();
+  const { modules } = useShell();
+  const sales = modules.find(({ id }) => id === "sales");
+  if (
+    !sales ||
+    !moduleUsable(sales) ||
+    !accessReaches(sales.access, "editor")
+  ) {
+    return (
+      <OrderPage>
+        <Alert>
+          {locale === "de"
+            ? "Die Auftragsliste ist für dich nicht verfügbar."
+            : "The order list is unavailable to you."}
+        </Alert>
+      </OrderPage>
+    );
+  }
+  const scope = [project.workspaceId, project.id, identity.user.id].join(":");
+  const finance = modules.find(({ id }) => id === "finance");
+  const accessKey = [
+    sales.access,
+    finance?.access,
+    Boolean(finance && moduleUsable(finance)),
+  ].join(":");
+  return <ScopedOrders key={`${scope}:${accessKey}`} scope={scope} />;
+}
+
+function ScopedOrders({ scope }: { scope: string }) {
+  const { project, locale } = useWorkspace();
+  const { features } = useShell();
+  const studioEnabled = features?.studioSalesWorkspaces === true;
+  const model = useStudioTable(
+    project.id,
+    salesOrderListTable.id,
+    studioEnabled,
+  );
+  const studioLayout =
+    studioEnabled && model.definition ? model.layout : undefined;
+  const layoutKey = studioLayout ? model.resetQueryKey : "native";
+  if (!model.ready) {
+    return (
+      <OrderPage>
+        <Loading
+          label={
+            locale === "de" ? "Aufträge werden geladen …" : "Loading orders…"
+          }
+        />
+      </OrderPage>
+    );
+  }
+  return (
+    <OrderWorklist
+      key={layoutKey}
+      scope={scope}
+      layoutKey={layoutKey}
+      studio={studioLayout ? model : undefined}
+      layout={studioLayout ?? defaultLayout}
+    />
+  );
+}
+
+function OrderWorklist({
+  scope,
+  layoutKey,
+  studio,
+  layout,
+}: {
+  scope: string;
+  layoutKey: string;
+  studio?: StudioTableModel;
+  layout: StudioTableLayout;
+}) {
+  const { locale, project, revision } = useWorkspace();
+  const { hrefOf } = useShell();
+  const params = useSearchParams();
+  const [visit] = useState(() =>
+    params.get(salesOrdersResume) === "1" ? visits.get(scope) : undefined,
+  );
+  const restored = visit?.layoutKey === layoutKey ? visit : undefined;
+  const [context, setContext] = useState(
+    () => restored?.context ?? contextFromLayout(layout),
+  );
+  const [draftQuery, setDraftQuery] = useState(context.q);
+  // Sort belongs to the central layout when it can be saved there. The native
+  // fallback keeps the current sort only in this navigation context.
+  const [localSort, setLocalSort] = useState(restored?.sort);
+  const canSort = studio?.profile?.policy.tableSorting !== false;
+  const sort =
+    (canSort && !studio?.canSavePreferences && localSort) ||
+    configuredSort(layout);
+  const [selectedId, setSelectedId] = useState<string | null>(
+    restored?.orderId ?? null,
+  );
+  const [marked, setMarked] = useState<readonly string[]>(
+    restored?.selected ?? [],
+  );
+  const [missing, setMissing] = useState(false);
+  const tableRegion = useRef<HTMLDivElement>(null);
+  const returning = useRef(Boolean(visit));
+
+  const L = (de: string, en: string) => (locale === "de" ? de : en);
+  const title = L("Aufträge", "Orders");
+  const orderHref = hrefOf("sales-orders");
+  const pathname = `${financePath(project.id)}/sales/orders`;
+  const search = new URLSearchParams({
+    sort: sort.id,
+    direction: sort.direction,
+    page: String(context.page),
+    pageSize: String(context.pageSize),
+  });
+  if (context.q) search.set("q", context.q);
+  if (context.status !== "all") search.set("orderStatus", context.status);
+  const path = `${pathname}?${search}`;
+  // A workspace refresh can represent changed permissions. Do not retain any
+  // rows from the preceding scope or access state while rechecking the list.
+  const resource = useResource<SalesOrderList>(path);
+  const lastRevision = useRef(revision);
+  useEffect(() => {
+    if (lastRevision.current === revision) return;
+    lastRevision.current = revision;
+    resource.refresh();
+  }, [revision, resource.refresh]);
+  const list =
+    resource.path === path && !resource.loading ? resource.data : null;
+  const error = resource.errorPath === path ? resource.error : null;
+  const lastPage = list
+    ? Math.max(1, Math.ceil(list.total / list.pageSize))
+    : 1;
+  const pageOutOfRange = Boolean(list && context.page > lastPage);
+  const pending = !error && (!list || pageOutOfRange);
+
+  useEffect(() => {
+    if (!pageOutOfRange) return;
+    setContext((previous) => ({ ...previous, page: lastPage }));
+    setSelectedId(null);
+    setMarked([]);
+  }, [pageOutOfRange, lastPage]);
+
+  useEffect(() => {
+    if (!returning.current || (!list && !error) || pageOutOfRange) return;
+    const frame = requestAnimationFrame(() => {
+      returning.current = false;
+      visits.delete(scope);
+      const url = new URL(window.location.href);
+      url.searchParams.delete(salesOrdersResume);
+      window.history.replaceState(null, "", url);
+      if (restored) window.scrollTo(restored.scroll.x, restored.scroll.y);
+      const button =
+        restored &&
+        tableRegion.current?.querySelector<HTMLButtonElement>(
+          `button[data-record-row-id="${CSS.escape(restored.orderId)}"]`,
+        );
+      if (button) {
+        button.focus({ preventScroll: true });
+        button.scrollIntoView({ block: "nearest", inline: "nearest" });
+      } else {
+        setMissing(true);
+        tableRegion.current?.focus();
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [list, error, pageOutOfRange, restored, scope]);
+
+  const items = !pending && list ? list.items : [];
+  const active = items.find(({ id }) => id === selectedId);
+  const visibleMarked = items.filter(({ id }) => marked.includes(id));
+
+  function changeQuery(changes: Partial<ListContext>) {
+    setContext((previous) => ({ ...previous, page: 1, ...changes }));
+    setSelectedId(null);
+    setMarked([]);
+    setMissing(false);
+  }
+
+  function runSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const q = draftQuery.trim();
+    if (q !== context.q) changeQuery({ q });
+  }
+
+  function changeStatus(value: Status) {
+    if (value !== context.status) changeQuery({ status: value });
+  }
+
+  function changeSort(next: TableView<Column>) {
+    const { id, direction } = next.sort;
+    if (
+      !canSort ||
+      !isSort(id) ||
+      (id === sort.id && direction === sort.direction)
+    )
+      return;
+    if (studio?.canSavePreferences) {
+      void studio.setSort([{ id, direction }]).then(
+        () => changeQuery({}),
+        () => undefined,
+      );
+    } else {
+      setLocalSort({ id, direction });
+      changeQuery({});
+    }
+  }
+
+  function rememberOpen(orderId: string) {
+    if (!visits.has(scope) && visits.size >= 24) {
+      const oldest = visits.keys().next().value;
+      if (oldest) visits.delete(oldest);
+    }
+    visits.set(scope, {
+      layoutKey,
+      context,
+      sort,
+      orderId,
+      selected: visibleMarked.map(({ id }) => id),
+      scroll: { x: window.scrollX, y: window.scrollY },
+    });
+    const url = new URL(window.location.href);
+    url.searchParams.set(salesOrdersResume, "1");
+    window.history.replaceState(null, "", url);
+  }
+
+  const contextLabel = L("Auftragsstatus", "Order status");
+  const number = new Intl.NumberFormat(locale);
+  const counts = list?.counts;
+  const facet = (
+    <div key="orderStatus" className={styles.facets}>
+      <nav className={styles.desktopFacets} aria-label={contextLabel}>
+        <h2>{contextLabel}</h2>
+        {statuses.map((status) => (
+          <Button
+            key={status}
+            type="button"
+            variant={context.status === status ? "outline" : "ghost"}
+            aria-pressed={context.status === status}
+            onClick={() => changeStatus(status)}
+          >
+            {statusNames[status][locale]}
+            {counts && (
+              <>
+                {" "}
+                <span>{number.format(counts[status])}</span>
+              </>
+            )}
+          </Button>
+        ))}
+      </nav>
+      <label className={styles.mobileFacets}>
+        {contextLabel}
+        <select
+          className="input"
+          value={context.status}
+          onChange={(event) =>
+            changeStatus(toStatus(event.currentTarget.value))
+          }
+        >
+          {statuses.map((status) => (
+            <option key={status} value={status}>
+              {statusNames[status][locale]}
+              {counts ? ` (${number.format(counts[status])})` : ""}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
+
+  const visibleColumns = studioVisibleColumns(layout);
+  const optionsById = new Map(
+    visibleColumns.map((column) => [column.id, column]),
+  );
+  const metadata = (studio?.definition ?? salesOrderListTable).columns;
+  const sortColumns = canSort
+    ? (studio?.definition ?? salesOrderListTable).sorts
+        .map(({ id }) => id)
+        .filter(isSort)
+    : [];
+  const settings = visibleColumns.flatMap((column) =>
+    isOrderColumn(column.id) && metadata.some(({ id }) => id === column.id)
+      ? [{ ...column, id: column.id }]
+      : [],
+  );
+  const view: TableView<Column> = {
+    columns: [selectableColumn, ...settings],
+    sort,
+  };
+
+  function cell(row: SalesOrderListItem, id: OrderColumn) {
+    const value = row[id];
+    switch (id) {
+      case "orderNumber":
+      case "customerName":
+        return value ?? "—";
+      case "createdAt": {
+        const format = optionsById.get(id)?.format;
+        const dateStyle =
+          format === "long" || format === "short" ? format : "medium";
+        return (
+          <time dateTime={row.createdAt}>
+            {new Intl.DateTimeFormat(locale, {
+              dateStyle,
+              timeZone: project.timezone,
+            }).format(new Date(row.createdAt))}
+          </time>
+        );
+      }
+      default: {
+        const status = row[id];
+        return (
+          <Badge tone={stageTone(status)}>{statusNames[status][locale]}</Badge>
+        );
+      }
+    }
+  }
+
+  const columns: TableColumn<SalesOrderListItem, Column>[] = [
+    {
+      id: "selection",
+      label: L("Auswahl", "Select"),
+      render: (row) => (
+        <label
+          className={styles.rowCheck}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <input
+            type="checkbox"
+            aria-label={L(
+              `Auftrag ${row.orderNumber} auswählen`,
+              `Select order ${row.orderNumber}`,
+            )}
+            checked={marked.includes(row.id)}
+            onChange={(event) => {
+              const checked = event.currentTarget.checked;
+              setMarked((previous) =>
+                checked
+                  ? [...previous, row.id]
+                  : previous.filter((id) => id !== row.id),
+              );
+            }}
+          />
+        </label>
+      ),
+    },
+    ...metadata.flatMap(({ id, label }) =>
+      isOrderColumn(id)
+        ? [
+            {
+              id,
+              label: label[locale],
+              primary: id === "orderNumber",
+              render: (row: SalesOrderListItem) => cell(row, id),
+            },
+          ]
+        : [],
+    ),
+  ];
+
+  const activeRecordHref = active
+    ? `${hrefOf("sales-record")}?${new URLSearchParams({
+        kind: "order",
+        id: active.id,
+        [salesOrdersResume]: "1",
+      })}`
+    : "";
+
+  return (
+    <RecordWorkspace
+      navigation={
+        <StudioNativeFilters
+          filters={studio ? layout.filters : undefined}
+          locale={locale}
+        >
+          {facet}
+        </StudioNativeFilters>
+      }
+    >
+      <OrderPage>
+        <StudioNativeFilters
+          filters={studio ? layout.filters : undefined}
+          locale={locale}
+        >
+          <form
+            key="q"
+            onSubmit={runSearch}
+            role="search"
+            className={styles.search}
+          >
+            <label>
+              <span className="sr-only">
+                {L("Aufträge suchen", "Search orders")}
+              </span>
+              <Input
+                type="search"
+                maxLength={160}
+                value={draftQuery}
+                placeholder={L(
+                  "Auftrag, Kunde oder Position",
+                  "Order, customer or item",
+                )}
+                onChange={(event) => setDraftQuery(event.currentTarget.value)}
+              />
+            </label>
+            <Button type="submit" variant="outline">
+              <Search size={16} aria-hidden="true" />
+              {L("Suchen", "Search")}
+            </Button>
+          </form>
+        </StudioNativeFilters>
+        {studio && (
+          <div className={styles.actions}>
+            <StudioTableTools
+              model={studio}
+              locale={locale}
+              returnTo={orderHref}
+            />
+            <StudioProfilePicker projectId={project.id} locale={locale} />
+          </div>
+        )}
+        {missing && (
+          <Alert>
+            {L(
+              "Der geöffnete Auftrag ist auf dieser Seite nicht mehr verfügbar.",
+              "The open order is no longer available on this page.",
+            )}
+          </Alert>
+        )}
+        {(active || visibleMarked.length > 0) && (
+          <div className={styles.actions}>
+            <span role="status">
+              {visibleMarked.length > 0 &&
+                L(
+                  `${number.format(visibleMarked.length)} ausgewählt`,
+                  `${number.format(visibleMarked.length)} selected`,
+                )}
+            </span>
+            {visibleMarked.length > 0 && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => setMarked([])}
+              >
+                {L("Auswahl aufheben", "Clear selection")}
+              </Button>
+            )}
+            {active && (
+              <Button asChild size="sm" variant="outline">
+                <AppLink
+                  href={activeRecordHref}
+                  prefetch={false}
+                  onNavigate={() => rememberOpen(active.id)}
+                >
+                  <ExternalLink size={16} aria-hidden="true" />
+                  {L("Auftrag öffnen", "Open order")}
+                </AppLink>
+              </Button>
+            )}
+          </div>
+        )}
+        <div
+          ref={tableRegion}
+          data-testid="sales-orders-table"
+          tabIndex={-1}
+          role="group"
+          aria-label={title}
+          className={styles.table}
+        >
+          {error ? (
+            <Alert kind="error">
+              {[401, 403, 404].includes(error.status) ? (
+                L(
+                  "Die Auftragsliste ist für dich nicht verfügbar.",
+                  "The order list is unavailable to you.",
+                )
+              ) : (
+                <>
+                  <p>
+                    {L(
+                      "Aufträge konnten nicht geladen werden.",
+                      "Could not load orders.",
+                    )}
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={resource.refresh}
+                  >
+                    {L("Erneut versuchen", "Try again")}
+                  </Button>
+                </>
+              )}
+            </Alert>
+          ) : (
+            <ConfigurableTable
+              label={title}
+              rows={items}
+              columns={columns}
+              view={view}
+              defaults={view}
+              presentation={{
+                id: studio ? salesOrderListTable.id : undefined,
+                className: studioTableClassName(layout),
+                sortColumns,
+                columnStyle: (id) => studioColumnStyle(visibleColumns, id),
+                pin: (id) => optionsById.get(id)?.pin,
+                format: (id) => optionsById.get(id)?.format,
+                align: (id) => {
+                  const value = optionsById.get(id)?.align;
+                  return value === "left"
+                    ? "start"
+                    : value === "right"
+                      ? "end"
+                      : value;
+                },
+              }}
+              onViewChange={changeSort}
+              rowId={(row) => row.id}
+              rowLabel={(row) => row.orderNumber}
+              selectedId={active?.id ?? null}
+              onSelect={(row) => setSelectedId(row.id)}
+              loading={pending}
+              locale={locale}
+              scrollKey={`${scope}:${path}`}
+              empty={
+                pending ? (
+                  <Loading
+                    label={L("Aufträge werden geladen …", "Loading orders…")}
+                  />
+                ) : (
+                  <Empty
+                    title={L("Keine Aufträge gefunden", "No orders found")}
+                  />
+                )
+              }
+            />
+          )}
+        </div>
+        {!pending && list && (
+          <div className={styles.pager}>
+            <span role="status">
+              {list.total > 0
+                ? L(
+                    `${number.format((list.page - 1) * list.pageSize + 1)}–${number.format((list.page - 1) * list.pageSize + items.length)} von ${number.format(list.total)} Aufträgen`,
+                    `${number.format((list.page - 1) * list.pageSize + 1)}–${number.format((list.page - 1) * list.pageSize + items.length)} of ${number.format(list.total)} orders`,
+                  )
+                : L("0 Aufträge", "0 orders")}
+            </span>
+            <label className={styles.pageSize}>
+              {L("Zeilen pro Seite", "Rows per page")}
+              <select
+                className="input"
+                value={list.pageSize}
+                onChange={(event) =>
+                  changeQuery({ pageSize: Number(event.currentTarget.value) })
+                }
+              >
+                {pageSizes.map((size) => (
+                  <option key={size}>{size}</option>
+                ))}
+              </select>
+            </label>
+            {lastPage > 1 && (
+              <nav
+                className={styles.pageButtons}
+                aria-label={L("Auftragsseiten", "Order pages")}
+              >
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={list.page === 1}
+                  onClick={() => changeQuery({ page: list.page - 1 })}
+                >
+                  {L("Vorherige Seite", "Previous page")}
+                </Button>
+                <span>
+                  {L(
+                    `Seite ${list.page} von ${lastPage}`,
+                    `Page ${list.page} of ${lastPage}`,
+                  )}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={list.page === lastPage}
+                  onClick={() => changeQuery({ page: list.page + 1 })}
+                >
+                  {L("Nächste Seite", "Next page")}
+                </Button>
+              </nav>
+            )}
+          </div>
+        )}
+      </OrderPage>
+    </RecordWorkspace>
+  );
+}

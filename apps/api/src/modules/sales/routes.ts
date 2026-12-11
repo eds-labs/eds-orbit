@@ -36,11 +36,38 @@ import {
   salesRecordView,
 } from "../../../../../packages/schemas/src/sales-record.ts";
 import { readSalesRecord } from "./record.ts";
+import {
+  salesOrderListQuery,
+  salesOrderListView,
+} from "../../../../../packages/schemas/src/sales-order-list.ts";
+import { listSalesOrders } from "./order-list.ts";
 export const routes: RoutesContribution = ({ app, auth }) => {
   const b = "/api/projects/:projectId/finance";
   const id = (p: { id?: string }) => z.uuid().parse(p.id);
   app.get(b + "/sales", (req) =>
     inFinance(auth, req, FINANCE_READ, sales.salesOverview),
+  );
+  const { $schema: _ordersQueryDraft, ...ordersQuery } = z.toJSONSchema(
+    salesOrderListQuery,
+    { target: "draft-7", io: "input" },
+  );
+  const { $schema: _ordersViewDraft, ...ordersView } = z.toJSONSchema(
+    salesOrderListView,
+    { target: "draft-7" },
+  );
+  app.get(
+    b + "/sales/orders",
+    {
+      config: { openApiResponse: "declared" },
+      schema: { querystring: ordersQuery, response: { 200: ordersView } },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s) =>
+        listSalesOrders(tx, s, req.query),
+      );
+    },
   );
   const { $schema: _historyQueryDraft, ...historyQuery } = z.toJSONSchema(
     partnerHistoryQuery,

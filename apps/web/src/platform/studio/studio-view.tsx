@@ -44,6 +44,7 @@ export function StudioView() {
   const tablesEnabled = Boolean(features?.studioTables ||
     features?.studioPartnerFull ||
     features?.studioCustomers ||
+    features?.studioSalesWorkspaces ||
     features?.studioSuppliers);
   const pathname = usePathname();
   const search = useSearchParams();

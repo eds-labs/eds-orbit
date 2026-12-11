@@ -9947,6 +9947,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/finance/sales/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/sales/orders */
+        get: operations["GET__api_projects__projectId_finance_sales_orders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/finance/sales/orders/{id}": {
         parameters: {
             query?: never;
@@ -121887,6 +121904,183 @@ export interface operations {
                 content: {
                     "application/json": {
                         [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_sales_orders: {
+        parameters: {
+            query?: {
+                q?: string;
+                customerId?: string;
+                orderStatus?: "open" | "closed";
+                sort?: "orderNumber" | "customerName" | "createdAt" | "orderStatus";
+                direction?: "asc" | "desc";
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            orderNumber: string;
+                            customerName: null | string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @enum {string} */
+                            orderStatus: "open" | "closed";
+                            /** @enum {string} */
+                            releaseStatus: "offer_accepted" | "unavailable";
+                            /** @enum {string} */
+                            deliveryStatus: "not_delivered" | "partially_delivered" | "delivered";
+                            /** @enum {string} */
+                            invoiceStatus: "not_issued" | "partially_issued" | "issued";
+                            /** @enum {string} */
+                            paymentStatus: "unavailable" | "not_invoiced" | "not_posted" | "open" | "partially_paid" | "settled";
+                        }[];
+                        total: number;
+                        page: number;
+                        pageSize: number;
+                        counts: {
+                            all: number;
+                            open: number;
+                            closed: number;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            orderNumber: string;
+                            customerName: null | string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @enum {string} */
+                            orderStatus: "open" | "closed";
+                            /** @enum {string} */
+                            releaseStatus: "offer_accepted" | "unavailable";
+                            /** @enum {string} */
+                            deliveryStatus: "not_delivered" | "partially_delivered" | "delivered";
+                            /** @enum {string} */
+                            invoiceStatus: "not_issued" | "partially_issued" | "issued";
+                            /** @enum {string} */
+                            paymentStatus: "unavailable" | "not_invoiced" | "not_posted" | "open" | "partially_paid" | "settled";
+                        }[];
+                        total: number;
+                        page: number;
+                        pageSize: number;
+                        counts: {
+                            all: number;
+                            open: number;
+                            closed: number;
+                        };
                     };
                 };
             };
