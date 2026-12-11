@@ -1,5 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import {
+  salesOrderListQuery,
+  salesOrderWorkGroups,
+} from "../../schemas/src/sales-order-list.ts";
 import { salesOrderListTable } from "./sales-order-list.ts";
 import {
   studioTableDefinitions,
@@ -7,6 +11,7 @@ import {
 } from "./table-references.ts";
 import {
   projectStudioTableDefinition,
+  studioTableFilterValues,
   validateStudioTableLayout,
   type StudioTableLayout,
 } from "./table.ts";
@@ -116,7 +121,11 @@ describe("AP08.01 Orders Studio registry", () => {
             queryKey,
           }),
         ),
-      ).toEqual(definition[kind].map(({ id, queryKey }) => ({ id, queryKey })));
+      ).toEqual(
+        definition[kind]
+          .filter(({ id }) => kind !== "filters" || id !== "workGroup")
+          .map(({ id, queryKey }) => ({ id, queryKey })),
+      );
     }
     const payment = definition.columns.find(({ id }) => id === "paymentStatus");
     expect(
@@ -124,6 +133,62 @@ describe("AP08.01 Orders Studio registry", () => {
     ).toMatchObject({
       permission: payment?.permission,
       license: payment?.license,
+    });
+  });
+});
+
+describe("AP08.03 Orders work groups", () => {
+  it("binds saved work groups to the native query before pagination", () => {
+    expect(
+      definition.filters.find(({ id }) => id === "workGroup"),
+    ).toMatchObject({
+      queryKey: "workGroup",
+      dataType: "enum",
+      operators: ["equals"],
+      values: salesOrderWorkGroups,
+    });
+    for (const workGroup of salesOrderWorkGroups) {
+      const configured = {
+        ...standard,
+        filters: standard.filters.map((filter) =>
+          filter.id === "workGroup"
+            ? { ...filter, value: { operator: "equals", value: workGroup } }
+            : filter,
+        ),
+      };
+      const result = validateStudioTableLayout(definition, configured);
+      expect(result.ok).toBe(true);
+      if (!result.ok) throw new Error("Registered group must be valid");
+      expect(
+        salesOrderListQuery.parse({
+          ...studioTableFilterValues(result.layout),
+          page: 2,
+        }),
+      ).toMatchObject({ workGroup, page: 2 });
+    }
+
+    expect(
+      validateStudioTableLayout(definition, {
+        ...standard,
+        filters: [
+          {
+            id: "workGroup",
+            visible: true,
+            value: { operator: "equals", value: "paid" },
+          },
+        ],
+      }).ok,
+    ).toBe(false);
+  });
+
+  it("retains layouts published before the optional work group filter existed", () => {
+    const earlier = {
+      ...standard,
+      filters: standard.filters.filter(({ id }) => id !== "workGroup"),
+    };
+    expect(validateStudioTableLayout(definition, earlier, "stored")).toEqual({
+      ok: true,
+      layout: earlier,
     });
   });
 });

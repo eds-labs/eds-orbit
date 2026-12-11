@@ -6,6 +6,7 @@ import type {
   StudioProfileRole,
   StudioProfileView,
 } from "../../../../../packages/studio/src/profile";
+import type { SalesOrderReferenceProfile } from "../../../../../packages/studio/src/profile-references";
 import { studioProjectHref } from "./paths";
 
 export type ProfileOrigin = "project" | "organization";
@@ -35,10 +36,16 @@ export type ProfileDetail = ProfileIdentity & {
   draft: ProfileRevision | null;
   published: ProfileRevision | null;
 };
+export type ProfileReference = {
+  key: SalesOrderReferenceProfile;
+  label: Label;
+};
+
 export type ProfilesResponse = {
   profiles: ProfileSummary[];
   canManage: boolean;
   canManageOrganizationTemplates: boolean;
+  references?: ProfileReference[];
 };
 
 export type ProfileViewChoice = {

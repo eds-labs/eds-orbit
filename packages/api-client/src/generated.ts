@@ -121999,6 +121999,7 @@ export interface operations {
                 q?: string;
                 customerId?: string;
                 orderStatus?: "open" | "closed";
+                workGroup?: "awaiting_delivery" | "partially_delivered" | "awaiting_invoice";
                 sort?: "orderNumber" | "customerName" | "createdAt" | "orderStatus";
                 direction?: "asc" | "desc";
                 page?: number;
@@ -122045,6 +122046,11 @@ export interface operations {
                             open: number;
                             closed: number;
                         };
+                        groupCounts: {
+                            awaiting_delivery: number;
+                            partially_delivered: number;
+                            awaiting_invoice: number;
+                        };
                     };
                 };
             };
@@ -122080,6 +122086,11 @@ export interface operations {
                             all: number;
                             open: number;
                             closed: number;
+                        };
+                        groupCounts: {
+                            awaiting_delivery: number;
+                            partially_delivered: number;
+                            awaiting_invoice: number;
                         };
                     };
                 };
@@ -193036,6 +193047,14 @@ export interface operations {
                         }[];
                         canManage: boolean;
                         canManageOrganizationTemplates: boolean;
+                        references?: {
+                            /** @enum {string} */
+                            key: "sales" | "warehouse" | "accounting";
+                            label: {
+                                de: string;
+                                en: string;
+                            };
+                        }[];
                     };
                 };
             };
@@ -193179,6 +193198,14 @@ export interface operations {
                         }[];
                         canManage: boolean;
                         canManageOrganizationTemplates: boolean;
+                        references?: {
+                            /** @enum {string} */
+                            key: "sales" | "warehouse" | "accounting";
+                            label: {
+                                de: string;
+                                en: string;
+                            };
+                        }[];
                     };
                 };
             };
@@ -193398,6 +193425,12 @@ export interface operations {
                             };
                         })[];
                     };
+                } | {
+                    /** @enum {string} */
+                    reference: "sales" | "warehouse" | "accounting";
+                    /** @enum {string} */
+                    locale: "de" | "en";
+                    name?: string;
                 };
             };
         };

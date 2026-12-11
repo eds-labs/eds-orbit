@@ -275576,6 +275576,19 @@
           },
           {
             "schema": {
+              "type": "string",
+              "enum": [
+                "awaiting_delivery",
+                "partially_delivered",
+                "awaiting_invoice"
+              ]
+            },
+            "in": "query",
+            "name": "workGroup",
+            "required": false
+          },
+          {
+            "schema": {
               "default": "createdAt",
               "type": "string",
               "enum": [
@@ -275762,6 +275775,32 @@
                         "closed"
                       ],
                       "additionalProperties": false
+                    },
+                    "groupCounts": {
+                      "type": "object",
+                      "properties": {
+                        "awaiting_delivery": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "partially_delivered": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "awaiting_invoice": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "awaiting_delivery",
+                        "partially_delivered",
+                        "awaiting_invoice"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -275769,7 +275808,8 @@
                     "total",
                     "page",
                     "pageSize",
-                    "counts"
+                    "counts",
+                    "groupCounts"
                   ],
                   "additionalProperties": false
                 }
@@ -275903,6 +275943,32 @@
                         "closed"
                       ],
                       "additionalProperties": false
+                    },
+                    "groupCounts": {
+                      "type": "object",
+                      "properties": {
+                        "awaiting_delivery": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "partially_delivered": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "awaiting_invoice": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "awaiting_delivery",
+                        "partially_delivered",
+                        "awaiting_invoice"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -275910,7 +275976,8 @@
                     "total",
                     "page",
                     "pageSize",
-                    "counts"
+                    "counts",
+                    "groupCounts"
                   ],
                   "additionalProperties": false
                 }
@@ -455136,6 +455203,43 @@
                     },
                     "canManageOrganizationTemplates": {
                       "type": "boolean"
+                    },
+                    "references": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "enum": [
+                              "sales",
+                              "warehouse",
+                              "accounting"
+                            ]
+                          },
+                          "label": {
+                            "type": "object",
+                            "properties": {
+                              "de": {
+                                "type": "string"
+                              },
+                              "en": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "de",
+                              "en"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "label"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
@@ -455636,6 +455740,43 @@
                     },
                     "canManageOrganizationTemplates": {
                       "type": "boolean"
+                    },
+                    "references": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "enum": [
+                              "sales",
+                              "warehouse",
+                              "accounting"
+                            ]
+                          },
+                          "label": {
+                            "type": "object",
+                            "properties": {
+                              "de": {
+                                "type": "string"
+                              },
+                              "en": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "de",
+                              "en"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "label"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
@@ -455838,427 +455979,461 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "document": {
+                "anyOf": [
+                  {
                     "type": "object",
                     "properties": {
-                      "schemaVersion": {
-                        "type": "number",
+                      "document": {
+                        "type": "object",
+                        "properties": {
+                          "schemaVersion": {
+                            "type": "number",
+                            "enum": [
+                              1
+                            ]
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 120
+                          },
+                          "description": {
+                            "default": "",
+                            "type": "string",
+                            "maxLength": 600
+                          },
+                          "priority": {
+                            "default": 0,
+                            "type": "integer",
+                            "minimum": -100,
+                            "maximum": 100
+                          },
+                          "assignments": {
+                            "default": {
+                              "userIds": [],
+                              "roles": []
+                            },
+                            "type": "object",
+                            "properties": {
+                              "userIds": {
+                                "maxItems": 100,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 128
+                                }
+                              },
+                              "roles": {
+                                "maxItems": 40,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "role": {
+                                      "type": "string",
+                                      "enum": [
+                                        "owner",
+                                        "editor",
+                                        "viewer"
+                                      ]
+                                    },
+                                    "module": {
+                                      "type": "string",
+                                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                                    }
+                                  },
+                                  "required": [
+                                    "role"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "userIds",
+                              "roles"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "selectable": {
+                            "default": false,
+                            "type": "boolean"
+                          },
+                          "defaultForProject": {
+                            "default": false,
+                            "type": "boolean"
+                          },
+                          "policy": {
+                            "default": {},
+                            "type": "object",
+                            "properties": {
+                              "tableColumns": {
+                                "type": "boolean"
+                              },
+                              "tableOrder": {
+                                "type": "boolean"
+                              },
+                              "tableWidths": {
+                                "type": "boolean"
+                              },
+                              "tablePinning": {
+                                "type": "boolean"
+                              },
+                              "tableFilters": {
+                                "type": "boolean"
+                              },
+                              "tableSorting": {
+                                "type": "boolean"
+                              },
+                              "tableViews": {
+                                "type": "boolean"
+                              },
+                              "personalForm": {
+                                "type": "boolean"
+                              },
+                              "fieldOrder": {
+                                "type": "boolean"
+                              },
+                              "optionalVisibility": {
+                                "type": "boolean"
+                              },
+                              "tabOrder": {
+                                "type": "boolean"
+                              },
+                              "customGroups": {
+                                "type": "boolean"
+                              },
+                              "profileChoice": {
+                                "type": "boolean"
+                              },
+                              "lockedNodeIds": {
+                                "maxItems": 128,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                                }
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          "views": {
+                            "default": [],
+                            "maxItems": 40,
+                            "type": "array",
+                            "items": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "viewKey": {
+                                      "type": "string",
+                                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                                    },
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "form",
+                                        "table"
+                                      ]
+                                    },
+                                    "policy": {
+                                      "type": "object",
+                                      "properties": {
+                                        "tableColumns": {
+                                          "type": "boolean"
+                                        },
+                                        "tableOrder": {
+                                          "type": "boolean"
+                                        },
+                                        "tableWidths": {
+                                          "type": "boolean"
+                                        },
+                                        "tablePinning": {
+                                          "type": "boolean"
+                                        },
+                                        "tableFilters": {
+                                          "type": "boolean"
+                                        },
+                                        "tableSorting": {
+                                          "type": "boolean"
+                                        },
+                                        "tableViews": {
+                                          "type": "boolean"
+                                        },
+                                        "personalForm": {
+                                          "type": "boolean"
+                                        },
+                                        "fieldOrder": {
+                                          "type": "boolean"
+                                        },
+                                        "optionalVisibility": {
+                                          "type": "boolean"
+                                        },
+                                        "tabOrder": {
+                                          "type": "boolean"
+                                        },
+                                        "customGroups": {
+                                          "type": "boolean"
+                                        },
+                                        "profileChoice": {
+                                          "type": "boolean"
+                                        },
+                                        "lockedNodeIds": {
+                                          "maxItems": 128,
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string",
+                                            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                                          }
+                                        }
+                                      },
+                                      "additionalProperties": false
+                                    },
+                                    "source": {
+                                      "type": "string",
+                                      "enum": [
+                                        "standard"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "viewKey",
+                                    "kind",
+                                    "source"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "viewKey": {
+                                      "type": "string",
+                                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                                    },
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "form",
+                                        "table"
+                                      ]
+                                    },
+                                    "policy": {
+                                      "type": "object",
+                                      "properties": {
+                                        "tableColumns": {
+                                          "type": "boolean"
+                                        },
+                                        "tableOrder": {
+                                          "type": "boolean"
+                                        },
+                                        "tableWidths": {
+                                          "type": "boolean"
+                                        },
+                                        "tablePinning": {
+                                          "type": "boolean"
+                                        },
+                                        "tableFilters": {
+                                          "type": "boolean"
+                                        },
+                                        "tableSorting": {
+                                          "type": "boolean"
+                                        },
+                                        "tableViews": {
+                                          "type": "boolean"
+                                        },
+                                        "personalForm": {
+                                          "type": "boolean"
+                                        },
+                                        "fieldOrder": {
+                                          "type": "boolean"
+                                        },
+                                        "optionalVisibility": {
+                                          "type": "boolean"
+                                        },
+                                        "tabOrder": {
+                                          "type": "boolean"
+                                        },
+                                        "customGroups": {
+                                          "type": "boolean"
+                                        },
+                                        "profileChoice": {
+                                          "type": "boolean"
+                                        },
+                                        "lockedNodeIds": {
+                                          "maxItems": 128,
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string",
+                                            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                                          }
+                                        }
+                                      },
+                                      "additionalProperties": false
+                                    },
+                                    "source": {
+                                      "type": "string",
+                                      "enum": [
+                                        "revision"
+                                      ]
+                                    },
+                                    "layoutId": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                    },
+                                    "revision": {
+                                      "type": "integer",
+                                      "exclusiveMinimum": 0,
+                                      "maximum": 2147483647
+                                    }
+                                  },
+                                  "required": [
+                                    "viewKey",
+                                    "kind",
+                                    "source",
+                                    "layoutId",
+                                    "revision"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "viewKey": {
+                                      "type": "string",
+                                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                                    },
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "form",
+                                        "table"
+                                      ]
+                                    },
+                                    "policy": {
+                                      "type": "object",
+                                      "properties": {
+                                        "tableColumns": {
+                                          "type": "boolean"
+                                        },
+                                        "tableOrder": {
+                                          "type": "boolean"
+                                        },
+                                        "tableWidths": {
+                                          "type": "boolean"
+                                        },
+                                        "tablePinning": {
+                                          "type": "boolean"
+                                        },
+                                        "tableFilters": {
+                                          "type": "boolean"
+                                        },
+                                        "tableSorting": {
+                                          "type": "boolean"
+                                        },
+                                        "tableViews": {
+                                          "type": "boolean"
+                                        },
+                                        "personalForm": {
+                                          "type": "boolean"
+                                        },
+                                        "fieldOrder": {
+                                          "type": "boolean"
+                                        },
+                                        "optionalVisibility": {
+                                          "type": "boolean"
+                                        },
+                                        "tabOrder": {
+                                          "type": "boolean"
+                                        },
+                                        "customGroups": {
+                                          "type": "boolean"
+                                        },
+                                        "profileChoice": {
+                                          "type": "boolean"
+                                        },
+                                        "lockedNodeIds": {
+                                          "maxItems": 128,
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string",
+                                            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+                                          }
+                                        }
+                                      },
+                                      "additionalProperties": false
+                                    },
+                                    "source": {
+                                      "type": "string",
+                                      "enum": [
+                                        "configuration"
+                                      ]
+                                    },
+                                    "configuration": {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string"
+                                      },
+                                      "additionalProperties": {}
+                                    }
+                                  },
+                                  "required": [
+                                    "viewKey",
+                                    "kind",
+                                    "source",
+                                    "configuration"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "schemaVersion",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "document"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "reference": {
+                        "type": "string",
                         "enum": [
-                          1
+                          "sales",
+                          "warehouse",
+                          "accounting"
+                        ]
+                      },
+                      "locale": {
+                        "type": "string",
+                        "enum": [
+                          "de",
+                          "en"
                         ]
                       },
                       "name": {
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 120
-                      },
-                      "description": {
-                        "default": "",
-                        "type": "string",
-                        "maxLength": 600
-                      },
-                      "priority": {
-                        "default": 0,
-                        "type": "integer",
-                        "minimum": -100,
-                        "maximum": 100
-                      },
-                      "assignments": {
-                        "default": {
-                          "userIds": [],
-                          "roles": []
-                        },
-                        "type": "object",
-                        "properties": {
-                          "userIds": {
-                            "maxItems": 100,
-                            "type": "array",
-                            "items": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 128
-                            }
-                          },
-                          "roles": {
-                            "maxItems": 40,
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "role": {
-                                  "type": "string",
-                                  "enum": [
-                                    "owner",
-                                    "editor",
-                                    "viewer"
-                                  ]
-                                },
-                                "module": {
-                                  "type": "string",
-                                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
-                                }
-                              },
-                              "required": [
-                                "role"
-                              ],
-                              "additionalProperties": false
-                            }
-                          }
-                        },
-                        "required": [
-                          "userIds",
-                          "roles"
-                        ],
-                        "additionalProperties": false
-                      },
-                      "selectable": {
-                        "default": false,
-                        "type": "boolean"
-                      },
-                      "defaultForProject": {
-                        "default": false,
-                        "type": "boolean"
-                      },
-                      "policy": {
-                        "default": {},
-                        "type": "object",
-                        "properties": {
-                          "tableColumns": {
-                            "type": "boolean"
-                          },
-                          "tableOrder": {
-                            "type": "boolean"
-                          },
-                          "tableWidths": {
-                            "type": "boolean"
-                          },
-                          "tablePinning": {
-                            "type": "boolean"
-                          },
-                          "tableFilters": {
-                            "type": "boolean"
-                          },
-                          "tableSorting": {
-                            "type": "boolean"
-                          },
-                          "tableViews": {
-                            "type": "boolean"
-                          },
-                          "personalForm": {
-                            "type": "boolean"
-                          },
-                          "fieldOrder": {
-                            "type": "boolean"
-                          },
-                          "optionalVisibility": {
-                            "type": "boolean"
-                          },
-                          "tabOrder": {
-                            "type": "boolean"
-                          },
-                          "customGroups": {
-                            "type": "boolean"
-                          },
-                          "profileChoice": {
-                            "type": "boolean"
-                          },
-                          "lockedNodeIds": {
-                            "maxItems": 128,
-                            "type": "array",
-                            "items": {
-                              "type": "string",
-                              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
-                            }
-                          }
-                        },
-                        "additionalProperties": false
-                      },
-                      "views": {
-                        "default": [],
-                        "maxItems": 40,
-                        "type": "array",
-                        "items": {
-                          "oneOf": [
-                            {
-                              "type": "object",
-                              "properties": {
-                                "viewKey": {
-                                  "type": "string",
-                                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
-                                },
-                                "kind": {
-                                  "type": "string",
-                                  "enum": [
-                                    "form",
-                                    "table"
-                                  ]
-                                },
-                                "policy": {
-                                  "type": "object",
-                                  "properties": {
-                                    "tableColumns": {
-                                      "type": "boolean"
-                                    },
-                                    "tableOrder": {
-                                      "type": "boolean"
-                                    },
-                                    "tableWidths": {
-                                      "type": "boolean"
-                                    },
-                                    "tablePinning": {
-                                      "type": "boolean"
-                                    },
-                                    "tableFilters": {
-                                      "type": "boolean"
-                                    },
-                                    "tableSorting": {
-                                      "type": "boolean"
-                                    },
-                                    "tableViews": {
-                                      "type": "boolean"
-                                    },
-                                    "personalForm": {
-                                      "type": "boolean"
-                                    },
-                                    "fieldOrder": {
-                                      "type": "boolean"
-                                    },
-                                    "optionalVisibility": {
-                                      "type": "boolean"
-                                    },
-                                    "tabOrder": {
-                                      "type": "boolean"
-                                    },
-                                    "customGroups": {
-                                      "type": "boolean"
-                                    },
-                                    "profileChoice": {
-                                      "type": "boolean"
-                                    },
-                                    "lockedNodeIds": {
-                                      "maxItems": 128,
-                                      "type": "array",
-                                      "items": {
-                                        "type": "string",
-                                        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
-                                      }
-                                    }
-                                  },
-                                  "additionalProperties": false
-                                },
-                                "source": {
-                                  "type": "string",
-                                  "enum": [
-                                    "standard"
-                                  ]
-                                }
-                              },
-                              "required": [
-                                "viewKey",
-                                "kind",
-                                "source"
-                              ],
-                              "additionalProperties": false
-                            },
-                            {
-                              "type": "object",
-                              "properties": {
-                                "viewKey": {
-                                  "type": "string",
-                                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
-                                },
-                                "kind": {
-                                  "type": "string",
-                                  "enum": [
-                                    "form",
-                                    "table"
-                                  ]
-                                },
-                                "policy": {
-                                  "type": "object",
-                                  "properties": {
-                                    "tableColumns": {
-                                      "type": "boolean"
-                                    },
-                                    "tableOrder": {
-                                      "type": "boolean"
-                                    },
-                                    "tableWidths": {
-                                      "type": "boolean"
-                                    },
-                                    "tablePinning": {
-                                      "type": "boolean"
-                                    },
-                                    "tableFilters": {
-                                      "type": "boolean"
-                                    },
-                                    "tableSorting": {
-                                      "type": "boolean"
-                                    },
-                                    "tableViews": {
-                                      "type": "boolean"
-                                    },
-                                    "personalForm": {
-                                      "type": "boolean"
-                                    },
-                                    "fieldOrder": {
-                                      "type": "boolean"
-                                    },
-                                    "optionalVisibility": {
-                                      "type": "boolean"
-                                    },
-                                    "tabOrder": {
-                                      "type": "boolean"
-                                    },
-                                    "customGroups": {
-                                      "type": "boolean"
-                                    },
-                                    "profileChoice": {
-                                      "type": "boolean"
-                                    },
-                                    "lockedNodeIds": {
-                                      "maxItems": 128,
-                                      "type": "array",
-                                      "items": {
-                                        "type": "string",
-                                        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
-                                      }
-                                    }
-                                  },
-                                  "additionalProperties": false
-                                },
-                                "source": {
-                                  "type": "string",
-                                  "enum": [
-                                    "revision"
-                                  ]
-                                },
-                                "layoutId": {
-                                  "type": "string",
-                                  "format": "uuid",
-                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                                },
-                                "revision": {
-                                  "type": "integer",
-                                  "exclusiveMinimum": 0,
-                                  "maximum": 2147483647
-                                }
-                              },
-                              "required": [
-                                "viewKey",
-                                "kind",
-                                "source",
-                                "layoutId",
-                                "revision"
-                              ],
-                              "additionalProperties": false
-                            },
-                            {
-                              "type": "object",
-                              "properties": {
-                                "viewKey": {
-                                  "type": "string",
-                                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
-                                },
-                                "kind": {
-                                  "type": "string",
-                                  "enum": [
-                                    "form",
-                                    "table"
-                                  ]
-                                },
-                                "policy": {
-                                  "type": "object",
-                                  "properties": {
-                                    "tableColumns": {
-                                      "type": "boolean"
-                                    },
-                                    "tableOrder": {
-                                      "type": "boolean"
-                                    },
-                                    "tableWidths": {
-                                      "type": "boolean"
-                                    },
-                                    "tablePinning": {
-                                      "type": "boolean"
-                                    },
-                                    "tableFilters": {
-                                      "type": "boolean"
-                                    },
-                                    "tableSorting": {
-                                      "type": "boolean"
-                                    },
-                                    "tableViews": {
-                                      "type": "boolean"
-                                    },
-                                    "personalForm": {
-                                      "type": "boolean"
-                                    },
-                                    "fieldOrder": {
-                                      "type": "boolean"
-                                    },
-                                    "optionalVisibility": {
-                                      "type": "boolean"
-                                    },
-                                    "tabOrder": {
-                                      "type": "boolean"
-                                    },
-                                    "customGroups": {
-                                      "type": "boolean"
-                                    },
-                                    "profileChoice": {
-                                      "type": "boolean"
-                                    },
-                                    "lockedNodeIds": {
-                                      "maxItems": 128,
-                                      "type": "array",
-                                      "items": {
-                                        "type": "string",
-                                        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
-                                      }
-                                    }
-                                  },
-                                  "additionalProperties": false
-                                },
-                                "source": {
-                                  "type": "string",
-                                  "enum": [
-                                    "configuration"
-                                  ]
-                                },
-                                "configuration": {
-                                  "type": "object",
-                                  "propertyNames": {
-                                    "type": "string"
-                                  },
-                                  "additionalProperties": {}
-                                }
-                              },
-                              "required": [
-                                "viewKey",
-                                "kind",
-                                "source",
-                                "configuration"
-                              ],
-                              "additionalProperties": false
-                            }
-                          ]
-                        }
                       }
                     },
                     "required": [
-                      "schemaVersion",
-                      "name"
+                      "reference",
+                      "locale"
                     ],
                     "additionalProperties": false
                   }
-                },
-                "required": [
-                  "document"
-                ],
-                "additionalProperties": false
+                ]
               }
             }
           }

@@ -39,10 +39,12 @@ import {
 import {
   salesOrderSorts,
   salesOrderStatuses,
+  salesOrderWorkGroups,
   type SalesOrderList,
   type SalesOrderListItem,
   type SalesOrderSort,
   type SalesOrderStatus,
+  type SalesOrderWorkGroup,
 } from "../../../../../packages/schemas/src/sales-order-list";
 import {
   salesOrderListColumns,
@@ -50,6 +52,7 @@ import {
 } from "../../../../../packages/studio/src/sales-order-list";
 import {
   studioTableFilterValues,
+  type StudioTableFilterState,
   type StudioTableLayout,
 } from "../../../../../packages/studio/src/table";
 import { financePath, salesOrdersResume } from "./api";
@@ -58,11 +61,13 @@ import styles from "./order-workspace.module.css";
 type OrderColumn = (typeof salesOrderListColumns)[number];
 type Column = OrderColumn | "selection";
 type Status = SalesOrderStatus | "all";
+type WorkGroup = SalesOrderWorkGroup | "all";
 type OrderSort = { id: SalesOrderSort; direction: "asc" | "desc" };
 
 type ListContext = {
   q: string;
   status: Status;
+  workGroup: WorkGroup;
   page: number;
   pageSize: number;
 };
@@ -81,6 +86,7 @@ const defaultLayout = salesOrderListTable.standardLayout;
 const orderColumns = new Set<string>(salesOrderListColumns);
 const sorts = new Set<string>(salesOrderSorts);
 const statuses = ["all", ...salesOrderStatuses] as const;
+const workGroups = ["all", ...salesOrderWorkGroups] as const;
 const pageSizes = [10, salesOrderListTable.pagination.pageSize, 50, 100];
 const selectableColumn = { id: "selection", width: 84, visible: true } as const;
 
@@ -89,6 +95,15 @@ const isOrderColumn = (value: string): value is OrderColumn =>
   orderColumns.has(value);
 const toStatus = (value: unknown): Status =>
   value === "open" || value === "closed" ? value : "all";
+const toWorkGroup = (value: unknown): WorkGroup =>
+  workGroups.find((group) => group === value) ?? "all";
+
+const workGroupNames = {
+  all: { de: "Alle Auftragsgruppen", en: "All work groups" },
+  awaiting_delivery: { de: "Lieferung ausstehend", en: "Awaiting delivery" },
+  partially_delivered: { de: "Teilgeliefert", en: "Partially delivered" },
+  awaiting_invoice: { de: "Rechnung ausstehend", en: "Awaiting invoice" },
+} satisfies Record<WorkGroup, { de: string; en: string }>;
 
 const statusNames = {
   all: { de: "Alle Aufträge", en: "All orders" },
@@ -146,9 +161,107 @@ function contextFromLayout(layout: StudioTableLayout): ListContext {
   return {
     q: typeof filters.q === "string" ? filters.q.trim() : "",
     status: toStatus(filters.orderStatus),
+    workGroup: toWorkGroup(filters.workGroup),
     page: 1,
     pageSize: salesOrderListTable.pagination.pageSize,
   };
+}
+
+function layoutWithWorkingFilters(
+  layout: StudioTableLayout,
+  definition: NonNullable<StudioTableModel["definition"]>,
+  context: ListContext,
+): StudioTableLayout["filters"] {
+  const query = context.q.trim();
+  const values = new Map<string, StudioTableFilterState["value"]>([
+    ["q", query ? { operator: "contains", value: query } : undefined],
+    [
+      "orderStatus",
+      context.status === "all"
+        ? undefined
+        : { operator: "equals", value: context.status },
+    ],
+    [
+      "workGroup",
+      context.workGroup === "all"
+        ? undefined
+        : { operator: "equals", value: context.workGroup },
+    ],
+  ]);
+  const filters = layout.filters.map((filter) =>
+    values.has(filter.id)
+      ? { ...filter, value: values.get(filter.id) }
+      : filter,
+  );
+  // A publication can predate an eligible filter. Add it only when the user
+  // explicitly saves a value for it.
+  for (const { id, standardVisible } of definition.filters) {
+    const value = values.get(id);
+    if (value && !filters.some((filter) => filter.id === id))
+      filters.push({ id, visible: standardVisible, value });
+  }
+  return filters;
+}
+
+function OrderFacet<Id extends string>({
+  label,
+  mobileLabel = label,
+  heading = label,
+  value,
+  items,
+  onChange,
+}: {
+  label: string;
+  mobileLabel?: string;
+  heading?: string;
+  value: Id;
+  items: ReadonlyArray<{ id: Id; label: string; count?: string }>;
+  onChange: (value: Id) => void;
+}) {
+  return (
+    <div className={styles.facets}>
+      <nav className={styles.desktopFacets} aria-label={label}>
+        <h2>{heading}</h2>
+        {items.map(({ id, label, count }) => (
+          <Button
+            key={id}
+            type="button"
+            variant={value === id ? "outline" : "ghost"}
+            aria-pressed={value === id}
+            onClick={() => onChange(id)}
+          >
+            {label}
+            {count !== undefined && (
+              <>
+                {" "}
+                <span>{count}</span>
+              </>
+            )}
+          </Button>
+        ))}
+      </nav>
+      <label className={styles.mobileFacets}>
+        {mobileLabel}
+        <select
+          className="input"
+          value={value}
+          onChange={(event) => {
+            const item = items.find(
+              ({ id }) => id === event.currentTarget.value,
+            );
+            if (item) onChange(item.id);
+          }}
+        >
+          {items.map(({ id, label, count }) => (
+            <option key={id} value={id}>
+              {label}
+              {count === undefined ? "" : ` (${count})`}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
 }
 
 function OrderPage({ children }: { children: React.ReactNode }) {
@@ -185,15 +298,25 @@ export function SalesOrdersView() {
   }
   const scope = [project.workspaceId, project.id, identity.user.id].join(":");
   const finance = modules.find(({ id }) => id === "finance");
-  const accessKey = [
-    sales.access,
-    finance?.access,
-    Boolean(finance && moduleUsable(finance)),
-  ].join(":");
-  return <ScopedOrders key={`${scope}:${accessKey}`} scope={scope} />;
+  const financeRead = Boolean(
+    finance && moduleUsable(finance) && accessReaches(finance.access, "editor"),
+  );
+  return (
+    <ScopedOrders
+      key={`${scope}:${sales.access}:${financeRead}`}
+      scope={scope}
+      financeRead={financeRead}
+    />
+  );
 }
 
-function ScopedOrders({ scope }: { scope: string }) {
+function ScopedOrders({
+  scope,
+  financeRead,
+}: {
+  scope: string;
+  financeRead: boolean;
+}) {
   const { project, locale } = useWorkspace();
   const { features } = useShell();
   const studioEnabled = features?.studioSalesWorkspaces === true;
@@ -220,6 +343,7 @@ function ScopedOrders({ scope }: { scope: string }) {
     <OrderWorklist
       key={layoutKey}
       scope={scope}
+      financeRead={financeRead}
       layoutKey={layoutKey}
       studio={studioLayout ? model : undefined}
       layout={studioLayout ?? defaultLayout}
@@ -229,11 +353,13 @@ function ScopedOrders({ scope }: { scope: string }) {
 
 function OrderWorklist({
   scope,
+  financeRead,
   layoutKey,
   studio,
   layout,
 }: {
   scope: string;
+  financeRead: boolean;
   layoutKey: string;
   studio?: StudioTableModel;
   layout: StudioTableLayout;
@@ -266,6 +392,17 @@ function OrderWorklist({
   const tableRegion = useRef<HTMLDivElement>(null);
   const masterRef = useRef<HTMLDivElement>(null);
   const returning = useRef(Boolean(visit));
+  const [previousSort, setPreviousSort] = useState(sort);
+  if (
+    sort.id !== previousSort.id ||
+    sort.direction !== previousSort.direction
+  ) {
+    setPreviousSort(sort);
+    setContext((previous) => ({ ...previous, page: 1 }));
+    setSelectedId(null);
+    setMarked([]);
+    setMissing(false);
+  }
 
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const title = L("Aufträge", "Orders");
@@ -279,6 +416,7 @@ function OrderWorklist({
   });
   if (context.q) search.set("q", context.q);
   if (context.status !== "all") search.set("orderStatus", context.status);
+  if (context.workGroup !== "all") search.set("workGroup", context.workGroup);
   const path = `${pathname}?${search}`;
   // A workspace refresh can represent changed permissions. Do not retain any
   // rows from the preceding scope or access state while rechecking the list.
@@ -361,15 +499,47 @@ function OrderWorklist({
       (id === sort.id && direction === sort.direction)
     )
       return;
-    if (studio?.canSavePreferences) {
-      void studio.setSort([{ id, direction }]).then(
-        () => changeQuery({}),
+    if (studio?.canSavePreferences)
+      void studio.setSort([{ id, direction }]).catch(() => undefined);
+    else setLocalSort({ id, direction });
+  }
+
+  const canResetPersonalTable = Boolean(
+    studio?.canSavePreferences &&
+    studio.standardLayout &&
+    !studio.preferences.activeId &&
+    studio.preferences.quick,
+  );
+
+  function resetPersonalTable() {
+    if (!studio?.standardLayout || !canResetPersonalTable) return;
+    const standard = studio.standardLayout;
+    const policy = studio.profile?.policy;
+    // Under a restricted policy the store merges the permitted dimensions
+    // and retains any older personal settings currently locked by the profile.
+    const restricted = Boolean(
+      policy &&
+      (!policy.tableColumns ||
+        !policy.tableOrder ||
+        !policy.tableWidths ||
+        !policy.tablePinning ||
+        !policy.tableFilters ||
+        !policy.tableSorting ||
+        policy.lockedNodeIds.length),
+    );
+    void studio
+      .savePreferences({
+        ...studio.preferences,
+        quick: restricted ? standard : null,
+      })
+      .then(
+        () => {
+          const defaults = contextFromLayout(standard);
+          setDraftQuery(defaults.q);
+          changeQuery(defaults);
+        },
         () => undefined,
       );
-    } else {
-      setLocalSort({ id, direction });
-      changeQuery({});
-    }
   }
 
   function rememberOpen(orderId: string) {
@@ -394,65 +564,69 @@ function OrderWorklist({
     window.history.replaceState(null, "", url);
   }
 
-  const contextLabel = L("Auftragsstatus", "Order status");
   const number = new Intl.NumberFormat(locale);
-  const counts = list?.counts;
+  const counts = pending || error ? undefined : list?.counts;
+  const groupCounts = pending || error ? undefined : list?.groupCounts;
   const facet = (
-    <div key="orderStatus" className={styles.facets}>
-      <nav className={styles.desktopFacets} aria-label={contextLabel}>
-        <h2>{contextLabel}</h2>
-        {statuses.map((status) => (
-          <Button
-            key={status}
-            type="button"
-            variant={context.status === status ? "outline" : "ghost"}
-            aria-pressed={context.status === status}
-            onClick={() => changeStatus(status)}
-          >
-            {statusNames[status][locale]}
-            {counts && (
-              <>
-                {" "}
-                <span>{number.format(counts[status])}</span>
-              </>
-            )}
-          </Button>
-        ))}
-      </nav>
-      <label className={styles.mobileFacets}>
-        {contextLabel}
-        <select
-          className="input"
-          value={context.status}
-          onChange={(event) =>
-            changeStatus(toStatus(event.currentTarget.value))
-          }
-        >
-          {statuses.map((status) => (
-            <option key={status} value={status}>
-              {statusNames[status][locale]}
-              {counts ? ` (${number.format(counts[status])})` : ""}
-            </option>
-          ))}
-        </select>
-      </label>
-    </div>
+    <OrderFacet
+      key="orderStatus"
+      label={L("Auftragsstatus", "Order status")}
+      value={context.status}
+      items={statuses.map((status) => ({
+        id: status,
+        label: statusNames[status][locale],
+        count: counts && number.format(counts[status]),
+      }))}
+      onChange={changeStatus}
+    />
+  );
+  const groupFacet = (
+    <OrderFacet
+      key="workGroup"
+      label={L("Auftragsgruppen", "Order work groups")}
+      mobileLabel={L("Auftragsgruppe", "Order work group")}
+      heading={L("Auftragsgruppen", "Work groups")}
+      value={context.workGroup}
+      items={workGroups.map((group) => ({
+        id: group,
+        label: workGroupNames[group][locale],
+        count:
+          group !== "all" && groupCounts
+            ? number.format(groupCounts[group])
+            : undefined,
+      }))}
+      onChange={(workGroup) => {
+        if (workGroup !== context.workGroup) changeQuery({ workGroup });
+      }}
+    />
   );
 
-  const visibleColumns = studioVisibleColumns(layout);
+  const definition = studio?.definition ?? salesOrderListTable;
+  const workingLayout = studio
+    ? {
+        ...layout,
+        sorting: canSort ? [sort] : layout.sorting,
+        filters:
+          studio.profile?.policy.tableFilters === false
+            ? layout.filters
+            : layoutWithWorkingFilters(layout, definition, context),
+      }
+    : undefined;
+  const metadata = definition.columns.filter(
+    ({ id }) => id !== "paymentStatus" || financeRead,
+  );
+  const allowedColumnIds = new Set(metadata.map(({ id }) => id));
+  const visibleColumns = studioVisibleColumns(layout).filter(({ id }) =>
+    allowedColumnIds.has(id),
+  );
   const optionsById = new Map(
     visibleColumns.map((column) => [column.id, column]),
   );
-  const metadata = (studio?.definition ?? salesOrderListTable).columns;
   const sortColumns = canSort
-    ? (studio?.definition ?? salesOrderListTable).sorts
-        .map(({ id }) => id)
-        .filter(isSort)
+    ? definition.sorts.map(({ id }) => id).filter(isSort)
     : [];
   const settings = visibleColumns.flatMap((column) =>
-    isOrderColumn(column.id) && metadata.some(({ id }) => id === column.id)
-      ? [{ ...column, id: column.id }]
-      : [],
+    isOrderColumn(column.id) ? [{ ...column, id: column.id }] : [],
   );
   const view: TableView<Column> = {
     columns: [selectableColumn, ...settings],
@@ -680,12 +854,16 @@ function OrderWorklist({
   return (
     <RecordWorkspace
       navigation={
-        <StudioNativeFilters
-          filters={studio ? layout.filters : undefined}
-          locale={locale}
-        >
-          {facet}
-        </StudioNativeFilters>
+        <div className={styles.contextFilters}>
+          <StudioNativeFilters
+            filters={studio ? layout.filters : undefined}
+            locale={locale}
+            groupClassName={styles.contextFilters}
+          >
+            {groupFacet}
+            {facet}
+          </StudioNativeFilters>
+        </div>
       }
     >
       <OrderPage>
@@ -726,7 +904,19 @@ function OrderWorklist({
               model={studio}
               locale={locale}
               returnTo={orderHref}
+              workingLayout={workingLayout}
             />
+            {canResetPersonalTable && (
+              <Button
+                variant="outline"
+                size="sm"
+                type="button"
+                disabled={studio.pending}
+                onClick={resetPersonalTable}
+              >
+                {L("Persönliche Tabelle zurücksetzen", "Reset personal table")}
+              </Button>
+            )}
             <StudioProfilePicker projectId={project.id} locale={locale} />
           </div>
         )}

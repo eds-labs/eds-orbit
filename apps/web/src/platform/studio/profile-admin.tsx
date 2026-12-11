@@ -35,6 +35,7 @@ import {
   studioProfilesLabel,
   type ProfileCatalog,
   type ProfileDetail,
+  type ProfileReference,
   type ProfileRevision,
   type ProfileTemplate,
   type ProfileVersionStatus,
@@ -231,6 +232,7 @@ function ProfileOverview({
   const id = useId();
   const l: Translator = (de, en) => (locale === "de" ? de : en);
   const [creating, setCreating] = useState(false);
+  const [reference, setReference] = useState<ProfileReference>();
   const [name, setName] = useState("");
   const [feedback, setFeedback] = useState("");
   const [pending, setPending] = useState(false);
@@ -258,12 +260,17 @@ function ProfileOverview({
             `${base}/templates/${encodeURIComponent(template.id)}/apply`,
             { name: name.trim() },
           )
-        : await post<ProfileDetail>(base, {
-            document: studioProfileDocumentSchema.parse({
-              schemaVersion: 1,
-              name: name.trim(),
-            }),
-          });
+        : await post<ProfileDetail>(
+            base,
+            reference
+              ? { reference: reference.key, locale, name: name.trim() }
+              : {
+                  document: studioProfileDocumentSchema.parse({
+                    schemaVersion: 1,
+                    name: name.trim(),
+                  }),
+                },
+          );
       setCreating(false);
       setTemplate(null);
       done(profile);
@@ -294,6 +301,7 @@ function ProfileOverview({
             type="button"
             onClick={() => {
               setName("");
+              setReference(undefined);
               setFeedback("");
               setCreating(true);
             }}
@@ -445,6 +453,35 @@ function ProfileOverview({
             className={styles.form}
             onSubmit={(event) => void submit(event)}
           >
+            {!template && !!profiles.references?.length && (
+              <Field>
+                <FieldLabel htmlFor={`${id}-reference`}>
+                  {l("Startlayout", "Starting layout")}
+                </FieldLabel>
+                <select
+                  className="input"
+                  id={`${id}-reference`}
+                  value={reference?.key ?? ""}
+                  onChange={(event) => {
+                    const selected = profiles.references?.find(
+                      ({ key }) => key === event.target.value,
+                    );
+                    setReference(selected);
+                    if (selected || name === reference?.label[locale])
+                      setName(selected?.label[locale] ?? "");
+                  }}
+                >
+                  <option value="">
+                    {l("Leeres Profil", "Blank profile")}
+                  </option>
+                  {profiles.references.map(({ key, label }) => (
+                    <option key={key} value={key}>
+                      {label[locale]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
             <Field>
               <FieldLabel htmlFor={id}>
                 {l("Profilname", "Profile name")}

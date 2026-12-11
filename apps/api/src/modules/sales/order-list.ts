@@ -5,6 +5,7 @@ import {
   type SalesOrderList,
   type SalesOrderListItem,
   type SalesOrderSort,
+  type SalesOrderWorkGroup,
 } from "../../../../../packages/schemas/src/sales-order-list.ts";
 import { companyIdentityForPartner } from "../crm/contract.ts";
 import {
@@ -33,7 +34,9 @@ type DeliverySummary = {
 
 type PageRow = DeliverySummary & {
   counts: SalesOrderList["counts"];
+  groupCounts: SalesOrderList["groupCounts"];
   hasOutstanding: boolean;
+  partiallyDelivered: boolean;
 } & (OrderRow | { [Property in keyof OrderRow]: null });
 
 const sortColumns = {
@@ -42,6 +45,19 @@ const sortColumns = {
   createdAt: Prisma.sql`"createdAt"`,
   orderStatus: Prisma.sql`"orderStatus"`,
 } satisfies Record<SalesOrderSort, Prisma.Sql>;
+
+const workGroupMatch = {
+  awaiting_delivery: Prisma.sql`"awaitingDelivery"`,
+  partially_delivered: Prisma.sql`"partiallyDelivered"`,
+  awaiting_invoice: Prisma.sql`"awaitingInvoice"`,
+} satisfies Record<SalesOrderWorkGroup, Prisma.Sql>;
+
+const emptyCounts = { all: 0, open: 0, closed: 0 };
+const emptyGroupCounts = {
+  awaiting_delivery: 0,
+  partially_delivered: 0,
+  awaiting_invoice: 0,
+} satisfies SalesOrderList["groupCounts"];
 
 const customerName = Prisma.sql`
   CASE WHEN jsonb_typeof(offer.snapshot #> '{recipient,name}') = 'string'
@@ -111,76 +127,115 @@ function paymentStatus(
   return "partially_paid";
 }
 
-/** Paginate the complete scoped order set before loading document projections. */
+/** Classify the complete scoped order set before paging or reading Finance states. */
 export async function listSalesOrders(
   tx: DbTx,
   s: Scope,
   raw: unknown,
 ): Promise<SalesOrderList> {
-  const { q, customerId, orderStatus, sort, direction, page, pageSize } =
-    salesOrderListQuery.parse(raw);
+  const {
+    q,
+    customerId,
+    orderStatus,
+    workGroup,
+    sort,
+    direction,
+    page,
+    pageSize,
+  } = salesOrderListQuery.parse(raw);
   const companyId = await orderCompanyId(tx, s, customerId);
-  const emptyCounts = { all: 0, open: 0, closed: 0 };
   if (customerId && !companyId)
-    return { items: [], total: 0, page, pageSize, counts: emptyCounts };
+    return {
+      items: [],
+      total: 0,
+      page,
+      pageSize,
+      counts: emptyCounts,
+      groupCounts: emptyGroupCounts,
+    };
 
   const statusFilter = orderStatus
-    ? Prisma.sql`WHERE "orderStatus" = ${orderStatus}`
-    : Prisma.empty;
+    ? Prisma.sql`"orderStatus" = ${orderStatus}`
+    : Prisma.sql`TRUE`;
+  const groupFilter = workGroup ? workGroupMatch[workGroup] : Prisma.sql`TRUE`;
   const orderDirection =
     direction === "asc" ? Prisma.sql`ASC` : Prisma.sql`DESC`;
   const orderSequence = Prisma.sql`${sortColumns[sort]} ${orderDirection} NULLS LAST, id`;
   const offset = (page - 1) * pageSize;
-  // Facets, the page and its native Sales states share one statement snapshot.
+  // Facets and page membership share one statement snapshot of Sales-owned facts.
   const rows = await tx.$queryRaw<PageRow[]>`
     WITH matching AS (${matchingOrders(s, q, companyId)}),
-    facets AS (
-      SELECT jsonb_build_object(
-        'all', count(*)::int,
-        'open', count(*) FILTER (WHERE "orderStatus" = 'open')::int,
-        'closed', count(*) FILTER (WHERE "orderStatus" = 'closed')::int
-      ) AS counts
-      FROM matching
-    ),
-    page AS (
-      SELECT * FROM matching
-      ${statusFilter}
-      ORDER BY ${orderSequence}
-      OFFSET ${offset} LIMIT ${pageSize}
-    ),
     outstanding AS (
       SELECT DISTINCT line."orderId"
       FROM "FinanceSaleLine" line
-      JOIN page ON page.id = line."orderId"
+      JOIN matching ON matching.id = line."orderId"
       WHERE line."workspaceId" = ${s.workspaceId}::uuid
         AND line."projectId" = ${s.projectId}::uuid
         AND line.quantity::bigint > line.delivered::bigint + line.canceled::bigint
     ),
-    documents AS (
-      SELECT delivery."orderId", count(*)::int AS "deliveredCount",
-             count(issued.id)::int AS "issuedCount",
-             array_remove(array_agg(issued."invoiceId"), NULL) AS "invoiceIds"
+    delivery_documents AS (
+      SELECT delivery."orderId", issued.id AS "issuedId", issued."invoiceId"
       FROM "FinanceDelivery" delivery
-      JOIN page ON page.id = delivery."orderId"
+      JOIN matching ON matching.id = delivery."orderId"
       LEFT JOIN "FinanceIssuedInvoice" issued
         ON (issued."workspaceId", issued."projectId", issued."deliveryId") =
            (delivery."workspaceId", delivery."projectId", delivery.id)
       WHERE delivery."workspaceId" = ${s.workspaceId}::uuid
         AND delivery."projectId" = ${s.projectId}::uuid
-      GROUP BY delivery."orderId"
+    ),
+    document_counts AS (
+      SELECT "orderId", count(*)::int AS "deliveredCount",
+             count("issuedId")::int AS "issuedCount"
+      FROM delivery_documents
+      GROUP BY "orderId"
+    ),
+    classified AS (
+      SELECT matching.*,
+             COALESCE(documents."deliveredCount", 0) AS "deliveredCount",
+             COALESCE(documents."issuedCount", 0) AS "issuedCount",
+             outstanding."orderId" IS NOT NULL AS "hasOutstanding",
+             matching."orderStatus" = 'open' AND outstanding."orderId" IS NOT NULL AS "awaitingDelivery",
+             documents."orderId" IS NOT NULL AND outstanding."orderId" IS NOT NULL AS "partiallyDelivered",
+             (documents."deliveredCount" > documents."issuedCount") IS TRUE AS "awaitingInvoice"
+      FROM matching
+      LEFT JOIN outstanding ON outstanding."orderId" = matching.id
+      LEFT JOIN document_counts documents ON documents."orderId" = matching.id
+    ),
+    facets AS (
+      SELECT jsonb_build_object(
+        'all', (count(*) FILTER (WHERE ${groupFilter}))::int,
+        'open', (count(*) FILTER (WHERE ${groupFilter} AND "orderStatus" = 'open'))::int,
+        'closed', (count(*) FILTER (WHERE ${groupFilter} AND "orderStatus" = 'closed'))::int
+      ) AS counts,
+      jsonb_build_object(
+        'awaiting_delivery', (count(*) FILTER (WHERE ${statusFilter} AND "awaitingDelivery"))::int,
+        'partially_delivered', (count(*) FILTER (WHERE ${statusFilter} AND "partiallyDelivered"))::int,
+        'awaiting_invoice', (count(*) FILTER (WHERE ${statusFilter} AND "awaitingInvoice"))::int
+      ) AS "groupCounts"
+      FROM classified
+    ),
+    page AS (
+      SELECT * FROM classified
+      WHERE ${statusFilter} AND ${groupFilter}
+      ORDER BY ${orderSequence}
+      OFFSET ${offset} LIMIT ${pageSize}
+    ),
+    page_finance_links AS (
+      SELECT documents."orderId", array_agg(documents."invoiceId") AS "invoiceIds"
+      FROM delivery_documents documents
+      JOIN page ON page.id = documents."orderId"
+      WHERE documents."invoiceId" IS NOT NULL
+      GROUP BY documents."orderId"
     )
-    SELECT page.*, facets.counts,
-           outstanding."orderId" IS NOT NULL AS "hasOutstanding",
-           COALESCE(documents."deliveredCount", 0) AS "deliveredCount",
-           COALESCE(documents."issuedCount", 0) AS "issuedCount",
-           COALESCE(documents."invoiceIds", '{}'::uuid[]) AS "invoiceIds"
+    SELECT page.*, facets.counts, facets."groupCounts",
+           COALESCE(page_finance_links."invoiceIds", '{}'::uuid[]) AS "invoiceIds"
     FROM facets
     LEFT JOIN page ON TRUE
-    LEFT JOIN outstanding ON outstanding."orderId" = page.id
-    LEFT JOIN documents ON documents."orderId" = page.id
+    LEFT JOIN page_finance_links ON page_finance_links."orderId" = page.id
     ORDER BY ${orderSequence}
   `;
   const counts = rows[0]?.counts ?? emptyCounts;
+  const groupCounts = rows[0]?.groupCounts ?? emptyGroupCounts;
   const total = counts[orderStatus ?? "all"];
   const orders = rows.filter((row) => row.id !== null);
   const states = orders.some(({ issuedCount }) => issuedCount > 0)
@@ -202,10 +257,11 @@ export async function listSalesOrders(
       deliveredCount,
       issuedCount,
       hasOutstanding,
+      partiallyDelivered,
     } = row;
     const deliveryStatus = !deliveredCount
       ? "not_delivered"
-      : hasOutstanding
+      : partiallyDelivered
         ? "partially_delivered"
         : "delivered";
     const invoiceStatus = !issuedCount
@@ -226,5 +282,5 @@ export async function listSalesOrders(
     };
   });
 
-  return { total, page, pageSize, counts, items };
+  return { total, page, pageSize, counts, groupCounts, items };
 }

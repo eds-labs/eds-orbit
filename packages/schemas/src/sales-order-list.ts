@@ -1,6 +1,11 @@
 import { z } from "zod";
 
 export const salesOrderStatuses = ["open", "closed"] as const;
+export const salesOrderWorkGroups = [
+  "awaiting_delivery",
+  "partially_delivered",
+  "awaiting_invoice",
+] as const;
 export const salesOrderSorts = [
   "orderNumber",
   "customerName",
@@ -17,6 +22,7 @@ export const salesOrderListQuery = z.strictObject({
     .optional(),
   customerId: z.uuid().optional(),
   orderStatus: z.enum(salesOrderStatuses).optional(),
+  workGroup: z.enum(salesOrderWorkGroups).optional(),
   sort: z.enum(salesOrderSorts).default("createdAt"),
   direction: z.enum(["asc", "desc"]).default("desc"),
   page: z.coerce.number().int().min(1).max(10_000_000).default(1),
@@ -49,9 +55,15 @@ export const salesOrderListView = z.object({
   page: z.int().positive(),
   pageSize: z.int().positive().max(100),
   counts: z.object({ all: count, open: count, closed: count }),
+  groupCounts: z.object({
+    awaiting_delivery: count,
+    partially_delivered: count,
+    awaiting_invoice: count,
+  }),
 });
 
 export type SalesOrderList = z.output<typeof salesOrderListView>;
 export type SalesOrderListItem = z.output<typeof salesOrderListItem>;
 export type SalesOrderSort = (typeof salesOrderSorts)[number];
 export type SalesOrderStatus = (typeof salesOrderStatuses)[number];
+export type SalesOrderWorkGroup = (typeof salesOrderWorkGroups)[number];

@@ -557,6 +557,109 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           layout: delivered,
         });
 
+        const orderPreferences = path + "/preferences";
+        const groupViewId = randomUUID();
+        const groupLayout: StudioTableLayout = {
+          ...delivered,
+          columns: delivered.columns.map((column) =>
+            column.id === "customerName"
+              ? { ...column, width: 335, visible: false }
+              : column,
+          ),
+          sorting: [{ id: "orderNumber", direction: "asc" }],
+          filters: delivered.filters.map((filter) =>
+            filter.id === "workGroup"
+              ? {
+                  ...filter,
+                  value: { operator: "equals", value: "partially_delivered" },
+                }
+              : filter,
+          ),
+        };
+        expect(groupLayout.filters).toContainEqual(
+          expect.objectContaining({
+            id: "workGroup",
+            value: expect.anything(),
+          }),
+        );
+        const personal = {
+          ...emptyStudioTablePreferences,
+          views: [
+            {
+              id: groupViewId,
+              name: "Synthetic dispatch",
+              layout: groupLayout,
+            },
+          ],
+          activeId: groupViewId,
+          defaultId: groupViewId,
+        };
+        const written = await response(
+          call(
+            orderPreferences,
+            "PUT",
+            { expectedRevision: 0, preferences: personal },
+            "editor",
+          ),
+        );
+        expect(written).toEqual({ revision: 1, preferences: personal });
+        expect(
+          await response(call(orderPreferences, "GET", undefined, "editor")),
+        ).toEqual(written);
+        for (const [member, target] of [
+          ["owner", project],
+          ["editor", sibling],
+        ] as const) {
+          expect(
+            await response(
+              request(
+                target,
+                orderPreferences,
+                "GET",
+                undefined,
+                member,
+                server,
+              ),
+            ),
+          ).toEqual({ revision: 0, preferences: emptyStudioTablePreferences });
+        }
+        await response(
+          call(orderPreferences, "GET", undefined, "outsider"),
+          404,
+          "NOT_FOUND",
+        );
+
+        // Simulate a preference saved while an older registry still supported this column.
+        const oldPreferences = {
+          ...personal,
+          views: [
+            {
+              ...personal.views[0]!,
+              layout: {
+                ...groupLayout,
+                columns: [
+                  ...groupLayout.columns,
+                  { id: "retiredOrderColumn", visible: true, width: 110 },
+                ],
+              },
+            },
+          ],
+        };
+        const editorId = accounts.get("editor")!.id;
+        await scoped(project.workspaceId, project.id, async (tx) => {
+          await tx.$executeRaw`SELECT set_config('app.user_id', ${editorId}, true)`;
+          await tx.projectListPreference.update({
+            where: {
+              projectId_userId_listId: {
+                projectId: project.id,
+                userId: editorId,
+                listId: `studio.table:${definition.id}`,
+              },
+            },
+            data: { preferences: { revision: 1, preferences: oldPreferences } },
+          });
+        });
+
         await setRole("editor", "finance", "viewer");
         const limited = await response(active("editor"));
         expect(
@@ -565,6 +668,36 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         expect(
           limited.definition.columns.map(({ id }: { id: string }) => id),
         ).not.toContain("paymentStatus");
+        const projectedPreference = await response(
+          call(orderPreferences, "GET", undefined, "editor"),
+        );
+        expect(projectedPreference).toEqual({
+          revision: 1,
+          preferences: {
+            ...personal,
+            views: [
+              {
+                ...personal.views[0]!,
+                layout: {
+                  ...groupLayout,
+                  columns: groupLayout.columns.filter(
+                    ({ id }) => id !== "paymentStatus",
+                  ),
+                },
+              },
+            ],
+          },
+        });
+        await response(
+          call(
+            orderPreferences,
+            "PUT",
+            { expectedRevision: 1, preferences: personal },
+            "editor",
+          ),
+          400,
+          "STUDIO_LAYOUT_INVALID",
+        );
         const custom = {
           ...delivered,
           columns: delivered.columns.map((column) =>

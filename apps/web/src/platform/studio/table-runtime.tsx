@@ -258,12 +258,14 @@ function PersonalStudioViews({
   locale,
   close,
   layout,
+  workingLayout,
   guardViewChange,
 }: {
   model: StudioTableModel;
   locale: Locale;
   close: () => void;
   layout: StudioTableLayout;
+  workingLayout?: StudioTableLayout;
   guardViewChange?: (action: () => void) => void;
 }) {
   const de = locale === "de";
@@ -466,7 +468,7 @@ function PersonalStudioViews({
           type="button"
           variant="outline"
           disabled={disabled || !nextName || preferences.views.length >= 12}
-          onClick={() => add(layout)}
+          onClick={() => add(workingLayout ?? layout)}
         >
           {de ? "Ansicht anlegen" : "Create view"}
         </Button>
@@ -558,11 +560,13 @@ export function StudioTableTools({
   model,
   returnTo,
   locale,
+  workingLayout,
   guardViewChange,
 }: {
   model: StudioTableModel;
   returnTo: string;
   locale: Locale;
+  workingLayout?: StudioTableLayout;
   guardViewChange?: (action: () => void) => void;
 }) {
   const [dialog, setDialog] = useState<"columns" | "views" | null>(null);
@@ -630,6 +634,7 @@ export function StudioTableTools({
           locale={locale}
           close={() => setDialog(null)}
           layout={model.layout}
+          workingLayout={workingLayout}
           guardViewChange={guardViewChange}
         />
       )}

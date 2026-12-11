@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.03",
+  "module": "sales",
+  "flags": ["ORBIT_STUDIO_SALES_WORKSPACES", "ORBIT_STUDIO_PROFILES"],
+  "views": [
+    {
+      "viewKey": "sales.order.list",
+      "tableId": "sales.orders",
+      "layoutStatus": "read-only",
+      "newFilter": {
+        "id": "workGroup",
+        "queryKey": "workGroup",
+        "operator": "equals",
+        "values": ["awaiting_delivery", "partially_delivered", "awaiting_invoice"],
+        "permission": "sales.read"
+      },
+      "preferences": {
+        "source": "Existing Studio table preferences and profile policy",
+        "scope": ["project", "user", "table", "effective profile"],
+        "controls": ["visibility", "order", "width", "sort", "named filters", "reset"]
+      }
+    },
+    {
+      "viewKey": "sales.order.quick",
+      "layoutStatus": "read-only",
+      "standardLayoutChanged": false,
+      "profileDefaults": {
+        "sales": "overview",
+        "warehouse": "positions",
+        "accounting": "documents"
+      }
+    },
+    {
+      "viewKey": "sales.order.detail",
+      "layoutStatus": "read-only",
+      "standardLayoutChanged": false,
+      "profileDefaults": {
+        "sales": "overview",
+        "warehouse": "positions",
+        "accounting": "documents"
+      }
+    }
+  ],
+  "references": [
+    { "id": "sales", "priority": ["customerName", "releaseStatus"] },
+    { "id": "warehouse", "priority": ["deliveryStatus", "orderStatus"] },
+    { "id": "accounting", "priority": ["invoiceStatus", "paymentStatus"] }
+  ],
+  "native": [
+    {
+      "id": "orderWorkGroups",
+      "status": "native",
+      "owner": "sales",
+      "source": "One scoped order classification for facets, totals and paginated rows",
+      "membership": "An order can match multiple independently counted groups"
+    },
+    {
+      "id": "orderNumber",
+      "status": "protected",
+      "owner": "sales",
+      "reason": "The stable native record opener remains in each effective table"
+    },
+    {
+      "id": "paymentStatus",
+      "status": "dependency",
+      "owner": "finance",
+      "permission": "finance.read",
+      "license": "module:finance",
+      "reason": "Authorized payment data can be displayed but cannot influence search, facets, filter membership, order or export"
+    },
+    {
+      "id": "domainWrites",
+      "status": "protected",
+      "owner": "sales",
+      "reason": "Profiles and preferences change presentation only. Starter drafts do not assign users or roles"
+    }
+  ],
+  "tests": [
+    "packages/studio/src/profile.test.ts",
+    "packages/studio/src/sales-order-list.test.ts",
+    "apps/api/tests/sales-order-list.integration.test.ts",
+    "apps/api/tests/orbit-studio-tables.integration.test.ts",
+    "apps/api/tests/orbit-studio-profiles.integration.test.ts",
+    "apps/web/tests/ap08-order-preferences.spec.ts"
+  ]
+}

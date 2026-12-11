@@ -5,7 +5,17 @@ import {
   studioProfileTiers,
   type StudioProfileCandidate,
 } from "./profile.ts";
-import { studioReferenceProfile } from "./profile-references.ts";
+import {
+  salesOrderReferenceKeys,
+  salesOrderReferenceProfile,
+  studioReferenceProfile,
+} from "./profile-references.ts";
+import { salesOrderListTable } from "./sales-order-list.ts";
+import {
+  salesOrderDetailStudioView,
+  salesOrderQuickStudioView,
+  salesOrderStudioComponentIds,
+} from "./sales-order-record.ts";
 import {
   profileTablePreferences,
   storeProfileTablePreferences,
@@ -28,9 +38,10 @@ import {
 } from "./purchasing-supplier.ts";
 import { quickArticleStudioView } from "./inventory-quick.ts";
 import { fullArticleStudioView } from "./inventory-full.ts";
-import { validateStudioLayout } from "./layout.ts";
+import { validateStudioLayout, walkStudioNodes } from "./layout.ts";
 import {
   emptyStudioTablePreferences,
+  projectStudioTableDefinition,
   validateStudioTableLayout,
 } from "./table.ts";
 
@@ -149,6 +160,11 @@ describe("Studio profile contracts", () => {
         expect(document.selectable).toBe(false);
         expect(document.assignments).toEqual({ userIds: [], roles: [] });
         expect(
+          document.views.some(({ viewKey }) =>
+            viewKey.startsWith("sales.order."),
+          ),
+        ).toBe(false);
+        expect(
           document.views.filter((view) =>
             view.viewKey.startsWith("inventory."),
           ),
@@ -183,6 +199,118 @@ describe("Studio profile contracts", () => {
         }
       }
     }
+  });
+
+  it("sets role-specific Orders priorities without changing project assignments or filtering out records", () => {
+    const priorities = {
+      sales: { section: "overview", column: "customerName" },
+      warehouse: { section: "positions", column: "deliveryStatus" },
+      accounting: { section: "documents", column: "invoiceStatus" },
+    } as const;
+    const keys = [
+      salesOrderListTable.viewKey,
+      salesOrderQuickStudioView.key,
+      salesOrderDetailStudioView.key,
+    ];
+    for (const role of salesOrderReferenceKeys) {
+      const { section, column } = priorities[role];
+      for (const locale of ["de", "en"] as const) {
+        const document = salesOrderReferenceProfile(
+          role,
+          locale,
+          salesOrderListTable,
+        );
+        expect(document).toMatchObject({
+          assignments: { roles: [], userIds: [] },
+          selectable: false,
+          defaultForProject: false,
+        });
+        expect(document.views.map(({ viewKey }) => viewKey)).toEqual(keys);
+        expect(
+          studioReferenceProfile(role, locale, new Set(keys)).views,
+        ).toEqual(document.views);
+        expect(studioReferenceProfile(role, locale, new Set()).views).toEqual(
+          [],
+        );
+        for (const entry of document.views) {
+          if (entry.source !== "configuration")
+            throw new Error("Missing starter layout");
+          if (entry.kind === "table") {
+            const result = validateStudioTableLayout(
+              salesOrderListTable,
+              entry.configuration,
+              "publish",
+            );
+            if (!result.ok) throw new Error(JSON.stringify(result.issues));
+            expect(
+              result.layout.columns
+                .slice(0, 2)
+                .map(({ id, visible }) => ({ id, visible })),
+            ).toEqual([
+              { id: "orderNumber", visible: true },
+              { id: column, visible: true },
+            ]);
+            expect(result.layout.filters).toEqual(
+              salesOrderListTable.standardLayout.filters,
+            );
+            expect(
+              result.layout.columns.find(({ id }) => id === "paymentStatus")
+                ?.visible,
+            ).toBe(role === "accounting");
+            continue;
+          }
+          const registration =
+            entry.viewKey === salesOrderQuickStudioView.key
+              ? salesOrderQuickStudioView
+              : salesOrderDetailStudioView;
+          const result = validateStudioLayout(
+            registration,
+            entry.configuration,
+            "publish",
+          );
+          if (!result.ok) throw new Error(JSON.stringify(result.issues));
+          const nodes = [...walkStudioNodes(result.layout.nodes)].map(
+            ({ node }) => node,
+          );
+          expect(
+            nodes.filter(
+              (node) =>
+                (node.kind === "tab" || node.kind === "navItem") &&
+                node.isDefault,
+            ),
+          ).toMatchObject([{ id: section }]);
+          expect(
+            nodes.some(
+              (node) =>
+                node.kind === "registered" &&
+                node.componentId === salesOrderStudioComponentIds.payments,
+            ),
+          ).toBe(role === "accounting");
+        }
+      }
+    }
+  });
+
+  it("omits Finance from the Accounting starter when unavailable to its author", () => {
+    const projected = projectStudioTableDefinition(
+      salesOrderListTable,
+      ({ permission }) => permission !== "finance.read",
+    );
+    if (!projected)
+      throw new Error("Orders must remain available without Finance");
+    const document = salesOrderReferenceProfile("accounting", "de", projected);
+    expect(document.name).toBe("Aufträge · Buchhaltung");
+    expect(document.views).toHaveLength(3);
+    expect(JSON.stringify(document)).not.toContain("paymentStatus");
+    expect(JSON.stringify(document)).not.toContain(
+      salesOrderStudioComponentIds.payments,
+    );
+    const entry = document.views.find(({ kind }) => kind === "table");
+    if (entry?.source !== "configuration")
+      throw new Error("Missing projected Orders layout");
+    expect(
+      validateStudioTableLayout(projected, entry.configuration, "publish").ok,
+    ).toBe(true);
   });
 
   it("uses the current base for locked preference dimensions and keeps saved views for later", () => {

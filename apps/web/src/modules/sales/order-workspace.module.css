@@ -1,3 +1,9 @@
+.contextFilters {
+  display: grid;
+  min-width: 0;
+  gap: var(--gap-3, 0.875rem);
+}
+
 .facets,
 .desktopFacets,
 .mobileFacets {
@@ -100,6 +106,7 @@
     display: grid;
   }
 
+  .mobileFacets select,
   .openOrder,
   .table :global(.row-button),
   .rowCheck,

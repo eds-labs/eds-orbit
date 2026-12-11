@@ -1,6 +1,7 @@
 import {
   salesOrderSorts,
   salesOrderStatuses,
+  salesOrderWorkGroups,
 } from "../../schemas/src/sales-order-list.ts";
 import type { StudioText } from "./layout.ts";
 import {
@@ -134,6 +135,16 @@ const filters: readonly StudioTableFilter[] = [
     dataType: "text",
     operators: ["contains"],
     maxLength: 160,
+    standardVisible: true,
+  },
+  {
+    id: "workGroup",
+    label: text("Auftragsgruppe", "Order work group"),
+    group: "lifecycle",
+    queryKey: "workGroup",
+    dataType: "enum",
+    values: salesOrderWorkGroups,
+    operators: ["equals"],
     standardVisible: true,
   },
   {

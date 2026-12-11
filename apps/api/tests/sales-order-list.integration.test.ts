@@ -93,6 +93,8 @@ async function seedOrders(
             },
           })
         : null;
+    const closedUnbilled = ids[119];
+    const openUnbilled = ids[122];
     await tx.financeSaleLine.createMany({
       data: ids.map(({ id, lineId }, index) => ({
         ...tenant,
@@ -107,11 +109,30 @@ async function seedOrders(
         ...(index === 5 && article
           ? { articleId: article.id, articleName: "Frozen article name" }
           : {}),
-        delivered: [1, 0, 3, 0, 3, 2][index] ?? 0,
+        delivered:
+          id === closedUnbilled?.id || id === openUnbilled?.id
+            ? 1
+            : ([1, 0, 3, 0, 3, 2][index] ?? 0),
         canceled: index === 5 ? 1 : 0,
       })),
     });
     if (count < 6) return { partner, ids };
+
+    // These records both have native deliveries with no issued Sales invoice.
+    for (const order of [closedUnbilled, openUnbilled]) {
+      if (!order) continue;
+      await tx.financeDelivery.create({
+        data: {
+          ...tenant,
+          id: randomUUID(),
+          orderId: order.id,
+          externalKey: `${order.orderNumber}-unbilled`,
+          requestHash: privateText,
+          deliveredOn: createdAt,
+          lines: [{ lineId: order.lineId, quantity: 1 }],
+        },
+      });
+    }
 
     // Sales and Finance states are seeded independently, including unposted issues.
     const financeStates = new Map([
@@ -437,6 +458,108 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       }
     });
 
+    it("counts independent native group memberships across the full scoped search and then pages the intersection", async () => {
+      const expected = {
+        awaiting_delivery: 90,
+        partially_delivered: 3,
+        awaiting_invoice: 3,
+      };
+      const unbilled = primary.ids[122]!;
+      const classified = await read(
+        "workGroup=awaiting_invoice&sort=orderNumber&direction=asc&page=3&pageSize=1",
+      );
+      expect(classified.items.map(({ id }) => id)).toEqual([unbilled.id]);
+      expect(classified).toMatchObject({
+        total: 3,
+        counts: { all: 3, open: 2, closed: 1 },
+        groupCounts: expected,
+      });
+      const partial = await read("workGroup=partially_delivered");
+      expect(partial.items.map(({ id }) => id)).toContain(unbilled.id);
+      expect(
+        partial.items.every(
+          ({ deliveryStatus }) => deliveryStatus === "partially_delivered",
+        ),
+      ).toBe(true);
+      expect(partial.groupCounts).toEqual(expected);
+      const awaitingDelivery = await read(
+        "workGroup=awaiting_delivery&sort=orderNumber&direction=asc&page=90&pageSize=1",
+      );
+      expect(awaitingDelivery.items.map(({ id }) => id)).toEqual([unbilled.id]);
+      expect(awaitingDelivery.total).toBe(90);
+
+      const closed = await read(
+        "orderStatus=closed&workGroup=awaiting_invoice",
+      );
+      expect(closed.items.map(({ id }) => id)).toEqual([primary.ids[119]!.id]);
+      expect(closed.groupCounts).toEqual({
+        awaiting_delivery: 0,
+        partially_delivered: 1,
+        awaiting_invoice: 1,
+      });
+      const beyond = await read("workGroup=awaiting_invoice&page=50");
+      expect(beyond).toMatchObject({
+        items: [],
+        total: 3,
+        groupCounts: expected,
+      });
+
+      const term = new URLSearchParams({
+        q: "A_7% bracket \\",
+        workGroup: "partially_delivered",
+      });
+      expect(await read(term.toString())).toMatchObject({
+        items: [{ id: unbilled.id }],
+        total: 1,
+        groupCounts: {
+          awaiting_delivery: 1,
+          partially_delivered: 1,
+          awaiting_invoice: 1,
+        },
+      });
+      for (const partner of [siblingFixture.partner, foreignFixture.partner]) {
+        expect(
+          await read(`customerId=${partner.id}&workGroup=awaiting_delivery`),
+        ).toMatchObject({
+          items: [],
+          total: 0,
+          groupCounts: {
+            awaiting_delivery: 0,
+            partially_delivered: 0,
+            awaiting_invoice: 0,
+          },
+        });
+      }
+    });
+
+    it("does not use Finance status for group selection or facet counts", async () => {
+      const query = "workGroup=awaiting_invoice&sort=orderNumber&direction=asc";
+      const owner = await read(query);
+      // A Sales invoice can exist without a Finance posting and is still issued.
+      expect(owner.items.map(({ id }) => id)).toEqual(
+        [primary.ids[5]!, primary.ids[119]!, primary.ids[122]!].map(
+          ({ id }) => id,
+        ),
+      );
+      expect(owner.items[0]?.paymentStatus).toBe("open");
+      const salesOnly = await read(query, "salesOnly");
+      expect(salesOnly.items[0]?.paymentStatus).toBe("unavailable");
+      expect(salesOnly.items.map(({ id }) => id)).toEqual(
+        owner.items.map(({ id }) => id),
+      );
+      expect(salesOnly.counts).toEqual(owner.counts);
+      expect(salesOnly.groupCounts).toEqual(owner.groupCounts);
+
+      for (const invalid of [
+        "workGroup=settled",
+        "workGroup=awaiting_invoice&workGroup=awaiting_delivery",
+      ]) {
+        const denied = await request(invalid, "salesOnly");
+        expect(denied.statusCode, denied.body).toBe(400);
+        expect(denied.json()).not.toHaveProperty("groupCounts");
+      }
+    });
+
     it("projects Sales states separately and checks current Finance activation, entitlement and read permission", async () => {
       const query = "sort=orderNumber&direction=asc&pageSize=6";
       const page = await read(query);
@@ -589,12 +712,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         expect([403, 404]).toContain(response.statusCode);
         expect(response.json()).not.toHaveProperty("items");
         expect(response.json()).not.toHaveProperty("counts");
+        expect(response.json()).not.toHaveProperty("groupCounts");
       }
       salesEntitled = false;
       try {
         const denied = await request();
         expect(denied.statusCode).toBe(403);
         expect(denied.json()).not.toHaveProperty("counts");
+        expect(denied.json()).not.toHaveProperty("groupCounts");
       } finally {
         salesEntitled = true;
       }

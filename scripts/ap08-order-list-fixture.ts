@@ -63,10 +63,34 @@ if (operation === "seed") {
       where: { id: user.id },
       data: { role: "admin", locale: "en" },
     });
+    const editorEmail = `ap08-editor-${randomUUID()}@example.invalid`;
+    const editorPassword = randomBytes(24).toString("base64url");
+    const { user: editor } = await makeAuth().api.signUpEmail({
+      body: {
+        email: editorEmail,
+        password: editorPassword,
+        name: "Synthetic Orders editor",
+      },
+    });
+    await authDb.user.update({
+      where: { id: editor.id },
+      data: { locale: "en" },
+    });
+    const members = {
+      create: [
+        { userId: user.id, role: "owner" },
+        { userId: editor.id, role: "editor" },
+      ],
+    };
     const workspace = await authDb.workspace.create({
       data: {
         name: "AP08 Orders Acceptance",
-        members: { create: { userId: user.id, role: "owner" } },
+        members: {
+          create: [
+            { userId: user.id, role: "owner" },
+            { userId: editor.id, role: "viewer" },
+          ],
+        },
       },
     });
     const project = await authDb.project.create({
@@ -75,7 +99,16 @@ if (operation === "seed") {
         name: "AP08 Synthetic Orders",
         language: "en",
         timezone: "Europe/Berlin",
-        members: { create: { userId: user.id, role: "owner" } },
+        members,
+      },
+    });
+    const sibling = await authDb.project.create({
+      data: {
+        workspaceId: workspace.id,
+        name: "AP08 Sibling Project",
+        language: "en",
+        timezone: "Europe/Berlin",
+        members,
       },
     });
     await authDb.organizationModule.createMany({
@@ -86,7 +119,19 @@ if (operation === "seed") {
         changedBy: user.id,
       })),
     });
+    await scoped(workspace.id, sibling.id, (tx) =>
+      tx.projectModule.createMany({
+        data: ["sales", "finance"].map((moduleId) => ({
+          workspaceId: workspace.id,
+          projectId: sibling.id,
+          moduleId,
+          moduleVersion: "1.0.0",
+          enabled: true,
+        })),
+      }),
+    );
     const tenant = { workspaceId: workspace.id, projectId: project.id };
+    const overlapNumber = 125;
     const orderRecord = await scoped(workspace.id, project.id, async (tx) => {
       await tx.projectModule.createMany({
         data: ["sales", "finance"].map((moduleId) => ({
@@ -131,7 +176,7 @@ if (operation === "seed") {
               number === 126
                 ? "Isolated last-page service"
                 : "Synthetic consulting service",
-            quantity: 1,
+            quantity: number === overlapNumber ? 2 : 1,
             unitNet: "30.00",
             taxBasisPoints: 1900,
           },
@@ -176,9 +221,23 @@ if (operation === "seed") {
           orderId,
           position: 0,
           ...line,
-          delivered: externalKey === "AP08-ORDER-026" ? 1 : 0,
+          delivered: ["AP08-ORDER-026", "AP08-ORDER-125"].includes(externalKey)
+            ? 1
+            : 0,
           canceled: closed ? 1 : 0,
         })),
+      });
+      const overlapping = records[overlapNumber - 1]!;
+      await tx.financeDelivery.create({
+        data: {
+          ...tenant,
+          id: randomUUID(),
+          orderId: overlapping.orderId,
+          externalKey: "AP08-SYNTHETIC-UNBILLED-DELIVERY",
+          requestHash: "ap08-browser-partial-delivery",
+          deliveredOn: createdAt,
+          lines: [{ lineId: overlapping.lineId, quantity: 1 }],
+        },
       });
       const record = records[25]!;
       const delivery = await tx.financeDelivery.create({
@@ -247,7 +306,14 @@ if (operation === "seed") {
     mkdirSync(directory, { recursive: true, mode: 0o700 });
     writeFileSync(
       fixtureFile,
-      JSON.stringify({ email, password, ...tenant, orderRecord }),
+      JSON.stringify({
+        email,
+        password,
+        ...tenant,
+        siblingProjectId: sibling.id,
+        editor: { id: editor.id, email: editorEmail, password: editorPassword },
+        orderRecord,
+      }),
       {
         mode: 0o600,
       },
