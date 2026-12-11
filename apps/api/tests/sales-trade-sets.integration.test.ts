@@ -42,6 +42,12 @@ import {
   readProductRecall,
 } from "../src/modules/inventory/regulatory-rules.ts";
 import { changeOrderDestination } from "../src/modules/sales/service.ts";
+import {
+  createOrderDraft,
+  patchOrderDraft,
+  readOrderDraft,
+} from "../src/modules/sales/order-drafts.ts";
+import { salesOrderDraftSnapshot } from "../../../packages/schemas/src/sales-order-draft.ts";
 import * as sales from "../src/modules/sales/contract.ts";
 import * as shipping from "../src/modules/logistics/service.ts";
 import { setShippingCarrierForTests } from "../src/modules/logistics/carrier.ts";
@@ -261,6 +267,165 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         ),
       );
     }
+
+    it("pins catalog variants and set versions in drafts, preserving hidden fields across sparse updates", async () => {
+      const fixtureDraft = await fixture.run(async (tx, scope) => {
+        const partner = await tx.financeCounterparty.create({
+          data: {
+            ...sales.ids(scope),
+            name: "Synthetic draft customer",
+            normalizedName: "synthetic draft customer",
+          },
+        });
+        const customer = await tx.salesCustomerProfile.create({
+          data: { ...sales.ids(scope), number: 88101, partnerId: partner.id },
+        });
+        const components = [
+          await component(tx, scope, 1, 0),
+          await component(tx, scope, 2, 0),
+        ];
+        const articleId = await bundle(tx, scope, components);
+        const initial = await readBom(tx, scope, articleId);
+        const saved = await createOrderDraft(tx, scope, {
+          id: randomUUID(),
+          customerId: customer.id,
+          currency: "EUR",
+          address: {
+            street: "1 Test Lane",
+            city: "Test",
+            postalCode: "12345",
+            countryCode: "DE",
+          },
+          lines: [
+            {
+              id: randomUUID(),
+              articleId,
+              setLocation: warehouse,
+              description: "Draft set",
+              unit: "piece",
+              quantity: 1,
+              unitNet: "30.00",
+              taxBasisPoints: 1900,
+              salesDescription: "Pinned set text",
+              localizedTexts: { de: { articleName: "Fester Satz" } },
+            },
+            {
+              id: randomUUID(),
+              itemId: components[0]!.itemId,
+              description: "Concrete stock variant",
+              unit: "piece",
+              quantity: 1,
+              unitNet: "4.00",
+              taxBasisPoints: 1900,
+            },
+          ],
+        });
+        expect(saved.lines[0]).not.toHaveProperty("setSnapshot");
+        expect(saved.lines[1]).toMatchObject({
+          itemId: components[0]!.itemId,
+          unit: "piece",
+        });
+        expect(initial.activeVersionId).toBeTruthy();
+        return {
+          saved,
+          articleId,
+          components,
+          originalVersion: initial.activeVersionId,
+        };
+      });
+
+      await fixture.run(async (tx, scope) => {
+        const { saved, articleId, components, originalVersion } = fixtureDraft;
+        await publishBom(tx, scope, articleId, [
+          { ...components[0]!, quantity: 3 },
+          components[1]!,
+        ]);
+        expect((await readBom(tx, scope, articleId)).activeVersionId).not.toBe(
+          originalVersion,
+        );
+        await tx.inventoryArticle.update({
+          where: { id: components[0]!.articleId },
+          data: { lifecycle: "inactive" },
+        });
+        expect(
+          (await sales.salesOverview(tx, scope)).items.map(({ id }) => id),
+        ).not.toContain(components[0]!.itemId);
+        const lines = saved.lines.map(
+          ({
+            localizedTexts: _texts,
+            salesDescription: _description,
+            ...line
+          }) => ({
+            ...line,
+            quantity: 2,
+          }),
+        );
+        const revised = await patchOrderDraft(tx, scope, saved.id, {
+          expectedVersion: saved.version,
+          lines,
+        });
+        expect(revised.lines[0]).toMatchObject({
+          quantity: 2,
+          salesDescription: "Pinned set text",
+          localizedTexts: { de: { articleName: "Fester Satz" } },
+        });
+        expect(await readOrderDraft(tx, scope, saved.id)).toEqual(revised);
+        const order = await tx.financeSaleOrder.findUniqueOrThrow({
+          where: { id: saved.id },
+        });
+        expect(
+          salesOrderDraftSnapshot.parse(order.draftSnapshot).lines[0]
+            ?.setSnapshot,
+        ).toMatchObject({
+          versionId: originalVersion,
+          components: expect.arrayContaining([
+            expect.objectContaining({ quantityPerSet: 1 }),
+          ]),
+        });
+        expect(
+          await tx.financeSaleLine.count({ where: { orderId: saved.id } }),
+        ).toBe(0);
+        const balances = await tx.financeStockItem.findMany({
+          where: { id: { in: components.map(({ itemId }) => itemId) } },
+          select: { reserved: true, onHand: true },
+        });
+        expect(balances).toEqual([
+          { reserved: 0, onHand: 0 },
+          { reserved: 0, onHand: 0 },
+        ]);
+      });
+
+      const foreign = await fixture.run(
+        (tx, scope) =>
+          tx.inventoryArticle.create({
+            data: {
+              ...sales.ids(scope),
+              sku: randomUUID(),
+              name: "Foreign project service",
+              unit: "hour",
+              stockMode: "none",
+              articleType: "service",
+            },
+          }),
+        "owner",
+        fixture.otherProjectId,
+      );
+      await expect(
+        fixture.run((tx, scope) =>
+          patchOrderDraft(tx, scope, fixtureDraft.saved.id, {
+            expectedVersion: fixtureDraft.saved.version + 1,
+            lines: [
+              {
+                ...fixtureDraft.saved.lines[0]!,
+                articleId: foreign.id,
+                setLocation: undefined,
+                unit: "hour",
+              },
+            ],
+          }),
+        ),
+      ).rejects.toMatchObject({ status: 404 });
+    });
 
     it("rolls back earlier components when stock for a later component is insufficient", async () => {
       const pair = await fixture.run(async (tx, scope) => {
@@ -580,7 +745,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       });
     });
 
-    it("pins the sold BOM across versions, invoices one line, ships whole sets and returns the original components", async () => {
+    it("pins the sold BOM across versions, invoices one discounted line, ships whole sets and returns the original components", async () => {
       const state = await fixture.run(async (tx, scope) => {
         const device = await component(tx, scope, 1, 10);
         const filter = await component(tx, scope, 2, 12);
@@ -609,7 +774,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           revision: 2,
           snapshot: {
             ...input.snapshot,
-            lines: [...input.snapshot.lines, manual],
+            lines: [
+              {
+                ...input.snapshot.lines[0]!,
+                priceSource: "manual",
+                discountBasisPoints: 2500,
+              },
+              manual,
+            ],
           },
         });
         expect(
@@ -624,6 +796,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         expect(next.lines[0]).toMatchObject({ setSnapshot: { version: 2 } });
         expect(purchase.lines[0]).toMatchObject({
           itemId: null,
+          unitNet: "15.00",
           setSnapshot: { version: 1 },
         });
         await expect(
@@ -675,8 +848,16 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           confirmed: true,
         });
         expect(issued.snapshot).toMatchObject({
-          total: "23.80",
-          lines: [{ lineId, quantity: 1, unitNet: "20.00" }],
+          total: "17.85",
+          lines: [
+            {
+              lineId,
+              quantity: 1,
+              unitNet: "15.00",
+              amount: "15.00",
+              tax: "2.85",
+            },
+          ],
         });
         const shippingLines = await sales.fulfilmentReference(
           tx,

@@ -70,10 +70,17 @@ import {
 
 import {
   CURRENCY_DECIMALS,
-  convert,
   formatMicros,
   parseAmount,
 } from "../finance/contract.ts";
+import {
+  salesLineDiscount,
+  salesLineLocalizedTexts,
+  salesLinePriceSource,
+  salesLineUnit,
+} from "../../../../../packages/schemas/src/sales-line.ts";
+import { salesLineAmounts, salesLineTax } from "./line-amounts.ts";
+import { mergeSalesLineTexts } from "./line-texts.ts";
 import { salesBusinessType } from "../../../../../packages/schemas/src/sales-customer-conditions.ts";
 import { assertPdfLineText, invoicePdf } from "./pdf.ts";
 import {
@@ -109,6 +116,11 @@ const found = <T>(v: T | null): T => {
   return v;
 };
 const offerLineFields = z.object({
+  id: z.uuid().optional(),
+  unit: salesLineUnit.optional(),
+  discountBasisPoints: salesLineDiscount.optional(),
+  priceSource: salesLinePriceSource.optional(),
+  localizedTexts: salesLineLocalizedTexts.optional(),
   itemId: z.uuid().nullable().optional(),
   articleId: z.uuid().nullable().optional(),
   setLocation: bomQuery.shape.location,
@@ -173,6 +185,7 @@ export const offerSnapshot = offerHeader.extend({
       offerLineFields
         .extend({
           description: text,
+          effectiveUnitNet: text.optional(),
           articleName: articleName.optional(),
           salesDescription: salesDescription.nullable().optional(),
         })
@@ -239,7 +252,8 @@ export async function previewOfferText(tx: DbTx, s: Scope, raw: unknown) {
     refs,
     query.contentLanguage,
   );
-  return { contentLanguage: defaults.language, ...defaults.lines[0]! };
+  const { articleName, description } = defaults.lines[0]!;
+  return { contentLanguage: defaults.language, articleName, description };
 }
 
 export async function previewOfferRelations(tx: DbTx, s: Scope, raw: unknown) {
@@ -426,11 +440,12 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
     fail("CUSTOMER_BUSINESS_TYPE_CHANGED");
   const businessType = i.snapshot.businessType ?? inheritedBusinessType;
   if (!businessType) throw new DomainError("OFFER_BUSINESS_TYPE_REQUIRED", 422);
-  const offerCurrency =
+  const selectedCurrency =
     i.snapshot.currency ??
     previousSnapshot?.currency ??
     customer?.defaultCurrency;
-  if (!offerCurrency) throw new DomainError("OFFER_CURRENCY_REQUIRED", 422);
+  if (!selectedCurrency) throw new DomainError("OFFER_CURRENCY_REQUIRED", 422);
+  const offerCurrency = currency.parse(selectedCurrency);
   const previousSets =
     articleTypes.includes("bundle") && previousRevision?.setSnapshots
       ? readOfferSets(
@@ -449,6 +464,29 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
     pinnedSets.set(source, set);
   }
   const sets: Array<SetSnapshot | null> = [];
+  const previousLines = new Map(
+    previousSnapshot?.lines.flatMap((line) =>
+      line.id ? [[line.id.toLowerCase(), line] as const] : [],
+    ),
+  );
+  const priorLine = (line: z.infer<typeof offerLineFields>) => {
+    const prior = line.id
+      ? previousLines.get(line.id.toLowerCase())
+      : undefined;
+    return prior &&
+      (prior.itemId ?? null) === (line.itemId ?? null) &&
+      (prior.articleId ?? null) === (line.articleId ?? null) &&
+      prior.setLocation === line.setLocation
+      ? prior
+      : undefined;
+  };
+  const effectivePrices: Array<string | undefined> = [];
+  if (
+    new Set(
+      i.snapshot.lines.flatMap(({ id }) => (id ? [id.toLowerCase()] : [])),
+    ).size !== i.snapshot.lines.filter(({ id }) => id).length
+  )
+    throw new DomainError("SALES_LINE_IDS_DUPLICATE", 422);
   let setReferenceIndex = 0;
   for (const line of i.snapshot.lines) {
     const articleType = lineReference(line)
@@ -476,7 +514,18 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
       sets.push(null);
     }
     if (line.categoryId) await assertIncomeCategory(tx, s, line.categoryId);
-    if (parseAmount(line.unitNet, offerCurrency) <= 0n) fail("PRICE_INVALID");
+    const discountBasisPoints =
+      line.discountBasisPoints ?? priorLine(line)?.discountBasisPoints;
+    const amounts = salesLineAmounts(
+      offerCurrency,
+      { ...line, discountBasisPoints },
+      409,
+    );
+    effectivePrices.push(
+      discountBasisPoints
+        ? formatMicros(amounts.effectiveUnit, offerCurrency)
+        : undefined,
+    );
   }
   const defaults =
     references.length || i.snapshot.contentLanguage
@@ -517,22 +566,61 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
     currency: offerCurrency,
     ...(conditions ? { paymentConditions: conditions } : {}),
     ...(defaults ? { contentLanguage: defaults.language } : {}),
-    lines: i.snapshot.lines.map((line) => {
+    lines: i.snapshot.lines.map((line, position) => {
       const {
         articleName: nameOverride,
         salesDescription: textOverride,
         ...fields
       } = line;
-      if (!lineReference(line)) return fields;
+      const prior = priorLine(line);
+      const effectiveUnitNet = effectivePrices[position];
+      const discountBasisPoints =
+        line.discountBasisPoints ?? prior?.discountBasisPoints;
+      const priceSource = line.priceSource ?? prior?.priceSource;
+      const localizedTexts = mergeSalesLineTexts(
+        prior?.localizedTexts,
+        line.localizedTexts,
+      );
+      const metadata = {
+        ...(line.id && { id: line.id.toLowerCase() }),
+        ...((line.unit ?? prior?.unit)
+          ? { unit: line.unit ?? prior?.unit }
+          : {}),
+        ...(discountBasisPoints !== undefined && { discountBasisPoints }),
+        ...(priceSource && { priceSource }),
+        ...(localizedTexts && { localizedTexts }),
+        ...(effectiveUnitNet && { effectiveUnitNet }),
+      };
+      if (!lineReference(line)) return { ...fields, ...metadata };
       const resolved = defaults!.lines[referenceIndex++]!;
-      const name = nameOverride ?? resolved.articleName;
+      const nativeUnit = prior?.unit ?? resolved.unit;
+      if (line.unit && line.unit !== nativeUnit)
+        throw new DomainError("SALES_LINE_UNIT_MISMATCH", 422);
+      const currentTexts = defaults?.language
+        ? localizedTexts?.[defaults.language]
+        : undefined;
+      const preservePriorLanguage =
+        previousSnapshot?.contentLanguage === defaults?.language;
+      const name =
+        nameOverride ??
+        currentTexts?.articleName ??
+        (preservePriorLanguage ? prior?.articleName : undefined) ??
+        resolved.articleName;
+      const priorText =
+        currentTexts?.salesDescription !== undefined
+          ? currentTexts.salesDescription
+          : preservePriorLanguage
+            ? prior?.salesDescription
+            : undefined;
       const description =
         textOverride === undefined
-          ? (line.description ?? resolved.description)
+          ? (line.description ??
+            (priorText !== undefined ? priorText : resolved.description))
           : textOverride;
       const trimmed = description?.trim();
       return {
         ...fields,
+        ...metadata,
         // Maintain the bounded description consumed by accounting and old clients.
         description: trimmed && trimmed.length <= 500 ? trimmed : name,
         articleName: name,
@@ -692,11 +780,24 @@ export async function createOrder(tx: DbTx, s: Scope, offerId: string) {
   });
   await tx.financeSaleLine.createMany({
     data: snapshot.lines.map(
-      ({ setLocation: _setLocation, ...line }, position) => {
+      (
+        {
+          id: _sourceLineId,
+          unit: _sourceUnit,
+          setLocation: _setLocation,
+          priceSource: _priceSource,
+          localizedTexts: _localizedTexts,
+          discountBasisPoints: _discount,
+          effectiveUnitNet,
+          ...line
+        },
+        position,
+      ) => {
         const set = sets?.[position];
         return {
           ...ids(s),
           ...line,
+          unitNet: effectiveUnitNet ?? line.unitNet,
           ...(set
             ? { setVersionId: set.versionId, setSnapshot: json(set) }
             : {}),
@@ -1181,8 +1282,7 @@ export async function issueDelivery(
   const lines = positions.parse(delivery.lines).map((p) => {
     const l = order.lines.find((l) => l.id === p.lineId.toLowerCase())!;
     const net = parseAmount(l.unitNet, original.currency) * BigInt(p.quantity);
-    const rate = (l.taxBasisPoints / 10000).toFixed(4);
-    const tax = convert(net, rate, CURRENCY_DECIMALS[original.currency]);
+    const tax = salesLineTax(net, l.taxBasisPoints, original.currency);
     // A prior binary may have converted an offer after a code rollback. Its
     // immutable offer still carries the original document text at this position.
     const source = original.lines[l.position];
@@ -1328,9 +1428,8 @@ export async function issuedView(tx: DbTx, s: Scope, id: string) {
     accountingStatus: row.invoiceId ? "posted" : "pending",
   };
 }
-export async function salesOverview(tx: DbTx, s: Scope) {
+export async function offerLineCatalog(tx: DbTx, s: Scope) {
   await requireModule(tx, s);
-  const where = { projectId: s.projectId };
   let catalog: Awaited<ReturnType<typeof offerCatalog>> = {
     items: [],
     nonstockArticles: [],
@@ -1344,6 +1443,12 @@ export async function salesOverview(tx: DbTx, s: Scope) {
         throw error;
     }
   }
+  return catalog;
+}
+
+export async function salesOverview(tx: DbTx, s: Scope) {
+  const where = { projectId: s.projectId };
+  const catalog = await offerLineCatalog(tx, s);
   return {
     ...catalog,
     contentLanguages: await offerContentLanguages(tx, s),

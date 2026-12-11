@@ -1,4 +1,4 @@
-import { parseAmount } from "../../../../../packages/money/src/index";
+import { parsePositionTerms } from "./sales-position-values";
 import { formText as t } from "@/platform/ui/action-form";
 import type { selectedPaymentConditions } from "../../../../../packages/schemas/src/payment-conditions";
 import type { SalesDocumentAddresses } from "../../../../../packages/schemas/src/sales-document-addresses";
@@ -17,12 +17,17 @@ export type LineText = {
 };
 
 type StoredLine = LineText & {
+  id?: string;
   quantity: number;
   itemId?: string | null;
   articleId?: string | null;
   setLocation?: string;
   unitNet: string;
+  unit?: string;
   taxBasisPoints: number;
+  discountBasisPoints?: number;
+  priceSource?: "manual";
+  localizedTexts?: Record<string, Text>;
   categoryId?: string | null;
 };
 
@@ -122,11 +127,16 @@ export type OfferCatalog = {
 export type Text = { articleName?: string; salesDescription?: string | null };
 export type DraftLine = {
   key: string;
+  id: string;
   source: string;
   location: string;
   quantity: string;
   unitNet: string;
+  unit: string;
   tax: string;
+  discount: string;
+  discountChanged?: boolean;
+  priceSource?: "manual";
   categoryId: string;
   description: string;
   texts: Record<string, Text>;
@@ -149,16 +159,20 @@ export type EditorContext = {
   decimals: number | undefined;
 };
 
-export const MAX_SALES_QUANTITY = 1_000_000;
 export const MAX_OFFER_LINES = 100;
 export const emptyTerms = {
   quantity: "",
   unitNet: "",
+  unit: "",
   tax: "",
+  discount: "",
+  discountChanged: undefined,
+  priceSource: undefined,
   categoryId: "",
 };
 export const manual = (key: string): DraftLine => ({
   key,
+  id: crypto.randomUUID(),
   source: "",
   location: "",
   description: "",
@@ -178,26 +192,38 @@ export function restoreLine(
       : "";
   return {
     key: `line-${index}`,
+    id: line.id ?? crypto.randomUUID(),
     source,
     location: line.setLocation ?? "",
     quantity: String(line.quantity),
     unitNet: line.unitNet,
+    unit: line.unit ?? "",
     tax: String(line.taxBasisPoints / 100),
+    discount:
+      line.discountBasisPoints === undefined
+        ? ""
+        : String(line.discountBasisPoints / 100),
+    priceSource: line.priceSource,
     categoryId: line.categoryId ?? "",
     description: line.description,
-    texts:
-      source && line.articleName
-        ? {
-            [language]: {
-              articleName: line.articleName,
-              salesDescription: line.salesDescription ?? null,
-            },
-          }
-        : {},
+    texts: {
+      ...line.localizedTexts,
+      ...(source &&
+        line.articleName && {
+          [language]: {
+            ...line.localizedTexts?.[language],
+            articleName: line.articleName,
+            salesDescription: line.salesDescription ?? null,
+          },
+        }),
+    },
   };
 }
 
-export function catalogChoices(catalog: OfferCatalog, L: Localize): Choice[] {
+export function catalogChoices(
+  catalog: Pick<OfferCatalog, "items" | "nonstockArticles" | "setArticles">,
+  L: Localize,
+): Choice[] {
   return [
     ...catalog.items.map((row) => ({
       value: `stock:${row.id}`,
@@ -226,32 +252,30 @@ export function isBundle(line: DraftLine) {
   return line.source.startsWith("bundle:");
 }
 
+export function offerPositionTerms(
+  line: DraftLine,
+  decimals: number | undefined,
+) {
+  return parsePositionTerms(
+    {
+      quantity: line.quantity,
+      unitNet: line.unitNet,
+      taxRate: line.tax,
+      discount:
+        line.discount.trim() || (line.discountChanged ? "0" : undefined),
+    },
+    decimals,
+  );
+}
+
 export function validTerms(line: DraftLine, decimals: number | undefined) {
-  const quantity = Number(line.quantity);
-  const tax = Number(line.tax);
-  if (
-    decimals === undefined ||
-    !Number.isInteger(quantity) ||
-    quantity <= 0 ||
-    quantity > MAX_SALES_QUANTITY ||
-    !line.tax ||
-    !Number.isFinite(tax) ||
-    tax < 0 ||
-    tax > 100 ||
-    Math.abs(Math.round(tax * 100) - tax * 100) > 1e-8
-  )
-    return false;
-  try {
-    return parseAmount(line.unitNet, decimals) > 0n;
-  } catch {
-    return false;
-  }
+  return Boolean(offerPositionTerms(line, decimals));
 }
 
 export function snapshotLine(
   form: FormData,
   line: DraftLine,
-  { L, decimals }: EditorContext,
+  { L, decimals, choices, language }: EditorContext,
 ) {
   const reference = offerReference(line.source);
   const articleName = t(form, `${line.key}-name`);
@@ -273,28 +297,41 @@ export function snapshotLine(
       L("Gib eine Leistungsbeschreibung ein.", "Enter a service description."),
     );
   }
-  if (!validTerms(line, decimals)) {
+  const terms = offerPositionTerms(line, decimals);
+  if (!terms) {
     throw new Error(
       L(
-        "Gib für jede Position Menge, Nettopreis und Steuersatz ein.",
-        "Enter the quantity, net price and tax rate for each line.",
+        "Prüfe Menge, Nettopreis, Rabatt und Steuersatz je Position.",
+        "Check the quantity, net price, discount and tax rate for each line.",
       ),
     );
   }
+  const unit =
+    line.unit.trim() || line.suggestion?.unit || getChoice(line, choices)?.unit;
+  const salesDescription =
+    t(form, `${line.key}-null-description`) === "1"
+      ? null
+      : t(form, `${line.key}-description`);
+  const localizedTexts = Object.fromEntries(
+    Object.entries({
+      ...line.texts,
+      ...(reference &&
+        language && { [language]: { articleName, salesDescription } }),
+    }).filter(([key]) => key !== ""),
+  );
   return {
+    id: line.id,
     ...(reference ?? {}),
     ...(isBundle(line) ? { setLocation: line.location } : {}),
-    quantity: Number(line.quantity),
-    unitNet: line.unitNet.trim(),
-    taxBasisPoints: Math.round(Number(line.tax) * 100),
+    ...terms,
+    ...(unit && { unit }),
+    ...(line.priceSource && { priceSource: line.priceSource }),
     categoryId: line.categoryId || null,
     ...(reference
       ? {
           articleName,
-          salesDescription:
-            t(form, `${line.key}-null-description`) === "1"
-              ? null
-              : t(form, `${line.key}-description`),
+          salesDescription,
+          ...(Object.keys(localizedTexts).length > 0 && { localizedTexts }),
         }
       : { description: line.description }),
   };

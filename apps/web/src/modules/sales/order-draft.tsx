@@ -20,11 +20,11 @@ import { StudioLayoutRuntime } from "@/platform/studio/layout-runtime";
 import { StudioProfilePicker } from "@/platform/studio/profile-runtime";
 import { useRecordTransition } from "@/platform/ui/record-transition";
 import { RecordWorkspace } from "@/platform/ui/record-workspace";
-import { parseAmount } from "../../../../../packages/money/src/index";
 import type { OfferContext } from "../../../../../packages/schemas/src/sales-offer-context";
 import {
   salesOrderDraftCurrency,
   salesOrderDraftInput,
+  salesOrderDraftLine,
   salesOrderDraftView,
   type SalesOrderDraftInput,
   type SalesOrderDraftPatch,
@@ -35,6 +35,7 @@ import {
   salesOrderDetailStudioView,
   salesOrderDraftAddressEditorId,
   salesOrderDraftLineEditorId,
+  salesOrderDraftTotalsId,
   salesOrderDraftStandardLayout,
   salesOrderDraftStudioFieldIds,
 } from "../../../../../packages/studio/src/sales-order-record";
@@ -48,8 +49,15 @@ import {
   OrderDraftLines,
   type DraftAddressFields,
   type DraftLineFields,
+  type OrderPositionCatalog,
 } from "./order-draft-fields";
 import type { Localize } from "./offer-suggestions";
+import { SalesPositionTotals } from "./sales-position-totals";
+import {
+  parsePositionBasisPoints,
+  parsePositionQuantity,
+  parsePositionTerms,
+} from "./sales-position-values";
 import styles from "./order-draft.module.css";
 
 type DraftState = {
@@ -68,6 +76,7 @@ type Issue = {
 
 const draftFieldInputId = (key: string) => `sales-order-draft-${key}`;
 const view = salesOrderDetailStudioView;
+const emptyCatalog: OrderPositionCatalog = { items: [] };
 
 function formValues(saved: SalesOrderDraftView | null): DraftState {
   return {
@@ -78,13 +87,6 @@ function formValues(saved: SalesOrderDraftView | null): DraftState {
     ) as DraftAddressFields,
     lines: saved ? saved.lines.map(draftLineFields) : [draftLineFields()],
   };
-}
-
-function toTaxBasisPoints(value: string) {
-  const clean = value.trim().replace(",", ".");
-  return /^\d{1,3}(?:\.\d{1,2})?$/u.test(clean)
-    ? Math.round(Number(clean) * 100)
-    : NaN;
 }
 
 function draftInput(id: string, values: DraftState) {
@@ -99,13 +101,36 @@ function draftInput(id: string, values: DraftState) {
       region: address.region.trim() || undefined,
       countryCode: address.countryCode.trim(),
     },
-    lines: lines.map((line) => ({
-      ...line,
-      quantity: /^\d+$/u.test(line.quantity.trim())
-        ? Number(line.quantity)
-        : NaN,
-      taxBasisPoints: toTaxBasisPoints(line.taxBasisPoints),
-    })),
+    lines: lines.map((line) => {
+      const [kind, sourceId] = line.source.split(":");
+      return {
+        id: line.id,
+        description: line.description,
+        quantity: parsePositionQuantity(line.quantity),
+        unit: line.unit,
+        unitNet: line.unitNet,
+        taxBasisPoints: parsePositionBasisPoints(line.taxRate),
+        ...(line.discount.trim() && {
+          discountBasisPoints: parsePositionBasisPoints(line.discount),
+        }),
+        ...(line.priceSource && { priceSource: line.priceSource }),
+        ...(kind === "stock" && { itemId: sourceId }),
+        ...((kind === "article" || kind === "bundle") && {
+          articleId: sourceId,
+        }),
+        ...(kind === "bundle" &&
+          line.location && { setLocation: line.location }),
+        ...(line.articleName !== undefined && {
+          articleName: line.articleName,
+        }),
+        ...(line.salesDescription !== undefined && {
+          salesDescription: line.salesDescription,
+        }),
+        ...(line.localizedTexts !== undefined && {
+          localizedTexts: line.localizedTexts,
+        }),
+      };
+    }),
   });
 }
 
@@ -117,19 +142,29 @@ function changes(
   input: SalesOrderDraftInput,
   saved: SalesOrderDraftView,
 ): SalesOrderDraftPatch {
-  // Use schema field order for both values; the stored snapshot may have
-  // reordered object keys in transit. Preserve the order of line items.
+  // Compare only editable values, using the same normalized schema order
+  // for both sides. Server-derived amounts and frozen catalog data stay out.
   const baseline = salesOrderDraftView.parse(saved);
+  const previous = draftInput(input.id, formValues(baseline));
+  if (!previous.success) throw previous.error;
+  const before = previous.data;
+  const previousLines = new Map(before.lines.map((line) => [line.id, line]));
+  const lines = input.lines.map((line) =>
+    line.discountBasisPoints === undefined &&
+    previousLines.get(line.id)?.discountBasisPoints !== undefined
+      ? salesOrderDraftLine.parse({ ...line, discountBasisPoints: 0 })
+      : line,
+  );
   return {
     expectedVersion: baseline.version,
-    ...(input.customerId !== baseline.customerId && {
+    ...(input.customerId !== before.customerId && {
       customerId: input.customerId,
     }),
-    ...(input.currency !== baseline.currency && { currency: input.currency }),
-    ...(!sameValues(input.address, baseline.address) && {
+    ...(input.currency !== before.currency && { currency: input.currency }),
+    ...(!sameValues(input.address, before.address) && {
       address: input.address,
     }),
-    ...(!sameValues(input.lines, baseline.lines) && { lines: input.lines }),
+    ...(!sameValues(lines, before.lines) && { lines }),
   };
 }
 
@@ -166,8 +201,8 @@ function draftValidationIssue(path: PropertyKey[], L: Localize): Issue {
         message:
           typeof index === "number"
             ? L(
-                `Prüfe Beschreibung, Menge, Einheit, Preis und Steuersatz in Position ${index + 1}.`,
-                `Check the description, quantity, unit, price and tax rate on line ${index + 1}.`,
+                `Prüfe die Angaben in Position ${index + 1}.`,
+                `Check the details on line ${index + 1}.`,
               )
             : L(
                 "Füge mindestens eine gültige Position hinzu.",
@@ -203,6 +238,10 @@ export function OrderDraftRoute({
     canWrite && id ? `${base}/order-drafts/${encodeURIComponent(id)}` : null;
   const context = useResource<OfferContext>(contextPath);
   const record = useResource<SalesOrderDraftView>(recordPath);
+  const catalogPath = canWrite ? `${base}/line-catalog` : null;
+  const catalog = useResource<OrderPositionCatalog>(catalogPath);
+  const lineCatalog =
+    catalog.path === catalogPath && !catalog.error ? catalog.data : null;
   const [initial, setInitial] = useState<{
     context: OfferContext;
     record: SalesOrderDraftView | null;
@@ -224,6 +263,7 @@ export function OrderDraftRoute({
         initialRecord={initial.record}
         customers={initial.context.customers}
         currencyDecimals={initial.context.settings.currencyDecimals}
+        catalog={lineCatalog ?? emptyCatalog}
         resume={resume}
       />
     );
@@ -275,6 +315,7 @@ function OrderDraftEditor({
   initialRecord,
   customers,
   currencyDecimals,
+  catalog,
   resume,
 }: {
   base: string;
@@ -282,6 +323,7 @@ function OrderDraftEditor({
   initialRecord: SalesOrderDraftView | null;
   customers: OfferContext["customers"];
   currencyDecimals: OfferContext["settings"]["currencyDecimals"];
+  catalog: OrderPositionCatalog;
   resume: boolean;
 }) {
   const { project, locale } = useWorkspace();
@@ -303,6 +345,13 @@ function OrderDraftEditor({
   const lock = useRef(false);
   const dirty = !sameValues(values, baseline);
   const mode = saved ? "edit" : "create";
+  const terms = values.lines.map((line) =>
+    parsePositionTerms(line, currencyDecimals[values.currency]),
+  );
+  const totalsInput =
+    terms.length && terms.every((line) => line !== null)
+      ? { currency: values.currency, lines: terms }
+      : null;
 
   useEffect(() => {
     heading.current?.focus();
@@ -345,13 +394,7 @@ function OrderDraftEditor({
       showIssue(draftValidationIssue(["currency"], L));
       return null;
     }
-    const invalidPrice = input.lines.findIndex(({ unitNet }) => {
-      try {
-        return parseAmount(unitNet, decimals) <= 0n;
-      } catch {
-        return true;
-      }
-    });
+    const invalidPrice = terms.findIndex((line) => line === null);
     if (invalidPrice !== -1) {
       showIssue({
         message: L(
@@ -393,6 +436,17 @@ function OrderDraftEditor({
             "Der Auftragsentwurf wurde inzwischen geändert. Deine Eingaben sind weiterhin vorhanden.",
             "The order draft changed in the meantime. Your edits are still here.",
           ),
+        });
+      } else if (
+        error instanceof ApiError &&
+        error.code === "PRICE_DISCOUNT_INVALID"
+      ) {
+        showIssue({
+          message: L(
+            "Senke den Rabatt. Der rabattierte Nettostückpreis muss größer als null bleiben.",
+            "Reduce the discount. The discounted net unit price must remain positive.",
+          ),
+          componentId: salesOrderDraftLineEditorId,
         });
       } else {
         const denied =
@@ -662,11 +716,21 @@ function OrderDraftEditor({
             if (component.id === salesOrderDraftLineEditorId)
               return (
                 <OrderDraftLines
+                  decimals={currencyDecimals[values.currency]}
                   lines={values.lines}
+                  catalog={catalog}
                   invalidId={issue?.controlId}
                   onChange={(lines) => change({ lines })}
                   disabled={saving}
                   L={L}
+                />
+              );
+            if (component.id === salesOrderDraftTotalsId)
+              return (
+                <SalesPositionTotals
+                  base={base}
+                  input={totalsInput}
+                  locale={locale}
                 />
               );
             return null;

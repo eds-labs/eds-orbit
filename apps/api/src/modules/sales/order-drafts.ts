@@ -7,12 +7,22 @@ import {
   salesOrderDraftPatch,
   salesOrderDraftSnapshot,
   type SalesOrderDraftInput,
+  type SalesOrderDraftLine,
+  type SalesOrderDraftSnapshot,
   type SalesOrderDraftView,
 } from "../../../../../packages/schemas/src/sales-order-draft.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
 import { requireCommercialPartner } from "../crm/contract.ts";
 import { formatMicros, parseAmount } from "../finance/contract.ts";
+import {
+  assertOfferReferences,
+  offerArticleTextDefaults,
+  resolveSetForOffer,
+} from "../inventory/contract.ts";
+import { fulfilmentPositions } from "./set-fulfilment.ts";
 import { requireModule } from "./gate.ts";
+import { salesLineAmounts, salesLineTotals } from "./line-amounts.ts";
+import { mergeSalesLineTexts } from "./line-texts.ts";
 
 const draftSelect = {
   id: true,
@@ -33,11 +43,26 @@ function draftScope({ workspaceId, projectId }: Scope) {
   return { workspaceId, projectId, status: "draft" } as const;
 }
 
+type StoredLine = SalesOrderDraftSnapshot["lines"][number];
+
+function editableLine({
+  effectiveUnitNet: _effective,
+  setSnapshot: _set,
+  ...line
+}: StoredLine) {
+  return line;
+}
+
 function draftView(row: DraftRow): SalesOrderDraftView {
-  const { schemaVersion: _schemaVersion, ...snapshot } =
-    salesOrderDraftSnapshot.parse(row.draftSnapshot);
+  const {
+    schemaVersion: _schemaVersion,
+    lines,
+    ...snapshot
+  } = salesOrderDraftSnapshot.parse(row.draftSnapshot);
   return {
     ...snapshot,
+    lines: lines.map(editableLine),
+    amounts: salesLineTotals({ currency: snapshot.currency, lines }),
     id: row.id,
     reference: row.externalKey,
     status: "draft",
@@ -56,16 +81,111 @@ function normalized({
     customerId: customerId.toLowerCase(),
     address,
     currency,
-    lines: lines.map((line) => {
-      const micros = parseAmount(line.unitNet, currency);
-      if (micros <= 0n) throw new DomainError("PRICE_INVALID", 422);
-      return {
-        ...line,
-        id: line.id.toLowerCase(),
-        unitNet: formatMicros(micros, currency),
-      };
-    }),
+    lines: lines.map((line) => ({
+      ...line,
+      id: line.id.toLowerCase(),
+      ...(line.itemId && { itemId: line.itemId.toLowerCase() }),
+      ...(line.articleId && { articleId: line.articleId.toLowerCase() }),
+      unitNet: formatMicros(parseAmount(line.unitNet, currency), currency),
+    })),
   };
+}
+
+function catalogReference(line: SalesOrderDraftLine) {
+  if (line.itemId) return { itemId: line.itemId };
+  if (line.articleId) return { articleId: line.articleId };
+  return null;
+}
+
+function sameDraftSource(line: SalesOrderDraftLine, previous: StoredLine) {
+  return (
+    (line.itemId ?? null) === (previous.itemId ?? null) &&
+    (line.articleId ?? null) === (previous.articleId ?? null) &&
+    line.setLocation === previous.setLocation
+  );
+}
+
+async function draftLines(
+  tx: DbTx,
+  s: Scope,
+  { currency, lines }: DraftContent,
+  previous: StoredLine[] = [],
+): Promise<StoredLine[]> {
+  const byId = new Map(previous.map((line) => [line.id, line]));
+  const resolvedLines = lines.map((line) => {
+    const old = byId.get(line.id);
+    const prior = old && sameDraftSource(line, old) ? old : undefined;
+    return { line, prior, reference: prior ? null : catalogReference(line) };
+  });
+  const references = resolvedLines.flatMap(({ reference }) =>
+    reference ? [reference] : [],
+  );
+  const types = await assertOfferReferences(tx, s, references, "new");
+  const defaults = references.length
+    ? (await offerArticleTextDefaults(tx, s, references)).lines
+    : [];
+  let referenceIndex = 0;
+  const stored: StoredLine[] = [];
+  for (const { line, prior, reference } of resolvedLines) {
+    const index = reference ? referenceIndex++ : -1;
+    const source = defaults[index];
+    const isCatalog = Boolean(line.itemId || line.articleId);
+    const frozenUnit = isCatalog ? (prior?.unit ?? source?.unit) : undefined;
+    if (frozenUnit && line.unit !== frozenUnit)
+      throw new DomainError("SALES_LINE_UNIT_MISMATCH", 422);
+    let set = prior?.setSnapshot;
+    if (reference) {
+      if (types[index] === "bundle") {
+        if (!line.articleId || !line.setLocation)
+          throw new DomainError("SET_LOCATION_REQUIRED", 409);
+        set = await resolveSetForOffer(tx, s, line.articleId, line.setLocation);
+      } else if (line.setLocation) {
+        throw new DomainError("SET_LOCATION_UNEXPECTED", 409);
+      }
+    }
+    if (set) {
+      fulfilmentPositions(
+        { id: line.id, itemId: null, setSnapshot: set },
+        line.quantity,
+      );
+    }
+    const discountBasisPoints =
+      line.discountBasisPoints ?? prior?.discountBasisPoints;
+    const { effectiveUnit } = salesLineAmounts(currency, {
+      ...line,
+      discountBasisPoints,
+    });
+    const localizedTexts = mergeSalesLineTexts(
+      prior?.localizedTexts,
+      line.localizedTexts,
+    );
+    const articleName =
+      line.articleName !== undefined
+        ? line.articleName
+        : prior?.articleName !== undefined
+          ? prior.articleName
+          : source?.articleName;
+    const salesDescription =
+      line.salesDescription !== undefined
+        ? line.salesDescription
+        : prior?.salesDescription !== undefined
+          ? prior.salesDescription
+          : source?.description;
+    const priceSource = line.priceSource ?? prior?.priceSource;
+    stored.push({
+      ...line,
+      ...(discountBasisPoints !== undefined && { discountBasisPoints }),
+      ...(priceSource && { priceSource }),
+      ...(localizedTexts && { localizedTexts }),
+      ...(articleName !== undefined && { articleName }),
+      ...(salesDescription !== undefined && { salesDescription }),
+      ...(discountBasisPoints && {
+        effectiveUnitNet: formatMicros(effectiveUnit, currency),
+      }),
+      ...(set && { setSnapshot: set }),
+    });
+  }
+  return stored;
 }
 
 async function draftCustomer(tx: DbTx, s: Scope, id: string) {
@@ -107,6 +227,7 @@ export async function createOrderDraft(tx: DbTx, s: Scope, raw: unknown) {
   if (existing) return replay(existing, requestHash);
 
   const partner = await draftCustomer(tx, s, content.customerId);
+  const lines = await draftLines(tx, s, content);
   const id = randomUUID();
   const [created] = await tx.financeSaleOrder.createManyAndReturn({
     data: [
@@ -118,6 +239,7 @@ export async function createOrderDraft(tx: DbTx, s: Scope, raw: unknown) {
         draftRequestHash: requestHash,
         draftSnapshot: json({
           ...content,
+          lines,
           schemaVersion: 1,
           customerName: partner.name,
         }),
@@ -159,13 +281,19 @@ export async function patchOrderDraft(
   if (row.version !== expectedVersion) throw conflict();
 
   const snapshot = salesOrderDraftSnapshot.parse(row.draftSnapshot);
-  const content = normalized({ ...snapshot, ...changes });
+  const content = normalized({
+    ...snapshot,
+    ...changes,
+    lines: changes.lines ?? snapshot.lines.map(editableLine),
+  });
+  const lines = await draftLines(tx, s, content, snapshot.lines);
   const selected =
     content.customerId === snapshot.customerId
       ? { id: row.draftPartnerId, name: snapshot.customerName }
       : await draftCustomer(tx, s, content.customerId);
   const next = {
     ...content,
+    lines,
     schemaVersion: snapshot.schemaVersion,
     customerName: selected.name,
   };

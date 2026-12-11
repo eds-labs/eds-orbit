@@ -36,6 +36,7 @@ export const salesOrderDraftStudioFieldIds = {
 
 export const salesOrderDraftAddressEditorId = "sales.order.draft-address";
 export const salesOrderDraftLineEditorId = "sales.order.line-editor";
+export const salesOrderDraftTotalsId = "sales.order.totals";
 
 export const salesOrderPaymentsAvailableId = "sales.order.paymentsAvailable";
 
@@ -210,6 +211,7 @@ const draftComponents: readonly StudioComplexComponent[] = (
       ),
       category: "information",
       dataNeeds: ["sales.order.draft.address"],
+      state: "shared",
     },
     {
       id: salesOrderDraftLineEditorId,
@@ -219,7 +221,19 @@ const draftComponents: readonly StudioComplexComponent[] = (
         "At least one line with description, quantity, unit, price and tax.",
       ),
       category: "table",
+      state: "shared",
       dataNeeds: ["sales.order.draft.lines"],
+    },
+    {
+      id: salesOrderDraftTotalsId,
+      label: text("Auftragssummen", "Order totals"),
+      description: text(
+        "Zeigt die berechneten Netto-, Steuer- und Bruttosummen des Auftrags.",
+        "Displays the calculated net, tax and gross totals of the order.",
+      ),
+      category: "information",
+      state: "none",
+      dataNeeds: ["sales.order.draft.totals"],
     },
   ] as const
 ).map((metadata) => ({
@@ -232,7 +246,6 @@ const draftComponents: readonly StudioComplexComponent[] = (
   defaultSpan: 12,
   properties: {},
   repeatable: false,
-  state: "shared",
   preview: "synthetic",
   version: 1,
 }));
@@ -345,12 +358,20 @@ function orderStandardLayout(
 function orderDetailSectionContent(section: Section): StudioNode[] {
   const content = sectionContent(section);
   if (section === "positions") {
-    content.push({
-      kind: "registered",
-      id: "panel-draft-lines",
-      componentId: salesOrderDraftLineEditorId,
-      span: 12,
-    });
+    content.push(
+      {
+        kind: "registered",
+        id: "panel-draft-lines",
+        componentId: salesOrderDraftLineEditorId,
+        span: 12,
+      },
+      {
+        kind: "registered",
+        id: "panel-draft-totals",
+        componentId: salesOrderDraftTotalsId,
+        span: 12,
+      },
+    );
   }
   if (section === "overview") {
     content.unshift({

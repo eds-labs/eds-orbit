@@ -20,6 +20,8 @@ const snapshotLine = z.object({
   description: z.string(),
   quantity: z.int().positive(),
   unitNet: z.string().optional(),
+  effectiveUnitNet: z.string().optional(),
+  unit: z.string().optional(),
 });
 const snapshot = z
   .object({
@@ -162,7 +164,10 @@ export async function readSalesRecord(
         earlyPaymentDiscount: paymentConditions?.term?.discount ?? undefined,
         documentAddresses,
         deliveryDetails: (await offerDeliveryDetails(tx, s, id)) ?? undefined,
-        lines,
+        lines: lines.map(({ effectiveUnitNet, ...line }) => ({
+          ...line,
+          unitNet: effectiveUnitNet ?? line.unitNet,
+        })),
       };
     }
     case "order": {
@@ -193,7 +198,16 @@ export async function readSalesRecord(
           customerName,
           draftAddress: address,
           currency,
-          lines: lines.map((line, index) => ({ ...line, position: index + 1 })),
+          lines: lines.map((line, index) => ({
+            id: line.id,
+            position: index + 1,
+            description: line.description,
+            articleName: line.articleName ?? undefined,
+            quantity: line.quantity,
+            unit: line.unit,
+            unitNet: line.effectiveUnitNet ?? line.unitNet,
+            taxBasisPoints: line.taxBasisPoints,
+          })),
         };
       }
       const offerId = found(order.offerId);

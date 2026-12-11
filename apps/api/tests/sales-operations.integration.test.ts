@@ -1748,6 +1748,138 @@ describe.skipIf(!enabled)(
       });
     });
 
+    it("keeps a revised offer's manually discounted unit price through partial invoice issuance", async () => {
+      const fixture = await run(async (tx) => {
+        const { id } = await tx.erpTaxClass.create({
+          data: {
+            id: randomUUID(),
+            workspaceId,
+            projectId,
+            code: "DISCOUNT_PREVIEW",
+            name: "Synthetic preview tax",
+          },
+        });
+        return tx.inventoryArticle.create({
+          data: {
+            id: randomUUID(),
+            workspaceId,
+            projectId,
+            sku: randomUUID(),
+            name: "Discounted consulting",
+            unit: "hour",
+            stockMode: "none",
+            articleType: "service",
+            lifecycle: "active",
+            releasedAt: new Date(),
+            taxClassId: id,
+          },
+        });
+      });
+      const line = {
+        id: randomUUID(),
+        articleId: fixture.id,
+        quantity: 3,
+        unit: "hour",
+        unitNet: "3.33",
+        categoryId,
+        taxBasisPoints: 1900,
+      };
+      const offer = {
+        companyId,
+        externalKey: randomUUID(),
+        revision: 1,
+        snapshot: {
+          businessType: "B2B",
+          currency: "USD",
+          recipient: {
+            name: "Synthetic buyer",
+            address: "2 Test Road",
+            country: "US",
+          },
+          lines: [
+            {
+              ...line,
+              priceSource: "manual",
+              discountBasisPoints: 5000,
+              articleName: "Pinned consulting name",
+              salesDescription: "Pinned legal text",
+              localizedTexts: { de: { articleName: "Eingefrorene Beratung" } },
+            },
+          ],
+        },
+      };
+      const quote = await call("owner", "POST", "/finance/sales/line-totals", {
+        currency: "USD",
+        lines: [
+          {
+            unitNet: "3.33",
+            quantity: 2,
+            taxBasisPoints: 1900,
+            discountBasisPoints: 5000,
+          },
+        ],
+      });
+      expect(quote.statusCode, quote.body).toBe(200);
+      expect(quote.json().lines[0]).toEqual({
+        effectiveUnitNet: "1.66",
+        discount: "3.34",
+        net: "3.32",
+        tax: "0.63",
+        gross: "3.95",
+      });
+      await run(async (tx, s) => {
+        await sales.createOffer(tx, s, offer);
+        const revised = await sales.createOffer(tx, s, {
+          ...offer,
+          revision: 2,
+          snapshot: { ...offer.snapshot, lines: [line] },
+        });
+        expect(revised.snapshot).toMatchObject({
+          lines: [
+            {
+              id: line.id,
+              unitNet: "3.33",
+              effectiveUnitNet: "1.66",
+              priceSource: "manual",
+              discountBasisPoints: 5000,
+              articleName: "Pinned consulting name",
+              salesDescription: "Pinned legal text",
+              localizedTexts: { de: { articleName: "Eingefrorene Beratung" } },
+            },
+          ],
+        });
+        await sales.acceptOffer(tx, s, revised.id);
+        const order = await sales.createOrder(tx, s, revised.id);
+        expect(order.lines[0]).toMatchObject({
+          unitNet: "1.66",
+          quantity: 3,
+          taxBasisPoints: 1900,
+        });
+        const delivery = await sales.deliver(tx, s, order.id, {
+          externalKey: randomUUID(),
+          deliveredOn: "2026-11-30",
+          lines: [{ lineId: order.lines[0]!.id, quantity: 2 }],
+        });
+        const invoice = await sales.issueDelivery(tx, s, delivery.id, {
+          issuerReleaseId: issuerId,
+          issueDate: "2026-11-30",
+          dueDate: "2026-12-30",
+          confirmed: true,
+        });
+        expect(invoice.snapshot).toMatchObject({
+          total: "3.95",
+          lines: [
+            {
+              unitNet: "1.66",
+              amount: "3.32",
+              tax: "0.63",
+              salesDescription: "Pinned legal text",
+            },
+          ],
+        });
+      });
+    });
+
     it("resolves scoped Sales defaults, accepts document overrides and preserves the exact offer and invoice text", async () => {
       const previousSettings = await authDb.project.findUniqueOrThrow({
         where: { id: projectId },

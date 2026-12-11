@@ -14,11 +14,18 @@ import { quickPartnerStudioView } from "../../../packages/studio/src/crm-quick.t
 import { fullArticleStudioComponentIds } from "../../../packages/studio/src/inventory-full-components.ts";
 import { changeStudioLayoutType, migrateStudioLayout, walkStudioNodes } from "../../../packages/studio/src/layout.ts";
 import {
+  canUseSalesOfferDraftStudioLayout,
+  salesOfferDetailStudioView,
+  salesOfferLineEditorId,
+  salesOfferTotalsId,
+} from "../../../packages/studio/src/sales-offer-editor.ts";
+import {
   canUseSalesOrderDraftStudioLayout,
   salesOrderDraftAddressEditorId,
   salesOrderDraftLineEditorId,
   salesOrderDraftStandardLayout,
   salesOrderDraftStudioFieldIds,
+  salesOrderDraftTotalsId,
   salesOrderDetailStudioView,
   salesOrderQuickStudioView,
   salesOrderStudioComponentIds,
@@ -868,11 +875,85 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           request(path + "/active", "GET", undefined, target, role);
         const detail = `/studio/views/${salesOrderDetailStudioView.key}`;
         const quick = `/studio/views/${salesOrderQuickStudioView.key}`;
+        const offer = `/studio/views/${salesOfferDetailStudioView.key}`;
         const list = await response(request("/studio/views"));
         expect(list.views.map(({ key }: { key: string }) => key).sort()).toEqual([
+          salesOfferDetailStudioView.key,
           salesOrderDetailStudioView.key,
           salesOrderQuickStudioView.key,
         ]);
+        expect(await response(request(offer))).toMatchObject({
+          definition: {
+            modes: ["create", "edit"],
+            complexComponents: [
+              {
+                id: salesOfferLineEditorId,
+                permission: "sales.write",
+                preview: "synthetic",
+              },
+              {
+                id: salesOfferTotalsId,
+                permission: "sales.write",
+                preview: "synthetic",
+              },
+            ],
+          },
+        });
+        const offerStandard = salesOfferDetailStudioView.standardLayout;
+        expect(await response(active(offer))).toMatchObject({
+          source: "standard",
+          layout: offerStandard,
+        });
+        await response(active(offer, project, "viewer"), 403, "FORBIDDEN");
+        await response(active(offer, project, "outsider"), 404, "NOT_FOUND");
+        await response(active(offer, foreign), 404, "NOT_FOUND");
+        await response(active(offer, disabled), 404, "MODULE_DISABLED");
+        const offerLayout = {
+          ...offerStandard,
+          nodes: [...offerStandard.nodes].reverse(),
+        };
+        const wrongDocument = structuredClone(offerLayout);
+        const wrongComponent = wrongDocument.nodes[0];
+        if (wrongComponent?.kind !== "registered")
+          throw new Error("Missing offer component");
+        wrongComponent.componentId = salesOrderDraftTotalsId;
+        await response(
+          request(offer + "/draft", "PUT", {
+            expectedRevision: 0,
+            layout: wrongDocument,
+          }),
+          400,
+          "STUDIO_LAYOUT_INVALID",
+        );
+        await response(
+          request(offer + "/draft", "PUT", {
+            expectedRevision: 0,
+            layout: offerLayout,
+          }),
+        );
+        await response(
+          request(offer + "/publish", "POST", { expectedRevision: 1 }),
+        );
+        const offerPublication = await response(active(offer));
+        expect(offerPublication).toMatchObject({
+          source: "published",
+          layout: offerLayout,
+        });
+        expect(canUseSalesOfferDraftStudioLayout(offerPublication.layout)).toBe(
+          true,
+        );
+        expect(await response(active(offer, sibling))).toMatchObject({
+          source: "standard",
+          layout: offerStandard,
+        });
+        await response(
+          request(offer + "/restore-standard", "POST", { expectedRevision: 2 }),
+        );
+        expect(await response(active(offer))).toMatchObject({
+          source: "standard",
+          layout: offerStandard,
+        });
+
         const views = [
           { path: quick, view: salesOrderQuickStudioView, section: "positions" },
           { path: detail, view: salesOrderDetailStudioView, section: "overview" },
@@ -896,13 +977,16 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             );
             expect(metadata.definition.complexComponents).toEqual(
               expect.arrayContaining(
-                [salesOrderDraftAddressEditorId, salesOrderDraftLineEditorId].map(
-                  (id) =>
-                    expect.objectContaining({
-                      id,
-                      modes: ["create", "edit"],
-                      permission: "sales.write",
-                    }),
+                [
+                  salesOrderDraftAddressEditorId,
+                  salesOrderDraftLineEditorId,
+                  salesOrderDraftTotalsId,
+                ].map((id) =>
+                  expect.objectContaining({
+                    id,
+                    modes: ["create", "edit"],
+                    permission: "sales.write",
+                  }),
                 ),
               ),
             );
@@ -937,6 +1021,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
                     "field-customerId",
                     "panel-draft-address",
                     "panel-draft-lines",
+                    "panel-draft-totals",
                   ].includes(id),
               );
             }
@@ -1056,6 +1141,16 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         if (draftSection?.kind !== "navItem")
           throw new Error("Missing draft section");
         draftSection.title = "Draft profile header";
+        const draftPositions = [...walkStudioNodes(draftLayout.nodes)].find(
+          ({ node }) => node.id === "positions",
+        )?.node;
+        if (draftPositions?.kind !== "navItem")
+          throw new Error("Missing draft positions");
+        draftPositions.children = draftPositions.children.filter(
+          (node) =>
+            node.kind !== "registered" ||
+            node.componentId !== salesOrderDraftTotalsId,
+        );
         const revised = await response(
           request(profile + "/draft", "PUT", {
             expectedRevision: 2,
@@ -1069,6 +1164,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
                   source: "configuration",
                   configuration: draftLayout,
                 },
+                {
+                  viewKey: salesOfferDetailStudioView.key,
+                  kind: "form",
+                  source: "configuration",
+                  configuration: offerLayout,
+                },
               ],
             },
           }),
@@ -1078,6 +1179,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             expectedRevision: revised.revision,
           }),
         );
+        expect(await response(active(offer, project, "editor"))).toMatchObject({
+          layout: offerLayout,
+          profile: { level: "project-profile", profileId: managed.id },
+        });
         const activeDraft = await response(active(detail, project, "editor"));
         expect(activeDraft).toMatchObject({
           layout: draftLayout,
@@ -1098,7 +1203,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             role: "none",
           },
         });
-        for (const { path } of views) {
+        const salesPaths = [...views.map(({ path }) => path), offer];
+        for (const path of salesPaths) {
           await response(
             active(path, project, "editor"),
             404,
@@ -1132,7 +1238,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           canEdit: false,
           layout: draftLayout,
         });
+        expect(await response(active(offer))).toMatchObject({
+          canEdit: false,
+          layout: offerLayout,
+        });
         expect(await response(request("/studio/views"))).toEqual({ views: [] });
+        await response(request(offer), 403, "STUDIO_ENTITLEMENT_REQUIRED");
         await response(request(quick), 403, "STUDIO_ENTITLEMENT_REQUIRED");
         await response(request(detail), 403, "STUDIO_ENTITLEMENT_REQUIRED");
         setEntitlementsResolver(() => ({
@@ -1146,7 +1257,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         process.env.ORBIT_ENTITLEMENT_MODE = "internal";
         process.env.ORBIT_STUDIO_SALES_WORKSPACES = "false";
         flagOff = await buildServer();
-        for (const { path } of views)
+        for (const path of salesPaths)
           await response(
             call(project, path + "/active", "GET", undefined, "owner", flagOff),
             404,

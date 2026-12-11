@@ -51,6 +51,12 @@ import {
   patchOrderDraft,
   readOrderDraft,
 } from "./order-drafts.ts";
+import {
+  salesLineCatalogView,
+  salesLineTotalsInput,
+  salesLineTotalsView,
+} from "../../../../../packages/schemas/src/sales-line.ts";
+import { salesLineTotals } from "./line-amounts.ts";
 import { listSalesOrders } from "./order-list.ts";
 export const routes: RoutesContribution = ({ app, auth }) => {
   const b = "/api/projects/:projectId/finance";
@@ -233,6 +239,47 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       sales.createOrder(tx, s, id(p)),
     ),
   );
+  const { $schema: _lineCatalogView, ...lineCatalogView } = z.toJSONSchema(
+    salesLineCatalogView,
+    { target: "draft-7" },
+  );
+  app.get(
+    b + "/sales/line-catalog",
+    {
+      config: { openApiResponse: "declared" },
+      schema: { response: { 200: lineCatalogView } },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s) =>
+        sales.offerLineCatalog(tx, s),
+      );
+    },
+  );
+
+  const { $schema: _lineTotalsInput, ...lineTotalsInput } = z.toJSONSchema(
+    salesLineTotalsInput,
+    { target: "draft-7", io: "input" },
+  );
+  const { $schema: _lineTotalsView, ...lineTotalsView } = z.toJSONSchema(
+    salesLineTotalsView,
+    { target: "draft-7" },
+  );
+  app.post(
+    b + "/sales/line-totals",
+    {
+      config: { openApiResponse: "declared" },
+      schema: { body: lineTotalsInput, response: { 200: lineTotalsView } },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, async () =>
+        salesLineTotals(salesLineTotalsInput.parse(req.body)),
+      );
+    },
+  );
+
   const draftPath = b + "/sales/order-drafts";
   const { $schema: _draftCreate, ...draftCreate } = z.toJSONSchema(
     salesOrderDraftInput,

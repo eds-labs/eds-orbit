@@ -1,5 +1,16 @@
 import { z } from "zod";
 import { isErpCountryCode } from "../../module-contracts/src/countries.ts";
+import { bomQuery, setSnapshot } from "./inventory-bundles.ts";
+import {
+  salesCurrencies,
+  salesLineArticleName,
+  salesLineDescription,
+  salesLineLocalizedTexts,
+  salesLineMoneyInput,
+  salesLinePriceSource,
+  salesLineTotalsView,
+  salesLineUnit,
+} from "./sales-line.ts";
 
 const requiredText = (limit: number) =>
   z
@@ -9,13 +20,7 @@ const requiredText = (limit: number) =>
     .max(limit)
     .regex(/^[^\x00-\x1f\x7f]*$/u);
 
-export const salesOrderDraftCurrency = z.enum([
-  "EUR",
-  "USD",
-  "GBP",
-  "CHF",
-  "USDC",
-]);
+export const salesOrderDraftCurrency = salesCurrencies;
 
 export const salesOrderDraftAddress = z.strictObject({
   street: requiredText(200),
@@ -30,28 +35,54 @@ export const salesOrderDraftAddress = z.strictObject({
     .refine(isErpCountryCode),
 });
 
-export const salesOrderDraftLine = z.strictObject({
+const lineFields = salesLineMoneyInput.extend({
   id: z.uuid(),
   description: requiredText(500),
-  quantity: z.int().positive().max(1_000_000),
-  unit: requiredText(32),
-  unitNet: requiredText(80),
-  taxBasisPoints: z.int().min(0).max(10_000),
+  unit: salesLineUnit,
+  itemId: z.uuid().nullable().optional(),
+  articleId: z.uuid().nullable().optional(),
+  setLocation: bomQuery.shape.location,
+  articleName: salesLineArticleName.nullable().optional(),
+  salesDescription: salesLineDescription.nullable().optional(),
+  localizedTexts: salesLineLocalizedTexts.optional(),
+  priceSource: salesLinePriceSource.optional(),
 });
 
-const draftFields = z.strictObject({
-  customerId: z.uuid(),
-  address: salesOrderDraftAddress,
-  currency: salesOrderDraftCurrency,
-  lines: z
-    .array(salesOrderDraftLine)
+const singleSource = ({
+  itemId,
+  articleId,
+  setLocation,
+}: z.output<typeof lineFields>) =>
+  !(itemId && articleId) && (!setLocation || Boolean(articleId));
+
+export const salesOrderDraftLine = lineFields.refine(
+  singleSource,
+  "Choose one valid catalog source",
+);
+const storedLine = lineFields
+  .extend({
+    setSnapshot: setSnapshot.optional(),
+    effectiveUnitNet: z.string().optional(),
+  })
+  .refine(singleSource, "Choose one valid catalog source");
+
+function draftLines<T extends z.ZodType<{ id: string }>>(line: T) {
+  return z
+    .array(line)
     .min(1)
     .max(100)
     .refine(
       (lines) =>
         new Set(lines.map(({ id }) => id.toLowerCase())).size === lines.length,
       "Line IDs must be unique",
-    ),
+    );
+}
+
+const draftFields = z.strictObject({
+  customerId: z.uuid(),
+  address: salesOrderDraftAddress,
+  currency: salesOrderDraftCurrency,
+  lines: draftLines(salesOrderDraftLine),
 });
 
 export const salesOrderDraftInput = draftFields.extend({
@@ -66,6 +97,7 @@ export const salesOrderDraftPatch = draftFields.partial().extend({
 
 export const salesOrderDraftSnapshot = draftFields.extend({
   schemaVersion: z.literal(1),
+  lines: draftLines(storedLine),
   customerName: z.string().min(1),
 });
 
@@ -75,6 +107,7 @@ export const salesOrderDraftView = draftFields.extend({
   status: z.literal("draft"),
   version: z.int().positive(),
   createdAt: z.iso.datetime(),
+  amounts: salesLineTotalsView,
   customerName: z.string().min(1),
 });
 
@@ -82,3 +115,4 @@ export type SalesOrderDraftInput = z.infer<typeof salesOrderDraftInput>;
 export type SalesOrderDraftPatch = z.infer<typeof salesOrderDraftPatch>;
 export type SalesOrderDraftSnapshot = z.infer<typeof salesOrderDraftSnapshot>;
 export type SalesOrderDraftView = z.infer<typeof salesOrderDraftView>;
+export type SalesOrderDraftLine = z.infer<typeof salesOrderDraftLine>;

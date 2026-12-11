@@ -1,0 +1,139 @@
+"use client";
+
+import { ApiError, request } from "@orbit/api-client";
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/primitives";
+import type { Locale } from "@/lib/i18n";
+import type {
+  SalesLineTotalsInput,
+  SalesLineTotalsView,
+} from "../../../../../packages/schemas/src/sales-line";
+
+const labels = {
+  de: {
+    title: "Belegsummen",
+    empty: "Vervollständige die Positionswerte, um die Summen anzuzeigen.",
+    pending: "Summen werden berechnet …",
+    unavailable: "Summen konnten nicht berechnet werden.",
+    invalidDiscount:
+      "Senke den Rabatt. Der rabattierte Nettostückpreis muss größer als null bleiben.",
+    retry: "Erneut versuchen",
+    discount: "Rabatt",
+    net: "Netto",
+    tax: "Steuer",
+    gross: "Brutto",
+  },
+  en: {
+    title: "Document totals",
+    empty: "Complete the line values to display totals.",
+    pending: "Calculating totals…",
+    unavailable: "Could not calculate totals.",
+    invalidDiscount:
+      "Reduce the discount. The discounted net unit price must remain positive.",
+    retry: "Try again",
+    discount: "Discount",
+    net: "Net total",
+    tax: "Tax",
+    gross: "Gross total",
+  },
+};
+
+const totalKeys = ["discount", "net", "tax", "gross"] as const;
+
+export function SalesPositionTotals({
+  base,
+  input,
+  locale,
+}: {
+  base: string;
+  input: SalesLineTotalsInput | null;
+  locale: Locale;
+}) {
+  const copy = labels[locale];
+  const body = input ? JSON.stringify(input) : null;
+  const [revision, retry] = useState(0);
+  const [result, setResult] = useState<{
+    key: string;
+    value: SalesLineTotalsView | null;
+    invalidDiscount?: boolean;
+  }>();
+  const key = JSON.stringify([base, body, revision]);
+  const current = result?.key === key ? result : null;
+  const quote = current?.value;
+
+  useEffect(() => {
+    if (!body) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      // This POST is a calculation only. It must not emit workspace write events.
+      void request<SalesLineTotalsView>(`/api${base}/line-totals`, {
+        method: "POST",
+        body,
+        signal: controller.signal,
+      }).then(
+        (value) => {
+          if (!controller.signal.aborted) setResult({ key, value });
+        },
+        (error: unknown) => {
+          if (!controller.signal.aborted) {
+            setResult({
+              key,
+              value: null,
+              invalidDiscount:
+                error instanceof ApiError &&
+                error.code === "PRICE_DISCOUNT_INVALID",
+            });
+          }
+        },
+      );
+    }, 140);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [base, body, key]);
+
+  return (
+    <section
+      className="work-stack min-w-0"
+      aria-label={copy.title}
+      data-testid="sales-document-totals"
+      aria-live="polite"
+      aria-busy={Boolean(input && !current)}
+    >
+      {quote ? (
+        <dl className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-4">
+          {totalKeys.map((total) => (
+            <div className="min-w-0" key={total}>
+              <dt className="text-sm text-muted-foreground">{copy[total]}</dt>
+              <dd
+                data-testid={`sales-total-${total}`}
+                className="font-semibold tabular-nums [overflow-wrap:anywhere]"
+              >
+                {quote.totals[total]} {quote.currency}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : current?.invalidDiscount ? (
+        <p role="status">{copy.invalidDiscount}</p>
+      ) : current ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <p role="status">{copy.unavailable}</p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => retry((previous) => previous + 1)}
+          >
+            {copy.retry}
+          </Button>
+        </div>
+      ) : (
+        <p role="status" className="text-sm text-muted-foreground">
+          {input ? copy.pending : copy.empty}
+        </p>
+      )}
+    </section>
+  );
+}

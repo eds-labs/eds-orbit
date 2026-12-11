@@ -342,6 +342,102 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(await readDraft(created.id)).toEqual(created);
     });
 
+    it("quotes the exact editable price, tax and discount with Sales alone and saves the same order totals", async () => {
+      const route = "/finance/sales/line-totals";
+      const input = draft();
+      const lines = [
+        {
+          ...input.lines[0]!,
+          unitNet: "3.33",
+          discountBasisPoints: 5000,
+          priceSource: "manual" as const,
+        },
+        {
+          ...input.lines[0]!,
+          id: randomUUID(),
+          quantity: 1,
+          unitNet: "0.01",
+          taxBasisPoints: 0,
+        },
+      ];
+      const requestMoney = (lines: typeof input.lines) => ({
+        currency: input.currency,
+        lines: lines.map(
+          ({ quantity, unitNet, discountBasisPoints, taxBasisPoints }) => ({
+            quantity,
+            unitNet,
+            discountBasisPoints,
+            taxBasisPoints,
+          }),
+        ),
+      });
+      const quote = await request("POST", route, requestMoney(lines));
+      expect(quote.statusCode, quote.body).toBe(200);
+      expect(quote.headers["cache-control"]).toBe("private, no-store");
+      expect(quote.json()).toEqual({
+        currency: "EUR",
+        lines: [
+          {
+            effectiveUnitNet: "1.66",
+            discount: "5.01",
+            net: "4.98",
+            tax: "0.95",
+            gross: "5.93",
+          },
+          {
+            effectiveUnitNet: "0.01",
+            discount: "0.00",
+            net: "0.01",
+            tax: "0.00",
+            gross: "0.01",
+          },
+        ],
+        totals: { discount: "5.01", net: "4.99", tax: "0.95", gross: "5.94" },
+      });
+      const saved = await create({ ...input, lines });
+      expect(saved.amounts).toEqual(quote.json());
+      expect(saved.lines[0]).toMatchObject({
+        unitNet: "3.33",
+        priceSource: "manual",
+        discountBasisPoints: 5000,
+      });
+      const refused = await request("PATCH", `${draftPath}/${saved.id}`, {
+        expectedVersion: saved.version,
+        lines: [{ ...lines[0], effectiveUnitNet: "0.01" }],
+      });
+      expect(refused.statusCode, refused.body).toBe(400);
+      expect(await readDraft(saved.id)).toEqual(saved);
+      expect(
+        (
+          await request(
+            "POST",
+            route,
+            requestMoney([{ ...lines[0]!, discountBasisPoints: 10000 }]),
+          )
+        ).statusCode,
+      ).toBe(422);
+      expect(
+        (
+          await request(
+            "POST",
+            route,
+            requestMoney([{ ...lines[0]!, quantity: 0 }]),
+          )
+        ).statusCode,
+      ).toBe(400);
+      expect(
+        (await request("POST", route, requestMoney(lines), { as: "viewer" }))
+          .statusCode,
+      ).toBe(403);
+      const catalog = await request("GET", "/finance/sales/line-catalog");
+      expect(catalog.statusCode, catalog.body).toBe(200);
+      expect(catalog.json()).toEqual({
+        items: [],
+        nonstockArticles: [],
+        setArticles: [],
+      });
+    });
+
     it("replays concurrent creates once and keeps create keys independent across projects", async () => {
       const input = draft();
       const [first, second] = await Promise.all([create(input), create(input)]);

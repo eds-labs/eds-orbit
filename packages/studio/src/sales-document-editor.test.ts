@@ -1,0 +1,165 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { validateStudioLayout, walkStudioNodes } from "./layout.ts";
+import {
+  canUseSalesOfferDraftStudioLayout,
+  salesOfferDetailStudioView,
+  salesOfferDraftStandardLayout,
+  salesOfferLineEditorId,
+  salesOfferTotalsId,
+} from "./sales-offer-editor.ts";
+import {
+  canUseSalesOrderDraftStudioLayout,
+  salesOrderDetailStudioView,
+  salesOrderDraftLineEditorId,
+  salesOrderDraftStandardLayout,
+  salesOrderDraftTotalsId,
+  salesOrderQuickStudioView,
+} from "./sales-order-record.ts";
+
+const editors = [
+  {
+    view: salesOfferDetailStudioView,
+    standard: salesOfferDraftStandardLayout,
+    lineEditor: salesOfferLineEditorId,
+    totals: salesOfferTotalsId,
+  },
+  {
+    view: salesOrderDetailStudioView,
+    standard: salesOrderDraftStandardLayout,
+    lineEditor: salesOrderDraftLineEditorId,
+    totals: salesOrderDraftTotalsId,
+  },
+] as const;
+
+describe("AP08.05 Sales document editor Studio registry", () => {
+  it.each(editors)(
+    "registers native lines and server totals in the standard $view.key",
+    ({ view, standard, lineEditor, totals }) => {
+      expect(view.complexComponents).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ id: lineEditor, state: "shared" }),
+          expect.objectContaining({ id: totals, state: "none" }),
+        ]),
+      );
+      for (const id of [lineEditor, totals]) {
+        expect(
+          view.complexComponents.find((component) => component.id === id),
+        ).toMatchObject({
+          views: [view.key],
+          entities: [view.entity],
+          modes: ["create", "edit"],
+          permission: "sales.write",
+          repeatable: false,
+          preview: "synthetic",
+        });
+      }
+      for (const locale of ["de", "en"] as const) {
+        const layout = standard(locale);
+        expect(validateStudioLayout(view, layout, "publish").ok).toBe(true);
+        const placed = [...walkStudioNodes(layout.nodes)].flatMap(({ node }) =>
+          node.kind === "registered" ? [node.componentId] : [],
+        );
+        expect(placed.indexOf(lineEditor)).toBeGreaterThanOrEqual(0);
+        expect(placed.indexOf(totals)).toBe(placed.indexOf(lineEditor) + 1);
+      }
+    },
+  );
+
+  it("keeps the offer's native required controls available if a custom layout only has totals", () => {
+    const layout = salesOfferDraftStandardLayout("en");
+    expect(canUseSalesOfferDraftStudioLayout(layout)).toBe(true);
+    const totals = {
+      ...layout,
+      nodes: layout.nodes.filter(
+        (node) =>
+          node.kind === "registered" && node.componentId === salesOfferTotalsId,
+      ),
+    };
+    expect(
+      validateStudioLayout(salesOfferDetailStudioView, totals, "publish").ok,
+    ).toBe(true);
+    expect(canUseSalesOfferDraftStudioLayout(totals)).toBe(false);
+    const lines = {
+      ...layout,
+      nodes: layout.nodes.filter(
+        (node) =>
+          node.kind === "registered" &&
+          node.componentId === salesOfferLineEditorId,
+      ),
+    };
+    expect(
+      validateStudioLayout(salesOfferDetailStudioView, lines, "publish").ok,
+    ).toBe(true);
+    expect(canUseSalesOfferDraftStudioLayout(lines)).toBe(true);
+  });
+
+  it("keeps an AP08.04 order layout without totals valid for create, edit and the read view", () => {
+    const priorOrder = salesOrderDraftStandardLayout("en");
+    const positions = [...walkStudioNodes(priorOrder.nodes)].find(
+      ({ node }) => node.id === "positions",
+    )?.node;
+    if (positions?.kind !== "navItem")
+      throw new Error("Missing positions section");
+    positions.children = positions.children.filter(
+      (node) =>
+        node.kind !== "registered" ||
+        node.componentId !== salesOrderDraftTotalsId,
+    );
+    expect(
+      validateStudioLayout(salesOrderDetailStudioView, priorOrder, "publish")
+        .ok,
+    ).toBe(true);
+    expect(canUseSalesOrderDraftStudioLayout(priorOrder, "create")).toBe(true);
+    expect(canUseSalesOrderDraftStudioLayout(priorOrder, "edit")).toBe(true);
+    expect(
+      salesOrderQuickStudioView.complexComponents.some(
+        ({ id }) => id === salesOrderDraftTotalsId,
+      ),
+    ).toBe(false);
+  });
+
+  it("rejects components that belong to another kind of Sales document", () => {
+    const offer = salesOfferDraftStandardLayout("en");
+    const line = offer.nodes[0];
+    if (line?.kind !== "registered") throw new Error("Missing line editor");
+    line.componentId = salesOrderDraftLineEditorId;
+    expect(
+      validateStudioLayout(salesOfferDetailStudioView, offer, "publish").ok,
+    ).toBe(false);
+  });
+
+  it("records the two detail keys, guarded modes and native bindings in the coverage catalog", () => {
+    const coverage = JSON.parse(
+      readFileSync(
+        new URL(
+          "../../../docs/erp/requirements/orbit-erp-ap08/studio-ap08.05-coverage.json",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
+    expect(coverage.views).toMatchObject(
+      editors.map(({ view, lineEditor, totals }) => ({
+        viewKey: view.key,
+        registeredModes: view.modes,
+        components: [
+          {
+            id: lineEditor,
+            status: "native",
+            required: true,
+            permission: "sales.write",
+            modes: ["create", "edit"],
+          },
+          {
+            id: totals,
+            status: "native",
+            required: false,
+            permission: "sales.write",
+            modes: ["create", "edit"],
+          },
+        ],
+      })),
+    );
+  });
+});

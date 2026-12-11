@@ -274420,6 +274420,60 @@
                             "items": {
                               "type": "object",
                               "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "unit": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 32,
+                                  "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                },
+                                "discountBasisPoints": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 10000
+                                },
+                                "priceSource": {
+                                  "type": "string",
+                                  "enum": [
+                                    "manual"
+                                  ]
+                                },
+                                "localizedTexts": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string",
+                                    "maxLength": 20,
+                                    "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|\\d{3}))?$"
+                                  },
+                                  "additionalProperties": {
+                                    "type": "object",
+                                    "properties": {
+                                      "articleName": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 500,
+                                        "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                      },
+                                      "salesDescription": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "maxLength": 12000,
+                                            "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "additionalProperties": false
+                                  }
+                                },
                                 "itemId": {
                                   "anyOf": [
                                     {
@@ -274747,6 +274801,60 @@
                             "items": {
                               "type": "object",
                               "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "unit": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 32,
+                                  "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                },
+                                "discountBasisPoints": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 10000
+                                },
+                                "priceSource": {
+                                  "type": "string",
+                                  "enum": [
+                                    "manual"
+                                  ]
+                                },
+                                "localizedTexts": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string",
+                                    "maxLength": 20,
+                                    "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|\\d{3}))?$"
+                                  },
+                                  "additionalProperties": {
+                                    "type": "object",
+                                    "properties": {
+                                      "articleName": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 500,
+                                        "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                      },
+                                      "salesDescription": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "maxLength": 12000,
+                                            "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "additionalProperties": false
+                                  }
+                                },
                                 "itemId": {
                                   "anyOf": [
                                     {
@@ -275537,6 +275645,866 @@
         }
       }
     },
+    "/api/projects/{projectId}/finance/sales/line-catalog": {
+      "get": {
+        "operationId": "GET__api_projects__projectId_finance_sales_line_catalog",
+        "summary": "/api/projects/:projectId/finance/sales/line-catalog",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "projectId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "sku": {
+                            "type": "string"
+                          },
+                          "variant": {
+                            "type": "string"
+                          },
+                          "unit": {
+                            "type": "string"
+                          },
+                          "location": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "sku",
+                          "variant",
+                          "unit",
+                          "location"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "nonstockArticles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "sku": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "unit": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "sku",
+                          "name",
+                          "unit"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "setArticles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "sku": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "unit": {
+                            "type": "string"
+                          },
+                          "locations": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "sku",
+                          "name",
+                          "unit",
+                          "locations"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nonstockArticles",
+                    "setArticles"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "sku": {
+                            "type": "string"
+                          },
+                          "variant": {
+                            "type": "string"
+                          },
+                          "unit": {
+                            "type": "string"
+                          },
+                          "location": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "sku",
+                          "variant",
+                          "unit",
+                          "location"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "nonstockArticles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "sku": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "unit": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "sku",
+                          "name",
+                          "unit"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "setArticles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "sku": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "unit": {
+                            "type": "string"
+                          },
+                          "locations": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "sku",
+                          "name",
+                          "unit",
+                          "locations"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nonstockArticles",
+                    "setArticles"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{projectId}/finance/sales/line-totals": {
+      "post": {
+        "operationId": "POST__api_projects__projectId_finance_sales_line_totals",
+        "summary": "/api/projects/:projectId/finance/sales/line-totals",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "enum": [
+                      "EUR",
+                      "USD",
+                      "GBP",
+                      "CHF",
+                      "USDC"
+                    ]
+                  },
+                  "lines": {
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "quantity": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 1000000
+                        },
+                        "unitNet": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "discountBasisPoints": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 10000
+                        },
+                        "taxBasisPoints": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 10000
+                        }
+                      },
+                      "required": [
+                        "quantity",
+                        "unitNet",
+                        "taxBasisPoints"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "currency",
+                  "lines"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "projectId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "currency": {
+                      "type": "string",
+                      "enum": [
+                        "EUR",
+                        "USD",
+                        "GBP",
+                        "CHF",
+                        "USDC"
+                      ]
+                    },
+                    "lines": {
+                      "maxItems": 100,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "net": {
+                            "type": "string"
+                          },
+                          "tax": {
+                            "type": "string"
+                          },
+                          "gross": {
+                            "type": "string"
+                          },
+                          "discount": {
+                            "type": "string"
+                          },
+                          "effectiveUnitNet": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "net",
+                          "tax",
+                          "gross",
+                          "discount",
+                          "effectiveUnitNet"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "totals": {
+                      "type": "object",
+                      "properties": {
+                        "net": {
+                          "type": "string"
+                        },
+                        "tax": {
+                          "type": "string"
+                        },
+                        "gross": {
+                          "type": "string"
+                        },
+                        "discount": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "net",
+                        "tax",
+                        "gross",
+                        "discount"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "currency",
+                    "lines",
+                    "totals"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "currency": {
+                      "type": "string",
+                      "enum": [
+                        "EUR",
+                        "USD",
+                        "GBP",
+                        "CHF",
+                        "USDC"
+                      ]
+                    },
+                    "lines": {
+                      "maxItems": 100,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "net": {
+                            "type": "string"
+                          },
+                          "tax": {
+                            "type": "string"
+                          },
+                          "gross": {
+                            "type": "string"
+                          },
+                          "discount": {
+                            "type": "string"
+                          },
+                          "effectiveUnitNet": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "net",
+                          "tax",
+                          "gross",
+                          "discount",
+                          "effectiveUnitNet"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "totals": {
+                      "type": "object",
+                      "properties": {
+                        "net": {
+                          "type": "string"
+                        },
+                        "tax": {
+                          "type": "string"
+                        },
+                        "gross": {
+                          "type": "string"
+                        },
+                        "discount": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "net",
+                        "tax",
+                        "gross",
+                        "discount"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "currency",
+                    "lines",
+                    "totals"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/projects/{projectId}/finance/sales/order-drafts": {
       "post": {
         "operationId": "POST__api_projects__projectId_finance_sales_order_drafts",
@@ -275622,6 +276590,26 @@
                     "items": {
                       "type": "object",
                       "properties": {
+                        "quantity": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 1000000
+                        },
+                        "unitNet": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "discountBasisPoints": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 10000
+                        },
+                        "taxBasisPoints": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 10000
+                        },
                         "id": {
                           "type": "string",
                           "format": "uuid",
@@ -275633,36 +276621,112 @@
                           "maxLength": 500,
                           "pattern": "^[^\\x00-\\x1f\\x7f]*$"
                         },
-                        "quantity": {
-                          "type": "integer",
-                          "exclusiveMinimum": 0,
-                          "maximum": 1000000
-                        },
                         "unit": {
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 32,
                           "pattern": "^[^\\x00-\\x1f\\x7f]*$"
                         },
-                        "unitNet": {
+                        "itemId": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "articleId": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "setLocation": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 80,
-                          "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                          "maxLength": 160
                         },
-                        "taxBasisPoints": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 10000
+                        "articleName": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 500,
+                              "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "salesDescription": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 12000,
+                              "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "localizedTexts": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "maxLength": 20,
+                            "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|\\d{3}))?$"
+                          },
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "articleName": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500,
+                                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                              },
+                              "salesDescription": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "maxLength": 12000,
+                                    "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        },
+                        "priceSource": {
+                          "type": "string",
+                          "enum": [
+                            "manual"
+                          ]
                         }
                       },
                       "required": [
+                        "quantity",
+                        "unitNet",
+                        "taxBasisPoints",
                         "id",
                         "description",
-                        "quantity",
-                        "unit",
-                        "unitNet",
-                        "taxBasisPoints"
+                        "unit"
                       ],
                       "additionalProperties": false
                     }
@@ -275779,6 +276843,26 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "quantity": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 1000000
+                          },
+                          "unitNet": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "discountBasisPoints": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 10000
+                          },
+                          "taxBasisPoints": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 10000
+                          },
                           "id": {
                             "type": "string",
                             "format": "uuid",
@@ -275790,36 +276874,112 @@
                             "maxLength": 500,
                             "pattern": "^[^\\x00-\\x1f\\x7f]*$"
                           },
-                          "quantity": {
-                            "type": "integer",
-                            "exclusiveMinimum": 0,
-                            "maximum": 1000000
-                          },
                           "unit": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 32,
                             "pattern": "^[^\\x00-\\x1f\\x7f]*$"
                           },
-                          "unitNet": {
+                          "itemId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "articleId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "setLocation": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 80,
-                            "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                            "maxLength": 160
                           },
-                          "taxBasisPoints": {
-                            "type": "integer",
-                            "minimum": 0,
-                            "maximum": 10000
+                          "articleName": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500,
+                                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "salesDescription": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 12000,
+                                "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "localizedTexts": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "maxLength": 20,
+                              "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|\\d{3}))?$"
+                            },
+                            "additionalProperties": {
+                              "type": "object",
+                              "properties": {
+                                "articleName": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 500,
+                                  "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                },
+                                "salesDescription": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "maxLength": 12000,
+                                      "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "additionalProperties": false
+                            }
+                          },
+                          "priceSource": {
+                            "type": "string",
+                            "enum": [
+                              "manual"
+                            ]
                           }
                         },
                         "required": [
+                          "quantity",
+                          "unitNet",
+                          "taxBasisPoints",
                           "id",
                           "description",
-                          "quantity",
-                          "unit",
-                          "unitNet",
-                          "taxBasisPoints"
+                          "unit"
                         ],
                         "additionalProperties": false
                       }
@@ -275848,6 +277008,83 @@
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
+                    "amounts": {
+                      "type": "object",
+                      "properties": {
+                        "currency": {
+                          "type": "string",
+                          "enum": [
+                            "EUR",
+                            "USD",
+                            "GBP",
+                            "CHF",
+                            "USDC"
+                          ]
+                        },
+                        "lines": {
+                          "maxItems": 100,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "net": {
+                                "type": "string"
+                              },
+                              "tax": {
+                                "type": "string"
+                              },
+                              "gross": {
+                                "type": "string"
+                              },
+                              "discount": {
+                                "type": "string"
+                              },
+                              "effectiveUnitNet": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "net",
+                              "tax",
+                              "gross",
+                              "discount",
+                              "effectiveUnitNet"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "totals": {
+                          "type": "object",
+                          "properties": {
+                            "net": {
+                              "type": "string"
+                            },
+                            "tax": {
+                              "type": "string"
+                            },
+                            "gross": {
+                              "type": "string"
+                            },
+                            "discount": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "net",
+                            "tax",
+                            "gross",
+                            "discount"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "currency",
+                        "lines",
+                        "totals"
+                      ],
+                      "additionalProperties": false
+                    },
                     "customerName": {
                       "type": "string",
                       "minLength": 1
@@ -275863,6 +277100,7 @@
                     "status",
                     "version",
                     "createdAt",
+                    "amounts",
                     "customerName"
                   ],
                   "additionalProperties": false
@@ -275951,6 +277189,26 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "quantity": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 1000000
+                          },
+                          "unitNet": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "discountBasisPoints": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 10000
+                          },
+                          "taxBasisPoints": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 10000
+                          },
                           "id": {
                             "type": "string",
                             "format": "uuid",
@@ -275962,36 +277220,112 @@
                             "maxLength": 500,
                             "pattern": "^[^\\x00-\\x1f\\x7f]*$"
                           },
-                          "quantity": {
-                            "type": "integer",
-                            "exclusiveMinimum": 0,
-                            "maximum": 1000000
-                          },
                           "unit": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 32,
                             "pattern": "^[^\\x00-\\x1f\\x7f]*$"
                           },
-                          "unitNet": {
+                          "itemId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "articleId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "setLocation": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 80,
-                            "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                            "maxLength": 160
                           },
-                          "taxBasisPoints": {
-                            "type": "integer",
-                            "minimum": 0,
-                            "maximum": 10000
+                          "articleName": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500,
+                                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "salesDescription": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 12000,
+                                "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "localizedTexts": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "maxLength": 20,
+                              "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|\\d{3}))?$"
+                            },
+                            "additionalProperties": {
+                              "type": "object",
+                              "properties": {
+                                "articleName": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 500,
+                                  "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                },
+                                "salesDescription": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "maxLength": 12000,
+                                      "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "additionalProperties": false
+                            }
+                          },
+                          "priceSource": {
+                            "type": "string",
+                            "enum": [
+                              "manual"
+                            ]
                           }
                         },
                         "required": [
+                          "quantity",
+                          "unitNet",
+                          "taxBasisPoints",
                           "id",
                           "description",
-                          "quantity",
-                          "unit",
-                          "unitNet",
-                          "taxBasisPoints"
+                          "unit"
                         ],
                         "additionalProperties": false
                       }
@@ -276020,6 +277354,83 @@
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
+                    "amounts": {
+                      "type": "object",
+                      "properties": {
+                        "currency": {
+                          "type": "string",
+                          "enum": [
+                            "EUR",
+                            "USD",
+                            "GBP",
+                            "CHF",
+                            "USDC"
+                          ]
+                        },
+                        "lines": {
+                          "maxItems": 100,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "net": {
+                                "type": "string"
+                              },
+                              "tax": {
+                                "type": "string"
+                              },
+                              "gross": {
+                                "type": "string"
+                              },
+                              "discount": {
+                                "type": "string"
+                              },
+                              "effectiveUnitNet": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "net",
+                              "tax",
+                              "gross",
+                              "discount",
+                              "effectiveUnitNet"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "totals": {
+                          "type": "object",
+                          "properties": {
+                            "net": {
+                              "type": "string"
+                            },
+                            "tax": {
+                              "type": "string"
+                            },
+                            "gross": {
+                              "type": "string"
+                            },
+                            "discount": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "net",
+                            "tax",
+                            "gross",
+                            "discount"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "currency",
+                        "lines",
+                        "totals"
+                      ],
+                      "additionalProperties": false
+                    },
                     "customerName": {
                       "type": "string",
                       "minLength": 1
@@ -276035,6 +277446,7 @@
                     "status",
                     "version",
                     "createdAt",
+                    "amounts",
                     "customerName"
                   ],
                   "additionalProperties": false
@@ -276331,6 +277743,26 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "quantity": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 1000000
+                          },
+                          "unitNet": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "discountBasisPoints": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 10000
+                          },
+                          "taxBasisPoints": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 10000
+                          },
                           "id": {
                             "type": "string",
                             "format": "uuid",
@@ -276342,36 +277774,112 @@
                             "maxLength": 500,
                             "pattern": "^[^\\x00-\\x1f\\x7f]*$"
                           },
-                          "quantity": {
-                            "type": "integer",
-                            "exclusiveMinimum": 0,
-                            "maximum": 1000000
-                          },
                           "unit": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 32,
                             "pattern": "^[^\\x00-\\x1f\\x7f]*$"
                           },
-                          "unitNet": {
+                          "itemId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "articleId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "setLocation": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 80,
-                            "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                            "maxLength": 160
                           },
-                          "taxBasisPoints": {
-                            "type": "integer",
-                            "minimum": 0,
-                            "maximum": 10000
+                          "articleName": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500,
+                                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "salesDescription": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 12000,
+                                "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "localizedTexts": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "maxLength": 20,
+                              "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|\\d{3}))?$"
+                            },
+                            "additionalProperties": {
+                              "type": "object",
+                              "properties": {
+                                "articleName": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 500,
+                                  "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                },
+                                "salesDescription": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "maxLength": 12000,
+                                      "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "additionalProperties": false
+                            }
+                          },
+                          "priceSource": {
+                            "type": "string",
+                            "enum": [
+                              "manual"
+                            ]
                           }
                         },
                         "required": [
+                          "quantity",
+                          "unitNet",
+                          "taxBasisPoints",
                           "id",
                           "description",
-                          "quantity",
-                          "unit",
-                          "unitNet",
-                          "taxBasisPoints"
+                          "unit"
                         ],
                         "additionalProperties": false
                       }
@@ -276400,6 +277908,83 @@
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
+                    "amounts": {
+                      "type": "object",
+                      "properties": {
+                        "currency": {
+                          "type": "string",
+                          "enum": [
+                            "EUR",
+                            "USD",
+                            "GBP",
+                            "CHF",
+                            "USDC"
+                          ]
+                        },
+                        "lines": {
+                          "maxItems": 100,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "net": {
+                                "type": "string"
+                              },
+                              "tax": {
+                                "type": "string"
+                              },
+                              "gross": {
+                                "type": "string"
+                              },
+                              "discount": {
+                                "type": "string"
+                              },
+                              "effectiveUnitNet": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "net",
+                              "tax",
+                              "gross",
+                              "discount",
+                              "effectiveUnitNet"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "totals": {
+                          "type": "object",
+                          "properties": {
+                            "net": {
+                              "type": "string"
+                            },
+                            "tax": {
+                              "type": "string"
+                            },
+                            "gross": {
+                              "type": "string"
+                            },
+                            "discount": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "net",
+                            "tax",
+                            "gross",
+                            "discount"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "currency",
+                        "lines",
+                        "totals"
+                      ],
+                      "additionalProperties": false
+                    },
                     "customerName": {
                       "type": "string",
                       "minLength": 1
@@ -276415,6 +278000,7 @@
                     "status",
                     "version",
                     "createdAt",
+                    "amounts",
                     "customerName"
                   ],
                   "additionalProperties": false
@@ -276503,6 +278089,26 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "quantity": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 1000000
+                          },
+                          "unitNet": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "discountBasisPoints": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 10000
+                          },
+                          "taxBasisPoints": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 10000
+                          },
                           "id": {
                             "type": "string",
                             "format": "uuid",
@@ -276514,36 +278120,112 @@
                             "maxLength": 500,
                             "pattern": "^[^\\x00-\\x1f\\x7f]*$"
                           },
-                          "quantity": {
-                            "type": "integer",
-                            "exclusiveMinimum": 0,
-                            "maximum": 1000000
-                          },
                           "unit": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 32,
                             "pattern": "^[^\\x00-\\x1f\\x7f]*$"
                           },
-                          "unitNet": {
+                          "itemId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "articleId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "setLocation": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 80,
-                            "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                            "maxLength": 160
                           },
-                          "taxBasisPoints": {
-                            "type": "integer",
-                            "minimum": 0,
-                            "maximum": 10000
+                          "articleName": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500,
+                                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "salesDescription": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 12000,
+                                "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "localizedTexts": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "maxLength": 20,
+                              "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|\\d{3}))?$"
+                            },
+                            "additionalProperties": {
+                              "type": "object",
+                              "properties": {
+                                "articleName": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 500,
+                                  "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                },
+                                "salesDescription": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "maxLength": 12000,
+                                      "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "additionalProperties": false
+                            }
+                          },
+                          "priceSource": {
+                            "type": "string",
+                            "enum": [
+                              "manual"
+                            ]
                           }
                         },
                         "required": [
+                          "quantity",
+                          "unitNet",
+                          "taxBasisPoints",
                           "id",
                           "description",
-                          "quantity",
-                          "unit",
-                          "unitNet",
-                          "taxBasisPoints"
+                          "unit"
                         ],
                         "additionalProperties": false
                       }
@@ -276572,6 +278254,83 @@
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
+                    "amounts": {
+                      "type": "object",
+                      "properties": {
+                        "currency": {
+                          "type": "string",
+                          "enum": [
+                            "EUR",
+                            "USD",
+                            "GBP",
+                            "CHF",
+                            "USDC"
+                          ]
+                        },
+                        "lines": {
+                          "maxItems": 100,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "net": {
+                                "type": "string"
+                              },
+                              "tax": {
+                                "type": "string"
+                              },
+                              "gross": {
+                                "type": "string"
+                              },
+                              "discount": {
+                                "type": "string"
+                              },
+                              "effectiveUnitNet": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "net",
+                              "tax",
+                              "gross",
+                              "discount",
+                              "effectiveUnitNet"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "totals": {
+                          "type": "object",
+                          "properties": {
+                            "net": {
+                              "type": "string"
+                            },
+                            "tax": {
+                              "type": "string"
+                            },
+                            "gross": {
+                              "type": "string"
+                            },
+                            "discount": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "net",
+                            "tax",
+                            "gross",
+                            "discount"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "currency",
+                        "lines",
+                        "totals"
+                      ],
+                      "additionalProperties": false
+                    },
                     "customerName": {
                       "type": "string",
                       "minLength": 1
@@ -276587,6 +278346,7 @@
                     "status",
                     "version",
                     "createdAt",
+                    "amounts",
                     "customerName"
                   ],
                   "additionalProperties": false
@@ -276860,6 +278620,26 @@
                     "items": {
                       "type": "object",
                       "properties": {
+                        "quantity": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 1000000
+                        },
+                        "unitNet": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "discountBasisPoints": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 10000
+                        },
+                        "taxBasisPoints": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 10000
+                        },
                         "id": {
                           "type": "string",
                           "format": "uuid",
@@ -276871,36 +278651,112 @@
                           "maxLength": 500,
                           "pattern": "^[^\\x00-\\x1f\\x7f]*$"
                         },
-                        "quantity": {
-                          "type": "integer",
-                          "exclusiveMinimum": 0,
-                          "maximum": 1000000
-                        },
                         "unit": {
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 32,
                           "pattern": "^[^\\x00-\\x1f\\x7f]*$"
                         },
-                        "unitNet": {
+                        "itemId": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "articleId": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "setLocation": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 80,
-                          "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                          "maxLength": 160
                         },
-                        "taxBasisPoints": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 10000
+                        "articleName": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 500,
+                              "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "salesDescription": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 12000,
+                              "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "localizedTexts": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "maxLength": 20,
+                            "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|\\d{3}))?$"
+                          },
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "articleName": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500,
+                                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                              },
+                              "salesDescription": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "maxLength": 12000,
+                                    "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        },
+                        "priceSource": {
+                          "type": "string",
+                          "enum": [
+                            "manual"
+                          ]
                         }
                       },
                       "required": [
+                        "quantity",
+                        "unitNet",
+                        "taxBasisPoints",
                         "id",
                         "description",
-                        "quantity",
-                        "unit",
-                        "unitNet",
-                        "taxBasisPoints"
+                        "unit"
                       ],
                       "additionalProperties": false
                     }
@@ -277021,6 +278877,26 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "quantity": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 1000000
+                          },
+                          "unitNet": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "discountBasisPoints": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 10000
+                          },
+                          "taxBasisPoints": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 10000
+                          },
                           "id": {
                             "type": "string",
                             "format": "uuid",
@@ -277032,36 +278908,112 @@
                             "maxLength": 500,
                             "pattern": "^[^\\x00-\\x1f\\x7f]*$"
                           },
-                          "quantity": {
-                            "type": "integer",
-                            "exclusiveMinimum": 0,
-                            "maximum": 1000000
-                          },
                           "unit": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 32,
                             "pattern": "^[^\\x00-\\x1f\\x7f]*$"
                           },
-                          "unitNet": {
+                          "itemId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "articleId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "setLocation": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 80,
-                            "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                            "maxLength": 160
                           },
-                          "taxBasisPoints": {
-                            "type": "integer",
-                            "minimum": 0,
-                            "maximum": 10000
+                          "articleName": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500,
+                                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "salesDescription": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 12000,
+                                "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "localizedTexts": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "maxLength": 20,
+                              "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|\\d{3}))?$"
+                            },
+                            "additionalProperties": {
+                              "type": "object",
+                              "properties": {
+                                "articleName": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 500,
+                                  "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                },
+                                "salesDescription": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "maxLength": 12000,
+                                      "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "additionalProperties": false
+                            }
+                          },
+                          "priceSource": {
+                            "type": "string",
+                            "enum": [
+                              "manual"
+                            ]
                           }
                         },
                         "required": [
+                          "quantity",
+                          "unitNet",
+                          "taxBasisPoints",
                           "id",
                           "description",
-                          "quantity",
-                          "unit",
-                          "unitNet",
-                          "taxBasisPoints"
+                          "unit"
                         ],
                         "additionalProperties": false
                       }
@@ -277090,6 +279042,83 @@
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
+                    "amounts": {
+                      "type": "object",
+                      "properties": {
+                        "currency": {
+                          "type": "string",
+                          "enum": [
+                            "EUR",
+                            "USD",
+                            "GBP",
+                            "CHF",
+                            "USDC"
+                          ]
+                        },
+                        "lines": {
+                          "maxItems": 100,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "net": {
+                                "type": "string"
+                              },
+                              "tax": {
+                                "type": "string"
+                              },
+                              "gross": {
+                                "type": "string"
+                              },
+                              "discount": {
+                                "type": "string"
+                              },
+                              "effectiveUnitNet": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "net",
+                              "tax",
+                              "gross",
+                              "discount",
+                              "effectiveUnitNet"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "totals": {
+                          "type": "object",
+                          "properties": {
+                            "net": {
+                              "type": "string"
+                            },
+                            "tax": {
+                              "type": "string"
+                            },
+                            "gross": {
+                              "type": "string"
+                            },
+                            "discount": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "net",
+                            "tax",
+                            "gross",
+                            "discount"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "currency",
+                        "lines",
+                        "totals"
+                      ],
+                      "additionalProperties": false
+                    },
                     "customerName": {
                       "type": "string",
                       "minLength": 1
@@ -277105,6 +279134,7 @@
                     "status",
                     "version",
                     "createdAt",
+                    "amounts",
                     "customerName"
                   ],
                   "additionalProperties": false
@@ -277193,6 +279223,26 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "quantity": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 1000000
+                          },
+                          "unitNet": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "discountBasisPoints": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 10000
+                          },
+                          "taxBasisPoints": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 10000
+                          },
                           "id": {
                             "type": "string",
                             "format": "uuid",
@@ -277204,36 +279254,112 @@
                             "maxLength": 500,
                             "pattern": "^[^\\x00-\\x1f\\x7f]*$"
                           },
-                          "quantity": {
-                            "type": "integer",
-                            "exclusiveMinimum": 0,
-                            "maximum": 1000000
-                          },
                           "unit": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 32,
                             "pattern": "^[^\\x00-\\x1f\\x7f]*$"
                           },
-                          "unitNet": {
+                          "itemId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "articleId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "setLocation": {
                             "type": "string",
                             "minLength": 1,
-                            "maxLength": 80,
-                            "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                            "maxLength": 160
                           },
-                          "taxBasisPoints": {
-                            "type": "integer",
-                            "minimum": 0,
-                            "maximum": 10000
+                          "articleName": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500,
+                                "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "salesDescription": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 12000,
+                                "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "localizedTexts": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "maxLength": 20,
+                              "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|\\d{3}))?$"
+                            },
+                            "additionalProperties": {
+                              "type": "object",
+                              "properties": {
+                                "articleName": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 500,
+                                  "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                                },
+                                "salesDescription": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "maxLength": 12000,
+                                      "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "additionalProperties": false
+                            }
+                          },
+                          "priceSource": {
+                            "type": "string",
+                            "enum": [
+                              "manual"
+                            ]
                           }
                         },
                         "required": [
+                          "quantity",
+                          "unitNet",
+                          "taxBasisPoints",
                           "id",
                           "description",
-                          "quantity",
-                          "unit",
-                          "unitNet",
-                          "taxBasisPoints"
+                          "unit"
                         ],
                         "additionalProperties": false
                       }
@@ -277262,6 +279388,83 @@
                       "format": "date-time",
                       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                     },
+                    "amounts": {
+                      "type": "object",
+                      "properties": {
+                        "currency": {
+                          "type": "string",
+                          "enum": [
+                            "EUR",
+                            "USD",
+                            "GBP",
+                            "CHF",
+                            "USDC"
+                          ]
+                        },
+                        "lines": {
+                          "maxItems": 100,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "net": {
+                                "type": "string"
+                              },
+                              "tax": {
+                                "type": "string"
+                              },
+                              "gross": {
+                                "type": "string"
+                              },
+                              "discount": {
+                                "type": "string"
+                              },
+                              "effectiveUnitNet": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "net",
+                              "tax",
+                              "gross",
+                              "discount",
+                              "effectiveUnitNet"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "totals": {
+                          "type": "object",
+                          "properties": {
+                            "net": {
+                              "type": "string"
+                            },
+                            "tax": {
+                              "type": "string"
+                            },
+                            "gross": {
+                              "type": "string"
+                            },
+                            "discount": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "net",
+                            "tax",
+                            "gross",
+                            "discount"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "currency",
+                        "lines",
+                        "totals"
+                      ],
+                      "additionalProperties": false
+                    },
                     "customerName": {
                       "type": "string",
                       "minLength": 1
@@ -277277,6 +279480,7 @@
                     "status",
                     "version",
                     "createdAt",
+                    "amounts",
                     "customerName"
                   ],
                   "additionalProperties": false

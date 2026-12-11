@@ -397,7 +397,20 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       };
       const first = await f.run((tx, s) => sales.createOffer(tx, s, input));
       const second = await f.run((tx, s) =>
-        sales.createOffer(tx, s, { ...input, revision: 2 }),
+        sales.createOffer(tx, s, {
+          ...input,
+          revision: 2,
+          snapshot: {
+            ...input.snapshot,
+            lines: [
+              {
+                ...input.snapshot.lines[0]!,
+                priceSource: "manual",
+                discountBasisPoints: 4000,
+              },
+            ],
+          },
+        }),
       );
       for (const [key, offer] of [
         ["oldOffer", first],
@@ -413,6 +426,32 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             }),
           )
         ).id;
+      const legacyView = await call(
+        "customerA",
+        "GET",
+        customer(grants.oldOffer),
+      );
+      expect(legacyView.statusCode, legacyView.body).toBe(200);
+      expect(legacyView.json()).toMatchObject({
+        version: 1,
+        current: false,
+        lines: [{ unitNet: "20.00" }],
+      });
+      const discountedView = await call(
+        "customerA",
+        "GET",
+        customer(grants.offer),
+      );
+      expect(discountedView.statusCode, discountedView.body).toBe(200);
+      expect(discountedView.json()).toMatchObject({
+        version: 2,
+        current: true,
+        lines: [{ unitNet: "12.00", taxBasisPoints: 1900 }],
+      });
+      expect(discountedView.json().lines[0]).not.toHaveProperty(
+        "effectiveUnitNet",
+      );
+      expect(discountedView.json().lines[0]).not.toHaveProperty("priceSource");
       expect(
         (
           await call(
@@ -459,6 +498,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(responses[0]!.json().acceptedAt).toBe(
         responses[1]!.json().acceptedAt,
       );
+      for (const response of responses) {
+        expect(response.json()).toMatchObject({
+          lines: [{ unitNet: "12.00" }],
+        });
+      }
       await f.run(async (tx) => {
         const row = await tx.financeSaleOffer.findUniqueOrThrow({
           where: { id: second.id },

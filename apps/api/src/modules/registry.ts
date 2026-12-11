@@ -62,6 +62,7 @@ import { registerStudioProfileRuntimeRoutes } from "../platform/studio/profile-r
 import type { StudioViewRegistration } from "../platform/studio/access.ts";
 import { registerStudioRoutes } from "../platform/studio/routes.ts";
 import { registerStudioTableRoutes, type StudioTableRegistration } from "../platform/studio/table-routes.ts";
+import { salesOfferDetailStudioView } from "../../../../packages/studio/src/sales-offer-editor.ts";
 import { salesOrderListTable } from "../../../../packages/studio/src/sales-order-list.ts";
 import {
   salesOrderDetailStudioView,
@@ -203,6 +204,7 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
       ? [
           { view: salesOrderQuickStudioView, runtimeRead: salesRead, runtimeWrite: salesWrite },
           { view: salesOrderDetailStudioView, runtimeRead: salesRead, runtimeWrite: salesWrite },
+          { view: salesOfferDetailStudioView, runtimeRead: salesRead, runtimeWrite: salesWrite },
         ]
       : []),
     ...(ORBIT_STUDIO_SUPPLIERS === "true"
@@ -231,6 +233,7 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
     customerQuickStudioView.key,
     salesOrderQuickStudioView.key,
     salesOrderDetailStudioView.key,
+    salesOfferDetailStudioView.key,
     supplierDetailStudioView.key,
     supplierQuickStudioView.key,
   ]);

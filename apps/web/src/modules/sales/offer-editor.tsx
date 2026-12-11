@@ -1,7 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useMemo, useRef, useState } from "react";
 import { useWorkspace } from "@/components/workspace-context";
+import { useShell } from "@/platform/shell/shell-context";
+import {
+  ErpStudioLayoutTools,
+  useErpStudioLayout,
+} from "@/platform/studio/erp-layout";
+import { StudioLayoutRuntime } from "@/platform/studio/layout-runtime";
+import { StudioProfilePicker } from "@/platform/studio/profile-runtime";
+import { useRecordTransition } from "@/platform/ui/record-transition";
 import { Alert, Button, Input, Loading } from "@/components/ui/primitives";
 import { ApiError, useResource } from "@/lib/api";
 import type { CustomerOfferDefaults } from "../../../../../packages/schemas/src/sales-customer-conditions";
@@ -10,12 +19,22 @@ import { ActionForm, formText as t } from "@/platform/ui/action-form";
 import { languageName } from "@/platform/project-settings/catalog";
 import type { Localize, SuggestedSelection } from "./offer-suggestions";
 import { OfferPosition } from "./offer-line-editor";
+import { SalesPositionEditor } from "./sales-position-editor";
+import { SalesPositionTotals } from "./sales-position-totals";
+import {
+  canUseSalesOfferDraftStudioLayout,
+  salesOfferDetailStudioView,
+  salesOfferDraftStandardLayout,
+  salesOfferLineEditorId,
+  salesOfferTotalsId,
+} from "../../../../../packages/studio/src/sales-offer-editor";
 import { DestinationFields, destinationFromForm } from "./operation-fields";
 import {
   defaultSalesDocumentAddress,
   type SalesDocumentAddressChoices,
 } from "../../../../../packages/schemas/src/sales-document-addresses";
 import type { SalesRecord } from "../../../../../packages/schemas/src/sales-record";
+import { salesLineTotalsInput } from "../../../../../packages/schemas/src/sales-line";
 import {
   deliveryFields,
   DeliverySelectionField,
@@ -28,6 +47,7 @@ import {
   MAX_OFFER_LINES,
   operationKey,
   offerCustomerChoices,
+  offerPositionTerms,
   restoreLine,
   snapshotLine,
   type DraftLine,
@@ -35,7 +55,6 @@ import {
   type OfferCatalog,
   type OfferContext,
 } from "./offer-draft";
-import styles from "./offer-editor.module.css";
 
 export type {
   LineText,
@@ -44,39 +63,102 @@ export type {
   OfferContext,
 } from "./offer-draft";
 
-export function OfferEditor({
-  base,
-  sales,
-  context,
-  offer,
-  initialCustomerId,
-  save,
-}: {
+type OfferEditorProps = {
   base: string;
   sales: OfferCatalog;
   context: OfferContext | null;
   offer?: Offer;
   initialCustomerId?: string;
   save: (body: unknown) => Promise<void>;
-}) {
+};
+
+export function OfferEditor(props: OfferEditorProps) {
+  const [reset, setReset] = useState(0);
+  return (
+    <OfferEditorForm
+      {...props}
+      key={reset}
+      discard={() => setReset((version) => version + 1)}
+    />
+  );
+}
+
+function OfferEditorForm({
+  base,
+  sales,
+  context,
+  offer,
+  initialCustomerId,
+  save,
+  discard,
+}: OfferEditorProps & { discard: () => void }) {
   const { locale, project } = useWorkspace();
+  const { features } = useShell();
+  const pathname = usePathname();
+  const search = useSearchParams().toString();
+  const owner = useRef<HTMLDivElement>(null);
+  const continueAfterSave = useRef<((saved: boolean) => void) | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
   const L: Localize = (de, en) => (locale === "de" ? de : en);
   const defaultLanguage =
     offer?.snapshot.contentLanguage ??
     sales.contentLanguages?.defaultLanguage ??
     "";
   const [language, setLanguage] = useState(defaultLanguage);
-  const [lines, setLines] = useState<DraftLine[]>(() =>
+  const [lines, setLineDrafts] = useState<DraftLine[]>(() =>
     offer
       ? offer.snapshot.lines.map((line, index) =>
           restoreLine(line, index, defaultLanguage),
         )
-      : [{ ...manual("line-0"), quantity: "1", unitNet: "100.00" }],
+      : [
+          {
+            ...manual("line-0"),
+            quantity: "1",
+            unitNet: "100.00",
+            priceSource: "manual",
+          },
+        ],
   );
   const [replacement, setReplacement] = useState<{
     lineKey: string;
     line: DraftLine;
   } | null>(null);
+  function setLines(update: (current: DraftLine[]) => DraftLine[]) {
+    setDirty(true);
+    setLineDrafts(update);
+  }
+
+  const transition = useRecordTransition({
+    dirty: dirty || Boolean(replacement),
+    saving,
+    save: async () => {
+      const form = owner.current?.querySelector("form");
+      if (!form || !form.reportValidity()) return false;
+      return new Promise<boolean>((resolve) => {
+        continueAfterSave.current = resolve;
+        form.requestSubmit();
+      });
+    },
+    discard,
+    locale,
+  });
+  const studio = useErpStudioLayout(
+    project.id,
+    features?.studioSalesWorkspaces === true,
+    salesOfferDetailStudioView,
+    locale,
+    salesOfferDraftStandardLayout,
+  );
+  const standardLayout = useMemo(
+    () => salesOfferDraftStandardLayout(locale),
+    [locale],
+  );
+  const activeLayout =
+    studio.layout && canUseSalesOfferDraftStudioLayout(studio.layout)
+      ? studio.layout
+      : standardLayout;
+
   const start = offer?.snapshot;
   const choices = offerCustomerChoices(context);
   const nameCount = new Map<string, number>();
@@ -181,7 +263,16 @@ export function OfferEditor({
     location: selection.location,
     suggestion: selection,
   });
-  return (
+  const monetaryLines = lines.map((line) =>
+    offerPositionTerms(line, ctx.decimals),
+  );
+  const monetaryInput =
+    salesLineTotalsInput.safeParse({
+      currency,
+      lines: monetaryLines,
+    }).data ?? null;
+
+  const form = (
     <ActionForm
       title={
         offer ? L("Angebotsentwurf bearbeiten", "Edit offer draft") : "offer"
@@ -193,139 +284,179 @@ export function OfferEditor({
       }
       fields={[]}
       onSubmit={async (form, requestKey) => {
-        if (!reference)
-          throw new Error(L("Wähle einen Kunden.", "Choose a customer."));
-        if (customerArchived)
-          throw new Error(
-            L(
-              "Das Kundenprofil ist archiviert.",
-              "The customer profile is archived.",
-            ),
-          );
-        if (replacement)
-          throw new Error(
-            L(
-              "Bestätige oder verwirf zuerst die Ersetzung.",
-              "Confirm or cancel the replacement first.",
-            ),
-          );
-        if (paymentMode === "custom" && !methodId && !termId)
-          throw new Error(
-            L(
-              "Wähle mindestens eine Zahlungskondition.",
-              "Select at least one payment condition.",
-            ),
-          );
-        if (
-          defaultsPath !== null &&
-          !currentDefaults &&
-          (!businessTypeOverride || !currencyOverride)
-        )
-          throw new Error(
-            L(
-              "Warte auf die Kundenvorgaben oder wähle Geschäftstyp und Währung.",
-              "Wait for the customer defaults or choose a business type and currency.",
-            ),
-          );
-        if (addressLoading)
-          throw new Error(
-            L(
-              "Warte auf die Kundenadressen.",
-              "Wait for the customer addresses.",
-            ),
-          );
-        const choose = (value: string) =>
-          value === "manual" ? null : value === "previous" ? undefined : value;
-        const useBilling = choose(billingAddress);
-        const useShipping = choose(shippingAddress);
-        const reviewedSelection =
-          typeof useBilling === "string" || typeof useShipping === "string";
-        if (reviewedSelection && !directory)
-          throw new Error(
-            L(
-              "Lade die Kundenadressen erneut.",
-              "Reload the customer addresses.",
-            ),
-          );
-        const addressSelection = {
-          ...(reviewedSelection ? { version: directory?.version } : {}),
-          ...(useBilling !== undefined ? { billing: useBilling } : {}),
-          ...(useShipping !== undefined ? { shipping: useShipping } : {}),
-        };
-        const recipient =
-          billingAddress === "manual"
-            ? {
-                name: t(form, "name"),
-                address: t(form, "address"),
-                country: t(form, "country").toUpperCase(),
-              }
-            : undefined;
-        const destination = destinationFromForm(form);
-        const paymentConditions =
-          paymentMode === "custom"
-            ? { methodId: methodId || undefined, termId: termId || undefined }
-            : null;
-        const deliverySelection = deliverySelectionFromForm(form);
-        if (
-          !offer &&
-          defaultsPath !== null &&
-          !currentDefaults &&
-          (deliverySelection.deliveryTerms === undefined ||
-            deliverySelection.dispatchInstructions === undefined)
-        )
-          throw new Error(
-            L(
-              "Warte auf die Kundenvorgaben oder wähle für beide Lieferfelder einen Eintrag.",
-              "Wait for the customer defaults or choose a value for both delivery fields.",
-            ),
-          );
-        if (!offer && currentDefaults) {
-          deliverySelection.expectedProfileVersion =
-            currentDefaults.deliveryDefaults?.version ?? null;
-        }
+        setSaving(true);
+        let committed = false;
         try {
-          await save({
-            ...reference,
-            ...(paymentMode === "default" ? {} : { paymentConditions }),
-            ...(Object.keys(addressSelection).length
-              ? { addressSelection }
-              : {}),
-            ...(Object.keys(deliverySelection).length
-              ? { deliverySelection }
-              : {}),
-            ...(!businessTypeOverride && inheritedBusinessType
-              ? { expectedDefaultBusinessType: inheritedBusinessType }
-              : {}),
-            externalKey: offer?.externalKey ?? requestKey,
-            revision: offer ? offer.revision + 1 : 1,
-            snapshot: {
-              ...(businessTypeOverride || !inheritedBusinessType
-                ? { businessType: businessTypeOverride || "B2B" }
-                : {}),
-              currency,
-              ...(destination ? { destination } : {}),
-              ...(language ? { contentLanguage: language } : {}),
-              ...(recipient ? { recipient } : {}),
-              lines: lines.map((line) => snapshotLine(form, line, ctx)),
-            },
-          });
-        } catch (error) {
-          if (
-            error instanceof ApiError &&
-            error.code === "CUSTOMER_DELIVERY_DEFAULTS_CHANGED"
-          ) {
-            defaults.refresh();
+          if (!reference)
+            throw new Error(L("Wähle einen Kunden.", "Choose a customer."));
+          if (customerArchived)
             throw new Error(
               L(
-                "Die Liefervorgaben wurden aktualisiert. Prüfe sie und speichere das Angebot erneut.",
-                "The delivery defaults changed. Review them and save the offer again.",
+                "Das Kundenprofil ist archiviert.",
+                "The customer profile is archived.",
               ),
             );
+          if (replacement)
+            throw new Error(
+              L(
+                "Bestätige oder verwirf zuerst die Ersetzung.",
+                "Confirm or cancel the replacement first.",
+              ),
+            );
+          if (paymentMode === "custom" && !methodId && !termId)
+            throw new Error(
+              L(
+                "Wähle mindestens eine Zahlungskondition.",
+                "Select at least one payment condition.",
+              ),
+            );
+          if (
+            defaultsPath !== null &&
+            !currentDefaults &&
+            (!businessTypeOverride || !currencyOverride)
+          )
+            throw new Error(
+              L(
+                "Warte auf die Kundenvorgaben oder wähle Geschäftstyp und Währung.",
+                "Wait for the customer defaults or choose a business type and currency.",
+              ),
+            );
+          if (addressLoading)
+            throw new Error(
+              L(
+                "Warte auf die Kundenadressen.",
+                "Wait for the customer addresses.",
+              ),
+            );
+          const choose = (value: string) =>
+            value === "manual"
+              ? null
+              : value === "previous"
+                ? undefined
+                : value;
+          const useBilling = choose(billingAddress);
+          const useShipping = choose(shippingAddress);
+          const reviewedSelection =
+            typeof useBilling === "string" || typeof useShipping === "string";
+          if (reviewedSelection && !directory)
+            throw new Error(
+              L(
+                "Lade die Kundenadressen erneut.",
+                "Reload the customer addresses.",
+              ),
+            );
+          const addressSelection = {
+            ...(reviewedSelection ? { version: directory?.version } : {}),
+            ...(useBilling !== undefined ? { billing: useBilling } : {}),
+            ...(useShipping !== undefined ? { shipping: useShipping } : {}),
+          };
+          const recipient =
+            billingAddress === "manual"
+              ? {
+                  name: t(form, "name"),
+                  address: t(form, "address"),
+                  country: t(form, "country").toUpperCase(),
+                }
+              : undefined;
+          const destination = destinationFromForm(form);
+          const paymentConditions =
+            paymentMode === "custom"
+              ? {
+                  methodId: methodId || undefined,
+                  termId: termId || undefined,
+                }
+              : null;
+          const deliverySelection = deliverySelectionFromForm(form);
+          if (
+            !offer &&
+            defaultsPath !== null &&
+            !currentDefaults &&
+            (deliverySelection.deliveryTerms === undefined ||
+              deliverySelection.dispatchInstructions === undefined)
+          )
+            throw new Error(
+              L(
+                "Warte auf die Kundenvorgaben oder wähle für beide Lieferfelder einen Eintrag.",
+                "Wait for the customer defaults or choose a value for both delivery fields.",
+              ),
+            );
+          if (!offer && currentDefaults) {
+            deliverySelection.expectedProfileVersion =
+              currentDefaults.deliveryDefaults?.version ?? null;
           }
-          throw error;
+          try {
+            await save({
+              ...reference,
+              ...(paymentMode === "default" ? {} : { paymentConditions }),
+              ...(Object.keys(addressSelection).length
+                ? { addressSelection }
+                : {}),
+              ...(Object.keys(deliverySelection).length
+                ? { deliverySelection }
+                : {}),
+              ...(!businessTypeOverride && inheritedBusinessType
+                ? { expectedDefaultBusinessType: inheritedBusinessType }
+                : {}),
+              externalKey: offer?.externalKey ?? requestKey,
+              revision: offer ? offer.revision + 1 : 1,
+              snapshot: {
+                ...(businessTypeOverride || !inheritedBusinessType
+                  ? { businessType: businessTypeOverride || "B2B" }
+                  : {}),
+                currency,
+                ...(destination ? { destination } : {}),
+                ...(language ? { contentLanguage: language } : {}),
+                ...(recipient ? { recipient } : {}),
+                lines: lines.map((line) => snapshotLine(form, line, ctx)),
+              },
+            });
+          } catch (error) {
+            if (
+              error instanceof ApiError &&
+              error.code === "CUSTOMER_DELIVERY_DEFAULTS_CHANGED"
+            ) {
+              defaults.refresh();
+              throw new Error(
+                L(
+                  "Die Liefervorgaben wurden aktualisiert. Prüfe sie und speichere das Angebot erneut.",
+                  "The delivery defaults changed. Review them and save the offer again.",
+                ),
+              );
+            }
+            if (
+              error instanceof ApiError &&
+              error.code === "PRICE_DISCOUNT_INVALID"
+            ) {
+              throw new Error(
+                L(
+                  "Der rabattierte Nettostückpreis muss größer als null bleiben.",
+                  "The discounted net unit price must remain positive.",
+                ),
+              );
+            }
+            throw error;
+          }
+          committed = true;
+          setDirty(false);
+        } finally {
+          setSaving(false);
+          continueAfterSave.current?.(committed);
+          continueAfterSave.current = null;
         }
       }}
     >
+      {studio.active && (
+        <div className="flex flex-wrap gap-2 min-w-0">
+          <ErpStudioLayoutTools
+            projectId={project.id}
+            locale={locale}
+            viewKey={salesOfferDetailStudioView.key}
+            returnTo={search ? `${pathname}?${search}` : pathname}
+            active={studio.active}
+          />
+          <StudioProfilePicker projectId={project.id} locale={locale} />
+        </div>
+      )}
       {!offer && (
         <label>
           {L("Kunde", "Customer")}
@@ -555,79 +686,130 @@ export function OfferEditor({
           )}
         </>
       )}
-      <div className={styles.lines}>
-        {lines.map((line, index) => (
-          <OfferPosition
-            key={line.key}
-            line={line}
-            ctx={ctx}
-            ordinal={index + 1}
-            edit={(next) =>
-              setLines((current) =>
-                current.map((row) => (row.key === line.key ? next : row)),
-              )
-            }
-            remove={
-              lines.length > 1
-                ? () => {
-                    if (replacement?.lineKey === line.key) setReplacement(null);
+      <StudioLayoutRuntime
+        layout={activeLayout}
+        view={salesOfferDetailStudioView}
+        mode={offer ? "edit" : "create"}
+        locale={locale}
+        canRead={() => false}
+        canWrite={() => false}
+        canReadComponent={(component) => component.permission === "sales.write"}
+        renderField={() => null}
+        renderComponent={(_node, component) => {
+          if (component.id === salesOfferTotalsId)
+            return (
+              <SalesPositionTotals
+                base={base}
+                input={monetaryInput}
+                locale={locale}
+              />
+            );
+          if (component.id !== salesOfferLineEditorId) return null;
+          return (
+            <SalesPositionEditor
+              rows={lines}
+              rowId={(line) => line.id}
+              limit={MAX_OFFER_LINES}
+              L={L}
+              onAdd={() => {
+                const next = manual(crypto.randomUUID());
+                setLines((current) => [...current, next]);
+                return next.id;
+              }}
+              onDuplicate={(line) => {
+                const next = {
+                  ...line,
+                  key: crypto.randomUUID(),
+                  id: crypto.randomUUID(),
+                  operation: undefined,
+                };
+                setLines((current) =>
+                  current.flatMap((row) =>
+                    row.id === line.id ? [row, next] : [row],
+                  ),
+                );
+                return next.id;
+              }}
+              onRemove={(line) => {
+                if (replacement?.lineKey === line.key) setReplacement(null);
+                setLines((current) =>
+                  current.filter((row) => row.id !== line.id),
+                );
+              }}
+              renderRow={(line) => (
+                <OfferPosition
+                  line={line}
+                  ctx={ctx}
+                  edit={(next) =>
                     setLines((current) =>
-                      current.filter((row) => row.key !== line.key),
-                    );
+                      current.map((row) => (row.key === line.key ? next : row)),
+                    )
                   }
-                : undefined
-            }
-            replacement={
-              replacement?.lineKey === line.key ? replacement.line : undefined
-            }
-            replacementOpen={Boolean(replacement)}
-            maxLines={lines.length >= MAX_OFFER_LINES}
-            updateReplacement={(value) =>
-              setReplacement(value ? { lineKey: line.key, line: value } : null)
-            }
-            added={(selection) =>
-              lines.some(
-                (row) => row.operation === operationKey(line.key, selection),
-              )
-            }
-            add={(selection) => {
-              const operation = operationKey(line.key, selection);
-              const next = {
-                ...select(selection, crypto.randomUUID()),
-                operation,
-              };
-              setLines((current) =>
-                current.length >= MAX_OFFER_LINES ||
-                current.some((row) => row.operation === operation)
-                  ? current
-                  : [...current, next],
-              );
-            }}
-            propose={(selection) =>
-              setReplacement({
-                lineKey: line.key,
-                line: select(selection, `replacement-${line.key}`),
-              })
-            }
-          />
-        ))}
-        <div>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={lines.length >= MAX_OFFER_LINES}
-            onClick={() => {
-              const next = manual(crypto.randomUUID());
-              setLines((current) =>
-                current.length < MAX_OFFER_LINES ? [...current, next] : current,
-              );
-            }}
-          >
-            {L("Weitere Position", "Add another line")}
-          </Button>
-        </div>
-      </div>
+                  replacement={
+                    replacement?.lineKey === line.key
+                      ? replacement.line
+                      : undefined
+                  }
+                  replacementOpen={Boolean(replacement)}
+                  maxLines={lines.length >= MAX_OFFER_LINES}
+                  updateReplacement={(value) =>
+                    setReplacement(
+                      value ? { lineKey: line.key, line: value } : null,
+                    )
+                  }
+                  added={(selection) =>
+                    lines.some(
+                      (row) =>
+                        row.operation === operationKey(line.key, selection),
+                    )
+                  }
+                  add={(selection) => {
+                    const operation = operationKey(line.key, selection);
+                    const next = {
+                      ...select(selection, crypto.randomUUID()),
+                      operation,
+                    };
+                    setLines((current) =>
+                      current.length >= MAX_OFFER_LINES ||
+                      current.some((row) => row.operation === operation)
+                        ? current
+                        : [...current, next],
+                    );
+                  }}
+                  propose={(selection) =>
+                    setReplacement({
+                      lineKey: line.key,
+                      line: select(selection, `replacement-${line.key}`),
+                    })
+                  }
+                />
+              )}
+            />
+          );
+        }}
+      />
     </ActionForm>
+  );
+
+  return (
+    <div
+      ref={owner}
+      onChange={(event) => {
+        if (
+          event.target instanceof HTMLElement &&
+          !event.target.closest("dialog") &&
+          !(
+            event.target instanceof HTMLInputElement &&
+            event.target.type === "search"
+          )
+        ) {
+          setDirty(true);
+        }
+      }}
+    >
+      {form}
+      {transition.dialog}
+    </div>
   );
 }
 

@@ -1,10 +1,22 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
-import { Button, Input } from "@/components/ui/primitives";
+import { Input } from "@/components/ui/primitives";
 import type { SalesOrderDraftInput } from "../../../../../packages/schemas/src/sales-order-draft";
+import { catalogChoices, type OfferCatalog } from "./offer-draft";
 import type { Localize } from "./offer-suggestions";
+import {
+  SalesPositionArticlePicker,
+  SalesPositionEditor,
+  SalesPositionPriceSource,
+  SalesPositionTerms,
+  SalesPositionText,
+} from "./sales-position-editor";
 import styles from "./order-draft.module.css";
+
+export type OrderPositionCatalog = Pick<
+  OfferCatalog,
+  "items" | "nonstockArticles" | "setArticles"
+>;
 
 export const draftAddressFields = [
   ["street", "Straße", "Street", "address-line1", true],
@@ -25,31 +37,59 @@ type InputLine = SalesOrderDraftInput["lines"][number];
 
 export type DraftLineFields = {
   id: string;
+  source: string;
+  location: string;
   description: string;
   quantity: string;
   unit: string;
   unitNet: string;
-  taxBasisPoints: string;
+  taxRate: string;
+  discount: string;
+  priceSource?: "manual";
+  articleName?: string | null;
+  salesDescription?: string | null;
+  localizedTexts?: InputLine["localizedTexts"];
 };
 
 export const draftLineInputId = (index: number, field: PropertyKey) =>
   `sales-order-draft-line-${index}-${String(field)}`;
 
 export function draftLineFields(line?: InputLine): DraftLineFields {
-  return line
-    ? {
-        ...line,
-        quantity: String(line.quantity),
-        taxBasisPoints: String(line.taxBasisPoints / 100),
-      }
-    : {
-        id: crypto.randomUUID(),
-        description: "",
-        quantity: "1",
-        unit: "",
-        unitNet: "",
-        taxBasisPoints: "0",
-      };
+  if (!line) {
+    return {
+      id: crypto.randomUUID(),
+      source: "",
+      location: "",
+      description: "",
+      quantity: "1",
+      unit: "",
+      unitNet: "",
+      taxRate: "0",
+      discount: "",
+    };
+  }
+  return {
+    id: line.id,
+    source: line.itemId
+      ? `stock:${line.itemId}`
+      : line.articleId
+        ? `${line.setLocation ? "bundle" : "article"}:${line.articleId}`
+        : "",
+    location: line.setLocation ?? "",
+    description: line.description,
+    quantity: String(line.quantity),
+    unit: line.unit,
+    unitNet: line.unitNet,
+    taxRate: String(line.taxBasisPoints / 100),
+    discount:
+      line.discountBasisPoints === undefined
+        ? ""
+        : String(line.discountBasisPoints / 100),
+    priceSource: line.priceSource,
+    articleName: line.articleName,
+    salesDescription: line.salesDescription,
+    localizedTexts: line.localizedTexts,
+  };
 }
 
 export function OrderDraftAddress({
@@ -95,116 +135,184 @@ export function OrderDraftAddress({
   );
 }
 
-const lineFields = [
-  ["description", "Beschreibung", "Description", "text"],
-  ["quantity", "Menge", "Quantity", "numeric"],
-  ["unit", "Einheit", "Unit", "text"],
-  ["unitNet", "Nettostückpreis", "Net unit price", "decimal"],
-  ["taxBasisPoints", "Steuersatz (%)", "Tax rate (%)", "decimal"],
-] as const;
-
 export function OrderDraftLines({
   lines,
+  catalog,
+  decimals,
   onChange,
   invalidId,
   disabled,
   L,
 }: {
   lines: DraftLineFields[];
+  catalog: OrderPositionCatalog;
+  decimals: number;
   onChange: (lines: DraftLineFields[]) => void;
   invalidId?: string;
   disabled: boolean;
   L: Localize;
 }) {
+  const choices = catalogChoices(catalog, L);
+  const replace = (id: string, patch: Partial<DraftLineFields>) =>
+    onChange(
+      lines.map((line) => (line.id === id ? { ...line, ...patch } : line)),
+    );
   return (
-    <fieldset className={styles.positionEditor} disabled={disabled}>
-      <legend className="sr-only">
-        {L("Entwurfspositionen", "Draft line items")}
-      </legend>
-      <ol className={styles.positions}>
-        {lines.map((line, index) => (
-          <li key={line.id} className={styles.position}>
-            <div className={styles.positionHeader}>
-              <h3>{L(`Position ${index + 1}`, `Line ${index + 1}`)}</h3>
-              <Button
-                variant="ghost"
-                size="icon"
-                type="button"
-                disabled={lines.length === 1}
-                aria-label={L(
-                  `Position ${index + 1} entfernen`,
-                  `Remove line ${index + 1}`,
-                )}
-                onClick={() => {
-                  onChange(lines.filter(({ id }) => id !== line.id));
-                  requestAnimationFrame(() =>
-                    document
-                      .getElementById(
-                        draftLineInputId(
-                          Math.min(index, lines.length - 2),
-                          "description",
-                        ),
-                      )
-                      ?.focus(),
-                  );
-                }}
-              >
-                <Trash2 size={16} aria-hidden="true" />
-              </Button>
-            </div>
-            <div className={styles.fields}>
-              {lineFields.map(([key, de, en, inputMode]) => (
-                <label
-                  key={key}
-                  className={
-                    key === "description" ? styles.description : undefined
+    <SalesPositionEditor
+      rows={lines}
+      rowId={(line) => line.id}
+      limit={100}
+      onAdd={() => {
+        const line = draftLineFields();
+        onChange([...lines, line]);
+        return line.id;
+      }}
+      onDuplicate={(line) => {
+        const id = crypto.randomUUID();
+        const index = lines.findIndex((entry) => entry.id === line.id) + 1;
+        onChange([
+          ...lines.slice(0, index),
+          { ...line, id },
+          ...lines.slice(index),
+        ]);
+        return id;
+      }}
+      onRemove={(line) =>
+        onChange(lines.filter((entry) => entry.id !== line.id))
+      }
+      disabled={disabled}
+      L={L}
+      renderRow={(line, index) => {
+        const fieldId = (key: PropertyKey) => draftLineInputId(index, key);
+        const choice = choices.find(({ value }) => value === line.source);
+        return (
+          <div className="work-stack min-w-0">
+            <SalesPositionArticlePicker
+              choices={choices}
+              value={line.source}
+              currentLabel={line.articleName ?? line.description}
+              disabled={disabled}
+              L={L}
+              onChange={(source) => {
+                if (line.source === source) return;
+                const selected = choices.find(({ value }) => value === source);
+                const priorLabel = choice?.label;
+                const hasCustomDescription =
+                  Boolean(line.description) &&
+                  (!choice || line.description !== priorLabel);
+                replace(line.id, {
+                  source,
+                  location:
+                    selected?.locations?.length === 1
+                      ? selected.locations[0]!
+                      : "",
+                  unit: selected?.unit ?? (source ? "" : line.unit),
+                  description: hasCustomDescription
+                    ? line.description
+                    : (selected?.label ?? ""),
+                  articleName: undefined,
+                  salesDescription: undefined,
+                  localizedTexts: undefined,
+                });
+              }}
+            />
+            {choice?.locations && (
+              <label>
+                {L("Standort", "Location")}
+                <select
+                  className="input"
+                  id={fieldId("setLocation")}
+                  value={line.location}
+                  disabled={disabled}
+                  aria-invalid={
+                    invalidId === fieldId("setLocation") || undefined
+                  }
+                  onChange={(event) =>
+                    replace(line.id, { location: event.currentTarget.value })
                   }
                 >
-                  {L(de, en)}
-                  <Input
-                    id={draftLineInputId(index, key)}
-                    inputMode={inputMode}
-                    required
-                    value={line[key]}
-                    aria-invalid={
-                      invalidId === draftLineInputId(index, key) || undefined
-                    }
-                    onChange={(event) => {
-                      const value = event.currentTarget.value;
-                      onChange(
-                        lines.map((item) =>
-                          item.id === line.id
-                            ? { ...item, [key]: value }
-                            : item,
-                        ),
-                      );
-                    }}
-                  />
-                </label>
-              ))}
-            </div>
-          </li>
-        ))}
-      </ol>
-      <div>
-        <Button
-          size="sm"
-          variant="outline"
-          type="button"
-          disabled={lines.length >= 100}
-          onClick={() => {
-            onChange([...lines, draftLineFields()]);
-            requestAnimationFrame(() =>
-              document
-                .getElementById(draftLineInputId(lines.length, "description"))
-                ?.focus(),
-            );
-          }}
-        >
-          <Plus size={16} aria-hidden="true" />
-          {L("Position hinzufügen", "Add line")}
-        </Button>
-      </div>
-    </fieldset>
+                  <option value="">
+                    {L("Standort auswählen", "Choose a location")}
+                  </option>
+                  {choice.locations.map((location) => (
+                    <option key={location}>{location}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <SalesPositionText
+              field="description"
+              id={fieldId("description")}
+              value={line.description}
+              onChange={(description) => replace(line.id, { description })}
+              disabled={disabled}
+              required
+              maxLength={500}
+              invalid={invalidId === fieldId("description")}
+              L={L}
+            />
+            {line.source && (
+              <div className="grid gap-3 md:grid-cols-2">
+                <SalesPositionText
+                  field="articleName"
+                  id={fieldId("articleName")}
+                  value={line.articleName ?? ""}
+                  onChange={(articleName) =>
+                    replace(line.id, { articleName: articleName || null })
+                  }
+                  disabled={disabled}
+                  invalid={invalidId === fieldId("articleName")}
+                  L={L}
+                />
+                <SalesPositionText
+                  field="salesDescription"
+                  id={fieldId("salesDescription")}
+                  value={line.salesDescription ?? ""}
+                  onChange={(salesDescription) =>
+                    replace(line.id, {
+                      salesDescription: salesDescription || null,
+                    })
+                  }
+                  disabled={disabled}
+                  invalid={invalidId === fieldId("salesDescription")}
+                  L={L}
+                />
+              </div>
+            )}
+            <SalesPositionTerms
+              value={line}
+              decimals={decimals}
+              fieldId={(key) =>
+                fieldId(
+                  key === "taxRate"
+                    ? "taxBasisPoints"
+                    : key === "discount"
+                      ? "discountBasisPoints"
+                      : key,
+                )
+              }
+              invalidId={invalidId}
+              disabled={disabled}
+              unitReadOnly={Boolean(line.source && line.unit)}
+              required
+              L={L}
+              onChange={(change) =>
+                replace(line.id, {
+                  ...change,
+                  ...(change.unitNet !== undefined && {
+                    priceSource: "manual",
+                  }),
+                })
+              }
+            />
+            <SalesPositionPriceSource
+              source={line.priceSource}
+              value={line.unitNet}
+              L={L}
+            />
+          </div>
+        );
+      }}
+    />
   );
 }

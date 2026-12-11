@@ -289,6 +289,10 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
     .getByRole("button", { name: "Load latest version", exact: true })
     .click();
   await guard.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(guard).toHaveCount(0);
+  await expect(
+    form.getByText("Latest draft loaded.", { exact: true }),
+  ).toBeVisible();
   await expect(form.getByLabel("Description", { exact: true })).toHaveValue(
     description,
   );

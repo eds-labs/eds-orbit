@@ -1,20 +1,10 @@
-.fields,
-.positionEditor,
-.position,
-.positions {
+.fields {
   display: grid;
   gap: var(--gap-3, 0.875rem);
   min-inline-size: 0;
   margin: 0;
-}
-
-.fields,
-.positionEditor {
   border: 0;
   padding: 0;
-}
-
-.fields {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
 }
 
@@ -30,18 +20,6 @@
   min-inline-size: 0;
 }
 
-.positions {
-  list-style: none;
-  padding: 0;
-}
-
-.position {
-  padding: var(--gap-3, 0.875rem);
-  border: 1px solid var(--border);
-  border-radius: var(--radius, 0.75rem);
-}
-
-.positionHeader,
 .actions {
   display: flex;
   align-items: center;
@@ -50,22 +28,8 @@
   min-inline-size: 0;
 }
 
-.positionHeader {
-  justify-content: space-between;
-}
-
-.positionHeader h3 {
-  margin: 0;
-}
-
-.description {
-  grid-column: 1 / -1;
-}
-
 @media (max-width: 760px) {
-  .actions :is(button, a),
-  .position button,
-  .positionEditor button {
+  .actions :is(button, a) {
     min-block-size: 44px;
   }
 

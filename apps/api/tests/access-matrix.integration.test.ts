@@ -5,6 +5,7 @@ import { authDb, closeDatabase } from "../../../packages/db/src/index.ts";
 import { collections } from "../../../packages/schemas/src/index.ts";
 import { quickArticleStudioViewKey } from "../../../packages/studio/src/inventory-quick.ts";
 import { quickPartnerStudioViewKey } from "../../../packages/studio/src/crm-quick.ts";
+import { salesOfferDetailStudioViewKey } from "../../../packages/studio/src/sales-offer-editor.ts";
 import {
   salesOrderDetailStudioViewKey,
   salesOrderQuickStudioViewKey,
@@ -262,6 +263,7 @@ describe.skipIf(!enabled)("Route × role access matrix", () => {
         quickPartnerStudioViewKey,
         salesOrderQuickStudioViewKey,
         salesOrderDetailStudioViewKey,
+        salesOfferDetailStudioViewKey,
       ];
       return [template, ...recordViews.map((key) => template.replace("{viewKey}", key))]
         .map((path) => ({ key: `${method} ${path}`, url: fill(path) }));

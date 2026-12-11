@@ -33,6 +33,7 @@ Object.assign(process.env, {
   ORBIT_ADMINISTRATION: "true",
   ORBIT_ACCOUNT: "true",
   ORBIT_SALES: "true",
+  ORBIT_INVENTORY: "true",
   ORBIT_FINANCE: "true",
   ORBIT_STUDIO_SALES_WORKSPACES: String(mode !== "native"),
   ORBIT_STUDIO_ARTICLE: "false",
@@ -157,8 +158,87 @@ if (operation === "seed") {
         return { id: customer.id, name, partnerId: partner.id };
       },
     );
+    const positionProject = await authDb.project.create({
+      data: {
+        workspaceId: workspace.id,
+        name: "AP08 Position Editor",
+        language: "en",
+        timezone: "Europe/Berlin",
+        members,
+      },
+    });
+    const positionTenant = {
+      workspaceId: workspace.id,
+      projectId: positionProject.id,
+    };
+    const positions = await scoped(
+      workspace.id,
+      positionProject.id,
+      async (tx) => {
+        await tx.projectModule.createMany({
+          data: ["sales", "inventory"].map((moduleId) => ({
+            ...positionTenant,
+            moduleId,
+            moduleVersion: "1.0.0",
+            enabled: true,
+          })),
+        });
+        const name = "AP08 Position Customer";
+        const partner = await tx.financeCounterparty.create({
+          data: {
+            ...positionTenant,
+            id: randomUUID(),
+            name,
+            normalizedName: name.toLowerCase(),
+            roles: ["customer"],
+          },
+        });
+        const customer = await tx.salesCustomerProfile.create({
+          data: {
+            ...positionTenant,
+            id: randomUUID(),
+            partnerId: partner.id,
+            number: 1,
+          },
+        });
+        const sku = "AP08-GRID";
+        const unit = "piece";
+        const article = await tx.inventoryArticle.create({
+          data: {
+            ...positionTenant,
+            id: randomUUID(),
+            sku,
+            unit,
+            name: "Synthetic grid kit",
+            releasedAt: new Date(),
+          },
+        });
+        const variants = [
+          {
+            location: "AP08 Berlin",
+            variant: "Blue grid kit",
+            id: randomUUID(),
+          },
+          {
+            location: "AP08 Hamburg",
+            variant: "Red grid kit",
+            id: randomUUID(),
+          },
+        ];
+        await tx.financeStockItem.createMany({
+          data: variants.map((variant) => ({
+            ...positionTenant,
+            ...variant,
+            articleId: article.id,
+            sku,
+            unit,
+          })),
+        });
+        return { customerId: customer.id, itemId: variants[0]!.id };
+      },
+    );
     await authDb.organizationModule.createMany({
-      data: ["sales", "finance"].map((moduleId) => ({
+      data: ["sales", "finance", "inventory"].map((moduleId) => ({
         workspaceId: workspace.id,
         moduleId,
         enabled: true,
@@ -376,6 +456,8 @@ if (operation === "seed") {
         siblingProjectId: sibling.id,
         draftProjectId: draftProject.id,
         draftCustomer,
+        positionProjectId: positionProject.id,
+        positions,
         editor: { id: editor.id, email: editorEmail, password: editorPassword },
         orderRecord,
       }),
