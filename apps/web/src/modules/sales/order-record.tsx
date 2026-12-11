@@ -1,0 +1,547 @@
+"use client";
+
+import { useEffect, useMemo, useRef } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useWorkspace } from "@/components/workspace-context";
+import {
+  Alert,
+  Badge,
+  Button,
+  Empty,
+  Loading,
+} from "@/components/ui/primitives";
+import { useResource } from "@/lib/api";
+import type { Locale } from "@/lib/i18n";
+import { accessReaches, moduleUsable } from "@/platform/shell/routes";
+import { useShell } from "@/platform/shell/shell-context";
+import {
+  ErpStudioLayoutTools,
+  useErpStudioLayout,
+} from "@/platform/studio/erp-layout";
+import {
+  studioNodeReachable,
+  useStudioNavigation,
+  type StudioAccess,
+} from "@/platform/studio/layout-navigation";
+import { StudioLayoutRuntime } from "@/platform/studio/layout-runtime";
+import { AppLink } from "@/platform/ui/app-link";
+import { EarlyPaymentDiscountFields } from "@/platform/ui/early-payment-discount";
+import { RecordWorkspace } from "@/platform/ui/record-workspace";
+import type { SalesRecord } from "../../../../../packages/schemas/src/sales-record";
+import {
+  salesOrderDetailStandardLayout,
+  salesOrderDetailStudioView,
+  salesOrderPaymentsAvailableId,
+  salesOrderQuickStandardLayout,
+  salesOrderQuickStudioView,
+  salesOrderStudioComponentIds,
+  salesOrderStudioFieldIds,
+} from "../../../../../packages/studio/src/sales-order-record";
+import { financePath } from "./api";
+import { DeliveryDetailsReadout, deliveryFields } from "./delivery-details";
+import { DocumentAddressDetails } from "./document-address-fields";
+
+const copy = {
+  de: {
+    unavailable: "Dieser Auftrag ist für dich nicht verfügbar.",
+    failed: "Der Auftrag konnte nicht geladen werden.",
+    loading: "Auftrag wird geladen …",
+    retry: "Erneut versuchen",
+    states: { accepted: "Angenommen", open: "Offen", closed: "Geschlossen" },
+    kinds: {
+      offer: "Angebot",
+      order: "Auftrag",
+      delivery: "Lieferschein",
+      invoice: "Rechnung",
+    },
+    payment: {
+      open: "Offen",
+      partially_paid: "Teilweise ausgeglichen",
+      settled: "Ausgeglichen",
+    },
+    positions: "Auftragspositionen",
+    emptyPositions: "Keine Auftragspositionen verfügbar.",
+    position: "Pos.",
+    description: "Artikel / Beschreibung",
+    quantity: "Bestellt",
+    reserved: "Reserviert",
+    delivered: "Geliefert",
+    canceled: "Storniert",
+    outstanding: "Offen",
+    unitNet: "Nettostückpreis",
+    documents: "Verknüpfte Belege",
+    payments: "Zahlungsstatus",
+    document: "Beleg",
+    date: "Belegdatum",
+  },
+  en: {
+    unavailable: "This order is unavailable to you.",
+    failed: "The order could not be loaded.",
+    loading: "Loading order…",
+    retry: "Try again",
+    states: { accepted: "Accepted", open: "Open", closed: "Closed" },
+    kinds: {
+      offer: "Offer",
+      order: "Order",
+      delivery: "Delivery note",
+      invoice: "Invoice",
+    },
+    payment: {
+      open: "Open",
+      partially_paid: "Partly settled",
+      settled: "Settled",
+    },
+    positions: "Order line items",
+    emptyPositions: "No order line items are available.",
+    position: "Line",
+    description: "Item / description",
+    quantity: "Ordered",
+    reserved: "Reserved",
+    delivered: "Delivered",
+    canceled: "Canceled",
+    outstanding: "Outstanding",
+    unitNet: "Net unit price",
+    documents: "Related documents",
+    payments: "Payment status",
+    document: "Document",
+    date: "Document date",
+  },
+};
+
+type OrderRecordProps = {
+  id: string;
+  mode: "quick" | "detail";
+  returnTo?: string;
+};
+type OrderDocument = NonNullable<SalesRecord["relatedDocuments"]>[number];
+type DocumentReference = Omit<OrderDocument, "kind"> & {
+  kind: SalesRecord["kind"];
+};
+const columns = [
+  "quantity",
+  "reserved",
+  "delivered",
+  "canceled",
+  "outstanding",
+  "unitNet",
+] as const;
+
+export function OrderRecordContent({ id, mode, returnTo }: OrderRecordProps) {
+  const { identity, project, revision, locale } = useWorkspace();
+  const { modules } = useShell();
+  const sales = modules.find((module) => module.id === "sales");
+  const finance = modules.find((module) => module.id === "finance");
+  const canRead =
+    sales && moduleUsable(sales) && accessReaches(sales.access, "editor");
+  const financeRead = Boolean(
+    finance && moduleUsable(finance) && accessReaches(finance.access, "editor"),
+  );
+
+  return (
+    <div
+      className={mode === "quick" ? "min-w-0 p-3" : "min-w-0"}
+      data-testid={`sales-order-${mode}`}
+    >
+      {canRead ? (
+        <LoadedOrderRecord
+          key={`${identity.user.id}:${project.id}:${id}:${mode}:${sales.access}:${financeRead}:${revision}`}
+          id={id}
+          mode={mode}
+          returnTo={returnTo}
+          financeRead={financeRead}
+        />
+      ) : (
+        <Alert>{copy[locale].unavailable}</Alert>
+      )}
+    </div>
+  );
+}
+
+function LoadedOrderRecord({
+  id,
+  mode,
+  returnTo,
+  financeRead,
+}: OrderRecordProps & { financeRead: boolean }) {
+  const { project, locale } = useWorkspace();
+  const { hrefOf } = useShell();
+  const path = `${financePath(project.id)}/sales/records/order/${encodeURIComponent(id)}`;
+  const result = useResource<SalesRecord>(path);
+  if (result.errorPath === path && result.error) {
+    return [401, 403, 404].includes(result.error.status) ? (
+      <Alert>{copy[locale].unavailable}</Alert>
+    ) : (
+      <Alert kind="error">
+        <p>{copy[locale].failed}</p>
+        <Button size="sm" variant="outline" onClick={result.refresh}>
+          {copy[locale].retry}
+        </Button>
+      </Alert>
+    );
+  }
+  if (result.loading || result.path !== path)
+    return <Loading label={copy[locale].loading} />;
+  if (result.data?.kind !== "order" || result.data.id !== id)
+    return <Alert>{copy[locale].unavailable}</Alert>;
+
+  return (
+    <OrderLayout
+      record={result.data}
+      mode={mode}
+      returnTo={
+        returnTo ?? (mode === "quick" ? hrefOf("sales-orders") : undefined)
+      }
+      financeRead={financeRead}
+    />
+  );
+}
+
+function RecordDate({
+  value,
+  locale,
+  timezone = "UTC",
+}: {
+  value: string;
+  locale: Locale;
+  timezone?: string;
+}) {
+  return (
+    <time dateTime={value}>
+      {new Intl.DateTimeFormat(locale, {
+        dateStyle: "medium",
+        timeZone: timezone,
+      }).format(new Date(value))}
+    </time>
+  );
+}
+
+function OrderLayout({
+  record,
+  mode,
+  returnTo,
+  financeRead,
+}: Omit<OrderRecordProps, "id"> & {
+  record: SalesRecord;
+  financeRead: boolean;
+}) {
+  const { locale, project } = useWorkspace();
+  const { features } = useShell();
+  const pathname = usePathname();
+  const search = useSearchParams().toString();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const detail = mode === "detail";
+  const labels = copy[locale];
+  const view = detail ? salesOrderDetailStudioView : salesOrderQuickStudioView;
+  const standardLayout = detail
+    ? salesOrderDetailStandardLayout
+    : salesOrderQuickStandardLayout;
+  const studio = useErpStudioLayout(
+    project.id,
+    features?.studioSalesWorkspaces === true,
+    view,
+    locale,
+    standardLayout,
+  );
+  const standard = useMemo(
+    () => standardLayout(locale),
+    [standardLayout, locale],
+  );
+  const documents = useMemo<DocumentReference[]>(
+    () => [
+      ...(record.source ? [record.source] : []),
+      ...(record.relatedDocuments ?? []),
+    ],
+    [record.source, record.relatedDocuments],
+  );
+  const payments = useMemo(
+    () =>
+      financeRead
+        ? documents.filter(
+            (item) => item.kind === "invoice" && item.paymentStatus,
+          )
+        : [],
+    [documents, financeRead],
+  );
+  const hasTerms = Boolean(
+    record.documentAddresses?.billing ||
+    record.documentAddresses?.shipping ||
+    deliveryFields.some(([key]) => record.deliveryDetails?.[key]) ||
+    record.earlyPaymentDiscount,
+  );
+  const access = useMemo<StudioAccess>(
+    () => ({
+      view,
+      mode: "view",
+      conditionValues: { [salesOrderPaymentsAvailableId]: payments.length > 0 },
+      canRead: (field) => field.readPermission === "sales.read",
+      canReadComponent: (component) => {
+        switch (component.id) {
+          case salesOrderStudioComponentIds.overview:
+            return hasTerms;
+          case salesOrderStudioComponentIds.positions:
+            return true;
+          case salesOrderStudioComponentIds.documents:
+            return documents.length > 0;
+          case salesOrderStudioComponentIds.payments:
+            return payments.length > 0;
+          default:
+            return false;
+        }
+      },
+      hasComponentLicense: (key) => key === "module:finance" && financeRead,
+    }),
+    [view, hasTerms, documents.length, payments.length, financeRead],
+  );
+  const activeLayout = studio.layout;
+  const layout = activeLayout?.nodes.some((node) =>
+    studioNodeReachable(node, access),
+  )
+    ? activeLayout
+    : standard;
+  const navigation = useStudioNavigation({
+    layout,
+    locale,
+    conditionValues: access.conditionValues,
+    conditionSources: view.conditionSources,
+    canOpen: (node) => studioNodeReachable(node, access),
+    syncUrl: detail,
+  });
+
+  useEffect(() => {
+    if (detail) heading.current?.focus();
+  }, [detail, record.id]);
+
+  const fields = {
+    [salesOrderStudioFieldIds.orderNumber]: record.reference,
+    [salesOrderStudioFieldIds.customerName]: record.customerName,
+    [salesOrderStudioFieldIds.createdAt]: (
+      <RecordDate
+        value={record.createdAt}
+        locale={locale}
+        timezone={project.timezone}
+      />
+    ),
+    [salesOrderStudioFieldIds.orderStatus]:
+      record.state && labels.states[record.state],
+    [salesOrderStudioFieldIds.currency]: record.currency,
+  };
+  const L = (de: string, en: string) => (locale === "de" ? de : en);
+  const runtime = (
+    <StudioLayoutRuntime
+      {...access}
+      layout={layout}
+      locale={locale}
+      navigation={detail ? navigation : undefined}
+      canWrite={() => false}
+      renderField={(node, field) => (
+        <dl className="record-detail min-w-0">
+          <div className="min-w-0">
+            <dt>{node.label ?? field.label[locale]}</dt>
+            <dd className="[overflow-wrap:anywhere]">
+              {fields[field.id as keyof typeof fields] ?? "—"}
+              {node.helpText && <p className="field-hint">{node.helpText}</p>}
+            </dd>
+          </div>
+        </dl>
+      )}
+      renderComponent={(_node, component) => {
+        switch (component.id) {
+          case salesOrderStudioComponentIds.overview:
+            return (
+              <div className="work-stack min-w-0">
+                <DocumentAddressDetails
+                  addresses={record.documentAddresses}
+                  L={L}
+                />
+                <DeliveryDetailsReadout
+                  details={record.deliveryDetails}
+                  L={L}
+                />
+                {record.earlyPaymentDiscount && (
+                  <dl className="record-detail">
+                    <EarlyPaymentDiscountFields
+                      discount={record.earlyPaymentDiscount}
+                      locale={locale}
+                    />
+                  </dl>
+                )}
+              </div>
+            );
+          case salesOrderStudioComponentIds.positions:
+            return (
+              <OrderPositions
+                lines={record.lines}
+                currency={record.currency}
+                locale={locale}
+              />
+            );
+          case salesOrderStudioComponentIds.documents:
+            return <OrderDocuments documents={documents} locale={locale} />;
+          case salesOrderStudioComponentIds.payments:
+            return (
+              <OrderDocuments documents={payments} locale={locale} payment />
+            );
+          default:
+            return null;
+        }
+      }}
+    />
+  );
+  return (
+    <div className="work-stack min-w-0">
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <h2
+            ref={heading}
+            tabIndex={detail ? -1 : undefined}
+            className="min-w-0 font-semibold [overflow-wrap:anywhere]"
+          >
+            {record.reference}
+          </h2>
+          {record.customerName && (
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              {record.customerName}
+            </span>
+          )}
+          {record.state && <Badge>{labels.states[record.state]}</Badge>}
+        </div>
+        <ErpStudioLayoutTools
+          projectId={project.id}
+          locale={locale}
+          viewKey={view.key}
+          returnTo={returnTo ?? (search ? `${pathname}?${search}` : pathname)}
+          active={studio.active}
+        />
+      </div>
+      {detail ? (
+        <RecordWorkspace navigation={navigation.rail}>
+          {runtime}
+        </RecordWorkspace>
+      ) : (
+        runtime
+      )}
+    </div>
+  );
+}
+
+function OrderPositions({
+  lines,
+  currency,
+  locale,
+}: {
+  lines: SalesRecord["lines"];
+  currency?: string;
+  locale: Locale;
+}) {
+  const labels = copy[locale];
+  if (!lines.length) return <Empty title={labels.emptyPositions} />;
+  return (
+    <div
+      className="table-wrap max-w-full"
+      role="region"
+      aria-label={labels.positions}
+      tabIndex={0}
+    >
+      <table className="table-plain-head" aria-label={labels.positions}>
+        <thead>
+          <tr>
+            <th scope="col">{labels.position}</th>
+            <th scope="col">{labels.description}</th>
+            {columns.map((column) => (
+              <th scope="col" className="text-right" key={column}>
+                {labels[column]}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map((line, index) => (
+            <tr key={line.id ?? index}>
+              <th scope="row">{line.position ?? index + 1}</th>
+              <td className="min-w-40 [overflow-wrap:anywhere]">
+                {line.articleName && line.articleName !== line.description && (
+                  <div className="font-medium">{line.articleName}</div>
+                )}
+                <div>{line.description}</div>
+              </td>
+              {columns.map((column) => (
+                <td
+                  key={column}
+                  className="whitespace-nowrap text-right tabular-nums"
+                >
+                  {line[column] ?? "—"}
+                  {column === "unitNet" &&
+                  line.unitNet !== undefined &&
+                  currency
+                    ? ` ${currency}`
+                    : null}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function OrderDocuments({
+  documents,
+  locale,
+  payment = false,
+}: {
+  documents: DocumentReference[];
+  locale: Locale;
+  payment?: boolean;
+}) {
+  const labels = copy[locale];
+  const { hrefOf } = useShell();
+  const title = payment ? labels.payments : labels.documents;
+  return (
+    <div
+      className="table-wrap max-w-full"
+      role="region"
+      aria-label={title}
+      tabIndex={0}
+    >
+      <table className="table-plain-head" aria-label={title}>
+        <thead>
+          <tr>
+            <th scope="col">{labels.document}</th>
+            <th scope="col">{labels.date}</th>
+            {payment && <th scope="col">{labels.payments}</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {documents.map((document) => (
+            <tr key={`${document.kind}:${document.id}`}>
+              <th
+                scope="row"
+                className="min-w-28 whitespace-normal [overflow-wrap:anywhere]"
+              >
+                <AppLink
+                  className="text-link"
+                  href={`${hrefOf("sales-record")}?${new URLSearchParams({ kind: document.kind, id: document.id })}`}
+                >
+                  {labels.kinds[document.kind]} {document.reference}
+                </AppLink>
+              </th>
+              <td className="whitespace-nowrap">
+                {document.documentDate ? (
+                  <RecordDate value={document.documentDate} locale={locale} />
+                ) : (
+                  "—"
+                )}
+              </td>
+              {payment && document.paymentStatus && (
+                <td>
+                  <Badge>{labels.payment[document.paymentStatus]}</Badge>
+                </td>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

@@ -13,6 +13,11 @@ import { quickArticleStudioView } from "../../../packages/studio/src/inventory-q
 import { quickPartnerStudioView } from "../../../packages/studio/src/crm-quick.ts";
 import { fullArticleStudioComponentIds } from "../../../packages/studio/src/inventory-full-components.ts";
 import { changeStudioLayoutType, migrateStudioLayout, walkStudioNodes } from "../../../packages/studio/src/layout.ts";
+import {
+  salesOrderDetailStudioView,
+  salesOrderQuickStudioView,
+  salesOrderStudioComponentIds,
+} from "../../../packages/studio/src/sales-order-record.ts";
 import type { StudioLayout } from "../../../packages/studio/src/layout.ts";
 import { makeAuth } from "../src/auth.ts";
 import {
@@ -805,6 +810,268 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           if (value === undefined) delete process.env[key];
           else process.env[key] = value;
         }
+      }
+    });
+
+    it("isolates independent Orders layouts, version history and profiles within Sales access", async () => {
+      const flags = {
+        ORBIT_STUDIO_ARTICLE: "false",
+        ORBIT_STUDIO_ARTICLE_FULL: "false",
+        ORBIT_STUDIO_PARTNER: "false",
+        ORBIT_STUDIO_PARTNER_FULL: "false",
+        ORBIT_STUDIO_QUICK_EDIT: "false",
+        ORBIT_STUDIO_CUSTOMERS: "false",
+        ORBIT_STUDIO_SUPPLIERS: "false",
+        ORBIT_STUDIO_SALES_WORKSPACES: "true",
+        ORBIT_STUDIO_PROFILES: "true",
+        ORBIT_SALES: "true",
+      };
+      const previous = Object.keys(flags).map(
+        (key) => [key, process.env[key]] as const,
+      );
+      Object.assign(process.env, flags);
+      let server: Awaited<ReturnType<typeof buildServer>> | undefined;
+      let flagOff: Awaited<ReturnType<typeof buildServer>> | undefined;
+      try {
+        const ordersServer = await buildServer();
+        server = ordersServer;
+        const project = await makeProject();
+        const sibling = await makeProject();
+        const disabled = await makeProject();
+        const foreign = await makeProject(isolatedWorkspace);
+        for (const target of [project, sibling, disabled, foreign]) {
+          await scoped(target.workspaceId, target.id, (tx) =>
+            tx.projectModule.create({
+              data: {
+                workspaceId: target.workspaceId,
+                projectId: target.id,
+                moduleId: "sales",
+                moduleVersion: "1.0.0",
+                enabled: target.id !== disabled.id,
+              },
+            }),
+          );
+        }
+        const request = (
+          path: string,
+          method: "GET" | "PUT" | "POST" = "GET",
+          body?: object,
+          target = project,
+          role: Role = "owner",
+        ) => call(target, path, method, body, role, ordersServer);
+        const active = (path: string, target = project, role: Role = "owner") =>
+          request(path + "/active", "GET", undefined, target, role);
+        const detail = `/studio/views/${salesOrderDetailStudioView.key}`;
+        const quick = `/studio/views/${salesOrderQuickStudioView.key}`;
+        const list = await response(request("/studio/views"));
+        expect(list.views.map(({ key }: { key: string }) => key).sort()).toEqual([
+          salesOrderDetailStudioView.key,
+          salesOrderQuickStudioView.key,
+        ]);
+        const views = [
+          { path: quick, view: salesOrderQuickStudioView, section: "positions" },
+          { path: detail, view: salesOrderDetailStudioView, section: "overview" },
+        ];
+        for (const { path, view, section } of views) {
+          expect(await response(active(path))).toMatchObject({
+            source: "standard",
+            layout: view.standardLayout,
+            profile: { level: "standard" },
+            canEdit: true,
+          });
+          const metadata = await response(request(path));
+          expect(metadata.definition.modes).toEqual(["view"]);
+          expect(metadata.definition.complexComponents).toContainEqual(
+            expect.objectContaining({
+              id: salesOrderStudioComponentIds.payments,
+              permission: "finance.read",
+              license: "module:finance",
+              preview: "synthetic",
+            }),
+          );
+          expect(metadata.fields).toHaveLength(view.fields.length);
+          await response(active(path, project, "viewer"), 403, "FORBIDDEN");
+          await response(active(path, project, "outsider"), 404, "NOT_FOUND");
+          await response(active(path, foreign), 404, "NOT_FOUND");
+          await response(active(path, disabled), 404, "MODULE_DISABLED");
+
+          const next = structuredClone(view.standardLayout);
+          const node = [...walkStudioNodes(next.nodes)].find(
+            ({ node }) => node.id === section,
+          )?.node;
+          if (node?.kind !== "tab" && node?.kind !== "navItem")
+            throw new Error("Missing order navigation section");
+          node.title = `Custom ${section}`;
+          const invalid = structuredClone(next);
+          const registered = [...walkStudioNodes(invalid.nodes)].find(
+            ({ node }) => node.kind === "registered",
+          )?.node;
+          if (registered?.kind !== "registered")
+            throw new Error("Missing registered order component");
+          registered.componentId = "sales.order.postPayment";
+          await response(
+            request(path + "/draft", "PUT", {
+              expectedRevision: 0,
+              layout: invalid,
+            }),
+            400,
+            "STUDIO_LAYOUT_INVALID",
+          );
+          const draft = { expectedRevision: 0, layout: next };
+          await response(request(path + "/draft", "PUT", draft));
+          await response(
+            request(path + "/draft", "PUT", draft),
+            409,
+            "STUDIO_REVISION_CONFLICT",
+          );
+          await response(
+            request(path + "/publish", "POST", { expectedRevision: 1 }),
+          );
+          expect(await response(active(path))).toMatchObject({
+            source: "published",
+            layout: next,
+          });
+          expect(await response(active(path, sibling))).toMatchObject({
+            source: "standard",
+            layout: view.standardLayout,
+          });
+          if (path === quick) {
+            expect(await response(active(detail))).toMatchObject({
+              source: "standard",
+              layout: salesOrderDetailStudioView.standardLayout,
+            });
+          }
+          await response(
+            request(path + "/restore-standard", "POST", { expectedRevision: 2 }),
+          );
+          expect(await response(active(path))).toMatchObject({
+            source: "standard",
+            layout: view.standardLayout,
+          });
+          await response(
+            request(path + "/restore", "POST", {
+              expectedRevision: 3,
+              revision: 2,
+            }),
+          );
+          expect(await response(active(path))).toMatchObject({
+            source: "published",
+            layout: next,
+          });
+          await response(
+            request(path + "/restore-standard", "POST", { expectedRevision: 4 }),
+          );
+        }
+
+        const profileLayout = structuredClone(
+          salesOrderQuickStudioView.standardLayout,
+        );
+        const positions = profileLayout.nodes[0];
+        if (positions?.kind !== "tabs" || positions.children[0]?.kind !== "tab")
+          throw new Error("Missing order tabs");
+        positions.children[0].title = "Project profile items";
+        const managed = await response(
+          request("/studio/profiles", "POST", {
+            document: {
+              schemaVersion: 1,
+              name: "Synthetic Orders forms profile",
+              defaultForProject: true,
+              policy: { personalForm: false },
+              views: [
+                {
+                  viewKey: salesOrderQuickStudioView.key,
+                  kind: "form",
+                  source: "configuration",
+                  configuration: profileLayout,
+                },
+              ],
+            },
+          }),
+        );
+        const profile = `/studio/profiles/${managed.id}`;
+        await response(
+          request(profile + "/publish", "POST", {
+            expectedRevision: managed.revision,
+          }),
+        );
+        expect(await response(active(quick, project, "editor"))).toMatchObject({
+          profile: {
+            level: "project-profile",
+            profileId: managed.id,
+            policy: { personalForm: false },
+          },
+          canEditPersonal: false,
+          layout: profileLayout,
+        });
+        expect(await response(active(detail))).toMatchObject({
+          profile: { level: "standard" },
+          layout: salesOrderDetailStudioView.standardLayout,
+        });
+        await authDb.projectMemberModuleRole.create({
+          data: {
+            workspaceId: project.workspaceId,
+            projectId: project.id,
+            userId: accounts.get("editor")!.id,
+            moduleId: "sales",
+            role: "none",
+          },
+        });
+        await response(
+          active(quick, project, "editor"),
+          404,
+          "MODULE_NOT_AVAILABLE",
+        );
+
+        await authDb.organizationModule.upsert({
+          where: {
+            workspaceId_moduleId: {
+              workspaceId: project.workspaceId,
+              moduleId: "sales",
+            },
+          },
+          create: {
+            workspaceId: project.workspaceId,
+            moduleId: "sales",
+            enabled: true,
+            changedBy: accounts.get("owner")!.id,
+          },
+          update: { enabled: true },
+        });
+        setEntitlementsResolver(() => ({ ...defaultEntitlements(), features: {} }));
+        process.env.ORBIT_ENTITLEMENT_MODE = "licensed";
+        expect(await response(active(quick))).toMatchObject({
+          canEdit: false,
+          profile: { level: "project-profile" },
+          layout: profileLayout,
+        });
+        expect(await response(request("/studio/views"))).toEqual({ views: [] });
+        await response(request(quick), 403, "STUDIO_ENTITLEMENT_REQUIRED");
+        setEntitlementsResolver(() => ({
+          ...defaultEntitlements(),
+          modulesAllowed: new Set(),
+          features: { studioDesigner: true },
+        }));
+        await response(active(detail), 403, "MODULE_ENTITLEMENT_REQUIRED");
+
+        setEntitlementsResolver();
+        process.env.ORBIT_ENTITLEMENT_MODE = "internal";
+        process.env.ORBIT_STUDIO_SALES_WORKSPACES = "false";
+        flagOff = await buildServer();
+        for (const { path } of views)
+          await response(
+            call(project, path + "/active", "GET", undefined, "owner", flagOff),
+            404,
+            "NOT_FOUND",
+          );
+      } finally {
+        setEntitlementsResolver();
+        process.env.ORBIT_ENTITLEMENT_MODE = "internal";
+        for (const [flag, value] of previous) {
+          if (value === undefined) delete process.env[flag];
+          else process.env[flag] = value;
+        }
+        await flagOff?.close();
+        await server?.close();
       }
     });
 

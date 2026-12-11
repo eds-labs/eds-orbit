@@ -176302,6 +176302,7 @@ export interface operations {
                         /** @enum {string} */
                         kind: "offer" | "order" | "delivery" | "invoice";
                         reference: string;
+                        customerName?: string;
                         /** Format: date-time */
                         createdAt: string;
                         /** @enum {string} */
@@ -176368,10 +176369,25 @@ export interface operations {
                             kind: "offer" | "order" | "delivery" | "invoice";
                             reference: string;
                         };
+                        relatedDocuments?: {
+                            /** @enum {string} */
+                            kind: "delivery" | "invoice";
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                            /** Format: date */
+                            documentDate?: string;
+                            /** @enum {string} */
+                            paymentStatus?: "open" | "partially_paid" | "settled";
+                        }[];
                         lines: {
                             description: string;
                             quantity: number;
                             unitNet?: string;
+                            /** Format: uuid */
+                            id?: string;
+                            position?: number;
+                            articleName?: string;
                             reserved?: number;
                             delivered?: number;
                             canceled?: number;
@@ -176392,6 +176408,7 @@ export interface operations {
                         /** @enum {string} */
                         kind: "offer" | "order" | "delivery" | "invoice";
                         reference: string;
+                        customerName?: string;
                         /** Format: date-time */
                         createdAt: string;
                         /** @enum {string} */
@@ -176458,10 +176475,25 @@ export interface operations {
                             kind: "offer" | "order" | "delivery" | "invoice";
                             reference: string;
                         };
+                        relatedDocuments?: {
+                            /** @enum {string} */
+                            kind: "delivery" | "invoice";
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                            /** Format: date */
+                            documentDate?: string;
+                            /** @enum {string} */
+                            paymentStatus?: "open" | "partially_paid" | "settled";
+                        }[];
                         lines: {
                             description: string;
                             quantity: number;
                             unitNet?: string;
+                            /** Format: uuid */
+                            id?: string;
+                            position?: number;
+                            articleName?: string;
                             reserved?: number;
                             delivered?: number;
                             canceled?: number;

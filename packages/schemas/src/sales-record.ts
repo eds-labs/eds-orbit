@@ -31,9 +31,18 @@ const earlyPaymentDiscount = paymentTermSnapshot.shape.discount
     until: z.iso.date().optional(),
   });
 
+const salesRelatedDocument = z.object({
+  kind: z.enum(["delivery", "invoice"]),
+  id: z.uuid(),
+  reference: z.string(),
+  documentDate: z.iso.date().optional(),
+  paymentStatus: z.enum(["open", "partially_paid", "settled"]).optional(),
+});
+
 export const salesRecordView = z.object({
   ...salesRecordParams.shape,
   reference: z.string(),
+  customerName: z.string().optional(),
   createdAt: z.iso.datetime(),
   state: z.enum(["accepted", "open", "closed"]).optional(),
   revision: z.int().positive().optional(),
@@ -47,9 +56,13 @@ export const salesRecordView = z.object({
   total: z.string().optional(),
   pdfAvailable: z.boolean().optional(),
   source: salesRecordParams.extend({ reference: z.string() }).optional(),
+  relatedDocuments: z.array(salesRelatedDocument).optional(),
   lines: z
     .array(
       line.extend({
+        id: z.uuid().optional(),
+        position: z.int().positive().optional(),
+        articleName: z.string().optional(),
         reserved: z.int().optional(),
         delivered: z.int().optional(),
         canceled: z.int().optional(),

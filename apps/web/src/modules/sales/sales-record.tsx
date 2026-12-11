@@ -24,6 +24,7 @@ import {
 import { financePath, salesOrdersResume } from "./api";
 import { DeliveryDetailsReadout } from "./delivery-details";
 import { DocumentAddressDetails } from "./document-address-fields";
+import { OrderRecordContent } from "./order-record";
 
 const labels = {
   de: {
@@ -141,12 +142,14 @@ export function SalesRecordView() {
       </PageHead>
       {!allowed || !selected.success ? (
         <Alert>{copy.unavailable}</Alert>
-      ) : visible ? (
+      ) : !visible ? null : selected.data.kind === "order" ? (
+        <OrderRecordContent id={selected.data.id} mode="detail" />
+      ) : (
         <RecordContent
           key={`${project.id}:${selected.data.kind}:${selected.data.id}:${sales.access}:${revision}`}
           {...selected.data}
         />
-      ) : null}
+      )}
     </div>
   );
 }

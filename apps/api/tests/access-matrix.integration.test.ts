@@ -5,6 +5,10 @@ import { authDb, closeDatabase } from "../../../packages/db/src/index.ts";
 import { collections } from "../../../packages/schemas/src/index.ts";
 import { quickArticleStudioViewKey } from "../../../packages/studio/src/inventory-quick.ts";
 import { quickPartnerStudioViewKey } from "../../../packages/studio/src/crm-quick.ts";
+import {
+  salesOrderDetailStudioViewKey,
+  salesOrderQuickStudioViewKey,
+} from "../../../packages/studio/src/sales-order-record.ts";
 import { makeAuth } from "../src/auth.ts";
 import { CLIENT_IP_HEADER } from "../src/client-ip.ts";
 import { buildServer } from "../src/server.ts";
@@ -253,8 +257,13 @@ describe.skipIf(!enabled)("Route × role access matrix", () => {
         url: fill(template.replace("{action}", name)),
       }));
     if (template.includes("/studio/views/{viewKey}")) {
-      const quickViews = [quickArticleStudioViewKey, quickPartnerStudioViewKey];
-      return [template, ...quickViews.map((key) => template.replace("{viewKey}", key))]
+      const recordViews = [
+        quickArticleStudioViewKey,
+        quickPartnerStudioViewKey,
+        salesOrderQuickStudioViewKey,
+        salesOrderDetailStudioViewKey,
+      ];
+      return [template, ...recordViews.map((key) => template.replace("{viewKey}", key))]
         .map((path) => ({ key: `${method} ${path}`, url: fill(path) }));
     }
     return [{ key: `${method} ${template}`, url: fill(template) }];

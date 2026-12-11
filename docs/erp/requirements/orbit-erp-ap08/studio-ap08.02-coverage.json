@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.02",
+  "module": "sales",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "layoutVersion": 2,
+  "source": "GET /api/projects/:projectId/finance/sales/records/order/:id",
+  "views": [
+    {
+      "viewKey": "sales.order.quick",
+      "layoutType": "tabs",
+      "modes": ["view"],
+      "sections": ["positions", "documents", "overview", "payments"],
+      "defaultSection": "positions"
+    },
+    {
+      "viewKey": "sales.order.detail",
+      "layoutType": "tree",
+      "modes": ["view"],
+      "sections": ["overview", "positions", "documents", "payments"],
+      "defaultSection": "positions"
+    }
+  ],
+  "requiredPermissions": {
+    "runtime": "sales.read",
+    "designer": "Studio designer entitlement and eligible project role with sales.read",
+    "layoutWrite": "Studio designer entitlement and eligible project role with sales.write"
+  },
+  "fields": [
+    {
+      "id": "sales.order.orderNumber",
+      "binding": "orderNumber",
+      "status": "read-only",
+      "source": "Sales order reference"
+    },
+    {
+      "id": "sales.order.customerName",
+      "binding": "customerName",
+      "status": "read-only",
+      "source": "Historical Sales offer recipient name"
+    },
+    {
+      "id": "sales.order.createdAt",
+      "binding": "createdAt",
+      "status": "read-only",
+      "source": "Sales order creation time"
+    },
+    {
+      "id": "sales.order.orderStatus",
+      "binding": "orderStatus",
+      "status": "read-only",
+      "source": "Persisted Sales order state"
+    },
+    {
+      "id": "sales.order.currency",
+      "binding": "currency",
+      "status": "read-only",
+      "source": "Sales order currency"
+    }
+  ],
+  "components": [
+    {
+      "id": "sales.order.overview",
+      "status": "native",
+      "permission": "sales.read",
+      "source": "Historical document addresses, delivery details and terms",
+      "owner": "sales",
+      "dataNeeds": ["sales.order.header"],
+      "modes": ["view"],
+      "preview": "synthetic"
+    },
+    {
+      "id": "sales.order.positions",
+      "status": "native",
+      "permission": "sales.read",
+      "source": "Order lines and native read-only delivered, reserved and outstanding quantities",
+      "owner": "sales",
+      "dataNeeds": ["sales.order.lines"],
+      "modes": ["view"],
+      "preview": "synthetic"
+    },
+    {
+      "id": "sales.order.documents",
+      "status": "native",
+      "permission": "sales.read",
+      "source": "Available Sales offer, delivery notes and issued Sales invoices",
+      "owner": "sales",
+      "dataNeeds": ["sales.order.documents"],
+      "modes": ["view"],
+      "preview": "synthetic"
+    },
+    {
+      "id": "sales.order.payments",
+      "status": "dependency",
+      "permission": "finance.read",
+      "license": "module:finance",
+      "source": "Finance-owned settlement status on authorized linked invoices",
+      "presentation": "Hidden when Finance access or projected payment data is unavailable",
+      "owner": "finance",
+      "dataNeeds": ["sales.order.documents.paymentStatus"],
+      "modes": ["view"],
+      "preview": "synthetic"
+    }
+  ],
+  "condition": {
+    "id": "sales.order.paymentsAvailable",
+    "type": "boolean"
+  },
+  "exceptions": [
+    {
+      "id": "orderIdentity",
+      "status": "protected",
+      "reason": "Project-scoped order identity and stable native header outside layout customization"
+    },
+    {
+      "id": "selectionAndReturn",
+      "status": "native",
+      "reason": "Record opener, browser URL, table filters, page, scroll, selection and focus belong to the owning workspace"
+    },
+    {
+      "id": "relatedSourceLinks",
+      "status": "protected",
+      "reason": "Native links resolve only actual source references through existing record access checks"
+    },
+    {
+      "id": "lifecycleActions",
+      "status": "protected",
+      "reason": "Sales, Logistics and Finance retain domain mutations. These order views only read data"
+    },
+    {
+      "id": "documentFlowAndFinancePosting",
+      "status": "dependency",
+      "reason": "Graphical document flow and Finance posting belong to their own APs"
+    },
+    {
+      "id": "inventoryAndConfirmationHistory",
+      "status": "dependency",
+      "reason": "Inventory stock details and confirmation history require their own authorized projections. The current record uses only existing Sales quantities and native source references."
+    }
+  ],
+  "tests": [
+    "packages/studio/src/sales-order-record.test.ts",
+    "apps/api/tests/orbit-studio.integration.test.ts",
+    "apps/web/tests/ap08-order-record.spec.ts"
+  ],
+  "readOwnership": {
+    "fields": "sales",
+    "defaultComponentOwner": "sales",
+    "transactions": "No domain write operations. Studio revisions and profiles use the existing Platform service."
+  }
+}

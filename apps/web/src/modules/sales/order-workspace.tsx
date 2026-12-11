@@ -27,6 +27,9 @@ import {
 import { studioVisibleColumns } from "@/platform/studio/table-columns";
 import { AppLink } from "@/platform/ui/app-link";
 import { PageHead } from "@/platform/ui/collection";
+import { MasterDetailWorkspace } from "@/platform/ui/master-detail-workspace";
+import { salesOrderQuickStudioView } from "../../../../../packages/studio/src/sales-order-record";
+import { OrderRecordContent } from "./order-record";
 import {
   ConfigurableTable,
   RecordWorkspace,
@@ -70,7 +73,7 @@ type OrderVisit = {
   sort: OrderSort;
   orderId: string;
   selected: string[];
-  scroll: { x: number; y: number };
+  scroll: { x: number; y: number; masterTop: number };
 };
 
 const visits = new Map<string, OrderVisit>();
@@ -235,7 +238,7 @@ function OrderWorklist({
   studio?: StudioTableModel;
   layout: StudioTableLayout;
 }) {
-  const { locale, project, revision } = useWorkspace();
+  const { identity, locale, project, revision } = useWorkspace();
   const { hrefOf } = useShell();
   const params = useSearchParams();
   const [visit] = useState(() =>
@@ -261,6 +264,7 @@ function OrderWorklist({
   );
   const [missing, setMissing] = useState(false);
   const tableRegion = useRef<HTMLDivElement>(null);
+  const masterRef = useRef<HTMLDivElement>(null);
   const returning = useRef(Boolean(visit));
 
   const L = (de: string, en: string) => (locale === "de" ? de : en);
@@ -309,7 +313,10 @@ function OrderWorklist({
       const url = new URL(window.location.href);
       url.searchParams.delete(salesOrdersResume);
       window.history.replaceState(null, "", url);
-      if (restored) window.scrollTo(restored.scroll.x, restored.scroll.y);
+      if (restored) {
+        window.scrollTo(restored.scroll.x, restored.scroll.y);
+        masterRef.current?.scrollTo(0, restored.scroll.masterTop);
+      }
       const button =
         restored &&
         tableRegion.current?.querySelector<HTMLButtonElement>(
@@ -317,7 +324,6 @@ function OrderWorklist({
         );
       if (button) {
         button.focus({ preventScroll: true });
-        button.scrollIntoView({ block: "nearest", inline: "nearest" });
       } else {
         setMissing(true);
         tableRegion.current?.focus();
@@ -377,7 +383,11 @@ function OrderWorklist({
       sort,
       orderId,
       selected: visibleMarked.map(({ id }) => id),
-      scroll: { x: window.scrollX, y: window.scrollY },
+      scroll: {
+        x: window.scrollX,
+        y: window.scrollY,
+        masterTop: masterRef.current?.scrollTop ?? 0,
+      },
     });
     const url = new URL(window.location.href);
     url.searchParams.set(salesOrdersResume, "1");
@@ -527,6 +537,146 @@ function OrderWorklist({
       })}`
     : "";
 
+  const tableAndPager = (
+    <>
+      <div
+        ref={tableRegion}
+        data-testid="sales-orders-table"
+        tabIndex={-1}
+        role="group"
+        aria-label={title}
+        className={styles.table}
+      >
+        {error ? (
+          <Alert kind="error">
+            {[401, 403, 404].includes(error.status) ? (
+              L(
+                "Die Auftragsliste ist für dich nicht verfügbar.",
+                "The order list is unavailable to you.",
+              )
+            ) : (
+              <>
+                <p>
+                  {L(
+                    "Aufträge konnten nicht geladen werden.",
+                    "Could not load orders.",
+                  )}
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={resource.refresh}
+                >
+                  {L("Erneut versuchen", "Try again")}
+                </Button>
+              </>
+            )}
+          </Alert>
+        ) : (
+          <ConfigurableTable
+            label={title}
+            rows={items}
+            columns={columns}
+            view={view}
+            defaults={view}
+            presentation={{
+              id: studio ? salesOrderListTable.id : undefined,
+              className: studioTableClassName(layout),
+              sortColumns,
+              columnStyle: (id) => studioColumnStyle(visibleColumns, id),
+              pin: (id) => optionsById.get(id)?.pin,
+              format: (id) => optionsById.get(id)?.format,
+              align: (id) => {
+                const value = optionsById.get(id)?.align;
+                return value === "left"
+                  ? "start"
+                  : value === "right"
+                    ? "end"
+                    : value;
+              },
+            }}
+            onViewChange={changeSort}
+            rowId={(row) => row.id}
+            rowLabel={(row) => row.orderNumber}
+            selectedId={active?.id ?? null}
+            onSelect={(row) => setSelectedId(row.id)}
+            loading={pending}
+            locale={locale}
+            scrollKey={`${scope}:${path}`}
+            empty={
+              pending ? (
+                <Loading
+                  label={L("Aufträge werden geladen …", "Loading orders…")}
+                />
+              ) : (
+                <Empty
+                  title={L("Keine Aufträge gefunden", "No orders found")}
+                />
+              )
+            }
+          />
+        )}
+      </div>
+      {!pending && list && (
+        <div className={styles.pager}>
+          <span role="status">
+            {list.total > 0
+              ? L(
+                  `${number.format((list.page - 1) * list.pageSize + 1)}–${number.format((list.page - 1) * list.pageSize + items.length)} von ${number.format(list.total)} Aufträgen`,
+                  `${number.format((list.page - 1) * list.pageSize + 1)}–${number.format((list.page - 1) * list.pageSize + items.length)} of ${number.format(list.total)} orders`,
+                )
+              : L("0 Aufträge", "0 orders")}
+          </span>
+          <label className={styles.pageSize}>
+            {L("Zeilen pro Seite", "Rows per page")}
+            <select
+              className="input"
+              value={list.pageSize}
+              onChange={(event) =>
+                changeQuery({ pageSize: Number(event.currentTarget.value) })
+              }
+            >
+              {pageSizes.map((size) => (
+                <option key={size}>{size}</option>
+              ))}
+            </select>
+          </label>
+          {lastPage > 1 && (
+            <nav
+              className={styles.pageButtons}
+              aria-label={L("Auftragsseiten", "Order pages")}
+            >
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={list.page === 1}
+                onClick={() => changeQuery({ page: list.page - 1 })}
+              >
+                {L("Vorherige Seite", "Previous page")}
+              </Button>
+              <span>
+                {L(
+                  `Seite ${list.page} von ${lastPage}`,
+                  `Page ${list.page} of ${lastPage}`,
+                )}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={list.page === lastPage}
+                onClick={() => changeQuery({ page: list.page + 1 })}
+              >
+                {L("Nächste Seite", "Next page")}
+              </Button>
+            </nav>
+          )}
+        </div>
+      )}
+    </>
+  );
+
   return (
     <RecordWorkspace
       navigation={
@@ -588,7 +738,7 @@ function OrderWorklist({
             )}
           </Alert>
         )}
-        {(active || visibleMarked.length > 0) && (
+        {visibleMarked.length > 0 && (
           <div className={styles.actions}>
             <span role="status">
               {visibleMarked.length > 0 &&
@@ -607,155 +757,55 @@ function OrderWorklist({
                 {L("Auswahl aufheben", "Clear selection")}
               </Button>
             )}
-            {active && (
-              <Button asChild size="sm" variant="outline">
-                <AppLink
-                  href={activeRecordHref}
-                  prefetch={false}
-                  onNavigate={() => rememberOpen(active.id)}
-                >
-                  <ExternalLink size={16} aria-hidden="true" />
-                  {L("Auftrag öffnen", "Open order")}
-                </AppLink>
-              </Button>
-            )}
           </div>
         )}
-        <div
-          ref={tableRegion}
-          data-testid="sales-orders-table"
-          tabIndex={-1}
-          role="group"
-          aria-label={title}
-          className={styles.table}
-        >
-          {error ? (
-            <Alert kind="error">
-              {[401, 403, 404].includes(error.status) ? (
-                L(
-                  "Die Auftragsliste ist für dich nicht verfügbar.",
-                  "The order list is unavailable to you.",
-                )
-              ) : (
-                <>
-                  <p>
-                    {L(
-                      "Aufträge konnten nicht geladen werden.",
-                      "Could not load orders.",
-                    )}
-                  </p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={resource.refresh}
+        <MasterDetailWorkspace
+          scope={{
+            userId: identity.user.id,
+            workspaceId: project.workspaceId,
+            projectId: project.id,
+            viewKey: salesOrderQuickStudioView.key,
+          }}
+          locale={locale}
+          master={tableAndPager}
+          masterRef={masterRef}
+          masterLabel={L("Auftragsliste", "Order list")}
+          detail={
+            active ? (
+              <OrderRecordContent
+                key={active.id}
+                id={active.id}
+                mode="quick"
+                returnTo={orderHref}
+              />
+            ) : null
+          }
+          detailLabel={L("Auftrags-Schnellansicht", "Order quick view")}
+          detailActive={Boolean(active)}
+          detailTitle={
+            active && (
+              <div className={styles.actions}>
+                <span>{L("Schnellansicht", "Quick view")}</span>
+                <Button asChild size="sm" variant="outline">
+                  <AppLink
+                    href={activeRecordHref}
+                    prefetch={false}
+                    onNavigate={() => rememberOpen(active.id)}
+                    className={styles.openOrder}
                   >
-                    {L("Erneut versuchen", "Try again")}
-                  </Button>
-                </>
-              )}
-            </Alert>
-          ) : (
-            <ConfigurableTable
-              label={title}
-              rows={items}
-              columns={columns}
-              view={view}
-              defaults={view}
-              presentation={{
-                id: studio ? salesOrderListTable.id : undefined,
-                className: studioTableClassName(layout),
-                sortColumns,
-                columnStyle: (id) => studioColumnStyle(visibleColumns, id),
-                pin: (id) => optionsById.get(id)?.pin,
-                format: (id) => optionsById.get(id)?.format,
-                align: (id) => {
-                  const value = optionsById.get(id)?.align;
-                  return value === "left"
-                    ? "start"
-                    : value === "right"
-                      ? "end"
-                      : value;
-                },
-              }}
-              onViewChange={changeSort}
-              rowId={(row) => row.id}
-              rowLabel={(row) => row.orderNumber}
-              selectedId={active?.id ?? null}
-              onSelect={(row) => setSelectedId(row.id)}
-              loading={pending}
-              locale={locale}
-              scrollKey={`${scope}:${path}`}
-              empty={
-                pending ? (
-                  <Loading
-                    label={L("Aufträge werden geladen …", "Loading orders…")}
-                  />
-                ) : (
-                  <Empty
-                    title={L("Keine Aufträge gefunden", "No orders found")}
-                  />
-                )
-              }
-            />
+                    <ExternalLink size={16} aria-hidden="true" />
+                    {L("Auftrag öffnen", "Open order")}
+                  </AppLink>
+                </Button>
+              </div>
+            )
+          }
+          dividerLabel={L(
+            "Höhe der Auftrags-Schnellansicht ändern",
+            "Resize order quick view",
           )}
-        </div>
-        {!pending && list && (
-          <div className={styles.pager}>
-            <span role="status">
-              {list.total > 0
-                ? L(
-                    `${number.format((list.page - 1) * list.pageSize + 1)}–${number.format((list.page - 1) * list.pageSize + items.length)} von ${number.format(list.total)} Aufträgen`,
-                    `${number.format((list.page - 1) * list.pageSize + 1)}–${number.format((list.page - 1) * list.pageSize + items.length)} of ${number.format(list.total)} orders`,
-                  )
-                : L("0 Aufträge", "0 orders")}
-            </span>
-            <label className={styles.pageSize}>
-              {L("Zeilen pro Seite", "Rows per page")}
-              <select
-                className="input"
-                value={list.pageSize}
-                onChange={(event) =>
-                  changeQuery({ pageSize: Number(event.currentTarget.value) })
-                }
-              >
-                {pageSizes.map((size) => (
-                  <option key={size}>{size}</option>
-                ))}
-              </select>
-            </label>
-            {lastPage > 1 && (
-              <nav
-                className={styles.pageButtons}
-                aria-label={L("Auftragsseiten", "Order pages")}
-              >
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={list.page === 1}
-                  onClick={() => changeQuery({ page: list.page - 1 })}
-                >
-                  {L("Vorherige Seite", "Previous page")}
-                </Button>
-                <span>
-                  {L(
-                    `Seite ${list.page} von ${lastPage}`,
-                    `Page ${list.page} of ${lastPage}`,
-                  )}
-                </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={list.page === lastPage}
-                  onClick={() => changeQuery({ page: list.page + 1 })}
-                >
-                  {L("Nächste Seite", "Next page")}
-                </Button>
-              </nav>
-            )}
-          </div>
-        )}
+          resizeOnMobile
+        />
       </OrderPage>
     </RecordWorkspace>
   );

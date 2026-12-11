@@ -100,6 +100,7 @@
     display: grid;
   }
 
+  .openOrder,
   .table :global(.row-button),
   .rowCheck,
   .pageButtons button {

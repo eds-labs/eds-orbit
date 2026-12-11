@@ -1,5 +1,5 @@
-/** Synthetic AP08.01 browser fixture. Uses this worktree's local Postgres only. */
-import { randomBytes, randomUUID } from "node:crypto";
+/** Synthetic AP08 Sales Orders browser fixture. Uses this worktree's local Postgres only. */
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import {
   loadWorktreeTestEnv,
@@ -44,7 +44,7 @@ Object.assign(process.env, {
   ORBIT_STUDIO_SUPPLIERS: "false",
   ORBIT_STUDIO_TABLES: "false",
   ORBIT_STUDIO_QUICK_EDIT: "false",
-  ORBIT_STUDIO_PROFILES: "false",
+  ORBIT_STUDIO_PROFILES: String(mode === "studio"),
   LOG_LEVEL: "warn",
 });
 
@@ -87,7 +87,7 @@ if (operation === "seed") {
       })),
     });
     const tenant = { workspaceId: workspace.id, projectId: project.id };
-    await scoped(workspace.id, project.id, async (tx) => {
+    const orderRecord = await scoped(workspace.id, project.id, async (tx) => {
       await tx.projectModule.createMany({
         data: ["sales", "finance"].map((moduleId) => ({
           ...tenant,
@@ -122,6 +122,7 @@ if (operation === "seed") {
         const closed = number % 3 === 0;
         return {
           orderId: randomUUID(),
+          lineId: randomUUID(),
           offerId: randomUUID(),
           externalKey: `AP08-ORDER-${String(number).padStart(3, "0")}`,
           closed,
@@ -169,21 +170,91 @@ if (operation === "seed") {
         })),
       });
       await tx.financeSaleLine.createMany({
-        data: records.map(({ orderId, closed, line }) => ({
+        data: records.map(({ orderId, lineId, externalKey, closed, line }) => ({
           ...tenant,
-          id: randomUUID(),
+          id: lineId,
           orderId,
           position: 0,
           ...line,
+          delivered: externalKey === "AP08-ORDER-026" ? 1 : 0,
           canceled: closed ? 1 : 0,
         })),
       });
+      const record = records[25]!;
+      const delivery = await tx.financeDelivery.create({
+        data: {
+          ...tenant,
+          id: randomUUID(),
+          orderId: record.orderId,
+          externalKey: "AP08-SYNTHETIC-DELIVERY",
+          requestHash: "ap08-browser-fixture",
+          deliveredOn: createdAt,
+          lines: [{ lineId: record.lineId, quantity: 1 }],
+        },
+      });
+      const invoice = await tx.financeInvoice.create({
+        data: {
+          ...tenant,
+          id: randomUUID(),
+          kind: "invoice",
+          direction: "receivable",
+          counterpartyId: partner.id,
+          number: "AP08-BOOKED-INVOICE",
+          issueDate: createdAt,
+          currency: "EUR",
+          netMicros: 30_000_000n,
+          taxMicros: 5_700_000n,
+          totalMicros: 35_700_000n,
+          status: "partially_paid",
+        },
+      });
+      const issuer = await tx.financeIssuerRelease.create({
+        data: {
+          ...tenant,
+          id: randomUUID(),
+          profileVersion: 1,
+          approvedBy: user.id,
+          snapshot: { name: "Synthetic issuer", country: "DE" },
+        },
+      });
+      const pdf = readFileSync(
+        new URL(
+          "../apps/api/tests/fixtures/finance/invoice.pdf",
+          import.meta.url,
+        ),
+      );
+      const issued = await tx.financeIssuedInvoice.create({
+        data: {
+          ...tenant,
+          id: randomUUID(),
+          number: "AP08-SYNTHETIC-INVOICE",
+          issuerReleaseId: issuer.id,
+          deliveryId: delivery.id,
+          invoiceId: invoice.id,
+          snapshot: { issueDate: "2026-01-15" },
+          pdf,
+          sha256: createHash("sha256").update(pdf).digest("hex"),
+        },
+      });
+      return {
+        id: record.orderId,
+        number: record.externalKey,
+        offerId: record.offerId,
+        deliveryId: delivery.id,
+        invoiceId: issued.id,
+      };
     });
     mkdirSync(directory, { recursive: true, mode: 0o700 });
-    writeFileSync(fixtureFile, JSON.stringify({ email, password, ...tenant }), {
-      mode: 0o600,
-    });
-    console.log("Seeded 126 isolated synthetic Sales orders");
+    writeFileSync(
+      fixtureFile,
+      JSON.stringify({ email, password, ...tenant, orderRecord }),
+      {
+        mode: 0o600,
+      },
+    );
+    console.log(
+      "Seeded 126 isolated synthetic Sales orders and one linked document chain",
+    );
   } finally {
     await closeDatabase();
   }
@@ -205,7 +276,7 @@ if (operation === "seed") {
   const { buildServer } = await import("../apps/api/src/server.ts");
   const api = await buildServer();
   await api.listen({ port: 4321, host: "127.0.0.1" });
-  console.log(`AP08.01 browser fixture ready (${mode})`);
+  console.log(`AP08 browser fixture ready (${mode})`);
   let stopping = false;
   for (const signal of ["SIGINT", "SIGTERM"] as const)
     process.once(signal, async () => {

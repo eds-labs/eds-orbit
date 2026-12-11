@@ -11,6 +11,7 @@ import type {
 } from "../../../../../packages/schemas/src/sales-record.ts";
 import { DomainError } from "../../shared.ts";
 import { salesDocumentAddresses } from "../../../../../packages/schemas/src/sales-document-addresses.ts";
+import { readIssuedPaymentStates } from "../finance/contract.ts";
 import { offerDeliveryDetails } from "./delivery-details.ts";
 import { orderOutstanding } from "./service.ts";
 
@@ -21,6 +22,10 @@ const snapshotLine = z.object({
 });
 const snapshot = z
   .object({
+    recipient: z
+      .object({ name: z.string().trim().min(1) })
+      .optional()
+      .catch(undefined),
     currency: z
       .string()
       .regex(/^[A-Z]{3,5}$/)
@@ -65,6 +70,58 @@ const deliveryLines = z
 function found<T>(row: T | null): T {
   if (!row) throw new DomainError("NOT_FOUND", 404);
   return row;
+}
+
+type OrderDocument = NonNullable<SalesRecord["relatedDocuments"]>[number];
+
+/** Project only references within the selected order, without reading PDFs. */
+async function orderDocuments(
+  tx: DbTx,
+  s: Scope,
+  orderId: string,
+): Promise<OrderDocument[]> {
+  const rows = await tx.$queryRaw<
+    Array<{
+      kind: OrderDocument["kind"];
+      id: string;
+      reference: string;
+      documentDate: string | null;
+      financeId: string | null;
+    }>
+  >`
+    WITH deliveries AS (
+      SELECT id, "externalKey", "createdAt", "deliveredOn"
+      FROM "FinanceDelivery"
+      WHERE "workspaceId" = ${s.workspaceId}::uuid
+        AND "projectId" = ${s.projectId}::uuid
+        AND "orderId" = ${orderId}::uuid
+    )
+    SELECT 'delivery' AS kind, id, "externalKey" AS reference, "createdAt",
+           to_char("deliveredOn", 'YYYY-MM-DD') AS "documentDate", NULL::uuid AS "financeId"
+    FROM deliveries
+    UNION ALL
+    SELECT 'invoice', issued.id, issued.number, issued."createdAt",
+           issued.snapshot->>'issueDate', issued."invoiceId"
+    FROM deliveries
+    JOIN "FinanceIssuedInvoice" issued ON issued."deliveryId" = deliveries.id
+      AND issued."workspaceId" = ${s.workspaceId}::uuid
+      AND issued."projectId" = ${s.projectId}::uuid
+    ORDER BY "createdAt" DESC, kind, id
+  `;
+  const financeIds = rows.flatMap(({ financeId }) =>
+    financeId ? [financeId] : [],
+  );
+  const settlement = financeIds.length
+    ? await readIssuedPaymentStates(tx, s, financeIds)
+    : null;
+  const date = z.iso.date();
+  return rows.map(({ kind, id, reference, documentDate, financeId }) => ({
+    kind,
+    id,
+    reference,
+    documentDate: date.safeParse(documentDate).data,
+    paymentStatus: financeId ? settlement?.get(financeId) : undefined,
+  }));
 }
 
 /** One native Sales record, after current Sales authorization. */
@@ -123,6 +180,9 @@ export async function readSalesRecord(
       const positions = await tx.financeSaleLine.findMany({
         where: { ...tenant, orderId: id },
         select: {
+          id: true,
+          position: true,
+          articleName: true,
           description: true,
           quantity: true,
           unitNet: true,
@@ -133,13 +193,13 @@ export async function readSalesRecord(
         orderBy: { position: "asc" },
         take: 100,
       });
-      const { currency, paymentConditions, documentAddresses } = snapshot.parse(
-        offer.snapshot,
-      );
+      const { recipient, currency, paymentConditions, documentAddresses } =
+        snapshot.parse(offer.snapshot);
       return {
         kind,
         id,
         reference: order.externalKey,
+        customerName: recipient?.name,
         createdAt: order.createdAt.toISOString(),
         state:
           order.status === "open" || order.status === "closed"
@@ -151,8 +211,11 @@ export async function readSalesRecord(
         documentAddresses,
         deliveryDetails:
           (await offerDeliveryDetails(tx, s, offer.id)) ?? undefined,
-        lines: positions.map((line) => ({
+        relatedDocuments: await orderDocuments(tx, s, id),
+        lines: positions.map(({ position, articleName, ...line }) => ({
           ...line,
+          ...(position >= 0 ? { position: position + 1 } : {}),
+          articleName: articleName ?? undefined,
           outstanding: orderOutstanding(line),
         })),
       };

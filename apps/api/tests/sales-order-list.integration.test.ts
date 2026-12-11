@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { authDb, scoped } from "../../../packages/db/src/index.ts";
 import { salesOrderListView } from "../../../packages/schemas/src/sales-order-list.ts";
+import { salesRecordView } from "../../../packages/schemas/src/sales-record.ts";
 import { makeAuth } from "../src/auth.ts";
 import { buildServer } from "../src/server.ts";
 import {
@@ -80,6 +81,18 @@ async function seedOrders(
         externalKey: orderNumber,
       })),
     });
+    const article =
+      count > 5
+        ? await tx.inventoryArticle.create({
+            data: {
+              ...tenant,
+              id: randomUUID(),
+              sku: `${prefix}-article`,
+              name: "Current article name",
+              unit: "piece",
+            },
+          })
+        : null;
     await tx.financeSaleLine.createMany({
       data: ids.map(({ id, lineId }, index) => ({
         ...tenant,
@@ -91,6 +104,9 @@ async function seedOrders(
         quantity: 3,
         unitNet: "1.25",
         taxBasisPoints: 0,
+        ...(index === 5 && article
+          ? { articleId: article.id, articleName: "Frozen article name" }
+          : {}),
         delivered: [1, 0, 3, 0, 3, 2][index] ?? 0,
         canceled: index === 5 ? 1 : 0,
       })),
@@ -169,7 +185,7 @@ async function seedOrders(
 }
 
 describe.skipIf(!process.env.TEST_DATABASE_URL)(
-  "AP08.01 Sales order list",
+  "AP08 Sales order list and record",
   () => {
     let app: Awaited<ReturnType<typeof buildServer>>;
     let workspaceId: string;
@@ -205,6 +221,15 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(result.body).not.toContain(privateText);
       expect(result.body).not.toContain("FINANCE-PRIVATE");
       return salesOrderListView.parse(result.json());
+    }
+
+    function setFinanceActivated(enabled: boolean) {
+      return scoped(workspaceId, project, (tx) =>
+        tx.projectModule.updateMany({
+          where: { projectId: project, moduleId: "finance" },
+          data: { enabled },
+        }),
+      );
     }
 
     beforeAll(async () => {
@@ -448,12 +473,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       } finally {
         financeEntitled = true;
       }
-      await scoped(workspaceId, project, (tx) =>
-        tx.projectModule.updateMany({
-          where: { projectId: project, moduleId: "finance" },
-          data: { enabled: false },
-        }),
-      );
+      await setFinanceActivated(false);
       try {
         const financeOff = await read(query);
         expect(financeOff.total).toBe(123);
@@ -462,13 +482,102 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           paymentStatus: "unavailable",
         });
       } finally {
-        await scoped(workspaceId, project, (tx) =>
-          tx.projectModule.updateMany({
-            where: { projectId: project, moduleId: "finance" },
-            data: { enabled: true },
-          }),
-        );
+        await setFinanceActivated(true);
       }
+    });
+
+    it("projects frozen order fields and all native document references with scoped Finance states", async () => {
+      async function order(index: number, actor: Person = "owner") {
+        const { id } = primary.ids[index]!;
+        const result = await app.inject({
+          method: "GET",
+          url: `/api/projects/${project}/finance/sales/records/order/${id}`,
+          headers: {
+            origin: process.env.APP_ORIGIN!,
+            cookie: users.get(actor)!.cookie,
+          },
+        });
+        expect(result.statusCode, result.body).toBe(200);
+        expect(result.headers["cache-control"]).toBe("private, no-store");
+        expect(result.body).not.toContain(privateText);
+        expect(result.body).not.toContain("FINANCE-PRIVATE");
+        const raw = result.json();
+        const record = salesRecordView.parse(raw);
+        expect(raw.relatedDocuments).toEqual(record.relatedDocuments);
+        return record;
+      }
+      const owner = await order(5);
+      expect(owner).toMatchObject({
+        customerName: "primary snapshot customer",
+        source: { kind: "offer", id: primary.ids[5]!.offerId },
+        lines: [
+          {
+            id: primary.ids[5]!.lineId,
+            position: 1,
+            articleName: "Frozen article name",
+            quantity: 3,
+            delivered: 2,
+            canceled: 1,
+            outstanding: 0,
+          },
+        ],
+      });
+      const { relatedDocuments } = owner;
+      expect(relatedDocuments).toHaveLength(3);
+      expect(relatedDocuments).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            kind: "delivery",
+            reference: "primary-006-delivery-0",
+            documentDate: "2026-11-20",
+          }),
+          expect.objectContaining({
+            kind: "delivery",
+            reference: "primary-006-delivery-1",
+            documentDate: "2026-11-20",
+          }),
+          expect.objectContaining({
+            kind: "invoice",
+            reference: "primary-006-invoice-0",
+            paymentStatus: "open",
+          }),
+        ]),
+      );
+      const salesDocuments = relatedDocuments?.map(
+        ({ paymentStatus, ...document }) => document,
+      );
+      expect((await order(5, "salesOnly")).relatedDocuments).toEqual(
+        salesDocuments,
+      );
+      financeEntitled = false;
+      try {
+        expect((await order(5)).relatedDocuments).toEqual(salesDocuments);
+      } finally {
+        financeEntitled = true;
+      }
+      await setFinanceActivated(false);
+      try {
+        expect((await order(5)).relatedDocuments).toEqual(salesDocuments);
+      } finally {
+        await setFinanceActivated(true);
+      }
+      const legacy = await order(0);
+      expect(legacy).not.toHaveProperty("customerName");
+      expect(
+        legacy.relatedDocuments?.find(({ kind }) => kind === "invoice")
+          ?.paymentStatus,
+      ).toBe("partially_paid");
+      expect((await order(1)).relatedDocuments).toEqual([]);
+      expect(
+        (await order(2)).relatedDocuments?.find(
+          ({ kind }) => kind === "invoice",
+        )?.paymentStatus,
+      ).toBe("settled");
+      const unposted = (await order(4)).relatedDocuments?.find(
+        ({ kind }) => kind === "invoice",
+      );
+      expect(unposted).toMatchObject({ reference: "primary-005-invoice-0" });
+      expect(unposted).not.toHaveProperty("paymentStatus");
     });
 
     it("returns no rows or counts for a foreign project, insufficient Sales permission, or disabled Sales", async () => {

@@ -376,7 +376,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           revision: 2,
           state: "accepted",
         });
-        expect(await read("order", primary.order.id)).toMatchObject({
+        const order = await read("order", primary.order.id);
+        expect(order).not.toHaveProperty("customerName");
+        expect(order).toMatchObject({
           state: "open",
           currency: "EUR",
           source: {
@@ -386,6 +388,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           },
           lines: [
             {
+              id: primary.line.id,
+              position: 1,
               quantity: 8,
               reserved: 2,
               delivered: 3,
@@ -394,6 +398,20 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             },
           ],
         });
+        expect(order.relatedDocuments).toEqual([
+          {
+            kind: "delivery",
+            id: primary.delivery.id,
+            reference: "primary-delivery",
+            documentDate: "2026-11-20",
+          },
+          {
+            kind: "invoice",
+            id: primary.invoice.id,
+            reference: "primary-invoice",
+            documentDate: "2026-11-21",
+          },
+        ]);
         expect(await read("delivery", primary.delivery.id)).toMatchObject({
           documentDate: "2026-11-20",
           source: {
@@ -453,6 +471,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       ).toBe(404);
       expect((await record("offer", primary.order.id)).statusCode).toBe(404);
       expect((await record("offer", missingId)).statusCode).toBe(404);
+      expect((await record("order", missingId)).statusCode).toBe(404);
       expect((await record("offer", "invalid")).statusCode).toBe(400);
       expect((await record("credit_note", missingId)).statusCode).toBe(400);
 
@@ -476,6 +495,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         expect(revoked.statusCode).toBe(403);
         expect(revoked.body).not.toContain("primary-invoice");
         expect(revoked.body).not.toContain("pdfAvailable");
+        const revokedOrder = await record("order", primary.order.id, "viewer");
+        expect(revokedOrder.statusCode).toBe(403);
+        expect(revokedOrder.body).not.toContain("relatedDocuments");
       } finally {
         await authDb.projectMemberModuleRole.delete({
           where: { projectId_userId_moduleId: member },
