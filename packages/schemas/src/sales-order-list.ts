@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const salesOrderStatuses = ["open", "closed"] as const;
+export const salesOrderStatuses = ["open", "closed", "draft"] as const;
 export const salesOrderWorkGroups = [
   "awaiting_delivery",
   "partially_delivered",
@@ -36,7 +36,7 @@ export const salesOrderListItem = z.object({
   customerName: z.string().nullable(),
   createdAt: z.iso.datetime(),
   orderStatus: z.enum(salesOrderStatuses),
-  releaseStatus: z.enum(["offer_accepted", "unavailable"]),
+  releaseStatus: z.enum(["offer_accepted", "unavailable", "not_released"]),
   deliveryStatus: z.enum(["not_delivered", "partially_delivered", "delivered"]),
   invoiceStatus: z.enum(["not_issued", "partially_issued", "issued"]),
   paymentStatus: z.enum([
@@ -54,7 +54,7 @@ export const salesOrderListView = z.object({
   total: count,
   page: z.int().positive(),
   pageSize: z.int().positive().max(100),
-  counts: z.object({ all: count, open: count, closed: count }),
+  counts: z.object({ all: count, open: count, closed: count, draft: count }),
   groupCounts: z.object({
     awaiting_delivery: count,
     partially_delivered: count,

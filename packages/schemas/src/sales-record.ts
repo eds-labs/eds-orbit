@@ -5,6 +5,7 @@ import {
 } from "./payment-conditions.ts";
 import { salesDeliveryDetails } from "./sales-delivery-details.ts";
 import { salesDocumentAddresses } from "./sales-document-addresses.ts";
+import { salesOrderDraftAddress } from "./sales-order-draft.ts";
 
 export const salesRecordKind = z.enum([
   "offer",
@@ -44,13 +45,14 @@ export const salesRecordView = z.object({
   reference: z.string(),
   customerName: z.string().optional(),
   createdAt: z.iso.datetime(),
-  state: z.enum(["accepted", "open", "closed"]).optional(),
+  state: z.enum(["accepted", "open", "closed", "draft"]).optional(),
   revision: z.int().positive().optional(),
   documentDate: z.iso.date().optional(),
   dueDate: z.iso.date().optional(),
   earlyPaymentDiscount: earlyPaymentDiscount.optional(),
   installments: z.array(issuedInstallment).min(2).max(12).optional(),
   documentAddresses: salesDocumentAddresses.optional(),
+  draftAddress: salesOrderDraftAddress.optional(),
   deliveryDetails: salesDeliveryDetails.optional(),
   currency: z.string().optional(),
   total: z.string().optional(),
@@ -63,6 +65,8 @@ export const salesRecordView = z.object({
         id: z.uuid().optional(),
         position: z.int().positive().optional(),
         articleName: z.string().optional(),
+        unit: z.string().optional(),
+        taxBasisPoints: z.int().min(0).max(10_000).optional(),
         reserved: z.int().optional(),
         delivered: z.int().optional(),
         canceled: z.int().optional(),

@@ -52,7 +52,7 @@ const workGroupMatch = {
   awaiting_invoice: Prisma.sql`"awaitingInvoice"`,
 } satisfies Record<SalesOrderWorkGroup, Prisma.Sql>;
 
-const emptyCounts = { all: 0, open: 0, closed: 0 };
+const emptyCounts = { all: 0, open: 0, closed: 0, draft: 0 };
 const emptyGroupCounts = {
   awaiting_delivery: 0,
   partially_delivered: 0,
@@ -60,28 +60,38 @@ const emptyGroupCounts = {
 } satisfies SalesOrderList["groupCounts"];
 
 const customerName = Prisma.sql`
-  CASE WHEN jsonb_typeof(offer.snapshot #> '{recipient,name}') = 'string'
-       THEN NULLIF(offer.snapshot #>> '{recipient,name}', '')
+  CASE
+    WHEN sale.status = 'draft' THEN sale."draftSnapshot" ->> 'customerName'
+    WHEN jsonb_typeof(offer.snapshot #> '{recipient,name}') = 'string'
+      THEN NULLIF(offer.snapshot #>> '{recipient,name}', '')
   END`;
 
 function matchingOrders(
   s: Scope,
   q: string | undefined,
+  customerId: string | undefined,
   companyId: string | null,
 ) {
   // Treat percent, underscore and backslash as literal characters in search.
   const text = q ? "%" + q.replace(/[\\%_]/gu, "\\$&") + "%" : null;
+  const customerFilter = customerId
+    ? Prisma.sql`AND (
+        sale."draftPartnerId" = ${customerId}::uuid
+        ${companyId ? Prisma.sql`OR offer."companyId" = ${companyId}::uuid` : Prisma.empty}
+      )`
+    : Prisma.empty;
   return Prisma.sql`
     SELECT sale.id, sale."externalKey" AS "orderNumber",
            ${customerName} AS "customerName", sale."createdAt",
            sale.status AS "orderStatus", (offer."acceptedAt" IS NOT NULL) AS "offerAccepted"
     FROM "FinanceSaleOrder" sale
-    JOIN "FinanceSaleOffer" offer
+    LEFT JOIN "FinanceSaleOffer" offer
       ON (offer."workspaceId", offer."projectId", offer.id) =
          (sale."workspaceId", sale."projectId", sale."offerId")
     WHERE sale."workspaceId" = ${s.workspaceId}::uuid
       AND sale."projectId" = ${s.projectId}::uuid
-      ${companyId ? Prisma.sql`AND offer."companyId" = ${companyId}::uuid` : Prisma.empty}
+      AND (offer.id IS NOT NULL OR sale.status = 'draft')
+      ${customerFilter}
       ${
         text
           ? Prisma.sql`AND (
@@ -93,6 +103,13 @@ function matchingOrders(
                 (sale."workspaceId", sale."projectId", sale.id)
             AND (line.description ILIKE ${text} OR line."articleName" ILIKE ${text})
         )
+        OR (sale.status = 'draft' AND EXISTS (
+          SELECT 1 FROM jsonb_array_elements(
+            CASE WHEN jsonb_typeof(sale."draftSnapshot" -> 'lines') = 'array'
+              THEN sale."draftSnapshot" -> 'lines' ELSE '[]'::jsonb END
+          ) AS draft_line(value)
+          WHERE draft_line.value ->> 'description' ILIKE ${text}
+        ))
       )`
           : Prisma.empty
       }
@@ -144,16 +161,6 @@ export async function listSalesOrders(
     pageSize,
   } = salesOrderListQuery.parse(raw);
   const companyId = await orderCompanyId(tx, s, customerId);
-  if (customerId && !companyId)
-    return {
-      items: [],
-      total: 0,
-      page,
-      pageSize,
-      counts: emptyCounts,
-      groupCounts: emptyGroupCounts,
-    };
-
   const statusFilter = orderStatus
     ? Prisma.sql`"orderStatus" = ${orderStatus}`
     : Prisma.sql`TRUE`;
@@ -164,7 +171,7 @@ export async function listSalesOrders(
   const offset = (page - 1) * pageSize;
   // Facets and page membership share one statement snapshot of Sales-owned facts.
   const rows = await tx.$queryRaw<PageRow[]>`
-    WITH matching AS (${matchingOrders(s, q, companyId)}),
+    WITH matching AS (${matchingOrders(s, q, customerId, companyId)}),
     outstanding AS (
       SELECT DISTINCT line."orderId"
       FROM "FinanceSaleLine" line
@@ -195,8 +202,8 @@ export async function listSalesOrders(
              COALESCE(documents."issuedCount", 0) AS "issuedCount",
              outstanding."orderId" IS NOT NULL AS "hasOutstanding",
              matching."orderStatus" = 'open' AND outstanding."orderId" IS NOT NULL AS "awaitingDelivery",
-             documents."orderId" IS NOT NULL AND outstanding."orderId" IS NOT NULL AS "partiallyDelivered",
-             (documents."deliveredCount" > documents."issuedCount") IS TRUE AS "awaitingInvoice"
+             matching."orderStatus" <> 'draft' AND documents."orderId" IS NOT NULL AND outstanding."orderId" IS NOT NULL AS "partiallyDelivered",
+             matching."orderStatus" <> 'draft' AND (documents."deliveredCount" > documents."issuedCount") IS TRUE AS "awaitingInvoice"
       FROM matching
       LEFT JOIN outstanding ON outstanding."orderId" = matching.id
       LEFT JOIN document_counts documents ON documents."orderId" = matching.id
@@ -205,7 +212,8 @@ export async function listSalesOrders(
       SELECT jsonb_build_object(
         'all', (count(*) FILTER (WHERE ${groupFilter}))::int,
         'open', (count(*) FILTER (WHERE ${groupFilter} AND "orderStatus" = 'open'))::int,
-        'closed', (count(*) FILTER (WHERE ${groupFilter} AND "orderStatus" = 'closed'))::int
+        'closed', (count(*) FILTER (WHERE ${groupFilter} AND "orderStatus" = 'closed'))::int,
+        'draft', (count(*) FILTER (WHERE ${groupFilter} AND "orderStatus" = 'draft'))::int
       ) AS counts,
       jsonb_build_object(
         'awaiting_delivery', (count(*) FILTER (WHERE ${statusFilter} AND "awaitingDelivery"))::int,
@@ -275,7 +283,12 @@ export async function listSalesOrders(
       customerName,
       createdAt: createdAt.toISOString(),
       orderStatus,
-      releaseStatus: offerAccepted ? "offer_accepted" : "unavailable",
+      releaseStatus:
+        orderStatus === "draft"
+          ? "not_released"
+          : offerAccepted
+            ? "offer_accepted"
+            : "unavailable",
       deliveryStatus,
       invoiceStatus,
       paymentStatus: paymentStatus(row, states),

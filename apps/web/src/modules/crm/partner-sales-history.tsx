@@ -54,6 +54,7 @@ const text = {
     },
     empty: "Keine Belege dieser Art vorhanden",
     accepted: "Angenommen",
+    draft: "Entwurf",
     open: "Offen",
     closed: "Geschlossen",
     revision: "Revision",
@@ -80,6 +81,7 @@ const text = {
     },
     empty: "There are no documents of this type",
     accepted: "Accepted",
+    draft: "Draft",
     open: "Open",
     closed: "Closed",
     revision: "Revision",
@@ -160,6 +162,7 @@ function SalesHistory({ partnerId }: { partnerId: string }) {
   });
   const states: Record<string, string> = {
     accepted: copy.accepted,
+    draft: copy.draft,
     open: copy.open,
     closed: copy.closed,
   };

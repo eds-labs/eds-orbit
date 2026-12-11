@@ -11,6 +11,7 @@ import type {
 } from "../../../../../packages/schemas/src/sales-record.ts";
 import { DomainError } from "../../shared.ts";
 import { salesDocumentAddresses } from "../../../../../packages/schemas/src/sales-document-addresses.ts";
+import { salesOrderDraftSnapshot } from "../../../../../packages/schemas/src/sales-order-draft.ts";
 import { readIssuedPaymentStates } from "../finance/contract.ts";
 import { offerDeliveryDetails } from "./delivery-details.ts";
 import { orderOutstanding } from "./service.ts";
@@ -168,12 +169,37 @@ export async function readSalesRecord(
       const order = found(
         await tx.financeSaleOrder.findFirst({
           where,
-          select: { ...identity, status: true, offerId: true },
+          select: {
+            ...identity,
+            status: true,
+            offerId: true,
+            version: true,
+            draftSnapshot: true,
+          },
         }),
       );
+      if (order.status === "draft" && !order.offerId) {
+        const draft = salesOrderDraftSnapshot.safeParse(order.draftSnapshot);
+        if (!draft.success)
+          throw new DomainError("SALES_ORDER_DRAFT_INVALID", 409);
+        const { customerName, address, currency, lines } = draft.data;
+        return {
+          kind,
+          id,
+          reference: order.externalKey,
+          createdAt: order.createdAt.toISOString(),
+          state: "draft",
+          revision: order.version,
+          customerName,
+          draftAddress: address,
+          currency,
+          lines: lines.map((line, index) => ({ ...line, position: index + 1 })),
+        };
+      }
+      const offerId = found(order.offerId);
       const offer = found(
         await tx.financeSaleOffer.findFirst({
-          where: { ...tenant, id: order.offerId },
+          where: { ...tenant, id: offerId },
           select: { id: true, externalKey: true, snapshot: true },
         }),
       );
@@ -238,8 +264,9 @@ export async function readSalesRecord(
           select: { id: true, externalKey: true, offerId: true },
         }),
       );
+      const offerId = found(order.offerId);
       const offer = await tx.financeSaleOffer.findFirst({
-        where: { ...tenant, id: order.offerId },
+        where: { ...tenant, id: offerId },
         select: { snapshot: true },
       });
       const shipping = snapshot.parse(offer?.snapshot).documentAddresses
@@ -264,7 +291,7 @@ export async function readSalesRecord(
         documentDate: delivery.deliveredOn.toISOString().slice(0, 10),
         ...(shipping ? { documentAddresses: { shipping } } : {}),
         deliveryDetails:
-          (await offerDeliveryDetails(tx, s, order.offerId)) ?? undefined,
+          (await offerDeliveryDetails(tx, s, offerId)) ?? undefined,
         source: { kind: "order", id: order.id, reference: order.externalKey },
         lines: lines.flatMap(({ lineId, quantity }) => {
           const description = descriptions.get(lineId);

@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.04",
+  "module": "sales",
+  "viewKey": "sales.order.detail",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "layoutVersion": 2,
+  "relatedList": {
+    "viewKey": "sales.order.list",
+    "tableId": "sales.orders",
+    "statusFilter": "orderStatus",
+    "newValue": "draft"
+  },
+  "editorModes": ["create", "edit"],
+  "permissions": {
+    "read": "sales.read",
+    "write": "sales.write",
+    "designer": "Studio designer entitlement and eligible project role with Sales permission"
+  },
+  "layout": {
+    "readDefault": "positions",
+    "editorDefault": "overview",
+    "editorSections": ["overview", "positions"],
+    "fallback": "A layout that omits, conditionally hides, or excludes a required draft control for the current editing mode uses the native editor standard. The published layout remains usable for reading."
+  },
+  "sources": {
+    "create": "POST /api/projects/:projectId/finance/sales/order-drafts",
+    "reload": "GET /api/projects/:projectId/finance/sales/order-drafts/:id",
+    "save": "PATCH /api/projects/:projectId/finance/sales/order-drafts/:id"
+  },
+  "fields": [
+    {
+      "id": "sales.order.customerId",
+      "binding": "customerId",
+      "status": "editable",
+      "owner": "sales",
+      "required": true,
+      "permission": "sales.write",
+      "modes": ["create", "edit"],
+      "source": "Authorized project Sales customer identity selected in the editor"
+    },
+    {
+      "id": "sales.order.currency",
+      "binding": "currency",
+      "status": "editable",
+      "owner": "sales",
+      "required": true,
+      "permission": "sales.write",
+      "modes": ["create", "edit"],
+      "source": "Sales order currency, shared with the existing read-only view binding"
+    }
+  ],
+  "components": [
+    {
+      "id": "sales.order.draft-address",
+      "binding": "address",
+      "status": "native",
+      "owner": "sales",
+      "required": true,
+      "permission": "sales.write",
+      "modes": ["create", "edit"],
+      "preview": "synthetic",
+      "source": "The address object from the saved draft. Individual address inputs remain in the native editor to preserve validation and focus."
+    },
+    {
+      "id": "sales.order.line-editor",
+      "binding": "lines",
+      "status": "native",
+      "owner": "sales",
+      "required": true,
+      "permission": "sales.write",
+      "modes": ["create", "edit"],
+      "preview": "synthetic",
+      "source": "The native editable draft line collection with stable line identity"
+    }
+  ],
+  "exceptions": [
+    {
+      "id": "orderIdentityAndRevision",
+      "status": "protected",
+      "reason": "Project scope, record identity and optimistic revision preconditions stay in the native draft contract."
+    },
+    {
+      "id": "saveDiscardAndClose",
+      "status": "protected",
+      "reason": "Native controls drive explicit draft writes and guarded record transitions. Studio layout actions only affect presentation."
+    },
+    {
+      "id": "fieldErrors",
+      "status": "protected",
+      "reason": "Native validation and error recovery retain access to customer, currency, address and the line collection, including under prior read-only publications."
+    },
+    {
+      "id": "actionsAndTotals",
+      "status": "dependency",
+      "reason": "Additional line editor features, totals, release, document issue, fulfillment and Finance posting belong to their owning tasks and contracts."
+    }
+  ],
+  "tests": [
+    "packages/studio/src/sales-order-record.test.ts",
+    "apps/api/tests/orbit-studio.integration.test.ts"
+  ]
+}

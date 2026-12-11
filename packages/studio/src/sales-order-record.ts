@@ -1,9 +1,11 @@
+import { studioFieldVisible, walkStudioNodes } from "./layout.ts";
 import type {
   StudioComplexComponent,
   StudioCondition,
   StudioField,
   StudioIcon,
   StudioLayout,
+  StudioMode,
   StudioNode,
   StudioText,
   StudioView,
@@ -27,12 +29,24 @@ export const salesOrderStudioComponentIds = {
   payments: "sales.order.payments",
 } as const;
 
+export const salesOrderDraftStudioFieldIds = {
+  customerId: "sales.order.customerId",
+  currency: salesOrderStudioFieldIds.currency,
+} as const;
+
+export const salesOrderDraftAddressEditorId = "sales.order.draft-address";
+export const salesOrderDraftLineEditorId = "sales.order.line-editor";
+
 export const salesOrderPaymentsAvailableId = "sales.order.paymentsAvailable";
 
 const text = (de: string, en: string): StudioText => ({ de, en });
 const general = text("Kopfdaten", "Order details");
 const salesRead = "sales.read";
+const salesWrite = "sales.write";
 const modes = ["view"] as const;
+const draftModes = ["create", "edit"] as const;
+const detailModes = [...modes, ...draftModes] as const;
+type DraftMode = Extract<StudioMode, "create" | "edit">;
 const views = [salesOrderQuickStudioViewKey, salesOrderDetailStudioViewKey];
 const fieldMetadata = {
   orderNumber: [text("Auftragsnummer", "Order number"), "AU-2026-1042"],
@@ -68,6 +82,42 @@ const fields: readonly StudioField[] = (
     status: "active",
   };
 });
+
+const draftCustomerField = {
+  id: salesOrderDraftStudioFieldIds.customerId,
+  module: "sales",
+  entity: "order",
+  binding: "customerId",
+  label: text("Kunde", "Customer"),
+  category: general,
+  sample: "Nordlicht Technik GmbH",
+  dataType: "reference",
+  control: "reference",
+  defaultSpan: 6,
+  allowedSpans: [4, 6, 8, 12],
+  requiredIn: [],
+  readOnlyIn: [],
+  modes: draftModes,
+  readPermission: salesRead,
+  writePermission: salesWrite,
+  introducedIn: 2,
+  status: "active",
+} satisfies StudioField;
+
+const detailFields: readonly StudioField[] = [
+  ...fields.map((field): StudioField =>
+    field.id === salesOrderDraftStudioFieldIds.currency
+      ? {
+          ...field,
+          dataType: "enum",
+          control: "select",
+          modes: detailModes,
+          writePermission: salesWrite,
+        }
+      : field,
+  ),
+  draftCustomerField,
+];
 
 const sectionMetadata = {
   overview: {
@@ -149,6 +199,44 @@ const components: readonly StudioComplexComponent[] = (
   };
 });
 
+const draftComponents: readonly StudioComplexComponent[] = (
+  [
+    {
+      id: salesOrderDraftAddressEditorId,
+      label: text("Rechnungsanschrift", "Billing address"),
+      description: text(
+        "Adresse des Auftrags. Straße, Postleitzahl, Ort und Land sind Pflichtangaben.",
+        "Address for this order. Street, postal code, city and country are required.",
+      ),
+      category: "information",
+      dataNeeds: ["sales.order.draft.address"],
+    },
+    {
+      id: salesOrderDraftLineEditorId,
+      label: text("Auftragspositionen bearbeiten", "Edit order lines"),
+      description: text(
+        "Mindestens eine Position mit Bezeichnung, Menge, Einheit, Preis und Steuer.",
+        "At least one line with description, quantity, unit, price and tax.",
+      ),
+      category: "table",
+      dataNeeds: ["sales.order.draft.lines"],
+    },
+  ] as const
+).map((metadata) => ({
+  ...metadata,
+  entities: ["order"],
+  views: [salesOrderDetailStudioViewKey],
+  modes: draftModes,
+  permission: salesWrite,
+  minSpan: 8,
+  defaultSpan: 12,
+  properties: {},
+  repeatable: false,
+  state: "shared",
+  preview: "synthetic",
+  version: 1,
+}));
+
 const paymentAvailable: StudioCondition = {
   op: "eq",
   sourceId: salesOrderPaymentsAvailableId,
@@ -227,8 +315,9 @@ const detailSections: readonly Section[] = [
   "payments",
 ];
 
-export function salesOrderDetailStandardLayout(
+function orderStandardLayout(
   locale: "de" | "en",
+  defaultSection: Section,
 ): StudioLayout {
   return {
     schemaVersion: 2,
@@ -244,13 +333,76 @@ export function salesOrderDetailStandardLayout(
           title: sectionMetadata[section].label[locale],
           icon: sectionMetadata[section].icon,
           span: 12,
-          ...(section === "positions" && { isDefault: true }),
+          ...(section === defaultSection && { isDefault: true }),
           ...sectionRule(section),
-          children: sectionContent(section),
+          children: orderDetailSectionContent(section),
         })),
       },
     ],
   };
+}
+
+function orderDetailSectionContent(section: Section): StudioNode[] {
+  const content = sectionContent(section);
+  if (section === "positions") {
+    content.push({
+      kind: "registered",
+      id: "panel-draft-lines",
+      componentId: salesOrderDraftLineEditorId,
+      span: 12,
+    });
+  }
+  if (section === "overview") {
+    content.unshift({
+      kind: "field",
+      id: "field-customerId",
+      fieldId: salesOrderDraftStudioFieldIds.customerId,
+      span: 6,
+    });
+    content.push({
+      kind: "registered",
+      id: "panel-draft-address",
+      componentId: salesOrderDraftAddressEditorId,
+      span: 12,
+    });
+  }
+  return content;
+}
+
+export const salesOrderDetailStandardLayout = (locale: "de" | "en") =>
+  orderStandardLayout(locale, "positions");
+
+export const salesOrderDraftStandardLayout = (locale: "de" | "en") =>
+  orderStandardLayout(locale, "overview");
+
+/** A published read layout may omit draft controls. Use the native standard for that edit session. */
+export function canUseSalesOrderDraftStudioLayout(
+  layout: StudioLayout,
+  mode: DraftMode,
+) {
+  const placedFields = new Set<string>();
+  const placedComponents = new Set<string>();
+  for (const { node, ancestors } of walkStudioNodes(layout.nodes)) {
+    if (node.rule || ancestors.some((ancestor) => ancestor.rule)) continue;
+    if (node.kind === "field") {
+      const field = detailFields.find(({ id }) => id === node.fieldId);
+      if (
+        field &&
+        studioFieldVisible(field, node, mode) &&
+        !field.readOnlyIn.includes(mode) &&
+        field.writePermission === salesWrite
+      )
+        placedFields.add(node.fieldId);
+    }
+    if (node.kind === "registered") placedComponents.add(node.componentId);
+  }
+  return (
+    Object.values(salesOrderDraftStudioFieldIds).every((id) =>
+      placedFields.has(id),
+    ) &&
+    placedComponents.has(salesOrderDraftAddressEditorId) &&
+    placedComponents.has(salesOrderDraftLineEditorId)
+  );
 }
 
 const common = {
@@ -294,6 +446,24 @@ export const salesOrderDetailStudioView = {
   ...common,
   key: salesOrderDetailStudioViewKey,
   label: text("Auftrag – Auftragsakte", "Order – Full record"),
+  modes: detailModes,
+  fields: detailFields,
+  complexComponents: [...components, ...draftComponents],
+  previewContexts: [
+    ...common.previewContexts,
+    {
+      id: "synthetic-order-create",
+      label: text("Direktentwurf anlegen", "Create direct draft"),
+      mode: "create",
+      values: {},
+    },
+    {
+      id: "synthetic-order-edit",
+      label: text("Direktentwurf bearbeiten", "Edit direct draft"),
+      mode: "edit",
+      values: {},
+    },
+  ],
   layoutTypes: ["tree", "hybrid", "tabs", "form"],
   standardLayout: salesOrderDetailStandardLayout("en"),
 } satisfies StudioView;

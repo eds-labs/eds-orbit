@@ -9947,6 +9947,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/finance/sales/order-drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/sales/order-drafts */
+        post: operations["POST__api_projects__projectId_finance_sales_order_drafts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/sales/order-drafts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/sales/order-drafts/:id */
+        get: operations["GET__api_projects__projectId_finance_sales_order_drafts__id"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** /api/projects/:projectId/finance/sales/order-drafts/:id */
+        patch: operations["PATCH__api_projects__projectId_finance_sales_order_drafts__id"];
+        trace?: never;
+    };
     "/api/projects/{projectId}/finance/sales/orders": {
         parameters: {
             query?: never;
@@ -121993,12 +122028,611 @@ export interface operations {
             };
         };
     };
+    POST__api_projects__projectId_finance_sales_order_drafts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    customerId: string;
+                    address: {
+                        street: string;
+                        houseNumber?: string;
+                        extra?: string;
+                        postalCode: string;
+                        city: string;
+                        region?: string;
+                        countryCode: string;
+                    };
+                    /** @enum {string} */
+                    currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                    lines: {
+                        /** Format: uuid */
+                        id: string;
+                        description: string;
+                        quantity: number;
+                        unit: string;
+                        unitNet: string;
+                        taxBasisPoints: number;
+                    }[];
+                    /**
+                     * Format: uuid
+                     * @description Project-scoped key for replaying this create request
+                     */
+                    id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        customerId: string;
+                        address: {
+                            street: string;
+                            houseNumber?: string;
+                            extra?: string;
+                            postalCode: string;
+                            city: string;
+                            region?: string;
+                            countryCode: string;
+                        };
+                        /** @enum {string} */
+                        currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            description: string;
+                            quantity: number;
+                            unit: string;
+                            unitNet: string;
+                            taxBasisPoints: number;
+                        }[];
+                        /** Format: uuid */
+                        id: string;
+                        reference: string;
+                        /** @enum {string} */
+                        status: "draft";
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        customerName: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        customerId: string;
+                        address: {
+                            street: string;
+                            houseNumber?: string;
+                            extra?: string;
+                            postalCode: string;
+                            city: string;
+                            region?: string;
+                            countryCode: string;
+                        };
+                        /** @enum {string} */
+                        currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            description: string;
+                            quantity: number;
+                            unit: string;
+                            unitNet: string;
+                            taxBasisPoints: number;
+                        }[];
+                        /** Format: uuid */
+                        id: string;
+                        reference: string;
+                        /** @enum {string} */
+                        status: "draft";
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        customerName: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_sales_order_drafts__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        customerId: string;
+                        address: {
+                            street: string;
+                            houseNumber?: string;
+                            extra?: string;
+                            postalCode: string;
+                            city: string;
+                            region?: string;
+                            countryCode: string;
+                        };
+                        /** @enum {string} */
+                        currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            description: string;
+                            quantity: number;
+                            unit: string;
+                            unitNet: string;
+                            taxBasisPoints: number;
+                        }[];
+                        /** Format: uuid */
+                        id: string;
+                        reference: string;
+                        /** @enum {string} */
+                        status: "draft";
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        customerName: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        customerId: string;
+                        address: {
+                            street: string;
+                            houseNumber?: string;
+                            extra?: string;
+                            postalCode: string;
+                            city: string;
+                            region?: string;
+                            countryCode: string;
+                        };
+                        /** @enum {string} */
+                        currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            description: string;
+                            quantity: number;
+                            unit: string;
+                            unitNet: string;
+                            taxBasisPoints: number;
+                        }[];
+                        /** Format: uuid */
+                        id: string;
+                        reference: string;
+                        /** @enum {string} */
+                        status: "draft";
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        customerName: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PATCH__api_projects__projectId_finance_sales_order_drafts__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    customerId?: string;
+                    address?: {
+                        street: string;
+                        houseNumber?: string;
+                        extra?: string;
+                        postalCode: string;
+                        city: string;
+                        region?: string;
+                        countryCode: string;
+                    };
+                    /** @enum {string} */
+                    currency?: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                    lines?: {
+                        /** Format: uuid */
+                        id: string;
+                        description: string;
+                        quantity: number;
+                        unit: string;
+                        unitNet: string;
+                        taxBasisPoints: number;
+                    }[];
+                    expectedVersion: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        customerId: string;
+                        address: {
+                            street: string;
+                            houseNumber?: string;
+                            extra?: string;
+                            postalCode: string;
+                            city: string;
+                            region?: string;
+                            countryCode: string;
+                        };
+                        /** @enum {string} */
+                        currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            description: string;
+                            quantity: number;
+                            unit: string;
+                            unitNet: string;
+                            taxBasisPoints: number;
+                        }[];
+                        /** Format: uuid */
+                        id: string;
+                        reference: string;
+                        /** @enum {string} */
+                        status: "draft";
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        customerName: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        customerId: string;
+                        address: {
+                            street: string;
+                            houseNumber?: string;
+                            extra?: string;
+                            postalCode: string;
+                            city: string;
+                            region?: string;
+                            countryCode: string;
+                        };
+                        /** @enum {string} */
+                        currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            description: string;
+                            quantity: number;
+                            unit: string;
+                            unitNet: string;
+                            taxBasisPoints: number;
+                        }[];
+                        /** Format: uuid */
+                        id: string;
+                        reference: string;
+                        /** @enum {string} */
+                        status: "draft";
+                        version: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        customerName: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     GET__api_projects__projectId_finance_sales_orders: {
         parameters: {
             query?: {
                 q?: string;
                 customerId?: string;
-                orderStatus?: "open" | "closed";
+                orderStatus?: "open" | "closed" | "draft";
                 workGroup?: "awaiting_delivery" | "partially_delivered" | "awaiting_invoice";
                 sort?: "orderNumber" | "customerName" | "createdAt" | "orderStatus";
                 direction?: "asc" | "desc";
@@ -122028,9 +122662,9 @@ export interface operations {
                             /** Format: date-time */
                             createdAt: string;
                             /** @enum {string} */
-                            orderStatus: "open" | "closed";
+                            orderStatus: "open" | "closed" | "draft";
                             /** @enum {string} */
-                            releaseStatus: "offer_accepted" | "unavailable";
+                            releaseStatus: "offer_accepted" | "unavailable" | "not_released";
                             /** @enum {string} */
                             deliveryStatus: "not_delivered" | "partially_delivered" | "delivered";
                             /** @enum {string} */
@@ -122045,6 +122679,7 @@ export interface operations {
                             all: number;
                             open: number;
                             closed: number;
+                            draft: number;
                         };
                         groupCounts: {
                             awaiting_delivery: number;
@@ -122069,9 +122704,9 @@ export interface operations {
                             /** Format: date-time */
                             createdAt: string;
                             /** @enum {string} */
-                            orderStatus: "open" | "closed";
+                            orderStatus: "open" | "closed" | "draft";
                             /** @enum {string} */
-                            releaseStatus: "offer_accepted" | "unavailable";
+                            releaseStatus: "offer_accepted" | "unavailable" | "not_released";
                             /** @enum {string} */
                             deliveryStatus: "not_delivered" | "partially_delivered" | "delivered";
                             /** @enum {string} */
@@ -122086,6 +122721,7 @@ export interface operations {
                             all: number;
                             open: number;
                             closed: number;
+                            draft: number;
                         };
                         groupCounts: {
                             awaiting_delivery: number;
@@ -176317,7 +176953,7 @@ export interface operations {
                         /** Format: date-time */
                         createdAt: string;
                         /** @enum {string} */
-                        state?: "accepted" | "open" | "closed";
+                        state?: "accepted" | "open" | "closed" | "draft";
                         revision?: number;
                         /** Format: date */
                         documentDate?: string;
@@ -176366,6 +177002,15 @@ export interface operations {
                                 name: string;
                             };
                         };
+                        draftAddress?: {
+                            street: string;
+                            houseNumber?: string;
+                            extra?: string;
+                            postalCode: string;
+                            city: string;
+                            region?: string;
+                            countryCode: string;
+                        };
                         deliveryDetails?: {
                             deliveryTerms: string | null;
                             dispatchInstructions: string | null;
@@ -176399,6 +177044,8 @@ export interface operations {
                             id?: string;
                             position?: number;
                             articleName?: string;
+                            unit?: string;
+                            taxBasisPoints?: number;
                             reserved?: number;
                             delivered?: number;
                             canceled?: number;
@@ -176423,7 +177070,7 @@ export interface operations {
                         /** Format: date-time */
                         createdAt: string;
                         /** @enum {string} */
-                        state?: "accepted" | "open" | "closed";
+                        state?: "accepted" | "open" | "closed" | "draft";
                         revision?: number;
                         /** Format: date */
                         documentDate?: string;
@@ -176472,6 +177119,15 @@ export interface operations {
                                 name: string;
                             };
                         };
+                        draftAddress?: {
+                            street: string;
+                            houseNumber?: string;
+                            extra?: string;
+                            postalCode: string;
+                            city: string;
+                            region?: string;
+                            countryCode: string;
+                        };
                         deliveryDetails?: {
                             deliveryTerms: string | null;
                             dispatchInstructions: string | null;
@@ -176505,6 +177161,8 @@ export interface operations {
                             id?: string;
                             position?: number;
                             articleName?: string;
+                            unit?: string;
+                            taxBasisPoints?: number;
                             reserved?: number;
                             delivered?: number;
                             canceled?: number;

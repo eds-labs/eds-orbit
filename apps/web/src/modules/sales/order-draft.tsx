@@ -1,0 +1,679 @@
+"use client";
+
+import { Save } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useWorkspace } from "@/components/workspace-context";
+import { Alert, Badge, Button, Loading } from "@/components/ui/primitives";
+import { ApiError, api, patch, post, useResource } from "@/lib/api";
+import { useShell } from "@/platform/shell/shell-context";
+import {
+  ErpStudioLayoutTools,
+  useErpStudioLayout,
+} from "@/platform/studio/erp-layout";
+import {
+  studioNodeReachable,
+  useStudioNavigation,
+  type StudioAccess,
+} from "@/platform/studio/layout-navigation";
+import { StudioLayoutRuntime } from "@/platform/studio/layout-runtime";
+import { StudioProfilePicker } from "@/platform/studio/profile-runtime";
+import { useRecordTransition } from "@/platform/ui/record-transition";
+import { RecordWorkspace } from "@/platform/ui/record-workspace";
+import { parseAmount } from "../../../../../packages/money/src/index";
+import type { OfferContext } from "../../../../../packages/schemas/src/sales-offer-context";
+import {
+  salesOrderDraftCurrency,
+  salesOrderDraftInput,
+  salesOrderDraftView,
+  type SalesOrderDraftInput,
+  type SalesOrderDraftPatch,
+  type SalesOrderDraftView,
+} from "../../../../../packages/schemas/src/sales-order-draft";
+import {
+  canUseSalesOrderDraftStudioLayout,
+  salesOrderDetailStudioView,
+  salesOrderDraftAddressEditorId,
+  salesOrderDraftLineEditorId,
+  salesOrderDraftStandardLayout,
+  salesOrderDraftStudioFieldIds,
+} from "../../../../../packages/studio/src/sales-order-record";
+import { financePath, salesOrdersResume } from "./api";
+import {
+  draftAddressFields,
+  draftAddressInputId,
+  draftLineFields,
+  draftLineInputId,
+  OrderDraftAddress,
+  OrderDraftLines,
+  type DraftAddressFields,
+  type DraftLineFields,
+} from "./order-draft-fields";
+import type { Localize } from "./offer-suggestions";
+import styles from "./order-draft.module.css";
+
+type DraftState = {
+  customerId: string;
+  address: DraftAddressFields;
+  currency: SalesOrderDraftInput["currency"];
+  lines: DraftLineFields[];
+};
+
+type Issue = {
+  message: string;
+  fieldId?: string;
+  componentId?: string;
+  controlId?: string;
+};
+
+const draftFieldInputId = (key: string) => `sales-order-draft-${key}`;
+const view = salesOrderDetailStudioView;
+
+function formValues(saved: SalesOrderDraftView | null): DraftState {
+  return {
+    customerId: saved?.customerId ?? "",
+    currency: saved?.currency ?? "EUR",
+    address: Object.fromEntries(
+      draftAddressFields.map(([key]) => [key, saved?.address[key] ?? ""]),
+    ) as DraftAddressFields,
+    lines: saved ? saved.lines.map(draftLineFields) : [draftLineFields()],
+  };
+}
+
+function toTaxBasisPoints(value: string) {
+  const clean = value.trim().replace(",", ".");
+  return /^\d{1,3}(?:\.\d{1,2})?$/u.test(clean)
+    ? Math.round(Number(clean) * 100)
+    : NaN;
+}
+
+function draftInput(id: string, values: DraftState) {
+  const { address, lines, ...header } = values;
+  return salesOrderDraftInput.safeParse({
+    id,
+    ...header,
+    address: {
+      ...address,
+      houseNumber: address.houseNumber.trim() || undefined,
+      extra: address.extra.trim() || undefined,
+      region: address.region.trim() || undefined,
+      countryCode: address.countryCode.trim(),
+    },
+    lines: lines.map((line) => ({
+      ...line,
+      quantity: /^\d+$/u.test(line.quantity.trim())
+        ? Number(line.quantity)
+        : NaN,
+      taxBasisPoints: toTaxBasisPoints(line.taxBasisPoints),
+    })),
+  });
+}
+
+function sameValues(left: unknown, right: unknown) {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+function changes(
+  input: SalesOrderDraftInput,
+  saved: SalesOrderDraftView,
+): SalesOrderDraftPatch {
+  // Use schema field order for both values; the stored snapshot may have
+  // reordered object keys in transit. Preserve the order of line items.
+  const baseline = salesOrderDraftView.parse(saved);
+  return {
+    expectedVersion: baseline.version,
+    ...(input.customerId !== baseline.customerId && {
+      customerId: input.customerId,
+    }),
+    ...(input.currency !== baseline.currency && { currency: input.currency }),
+    ...(!sameValues(input.address, baseline.address) && {
+      address: input.address,
+    }),
+    ...(!sameValues(input.lines, baseline.lines) && { lines: input.lines }),
+  };
+}
+
+function draftValidationIssue(path: PropertyKey[], L: Localize): Issue {
+  const [field, index, lineField] = path;
+  switch (field) {
+    case "customerId":
+      return {
+        message: L("Wähle einen Kunden.", "Choose a customer."),
+        fieldId: salesOrderDraftStudioFieldIds.customerId,
+        controlId: draftFieldInputId("customerId"),
+      };
+    case "currency":
+      return {
+        message: L("Wähle eine Währung.", "Choose a currency."),
+        fieldId: salesOrderDraftStudioFieldIds.currency,
+        controlId: draftFieldInputId("currency"),
+      };
+    case "address":
+      return {
+        message:
+          index === "countryCode"
+            ? L(
+                "Gib einen gültigen Ländercode ein, zum Beispiel DE.",
+                "Enter a valid country code, such as DE.",
+              )
+            : L("Prüfe die Rechnungsanschrift.", "Check the billing address."),
+        componentId: salesOrderDraftAddressEditorId,
+        controlId:
+          typeof index === "string" ? draftAddressInputId(index) : undefined,
+      };
+    case "lines":
+      return {
+        message:
+          typeof index === "number"
+            ? L(
+                `Prüfe Beschreibung, Menge, Einheit, Preis und Steuersatz in Position ${index + 1}.`,
+                `Check the description, quantity, unit, price and tax rate on line ${index + 1}.`,
+              )
+            : L(
+                "Füge mindestens eine gültige Position hinzu.",
+                "Add at least one valid line.",
+              ),
+        componentId: salesOrderDraftLineEditorId,
+        controlId:
+          typeof index === "number" && typeof lineField === "string"
+            ? draftLineInputId(index, lineField)
+            : undefined,
+      };
+    default:
+      return {
+        message: L("Prüfe die Angaben im Entwurf.", "Check the draft details."),
+      };
+  }
+}
+
+export function OrderDraftRoute({
+  id,
+  canWrite,
+  resume,
+}: {
+  id?: string;
+  canWrite: boolean;
+  resume: boolean;
+}) {
+  const { locale, project } = useWorkspace();
+  const L: Localize = (de, en) => (locale === "de" ? de : en);
+  const base = `${financePath(project.id)}/sales`;
+  const contextPath = canWrite ? `${base}/context` : null;
+  const recordPath =
+    canWrite && id ? `${base}/order-drafts/${encodeURIComponent(id)}` : null;
+  const context = useResource<OfferContext>(contextPath);
+  const record = useResource<SalesOrderDraftView>(recordPath);
+  const [initial, setInitial] = useState<{
+    context: OfferContext;
+    record: SalesOrderDraftView | null;
+  } | null>(null);
+  const error =
+    (recordPath && record.errorPath === recordPath ? record.error : null) ??
+    (contextPath && context.errorPath === contextPath ? context.error : null);
+  const loadedContext = context.path === contextPath ? context.data : null;
+  const loadedRecord = record.path === recordPath ? record.data : null;
+
+  if (canWrite && !initial && loadedContext && (!id || loadedRecord)) {
+    setInitial({ context: loadedContext, record: loadedRecord });
+  }
+  if (initial) {
+    return (
+      <OrderDraftEditor
+        base={base}
+        canWrite={canWrite}
+        initialRecord={initial.record}
+        customers={initial.context.customers}
+        currencyDecimals={initial.context.settings.currencyDecimals}
+        resume={resume}
+      />
+    );
+  }
+  const denied = !canWrite || (error && [401, 403, 404].includes(error.status));
+  if (denied) {
+    return (
+      <Alert>
+        {L(
+          "Dieser Auftragsentwurf ist für dich nicht bearbeitbar.",
+          "You cannot edit this order draft.",
+        )}
+      </Alert>
+    );
+  }
+  if (error) {
+    return (
+      <Alert kind="error">
+        <p>
+          {L(
+            "Der Auftragsentwurf konnte nicht geladen werden.",
+            "The order draft could not be loaded.",
+          )}
+        </p>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            context.refresh();
+            record.refresh();
+          }}
+        >
+          {L("Erneut versuchen", "Try again")}
+        </Button>
+      </Alert>
+    );
+  }
+  return (
+    <Loading
+      label={L("Auftragsentwurf wird geladen …", "Loading order draft…")}
+    />
+  );
+}
+
+function OrderDraftEditor({
+  base,
+  canWrite,
+  initialRecord,
+  customers,
+  currencyDecimals,
+  resume,
+}: {
+  base: string;
+  canWrite: boolean;
+  initialRecord: SalesOrderDraftView | null;
+  customers: OfferContext["customers"];
+  currencyDecimals: OfferContext["settings"]["currencyDecimals"];
+  resume: boolean;
+}) {
+  const { project, locale } = useWorkspace();
+  const { hrefOf, features } = useShell();
+  const router = useRouter();
+  const pathname = usePathname();
+  const query = useSearchParams().toString();
+  const L: Localize = (de, en) => (locale === "de" ? de : en);
+  const [saved, setSaved] = useState(initialRecord);
+  const [baseline, setBaseline] = useState(() => formValues(initialRecord));
+  const [values, setValues] = useState(baseline);
+  const [saving, setSaving] = useState(false);
+  const [conflict, setConflict] = useState(false);
+  const [issue, setIssue] = useState<Issue>();
+  const [notice, setNotice] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
+  const summary = useRef<HTMLDivElement>(null);
+  const createId = useRef<string>(null);
+  const lock = useRef(false);
+  const dirty = !sameValues(values, baseline);
+  const mode = saved ? "edit" : "create";
+
+  useEffect(() => {
+    heading.current?.focus();
+  }, []);
+
+  function change(patch: Partial<DraftState>) {
+    setValues((current) => ({ ...current, ...patch }));
+    if (!conflict) setIssue(undefined);
+    setNotice("");
+  }
+
+  function showIssue(next: Issue) {
+    setNotice("");
+    setIssue(next);
+    requestAnimationFrame(() => {
+      if (!next.componentId && !next.fieldId) summary.current?.focus();
+    });
+  }
+
+  function accept(record: SalesOrderDraftView) {
+    setSaved(record);
+    const next = formValues(record);
+    setBaseline(next);
+    setValues(next);
+    setConflict(false);
+    setIssue(undefined);
+  }
+
+  async function save(): Promise<SalesOrderDraftView | null> {
+    if (!canWrite || lock.current || conflict) return null;
+    createId.current ??= crypto.randomUUID();
+    const result = draftInput(createId.current, values);
+    if (!result.success) {
+      showIssue(draftValidationIssue(result.error.issues[0]?.path ?? [], L));
+      return null;
+    }
+    const input = result.data;
+    const decimals = currencyDecimals[input.currency];
+    if (decimals === undefined) {
+      showIssue(draftValidationIssue(["currency"], L));
+      return null;
+    }
+    const invalidPrice = input.lines.findIndex(({ unitNet }) => {
+      try {
+        return parseAmount(unitNet, decimals) <= 0n;
+      } catch {
+        return true;
+      }
+    });
+    if (invalidPrice !== -1) {
+      showIssue({
+        message: L(
+          `Gib für Position ${invalidPrice + 1} einen positiven Nettostückpreis ein.`,
+          `Enter a positive net unit price on line ${invalidPrice + 1}.`,
+        ),
+        componentId: salesOrderDraftLineEditorId,
+        controlId: draftLineInputId(invalidPrice, "unitNet"),
+      });
+      return null;
+    }
+    lock.current = true;
+    setSaving(true);
+    setIssue(undefined);
+    setNotice("");
+    try {
+      const endpoint = `${base}/order-drafts`;
+      const update = saved ? changes(input, saved) : null;
+      const response =
+        saved && update
+          ? Object.keys(update).length === 1
+            ? saved
+            : await patch<SalesOrderDraftView>(
+                `${endpoint}/${saved.id}`,
+                update,
+              )
+          : await post<SalesOrderDraftView>(endpoint, input);
+      accept(response);
+      setNotice(L("Entwurf gespeichert.", "Draft saved."));
+      return response;
+    } catch (error) {
+      if (
+        error instanceof ApiError &&
+        error.code === "SALES_ORDER_DRAFT_CONFLICT"
+      ) {
+        setConflict(true);
+        showIssue({
+          message: L(
+            "Der Auftragsentwurf wurde inzwischen geändert. Deine Eingaben sind weiterhin vorhanden.",
+            "The order draft changed in the meantime. Your edits are still here.",
+          ),
+        });
+      } else {
+        const denied =
+          error instanceof ApiError && [401, 403, 404].includes(error.status);
+        showIssue({
+          message: denied
+            ? L(
+                "Der Auftrag kann mit deinen aktuellen Rechten nicht gespeichert werden. Deine Eingaben sind weiterhin vorhanden.",
+                "Your current access cannot save this order. Your edits are still here.",
+              )
+            : L(
+                "Der Entwurf konnte nicht gespeichert werden. Deine Eingaben sind weiterhin vorhanden.",
+                "The draft could not be saved. Your edits are still here.",
+              ),
+        });
+      }
+      return null;
+    } finally {
+      lock.current = false;
+      setSaving(false);
+    }
+  }
+
+  function discard() {
+    setValues(baseline);
+    if (!conflict) setIssue(undefined);
+    setNotice("");
+  }
+
+  const unavailable = L(
+    "Dieser Auftragsentwurf ist für dich nicht bearbeitbar.",
+    "You cannot edit this order draft.",
+  );
+  const transition = useRecordTransition({
+    dirty,
+    saving,
+    save: async () => Boolean(await save()),
+    discard,
+    locale,
+    saveBlockReason: !canWrite
+      ? unavailable
+      : conflict
+        ? L(
+            "Für diesen Entwurf gibt es inzwischen eine neuere Fassung.",
+            "A newer version of this draft is available.",
+          )
+        : undefined,
+  });
+
+  async function reload() {
+    if (!saved || lock.current || !canWrite) return;
+    lock.current = true;
+    setSaving(true);
+    try {
+      accept(
+        await api<SalesOrderDraftView>(`${base}/order-drafts/${saved.id}`),
+      );
+      setNotice(L("Aktuelle Entwurfsfassung geladen.", "Latest draft loaded."));
+    } catch {
+      showIssue({
+        message: L(
+          "Die aktuelle Entwurfsfassung konnte nicht geladen werden.",
+          "The latest draft could not be loaded.",
+        ),
+      });
+    } finally {
+      lock.current = false;
+      setSaving(false);
+    }
+  }
+
+  const studio = useErpStudioLayout(
+    project.id,
+    canWrite && features?.studioSalesWorkspaces === true,
+    view,
+    locale,
+    salesOrderDraftStandardLayout,
+  );
+  const fallback = useMemo(
+    () => salesOrderDraftStandardLayout(locale),
+    [locale],
+  );
+  const layout =
+    studio.layout && canUseSalesOrderDraftStudioLayout(studio.layout, mode)
+      ? studio.layout
+      : fallback;
+  const access: StudioAccess = {
+    view,
+    mode,
+    canRead: (field) => canWrite && field.readPermission === "sales.read",
+    canReadComponent: (component) =>
+      canWrite && component.permission === "sales.write",
+  };
+  const navigation = useStudioNavigation({
+    layout,
+    locale,
+    conditionSources: view.conditionSources,
+    canOpen: (node) => studioNodeReachable(node, access),
+    syncUrl: false,
+  });
+
+  if (!canWrite) {
+    return (
+      <>
+        <Alert>{unavailable}</Alert>
+        {transition.dialog}
+      </>
+    );
+  }
+  const title =
+    saved?.reference ?? L("Neuer Auftragsentwurf", "New order draft");
+  const customerId = draftFieldInputId("customerId");
+  const currencyId = draftFieldInputId("currency");
+  return (
+    <form
+      className="work-stack min-w-0"
+      data-testid="sales-order-draft"
+      noValidate
+      aria-label={L("Auftragsentwurf", "Order draft")}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save().then((result) => {
+          if (!result || saved) return;
+          const params = new URLSearchParams({ kind: "order", id: result.id });
+          if (resume) params.set(salesOrdersResume, "1");
+          router.replace(`${hrefOf("sales-record")}?${params}`);
+        });
+      }}
+    >
+      <div className={styles.actions}>
+        <h2 ref={heading} tabIndex={-1} className="break-all font-semibold">
+          {title}
+        </h2>
+        <Badge>{L("Entwurf", "Draft")}</Badge>
+        <Button
+          type="submit"
+          disabled={saving || conflict || Boolean(saved && !dirty)}
+        >
+          <Save size={16} aria-hidden="true" />
+          {L("Entwurf speichern", "Save draft")}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={!dirty || saving}
+          onClick={discard}
+        >
+          {L("Änderungen verwerfen", "Discard changes")}
+        </Button>
+        <ErpStudioLayoutTools
+          projectId={project.id}
+          locale={locale}
+          viewKey={view.key}
+          returnTo={query ? `${pathname}?${query}` : pathname}
+          active={studio.active}
+        />
+        {features?.studioSalesWorkspaces === true && (
+          <StudioProfilePicker projectId={project.id} locale={locale} />
+        )}
+      </div>
+      {(issue || conflict) && (
+        <div ref={summary} tabIndex={-1}>
+          {issue && <Alert kind="error">{issue.message}</Alert>}
+          {conflict && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={saving}
+              onClick={() => transition.run(() => void reload())}
+            >
+              {L("Aktuelle Fassung laden", "Load latest version")}
+            </Button>
+          )}
+        </div>
+      )}
+      {notice && <p role="status">{notice}</p>}
+      <RecordWorkspace navigation={navigation.rail}>
+        <StudioLayoutRuntime
+          {...access}
+          layout={layout}
+          locale={locale}
+          navigation={navigation}
+          errorFieldId={issue?.fieldId}
+          errorComponentId={issue?.componentId}
+          errorFocusId={issue?.controlId}
+          canWrite={(field) =>
+            canWrite && field.writePermission === "sales.write"
+          }
+          renderField={(node, field, editable) => {
+            const label = node.label ?? field.label[locale];
+            const fieldId =
+              field.id === salesOrderDraftStudioFieldIds.customerId
+                ? customerId
+                : currencyId;
+            return (
+              <label className={styles.field} htmlFor={fieldId}>
+                {label}
+                {fieldId === customerId ? (
+                  <select
+                    className="input"
+                    id={customerId}
+                    required
+                    disabled={saving || !editable}
+                    value={values.customerId}
+                    aria-invalid={issue?.controlId === customerId || undefined}
+                    onChange={(event) =>
+                      change({ customerId: event.currentTarget.value })
+                    }
+                  >
+                    <option value="">
+                      {L("Kunden wählen", "Choose customer")}
+                    </option>
+                    {customers.map(
+                      ({ customerId, name, formattedNumber, number }) => (
+                        <option key={customerId} value={customerId}>
+                          {name} · {formattedNumber ?? number}
+                        </option>
+                      ),
+                    )}
+                    {saved &&
+                      !customers.some(
+                        ({ customerId }) => customerId === saved.customerId,
+                      ) && (
+                        <option value={saved.customerId}>
+                          {saved.customerName}
+                        </option>
+                      )}
+                  </select>
+                ) : (
+                  <select
+                    className="input"
+                    id={currencyId}
+                    required
+                    disabled={saving || !editable}
+                    value={values.currency}
+                    aria-invalid={issue?.controlId === currencyId || undefined}
+                    onChange={(event) => {
+                      const parsed = salesOrderDraftCurrency.safeParse(
+                        event.currentTarget.value,
+                      );
+                      if (parsed.success) change({ currency: parsed.data });
+                    }}
+                  >
+                    {salesOrderDraftCurrency.options.map((currency) => (
+                      <option key={currency}>{currency}</option>
+                    ))}
+                  </select>
+                )}
+                {node.helpText && (
+                  <small className="field-hint">{node.helpText}</small>
+                )}
+              </label>
+            );
+          }}
+          renderComponent={(_node, component) => {
+            if (component.id === salesOrderDraftAddressEditorId)
+              return (
+                <OrderDraftAddress
+                  address={values.address}
+                  invalidId={issue?.controlId}
+                  onChange={(address) => change({ address })}
+                  disabled={saving}
+                  L={L}
+                />
+              );
+            if (component.id === salesOrderDraftLineEditorId)
+              return (
+                <OrderDraftLines
+                  lines={values.lines}
+                  invalidId={issue?.controlId}
+                  onChange={(lines) => change({ lines })}
+                  disabled={saving}
+                  L={L}
+                />
+              );
+            return null;
+          }}
+        />
+      </RecordWorkspace>
+      {transition.dialog}
+    </form>
+  );
+}

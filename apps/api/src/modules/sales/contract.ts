@@ -118,7 +118,7 @@ export async function fulfilmentReference(tx: DbTx, s: Scope, id: string) {
       where: { projectId: s.projectId, id: delivery.orderId },
     }));
   const offer =
-    order &&
+    order?.offerId &&
     (await tx.financeSaleOffer.findFirst({
       where: { projectId: s.projectId, id: order.offerId },
     }));

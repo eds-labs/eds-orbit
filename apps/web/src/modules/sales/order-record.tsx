@@ -37,7 +37,9 @@ import {
   salesOrderStudioComponentIds,
   salesOrderStudioFieldIds,
 } from "../../../../../packages/studio/src/sales-order-record";
-import { financePath } from "./api";
+import { formattedSalesDocumentAddress } from "../../../../../packages/schemas/src/sales-document-addresses";
+import { useFinanceAccess } from "./access";
+import { financePath, orderDraftHref, salesOrdersResume } from "./api";
 import { DeliveryDetailsReadout, deliveryFields } from "./delivery-details";
 import { DocumentAddressDetails } from "./document-address-fields";
 
@@ -47,7 +49,12 @@ const copy = {
     failed: "Der Auftrag konnte nicht geladen werden.",
     loading: "Auftrag wird geladen …",
     retry: "Erneut versuchen",
-    states: { accepted: "Angenommen", open: "Offen", closed: "Geschlossen" },
+    states: {
+      accepted: "Angenommen",
+      open: "Offen",
+      closed: "Geschlossen",
+      draft: "Entwurf",
+    },
     kinds: {
       offer: "Angebot",
       order: "Auftrag",
@@ -69,6 +76,9 @@ const copy = {
     canceled: "Storniert",
     outstanding: "Offen",
     unitNet: "Nettostückpreis",
+    taxRate: "Steuersatz",
+    draftAddress: "Auftragsadresse",
+    editDraft: "Entwurf bearbeiten",
     documents: "Verknüpfte Belege",
     payments: "Zahlungsstatus",
     document: "Beleg",
@@ -79,7 +89,12 @@ const copy = {
     failed: "The order could not be loaded.",
     loading: "Loading order…",
     retry: "Try again",
-    states: { accepted: "Accepted", open: "Open", closed: "Closed" },
+    states: {
+      accepted: "Accepted",
+      open: "Open",
+      closed: "Closed",
+      draft: "Draft",
+    },
     kinds: {
       offer: "Offer",
       order: "Order",
@@ -101,6 +116,9 @@ const copy = {
     canceled: "Canceled",
     outstanding: "Outstanding",
     unitNet: "Net unit price",
+    taxRate: "Tax rate",
+    draftAddress: "Order address",
+    editDraft: "Edit draft",
     documents: "Related documents",
     payments: "Payment status",
     document: "Document",
@@ -225,9 +243,11 @@ function OrderLayout({
   financeRead: boolean;
 }) {
   const { locale, project } = useWorkspace();
-  const { features } = useShell();
+  const { features, hrefOf } = useShell();
+  const { write } = useFinanceAccess();
   const pathname = usePathname();
-  const search = useSearchParams().toString();
+  const params = useSearchParams();
+  const search = params.toString();
   const heading = useRef<HTMLHeadingElement>(null);
   const detail = mode === "detail";
   const labels = copy[locale];
@@ -263,6 +283,7 @@ function OrderLayout({
     [documents, financeRead],
   );
   const hasTerms = Boolean(
+    record.draftAddress ||
     record.documentAddresses?.billing ||
     record.documentAddresses?.shipping ||
     deliveryFields.some(([key]) => record.deliveryDetails?.[key]) ||
@@ -349,6 +370,23 @@ function OrderLayout({
           case salesOrderStudioComponentIds.overview:
             return (
               <div className="work-stack min-w-0">
+                {record.draftAddress && (
+                  <dl className="record-detail">
+                    <div className="min-w-0">
+                      <dt>{labels.draftAddress}</dt>
+                      <dd className="whitespace-pre-line [overflow-wrap:anywhere]">
+                        {formattedSalesDocumentAddress({
+                          ...record.draftAddress,
+                          houseNumber: record.draftAddress.houseNumber ?? null,
+                          extra: record.draftAddress.extra ?? null,
+                          region: record.draftAddress.region ?? null,
+                        })}
+                        {"\n"}
+                        {record.draftAddress.countryCode}
+                      </dd>
+                    </div>
+                  </dl>
+                )}
                 <DocumentAddressDetails
                   addresses={record.documentAddresses}
                   L={L}
@@ -405,6 +443,20 @@ function OrderLayout({
           )}
           {record.state && <Badge>{labels.states[record.state]}</Badge>}
         </div>
+        {detail && write && record.state === "draft" && (
+          <Button asChild size="sm">
+            <AppLink
+              href={orderDraftHref(
+                hrefOf("sales-record"),
+                "edit",
+                record.id,
+                params.get(salesOrdersResume) === "1",
+              )}
+            >
+              {labels.editDraft}
+            </AppLink>
+          </Button>
+        )}
         <ErpStudioLayoutTools
           projectId={project.id}
           locale={locale}
@@ -434,6 +486,13 @@ function OrderPositions({
   locale: Locale;
 }) {
   const labels = copy[locale];
+  const showTaxRate = lines.some(
+    ({ taxBasisPoints }) => taxBasisPoints !== undefined,
+  );
+  const percentage = new Intl.NumberFormat(locale, {
+    style: "percent",
+    maximumFractionDigits: 2,
+  });
   if (!lines.length) return <Empty title={labels.emptyPositions} />;
   return (
     <div
@@ -452,6 +511,11 @@ function OrderPositions({
                 {labels[column]}
               </th>
             ))}
+            {showTaxRate && (
+              <th scope="col" className="text-right">
+                {labels.taxRate}
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -470,6 +534,7 @@ function OrderPositions({
                   className="whitespace-nowrap text-right tabular-nums"
                 >
                   {line[column] ?? "—"}
+                  {column === "quantity" && line.unit ? ` ${line.unit}` : null}
                   {column === "unitNet" &&
                   line.unitNet !== undefined &&
                   currency
@@ -477,6 +542,13 @@ function OrderPositions({
                     : null}
                 </td>
               ))}
+              {showTaxRate && (
+                <td className="whitespace-nowrap text-right tabular-nums">
+                  {line.taxBasisPoints === undefined
+                    ? "—"
+                    : percentage.format(line.taxBasisPoints / 10_000)}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

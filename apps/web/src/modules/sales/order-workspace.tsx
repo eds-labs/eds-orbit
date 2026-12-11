@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, Search } from "lucide-react";
+import { ExternalLink, Plus, Search } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useWorkspace } from "@/components/workspace-context";
@@ -55,7 +55,8 @@ import {
   type StudioTableFilterState,
   type StudioTableLayout,
 } from "../../../../../packages/studio/src/table";
-import { financePath, salesOrdersResume } from "./api";
+import { useFinanceAccess } from "./access";
+import { financePath, orderDraftHref, salesOrdersResume } from "./api";
 import styles from "./order-workspace.module.css";
 
 type OrderColumn = (typeof salesOrderListColumns)[number];
@@ -76,7 +77,7 @@ type OrderVisit = {
   layoutKey: string;
   context: ListContext;
   sort: OrderSort;
-  orderId: string;
+  orderId?: string;
   selected: string[];
   scroll: { x: number; y: number; masterTop: number };
 };
@@ -94,7 +95,7 @@ const isSort = (value: string): value is SalesOrderSort => sorts.has(value);
 const isOrderColumn = (value: string): value is OrderColumn =>
   orderColumns.has(value);
 const toStatus = (value: unknown): Status =>
-  value === "open" || value === "closed" ? value : "all";
+  statuses.find((status) => status === value) ?? "all";
 const toWorkGroup = (value: unknown): WorkGroup =>
   workGroups.find((group) => group === value) ?? "all";
 
@@ -107,9 +108,11 @@ const workGroupNames = {
 
 const statusNames = {
   all: { de: "Alle Aufträge", en: "All orders" },
+  draft: { de: "Entwurf", en: "Draft" },
   open: { de: "Offen", en: "Open" },
   closed: { de: "Geschlossen", en: "Closed" },
   offer_accepted: { de: "Angebot angenommen", en: "Offer accepted" },
+  not_released: { de: "Nicht freigegeben", en: "Not released" },
   unavailable: { de: "Nicht verfügbar", en: "Unavailable" },
   not_delivered: { de: "Nicht geliefert", en: "Not delivered" },
   partially_delivered: { de: "Teilgeliefert", en: "Partially delivered" },
@@ -264,14 +267,33 @@ function OrderFacet<Id extends string>({
   );
 }
 
-function OrderPage({ children }: { children: React.ReactNode }) {
+function OrderPage({
+  children,
+  create,
+}: {
+  children: React.ReactNode;
+  create?: () => void;
+}) {
   const { locale } = useWorkspace();
+  const { hrefOf } = useShell();
   return (
     <>
-      <PageHead
-        title={locale === "de" ? "Aufträge" : "Orders"}
-        description=""
-      />
+      <PageHead title={locale === "de" ? "Aufträge" : "Orders"} description="">
+        {create && (
+          <Button asChild size="sm">
+            <AppLink
+              href={orderDraftHref(hrefOf("sales-record"), "create")}
+              onNavigate={create}
+              prefetch={false}
+              className={styles.newOrder}
+              data-new-order=""
+            >
+              <Plus aria-hidden="true" size={16} />
+              {locale === "de" ? "Neuer Auftrag" : "New order"}
+            </AppLink>
+          </Button>
+        )}
+      </PageHead>
       {children}
     </>
   );
@@ -366,6 +388,7 @@ function OrderWorklist({
 }) {
   const { identity, locale, project, revision } = useWorkspace();
   const { hrefOf } = useShell();
+  const { write } = useFinanceAccess();
   const params = useSearchParams();
   const [visit] = useState(() =>
     params.get(salesOrdersResume) === "1" ? visits.get(scope) : undefined,
@@ -455,13 +478,17 @@ function OrderWorklist({
         window.scrollTo(restored.scroll.x, restored.scroll.y);
         masterRef.current?.scrollTo(0, restored.scroll.masterTop);
       }
-      const button =
-        restored &&
-        tableRegion.current?.querySelector<HTMLButtonElement>(
-          `button[data-record-row-id="${CSS.escape(restored.orderId)}"]`,
-        );
+      const button = restored?.orderId
+        ? tableRegion.current?.querySelector<HTMLButtonElement>(
+            `button[data-record-row-id="${CSS.escape(restored.orderId)}"]`,
+          )
+        : null;
       if (button) {
         button.focus({ preventScroll: true });
+      } else if (restored && !restored.orderId) {
+        document
+          .querySelector<HTMLElement>("[data-new-order]")
+          ?.focus({ preventScroll: true });
       } else {
         setMissing(true);
         tableRegion.current?.focus();
@@ -542,7 +569,7 @@ function OrderWorklist({
       );
   }
 
-  function rememberOpen(orderId: string) {
+  function rememberOpen(orderId?: string) {
     if (!visits.has(scope) && visits.size >= 24) {
       const oldest = visits.keys().next().value;
       if (oldest) visits.delete(oldest);
@@ -575,7 +602,10 @@ function OrderWorklist({
       items={statuses.map((status) => ({
         id: status,
         label: statusNames[status][locale],
-        count: counts && number.format(counts[status]),
+        count:
+          typeof counts?.[status] === "number"
+            ? number.format(counts[status])
+            : undefined,
       }))}
       onChange={changeStatus}
     />
@@ -866,7 +896,7 @@ function OrderWorklist({
         </div>
       }
     >
-      <OrderPage>
+      <OrderPage create={write ? () => rememberOpen(active?.id) : undefined}>
         <StudioNativeFilters
           filters={studio ? layout.filters : undefined}
           locale={locale}

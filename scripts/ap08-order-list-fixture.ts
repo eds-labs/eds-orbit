@@ -111,6 +111,52 @@ if (operation === "seed") {
         members,
       },
     });
+    const draftProject = await authDb.project.create({
+      data: {
+        workspaceId: workspace.id,
+        name: "AP08 Direct Drafts",
+        language: "en",
+        timezone: "Europe/Berlin",
+        members,
+      },
+    });
+    const draftTenant = {
+      workspaceId: workspace.id,
+      projectId: draftProject.id,
+    };
+    const draftCustomer = await scoped(
+      workspace.id,
+      draftProject.id,
+      async (tx) => {
+        await tx.projectModule.create({
+          data: {
+            ...draftTenant,
+            moduleId: "sales",
+            moduleVersion: "1.0.0",
+            enabled: true,
+          },
+        });
+        const name = "AP08 Direct Draft Customer";
+        const partner = await tx.financeCounterparty.create({
+          data: {
+            ...draftTenant,
+            id: randomUUID(),
+            name,
+            normalizedName: name.toLowerCase(),
+            roles: ["customer"],
+          },
+        });
+        const customer = await tx.salesCustomerProfile.create({
+          data: {
+            ...draftTenant,
+            id: randomUUID(),
+            partnerId: partner.id,
+            number: 1,
+          },
+        });
+        return { id: customer.id, name, partnerId: partner.id };
+      },
+    );
     await authDb.organizationModule.createMany({
       data: ["sales", "finance"].map((moduleId) => ({
         workspaceId: workspace.id,
@@ -200,6 +246,23 @@ if (operation === "seed") {
               address: "1 Sample Road, Example City",
               country: "DE",
             },
+            ...(externalKey === "AP08-ORDER-026" && {
+              documentAddresses: {
+                billing: {
+                  id: randomUUID(),
+                  kind: "billing",
+                  label: null,
+                  name,
+                  street: "Historical AP08 Lane",
+                  houseNumber: "26",
+                  extra: null,
+                  postalCode: "10115",
+                  city: "Berlin",
+                  region: null,
+                  countryCode: "DE",
+                },
+              },
+            }),
             lines: [line],
           },
         })),
@@ -311,6 +374,8 @@ if (operation === "seed") {
         password,
         ...tenant,
         siblingProjectId: sibling.id,
+        draftProjectId: draftProject.id,
+        draftCustomer,
         editor: { id: editor.id, email: editorEmail, password: editorPassword },
         orderRecord,
       }),

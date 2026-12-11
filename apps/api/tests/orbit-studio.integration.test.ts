@@ -14,6 +14,11 @@ import { quickPartnerStudioView } from "../../../packages/studio/src/crm-quick.t
 import { fullArticleStudioComponentIds } from "../../../packages/studio/src/inventory-full-components.ts";
 import { changeStudioLayoutType, migrateStudioLayout, walkStudioNodes } from "../../../packages/studio/src/layout.ts";
 import {
+  canUseSalesOrderDraftStudioLayout,
+  salesOrderDraftAddressEditorId,
+  salesOrderDraftLineEditorId,
+  salesOrderDraftStandardLayout,
+  salesOrderDraftStudioFieldIds,
   salesOrderDetailStudioView,
   salesOrderQuickStudioView,
   salesOrderStudioComponentIds,
@@ -880,7 +885,28 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             canEdit: true,
           });
           const metadata = await response(request(path));
-          expect(metadata.definition.modes).toEqual(["view"]);
+          expect(metadata.definition.modes).toEqual(view.modes);
+          if (path === detail) {
+            expect(metadata.fields).toContainEqual(
+              expect.objectContaining({
+                id: salesOrderDraftStudioFieldIds.customerId,
+                modes: ["create", "edit"],
+                writePermission: "sales.write",
+              }),
+            );
+            expect(metadata.definition.complexComponents).toEqual(
+              expect.arrayContaining(
+                [salesOrderDraftAddressEditorId, salesOrderDraftLineEditorId].map(
+                  (id) =>
+                    expect.objectContaining({
+                      id,
+                      modes: ["create", "edit"],
+                      permission: "sales.write",
+                    }),
+                ),
+              ),
+            );
+          }
           expect(metadata.definition.complexComponents).toContainEqual(
             expect.objectContaining({
               id: salesOrderStudioComponentIds.payments,
@@ -902,6 +928,19 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           if (node?.kind !== "tab" && node?.kind !== "navItem")
             throw new Error("Missing order navigation section");
           node.title = `Custom ${section}`;
+          if (path === detail && next.nodes[0]?.kind === "navigation") {
+            for (const entry of next.nodes[0].children) {
+              if (entry.kind !== "navItem") continue;
+              entry.children = entry.children.filter(
+                ({ id }) =>
+                  ![
+                    "field-customerId",
+                    "panel-draft-address",
+                    "panel-draft-lines",
+                  ].includes(id),
+              );
+            }
+          }
           const invalid = structuredClone(next);
           const registered = [...walkStudioNodes(invalid.nodes)].find(
             ({ node }) => node.kind === "registered",
@@ -927,10 +966,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           await response(
             request(path + "/publish", "POST", { expectedRevision: 1 }),
           );
-          expect(await response(active(path))).toMatchObject({
-            source: "published",
-            layout: next,
-          });
+          const published = await response(active(path));
+          expect(published).toMatchObject({ source: "published", layout: next });
+          if (path === detail) {
+            expect(
+              canUseSalesOrderDraftStudioLayout(published.layout, "edit"),
+            ).toBe(false);
+          }
           expect(await response(active(path, sibling))).toMatchObject({
             source: "standard",
             layout: view.standardLayout,
@@ -1007,6 +1049,46 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           profile: { level: "standard" },
           layout: salesOrderDetailStudioView.standardLayout,
         });
+        const draftLayout = salesOrderDraftStandardLayout("en");
+        const draftSection = [...walkStudioNodes(draftLayout.nodes)].find(
+          ({ node }) => node.id === "overview",
+        )?.node;
+        if (draftSection?.kind !== "navItem")
+          throw new Error("Missing draft section");
+        draftSection.title = "Draft profile header";
+        const revised = await response(
+          request(profile + "/draft", "PUT", {
+            expectedRevision: 2,
+            document: {
+              ...managed.draft.document,
+              views: [
+                ...managed.draft.document.views,
+                {
+                  viewKey: salesOrderDetailStudioView.key,
+                  kind: "form",
+                  source: "configuration",
+                  configuration: draftLayout,
+                },
+              ],
+            },
+          }),
+        );
+        await response(
+          request(profile + "/publish", "POST", {
+            expectedRevision: revised.revision,
+          }),
+        );
+        const activeDraft = await response(active(detail, project, "editor"));
+        expect(activeDraft).toMatchObject({
+          layout: draftLayout,
+          profile: { level: "project-profile", profileId: managed.id },
+        });
+        expect(
+          canUseSalesOrderDraftStudioLayout(activeDraft.layout, "create"),
+        ).toBe(true);
+        expect(canUseSalesOrderDraftStudioLayout(activeDraft.layout, "edit")).toBe(
+          true,
+        );
         await authDb.projectMemberModuleRole.create({
           data: {
             workspaceId: project.workspaceId,
@@ -1016,11 +1098,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             role: "none",
           },
         });
-        await response(
-          active(quick, project, "editor"),
-          404,
-          "MODULE_NOT_AVAILABLE",
-        );
+        for (const { path } of views) {
+          await response(
+            active(path, project, "editor"),
+            404,
+            "MODULE_NOT_AVAILABLE",
+          );
+        }
 
         await authDb.organizationModule.upsert({
           where: {
@@ -1044,8 +1128,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           profile: { level: "project-profile" },
           layout: profileLayout,
         });
+        expect(await response(active(detail))).toMatchObject({
+          canEdit: false,
+          layout: draftLayout,
+        });
         expect(await response(request("/studio/views"))).toEqual({ views: [] });
         await response(request(quick), 403, "STUDIO_ENTITLEMENT_REQUIRED");
+        await response(request(detail), 403, "STUDIO_ENTITLEMENT_REQUIRED");
         setEntitlementsResolver(() => ({
           ...defaultEntitlements(),
           modulesAllowed: new Set(),

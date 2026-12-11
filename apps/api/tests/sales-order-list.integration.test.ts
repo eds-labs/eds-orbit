@@ -387,7 +387,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         "page=2&pageSize=100&sort=orderNumber&direction=asc",
       );
       expect(first.total).toBe(123);
-      expect(first.counts).toEqual({ all: 123, open: 93, closed: 30 });
+      expect(first.counts).toEqual({
+        all: 123,
+        open: 93,
+        closed: 30,
+        draft: 0,
+      });
       expect(second.total).toBe(123);
       expect([...first.items, ...second.items].map(({ id }) => id)).toEqual(
         primary.ids.map(({ id }) => id),
@@ -406,7 +411,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(first.items[0]?.customerName).toBeNull();
       const closed = await read("q=PRIMARY+snapshot&orderStatus=closed");
       expect(closed.total).toBe(30);
-      expect(closed.counts).toEqual({ all: 122, open: 92, closed: 30 });
+      expect(closed.counts).toEqual({
+        all: 122,
+        open: 92,
+        closed: 30,
+        draft: 0,
+      });
       expect(
         closed.items.every(({ orderStatus }) => orderStatus === "closed"),
       ).toBe(true);
@@ -431,7 +441,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             },
           ],
           total: 1,
-          counts: { all: 1, open: 1, closed: 0 },
+          counts: { all: 1, open: 1, closed: 0, draft: 0 },
         });
       }
       expect((await read("q=%25")).total).toBe(1);
@@ -441,7 +451,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         expect(await read(`customerId=${fixture.partner.id}`)).toMatchObject({
           items: [],
           total: 0,
-          counts: { all: 0, open: 0, closed: 0 },
+          counts: { all: 0, open: 0, closed: 0, draft: 0 },
         });
         expect((await read(`q=${fixture.ids[0]!.orderNumber}`)).total).toBe(0);
       }
@@ -471,7 +481,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(classified.items.map(({ id }) => id)).toEqual([unbilled.id]);
       expect(classified).toMatchObject({
         total: 3,
-        counts: { all: 3, open: 2, closed: 1 },
+        counts: { all: 3, open: 2, closed: 1, draft: 0 },
         groupCounts: expected,
       });
       const partial = await read("workGroup=partially_delivered");

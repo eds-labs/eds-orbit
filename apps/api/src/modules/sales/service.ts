@@ -719,11 +719,20 @@ export function orderOutstanding(line: {
 
 export async function orderView(tx: DbTx, s: Scope, id: string) {
   await requireModule(tx, s);
-  const order = found(
+  const { offerId, ...base } = found(
     await tx.financeSaleOrder.findFirst({
-      where: { id, projectId: s.projectId },
+      where: { id, workspaceId: s.workspaceId, projectId: s.projectId },
+      omit: {
+        draftPartnerId: true,
+        draftRequestId: true,
+        draftRequestHash: true,
+        draftSnapshot: true,
+      },
     }),
   );
+  if (base.status === "draft" || !offerId)
+    throw new DomainError("SALES_ORDER_DRAFT_NOT_RELEASED", 409);
+  const order = { ...base, offerId };
   const lines = await tx.financeSaleLine.findMany({
     where: { orderId: id, projectId: s.projectId },
     orderBy: { position: "asc" },
@@ -1345,9 +1354,13 @@ export async function salesOverview(tx: DbTx, s: Scope) {
       omit: omittedOfferFields,
     }),
     orders: await Promise.all(
-      (await tx.financeSaleOrder.findMany({ where, take: 100 })).map((o) =>
-        orderView(tx, s, o.id),
-      ),
+      (
+        await tx.financeSaleOrder.findMany({
+          where: { ...where, status: { not: "draft" } },
+          select: { id: true },
+          take: 100,
+        })
+      ).map(({ id }) => orderView(tx, s, id)),
     ),
     drafts: [],
     issuers: await tx.financeIssuerRelease.findMany({

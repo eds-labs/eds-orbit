@@ -40,6 +40,17 @@ import {
   salesOrderListQuery,
   salesOrderListView,
 } from "../../../../../packages/schemas/src/sales-order-list.ts";
+import {
+  salesOrderDraftInput,
+  salesOrderDraftParams,
+  salesOrderDraftPatch,
+  salesOrderDraftView,
+} from "../../../../../packages/schemas/src/sales-order-draft.ts";
+import {
+  createOrderDraft,
+  patchOrderDraft,
+  readOrderDraft,
+} from "./order-drafts.ts";
 import { listSalesOrders } from "./order-list.ts";
 export const routes: RoutesContribution = ({ app, auth }) => {
   const b = "/api/projects/:projectId/finance";
@@ -221,6 +232,71 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
       sales.createOrder(tx, s, id(p)),
     ),
+  );
+  const draftPath = b + "/sales/order-drafts";
+  const { $schema: _draftCreate, ...draftCreate } = z.toJSONSchema(
+    salesOrderDraftInput,
+    { target: "draft-7", io: "input" },
+  );
+  const { $schema: _draftPatch, ...draftPatch } = z.toJSONSchema(
+    salesOrderDraftPatch,
+    { target: "draft-7", io: "input" },
+  );
+  const { $schema: _draftParams, ...draftParams } = z.toJSONSchema(
+    salesOrderDraftParams,
+    { target: "draft-7", io: "input" },
+  );
+  const { $schema: _draftView, ...draftView } = z.toJSONSchema(
+    salesOrderDraftView,
+    { target: "draft-7" },
+  );
+  const draftResponse = { 200: draftView };
+
+  app.post(
+    draftPath,
+    {
+      config: { openApiResponse: "declared" },
+      schema: { body: draftCreate, response: draftResponse },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s) =>
+        createOrderDraft(tx, s, req.body),
+      );
+    },
+  );
+  app.get(
+    draftPath + "/:id",
+    {
+      config: { openApiResponse: "declared" },
+      schema: { params: draftParams, response: draftResponse },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+        readOrderDraft(tx, s, id(p)),
+      );
+    },
+  );
+  app.patch(
+    draftPath + "/:id",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        params: draftParams,
+        body: draftPatch,
+        response: draftResponse,
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        patchOrderDraft(tx, s, id(p), req.body),
+      );
+    },
   );
   app.get(b + "/sales/orders/:id", (req) =>
     inFinance(auth, req, FINANCE_READ, (tx, s, p) =>

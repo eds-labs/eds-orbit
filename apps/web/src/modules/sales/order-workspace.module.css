@@ -107,6 +107,7 @@
   }
 
   .mobileFacets select,
+  .newOrder,
   .openOrder,
   .table :global(.row-button),
   .rowCheck,

@@ -37,7 +37,9 @@ async function directOrder(tx: DbTx, scope: Scope, orderId: string) {
     },
   });
   if (!order) throw new DomainError("NOT_FOUND", 404);
-  return order;
+  if (!order.offerId || order.status === "draft")
+    throw new DomainError("SALES_ORDER_DRAFT_NOT_RELEASED", 409);
+  return { ...order, offerId: order.offerId };
 }
 
 async function untouchedLines(tx: DbTx, scope: Scope, orderId: string) {

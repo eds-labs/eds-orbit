@@ -1,7 +1,11 @@
 import { z } from "zod";
 import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
-import { companyIdentityForPartner } from "../crm/contract.ts";
+import {
+  companyIdentityForPartner,
+  requirePartnerIdentity,
+} from "../crm/contract.ts";
+import { DomainError } from "../../shared.ts";
 
 const kinds = ["offer", "order", "delivery", "invoice"] as const;
 const cursor = z.object({ createdAt: z.iso.datetime(), id: z.uuid() });
@@ -34,10 +38,11 @@ type HistoryRow = Omit<
   "createdAt"
 > & { createdAt: Date };
 
-const offerJoin = Prisma.sql`
-  JOIN "FinanceSaleOffer" offer
+const offerReference = Prisma.sql`
+  "FinanceSaleOffer" offer
     ON (offer."workspaceId", offer."projectId", offer.id) =
        (sale_order."workspaceId", sale_order."projectId", sale_order."offerId")`;
+const offerJoin = Prisma.sql`JOIN ${offerReference}`;
 
 const orderJoin = Prisma.sql`
   JOIN "FinanceSaleOrder" sale_order
@@ -53,8 +58,9 @@ const records = {
   order: Prisma.sql`
     SELECT sale_order.id, sale_order."externalKey" AS reference,
            sale_order."createdAt", sale_order.status AS state,
-           NULL::int AS revision, sale_order."workspaceId", sale_order."projectId", offer."companyId"
-    FROM "FinanceSaleOrder" sale_order ${offerJoin}`,
+           CASE WHEN sale_order.status = 'draft' THEN sale_order.version END AS revision,
+           sale_order."workspaceId", sale_order."projectId", offer."companyId", sale_order."draftPartnerId"
+    FROM "FinanceSaleOrder" sale_order LEFT JOIN ${offerReference}`,
   delivery: Prisma.sql`
     SELECT delivery.id, delivery."externalKey" AS reference,
            delivery."createdAt", NULL::text AS state,
@@ -79,7 +85,23 @@ export async function listPartnerHistory(
   input: unknown,
 ): Promise<z.infer<typeof partnerHistoryView>> {
   const query = partnerHistoryQuery.parse(input);
-  const company = await companyIdentityForPartner(tx, scope, partnerId);
+  const company = await companyIdentityForPartner(tx, scope, partnerId).catch(
+    async (error) => {
+      if (
+        query.kind !== "order" ||
+        !(error instanceof DomainError) ||
+        error.status !== 404
+      )
+        throw error;
+      await requirePartnerIdentity(tx, scope, partnerId);
+      return null;
+    },
+  );
+  const forPartner =
+    query.kind === "order"
+      ? Prisma.sql`(historical."draftPartnerId" = ${partnerId}::uuid
+        ${company ? Prisma.sql`OR historical."companyId" = ${company.id}::uuid` : Prisma.empty})`
+      : Prisma.sql`historical."companyId" = ${company?.id}::uuid`;
   const before = query.afterCreatedAt
     ? Prisma.sql`AND (historical."createdAt", historical.id) <
       (${query.afterCreatedAt}::timestamptz, ${query.afterId}::uuid)`
@@ -89,7 +111,7 @@ export async function listPartnerHistory(
     FROM (${records[query.kind]}) historical
     WHERE historical."workspaceId" = ${scope.workspaceId}::uuid
       AND historical."projectId" = ${scope.projectId}::uuid
-      AND historical."companyId" = ${company.id}::uuid
+      AND ${forPartner}
       ${before}
     ORDER BY historical."createdAt" DESC, historical.id DESC
     LIMIT ${query.limit + 1}

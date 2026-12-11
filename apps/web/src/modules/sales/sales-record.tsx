@@ -21,10 +21,12 @@ import {
   type SalesRecord,
   type SalesRecordKind,
 } from "../../../../../packages/schemas/src/sales-record";
+import { useFinanceAccess } from "./access";
 import { financePath, salesOrdersResume } from "./api";
 import { DeliveryDetailsReadout } from "./delivery-details";
 import { DocumentAddressDetails } from "./document-address-fields";
 import { OrderRecordContent } from "./order-record";
+import { OrderDraftRoute } from "./order-draft";
 
 const labels = {
   de: {
@@ -38,7 +40,12 @@ const labels = {
       delivery: "Lieferschein",
       invoice: "Rechnung",
     },
-    state: { accepted: "Angenommen", open: "Offen", closed: "Geschlossen" },
+    state: {
+      draft: "Entwurf",
+      accepted: "Angenommen",
+      open: "Offen",
+      closed: "Geschlossen",
+    },
     created: "Angelegt am",
     deliveredOn: "Geliefert am",
     issuedOn: "Ausgestellt am",
@@ -68,7 +75,12 @@ const labels = {
       delivery: "Delivery note",
       invoice: "Invoice",
     },
-    state: { accepted: "Accepted", open: "Open", closed: "Closed" },
+    state: {
+      draft: "Draft",
+      accepted: "Accepted",
+      open: "Open",
+      closed: "Closed",
+    },
     created: "Created on",
     deliveredOn: "Delivered on",
     issuedOn: "Issued on",
@@ -90,13 +102,20 @@ const labels = {
 };
 
 export function SalesRecordView() {
-  const { locale, project, revision } = useWorkspace();
+  const { identity, locale, project, revision } = useWorkspace();
   const { hrefOf, modules } = useShell();
+  const { write } = useFinanceAccess();
   const search = useSearchParams();
   const selected = salesRecordParams.safeParse({
     id: search.get("id"),
     kind: search.get("kind"),
   });
+  const mode = search.get("mode");
+  const createOrder =
+    search.get("kind") === "order" && mode === "create" && !search.has("id");
+  const editOrder =
+    selected.success && selected.data.kind === "order" && mode === "edit";
+  const draftEditor = createOrder || editOrder;
   const sales = modules.find(({ id }) => id === "sales");
   const allowed =
     sales && moduleUsable(sales) && accessReaches(sales.access, "editor");
@@ -113,13 +132,25 @@ export function SalesRecordView() {
 
   const copy = labels[locale];
   const returnToOrders =
-    selected.success &&
-    selected.data.kind === "order" &&
+    (draftEditor || (selected.success && selected.data.kind === "order")) &&
     search.get(salesOrdersResume) === "1";
+  const draftHeading = createOrder
+    ? locale === "de"
+      ? "Neuer Auftrag"
+      : "New order"
+    : locale === "de"
+      ? "Auftragsentwurf bearbeiten"
+      : "Edit order draft";
   return (
     <div className="support-page">
       <PageHead
-        title={selected.success ? copy.kind[selected.data.kind] : copy.title}
+        title={
+          draftEditor
+            ? draftHeading
+            : selected.success
+              ? copy.kind[selected.data.kind]
+              : copy.title
+        }
         description=""
       >
         {allowed && (
@@ -140,7 +171,14 @@ export function SalesRecordView() {
           </Button>
         )}
       </PageHead>
-      {!allowed || !selected.success ? (
+      {draftEditor ? (
+        <OrderDraftRoute
+          key={`${identity.user.id}:${project.id}:${editOrder ? selected.data.id : "new"}`}
+          id={editOrder ? selected.data.id : undefined}
+          canWrite={Boolean(allowed && write)}
+          resume={returnToOrders}
+        />
+      ) : !allowed || !selected.success ? (
         <Alert>{copy.unavailable}</Alert>
       ) : !visible ? null : selected.data.kind === "order" ? (
         <OrderRecordContent id={selected.data.id} mode="detail" />
