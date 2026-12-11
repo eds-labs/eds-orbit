@@ -13495,6 +13495,328 @@
         "Audit dependencies — ARC-003, EC-029"
       ],
       "lastReviewedAt": "2026-12-02T11:37:05Z"
+    },
+    {
+      "requirementId": "SAL-001",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-002",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-003",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-004",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-005",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-006",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-007",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-008",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-009",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-010",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-011",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-012",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-013",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-014",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-015",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-016",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-017",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-018",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-019",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-020",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-021",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-022",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
+    },
+    {
+      "requirementId": "SAL-023",
+      "status": {
+        "database": "not_reviewed",
+        "backend": "not_reviewed",
+        "frontend": "not_reviewed",
+        "tests": "not_reviewed"
+      },
+      "evidence": [],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [],
+      "lastReviewedAt": null
     }
   ]
 }

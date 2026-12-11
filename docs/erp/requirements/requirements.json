@@ -26007,6 +26007,728 @@
         ],
         "sourceUrl": null
       }
+    },
+    {
+      "id": "SAL-001",
+      "domain": "Verkauf",
+      "section": "Arbeitsplatz",
+      "title": "Vollständige Auftragsliste und Auftragsakte",
+      "description": "Aufträge projektbezogen mit serverseitigen Filtern, Sortierung und Seitennavigation listen. Schnellansicht und Vollakte verwenden dieselbe autorisierte Projektion. Studio-Standardlayout, persönliche Ansichten und autorisierte Layoutprofile verwenden.",
+      "priority": "P1",
+      "modules": [
+        "sales"
+      ],
+      "workPackage": "AP08",
+      "type": "user_interface",
+      "dependencies": [
+        "KUN-057",
+        "UX-003",
+        "UX-005",
+        "UX-006",
+        "ARC-001"
+      ],
+      "implementationHint": null,
+      "sources": [
+        {
+          "label": "AP08 v2.0 | AP08.01 | orbit-erp-ap08/tasks/AP08.01-auftragsliste.md",
+          "url": null
+        },
+        {
+          "label": "AP08 v2.0 | AP08.02 | orbit-erp-ap08/tasks/AP08.02-akte-schnellansicht.md",
+          "url": null
+        },
+        {
+          "label": "AP08 v2.0 | AP08.03 | orbit-erp-ap08/tasks/AP08.03-arbeitsansichten.md",
+          "url": null
+        }
+      ],
+      "sourceRecord": null
+    },
+    {
+      "id": "SAL-002",
+      "domain": "Verkauf",
+      "section": "Auftrag",
+      "title": "Direktentwurf und gemeinsamer Positionseditor",
+      "description": "Auftragsentwürfe ohne Pflichtangebot in einem nativen Positionseditor bearbeiten. Beim Wechsel zwischen Ansichten oder Vorgängen den versionierten Entwurf und Schutz für ungespeicherte Eingaben erhalten.",
+      "priority": "P1",
+      "modules": [
+        "sales"
+      ],
+      "workPackage": "AP08",
+      "type": "workflow",
+      "dependencies": [
+        "KUN-056",
+        "KUN-057",
+        "UX-007",
+        "ARC-006"
+      ],
+      "implementationHint": null,
+      "sources": [
+        {
+          "label": "AP08 v2.0 | AP08.04 | orbit-erp-ap08/tasks/AP08.04-direktauftrag.md",
+          "url": null
+        },
+        {
+          "label": "AP08 v2.0 | AP08.05 | orbit-erp-ap08/tasks/AP08.05-belegeditor.md",
+          "url": null
+        },
+        {
+          "label": "AP08 v2.0 | AP08.06 | orbit-erp-ap08/tasks/AP08.06-kontextwechsel.md",
+          "url": null
+        },
+        {
+          "label": "AP08 v2.0 | AP08.08 | orbit-erp-ap08/tasks/AP08.08-angebote.md",
+          "url": null
+        }
+      ],
+      "sourceRecord": null
+    },
+    {
+      "id": "SAL-003",
+      "domain": "Verkauf",
+      "section": "Auftrag",
+      "title": "Exakte Verkaufs- und Basismengen in Verkaufsbelegen",
+      "description": "Verkaufseinheit, Umrechnungsfaktor und Basismenge konsistent durch den Verkaufsbelegpfad erhalten und historische Umrechnungen nachvollziehbar lassen.",
+      "priority": "P1",
+      "modules": [
+        "sales",
+        "inventory"
+      ],
+      "workPackage": "AP08",
+      "type": "business_logic",
+      "dependencies": [
+        "STD-004",
+        "STD-005",
+        "ARC-011"
+      ],
+      "implementationHint": null,
+      "sources": [
+        {
+          "label": "AP08 v2.0 | AP08.07 | orbit-erp-ap08/tasks/AP08.07-einheiten.md",
+          "url": null
+        }
+      ],
+      "sourceRecord": null
+    },
+    {
+      "id": "SAL-004",
+      "domain": "Verkauf",
+      "section": "Auftrag",
+      "title": "Auftragsfreigabe und versionierte Auftragsänderung",
+      "description": "Aufträge ausdrücklich freigeben, die Auftragsbestätigung versioniert bereitstellen und nachträgliche Änderungen oder Teilstornos mit Versionsschutz und Verlauf abwickeln.",
+      "priority": "P1",
+      "modules": [
+        "sales"
+      ],
+      "workPackage": "AP08",
+      "type": "workflow",
+      "dependencies": [
+        "KUN-057",
+        "STD-013",
+        "ARC-006",
+        "UX-013"
+      ],
+      "implementationHint": null,
+      "sources": [
+        {
+          "label": "AP08 v2.0 | AP08.09 | orbit-erp-ap08/tasks/AP08.09-auftragsfreigabe.md",
+          "url": null
+        },
+        {
+          "label": "AP08 v2.0 | AP08.10 | orbit-erp-ap08/tasks/AP08.10-auftragsaenderung.md",
+          "url": null
+        }
+      ],
+      "sourceRecord": null
+    },
+    {
+      "id": "SAL-005",
+      "domain": "Verkauf",
+      "section": "Erfüllung",
+      "title": "Zielreservierung und Rückstandszuteilung für Verkaufspositionen",
+      "description": "Verfügbare Bestandsmengen bestehenden Auftragspositionen autorisiert und nebenläufig sicher zuteilen, anpassen und freigeben. Offene Mengen und Rückstände nachvollziehbar anzeigen.",
+      "priority": "P1",
+      "modules": [
+        "sales",
+        "inventory"
+      ],
+      "workPackage": "AP08",
+      "type": "workflow",
+      "dependencies": [
+        "BST-002",
+        "BST-003",
+        "BST-005",
+        "BST-026"
+      ],
+      "implementationHint": null,
+      "sources": [
+        {
+          "label": "AP08 v2.0 | AP08.11 | orbit-erp-ap08/tasks/AP08.11-reservierungen.md",
+          "url": null
+        },
+        {
+          "label": "AP08 v2.0 | AP08.15 | orbit-erp-ap08/tasks/AP08.15-rueckstaende.md",
+          "url": null
+        }
+      ],
+      "sourceRecord": null
+    },
+    {
+      "id": "SAL-006",
+      "domain": "Verkauf",
+      "section": "Erfüllung",
+      "title": "Teil- und Sammellieferungen aus Aufträgen",
+      "description": "Teil- und Restlieferung sowie eine sichere Stapel- und Sammellieferung kompatibler Aufträge über native Aktionen ausführen. Herkunft der Lieferpositionen nachvollziehbar halten.",
+      "priority": "P1",
+      "modules": [
+        "sales",
+        "shipping",
+        "inventory"
+      ],
+      "workPackage": "AP08",
+      "type": "workflow",
+      "dependencies": [
+        "KUN-059",
+        "BST-022",
+        "BST-026",
+        "ARC-006"
+      ],
+      "implementationHint": null,
+      "sources": [
+        {
+          "label": "AP08 v2.0 | AP08.12 | orbit-erp-ap08/tasks/AP08.12-teillieferung.md",
+          "url": null
+        },
+        {
+          "label": "AP08 v2.0 | AP08.13 | orbit-erp-ap08/tasks/AP08.13-stapelaktionen.md",
+          "url": null
+        },
+        {
+          "label": "AP08 v2.0 | AP08.14 | orbit-erp-ap08/tasks/AP08.14-sammellieferung.md",
+          "url": null
+        }
+      ],
+      "sourceRecord": null
+    },
+    {
+      "id": "SAL-007",
+      "domain": "Verkauf",
+      "section": "Erfüllung",
+      "title": "Beschaffungs- und Direktversandübergabe aus Aufträgen",
+      "description": "Offene Bedarfe über die vorhandenen berechtigten Beschaffungs- und Direktversandverträge verknüpfen. Die fachlichen Quellmodule behalten ihre Aktionen.",
+      "priority": "P2",
+      "modules": [
+        "sales",
+        "purchasing"
+      ],
+      "workPackage": "AP08",
+      "type": "integration",
+      "dependencies": [
+        "KUN-057",
+        "BEZ-019",
+        "ARC-002"
+      ],
+      "implementationHint": null,
+      "sources": [
+        {
+          "label": "AP08 v2.0 | AP08.16 | orbit-erp-ap08/tasks/AP08.16-beschaffung-direktversand.md",
+          "url": null
+        }
+      ],
+      "sourceRecord": null
+    },
+    {
+      "id": "SAL-008",
+      "domain": "Verkauf",
+      "section": "Fakturierung",
+      "title": "Positionsbezogene Teil- und Sammelrechnungen",
+      "description": "Liefer- und Rechnungspositionen nachvollziehbar zuordnen und historische Zuordnungen erhalten. Teil- und Sammelrechnungen als Entwurf bearbeiten, festschreiben und getrennt an Finance übergeben.",
+      "priority": "P1",
+      "modules": [
+        "sales",
+        "finance"
+      ],
+      "workPackage": "AP08",
+      "type": "workflow",
+      "dependencies": [
+        "KUN-058",
+        "KUN-059",
+        "ARC-006",
+        "ARC-007",
+        "ARC-008"
+      ],
+      "implementationHint": null,
+      "sources": [
+        {
+          "label": "AP08 v2.0 | AP08.17 | orbit-erp-ap08/tasks/AP08.17-rechnungszuordnungen.md",
+          "url": null
+        },
+        {
+          "label": "AP08 v2.0 | AP08.18 | orbit-erp-ap08/tasks/AP08.18-teilrechnungsentwurf.md",
+          "url": null
+        },
+        {
+          "label": "AP08 v2.0 | AP08.19 | orbit-erp-ap08/tasks/AP08.19-rechnung-ausstellen.md",
+          "url": null
+        },
+        {
+          "label": "AP08 v2.0 | AP08.20 | orbit-erp-ap08/tasks/AP08.20-sammelrechnung.md",
+          "url": null
+        }
+      ],
+      "sourceRecord": null
+    },
+    {
+      "id": "SAL-009",
+      "domain": "Verkauf",
+      "section": "Fakturierung",
+      "title": "Dienstleistungsabrechnung und Direktverkauf",
+      "description": "Dienstleistungen ohne Lager und Lieferschein abrechnen und den Direktverkauf mit optionaler Bestandswirkung über den nativen Belegpfad führen.",
+      "priority": "P1",
+      "modules": [
+        "sales",
+        "inventory"
+      ],
+      "workPackage": "AP08",
+      "type": "workflow",
+      "dependencies": [
+        "KUN-058",
+        "KUN-059",
+        "BST-026",
+        "ARC-002"
+      ],
+      "implementationHint": null,
+      "sources": [
+        {
+          "label": "AP08 v2.0 | AP08.21 | orbit-erp-ap08/tasks/AP08.21-leistungen.md",
+          "url": null
+        },
+        {
+          "label": "AP08 v2.0 | AP08.21a | orbit-erp-ap08/tasks/AP08.21a-direktverkauf.md",
+          "url": null
+        }
+      ],
+      "sourceRecord": null
+    },
+    {
+      "id": "SAL-010",
+      "domain": "Verkauf",
+      "section": "Zahlung und Korrektur",
+      "title": "Teilzahlungen und offene Posten am Verkaufsbeleg",
+      "description": "Finance-berechtigte Nutzer sehen offene Beträge und Teilzahlungen zur Rechnung. Zahlungseingänge bleiben Finance-Aktionen.",
+      "priority": "P1",
+      "modules": [
+        "sales",
+        "finance"
+      ],
+      "workPackage": "AP08",
+      "type": "integration",
+      "dependencies": [
+        "KUN-040",
+        "KUN-076",
+        "ARC-005"
+      ],
+      "implementationHint": null,
+      "sources": [
+        {
+          "label": "AP08 v2.0 | AP08.22 | orbit-erp-ap08/tasks/AP08.22-zahlungen.md",
+          "url": null
+        }
+      ],
+      "sourceRecord": null
+    },
+    {
+      "id": "SAL-011",
+      "domain": "Verkauf",
+      "section": "Zahlung und Korrektur",
+      "title": "Anzahlung und Verrechnung in der Schlussrechnung",
+      "description": "Fällige Anzahlung und bestätigten Zahlungseingang verfolgen, eine abhängige Freigabe am tatsächlich eingegangenen Betrag ausrichten und die Anzahlung nachvollziehbar in der Schlussrechnung verrechnen.",
+      "priority": "P1",
+      "modules": [
+        "sales",
+        "finance"
+      ],
+      "workPackage": "AP08",
+      "type": "workflow",
+      "dependencies": [
+        "KUN-040",
+        "KUN-058",
+        "STD-006",
+        "STD-007"
+      ],
+      "implementationHint": null,
+      "sources": [
+        {
+          "label": "AP08 v2.0 | AP08.23 | orbit-erp-ap08/tasks/AP08.23-anzahlungen.md",
+          "url": null
+        },
+        {
+          "label": "AP08 v2.0 | AP08.24 | orbit-erp-ap08/tasks/AP08.24-schlussrechnung.md",
+          "url": null
+        }
+      ],
+      "sourceRecord": null
+    },
+    {
+      "id": "SAL-012",
+      "domain": "Verkauf",
+      "section": "Zahlung und Korrektur",
+      "title": "Rechnungskorrektur nach Zahlung und Rückerstattung",
+      "description": "Bezahlte oder teilbezahlte Rechnungen korrigieren, ein entstehendes Kundenguthaben nachvollziehen und eine Rückerstattung als separate autorisierte Finance-Operation verfolgen.",
+      "priority": "P1",
+      "modules": [
+        "sales",
+        "finance"
+      ],
+      "workPackage": "AP08",
+      "type": "workflow",
+      "dependencies": [
+        "KUN-040",
+        "KUN-060",
+        "KUN-076",
+        "ARC-006"
+      ],
+      "implementationHint": null,
+      "sources": [
+        {
+          "label": "AP08 v2.0 | AP08.25 | orbit-erp-ap08/tasks/AP08.25-rechnungskorrektur.md",
+          "url": null
+        },
+        {
+          "label": "AP08 v2.0 | AP08.29 | orbit-erp-ap08/tasks/AP08.29-rueckerstattung.md",
+          "url": null
+        }
+      ],
+      "sourceRecord": null
+    },
+    {
+      "id": "SAL-013",
+      "domain": "Verkauf",
+      "section": "Retoure",
+      "title": "Teilretoure, Disposition und Ersatzlieferung",
+      "description": "Zurückgegebene Positionen und Mengen einzeln zuordnen, Eingang, Prüfung und Bestandsdisposition nachvollziehbar trennen und Ersatzlieferung aus geprüftem Fall verknüpfen.",
+      "priority": "P1",
+      "modules": [
+        "sales",
+        "shipping",
+        "inventory"
+      ],
+      "workPackage": "AP08",
+      "type": "workflow",
+      "dependencies": [
+        "KUN-064",
+        "BST-001",
+        "BST-004",
+        "BST-022"
+      ],
+      "implementationHint": null,
+      "sources": [
+        {
+          "label": "AP08 v2.0 | AP08.26 | orbit-erp-ap08/tasks/AP08.26-teilretoure.md",
+          "url": null
+        },
+        {
+          "label": "AP08 v2.0 | AP08.27 | orbit-erp-ap08/tasks/AP08.27-retoureneingang.md",
+          "url": null
+        },
+        {
+          "label": "AP08 v2.0 | AP08.28 | orbit-erp-ap08/tasks/AP08.28-ersatzlieferung.md",
+          "url": null
+        }
+      ],
+      "sourceRecord": null
+    },
+    {
+      "id": "SAL-014",
+      "domain": "Verkauf",
+      "section": "Vertriebsauswertung",
+      "title": "Positionsbezogener Belegfluss",
+      "description": "Herkunft und Folge eines Verkaufsbelegs bis zu berechtigten Positionsverknüpfungen als Graph und bedienbare Quellenliste anzeigen.",
+      "priority": "P1",
+      "modules": [
+        "sales"
+      ],
+      "workPackage": "AP08",
+      "type": "user_interface",
+      "dependencies": [
+        "UX-014",
+        "ARC-005",
+        "ARC-006"
+      ],
+      "implementationHint": null,
+      "sources": [
+        {
+          "label": "AP08 v2.0 | AP08.30 | orbit-erp-ap08/tasks/AP08.30-belegfluss.md",
+          "url": null
+        }
+      ],
+      "sourceRecord": null
+    },
+    {
+      "id": "SAL-015",
+      "domain": "Verkauf",
+      "section": "Vertriebsauswertung",
+      "title": "Verkaufscockpit und Kundenverkaufsakte",
+      "description": "Autorisierte Vertriebsaufgaben, nächste Aktionen und kundenbezogene Belege und Kennzahlen über die zuständigen Module anzeigen.",
+      "priority": "P1",
+      "modules": [
+        "sales",
+        "crm",
+        "finance"
+      ],
+      "workPackage": "AP08",
+      "type": "reporting",
+      "dependencies": [
+        "KUN-056",
+        "KUN-057",
+        "KUN-058",
+        "KUN-075",
+        "UX-020",
+        "ARC-005"
+      ],
+      "implementationHint": null,
+      "sources": [
+        {
+          "label": "AP08 v2.0 | AP08.31 | orbit-erp-ap08/tasks/AP08.31-verkaufscockpit.md",
+          "url": null
+        },
+        {
+          "label": "AP08 v2.0 | AP08.32 | orbit-erp-ap08/tasks/AP08.32-kundenakte.md",
+          "url": null
+        }
+      ],
+      "sourceRecord": null
+    },
+    {
+      "id": "SAL-016",
+      "domain": "Verkauf",
+      "section": "Prozesssteuerung",
+      "title": "Versionierte Verkaufsprozessprofile",
+      "description": "Kaufmännische Prozessprofile versionieren und auf Verkaufsvorgänge anwenden. Eine konkrete Freigaberegel und eine automatische Folgeaktion in den nativen Workflows absichern.",
+      "priority": "P1",
+      "modules": [
+        "sales"
+      ],
+      "workPackage": "AP08",
+      "type": "workflow",
+      "dependencies": [
+        "ARC-001",
+        "ARC-003",
+        "ARC-005",
+        "ARC-014"
+      ],
+      "implementationHint": null,
+      "sources": [
+        {
+          "label": "AP08 v2.0 | AP08.33 | orbit-erp-ap08/tasks/AP08.33-prozessprofile.md",
+          "url": null
+        },
+        {
+          "label": "AP08 v2.0 | AP08.34 | orbit-erp-ap08/tasks/AP08.34-freigaberegel.md",
+          "url": null
+        },
+        {
+          "label": "AP08 v2.0 | AP08.35 | orbit-erp-ap08/tasks/AP08.35-folgeautomatik.md",
+          "url": null
+        }
+      ],
+      "sourceRecord": null
+    },
+    {
+      "id": "SAL-017",
+      "domain": "Verkauf",
+      "section": "Belegausgabe",
+      "title": "Nachvollziehbare Verkaufsbelegausgabe und dokumentierter Versand",
+      "description": "Verkaufsbelege mit den zuständigen Vorlagen ausgeben und ihren Versandstatus nachvollziehbar halten. Versandintent und Dokumentausgabe bleiben unabhängig von Studio-Layouts.",
+      "priority": "P1",
+      "modules": [
+        "sales"
+      ],
+      "workPackage": "AP08",
+      "type": "workflow",
+      "dependencies": [
+        "STD-020",
+        "STD-021",
+        "UX-014"
+      ],
+      "implementationHint": null,
+      "sources": [
+        {
+          "label": "AP08 v2.0 | AP08.36 | orbit-erp-ap08/tasks/AP08.36-dokumentausgabe-versand.md",
+          "url": null
+        }
+      ],
+      "sourceRecord": null
+    },
+    {
+      "id": "SAL-018",
+      "domain": "Verkauf",
+      "section": "Belegausgabe",
+      "title": "Validierter E-Rechnungsexport für ein freigegebenes Profil",
+      "description": "Eine ausgestellte Verkaufsrechnung im freigegebenen E-Rechnungsprofil exportieren und den Validierungsstatus nachvollziehbar abbilden.",
+      "priority": "P2",
+      "modules": [
+        "sales"
+      ],
+      "workPackage": "AP08",
+      "type": "integration",
+      "dependencies": [
+        "KUN-058",
+        "STD-020",
+        "ARC-006"
+      ],
+      "implementationHint": null,
+      "sources": [
+        {
+          "label": "AP08 v2.0 | AP08.37 | orbit-erp-ap08/tasks/AP08.37-e-rechnung.md",
+          "url": null
+        }
+      ],
+      "sourceRecord": null
+    },
+    {
+      "id": "SAL-019",
+      "domain": "Verkauf",
+      "section": "Integrationen",
+      "title": "Commerce-Auftragsimport und Reservierungsabgleich",
+      "description": "Externe Aufträge idempotent über den autorisierten Commerce-Vertrag übernehmen. Die getrennte Übernahme externer Reservierungen mit klarer Autorität und Wiederabgleich absichern.",
+      "priority": "P2",
+      "modules": [
+        "sales",
+        "ecommerce",
+        "inventory"
+      ],
+      "workPackage": "AP08",
+      "type": "integration",
+      "dependencies": [
+        "EC-018",
+        "EC-019",
+        "EC-026",
+        "EC-027",
+        "EC-031",
+        "BST-026"
+      ],
+      "implementationHint": null,
+      "sources": [
+        {
+          "label": "AP08 v2.0 | AP08.38 | orbit-erp-ap08/tasks/AP08.38-commerce-import.md",
+          "url": null
+        },
+        {
+          "label": "AP08 v2.0 | AP08.39 | orbit-erp-ap08/tasks/AP08.39-commerce-reservierung.md",
+          "url": null
+        }
+      ],
+      "sourceRecord": null
+    },
+    {
+      "id": "SAL-020",
+      "domain": "Verkauf",
+      "section": "Integrationen",
+      "title": "Historische Vertreter- und Provisionsreferenz im Verkauf",
+      "description": "Die wirksame Vertreterzuordnung und Provisionsreferenz aus dem autoritativen Vertrag einfrieren und Verkaufsereignisse an den Eigentümer übergeben.",
+      "priority": "P2",
+      "modules": [
+        "sales",
+        "representatives"
+      ],
+      "workPackage": "AP08",
+      "type": "integration",
+      "dependencies": [
+        "KUN-049",
+        "PRO-020",
+        "ARC-006"
+      ],
+      "implementationHint": null,
+      "sources": [
+        {
+          "label": "AP08 v2.0 | AP08.40 | orbit-erp-ap08/tasks/AP08.40-vertreter.md",
+          "url": null
+        }
+      ],
+      "sourceRecord": null
+    },
+    {
+      "id": "SAL-021",
+      "domain": "Verkauf",
+      "section": "Integrationen",
+      "title": "Begrenzte Sales-Lesefunktionen und MCP-Vorschläge",
+      "description": "Berechtigte Verkaufsprojektionen über begrenzte MCP-Lesefunktionen bedienen. Zwei native Sales-Aktionen als Vorschläge mit der vorgesehenen Fachfreigabe anbieten.",
+      "priority": "P1",
+      "modules": [
+        "sales"
+      ],
+      "workPackage": "AP08",
+      "type": "integration",
+      "dependencies": [
+        "ARC-001",
+        "ARC-003",
+        "ARC-005"
+      ],
+      "implementationHint": null,
+      "sources": [
+        {
+          "label": "AP08 v2.0 | AP08.41 | orbit-erp-ap08/tasks/AP08.41-mcp-lesen.md",
+          "url": null
+        },
+        {
+          "label": "AP08 v2.0 | AP08.42 | orbit-erp-ap08/tasks/AP08.42-mcp-vorschlaege.md",
+          "url": null
+        }
+      ],
+      "sourceRecord": null
+    },
+    {
+      "id": "SAL-022",
+      "domain": "Verkauf",
+      "section": "Erweiterungen",
+      "title": "Wiederkehrender versionierter Auftragsentwurf",
+      "description": "Auftragsentwürfe für Perioden aus einer freigegebenen kaufmännischen Vorlage erzeugen und Folgeaktionen von der vorgesehenen Freigabe abhängig halten.",
+      "priority": "P2",
+      "modules": [
+        "sales"
+      ],
+      "workPackage": "AP08",
+      "type": "workflow",
+      "dependencies": [
+        "KUN-057",
+        "STD-007",
+        "ARC-006"
+      ],
+      "implementationHint": null,
+      "sources": [
+        {
+          "label": "AP08 v2.0 | AP08.43 | orbit-erp-ap08/tasks/AP08.43-wiederkehrend.md",
+          "url": null
+        }
+      ],
+      "sourceRecord": null
+    },
+    {
+      "id": "SAL-023",
+      "domain": "Verkauf",
+      "section": "Erweiterungen",
+      "title": "Freigegebene Projektleistung abrechnen",
+      "description": "Eine autorisierte, versionierte Projektabnahme als Abrechnungsquelle einer Verkaufsrechnung übernehmen und mit dem Quellbeleg nachvollziehbar verknüpfen.",
+      "priority": "P2",
+      "modules": [
+        "sales"
+      ],
+      "workPackage": "AP08",
+      "type": "integration",
+      "dependencies": [
+        "KUN-058",
+        "ARC-002",
+        "ARC-006"
+      ],
+      "implementationHint": null,
+      "sources": [
+        {
+          "label": "AP08 v2.0 | AP08.44 | orbit-erp-ap08/tasks/AP08.44-meilenstein.md",
+          "url": null
+        }
+      ],
+      "sourceRecord": null
     }
   ]
 }

@@ -1,0 +1,1647 @@
+{
+  "schema_version": 1,
+  "package": "orbit-erp-ap08",
+  "version": "2.0",
+  "created_at": "2026-12-11",
+  "repository": "eds-labs/eds-orbit",
+  "observed_branch": "main",
+  "baseline_sha": "799b5db33c5faaab2be438f1d12993ca8eecf4a7",
+  "execution_mode": "one_complete_subtask_per_run",
+  "status_semantics": "DONE is local completion, not deployed.",
+  "catalog_scope_id_note": "AP08-Sxx are package-only scope IDs, not existing requirement IDs.",
+  "tasks": [
+    {
+      "id": "AP08.00",
+      "title": "Repo-Delta und Ausführungsgrundlage",
+      "path": "tasks/AP08.00-repo-delta.md",
+      "scope_id": "AP08-S00",
+      "depends_on": [],
+      "phase": "Start",
+      "contracts": [
+        "contracts/05-modules.md",
+        "contracts/07-studio.md",
+        "REPO-ABGLEICH.md"
+      ],
+      "repo_paths": [
+        "AGENTS.md",
+        "docs/erp/requirements/work-packages.json",
+        "docs/erp/requirements/requirements.json",
+        "docs/erp/requirements/implementation-status.json",
+        "docs/ORBIT_STUDIO.md",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "docs/erp/requirements/orbit-studio-07-coverage.json"
+      ],
+      "requirement_refs": [
+        "ARC-002",
+        "ARC-007"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": null,
+      "word_count": 195,
+      "studio_scope": "plan",
+      "studio_requirement": "Studio 01–07, bestehende View-Keys, Flags, Profile und Abhängigkeiten inventarisieren; verbindlichen Sales-Registrierungsplan mit Coverage erstellen. Kein neuer Studio-Core."
+    },
+    {
+      "id": "AP08.01",
+      "title": "Vollständige Auftragsliste",
+      "path": "tasks/AP08.01-auftragsliste.md",
+      "scope_id": "AP08-S01",
+      "depends_on": [
+        "AP08.00"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/01-ui.md",
+        "contracts/05-modules.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/sales/service.ts",
+        "apps/api/src/modules/sales/routes.ts",
+        "apps/web/src/modules/sales/sales.tsx",
+        "apps/web/src/platform/ui/record-workspace.tsx",
+        "packages/studio/src/table-references.ts",
+        "apps/web/src/platform/studio/table-runtime.tsx"
+      ],
+      "requirement_refs": [
+        "UX-004",
+        "UX-011",
+        "ARC-001",
+        "ARC-003"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/primary/01-order-workspace.png",
+      "word_count": 185,
+      "studio_scope": "table",
+      "studio_requirement": "Auftragstabelle als Studio-Tabelle mit Variante-1-Standard und nativer Rückfallliste registrieren; Serverfilter und Sort-IDs anbinden."
+    },
+    {
+      "id": "AP08.02",
+      "title": "Auftragsakte und Schnellansicht",
+      "path": "tasks/AP08.02-akte-schnellansicht.md",
+      "scope_id": "AP08-S02",
+      "depends_on": [
+        "AP08.01"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/01-ui.md",
+        "contracts/03-documents.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/web/src/modules/sales/sales-record.tsx",
+        "apps/api/src/modules/sales/record.ts",
+        "apps/web/src/platform/ui/record-workspace.tsx",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "UX-005",
+        "UX-006",
+        "UX-014",
+        "UX-022"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/primary/02-order-record.png",
+      "word_count": 189,
+      "studio_scope": "quick_detail",
+      "studio_requirement": "Auftrags-Quick und -Detail mit getrennten View-Keys, Standardtabs/Detailbaum und gemeinsamer Projektion registrieren; vorhandenen MasterDetailWorkspace nutzen."
+    },
+    {
+      "id": "AP08.03",
+      "title": "Persönliche Arbeitsansichten",
+      "path": "tasks/AP08.03-arbeitsansichten.md",
+      "scope_id": "AP08-S03",
+      "depends_on": [
+        "AP08.01",
+        "AP08.02"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/01-ui.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/web/src/platform/ui/record-workspace.tsx",
+        "apps/web/src/modules/purchasing/purchase-order-workspace.tsx",
+        "apps/api/src/modules/purchasing/orders.ts",
+        "packages/studio/src/table-references.ts",
+        "packages/studio/src/profile-references.ts",
+        "apps/web/src/platform/studio/profile-runtime.tsx"
+      ],
+      "requirement_refs": [
+        "UX-001",
+        "UX-002",
+        "UX-003"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/primary/01-order-workspace.png",
+      "word_count": 168,
+      "studio_scope": "profiles",
+      "studio_requirement": "Studio-Tabellenpräferenzen und vorhandenen Profilresolver nutzen; erste autorisierte Referenzprofile Vertrieb, Lager/Versand, Buchhaltung anlegen, ohne Fachrechte zu ändern."
+    },
+    {
+      "id": "AP08.04",
+      "title": "Auftragsentwurf ohne Pflichtangebot",
+      "path": "tasks/AP08.04-direktauftrag.md",
+      "scope_id": "AP08-S04",
+      "depends_on": [
+        "AP08.02"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/03-documents.md",
+        "contracts/05-modules.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "packages/db/prisma/schema.prisma",
+        "apps/api/src/modules/sales/service.ts",
+        "apps/api/src/modules/sales/routes.ts",
+        "apps/web/src/modules/sales/offer-editor.tsx",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "KUN-057",
+        "ARC-006",
+        "ARC-007"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/supplementary/03-editor-assistant-board.png",
+      "word_count": 176,
+      "studio_scope": "form",
+      "studio_requirement": "Direktentwurf im Auftragsdetail/-editor als native Feldadapter mit Create/Edit-Modi registrieren; Pflichtangaben und Save/Discard geschützt halten."
+    },
+    {
+      "id": "AP08.05",
+      "title": "Gemeinsamer Positionseditor",
+      "path": "tasks/AP08.05-belegeditor.md",
+      "scope_id": "AP08-S05",
+      "depends_on": [
+        "AP08.04"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/01-ui.md",
+        "contracts/03-documents.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/web/src/modules/sales/offer-editor.tsx",
+        "apps/web/src/modules/sales/offer-line-editor.tsx",
+        "apps/web/src/modules/sales/offer-draft.ts",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "UX-007",
+        "REL-001",
+        "REL-006",
+        "REL-010",
+        "PRE-023"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/supplementary/03-editor-assistant-board.png",
+      "word_count": 176,
+      "studio_scope": "component",
+      "studio_requirement": "Positionseditor und Summen als native Studio-Komponenten registrieren; editierbare Grid-Logik, Berechnung und Tastaturführung bleiben im Sales-Editor."
+    },
+    {
+      "id": "AP08.06",
+      "title": "Mehrere Vorgänge und Anlage im Kontext",
+      "path": "tasks/AP08.06-kontextwechsel.md",
+      "scope_id": "AP08-S06",
+      "depends_on": [
+        "AP08.05"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/01-ui.md",
+        "contracts/05-modules.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/web/src/modules/sales/offer-editor.tsx",
+        "apps/web/src/platform/ui/record-workspace.tsx",
+        "apps/web/src/modules/sales/customer-workspace.tsx",
+        "apps/web/src/modules/inventory/article-details.tsx",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "UX-005",
+        "UX-006",
+        "ARC-004"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/supplementary/03-editor-assistant-board.png",
+      "word_count": 195,
+      "studio_scope": "runtime",
+      "studio_requirement": "Arbeitstabs, Quick/Voll- und Profilwechsel nutzen den bestehenden Dirty-Schutz und einen Draft je Vorgang; Kontextanlage bleibt native Aktion."
+    },
+    {
+      "id": "AP08.07",
+      "title": "Exakte Verkaufs- und Basismengen",
+      "path": "tasks/AP08.07-einheiten.md",
+      "scope_id": "AP08-S07",
+      "depends_on": [
+        "AP08.05"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/02-quantities.md",
+        "contracts/04-finance.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "packages/db/prisma/schema.prisma",
+        "apps/api/src/modules/sales/service.ts",
+        "apps/api/src/modules/inventory/units.ts",
+        "apps/api/src/modules/inventory/contract.ts",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "STD-004",
+        "STD-005",
+        "ARC-011"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/supplementary/03-editor-assistant-board.png",
+      "word_count": 203,
+      "studio_scope": "field",
+      "studio_requirement": "Verkaufseinheit, Faktor und Mengenprojektionen in betroffenen Registry-Feldern und Tabellen aktualisieren; keine alternative Studio-Berechnung."
+    },
+    {
+      "id": "AP08.08",
+      "title": "Angebot bis angenommener Auftrag",
+      "path": "tasks/AP08.08-angebote.md",
+      "scope_id": "AP08-S08",
+      "depends_on": [
+        "AP08.05",
+        "AP08.07"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/03-documents.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/sales/service.ts",
+        "apps/api/src/modules/sales/routes.ts",
+        "apps/web/src/modules/sales/offer-editor.tsx",
+        "apps/api/tests/sales-operations.integration.test.ts",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "KUN-056",
+        "KUN-057",
+        "ARC-006"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/supplementary/03-editor-assistant-board.png",
+      "word_count": 170,
+      "studio_scope": "document",
+      "studio_requirement": "Angebotsliste, Quick und Detail samt nativer Editor-Komponente registrieren; Annahme/Umwandlung geschützt, alte Angebotsrevisionen lesbar."
+    },
+    {
+      "id": "AP08.09",
+      "title": "Freigabe und Auftragsbestätigung",
+      "path": "tasks/AP08.09-auftragsfreigabe.md",
+      "scope_id": "AP08-S09",
+      "depends_on": [
+        "AP08.04",
+        "AP08.07",
+        "AP08.08"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/03-documents.md",
+        "contracts/06-processes.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/sales/service.ts",
+        "apps/api/src/modules/sales/routes.ts",
+        "apps/api/src/modules/sales/pdf.ts",
+        "apps/web/src/modules/sales/sales-record.tsx",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "KUN-057",
+        "STD-013",
+        "STD-020",
+        "ARC-006"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/primary/02-order-record.png",
+      "word_count": 174,
+      "studio_scope": "document",
+      "studio_requirement": "Auftragsbestätigung als versionierte Ausgabe mit autorisierter Historien-/Listenansicht registrieren; kein zweites Auftragsmodell. Freigabe/Ausgabe nativ."
+    },
+    {
+      "id": "AP08.10",
+      "title": "Auftragsänderung und Teilstorno",
+      "path": "tasks/AP08.10-auftragsaenderung.md",
+      "scope_id": "AP08-S10",
+      "depends_on": [
+        "AP08.09"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/02-quantities.md",
+        "contracts/03-documents.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/sales/service.ts",
+        "apps/api/src/modules/sales/set-fulfilment.ts",
+        "apps/web/src/modules/sales/sales-record.tsx",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "UX-013",
+        "ARC-006",
+        "BST-026"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/primary/02-order-record.png",
+      "word_count": 177,
+      "studio_scope": "protected",
+      "studio_requirement": "Änderungsvorschau, Teilstorno und Versionsschutz bleiben native Aktionen; Verlauf als autorisierte Studio-Komponente/Tabellenprojektion."
+    },
+    {
+      "id": "AP08.11",
+      "title": "Reservierungen ändern und freigeben",
+      "path": "tasks/AP08.11-reservierungen.md",
+      "scope_id": "AP08-S11",
+      "depends_on": [
+        "AP08.09",
+        "AP08.10"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/02-quantities.md",
+        "contracts/05-modules.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/sales/service.ts",
+        "apps/api/src/modules/inventory/service.ts",
+        "apps/api/src/modules/sales/set-fulfilment.ts",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "BST-002",
+        "BST-003",
+        "BST-026",
+        "REL-003"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/primary/02-order-record.png",
+      "word_count": 181,
+      "studio_scope": "protected",
+      "studio_requirement": "Reservierungsstatus und Mengen über registrierte Felder/Tabellen anzeigen; Reservierungsbuchung bleibt geschützter nativer Editor."
+    },
+    {
+      "id": "AP08.12",
+      "title": "Teil- und Restlieferung im Assistenten",
+      "path": "tasks/AP08.12-teillieferung.md",
+      "scope_id": "AP08-S12",
+      "depends_on": [
+        "AP08.11"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/01-ui.md",
+        "contracts/02-quantities.md",
+        "contracts/03-documents.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/sales/service.ts",
+        "apps/api/src/modules/sales/routes.ts",
+        "apps/web/src/modules/sales/sales.tsx",
+        "apps/api/src/modules/sales/operations-context.ts",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "KUN-059",
+        "BST-022",
+        "BST-026"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/supplementary/06-sales-document-board.png",
+      "word_count": 180,
+      "studio_scope": "document",
+      "studio_requirement": "Lieferscheinliste, Quick und Detail registrieren; Lieferassistent als geschützte native Aktion, ohne konfigurierbare Buchungslogik."
+    },
+    {
+      "id": "AP08.13",
+      "title": "Eine Lieferung als sichere Stapelaktion",
+      "path": "tasks/AP08.13-stapelaktionen.md",
+      "scope_id": "AP08-S13",
+      "depends_on": [
+        "AP08.12"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/06-processes.md",
+        "contracts/02-quantities.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/sales/routes.ts",
+        "apps/web/src/modules/sales/sales.tsx",
+        "apps/api/src/modules/sales/contract.ts",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "UX-008",
+        "ARC-005"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/primary/01-order-workspace.png",
+      "word_count": 185,
+      "studio_scope": "protected",
+      "studio_requirement": "Bulk-Auswahl und Buchung außerhalb frei konfigurierbarer Inhalte schützen; Ergebnisprojektion in der Auftragsliste aktualisieren."
+    },
+    {
+      "id": "AP08.14",
+      "title": "Kompatible Aufträge gemeinsam liefern",
+      "path": "tasks/AP08.14-sammellieferung.md",
+      "scope_id": "AP08-S14",
+      "depends_on": [
+        "AP08.12"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/03-documents.md",
+        "contracts/02-quantities.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "packages/db/prisma/schema.prisma",
+        "apps/api/src/modules/sales/service.ts",
+        "apps/api/src/modules/sales/contract.ts",
+        "apps/api/src/modules/logistics/service.ts",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "KUN-059",
+        "ARC-006",
+        "ARC-007"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/supplementary/06-sales-document-board.png",
+      "word_count": 163,
+      "studio_scope": "component",
+      "studio_requirement": "Mehrfachquellen in Lieferdetail/Positionstabelle registriert abbilden; Sammelbuchung bleibt native Aktion."
+    },
+    {
+      "id": "AP08.15",
+      "title": "Rückstände und Bestandszuteilung",
+      "path": "tasks/AP08.15-rueckstaende.md",
+      "scope_id": "AP08-S15",
+      "depends_on": [
+        "AP08.11",
+        "AP08.12"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/01-ui.md",
+        "contracts/02-quantities.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/sales/service.ts",
+        "apps/api/src/modules/inventory/contract.ts",
+        "apps/web/src/modules/sales/sales.tsx",
+        "packages/studio/src/table-references.ts",
+        "apps/web/src/platform/studio/table-runtime.tsx"
+      ],
+      "requirement_refs": [
+        "BST-002",
+        "BST-005",
+        "BST-026",
+        "UX-004"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/supplementary/09-backlog-assistant-board.png",
+      "word_count": 177,
+      "studio_scope": "table",
+      "studio_requirement": "Rückstandstabelle mit registrierten Filtern, Artikelgruppierung und Standardansicht; native Zuteilung/Vorschau schützen."
+    },
+    {
+      "id": "AP08.16",
+      "title": "Beschaffungs- und Direktversandübergabe",
+      "path": "tasks/AP08.16-beschaffung-direktversand.md",
+      "scope_id": "AP08-S16",
+      "depends_on": [
+        "AP08.15"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/05-modules.md",
+        "contracts/02-quantities.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/sales/direct-fulfillment.ts",
+        "apps/web/src/modules/sales/direct-fulfillment.tsx",
+        "apps/api/src/modules/purchasing/orders.ts",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "BEZ-019",
+        "KUN-057",
+        "ARC-002"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/supplementary/09-backlog-assistant-board.png",
+      "word_count": 168,
+      "studio_scope": "component",
+      "studio_requirement": "Berechtigte Beschaffungs-/Direktversandreferenzen als native Studio-Komponente; Quellaktionen und Modulprüfungen nicht konfigurierbar."
+    },
+    {
+      "id": "AP08.17",
+      "title": "Historische Rechnungszuordnungen erweitern",
+      "path": "tasks/AP08.17-rechnungszuordnungen.md",
+      "scope_id": "AP08-S17",
+      "depends_on": [
+        "AP08.12",
+        "AP08.14"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/03-documents.md",
+        "contracts/04-finance.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "packages/db/prisma/schema.prisma",
+        "apps/api/src/modules/sales/service.ts",
+        "apps/api/src/modules/sales/record.ts",
+        "packages/studio/src/table-references.ts",
+        "apps/web/src/platform/studio/table-runtime.tsx"
+      ],
+      "requirement_refs": [
+        "ARC-006",
+        "ARC-007",
+        "ARC-008",
+        "KUN-058"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/primary/05-document-flow.png",
+      "word_count": 214,
+      "studio_scope": "table",
+      "studio_requirement": "Belegregister/Zuordnungstabelle als autorisierte Projektion registrieren bzw. erweitern; keine historische Layout- oder PDF-Umschreibung."
+    },
+    {
+      "id": "AP08.18",
+      "title": "Teilrechnung als bearbeitbarer Entwurf",
+      "path": "tasks/AP08.18-teilrechnungsentwurf.md",
+      "scope_id": "AP08-S18",
+      "depends_on": [
+        "AP08.17"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/03-documents.md",
+        "contracts/04-finance.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/sales/service.ts",
+        "apps/api/src/modules/sales/routes.ts",
+        "apps/web/src/modules/sales/offer-editor.tsx",
+        "packages/db/prisma/schema.prisma",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "KUN-058",
+        "ARC-006",
+        "ARC-011"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/supplementary/03-editor-assistant-board.png",
+      "word_count": 189,
+      "studio_scope": "document",
+      "studio_requirement": "Rechnungsliste, Quick und Detail mit Entwurfsmodus und registriertem nativen Positionseditor; Ausstellungsaktion bleibt bis .19 bestehend oder nicht verfügbar."
+    },
+    {
+      "id": "AP08.19",
+      "title": "Rechnung festschreiben und übergeben",
+      "path": "tasks/AP08.19-rechnung-ausstellen.md",
+      "scope_id": "AP08-S19",
+      "depends_on": [
+        "AP08.18"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/03-documents.md",
+        "contracts/04-finance.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/sales/service.ts",
+        "apps/api/src/modules/sales/pdf.ts",
+        "apps/api/src/modules/finance/contract.ts",
+        "apps/api/tests/sales-operations.integration.test.ts",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "KUN-058",
+        "STD-013",
+        "STD-020",
+        "ARC-006"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/supplementary/03-editor-assistant-board.png",
+      "word_count": 187,
+      "studio_scope": "protected",
+      "studio_requirement": "Rechnungsdetail-Registry um Ausgabestatus/geschützte Ausgabe ergänzen; Nummer, PDF, Finance-Handoff und Pflichtfelder bleiben nativ."
+    },
+    {
+      "id": "AP08.20",
+      "title": "Mehrere Lieferungen gemeinsam abrechnen",
+      "path": "tasks/AP08.20-sammelrechnung.md",
+      "scope_id": "AP08-S20",
+      "depends_on": [
+        "AP08.19"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/03-documents.md",
+        "contracts/04-finance.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/sales/service.ts",
+        "apps/api/src/modules/sales/record.ts",
+        "apps/web/src/modules/sales/offer-editor.tsx",
+        "apps/api/src/modules/finance/contract.ts",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "KUN-058",
+        "KUN-059",
+        "ARC-006"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/supplementary/06-sales-document-board.png",
+      "word_count": 190,
+      "studio_scope": "component",
+      "studio_requirement": "Sammelquellen im Rechnungseditor und Detail als registrierte native Projektion; kein Layout-abhängiger Abrechnungsalgorithmus."
+    },
+    {
+      "id": "AP08.21",
+      "title": "Dienstleistung ohne Lager und Lieferschein",
+      "path": "tasks/AP08.21-leistungen.md",
+      "scope_id": "AP08-S21",
+      "depends_on": [
+        "AP08.07",
+        "AP08.19"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/03-documents.md",
+        "contracts/04-finance.md",
+        "contracts/05-modules.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/sales/service.ts",
+        "apps/api/src/modules/sales/record.ts",
+        "apps/api/src/modules/sales/contract.ts",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "KUN-058",
+        "ARC-002",
+        "STD-004"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/supplementary/03-editor-assistant-board.png",
+      "word_count": 165,
+      "studio_scope": "component",
+      "studio_requirement": "Leistungsposition und Leistungsnachweis in bestehenden Belegregistrierungen abbilden; Dienstleistungsflow ohne Lager-UI prüfen."
+    },
+    {
+      "id": "AP08.21a",
+      "title": "Direktverkauf mit optionaler Bestandsführung",
+      "path": "tasks/AP08.21a-direktverkauf.md",
+      "scope_id": "AP08-S21A",
+      "depends_on": [
+        "AP08.12",
+        "AP08.19",
+        "AP08.21"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/01-ui.md",
+        "contracts/02-quantities.md",
+        "contracts/03-documents.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/sales/service.ts",
+        "apps/web/src/modules/sales/offer-editor.tsx",
+        "apps/api/src/modules/inventory/service.ts",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "KUN-058",
+        "KUN-059",
+        "BST-026"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/supplementary/03-editor-assistant-board.png",
+      "word_count": 208,
+      "studio_scope": "form",
+      "studio_requirement": "Direktverkauf nutzt bestehende registrierte Belegkomponenten und native Buchungsaktion; kein zusätzlicher unabhängiger Editor."
+    },
+    {
+      "id": "AP08.22",
+      "title": "Offene Posten und Teilzahlungen",
+      "path": "tasks/AP08.22-zahlungen.md",
+      "scope_id": "AP08-S22",
+      "depends_on": [
+        "AP08.19"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/04-finance.md",
+        "contracts/05-modules.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/finance/invoices.ts",
+        "apps/api/src/modules/finance/contract.ts",
+        "apps/web/src/modules/crm/partner-sales-history.tsx",
+        "apps/web/src/modules/sales/sales.tsx",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "KUN-040",
+        "KUN-076",
+        "ARC-005"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/primary/02-order-record.png",
+      "word_count": 172,
+      "studio_scope": "component",
+      "studio_requirement": "Finance-berechtigte offene Posten/Zahlungshistorie als registrierte native Projektion; Zahlungseingang bleibt Finance-Aktion."
+    },
+    {
+      "id": "AP08.23",
+      "title": "Anzahlungsanforderung und Zahlungseingang",
+      "path": "tasks/AP08.23-anzahlungen.md",
+      "scope_id": "AP08-S23",
+      "depends_on": [
+        "AP08.22"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/04-finance.md",
+        "contracts/03-documents.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/finance/invoices.ts",
+        "apps/api/src/modules/finance/contract.ts",
+        "apps/api/src/modules/sales/service.ts",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "STD-006",
+        "STD-007",
+        "KUN-040"
+      ],
+      "external_prerequisites": [
+        "Freigegebenes Aussteller-/Steuerprofil und Finance-Regeln für Anzahlungen."
+      ],
+      "visual_reference": "references/primary/02-order-record.png",
+      "word_count": 200,
+      "studio_scope": "component",
+      "studio_requirement": "Anzahlungsanforderung, Eingangs- und Freigabestatus in registrierter Komponente; Zahlung/Anrechnung bleiben native Fachoperationen."
+    },
+    {
+      "id": "AP08.24",
+      "title": "Anzahlung in der Schlussrechnung verrechnen",
+      "path": "tasks/AP08.24-schlussrechnung.md",
+      "scope_id": "AP08-S24",
+      "depends_on": [
+        "AP08.23"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/04-finance.md",
+        "contracts/03-documents.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/sales/service.ts",
+        "apps/api/src/modules/finance/contract.ts",
+        "apps/api/src/modules/finance/invoices.ts",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "KUN-058",
+        "KUN-040",
+        "ARC-011"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/supplementary/03-editor-assistant-board.png",
+      "word_count": 175,
+      "studio_scope": "component",
+      "studio_requirement": "Schlussrechnung/Verrechnung als registrierte native Betrags- und Quellenprojektion; die Layoutanordnung beeinflusst keine Beträge."
+    },
+    {
+      "id": "AP08.25",
+      "title": "Korrektur auch bezahlter Rechnungen",
+      "path": "tasks/AP08.25-rechnungskorrektur.md",
+      "scope_id": "AP08-S25",
+      "depends_on": [
+        "AP08.19",
+        "AP08.22"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/04-finance.md",
+        "contracts/03-documents.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/finance/invoices.ts",
+        "apps/api/src/modules/finance/contract.ts",
+        "apps/api/src/modules/sales/service.ts",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "KUN-060",
+        "KUN-040",
+        "ARC-006"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/supplementary/10-returns-profiles-board.png",
+      "word_count": 185,
+      "studio_scope": "document",
+      "studio_requirement": "Rechnungskorrektur-Liste, Quick, Detail registrieren bzw. bestehenden Finance-Owner konsumieren; Korrektur/Guthaben nativ buchen."
+    },
+    {
+      "id": "AP08.26",
+      "title": "Positionen teilweise retournieren",
+      "path": "tasks/AP08.26-teilretoure.md",
+      "scope_id": "AP08-S26",
+      "depends_on": [
+        "AP08.12"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/02-quantities.md",
+        "contracts/03-documents.md",
+        "contracts/05-modules.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/logistics/service.ts",
+        "packages/db/prisma/schema.prisma",
+        "apps/web/src/modules/logistics/shipping.tsx",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "KUN-064",
+        "STD-017",
+        "STD-018",
+        "ARC-007"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/supplementary/10-returns-profiles-board.png",
+      "word_count": 171,
+      "studio_scope": "document",
+      "studio_requirement": "Retourenliste, Quick und Detail am Logistics-Owner registrieren; Sales nur berechtigte Referenz und native Öffnungsaktion."
+    },
+    {
+      "id": "AP08.27",
+      "title": "Retoureneingang, Prüfung und Disposition",
+      "path": "tasks/AP08.27-retoureneingang.md",
+      "scope_id": "AP08-S27",
+      "depends_on": [
+        "AP08.26"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/02-quantities.md",
+        "contracts/05-modules.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/logistics/service.ts",
+        "apps/api/src/modules/inventory/service.ts",
+        "packages/db/prisma/schema.prisma",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "KUN-064",
+        "BST-001",
+        "BST-004",
+        "BST-022"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/supplementary/10-returns-profiles-board.png",
+      "word_count": 188,
+      "studio_scope": "protected",
+      "studio_requirement": "Prüfung/Disposition als registrierte native Komponente mit separater Buchungsaktion; keine Designer-Writes."
+    },
+    {
+      "id": "AP08.28",
+      "title": "Ersatzlieferung aus geprüftem Fall",
+      "path": "tasks/AP08.28-ersatzlieferung.md",
+      "scope_id": "AP08-S28",
+      "depends_on": [
+        "AP08.27",
+        "AP08.12"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/02-quantities.md",
+        "contracts/03-documents.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/sales/service.ts",
+        "apps/api/src/modules/logistics/service.ts",
+        "apps/api/src/modules/sales/contract.ts",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "KUN-064",
+        "KUN-059",
+        "ARC-002"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/supplementary/10-returns-profiles-board.png",
+      "word_count": 164,
+      "studio_scope": "component",
+      "studio_requirement": "Ersatzanspruch und verknüpfte Lieferung im bestehenden Retouren-/Auftragsdetail registriert anzeigen; Ausgabe geschützt."
+    },
+    {
+      "id": "AP08.29",
+      "title": "Guthaben und Rückerstattung verfolgen",
+      "path": "tasks/AP08.29-rueckerstattung.md",
+      "scope_id": "AP08-S29",
+      "depends_on": [
+        "AP08.25"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/04-finance.md",
+        "contracts/05-modules.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/finance/invoices.ts",
+        "apps/api/src/modules/finance/contract.ts",
+        "apps/api/src/modules/finance/payments.ts",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "KUN-060",
+        "KUN-076",
+        "ARC-005"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/supplementary/10-returns-profiles-board.png",
+      "word_count": 175,
+      "studio_scope": "component",
+      "studio_requirement": "Autorisierte Erstattungsprojektion im Korrekturdetail; Finance-Intent, Bestätigung und Reconciliation bleiben native Aktionen."
+    },
+    {
+      "id": "AP08.30",
+      "title": "Grafischer Belegfluss mit Positionsbezug",
+      "path": "tasks/AP08.30-belegfluss.md",
+      "scope_id": "AP08-S30",
+      "depends_on": [
+        "AP08.14",
+        "AP08.20",
+        "AP08.25",
+        "AP08.26"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/01-ui.md",
+        "contracts/03-documents.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/sales/record.ts",
+        "apps/web/src/modules/sales/sales-record.tsx",
+        "packages/schemas/src/sales-record.ts",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "UX-014",
+        "ARC-006",
+        "KUN-056",
+        "KUN-058"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/primary/05-document-flow.png",
+      "word_count": 182,
+      "studio_scope": "component",
+      "studio_requirement": "Beleggraph und barrierearme Quellenliste als native Studio-Komponenten für Quick/Detail registrieren; Quellrechte unverändert."
+    },
+    {
+      "id": "AP08.31",
+      "title": "Handlungsorientiertes Verkaufscockpit",
+      "path": "tasks/AP08.31-verkaufscockpit.md",
+      "scope_id": "AP08-S31",
+      "depends_on": [
+        "AP08.15",
+        "AP08.22"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/01-ui.md",
+        "contracts/06-processes.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/web/src/modules/sales/sales.tsx",
+        "apps/api/src/modules/sales/service.ts",
+        "apps/api/src/modules/sales/record.ts",
+        "packages/studio/src/table-references.ts",
+        "apps/web/src/platform/studio/table-runtime.tsx"
+      ],
+      "requirement_refs": [
+        "UX-011",
+        "ARC-005"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/supplementary/08-cockpit-backlog-board.png",
+      "word_count": 179,
+      "studio_scope": "table",
+      "studio_requirement": "Cockpit-Aufgabentabelle als Studio-Tabelle registrieren; Kennzahlen/nächste Aktionen bleiben native berechtigte Projektionen."
+    },
+    {
+      "id": "AP08.32",
+      "title": "Kundenbezogene Verkaufsübersicht",
+      "path": "tasks/AP08.32-kundenakte.md",
+      "scope_id": "AP08-S32",
+      "depends_on": [
+        "AP08.02",
+        "AP08.03",
+        "AP08.22"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/01-ui.md",
+        "contracts/04-finance.md",
+        "contracts/05-modules.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/web/src/modules/crm/partner-sales-history.tsx",
+        "apps/api/src/modules/sales/partner-history.ts",
+        "apps/api/src/modules/finance/counterparties.ts",
+        "packages/studio/src/sales-customer.ts",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md"
+      ],
+      "requirement_refs": [
+        "KUN-056",
+        "KUN-057",
+        "KUN-058",
+        "KUN-059",
+        "KUN-060",
+        "KUN-075",
+        "UX-020"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/primary/07-customer-sales.png",
+      "word_count": 188,
+      "studio_scope": "existing",
+      "studio_requirement": "Vorhandene sales.customer.list/quick/detail und sales.customers wiederverwenden; Historie/Kennzahlen als autorisierte Komponenten/Tabellen ergänzen."
+    },
+    {
+      "id": "AP08.33",
+      "title": "Versionierte Verkaufsprozessprofile",
+      "path": "tasks/AP08.33-prozessprofile.md",
+      "scope_id": "AP08-S33",
+      "depends_on": [
+        "AP08.09",
+        "AP08.12",
+        "AP08.21",
+        "AP08.23",
+        "AP08.21a"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/06-processes.md",
+        "contracts/05-modules.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/sales/service.ts",
+        "apps/api/src/modules/sales/manifest.ts",
+        "apps/web/src/modules/sales/sales.tsx",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "ARC-003",
+        "ARC-014"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/supplementary/11-process-configuration-board.png",
+      "word_count": 187,
+      "studio_scope": "protected",
+      "studio_requirement": "Geschäftsprozessprofile ausdrücklich getrennt von Studio-Layoutprofilen; Einstellungen nativ, nur berechtigte Ergebnisfelder in Auftragslayouts."
+    },
+    {
+      "id": "AP08.34",
+      "title": "Eine konkrete kaufmännische Freigaberegel",
+      "path": "tasks/AP08.34-freigaberegel.md",
+      "scope_id": "AP08-S34",
+      "depends_on": [
+        "AP08.33"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/06-processes.md",
+        "contracts/03-documents.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/sales/service.ts",
+        "apps/api/src/modules/sales/contributions.ts",
+        "apps/api/src/modules/sales/routes.ts",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "ARC-005",
+        "PRE-013"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/supplementary/11-process-configuration-board.png",
+      "word_count": 177,
+      "studio_scope": "protected",
+      "studio_requirement": "Freigabebedarf als native Statusprojektion in Akte/Cockpit; Freigabedialog bleibt unveränderbarer geschützter Fachprozess."
+    },
+    {
+      "id": "AP08.35",
+      "title": "Eine automatische Folgeaktion",
+      "path": "tasks/AP08.35-folgeautomatik.md",
+      "scope_id": "AP08-S35",
+      "depends_on": [
+        "AP08.33",
+        "AP08.12"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/06-processes.md",
+        "contracts/02-quantities.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/sales/contributions.ts",
+        "apps/api/src/modules/sales/service.ts",
+        "apps/api/src/modules/registry.ts",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "ARC-001",
+        "ARC-003",
+        "ARC-005"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/supplementary/11-process-configuration-board.png",
+      "word_count": 171,
+      "studio_scope": "protected",
+      "studio_requirement": "Ausführungsstatus in vorhandener registrierter Akte ergänzen; Studio-Publish ist niemals ein fachlicher Ereignistrigger."
+    },
+    {
+      "id": "AP08.36",
+      "title": "Belegausgabe und dokumentierter Versand",
+      "path": "tasks/AP08.36-dokumentausgabe-versand.md",
+      "scope_id": "AP08-S36",
+      "depends_on": [
+        "AP08.09",
+        "AP08.19"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/03-documents.md",
+        "contracts/05-modules.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/sales/pdf.ts",
+        "apps/api/src/platform/modules/business-partner-extension.ts",
+        "apps/api/src/modules/sales/record.ts",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "STD-020",
+        "STD-021",
+        "UX-014"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": "references/primary/02-order-record.png",
+      "word_count": 182,
+      "studio_scope": "protected",
+      "studio_requirement": "Ausgabe-/Versandstatus registriert anzeigen; Dokumentvorlage, PDF und Versandintent bleiben getrennt von UI-Layout."
+    },
+    {
+      "id": "AP08.37",
+      "title": "Ein E-Rechnungsprofil vollständig exportieren",
+      "path": "tasks/AP08.37-e-rechnung.md",
+      "scope_id": "AP08-S37",
+      "depends_on": [
+        "AP08.19",
+        "AP08.25"
+      ],
+      "phase": "Erweiterung",
+      "contracts": [
+        "contracts/04-finance.md",
+        "contracts/03-documents.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/sales/pdf.ts",
+        "apps/api/src/modules/sales/service.ts",
+        "apps/api/src/modules/finance/contract.ts",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "KUN-058",
+        "STD-020",
+        "ARC-006"
+      ],
+      "external_prerequisites": [
+        "Aussteller-/Jurisdiktionsentscheidung, konkretes E-Rechnungsprofil und freigegebene Validierungs-/Formatabhängigkeit."
+      ],
+      "visual_reference": null,
+      "word_count": 189,
+      "studio_scope": "protected",
+      "studio_requirement": "E-Rechnungsformat und Validierungsstatus als berechtigte native Projektion; keine XML-Erzeugung aus Studio-Feldern."
+    },
+    {
+      "id": "AP08.38",
+      "title": "Idempotenter Orbit-Commerce-Auftragsimport",
+      "path": "tasks/AP08.38-commerce-import.md",
+      "scope_id": "AP08-S38",
+      "depends_on": [
+        "AP08.04",
+        "AP08.09"
+      ],
+      "phase": "Erweiterung",
+      "contracts": [
+        "contracts/05-modules.md",
+        "contracts/03-documents.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/sales/contract.ts",
+        "apps/api/src/modules/sales/routes.ts",
+        "packages/module-contracts/src/catalog.ts",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "EC-018",
+        "EC-019",
+        "EC-025",
+        "EC-028"
+      ],
+      "external_prerequisites": [
+        "Autorisierter AP06-Quell-/Kanal-/Mappingvertrag; echte externe Nutzung getrennt freigeben."
+      ],
+      "visual_reference": "references/primary/01-order-workspace.png",
+      "word_count": 191,
+      "studio_scope": "field",
+      "studio_requirement": "Importkanal, externe Referenz und Klärgrund in Sales-Registry ergänzen; Import nutzt Fachvertrag unabhängig vom aktiven Layout."
+    },
+    {
+      "id": "AP08.39",
+      "title": "Reservierungsübergabe und Wiederabgleich",
+      "path": "tasks/AP08.39-commerce-reservierung.md",
+      "scope_id": "AP08-S39",
+      "depends_on": [
+        "AP08.38",
+        "AP08.11"
+      ],
+      "phase": "Erweiterung",
+      "contracts": [
+        "contracts/05-modules.md",
+        "contracts/02-quantities.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/sales/contract.ts",
+        "apps/api/src/modules/inventory/contract.ts",
+        "packages/module-contracts/src/catalog.ts",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "EC-015",
+        "EC-026",
+        "EC-027",
+        "EC-030",
+        "EC-031",
+        "EC-032",
+        "BST-026"
+      ],
+      "external_prerequisites": [
+        "AP06-Reservierungsautorität, begrenztes Offline-Budget und Reconciliation-Vertrag."
+      ],
+      "visual_reference": null,
+      "word_count": 187,
+      "studio_scope": "field",
+      "studio_requirement": "Reconciliation-/Bindungsstatus als berechtigte registrierte Projektion; keine Layoutsteuerung der Bestandsautorität."
+    },
+    {
+      "id": "AP08.40",
+      "title": "Vertreter- und Provisionsreferenz einfrieren",
+      "path": "tasks/AP08.40-vertreter.md",
+      "scope_id": "AP08-S40",
+      "depends_on": [
+        "AP08.09",
+        "AP08.25"
+      ],
+      "phase": "Erweiterung",
+      "contracts": [
+        "contracts/05-modules.md",
+        "contracts/03-documents.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/sales/customer-master.ts",
+        "apps/api/src/modules/sales/contributions.ts",
+        "packages/module-contracts/src/catalog.ts",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "KUN-049",
+        "PRO-020",
+        "PRE-019",
+        "PRE-020"
+      ],
+      "external_prerequisites": [
+        "Implementierter AP07-Representatives-Vertrag für wirksame Zuordnung und Ereignisempfang."
+      ],
+      "visual_reference": "references/primary/02-order-record.png",
+      "word_count": 184,
+      "studio_scope": "field",
+      "studio_requirement": "Vertreterreferenz als autorisierte optionale Registry-Projektion; Provision und Regelverantwortung bleiben beim Eigentümer."
+    },
+    {
+      "id": "AP08.41",
+      "title": "Begrenzte Sales-Lesefunktionen für MCP",
+      "path": "tasks/AP08.41-mcp-lesen.md",
+      "scope_id": "AP08-S41",
+      "depends_on": [
+        "AP08.01",
+        "AP08.02",
+        "AP08.30",
+        "AP08.31"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/05-modules.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/sales/contributions.ts",
+        "apps/api/src/modules/sales/contract.ts",
+        "apps/api/src/modules/registry.ts"
+      ],
+      "requirement_refs": [
+        "ARC-001",
+        "ARC-003",
+        "ARC-005"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": null,
+      "word_count": 164,
+      "studio_scope": "none",
+      "studio_requirement": "Keine neue Studio-View: MCP nutzt Fachprojektionen und eigene Rechte, nie sichtbare Layoutspalten als Autorisierung."
+    },
+    {
+      "id": "AP08.42",
+      "title": "Zwei Sales-Aktionen als MCP-Vorschläge",
+      "path": "tasks/AP08.42-mcp-vorschlaege.md",
+      "scope_id": "AP08-S42",
+      "depends_on": [
+        "AP08.41",
+        "AP08.04",
+        "AP08.12"
+      ],
+      "phase": "Kern",
+      "contracts": [
+        "contracts/05-modules.md",
+        "contracts/06-processes.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/sales/contributions.ts",
+        "apps/api/src/modules/sales/contract.ts",
+        "apps/api/src/modules/registry.ts"
+      ],
+      "requirement_refs": [
+        "ARC-001",
+        "ARC-003",
+        "ARC-005"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": null,
+      "word_count": 164,
+      "studio_scope": "none",
+      "studio_requirement": "Keine neue Studio-View: ActionRequest-Freigaben und Fachaktionen bleiben layoutunabhängig; native Vorschlagsprüfung beibehalten."
+    },
+    {
+      "id": "AP08.43",
+      "title": "Wiederkehrender Auftragsentwurf",
+      "path": "tasks/AP08.43-wiederkehrend.md",
+      "scope_id": "AP08-S43",
+      "depends_on": [
+        "AP08.04",
+        "AP08.33"
+      ],
+      "phase": "Erweiterung",
+      "contracts": [
+        "contracts/06-processes.md",
+        "contracts/03-documents.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/sales/service.ts",
+        "apps/api/src/modules/sales/contributions.ts",
+        "packages/db/prisma/schema.prisma",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "KUN-057",
+        "STD-007",
+        "ARC-006"
+      ],
+      "external_prerequisites": [
+        "Abgestimmter Vertrags-/Scheduler-Owner für periodische kaufmännische Vorlagen."
+      ],
+      "visual_reference": "references/supplementary/11-process-configuration-board.png",
+      "word_count": 176,
+      "studio_scope": "form",
+      "studio_requirement": "Periodenvorlage als native Fachkomponente, bei neuer Arbeitsansicht registrieren; Scheduler und Freigabe unabhängig von Studio."
+    },
+    {
+      "id": "AP08.44",
+      "title": "Eine freigegebene Projektleistung abrechnen",
+      "path": "tasks/AP08.44-meilenstein.md",
+      "scope_id": "AP08-S44",
+      "depends_on": [
+        "AP08.21",
+        "AP08.24",
+        "AP08.33"
+      ],
+      "phase": "Erweiterung",
+      "contracts": [
+        "contracts/04-finance.md",
+        "contracts/05-modules.md",
+        "contracts/07-studio.md"
+      ],
+      "repo_paths": [
+        "apps/api/src/modules/sales/service.ts",
+        "apps/api/src/modules/sales/contract.ts",
+        "packages/module-contracts/src/catalog.ts",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "apps/web/src/platform/studio/erp-layout.tsx"
+      ],
+      "requirement_refs": [
+        "KUN-058",
+        "ARC-002",
+        "ARC-006"
+      ],
+      "external_prerequisites": [
+        "Autorisierter, versionierter Meilenstein-/Abnahmevertrag des fachlichen Quellmoduls."
+      ],
+      "visual_reference": null,
+      "word_count": 169,
+      "studio_scope": "component",
+      "studio_requirement": "Freigegebene Meilensteinquelle als native berechtigte Projektion im Auftrag/Rechnungseditor registrieren; Abrechnung geschützt."
+    },
+    {
+      "id": "AP08.45",
+      "title": "Zusammenhängende Kernabnahme",
+      "path": "tasks/AP08.45-gesamtabnahme.md",
+      "scope_id": "AP08-S45",
+      "depends_on": [
+        "AP08.00",
+        "AP08.01",
+        "AP08.02",
+        "AP08.03",
+        "AP08.04",
+        "AP08.05",
+        "AP08.06",
+        "AP08.07",
+        "AP08.08",
+        "AP08.09",
+        "AP08.10",
+        "AP08.11",
+        "AP08.12",
+        "AP08.13",
+        "AP08.14",
+        "AP08.15",
+        "AP08.16",
+        "AP08.17",
+        "AP08.18",
+        "AP08.19",
+        "AP08.20",
+        "AP08.21",
+        "AP08.21a",
+        "AP08.22",
+        "AP08.23",
+        "AP08.24",
+        "AP08.25",
+        "AP08.26",
+        "AP08.27",
+        "AP08.28",
+        "AP08.29",
+        "AP08.30",
+        "AP08.31",
+        "AP08.32",
+        "AP08.33",
+        "AP08.34",
+        "AP08.35",
+        "AP08.36",
+        "AP08.41",
+        "AP08.42"
+      ],
+      "phase": "Abnahme",
+      "contracts": [
+        "contracts/01-ui.md",
+        "contracts/02-quantities.md",
+        "contracts/03-documents.md",
+        "contracts/04-finance.md",
+        "contracts/05-modules.md",
+        "contracts/06-processes.md",
+        "contracts/07-studio.md",
+        "ABNAHME.md"
+      ],
+      "repo_paths": [
+        "apps/api/tests/sales-operations.integration.test.ts",
+        "apps/web/tests/sales-operations.spec.ts",
+        "apps/api/tests/customer-shipping.integration.test.ts",
+        "docs/ORBIT_STUDIO.md",
+        "docs/erp/requirements/orbit-studio-07-integration-guide.md",
+        "docs/erp/requirements/orbit-studio-07-coverage.json"
+      ],
+      "requirement_refs": [
+        "ARC-001",
+        "ARC-003",
+        "ARC-006",
+        "ARC-007",
+        "ARC-011"
+      ],
+      "external_prerequisites": [],
+      "visual_reference": null,
+      "word_count": 225,
+      "studio_scope": "acceptance",
+      "studio_requirement": "Studio-Coverage, Standard/Custom/Restore, Profilwechsel, Lizenz-/Rechteentzug, Flag-off und unveränderte Fachwirkungen für alle Kernviews nach ABNAHME prüfen."
+    }
+  ],
+  "historical_sales_baseline_sha": "5548e51a88443c3e3f56c236587f73241d43d4b4",
+  "studio_baseline_sha": "799b5db33c5faaab2be438f1d12993ca8eecf4a7",
+  "studio_contract": "contracts/07-studio.md",
+  "replaces_version": "1.0"
+}

@@ -1,0 +1,151 @@
+{
+  "origin": "Approved concept images from the conversation; not implementation screenshots",
+  "items": [
+    {
+      "original_name": "EDS Orbit ERP: Auftragsbearbeitung.png",
+      "path": "references/primary/01-order-workspace.png",
+      "role": "Primär: gewählte Variante 1",
+      "ui_concepts": [
+        1
+      ],
+      "sha256": "6cb6ec355cc8bcfef7b7d22c70077f33a257ab3a47d1b5a0164dbf5b0af63d2c",
+      "bytes": 1669144
+    },
+    {
+      "original_name": "Auftragsdetailansicht im ERP-Dashboard.png",
+      "path": "references/primary/02-order-record.png",
+      "role": "Primär: Auftragsakte",
+      "ui_concepts": [
+        2
+      ],
+      "sha256": "e8ae4f7cbfa3fc95bbc822e18287fbee7e3f3100443ae5246a8fd5bfc1d5e433",
+      "bytes": 1629053
+    },
+    {
+      "original_name": "Belegfluss im EDS Orbit ERP.png",
+      "path": "references/primary/05-document-flow.png",
+      "role": "Primär: Belegfluss",
+      "ui_concepts": [
+        5
+      ],
+      "sha256": "80c3f381789f5d963040fc3772ec5e82817d940e78f4a681099bb82a2c02fff1",
+      "bytes": 1588743
+    },
+    {
+      "original_name": "EDS Orbit ERP Kundenakte – Verkaufsübersicht Müller GmbH.png",
+      "path": "references/primary/07-customer-sales.png",
+      "role": "Primär: Kundenakte",
+      "ui_concepts": [
+        7
+      ],
+      "sha256": "c720845db57fc37e453fabda77dcdf141d1c8717a9142679a8658cd16a291a44",
+      "bytes": 1669923
+    },
+    {
+      "original_name": "EDS Orbit ERP: Verkaufs- und Auftragscockpit.png",
+      "path": "references/supplementary/03-editor-assistant-board.png",
+      "role": "Ergänzende Collage",
+      "ui_concepts": [
+        3,
+        4
+      ],
+      "sha256": "763b1629cdea653c081913ebb62ed4bff1cd2ca1ffa3f7b351855a10bda42980",
+      "bytes": 1832672
+    },
+    {
+      "original_name": "EDS Orbit ERP: Verkauf & Auftragsbearbeitung.png",
+      "path": "references/supplementary/04-all-concepts-board.png",
+      "role": "Ergänzende Gesamtübersicht",
+      "ui_concepts": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "sha256": "e8026f5b4a68305c7dbf088b63ebd62f5306321ab343618e61bcf2450bdaf2ee",
+      "bytes": 1917100
+    },
+    {
+      "original_name": "EDS Orbit ERP: Verkauf & Belegfluss.png",
+      "path": "references/supplementary/06-sales-document-board.png",
+      "role": "Ergänzende Collage",
+      "ui_concepts": [
+        3,
+        4,
+        5
+      ],
+      "sha256": "461bbcfc3ff9e983af4048fbefdbf19c3d2c952fa300785740e26db775d932a7",
+      "bytes": 1946062
+    },
+    {
+      "original_name": "EDS Orbit ERP: Verkaufscockpit und Belegfluss.png",
+      "path": "references/supplementary/08-cockpit-backlog-board.png",
+      "role": "Ergänzende Collage",
+      "ui_concepts": [
+        5,
+        6,
+        8
+      ],
+      "sha256": "ab706a14eeb661842d2811c27132808ccf8f4a0526bb547288b2fa4b72502942",
+      "bytes": 1835648
+    },
+    {
+      "original_name": "EDS Orbit ERP: Verkaufscockpit und Belegfluss(1).png",
+      "path": "references/supplementary/09-backlog-assistant-board.png",
+      "role": "Ergänzende Collage",
+      "ui_concepts": [
+        4,
+        6,
+        8
+      ],
+      "sha256": "f0c47556a4e725b47fb5a13d092e783d8181e1bfa573ca77bdcf4059fbe4163b",
+      "bytes": 1820547
+    },
+    {
+      "original_name": "EDS Orbit ERP: Verkaufsübersicht, Retouren und Prozesse.png",
+      "path": "references/supplementary/10-returns-profiles-board.png",
+      "role": "Ergänzende Collage",
+      "ui_concepts": [
+        7,
+        9,
+        10
+      ],
+      "sha256": "8b7b08583a1c5e203094765aac7683622f74b528fd33dda7e0338df9132b31ba",
+      "bytes": 1868745
+    },
+    {
+      "original_name": "EDS Orbit ERP: Verkaufsprozesse im Überblick.png",
+      "path": "references/supplementary/11-process-configuration-board.png",
+      "role": "Ergänzende Collage",
+      "ui_concepts": [
+        7,
+        9,
+        10
+      ],
+      "sha256": "309797575b8f00a425bb8ef92028754b10806b531b2a075526c846eac0297afa",
+      "bytes": 1792925
+    },
+    {
+      "original_name": "Orbit Sales Workspace – UI-Entwürfe.png",
+      "path": "references/archive/12-early-alternative.png",
+      "role": "Frühe Alternative: nicht als Umsetzungsvorgabe verwenden",
+      "ui_concepts": [],
+      "sha256": "7d2fc85a2f10a4dae1d744ba206933ec7e6c6756a32bdd4498adabfa5f173c81",
+      "bytes": 1643897
+    },
+    {
+      "original_name": "Orbit ERP: Sales-Workspace Konzept.png",
+      "path": "references/archive/13-early-alternative.png",
+      "role": "Frühe Alternative: nicht als Umsetzungsvorgabe verwenden",
+      "ui_concepts": [],
+      "sha256": "f30f1a1d56bbd3c9b80739ea0a55aa962ed197a749e2285d5f467918658b0f41",
+      "bytes": 1773402
+    }
+  ]
+}

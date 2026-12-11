@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "kind": "synthetic_business_examples_not_runtime_test_evidence",
+  "currency": "EUR",
+  "tax_basis_points": 1900,
+  "cases": [
+    {
+      "id": "F01",
+      "kind": "partial_invoice",
+      "quantity": "10",
+      "unit_net": "100.00",
+      "delivery_quantities": [
+        "6",
+        "4"
+      ],
+      "invoice_quantities": [
+        "4",
+        "2",
+        "4"
+      ],
+      "expected_invoice_gross": [
+        "476.00",
+        "238.00",
+        "476.00"
+      ],
+      "expected_total_net": "1000.00",
+      "expected_total_tax": "190.00",
+      "expected_total_gross": "1190.00"
+    },
+    {
+      "id": "F02",
+      "kind": "unit_conversion",
+      "commercial_quantity": "1.5",
+      "base_units_per_commercial_unit": "10",
+      "unit_net_per_commercial_unit": "100.00",
+      "expected_base_quantity": "15",
+      "expected_net": "150.00",
+      "expected_tax": "28.50",
+      "expected_gross": "178.50",
+      "invalid_commercial_quantity": "0.15",
+      "expected_invalid": "NONREPRESENTABLE_INTEGER_BASE_QUANTITY"
+    },
+    {
+      "id": "F03",
+      "kind": "correction_after_payment",
+      "invoice_gross": "1190.00",
+      "paid": "1190.00",
+      "correction_gross": "238.00",
+      "expected_open_receivable": "0.00",
+      "expected_customer_credit": "238.00",
+      "refund_executed": false
+    },
+    {
+      "id": "F04",
+      "kind": "correction_after_payment",
+      "invoice_gross": "1190.00",
+      "paid": "1000.00",
+      "correction_gross": "238.00",
+      "expected_open_receivable": "0.00",
+      "expected_customer_credit": "48.00",
+      "refund_executed": false
+    },
+    {
+      "id": "F05",
+      "kind": "partial_payment",
+      "invoice_gross": "119.00",
+      "paid": "40.00",
+      "expected_open_receivable": "79.00"
+    },
+    {
+      "id": "F06",
+      "kind": "advance",
+      "order_gross": "1190.00",
+      "required_advance_gross": "357.00",
+      "first_payment": "100.00",
+      "second_payment": "257.00",
+      "first_payment_releases_delivery": false,
+      "complete_payment_releases_delivery": true,
+      "expected_final_remaining": "833.00"
+    },
+    {
+      "id": "F07",
+      "kind": "return_disposition",
+      "original_delivered": "10",
+      "sellable_before_return": "10",
+      "returned": "2",
+      "restock": "1",
+      "damaged_hold": "1",
+      "expected_sellable": "11",
+      "expected_on_hand_total": "12",
+      "expected_original_delivered": "10"
+    },
+    {
+      "id": "F08",
+      "kind": "allocation_race",
+      "open_demand_order_a": "4",
+      "open_demand_order_b": "4",
+      "new_available_stock": "5",
+      "maximum_combined_new_reservation": "5",
+      "expected_further_demand": "3"
+    }
+  ]
+}
