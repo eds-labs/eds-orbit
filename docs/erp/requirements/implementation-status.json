@@ -13525,16 +13525,24 @@
     {
       "requirementId": "SAL-002",
       "status": {
-        "database": "not_reviewed",
-        "backend": "not_reviewed",
-        "frontend": "not_reviewed",
-        "tests": "not_reviewed"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
-      "evidence": [],
+      "evidence": [
+        "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.04.md#acceptance",
+        "packages/db/prisma/migrations/202612110001_sales_order_drafts/migration.sql",
+        "apps/api/tests/sales-order-drafts.integration.test.ts",
+        "apps/web/tests/ap08-order-draft.spec.ts"
+      ],
       "relatedIssues": [],
       "relatedPullRequests": [],
-      "notes": [],
-      "lastReviewedAt": null
+      "notes": [
+        "AP08.04 delivers and locally verifies scoped native order drafts without an offer, isolated migration, versioned updates and native Studio Create/Edit. Existing issued and offered Sales records remain on their original read paths.",
+        "The status covers part of SAL-002. Shared position editing and the broader context-transition workflows are owned by later AP08 tasks."
+      ],
+      "lastReviewedAt": "2026-12-11T19:02:36+01:00"
     },
     {
       "requirementId": "SAL-003",
