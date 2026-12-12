@@ -40,6 +40,7 @@ import { formattedSalesDocumentAddress } from "../../../../../packages/schemas/s
 import type { SalesDeliveryKind } from "../../../../../packages/schemas/src/sales-delivery-list";
 import type { SalesRecord } from "../../../../../packages/schemas/src/sales-record";
 import { financePath, salesOrdersResume } from "./api";
+import { invoiceRecordHref } from "./invoice-record";
 import { DeliveryDetailsReadout } from "./delivery-details";
 import { DocumentAddressDetails } from "./document-address-fields";
 import { SalesQuantityBasis } from "./sales-position-unit";
@@ -380,7 +381,7 @@ function DeliveryLayout({
                 orderHref={orderHref}
               />
             ) : (
-              <DeliveryContext record={record} L={L} />
+              <DeliveryContext record={record} L={L} recordHref={hrefOf("sales-record")} />
             )
           }
         />
@@ -501,7 +502,16 @@ function DeliveryPositions({
   );
 }
 
-function DeliveryContext({ record, L }: { record: SalesRecord; L: Localize }) {
+function DeliveryContext({
+  record,
+  L,
+  recordHref,
+}: {
+  record: SalesRecord;
+  L: Localize;
+  recordHref: string;
+}) {
+  const invoices = record.relatedDocuments?.filter(({ kind }) => kind === "invoice") ?? [];
   const destination = record.deliveryDestination;
   const directAddress = record.draftAddress;
   const destinationLabels = {
@@ -513,7 +523,8 @@ function DeliveryContext({ record, L }: { record: SalesRecord; L: Localize }) {
     !destination &&
     !record.documentAddresses &&
     !directAddress &&
-    !record.deliveryDetails
+    !record.deliveryDetails &&
+    !invoices.length
   ) {
     return (
       <Empty
@@ -557,6 +568,23 @@ function DeliveryContext({ record, L }: { record: SalesRecord; L: Localize }) {
       )}
       <DocumentAddressDetails addresses={record.documentAddresses} L={L} />
       <DeliveryDetailsReadout details={record.deliveryDetails} L={L} />
+      {invoices.length > 0 && (
+        <section>
+          <h3 className="font-semibold">{L("Zugeordnete Rechnungen", "Linked invoices")}</h3>
+          <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+            {invoices.map(({ id, reference }) => (
+              <li key={id} className="min-w-0 max-w-full">
+                <AppLink
+                  className="text-link inline-flex min-h-11 items-center sm:min-h-9 [overflow-wrap:anywhere]"
+                  href={invoiceRecordHref(recordHref, id)}
+                >
+                  {reference}
+                </AppLink>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </section>
   );
 }

@@ -7,9 +7,10 @@ import {
 } from "../src/modules/sales/contract.ts";
 import { createCounterparty } from "../src/modules/crm/contract.ts";
 import { listSalesOrders } from "../src/modules/sales/order-list.ts";
+import { listPartnerHistory } from "../src/modules/sales/partner-history.ts";
 import { changePartnerMaster } from "../src/modules/crm/partner-master.ts";
 import { reconcilePaymentNotice } from "../src/modules/finance/payment-notices.ts";
-import { randomUUID, randomBytes } from "node:crypto";
+import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { extractDocument } from "../../../packages/knowledge/src/extract.ts";
 import { beforeAll, afterAll, describe, it, expect } from "vitest";
 import {
@@ -19,6 +20,7 @@ import {
   type DbTx,
 } from "../../../packages/db/src/index.ts";
 import type { Scope } from "../../../packages/schemas/src/index.ts";
+import { salesInvoiceListView } from "../../../packages/schemas/src/sales-invoice-list.ts";
 import { makeAuth } from "../src/auth.ts";
 import { buildServer } from "../src/server.ts";
 import { CLIENT_IP_HEADER } from "../src/client-ip.ts";
@@ -866,6 +868,41 @@ describe.skipIf(!enabled)(
         );
         expect(response.statusCode).toBe(200);
         expect(response.rawPayload.subarray(0, 8).toString()).toBe("%PDF-1.4");
+        const replay = await run((tx, s) =>
+          sales.issueDelivery(tx, s, delivery.id, input),
+        );
+        expect(replay.number).toBe(result[0].number);
+        expect(replay.invoiceId).toBe(result[0].invoiceId);
+        expect(replay.sha256).toBe(
+          createHash("sha256").update(response.rawPayload).digest("hex"),
+        );
+        expect(JSON.stringify(replay.snapshot)).toBe(snapshot);
+        const record = await call(
+          "owner",
+          "GET",
+          `/finance/sales/records/invoice/${replay.id}`,
+        );
+        expect(record.statusCode, record.body).toBe(200);
+        expect(record.json()).toMatchObject({
+          reference: replay.number,
+          customerName: "Synthetic customer",
+          source: { kind: "delivery", id: delivery.id },
+          invoiceSourceState: "verified",
+          invoiceAllocations: [
+            {
+              invoiceLineId: line.id,
+              orderId: o.id,
+              orderLineId: line.id,
+              deliveryId: delivery.id,
+              orderRevision: delivery.orderRevision,
+              quantity: 3,
+              amount: (replay.snapshot as any).lines[0].amount,
+              tax: (replay.snapshot as any).lines[0].tax,
+            },
+          ],
+          lines: [{ id: line.id, position: 1 }],
+        });
+
         await expect(
           run((tx) =>
             tx.financeIssuedInvoice.update({
@@ -876,6 +913,323 @@ describe.skipIf(!enabled)(
         ).rejects.toThrow();
       },
     );
+    async function finishDelivery(sale: Awaited<ReturnType<typeof order>>) {
+      const line = sale.lines[0]!;
+      await run((tx, s) =>
+        sales.reserve(tx, s, sale.id, {
+          externalKey: randomUUID(),
+          lines: [{ lineId: line.id, quantity: line.outstanding }],
+        }),
+      );
+      return run((tx, s) =>
+        sales.deliver(tx, s, sale.id, {
+          externalKey: randomUUID(),
+          deliveredOn: "2026-12-01",
+          lines: [{ lineId: line.id, quantity: line.outstanding }],
+        }),
+      );
+    }
+    it("reads a source-linked partial invoice across orders without turning it into a legacy full invoice", async () => {
+      const firstOrder = await order("EUR", "B2B", 2, 2);
+      const secondOrder = await order("EUR", "B2B", 2, 2);
+      const first = await finishDelivery(firstOrder);
+      const second = await finishDelivery(secondOrder);
+      const positionId = randomUUID();
+      const invoiceId = randomUUID();
+      const pdf = Buffer.from(
+        "%PDF-1.4\nSynthetic retained allocation fixture\n",
+      );
+      const sha256 = createHash("sha256").update(pdf).digest("hex");
+      const sourceUnit = firstOrder.lines[0]!.unitSnapshot?.unitCode ?? null;
+      const number = "INV-PARTIAL-SOURCE-" + randomUUID();
+      const snapshot = {
+        number,
+        currency: "EUR",
+        recipient: { name: "Synthetic customer" },
+        issueDate: "2026-12-01",
+        dueDate: "2026-12-31",
+        total: "238.00",
+        lines: [
+          {
+            positionId,
+            description: "Two source positions",
+            quantity: 2,
+            unitNet: "100.00",
+            taxBasisPoints: 1900,
+            ...(sourceUnit ? { unitCode: sourceUnit } : {}),
+            amount: "200.00",
+            tax: "38.00",
+            categoryId: null,
+          },
+        ],
+      };
+      await run(async (tx) => {
+        await tx.financeIssuedInvoice.create({
+          data: {
+            workspaceId,
+            projectId,
+            id: invoiceId,
+            issuerReleaseId: issuerId,
+            deliveryId: null,
+            number,
+            snapshot,
+            pdf,
+            sha256,
+          },
+        });
+        await tx.salesInvoiceAllocation.createMany({
+          data: (
+            [
+              [firstOrder, first],
+              [secondOrder, second],
+            ] as const
+          ).map(([sale, delivery]) => ({
+            workspaceId,
+            projectId,
+            invoiceId,
+            invoiceLineId: positionId,
+            orderId: sale.id,
+            orderLineId: sale.lines[0]!.id,
+            deliveryId: delivery.id,
+            orderRevision: delivery.orderRevision,
+            quantity: "1",
+            unitCode: sourceUnit,
+            amount: "100.00",
+            tax: "19.00",
+          })),
+        });
+      });
+      const invoicePath = `/finance/sales/records/invoice/${invoiceId}`;
+      const invoice = await call("owner", "GET", invoicePath);
+      expect(invoice.statusCode, invoice.body).toBe(200);
+      expect(invoice.json()).toMatchObject({
+        reference: number,
+        invoiceSourceState: "verified",
+        lines: [{ id: positionId, position: 1, quantity: 2 }],
+      });
+      expect(invoice.json().source).toBeUndefined();
+      expect(invoice.json().invoiceAllocations).toHaveLength(2);
+      for (const [sale, delivery] of [
+        [firstOrder, first],
+        [secondOrder, second],
+      ] as const) {
+        expect(invoice.json().invoiceAllocations).toContainEqual(
+          expect.objectContaining({
+            invoiceLineId: positionId,
+            orderId: sale.id,
+            orderLineId: sale.lines[0]!.id,
+            orderRevision: delivery.orderRevision,
+            deliveryId: delivery.id,
+            quantity: 1,
+            amount: "100.00",
+            tax: "19.00",
+          }),
+        );
+        for (const path of [
+          `/finance/sales/records/order/${sale.id}`,
+          `/finance/sales/records/delivery/${delivery.id}`,
+        ]) {
+          const linked = await call("owner", "GET", path);
+          expect(linked.statusCode, linked.body).toBe(200);
+          expect(
+            linked
+              .json()
+              .relatedDocuments.filter(
+                ({ kind }: { kind: string }) => kind === "invoice",
+              ),
+          ).toMatchObject([{ id: invoiceId, reference: number }]);
+        }
+        const worklist = await run((tx, s) =>
+          listSalesOrders(tx, s, {
+            q: sale.externalKey,
+            workGroup: "awaiting_invoice",
+          }),
+        );
+        expect(worklist.items).toMatchObject([
+          { id: sale.id, invoiceStatus: "partially_issued" },
+        ]);
+        const response = await call(
+          "owner",
+          "POST",
+          `/finance/sales/deliveries/${delivery.id}/issue`,
+          {
+            issuerReleaseId: issuerId,
+            issueDate: snapshot.issueDate,
+            dueDate: snapshot.dueDate,
+            confirmed: true,
+          },
+        );
+        expect(response.statusCode, response.body).toBe(409);
+        expect(response.json()).toMatchObject({
+          error: { code: "DELIVERY_INVOICE_ALLOCATION_CONFLICT" },
+        });
+      }
+      const query = new URLSearchParams({
+        q: firstOrder.externalKey,
+        sourceStatus: "verified",
+        pageSize: "1",
+      });
+      const invoiceList = "/finance/sales/invoices";
+      const listed = await call("owner", "GET", `${invoiceList}?${query}`);
+      expect(listed.statusCode, listed.body).toBe(200);
+      expect(salesInvoiceListView.parse(listed.json())).toMatchObject({
+        total: 1,
+        page: 1,
+        items: [
+          {
+            id: invoiceId,
+            reference: number,
+            sourceStatus: "verified",
+            orderReferences: expect.arrayContaining([
+              firstOrder.externalKey,
+              secondOrder.externalKey,
+            ]),
+            deliveryReferences: expect.arrayContaining([
+              first.externalKey,
+              second.externalKey,
+            ]),
+          },
+        ],
+      });
+      const next = await call("owner", "GET", `${invoiceList}?${query}&page=2`);
+      expect(next.statusCode, next.body).toBe(200);
+      expect(salesInvoiceListView.parse(next.json())).toEqual({
+        total: 1,
+        items: [],
+        page: 2,
+        pageSize: 1,
+      });
+      const otherList = await call(
+        "owner",
+        "GET",
+        `${invoiceList}?${query}`,
+        undefined,
+        otherProjectId,
+      );
+      expect([200, 404]).toContain(otherList.statusCode);
+      if (otherList.statusCode === 200)
+        expect(salesInvoiceListView.parse(otherList.json())).toMatchObject({
+          total: 0,
+          items: [],
+        });
+      const outsider = await call(
+        "viewer",
+        "GET",
+        `${invoiceList}?${query}`,
+        undefined,
+        foreignProject,
+      );
+      expect(outsider.statusCode).toBe(404);
+      const foreign = await call(
+        "owner",
+        "GET",
+        invoicePath,
+        undefined,
+        otherProjectId,
+      );
+      expect(foreign.statusCode).toBe(404);
+      const history = await run((tx, s) =>
+        listPartnerHistory(tx, s, partnerId, { kind: "invoice" }),
+      );
+      expect(history.items.filter(({ id }) => id === invoiceId)).toHaveLength(
+        1,
+      );
+      const handoff = { categories: { [positionId]: categoryId } };
+      const [posted, replay] = await Promise.all([
+        run((tx, s) => handoffIssuedInvoice(tx, s, invoiceId, handoff)),
+        run((tx, s) => handoffIssuedInvoice(tx, s, invoiceId, handoff)),
+      ]);
+      expect(posted.invoiceId).toBeTruthy();
+      expect(replay.invoiceId).toBe(posted.invoiceId);
+      expect(posted.finance).toMatchObject({ totalMicros: 238000000n });
+      expect(posted.snapshot).toEqual(snapshot);
+      expect(posted.sha256).toBe(sha256);
+      const download = await call(
+        "owner",
+        "GET",
+        `/finance/sales/invoices/${invoiceId}/pdf`,
+      );
+      expect(download.statusCode).toBe(200);
+      expect(download.rawPayload).toEqual(pdf);
+    });
+    it("retains a historical invoice with no verified source and blocks a new Finance posting", async () => {
+      const sale = await order("EUR", "B2B", 1, 1);
+      const delivery = await finishDelivery(sale);
+      const id = randomUUID();
+      const number = "INV-UNCERTAIN-" + randomUUID();
+      const pdf = Buffer.from("%PDF-1.4\nSynthetic retained legacy fixture\n");
+      const sha256 = createHash("sha256").update(pdf).digest("hex");
+      const snapshot = {
+        currency: "EUR",
+        issueDate: "2026-12-01",
+        dueDate: "2026-12-31",
+        total: "119.00",
+        lines: [
+          {
+            lineId: randomUUID(),
+            description: "Historical line without a source match",
+            quantity: 1,
+            unitNet: "100.00",
+            taxBasisPoints: 1900,
+            amount: "100.00",
+            tax: "19.00",
+            categoryId,
+          },
+        ],
+      };
+      await run((tx) =>
+        tx.financeIssuedInvoice.create({
+          data: {
+            workspaceId,
+            projectId,
+            id,
+            issuerReleaseId: issuerId,
+            deliveryId: delivery.id,
+            number,
+            snapshot,
+            pdf,
+            sha256,
+          },
+        }),
+      );
+      const record = await call(
+        "owner",
+        "GET",
+        `/finance/sales/records/invoice/${id}`,
+      );
+      expect(record.statusCode, record.body).toBe(200);
+      expect(record.json()).toMatchObject({
+        reference: number,
+        invoiceSourceState: "legacy_unverified",
+        invoiceAllocations: [],
+        source: { id: delivery.id, kind: "delivery" },
+      });
+      const replay = await run((tx, s) =>
+        sales.issueDelivery(tx, s, delivery.id, {
+          issuerReleaseId: issuerId,
+          issueDate: snapshot.issueDate,
+          dueDate: snapshot.dueDate,
+          confirmed: true,
+        }),
+      );
+      expect({
+        id: replay.id,
+        number: replay.number,
+        sha256: replay.sha256,
+        snapshot: replay.snapshot,
+      }).toEqual({ id, number, sha256, snapshot });
+      await expect(
+        run((tx, s) => handoffIssuedInvoice(tx, s, id, {})),
+      ).rejects.toMatchObject({
+        status: 409,
+        code: "INVOICE_SOURCE_UNVERIFIED",
+      });
+      expect(
+        await run((tx) =>
+          tx.financeDocumentHandoff.count({ where: { sourceDocumentId: id } }),
+        ),
+      ).toBe(0);
+    });
     it("gives the last stock unit to only one competing order; movements explain inventory", async () => {
       const o = await order("EUR", "B2B", 1, 1);
       const second = await run(async (tx, s) => {

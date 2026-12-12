@@ -4648,6 +4648,7 @@ requestHash String
 deliveredOn DateTime @db.Date
 lines Json
 @@unique([projectId, id])
+@@unique([workspaceId, projectId, id], map: "sales_invoice_delivery_scope_key")
 @@unique([projectId, externalKey])
 }
 
@@ -4683,7 +4684,7 @@ id String @id @db.Uuid
 workspaceId String @db.Uuid
 projectId String @db.Uuid
 createdAt DateTime @default(now()) @db.Timestamptz(3)
-deliveryId String @db.Uuid
+deliveryId String? @db.Uuid
 invoiceId String? @db.Uuid
 issuerReleaseId String @db.Uuid
 number String
@@ -4691,9 +4692,40 @@ snapshot Json
 pdf Bytes
 sha256 String
 @@unique([projectId, id])
-@@unique([projectId, deliveryId])
+@@unique([workspaceId, projectId, id], map: "sales_issued_invoice_scope_key")
 @@unique([projectId, invoiceId])
 @@unique([projectId, number])
+}
+
+/// Immutable positions consumed by an issued Sales invoice.
+model SalesInvoiceAllocation {
+  id            String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId   String  @db.Uuid
+  projectId     String  @db.Uuid
+  invoiceId     String  @db.Uuid
+  invoiceLineId String  @db.Uuid
+  orderId       String  @db.Uuid
+  orderLineId   String  @db.Uuid
+  deliveryId    String? @db.Uuid
+  quantity      Decimal @db.Decimal(16, 6)
+  unitCode      String?
+  orderRevision Int?
+  amount        String
+  tax           String
+
+  @@unique([projectId, invoiceId, invoiceLineId, deliveryId, orderLineId], map: "sales_invoice_allocation_identity")
+  @@index([projectId, deliveryId, orderLineId], map: "sales_invoice_allocation_delivery_idx")
+  @@index([projectId, orderId, orderLineId], map: "sales_invoice_allocation_order_idx")
+}
+
+/// Retained provenance finding for a historical issued invoice.
+model SalesInvoiceSourceFinding {
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  invoiceId   String @db.Uuid
+  reason      String
+
+  @@id([projectId, invoiceId])
 }
 
 /// Retained output for the exact released Sales order revision.

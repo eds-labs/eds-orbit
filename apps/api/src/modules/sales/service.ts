@@ -1074,10 +1074,25 @@ export async function orderView(tx: DbTx, s: Scope, id: string) {
   const deliveries = await tx.financeDelivery.findMany({
     where: await deliveriesLinkedToOrders(tx, s, [id]),
   });
+  const invoiceLinks = await tx.salesInvoiceAllocation.findMany({
+    where: { workspaceId: s.workspaceId, projectId: s.projectId, orderId: id },
+    select: { invoiceId: true, deliveryId: true },
+    distinct: ["invoiceId", "deliveryId"],
+  });
+  const deliveryIdsByInvoice = new Map<string, string[]>();
+  for (const link of invoiceLinks) {
+    const linked = deliveryIdsByInvoice.get(link.invoiceId) ?? [];
+    if (link.deliveryId) linked.push(link.deliveryId);
+    deliveryIdsByInvoice.set(link.invoiceId, linked);
+  }
   const invoices = await tx.financeIssuedInvoice.findMany({
     where: {
+      workspaceId: s.workspaceId,
       projectId: s.projectId,
-      deliveryId: { in: deliveries.map((d) => d.id) },
+      OR: [
+        { deliveryId: { in: deliveries.map((d) => d.id) } },
+        { id: { in: [...deliveryIdsByInvoice.keys()] } },
+      ],
     },
     select: { id: true, deliveryId: true, invoiceId: true, number: true },
   });
@@ -1115,7 +1130,14 @@ export async function orderView(tx: DbTx, s: Scope, id: string) {
       );
       return { ...delivery, lines: json(linkedLines) };
     }),
-    invoices,
+    invoices: invoices.map((invoice) =>
+      invoice.deliveryId
+        ? invoice
+        : {
+            ...invoice,
+            deliveryIds: deliveryIdsByInvoice.get(invoice.id) ?? [],
+          },
+    ),
   };
 }
 function requireWarehouseOrder(order: { directFulfillment: boolean }) {
@@ -1707,8 +1729,9 @@ export async function issueDelivery(
     .strict()
     .parse(raw);
   if (i.dueDate && i.dueDate < i.issueDate) fail("DUE_DATE_INVALID");
+  const tenant = { workspaceId: s.workspaceId, projectId: s.projectId };
   const previous = await tx.financeIssuedInvoice.findFirst({
-    where: { projectId: s.projectId, deliveryId },
+    where: { ...tenant, deliveryId },
   });
   if (previous) {
     const snap = previous.snapshot as {
@@ -1728,9 +1751,16 @@ export async function issueDelivery(
   }
   const delivery = found(
     await tx.financeDelivery.findFirst({
-      where: { projectId: s.projectId, id: deliveryId },
+      where: { ...tenant, id: deliveryId },
     }),
   );
+  if (
+    await tx.salesInvoiceAllocation.findFirst({
+      where: { ...tenant, deliveryId },
+      select: { id: true },
+    })
+  )
+    throw new DomainError("DELIVERY_INVOICE_ALLOCATION_CONFLICT", 409);
   // The legacy issuer has one commercial source. Combined deliveries need
   // explicit invoice allocations before this path can number or post them.
   if (
@@ -1924,6 +1954,21 @@ export async function issueDelivery(
       sha256: createHash("sha256").update(pdf).digest("hex"),
     },
   });
+  await tx.salesInvoiceAllocation.createMany({
+    data: snapshot.lines.map((line) => ({
+      ...tenant,
+      invoiceId: row.id,
+      invoiceLineId: line.lineId,
+      orderId: order.id,
+      orderLineId: line.lineId,
+      deliveryId,
+      quantity: salesQuantityDecimal(line.quantity),
+      unitCode: line.unitCode ?? null,
+      orderRevision: delivery.orderRevision,
+      amount: line.amount,
+      tax: line.tax,
+    })),
+  });
   await audit(tx, s, "sales.invoice.issued", row.id, {
     deliveryId,
     invoiceId: booking?.invoiceId ?? null,
@@ -2027,6 +2072,45 @@ export async function salesOverview(tx: DbTx, s: Scope) {
   };
 }
 
+/** Resolve only authorized, immutable source identities for a new handoff.
+ * A posted historical document is replayed earlier without resolving it again. */
+async function invoiceCounterparty(tx: DbTx, s: Scope, invoiceId: string) {
+  const tenant = { workspaceId: s.workspaceId, projectId: s.projectId };
+  const [finding, sources] = await Promise.all([
+    tx.salesInvoiceSourceFinding.findFirst({
+      where: { ...tenant, invoiceId },
+      select: { invoiceId: true },
+    }),
+    tx.salesInvoiceAllocation.findMany({
+      where: { ...tenant, invoiceId },
+      select: { orderId: true, orderRevision: true },
+      distinct: ["orderId", "orderRevision"],
+    }),
+  ]);
+  if (finding || !sources.length)
+    throw new DomainError("INVOICE_SOURCE_UNVERIFIED", 409);
+
+  const companies = new Set(
+    await Promise.all(
+      sources.map(
+        async ({ orderId, orderRevision }) =>
+          (await readOrderSource(tx, s, orderId, orderRevision)).companyId,
+      ),
+    ),
+  );
+  const counterparties = new Set(
+    await Promise.all(
+      [...companies].map(
+        async (companyId) =>
+          (await companyReference(tx, s, companyId)).counterpartyId,
+      ),
+    ),
+  );
+  if (counterparties.size !== 1)
+    throw new DomainError("INVOICE_SOURCE_COUNTERPARTY_CONFLICT", 409);
+  return [...counterparties][0]!;
+}
+
 export async function handoffIssuedInvoice(
   tx: DbTx,
   s: Scope,
@@ -2038,31 +2122,19 @@ export async function handoffIssuedInvoice(
     .object({ categories: z.record(z.string(), z.uuid()).default({}) })
     .strict()
     .parse(raw);
+  const tenant = { workspaceId: s.workspaceId, projectId: s.projectId };
   const row = found(
-    await tx.financeIssuedInvoice.findFirst({
-      where: { projectId: s.projectId, id },
-    }),
+    await tx.financeIssuedInvoice.findFirst({ where: { ...tenant, id } }),
   );
   if (row.invoiceId) return issuedView(tx, s, id);
-  const delivery = found(
-    await tx.financeDelivery.findFirst({
-      where: { projectId: s.projectId, id: row.deliveryId },
-    }),
-  );
-  const order = await orderView(tx, s, delivery.orderId);
-  const source = await readOrderSource(
-    tx,
-    s,
-    order.id,
-    delivery.orderRevision ?? null,
-  );
-  const company = await companyReference(tx, s, source.companyId);
+  const counterpartyId = await invoiceCounterparty(tx, s, id);
   const snapshot = row.snapshot as {
     currency: string;
     issueDate: string;
     dueDate: string;
     lines: Array<{
-      lineId: string;
+      positionId?: string;
+      lineId?: string;
       description: string;
       amount: string;
       tax: string;
@@ -2072,7 +2144,7 @@ export async function handoffIssuedInvoice(
   const document = {
     kind: "invoice",
     direction: "receivable",
-    counterpartyId: company.counterpartyId,
+    counterpartyId,
     number: row.number,
     currency: snapshot.currency,
     issueDate: snapshot.issueDate,
@@ -2083,7 +2155,8 @@ export async function handoffIssuedInvoice(
         description: l.description,
         amount: l.amount,
         tax: l.tax,
-        categoryId: l.categoryId ?? input.categories[l.lineId],
+        categoryId:
+          l.categoryId ?? input.categories[l.positionId ?? l.lineId ?? ""],
         allocation: [],
       })),
   };

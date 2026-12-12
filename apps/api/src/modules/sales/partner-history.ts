@@ -74,14 +74,25 @@ const records = {
            NULL::int AS revision, delivery."workspaceId", delivery."projectId", ${orderCompany} AS "companyId"
     FROM "FinanceDelivery" delivery ${orderJoin} ${offerJoin}`,
   invoice: Prisma.sql`
-    SELECT invoice.id, invoice.number AS reference, invoice."createdAt",
+    SELECT DISTINCT invoice.id, invoice.number AS reference, invoice."createdAt",
            NULL::text AS state, NULL::int AS revision, invoice."workspaceId", invoice."projectId",
            ${orderCompany} AS "companyId"
     FROM "FinanceIssuedInvoice" invoice
-    JOIN "FinanceDelivery" delivery
-      ON (delivery."workspaceId", delivery."projectId", delivery.id) =
-         (invoice."workspaceId", invoice."projectId", invoice."deliveryId")
-    ${orderJoin} ${offerJoin}`,
+    JOIN LATERAL (
+      SELECT delivery."orderId"
+      FROM "FinanceDelivery" delivery
+      WHERE (delivery."workspaceId", delivery."projectId", delivery.id) =
+            (invoice."workspaceId", invoice."projectId", invoice."deliveryId")
+      UNION
+      SELECT allocation."orderId"
+      FROM "SalesInvoiceAllocation" allocation
+      WHERE (allocation."workspaceId", allocation."projectId", allocation."invoiceId") =
+            (invoice."workspaceId", invoice."projectId", invoice.id)
+    ) source ON TRUE
+    JOIN "FinanceSaleOrder" sale_order
+      ON (sale_order."workspaceId", sale_order."projectId", sale_order.id) =
+         (invoice."workspaceId", invoice."projectId", source."orderId")
+    ${offerJoin}`,
 };
 
 /** Sales-owned summaries for a selected partner, after Sales scope and module checks. */

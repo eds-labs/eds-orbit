@@ -299,6 +299,8 @@ try {
   // EOP #36: append-only snapshots/events; no deletion of pilot history.
   await migrator.query('GRANT SELECT,INSERT ON "FinanceIssuerRelease","FinanceStockMovement","FinanceDelivery","FinanceIssuedInvoice","FinanceSubscriptionPeriod","WorkEquipmentEvent","WorkInstructionRevision" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "SalesOrderConfirmation","SalesOrderRevision","SalesDeliverySource" TO orbit_app');
+  await migrator.query('GRANT SELECT,INSERT ON "SalesInvoiceAllocation" TO orbit_app');
+  await migrator.query('GRANT SELECT ON "SalesInvoiceSourceFinding" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "FinanceDeliveryBatch" TO orbit_app');
   await migrator.query('GRANT UPDATE (entries,"updatedAt") ON "FinanceDeliveryBatch" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT,UPDATE ON "FinanceSaleOffer","FinanceStockItem","FinanceSaleOrder","FinanceSaleLine","FinanceContract","FinanceContractRevision","FinanceSubscription","FinanceLicenseSeat","WorkHrGrant","WorkEmployee","WorkAttendance","WorkTimeCorrection","WorkAbsence","WorkEquipment","WorkQualityCheck","WorkQualityMeasure" TO orbit_app');

@@ -29,6 +29,7 @@ type OrderRow = Omit<
 
 type DeliverySummary = {
   deliveredCount: number;
+  invoicedDeliveryCount: number;
   issuedCount: number;
   payableCount: number;
   invoiceIds: string[];
@@ -205,35 +206,100 @@ export async function listSalesOrders(
         AND source."projectId" = ${s.projectId}::uuid
         AND source."orderId" <> delivery."orderId"
     ),
-    delivery_documents AS (
-      SELECT delivery."orderId", issued.id AS "issuedId", issued."invoiceId",
-             issued."invoiceId" IS NOT NULL OR
-               COALESCE(issued.snapshot ->> 'total' !~ '^[0]+([.][0]+)?$', TRUE) AS payable
-      FROM delivery_references delivery
-      LEFT JOIN "FinanceIssuedInvoice" issued
+    invoice_links AS (
+      SELECT reference."orderId", issued.id AS "issuedId"
+      FROM delivery_references reference
+      JOIN "FinanceIssuedInvoice" issued
         ON issued."workspaceId" = ${s.workspaceId}::uuid
         AND issued."projectId" = ${s.projectId}::uuid
-        AND issued."deliveryId" = delivery.id
+        AND issued."deliveryId" = reference.id
+      UNION
+      SELECT allocation."orderId", allocation."invoiceId"
+      FROM "SalesInvoiceAllocation" allocation
+      JOIN matching ON matching.id = allocation."orderId"
+      WHERE allocation."workspaceId" = ${s.workspaceId}::uuid
+        AND allocation."projectId" = ${s.projectId}::uuid
     ),
-    document_counts AS (
+    invoice_documents AS (
+      SELECT link."orderId", issued."invoiceId",
+             issued."invoiceId" IS NOT NULL OR
+               COALESCE(issued.snapshot ->> 'total' !~ '^[0]+([.][0]+)?$', TRUE) AS payable
+      FROM invoice_links link
+      JOIN "FinanceIssuedInvoice" issued
+        ON issued."workspaceId" = ${s.workspaceId}::uuid
+        AND issued."projectId" = ${s.projectId}::uuid
+        AND issued.id = link."issuedId"
+    ),
+    invoice_counts AS (
+      SELECT "orderId", count(*)::int AS "issuedCount",
+             (count(*) FILTER (WHERE payable))::int AS "payableCount"
+      FROM invoice_documents
+      GROUP BY "orderId"
+    ),
+    allocated_delivery_positions AS (
+      SELECT allocation."deliveryId", allocation."orderId", allocation."orderLineId",
+             sum(allocation.quantity) AS quantity
+      FROM "SalesInvoiceAllocation" allocation
+      JOIN delivery_references reference
+        ON (reference.id, reference."orderId") = (allocation."deliveryId", allocation."orderId")
+      WHERE allocation."workspaceId" = ${s.workspaceId}::uuid
+        AND allocation."projectId" = ${s.projectId}::uuid
+      GROUP BY allocation."deliveryId", allocation."orderId", allocation."orderLineId"
+    ),
+    delivery_coverage AS (
+      SELECT reference."orderId",
+        EXISTS (
+          SELECT 1 FROM "FinanceIssuedInvoice" issued
+          WHERE issued."workspaceId" = delivery."workspaceId"
+            AND issued."projectId" = delivery."projectId"
+            AND issued."deliveryId" = reference.id
+        ) OR (
+          EXISTS (
+            SELECT 1 FROM allocated_delivery_positions billed
+            WHERE (billed."deliveryId", billed."orderId") = (reference.id, reference."orderId")
+          )
+          AND NOT EXISTS (
+            SELECT 1
+            FROM jsonb_array_elements(
+              CASE WHEN jsonb_typeof(delivery.lines) = 'array'
+                THEN delivery.lines ELSE '[]'::jsonb END
+            ) AS position(value)
+            LEFT JOIN allocated_delivery_positions billed
+              ON (billed."deliveryId", billed."orderId", billed."orderLineId"::text) =
+                 (reference.id, reference."orderId", lower(position.value->>'lineId'))
+            WHERE COALESCE(lower(position.value->>'orderId'), delivery."orderId"::text) =
+                  reference."orderId"::text
+              AND CASE WHEN position.value->>'quantity' ~ '^[0-9]{1,10}([.][0-9]{1,6})?$'
+                THEN COALESCE(billed.quantity, 0) < (position.value->>'quantity')::numeric
+                ELSE TRUE END
+          )
+        ) AS covered
+      FROM delivery_references reference
+      JOIN "FinanceDelivery" delivery
+        ON delivery."workspaceId" = ${s.workspaceId}::uuid
+        AND delivery."projectId" = ${s.projectId}::uuid
+        AND delivery.id = reference.id
+    ),
+    delivery_counts AS (
       SELECT "orderId", count(*)::int AS "deliveredCount",
-             count("issuedId")::int AS "issuedCount",
-             (count("issuedId") FILTER (WHERE payable))::int AS "payableCount"
-      FROM delivery_documents
+             (count(*) FILTER (WHERE covered))::int AS "invoicedDeliveryCount"
+      FROM delivery_coverage
       GROUP BY "orderId"
     ),
     classified AS (
       SELECT matching.*,
-             COALESCE(documents."deliveredCount", 0) AS "deliveredCount",
-             COALESCE(documents."issuedCount", 0) AS "issuedCount",
-             COALESCE(documents."payableCount", 0) AS "payableCount",
+             COALESCE(delivery."deliveredCount", 0) AS "deliveredCount",
+             COALESCE(delivery."invoicedDeliveryCount", 0) AS "invoicedDeliveryCount",
+             COALESCE(invoices."issuedCount", 0) AS "issuedCount",
+             COALESCE(invoices."payableCount", 0) AS "payableCount",
              outstanding."orderId" IS NOT NULL AS "hasOutstanding",
              matching."orderStatus" = 'open' AND outstanding."orderId" IS NOT NULL AS "awaitingDelivery",
-             matching."orderStatus" <> 'draft' AND documents."orderId" IS NOT NULL AND outstanding."orderId" IS NOT NULL AS "partiallyDelivered",
-             matching."orderStatus" <> 'draft' AND (documents."deliveredCount" > documents."issuedCount") IS TRUE AS "awaitingInvoice"
+             matching."orderStatus" <> 'draft' AND delivery."orderId" IS NOT NULL AND outstanding."orderId" IS NOT NULL AS "partiallyDelivered",
+             matching."orderStatus" <> 'draft' AND (delivery."deliveredCount" > delivery."invoicedDeliveryCount") IS TRUE AS "awaitingInvoice"
       FROM matching
       LEFT JOIN outstanding ON outstanding."orderId" = matching.id
-      LEFT JOIN document_counts documents ON documents."orderId" = matching.id
+      LEFT JOIN delivery_counts delivery ON delivery."orderId" = matching.id
+      LEFT JOIN invoice_counts invoices ON invoices."orderId" = matching.id
     ),
     facets AS (
       SELECT jsonb_build_object(
@@ -257,7 +323,7 @@ export async function listSalesOrders(
     ),
     page_finance_links AS (
       SELECT documents."orderId", array_agg(documents."invoiceId") AS "invoiceIds"
-      FROM delivery_documents documents
+      FROM invoice_documents documents
       JOIN page ON page.id = documents."orderId"
       WHERE documents."invoiceId" IS NOT NULL
       GROUP BY documents."orderId"
@@ -291,6 +357,7 @@ export async function listSalesOrders(
       offerAccepted,
       explicitlyReleased,
       deliveredCount,
+      invoicedDeliveryCount,
       issuedCount,
       hasOutstanding,
       partiallyDelivered,
@@ -302,7 +369,7 @@ export async function listSalesOrders(
         : "delivered";
     const invoiceStatus = !issuedCount
       ? "not_issued"
-      : hasOutstanding || issuedCount < deliveredCount
+      : hasOutstanding || invoicedDeliveryCount < deliveredCount
         ? "partially_issued"
         : "issued";
     return {

@@ -20,6 +20,11 @@ import { inModule as inFinance } from "./http.ts";
 import { READ as FINANCE_READ, WRITE as FINANCE_WRITE } from "./permissions.ts";
 import * as sales from "./service.ts";
 import {
+  salesInvoiceListQuery,
+  salesInvoiceListView,
+} from "../../../../../packages/schemas/src/sales-invoice-list.ts";
+import { listSalesInvoices } from "./invoice-list.ts";
+import {
   salesProcurementOptionsView,
   salesProcurementParams,
   salesProcurementReference,
@@ -1169,6 +1174,23 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
       sales.issueDelivery(tx, s, id(p), req.body),
     ),
+  );
+  app.get(
+    b + "/sales/invoices",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        querystring: salesContract(salesInvoiceListQuery, "input"),
+        response: { 200: salesContract(salesInvoiceListView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s) =>
+        listSalesInvoices(tx, s, req.query),
+      );
+    },
   );
   app.get(b + "/sales/invoices/:id", (req) =>
     inFinance(auth, req, FINANCE_READ, (tx, s, p) =>

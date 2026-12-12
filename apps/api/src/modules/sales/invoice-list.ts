@@ -1,0 +1,112 @@
+import { z } from "zod";
+import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
+import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import {
+  salesInvoiceListQuery,
+  type SalesInvoiceList,
+  type SalesInvoiceListItem,
+  type SalesInvoiceListQuery,
+} from "../../../../../packages/schemas/src/sales-invoice-list.ts";
+import { requireModule } from "./gate.ts";
+
+const columns: Record<SalesInvoiceListQuery["sort"], Prisma.Sql> = {
+  customerName: Prisma.sql`lower("customerName")`,
+  issuedOn: Prisma.sql`"issuedOn"`,
+  reference: Prisma.sql`lower(reference)`,
+};
+const day = z.iso.date();
+
+export async function listSalesInvoices(
+  tx: DbTx,
+  scope: Scope,
+  raw: unknown,
+): Promise<SalesInvoiceList> {
+  await requireModule(tx, scope);
+  const { q, sourceStatus, sort, direction, page, pageSize } =
+    salesInvoiceListQuery.parse(raw);
+  const sequence = Prisma.sql`${columns[sort]} ${direction === "asc" ? Prisma.sql`ASC` : Prisma.sql`DESC`} NULLS LAST, id`;
+  const needle = q?.toLowerCase();
+  const search = needle
+    ? Prisma.sql`
+      AND (
+        strpos(lower(reference), ${needle}) > 0
+        OR strpos(lower("customerName"), ${needle}) > 0
+        OR EXISTS (
+          SELECT 1 FROM unnest("orderReferences" || "deliveryReferences") ref
+          WHERE strpos(lower(ref), ${needle}) > 0
+        )
+      )`
+    : Prisma.empty;
+  const [result] = await tx.$queryRaw<
+    { total: number; items: SalesInvoiceListItem[] }[]
+  >`
+    WITH documents AS (
+      SELECT invoice.id, invoice.number AS reference,
+        CASE WHEN invoice.snapshot->>'issueDate' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+          THEN invoice.snapshot->>'issueDate' END AS "issuedOn",
+        invoice.snapshot #>> '{recipient,name}' AS "customerName",
+        invoice.snapshot->>'currency' AS currency,
+        invoice.snapshot->>'total' AS total,
+        CASE
+          WHEN finding."invoiceId" IS NOT NULL THEN 'legacy_unverified'
+          WHEN sources."hasAllocations" THEN 'verified'
+          WHEN invoice."deliveryId" IS NOT NULL THEN 'legacy_unverified'
+          ELSE 'unavailable'
+        END AS "sourceStatus",
+        CASE WHEN finding."invoiceId" IS NULL THEN COALESCE(sources.orders, ARRAY[]::text[])
+          ELSE ARRAY[]::text[]
+        END AS "orderReferences",
+        CASE WHEN finding."invoiceId" IS NULL AND sources."hasAllocations"
+          THEN COALESCE(sources.deliveries, ARRAY[]::text[])
+          WHEN legacy.id IS NOT NULL THEN ARRAY[legacy."externalKey"]
+          ELSE ARRAY[]::text[]
+        END AS "deliveryReferences"
+      FROM "FinanceIssuedInvoice" invoice
+      LEFT JOIN "SalesInvoiceSourceFinding" finding
+        ON (finding."workspaceId", finding."projectId", finding."invoiceId") =
+           (invoice."workspaceId", invoice."projectId", invoice.id)
+      LEFT JOIN "FinanceDelivery" legacy
+        ON (legacy."workspaceId", legacy."projectId", legacy.id) =
+           (invoice."workspaceId", invoice."projectId", invoice."deliveryId")
+      CROSS JOIN LATERAL (
+        SELECT count(*) > 0 AS "hasAllocations",
+          array_agg(DISTINCT source_order."externalKey" ORDER BY source_order."externalKey") AS orders,
+          array_agg(DISTINCT delivery."externalKey" ORDER BY delivery."externalKey")
+            FILTER (WHERE delivery.id IS NOT NULL) AS deliveries
+        FROM "SalesInvoiceAllocation" allocation
+        JOIN "FinanceSaleOrder" source_order
+          ON (source_order."workspaceId", source_order."projectId", source_order.id) =
+             (allocation."workspaceId", allocation."projectId", allocation."orderId")
+        LEFT JOIN "FinanceDelivery" delivery
+          ON (delivery."workspaceId", delivery."projectId", delivery.id) =
+             (allocation."workspaceId", allocation."projectId", allocation."deliveryId")
+        WHERE (allocation."workspaceId", allocation."projectId", allocation."invoiceId") =
+              (invoice."workspaceId", invoice."projectId", invoice.id)
+      ) sources
+      WHERE invoice."workspaceId" = ${scope.workspaceId}::uuid
+        AND invoice."projectId" = ${scope.projectId}::uuid
+    ), matching AS (
+      SELECT * FROM documents WHERE TRUE
+      ${sourceStatus ? Prisma.sql`AND "sourceStatus" = ${sourceStatus}` : Prisma.empty}
+      ${search}
+    )
+    SELECT
+      (SELECT count(*)::int FROM matching) AS total,
+      COALESCE((
+        SELECT jsonb_agg(to_jsonb(paged) ORDER BY ${sequence})
+        FROM (
+          SELECT * FROM matching ORDER BY ${sequence}
+          OFFSET ${(page - 1) * pageSize} LIMIT ${pageSize}
+        ) paged
+      ), '[]'::jsonb) AS items
+  `;
+  return {
+    items: (result?.items ?? []).map((item) => ({
+      ...item,
+      issuedOn: day.safeParse(item.issuedOn).data ?? null,
+    })),
+    total: result?.total ?? 0,
+    page,
+    pageSize,
+  };
+}

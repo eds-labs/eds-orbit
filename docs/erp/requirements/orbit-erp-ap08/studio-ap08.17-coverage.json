@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08.17",
+  "module": "sales",
+  "flag": "ORBIT_STUDIO_SALES_WORKSPACES",
+  "profileFlag": "ORBIT_STUDIO_PROFILES",
+  "views": [
+    {
+      "viewKey": "sales.invoice.list",
+      "tableId": "sales.invoices",
+      "schemaVersion": 1,
+      "permission": "sales.read",
+      "writePermission": "sales.write",
+      "columns": [
+        "reference",
+        "issuedOn",
+        "customerName",
+        "total",
+        "sourceStatus",
+        "orderReferences",
+        "deliveryReferences"
+      ],
+      "filters": ["q", "sourceStatus"],
+      "sorts": ["reference", "issuedOn", "customerName"]
+    },
+    {
+      "viewKey": "sales.invoice.quick",
+      "layoutType": "tabs",
+      "mode": "view",
+      "permission": "sales.read",
+      "components": [
+        "sales.invoice.overview",
+        "sales.invoice.positions",
+        "sales.invoice.allocations"
+      ],
+      "fields": [
+        "sales.invoice.issuedOn",
+        "sales.invoice.customerName",
+        "sales.invoice.total"
+      ]
+    },
+    {
+      "viewKey": "sales.invoice.detail",
+      "layoutType": "tree",
+      "mode": "view",
+      "permission": "sales.read",
+      "components": [
+        "sales.invoice.overview",
+        "sales.invoice.positions",
+        "sales.invoice.allocations"
+      ],
+      "fields": [
+        "sales.invoice.issuedOn",
+        "sales.invoice.customerName",
+        "sales.invoice.total"
+      ]
+    }
+  ],
+  "bindings": [
+    {
+      "id": "sales.invoices",
+      "status": "read-only",
+      "owner": "Sales",
+      "permission": "sales.read",
+      "source": "Scoped issued invoice register with server-side search, sorting, source status filter and page totals. The reference column is protected."
+    },
+    {
+      "id": "sales.invoice.allocations",
+      "status": "native",
+      "owner": "Sales",
+      "permission": "sales.read",
+      "source": "Frozen normalized invoice-to-source links with quantities, recorded units and effective revision. The projection identifies unresolved history explicitly."
+    },
+    {
+      "id": "invoicePdf",
+      "status": "protected",
+      "owner": "Sales",
+      "permission": "sales.read",
+      "source": "Existing authorized stored PDF endpoint. Studio cannot regenerate or rewrite the historical file."
+    },
+    {
+      "id": "accountingHandoff",
+      "status": "dependency",
+      "owner": "Finance",
+      "source": "Existing hash-checked handoff and independent Finance permission. The native Sales action resolves one verified scoped counterparty from all frozen sources."
+    }
+  ],
+  "compatibility": {
+    "registry": "Keeps existing Sales and Delivery layouts and preferences. Invoice list, quick and detail have independent stable keys, default layouts and synthetic designer contexts.",
+    "fallback": "Native register, records, sources and retained PDF remain navigable when Studio or designer permissions are unavailable."
+  },
+  "tests": [
+    "apps/api/tests/sales-operations.integration.test.ts",
+    "apps/api/tests/orbit-studio-tables.integration.test.ts",
+    "packages/studio/src/sales-invoices.test.ts",
+    "apps/web/tests/ap08-invoice-allocations.spec.ts"
+  ]
+}

@@ -45,6 +45,28 @@ const snapshotLine = z.object({
   unit: z.string().optional(),
   unitSnapshot: salesQuantitySnapshot.optional(),
 });
+
+const frozenInvoiceLines = z
+  .object({
+    lines: z
+      .array(
+        snapshotLine.extend({
+          lineId: z.uuid().toLowerCase().optional().catch(undefined),
+          positionId: z.uuid().toLowerCase().optional().catch(undefined),
+          unitCode: z.string().optional().catch(undefined),
+          articleName: z.string().optional().catch(undefined),
+          taxBasisPoints: z
+            .int()
+            .min(0)
+            .max(10_000)
+            .optional()
+            .catch(undefined),
+        }),
+      )
+      .max(100)
+      .catch([]),
+  })
+  .catch({ lines: [] });
 const snapshot = z
   .object({
     recipient: z
@@ -100,21 +122,21 @@ function found<T>(row: T | null): T {
 
 type OrderDocument = NonNullable<SalesRecord["relatedDocuments"]>[number];
 
+type RelatedDocumentRow = {
+  kind: OrderDocument["kind"];
+  id: string;
+  reference: string;
+  documentDate: string | null;
+  financeId: string | null;
+};
+
 /** Project only references within the selected order, without reading PDFs. */
 async function orderDocuments(
   tx: DbTx,
   s: Scope,
   orderId: string,
 ): Promise<OrderDocument[]> {
-  const rows = await tx.$queryRaw<
-    Array<{
-      kind: OrderDocument["kind"];
-      id: string;
-      reference: string;
-      documentDate: string | null;
-      financeId: string | null;
-    }>
-  >`
+  const rows = await tx.$queryRaw<RelatedDocumentRow[]>`
     WITH deliveries AS (
       SELECT delivery.id, delivery."externalKey", delivery."createdAt", delivery."deliveredOn"
       FROM "FinanceDelivery" delivery
@@ -135,12 +157,47 @@ async function orderDocuments(
     UNION ALL
     SELECT 'invoice', issued.id, issued.number, issued."createdAt",
            issued.snapshot->>'issueDate', issued."invoiceId"
-    FROM deliveries
-    JOIN "FinanceIssuedInvoice" issued ON issued."deliveryId" = deliveries.id
-      AND issued."workspaceId" = ${s.workspaceId}::uuid
+    FROM "FinanceIssuedInvoice" issued
+    WHERE issued."workspaceId" = ${s.workspaceId}::uuid
       AND issued."projectId" = ${s.projectId}::uuid
+      AND (
+        issued."deliveryId" IN (SELECT id FROM deliveries) OR EXISTS (
+          SELECT 1 FROM "SalesInvoiceAllocation" allocation
+          WHERE (allocation."workspaceId", allocation."projectId", allocation."invoiceId") =
+                (issued."workspaceId", issued."projectId", issued.id)
+            AND allocation."orderId" = ${orderId}::uuid
+        )
+      )
     ORDER BY "createdAt" DESC, kind, id
   `;
+  return relatedDocuments(tx, s, rows);
+}
+
+async function deliveryInvoices(tx: DbTx, s: Scope, deliveryId: string) {
+  const rows = await tx.$queryRaw<RelatedDocumentRow[]>`
+    SELECT 'invoice' AS kind, issued.id, issued.number AS reference,
+           issued.snapshot->>'issueDate' AS "documentDate", issued."invoiceId" AS "financeId"
+    FROM "FinanceIssuedInvoice" issued
+    WHERE issued."workspaceId" = ${s.workspaceId}::uuid
+      AND issued."projectId" = ${s.projectId}::uuid
+      AND (
+        issued."deliveryId" = ${deliveryId}::uuid OR EXISTS (
+          SELECT 1 FROM "SalesInvoiceAllocation" allocation
+          WHERE (allocation."workspaceId", allocation."projectId", allocation."invoiceId") =
+                (issued."workspaceId", issued."projectId", issued.id)
+            AND allocation."deliveryId" = ${deliveryId}::uuid
+        )
+      )
+    ORDER BY issued."createdAt" DESC, issued.id
+  `;
+  return relatedDocuments(tx, s, rows);
+}
+
+async function relatedDocuments(
+  tx: DbTx,
+  s: Scope,
+  rows: RelatedDocumentRow[],
+): Promise<OrderDocument[]> {
   const financeIds = rows.flatMap(({ financeId }) =>
     financeId ? [financeId] : [],
   );
@@ -154,6 +211,46 @@ async function orderDocuments(
     reference,
     documentDate: date.safeParse(documentDate).data,
     paymentStatus: financeId ? settlement?.get(financeId) : undefined,
+  }));
+}
+
+/** Exact source rows already validated when the invoice was issued or migrated. */
+async function invoiceAllocations(tx: DbTx, s: Scope, invoiceId: string) {
+  const rows = await tx.$queryRaw<
+    Array<{
+      id: string;
+      invoiceLineId: string;
+      orderId: string;
+      orderReference: string;
+      orderLineId: string;
+      orderRevision: number | null;
+      deliveryId: string | null;
+      deliveryReference: string | null;
+      quantity: string;
+      unitCode: string | null;
+      amount: string;
+      tax: string;
+    }>
+  >`
+    SELECT source.id, source."invoiceLineId", source."orderId", sale."externalKey" AS "orderReference",
+           source."orderLineId", source."orderRevision", source."deliveryId",
+           delivery."externalKey" AS "deliveryReference", source.quantity::text,
+           source."unitCode", source.amount, source.tax
+    FROM "SalesInvoiceAllocation" source
+    JOIN "FinanceSaleOrder" sale
+      ON (sale."workspaceId", sale."projectId", sale.id) =
+         (source."workspaceId", source."projectId", source."orderId")
+    LEFT JOIN "FinanceDelivery" delivery
+      ON (delivery."workspaceId", delivery."projectId", delivery.id) =
+         (source."workspaceId", source."projectId", source."deliveryId")
+    WHERE source."workspaceId" = ${s.workspaceId}::uuid
+      AND source."projectId" = ${s.projectId}::uuid
+      AND source."invoiceId" = ${invoiceId}::uuid
+    ORDER BY source."invoiceLineId", source."orderId", source."deliveryId", source.id
+  `;
+  return rows.map((row) => ({
+    ...row,
+    quantity: normalizeSalesQuantity(row.quantity),
   }));
 }
 
@@ -452,6 +549,7 @@ export async function readSalesRecord(
         delivery.destination === null
           ? document.destination
           : salesDeliveryDestination.safeParse(delivery.destination).data;
+      const invoices = await deliveryInvoices(tx, s, id);
       return {
         kind,
         id,
@@ -472,6 +570,7 @@ export async function readSalesRecord(
           ? undefined
           : directAddress.parse(source.snapshot).address,
         deliveryDetails: source.deliveryDetails ?? undefined,
+        ...(invoices.length && { relatedDocuments: invoices }),
         source: reference,
         ...(recordedSources?.length && {
           sources: recordedSources.flatMap(({ orderId }) => {
@@ -557,7 +656,7 @@ export async function readSalesRecord(
         Array<{
           number: string;
           createdAt: Date;
-          deliveryId: string;
+          deliveryId: string | null;
           snapshot: unknown;
           pdfAvailable: boolean;
         }>
@@ -567,19 +666,26 @@ export async function readSalesRecord(
         WHERE "workspaceId" = ${s.workspaceId}::uuid AND "projectId" = ${s.projectId}::uuid AND id = ${id}::uuid
       `;
       if (!invoice) throw new DomainError("NOT_FOUND", 404);
-      const delivery = found(
-        await tx.financeDelivery.findFirst({
-          where: { ...tenant, id: invoice.deliveryId },
-          select: { id: true, externalKey: true },
+      const [delivery, allocations, finding] = await Promise.all([
+        invoice.deliveryId
+          ? tx.financeDelivery.findFirst({
+              where: { ...tenant, id: invoice.deliveryId },
+              select: { id: true, externalKey: true },
+            })
+          : null,
+        invoiceAllocations(tx, s, id),
+        tx.salesInvoiceSourceFinding.findFirst({
+          where: { ...tenant, invoiceId: id },
+          select: { invoiceId: true },
         }),
-      );
+      ]);
       const {
         issueDate,
         dueDate,
         installments,
         currency,
         total,
-        lines,
+        recipient,
         discountUntil,
         paymentConditions,
         documentAddresses,
@@ -589,6 +695,7 @@ export async function readSalesRecord(
         kind,
         id,
         reference: invoice.number,
+        customerName: recipient?.name,
         createdAt: invoice.createdAt.toISOString(),
         documentDate: issueDate,
         dueDate,
@@ -600,12 +707,29 @@ export async function readSalesRecord(
         currency,
         total,
         pdfAvailable: invoice.pdfAvailable,
-        source: {
-          kind: "delivery",
-          id: delivery.id,
-          reference: delivery.externalKey,
-        },
-        lines,
+        source: delivery
+          ? {
+              kind: "delivery",
+              id: delivery.id,
+              reference: delivery.externalKey,
+            }
+          : undefined,
+        invoiceSourceState: finding
+          ? "legacy_unverified"
+          : allocations.length
+            ? "verified"
+            : invoice.deliveryId
+              ? "legacy_unverified"
+              : "unavailable",
+        invoiceAllocations: finding ? [] : allocations,
+        lines: frozenInvoiceLines
+          .parse(invoice.snapshot)
+          .lines.map(({ positionId, lineId, unitCode, ...line }, index) => ({
+            ...line,
+            id: positionId ?? lineId,
+            position: index + 1,
+            unit: unitCode ?? line.unitSnapshot?.unitCode ?? line.unit,
+          })),
       };
     }
   }

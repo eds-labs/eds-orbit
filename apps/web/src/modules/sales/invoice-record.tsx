@@ -1,0 +1,656 @@
+"use client";
+
+import { usePathname, useSearchParams } from "next/navigation";
+import { useEffect, useRef } from "react";
+import {
+  Alert,
+  Badge,
+  Button,
+  Empty,
+  Loading,
+} from "@/components/ui/primitives";
+import { useWorkspace } from "@/components/workspace-context";
+import { useResource } from "@/lib/api";
+import type { Locale } from "@/lib/i18n";
+import { useShell } from "@/platform/shell/shell-context";
+import {
+  ErpStudioLayoutTools,
+  useErpStudioLayout,
+} from "@/platform/studio/erp-layout";
+import {
+  studioNodeReachable,
+  useStudioNavigation,
+  type StudioAccess,
+} from "@/platform/studio/layout-navigation";
+import { StudioLayoutRuntime } from "@/platform/studio/layout-runtime";
+import { StudioProfilePicker } from "@/platform/studio/profile-runtime";
+import { AppLink } from "@/platform/ui/app-link";
+import { PageHead, ResourceError } from "@/platform/ui/collection";
+import { EarlyPaymentDiscountFields } from "@/platform/ui/early-payment-discount";
+import { RecordWorkspace } from "@/platform/ui/record-workspace";
+import type { SalesRecord } from "../../../../../packages/schemas/src/sales-record";
+import { walkStudioNodes } from "../../../../../packages/studio/src/layout";
+import {
+  salesInvoiceComponentIds,
+  salesInvoiceDetailStandardLayout,
+  salesInvoiceDetailStudioView,
+  salesInvoiceFieldIds,
+  salesInvoiceQuickStandardLayout,
+  salesInvoiceQuickStudioView,
+} from "../../../../../packages/studio/src/sales-invoices";
+import { financePath } from "./api";
+import { DocumentAddressDetails } from "./document-address-fields";
+import { SalesQuantityBasis } from "./sales-position-unit";
+import { displaySalesQuantity } from "./sales-position-values";
+import { SalesWorkTabs } from "./work-tabs";
+
+export const resumeInvoices = "resumeInvoices";
+
+export function invoiceRecordHref(base: string, id: string, resume = false) {
+  return `${base}?${new URLSearchParams({
+    kind: "invoice",
+    id,
+    ...(resume ? { [resumeInvoices]: "1" } : {}),
+  })}`;
+}
+
+export function invoiceSourceLabel(
+  state: NonNullable<SalesRecord["invoiceSourceState"]>,
+  locale: Locale,
+) {
+  return {
+    verified: { de: "Herkunft belegt", en: "Verified sources" },
+    legacy_unverified: {
+      de: "Altzuordnung ungeklärt",
+      en: "Unresolved historical sources",
+    },
+    unavailable: { de: "Herkunft nicht verfügbar", en: "Sources unavailable" },
+  }[state][locale];
+}
+
+type Localize = (de: string, en: string) => string;
+
+function InvoiceDate({
+  value,
+  locale,
+  timeZone = "UTC",
+}: {
+  value: string;
+  locale: Locale;
+  timeZone?: string;
+}) {
+  return (
+    <time dateTime={value}>
+      {new Intl.DateTimeFormat(locale, {
+        dateStyle: "medium",
+        timeZone,
+      }).format(new Date(value))}
+    </time>
+  );
+}
+
+function money(
+  amount: string | null | undefined,
+  currency: string | null | undefined,
+  locale: Locale,
+) {
+  if (amount === null || amount === undefined) return "—";
+  return [locale === "de" ? amount.replace(".", ",") : amount, currency]
+    .filter(Boolean)
+    .join(" ");
+}
+
+export function InvoiceRecord({
+  id,
+  allowed,
+  quick = false,
+  returnTo,
+  beforeOpenFull,
+}: {
+  id: string;
+  allowed: boolean;
+  quick?: boolean;
+  returnTo?: string;
+  beforeOpenFull?: () => void;
+}) {
+  const { project, locale } = useWorkspace();
+  const path = allowed
+    ? `${financePath(project.id)}/sales/records/invoice/${id}`
+    : null;
+  const resource = useResource<SalesRecord>(path);
+  const title = locale === "de" ? "Rechnung" : "Invoice";
+  const error = resource.errorPath === path ? resource.error : null;
+  const unavailable =
+    !allowed || (error && [401, 403, 404].includes(error.status));
+  if (
+    unavailable ||
+    error ||
+    resource.path !== path ||
+    resource.loading ||
+    resource.data?.id !== id
+  ) {
+    return (
+      <div className={quick ? "work-stack min-w-0" : "support-page min-w-0"}>
+        {!quick && <PageHead title={title} description="" />}
+        {unavailable ? (
+          <Alert>
+            {locale === "de"
+              ? "Diese Rechnung ist für dich nicht verfügbar."
+              : "This invoice is unavailable to you."}
+          </Alert>
+        ) : error ? (
+          <ResourceError error={error} retry={resource.refresh} />
+        ) : (
+          <Loading
+            label={
+              locale === "de" ? "Rechnung wird geladen …" : "Loading invoice…"
+            }
+          />
+        )}
+      </div>
+    );
+  }
+  return (
+    <InvoiceLayout
+      record={resource.data}
+      quick={quick}
+      returnTo={returnTo}
+      beforeOpenFull={beforeOpenFull}
+    />
+  );
+}
+
+function InvoiceLayout({
+  record,
+  quick,
+  returnTo,
+  beforeOpenFull,
+}: {
+  record: SalesRecord;
+  quick: boolean;
+  returnTo?: string;
+  beforeOpenFull?: () => void;
+}) {
+  const { locale, project } = useWorkspace();
+  const { features, hrefOf } = useShell();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const L: Localize = (de, en) => (locale === "de" ? de : en);
+  const view = quick
+    ? salesInvoiceQuickStudioView
+    : salesInvoiceDetailStudioView;
+  const standard = quick
+    ? salesInvoiceQuickStandardLayout
+    : salesInvoiceDetailStandardLayout;
+  const studio = useErpStudioLayout(
+    project.id,
+    features?.studioSalesWorkspaces === true,
+    view,
+    locale,
+    standard,
+  );
+  const access: StudioAccess = {
+    view,
+    mode: "view",
+    canRead: (field) => field.readPermission === "sales.read",
+    canReadComponent: (component) => component.permission === "sales.read",
+  };
+  const layout = studio.layout?.nodes.some((node) =>
+    studioNodeReachable(node, access),
+  )
+    ? studio.layout
+    : standard(locale);
+  const navigation = useStudioNavigation({
+    layout,
+    locale,
+    canOpen: (node) => studioNodeReachable(node, access),
+    syncUrl: !quick,
+  });
+  const hideAllocations = ![...walkStudioNodes(layout.nodes)].some(
+    ({ node, ancestors }) =>
+      node.kind === "registered" &&
+      node.componentId === salesInvoiceComponentIds.allocations &&
+      [node, ...ancestors].every((placement) =>
+        studioNodeReachable(placement, access),
+      ),
+  );
+  const sourceState = record.invoiceSourceState ?? "unavailable";
+  const invoicesHref = `${hrefOf("sales-invoices")}?${resumeInvoices}=1`;
+  const recordHref = hrefOf("sales-record");
+  const values = {
+    [salesInvoiceFieldIds.issuedOn]: record.documentDate && (
+      <InvoiceDate value={record.documentDate} locale={locale} />
+    ),
+    [salesInvoiceFieldIds.customerName]: record.customerName,
+    [salesInvoiceFieldIds.total]: money(record.total, record.currency, locale),
+  };
+  const allocations = (
+    <InvoiceAllocations
+      record={record}
+      recordHref={recordHref}
+      locale={locale}
+      L={L}
+    />
+  );
+
+  useEffect(() => {
+    if (!quick) heading.current?.focus();
+  }, [quick, record.id]);
+
+  const content = (
+    <div
+      className="work-stack min-w-0"
+      data-testid={quick ? "sales-invoice-quick" : "sales-invoice-detail"}
+    >
+      {!quick && (
+        <PageHead title={L("Rechnung", "Invoice")} description="">
+          <Button
+            asChild
+            size="sm"
+            variant="outline"
+            className="min-h-11 sm:min-h-9"
+          >
+            <AppLink href={invoicesHref}>
+              {L("Zurück zu Rechnungen", "Back to invoices")}
+            </AppLink>
+          </Button>
+        </PageHead>
+      )}
+      {!quick && <SalesWorkTabs />}
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <h2
+          tabIndex={-1}
+          ref={heading}
+          className="min-w-0 font-semibold [overflow-wrap:anywhere]"
+        >
+          {record.reference}
+        </h2>
+        <Badge
+          tone={
+            sourceState === "verified"
+              ? "success"
+              : sourceState === "legacy_unverified"
+                ? "warning"
+                : "neutral"
+          }
+        >
+          {invoiceSourceLabel(sourceState, locale)}
+        </Badge>
+        {quick && (
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="min-h-11 sm:min-h-9"
+          >
+            <AppLink
+              href={invoiceRecordHref(recordHref, record.id, true)}
+              onNavigate={beforeOpenFull}
+            >
+              {L("Rechnung öffnen", "Open invoice")}
+            </AppLink>
+          </Button>
+        )}
+        {record.pdfAvailable && (
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="min-h-11 sm:min-h-9"
+          >
+            <a
+              href={`/api${financePath(project.id)}/sales/invoices/${record.id}/pdf`}
+            >
+              {L("Rechnung als PDF", "Invoice PDF")}
+            </a>
+          </Button>
+        )}
+        <ErpStudioLayoutTools
+          projectId={project.id}
+          locale={locale}
+          viewKey={view.key}
+          returnTo={
+            returnTo ?? (params.size ? `${pathname}?${params}` : pathname)
+          }
+          active={studio.active}
+        />
+        {!quick && studio.active && (
+          <StudioProfilePicker projectId={project.id} locale={locale} />
+        )}
+      </div>
+      {sourceState === "legacy_unverified" && (
+        <Alert kind="warning">
+          {L(
+            "Die historischen Rechnungspositionen lassen sich nicht eindeutig einer Quelle zuordnen.",
+            "The historical invoice lines could not be matched reliably to a source.",
+          )}
+        </Alert>
+      )}
+      {studio.loading && !studio.active ? (
+        <Loading label={L("Layout wird geladen …", "Loading layout…")} />
+      ) : (
+        <>
+          <StudioLayoutRuntime
+            {...access}
+            layout={layout}
+            locale={locale}
+            navigation={quick ? undefined : navigation}
+            canWrite={() => false}
+            renderField={(node, field) => (
+              <dl className="record-detail min-w-0">
+                <div>
+                  <dt>{node.label ?? field.label[locale]}</dt>
+                  <dd className="[overflow-wrap:anywhere]">
+                    {values[field.id as keyof typeof values] ?? "—"}
+                  </dd>
+                </div>
+              </dl>
+            )}
+            renderComponent={(_node, component) => {
+              switch (component.id) {
+                case salesInvoiceComponentIds.allocations:
+                  return allocations;
+                case salesInvoiceComponentIds.positions:
+                  return (
+                    <InvoicePositions record={record} locale={locale} L={L} />
+                  );
+                case salesInvoiceComponentIds.overview:
+                  return (
+                    <InvoiceOverview
+                      record={record}
+                      recordHref={recordHref}
+                      locale={locale}
+                      L={L}
+                      timeZone={project.timezone}
+                    />
+                  );
+                default:
+                  return null;
+              }
+            }}
+          />
+          {hideAllocations && (
+            <details className="work-stack min-w-0">
+              <summary className="min-h-11 cursor-pointer py-2">
+                {L("Zuordnungen", "Source allocations")}
+              </summary>
+              {allocations}
+            </details>
+          )}
+        </>
+      )}
+    </div>
+  );
+  return quick ? (
+    content
+  ) : (
+    <RecordWorkspace navigation={navigation.rail}>{content}</RecordWorkspace>
+  );
+}
+
+function InvoiceOverview({
+  record,
+  recordHref,
+  locale,
+  L,
+  timeZone,
+}: {
+  record: SalesRecord;
+  recordHref: string;
+  locale: Locale;
+  L: Localize;
+  timeZone: string;
+}) {
+  return (
+    <section className="work-stack min-w-0">
+      <dl className="record-detail">
+        <div>
+          <dt>{L("Angelegt am", "Created on")}</dt>
+          <dd>
+            <InvoiceDate
+              value={record.createdAt}
+              locale={locale}
+              timeZone={timeZone}
+            />
+          </dd>
+        </div>
+        {record.dueDate && (
+          <div>
+            <dt>{L("Fällig am", "Due on")}</dt>
+            <dd>
+              <InvoiceDate value={record.dueDate} locale={locale} />
+            </dd>
+          </div>
+        )}
+        {record.installments && (
+          <div>
+            <dt>{L("Ratenplan", "Installment plan")}</dt>
+            <dd>
+              <ol>
+                {record.installments.map(({ dueOn, amount }) => (
+                  <li key={dueOn}>
+                    <InvoiceDate value={dueOn} locale={locale} /> ·{" "}
+                    {money(amount, record.currency, locale)}
+                  </li>
+                ))}
+              </ol>
+            </dd>
+          </div>
+        )}
+        {record.source?.kind === "delivery" && (
+          <div>
+            <dt>
+              {L("Referenzierter Lieferschein", "Referenced delivery note")}
+            </dt>
+            <dd>
+              <AppLink
+                className="text-link [overflow-wrap:anywhere]"
+                href={sourceHref(recordHref, "delivery", record.source.id)}
+              >
+                {record.source.reference}
+              </AppLink>
+            </dd>
+          </div>
+        )}
+      </dl>
+      {record.earlyPaymentDiscount && (
+        <EarlyPaymentDiscountFields
+          discount={record.earlyPaymentDiscount}
+          locale={locale}
+        />
+      )}
+      <DocumentAddressDetails addresses={record.documentAddresses} L={L} />
+    </section>
+  );
+}
+
+function InvoicePositions({
+  record,
+  locale,
+  L,
+}: {
+  record: SalesRecord;
+  locale: Locale;
+  L: Localize;
+}) {
+  const label = L("Rechnungspositionen", "Invoice line items");
+  if (!record.lines.length)
+    return (
+      <Empty
+        title={L(
+          "Keine Rechnungspositionen verfügbar.",
+          "No invoice lines are available.",
+        )}
+      />
+    );
+  return (
+    <div
+      className="table-wrap max-w-full"
+      role="region"
+      aria-label={label}
+      tabIndex={0}
+    >
+      <table className="table-plain-head" aria-label={label}>
+        <thead>
+          <tr>
+            <th scope="col">{L("Pos.", "Line")}</th>
+            <th scope="col">
+              {L("Artikel / Beschreibung", "Item / description")}
+            </th>
+            <th scope="col">{L("Menge", "Quantity")}</th>
+            <th scope="col">{L("Nettostückpreis", "Net unit price")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {record.lines.map((line, index) => (
+            <tr key={index}>
+              <th scope="row">{line.position ?? index + 1}</th>
+              <td className="[overflow-wrap:anywhere]">
+                {line.articleName && <strong>{line.articleName} </strong>}
+                {line.description !== line.articleName && line.description}
+                <SalesQuantityBasis
+                  snapshot={line.unitSnapshot}
+                  locale={locale}
+                />
+              </td>
+              <td className="tabular-nums">
+                {[
+                  displaySalesQuantity(line.quantity, locale),
+                  line.unitSnapshot?.unitCode ?? line.unit,
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+              </td>
+              <td className="tabular-nums">
+                {money(line.unitNet, record.currency, locale)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function sourceHref(base: string, kind: "order" | "delivery", id: string) {
+  return `${base}?${new URLSearchParams({ kind, id, studioSection: "positions" })}`;
+}
+
+function InvoiceAllocations({
+  record,
+  recordHref,
+  locale,
+  L,
+}: {
+  record: SalesRecord;
+  recordHref: string;
+  locale: Locale;
+  L: Localize;
+}) {
+  const items = record.invoiceAllocations ?? [];
+  const label = L("Rechnungszuordnungen", "Invoice source allocations");
+  if (!items.length)
+    return (
+      <Empty
+        title={L(
+          "Keine belegten Rechnungszuordnungen verfügbar.",
+          "No verified invoice allocations are available.",
+        )}
+      />
+    );
+  const positions = new Map(
+    record.lines.flatMap((line, index) =>
+      line.id ? [[line.id, line.position ?? index + 1]] : [],
+    ),
+  );
+  const positionOf = (id: string) =>
+    positions.get(id) ?? Number.MAX_SAFE_INTEGER;
+  const ordered = [...items].sort(
+    (left, right) =>
+      positionOf(left.invoiceLineId) - positionOf(right.invoiceLineId),
+  );
+  return (
+    <div
+      className="table-wrap max-w-full"
+      role="region"
+      aria-label={label}
+      tabIndex={0}
+      data-testid="sales-invoice-allocations"
+    >
+      <table className="table-plain-head" aria-label={label}>
+        <thead>
+          <tr>
+            <th scope="col">{L("Rechnungsposition", "Invoice line")}</th>
+            <th scope="col">
+              {L("Auftrag und Quellposition", "Order and source line")}
+            </th>
+            <th scope="col">{L("Lieferschein", "Delivery note")}</th>
+            <th scope="col">{L("Zugeordnete Menge", "Allocated quantity")}</th>
+            <th scope="col">{L("Netto", "Net amount")}</th>
+            <th scope="col">{L("Steuer", "Tax")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {ordered.map((allocation) => (
+            <tr
+              key={allocation.id}
+              data-invoice-line-id={allocation.invoiceLineId}
+            >
+              <th scope="row" className="[overflow-wrap:anywhere]">
+                {positions.get(allocation.invoiceLineId) ??
+                  allocation.invoiceLineId}
+              </th>
+              <td className="[overflow-wrap:anywhere]">
+                <AppLink
+                  className="text-link"
+                  href={sourceHref(recordHref, "order", allocation.orderId)}
+                >
+                  {allocation.orderReference}
+                </AppLink>
+                {allocation.orderRevision !== null && (
+                  <span className="muted block text-sm">
+                    {L("Revision", "Revision")} {allocation.orderRevision}
+                  </span>
+                )}
+                <span className="muted block text-sm">
+                  {L("Positions-ID", "Line ID")} {allocation.orderLineId}
+                </span>
+              </td>
+              <td className="[overflow-wrap:anywhere]">
+                {allocation.deliveryId && allocation.deliveryReference ? (
+                  <AppLink
+                    className="text-link"
+                    href={sourceHref(
+                      recordHref,
+                      "delivery",
+                      allocation.deliveryId,
+                    )}
+                  >
+                    {allocation.deliveryReference}
+                  </AppLink>
+                ) : (
+                  "—"
+                )}
+              </td>
+              <td className="tabular-nums">
+                {[
+                  displaySalesQuantity(allocation.quantity, locale),
+                  allocation.unitCode,
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+              </td>
+              <td className="tabular-nums">
+                {money(allocation.amount, record.currency, locale)}
+              </td>
+              <td className="tabular-nums">
+                {money(allocation.tax, record.currency, locale)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

@@ -25,6 +25,7 @@ import { financePath } from "./api";
 import { EarlyPaymentDiscountFields } from "@/platform/ui/early-payment-discount";
 import { DocumentAddressDetails } from "./document-address-fields";
 import { deliveryRecordHref } from "./delivery-record";
+import { invoiceRecordHref } from "./invoice-record";
 import { formatMoney } from "@/platform/ui/money";
 import { useShell } from "@/platform/shell/shell-context";
 import { useFinanceAccess } from "./access";
@@ -101,8 +102,9 @@ type Order = {
   }>;
   invoices: Array<{
     id: string;
-    invoiceId: string;
-    deliveryId: string;
+    invoiceId: string | null;
+    deliveryId: string | null;
+    deliveryIds?: string[];
     number: string;
   }>;
 };
@@ -255,6 +257,13 @@ const salePolicyErrors = new Map<string, readonly [string, string]>([
     [
       "Der Standard-Geschäftstyp wurde geändert. Lade die Kundenvorgaben neu oder wähle einen Geschäftstyp aus.",
       "The default business type changed. Reload the customer defaults or select a business type.",
+    ],
+  ],
+  [
+    "DELIVERY_INVOICE_ALLOCATION_CONFLICT",
+    [
+      "Zu dieser Lieferung gibt es bereits Rechnungszuordnungen. Öffne den Lieferschein, um die verknüpften Rechnungen zu prüfen.",
+      "This delivery already has invoice allocations. Open the delivery note to review the linked invoices.",
     ],
   ],
   [
@@ -440,6 +449,11 @@ export function SalesView() {
         <Button asChild size="sm" variant="outline">
           <AppLink href={shell.hrefOf("sales-deliveries")}>
             {L("Lieferscheine", "Delivery notes")}
+          </AppLink>
+        </Button>
+        <Button asChild size="sm" variant="outline">
+          <AppLink href={shell.hrefOf("sales-invoices")}>
+            {L("Rechnungen", "Invoices")}
           </AppLink>
         </Button>
         <Button asChild size="sm" variant="outline">
@@ -985,7 +999,9 @@ export function SalesView() {
             );
           })}
           {o.deliveries.map((d) => {
-            const invoice = o.invoices.find((i) => i.deliveryId === d.id);
+            const invoices = o.invoices.filter(
+              (invoice) => invoice.deliveryId === d.id || invoice.deliveryIds?.includes(d.id),
+            );
             const consolidated = d.lines.some(({ orderId }) => orderId);
             const stockDelivery = d.lines.some(({ lineId }) =>
               o.lines.some(
@@ -1034,21 +1050,24 @@ export function SalesView() {
                     );
                   })}
                 </ul>
-                {invoice ? (
-                  <>
-                    <Button
-                      variant="outline"
-                      onClick={() => setSelectedInvoice(invoice.id)}
-                    >
-                      {invoice.number}
-                    </Button>
-                    <a
-                      className="text-link"
-                      href={`/api${base}/invoices/${invoice.id}/pdf`}
-                    >
-                      PDF
-                    </a>
-                  </>
+                {invoices.length ? (
+                  <ul className="work-stack">
+                    {invoices.map((invoice) => (
+                      <li key={invoice.id} className="flex flex-wrap items-center gap-2">
+                        <Button variant="outline" onClick={() => setSelectedInvoice(invoice.id)}>
+                          {invoice.number}
+                        </Button>
+                        <AppLink
+                          className="text-link"
+                          href={invoiceRecordHref(shell.hrefOf("sales-record"), invoice.id)}
+                          aria-label={L(`Rechnung ${invoice.number} öffnen`, `Open invoice ${invoice.number}`)}
+                        >
+                          {L("Rechnung öffnen", "Open invoice")}
+                        </AppLink>
+                        <a className="text-link" href={`/api${base}/invoices/${invoice.id}/pdf`}>PDF</a>
+                      </li>
+                    ))}
+                  </ul>
                 ) : (
                   write && !consolidated && (
                     <ActionForm

@@ -66,6 +66,7 @@ import { salesOfferDetailStudioView, salesOfferQuickStudioView } from "../../../
 import { salesOfferListTable } from "../../../../packages/studio/src/sales-offer-list.ts";
 import { salesOrderListTable } from "../../../../packages/studio/src/sales-order-list.ts";
 import { salesBacklogTable } from "../../../../packages/studio/src/sales-backlog.ts";
+import { salesInvoiceDetailStudioView, salesInvoiceListTable, salesInvoiceQuickStudioView } from "../../../../packages/studio/src/sales-invoices.ts";
 import { salesDeliveryDetailStudioView, salesDeliveryListTable, salesDeliveryQuickStudioView } from "../../../../packages/studio/src/sales-deliveries.ts";
 import { salesOrderConfirmationStudioView, salesOrderConfirmationTable } from "../../../../packages/studio/src/sales-order-confirmation.ts";
 import {
@@ -213,6 +214,8 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
           { view: salesOrderConfirmationStudioView, runtimeRead: salesRead, runtimeWrite: salesWrite },
           { view: salesDeliveryQuickStudioView, runtimeRead: salesRead, runtimeWrite: salesWrite },
           { view: salesDeliveryDetailStudioView, runtimeRead: salesRead, runtimeWrite: salesWrite },
+          { view: salesInvoiceQuickStudioView, runtimeRead: salesRead, runtimeWrite: salesWrite },
+          { view: salesInvoiceDetailStudioView, runtimeRead: salesRead, runtimeWrite: salesWrite },
         ]
       : []),
     ...(ORBIT_STUDIO_SUPPLIERS === "true"
@@ -246,6 +249,8 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
     salesOrderConfirmationStudioView.key,
     salesDeliveryQuickStudioView.key,
     salesDeliveryDetailStudioView.key,
+    salesInvoiceQuickStudioView.key,
+    salesInvoiceDetailStudioView.key,
     supplierDetailStudioView.key,
     supplierQuickStudioView.key,
   ]);
@@ -258,7 +263,8 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
       definition === salesOfferListTable ||
       definition === salesOrderConfirmationTable ||
       definition === salesDeliveryListTable ||
-      definition === salesBacklogTable
+      definition === salesBacklogTable ||
+      definition === salesInvoiceListTable
     )
       return ORBIT_STUDIO_SALES_WORKSPACES === "true";
     if (definition === customerListTable) return ORBIT_STUDIO_CUSTOMERS === "true";

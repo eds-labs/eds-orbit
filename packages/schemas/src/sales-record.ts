@@ -9,6 +9,7 @@ import { salesDeliveryDestination } from "./sales-delivery-assistant.ts";
 import { salesDeliveryKinds } from "./sales-delivery-list.ts";
 import { salesDocumentAddresses } from "./sales-document-addresses.ts";
 import { salesOrderDraftAddress } from "./sales-order-draft.ts";
+import { salesInvoiceSourceState } from "./sales-invoice-list.ts";
 import {
   salesLineQuantity,
   salesQuantitySnapshot,
@@ -57,6 +58,21 @@ const deliveryOrderSource = z.object({
   revision: z.int().positive().optional(),
 });
 
+const invoiceAllocation = z.strictObject({
+  id: z.uuid(),
+  invoiceLineId: z.uuid(),
+  orderId: z.uuid(),
+  orderReference: z.string(),
+  orderLineId: z.uuid(),
+  orderRevision: z.int().positive().nullable(),
+  deliveryId: z.uuid().nullable(),
+  deliveryReference: z.string().nullable(),
+  quantity: salesQuantityValue,
+  unitCode: z.string().nullable(),
+  amount: z.string(),
+  tax: z.string(),
+});
+
 export const salesRecordView = z.object({
   ...salesRecordParams.shape,
   reference: z.string(),
@@ -93,12 +109,15 @@ export const salesRecordView = z.object({
     .optional(),
   sources: z.array(deliveryOrderSource).min(2).max(25).optional(),
   promisedDeliveryOn: z.iso.date().optional(),
+  invoiceSourceState: salesInvoiceSourceState.optional(),
+  invoiceAllocations: z.array(invoiceAllocation).optional(),
   relatedDocuments: z.array(salesRelatedDocument).optional(),
   lines: z
     .array(
       line.extend({
         id: z.uuid().optional(),
         position: z.int().positive().optional(),
+        positionId: z.uuid().optional(),
         source: deliveryOrderSource.optional(),
         sourceOfferLineId: z.uuid().optional(),
         sourceDraftLineId: z.uuid().optional(),
