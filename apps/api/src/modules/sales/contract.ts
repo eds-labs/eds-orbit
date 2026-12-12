@@ -217,12 +217,11 @@ export async function fulfilmentReference(tx: DbTx, s: Scope, id: string) {
     ...physical!,
   };
 }
-/** An authorized Logistics action needs item identity, not access to Sales records. */
-export async function shipmentRegulatoryItems(
+async function committedShipmentLines(
   tx: DbTx,
   s: Scope,
   deliveryId: string,
-  positions: Array<{ lineId: string; quantity: number }>,
+  positions: ReadonlyArray<{ lineId: string; quantity: number }>,
 ) {
   const tenant = { workspaceId: s.workspaceId, projectId: s.projectId };
   const delivery = await tx.financeDelivery.findFirst({
@@ -277,6 +276,43 @@ export async function shipmentRegulatoryItems(
       throw new DomainError("SHIPMENT_LINE_NOT_PHYSICAL", 409);
     return { line, quantity };
   });
+  return { delivery, sources, selected };
+}
+
+/** Return logistics needs only the physical allocation of exact committed positions. */
+export async function committedShipmentStockComponents(
+  tx: DbTx,
+  s: Scope,
+  deliveryId: string,
+  positions: ReadonlyArray<{ lineId: string; quantity: number }>,
+) {
+  const { selected } = await committedShipmentLines(tx, s, deliveryId, positions);
+  return new Map(
+    selected.map(({ line }) => {
+      const byItem = new Map<string, number>();
+      for (const { itemId, quantity } of shipmentStockMovements(line, 1))
+        byItem.set(itemId, (byItem.get(itemId) ?? 0) + quantity);
+      return [
+        line.id,
+        [...byItem].map(([itemId, quantityPerUnit]) => ({ itemId, quantityPerUnit })),
+      ];
+    }),
+  );
+}
+
+/** An authorized Logistics action needs item identity, not access to Sales records. */
+export async function shipmentRegulatoryItems(
+  tx: DbTx,
+  s: Scope,
+  deliveryId: string,
+  positions: ReadonlyArray<{ lineId: string; quantity: number }>,
+) {
+  const { delivery, sources, selected } = await committedShipmentLines(
+    tx,
+    s,
+    deliveryId,
+    positions,
+  );
   const source = sources?.length
     ? await readOrderSource(
         tx,

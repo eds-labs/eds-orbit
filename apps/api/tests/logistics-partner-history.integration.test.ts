@@ -13,7 +13,7 @@ import {
   createShipment,
   receiveReturn,
   recordTracking,
-} from "../src/modules/logistics/service.ts";
+} from "../src/modules/logistics/contract.ts";
 import {
   defaultEntitlements,
   setEntitlementsResolver,

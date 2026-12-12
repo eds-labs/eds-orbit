@@ -51,6 +51,7 @@ import {
 } from "../../../../../packages/studio/src/logistics-returns";
 import { useFinanceAccess } from "./access";
 import { financePath } from "./api";
+import { ReturnDispositionAction, ReturnInspection } from "./return-inspection";
 import { shipmentHref } from "./return-links";
 import { useReturnOperation } from "./return-operations";
 
@@ -81,6 +82,12 @@ const labels = {
     quantity: "Eingangsmenge",
     confirmed: "Die Ware ist tatsächlich eingegangen.",
     book: "Eingang bestätigen",
+    inspectionStock:
+      "Die Ware wird in den nicht verkäuflichen Prüfbestand gebucht.",
+    inspection: "Prüfung und Disposition",
+    dispositionSaved: "Disposition gebucht.",
+    bookingDenied:
+      "Bestandsbuchungen erfordern Buchungsrecht in Logistik und Bestand.",
     cancel: "Abbrechen",
     busy: "Wird gebucht …",
     retry: "Denselben Eingang erneut versuchen",
@@ -120,6 +127,11 @@ const labels = {
     quantity: "Receipt quantity",
     confirmed: "The goods have physically arrived.",
     book: "Confirm receipt",
+    inspectionStock: "The goods will enter non-sellable inspection stock.",
+    inspection: "Inspection and disposition",
+    dispositionSaved: "Disposition recorded.",
+    bookingDenied:
+      "Stock bookings require booking access in Logistics and Inventory.",
     cancel: "Cancel",
     busy: "Recording…",
     retry: "Retry the same receipt",
@@ -168,14 +180,21 @@ export function ReturnRecord({
       ? detail.data
       : null;
   const error = detail.errorPath === base ? detail.error : null;
-  const [booked, setBooked] = useState(false);
+  const [booked, setBooked] = useState<"saved" | "dispositionSaved" | null>(
+    null,
+  );
   const copy = labels[locale];
+  function onBooked(message: NonNullable<typeof booked>) {
+    setBooked(message);
+    detail.refresh();
+    onChanged();
+  }
   return (
     <div
       className="work-stack min-w-0"
       data-testid={quick ? "logistics-return-quick" : "logistics-return-detail"}
     >
-      {booked && loaded && <Alert kind="success">{copy.saved}</Alert>}
+      {booked && loaded && <Alert kind="success">{copy[booked]}</Alert>}
       {error ? (
         [401, 403, 404].includes(error.status) ? (
           <div className="work-stack">
@@ -196,11 +215,8 @@ export function ReturnRecord({
           close={close}
           path={base}
           refresh={detail.refresh}
-          onReceipt={() => {
-            setBooked(true);
-            detail.refresh();
-            onChanged();
-          }}
+          onReceipt={() => onBooked("saved")}
+          onDisposition={() => onBooked("dispositionSaved")}
         />
       ) : (
         <Loading />
@@ -218,6 +234,7 @@ function ReturnLayout({
   path,
   refresh,
   onReceipt,
+  onDisposition,
 }: {
   record: LogisticsReturnDetail;
   quick: boolean;
@@ -227,6 +244,7 @@ function ReturnLayout({
   path: string;
   refresh: () => void;
   onReceipt: () => void;
+  onDisposition: () => void;
 }) {
   const { project, locale } = useWorkspace();
   const { features, hrefOf } = useShell();
@@ -263,13 +281,20 @@ function ReturnLayout({
     canOpen: (node) => studioNodeReachable(node, access),
     syncUrl: !quick,
   });
-  const hasPositions = [...walkStudioNodes(layout.nodes)].some(
-    ({ node, ancestors }) =>
+  const registeredComponents = new Set(
+    [...walkStudioNodes(layout.nodes)].flatMap(({ node, ancestors }) =>
       node.kind === "registered" &&
-      node.componentId === logisticsReturnComponentIds.positions &&
       [node, ...ancestors].every((placement) =>
         studioNodeReachable(placement, access),
-      ),
+      )
+        ? [node.componentId]
+        : [],
+    ),
+  );
+  const canBook = write && (record.inspection?.canBook ?? true);
+  const waitingForReceipt = record.state !== "received";
+  const waitingForInspection = record.inspection?.lines.some(
+    ({ availableQuantity }) => availableQuantity > 0,
   );
   useEffect(() => {
     if (!quick) heading.current?.focus();
@@ -289,7 +314,14 @@ function ReturnLayout({
     [logisticsReturnFieldIds.createdAt]: date(record.createdAt),
     [logisticsReturnFieldIds.receivedAt]: date(record.receivedAt),
   };
-  const positions = <ReturnPositions record={record} />;
+  const components: Record<string, ReactNode> = {
+    [logisticsReturnComponentIds.positions]: (
+      <ReturnPositions record={record} />
+    ),
+    [logisticsReturnComponentIds.inspection]: (
+      <ReturnInspection record={record} />
+    ),
+  };
   const content = (
     <div className="work-stack min-w-0">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -333,11 +365,19 @@ function ReturnLayout({
             {copy.origin}
           </AppLink>
         </Button>
-        {write && record.state !== "received" && (
+        {canBook && waitingForReceipt && (
           <ReceiveReturnAction
             record={record}
             path={path}
             onBooked={onReceipt}
+            refresh={refresh}
+          />
+        )}
+        {write && (
+          <ReturnDispositionAction
+            record={record}
+            path={path}
+            onBooked={onDisposition}
             refresh={refresh}
           />
         )}
@@ -349,6 +389,9 @@ function ReturnLayout({
           active={studio.active}
         />
       </div>
+      {write && !canBook && (waitingForReceipt || waitingForInspection) && (
+        <Alert>{copy.bookingDenied}</Alert>
+      )}
       {(record.reason || record.customerMessage) && (
         <dl className="record-detail min-w-0">
           {record.reason && (
@@ -381,19 +424,20 @@ function ReturnLayout({
             </div>
           </dl>
         )}
-        renderComponent={(_node, component) =>
-          component.id === logisticsReturnComponentIds.positions
-            ? positions
-            : null
-        }
+        renderComponent={(_node, component) => components[component.id]}
       />
-      {!hasPositions && (
-        <details className="work-stack min-w-0">
-          <summary className="min-h-11 cursor-pointer py-2">
-            {copy.lines}
-          </summary>
-          {positions}
-        </details>
+      {(
+        [
+          [logisticsReturnComponentIds.positions, copy.lines],
+          [logisticsReturnComponentIds.inspection, copy.inspection],
+        ] as const
+      ).map(([componentId, title]) =>
+        registeredComponents.has(componentId) ? null : (
+          <details key={componentId} className="work-stack min-w-0">
+            <summary className="min-h-11 cursor-pointer py-2">{title}</summary>
+            {components[componentId]}
+          </details>
+        ),
       )}
     </div>
   );
@@ -526,7 +570,7 @@ function ReceiveReturnAction({
     LogisticsReturnReceiptInput | { confirmed: true },
     void
   >();
-  const legacy = record.mode === "legacy";
+  const legacy = record.mode === "legacy" && !record.inspection;
   const remaining = record.lines.filter(
     (line) => line.requestedQuantity > line.receivedQuantity,
   );
@@ -639,6 +683,7 @@ function ReceiveReturnAction({
                 )}
               </div>
             )}
+            {record.inspection && <p>{copy.inspectionStock}</p>}
             <fieldset
               disabled={operation.busy || Boolean(operation.retry)}
               className="work-stack min-w-0"

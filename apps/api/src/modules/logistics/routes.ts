@@ -17,6 +17,8 @@ import {
   logisticsReturnContext,
   logisticsReturnCreateInput,
   logisticsReturnDetail,
+  logisticsReturnDisposition,
+  logisticsReturnDispositionInput,
   logisticsReturnListQuery,
   logisticsReturnListView,
   logisticsReturnReceipt,
@@ -39,15 +41,20 @@ import {
   listLogisticsPartnerHistory,
 } from "./partner-history.ts";
 import * as ship from "./service.ts";
+import { recordReturnDisposition } from "./return-inspection.ts";
 import {
   createPositionReturn,
   listReturns,
   readReturnContext,
   readReturnDetail,
+  receiveReturn,
   recordReturnReceipt,
 } from "./returns.ts";
 
 const historyDetailParams = z.object({ id: z.uuid(), recordId: z.uuid() });
+const wholeReturnConfirmation = z
+  .strictObject({ confirmed: z.literal(true).optional() })
+  .nullish();
 
 function historyOptions(query: z.ZodType, view: z.ZodType) {
   const { $schema: _queryDraft, ...querystring } = z.toJSONSchema(query, {
@@ -214,15 +221,29 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       );
     },
   );
+  app.post(
+    b + "/returns/:id/dispositions",
+    returnOptions(logisticsReturnDisposition, {
+      params: returnId,
+      body: logisticsReturnDispositionInput,
+    }),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        recordReturnDisposition(tx, s, id(p), req.body),
+      );
+    },
+  );
   app.post(b + "/shipping/:id/returns", (req) =>
     inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
       ship.createReturn(tx, s, id(p), req.body),
     ),
   );
   app.post(b + "/returns/:id/receive", (req) =>
-    inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
-      ship.receiveReturn(tx, s, id(p)),
-    ),
+    inFinance(auth, req, FINANCE_WRITE, (tx, s, p) => {
+      wholeReturnConfirmation.parse(req.body);
+      return receiveReturn(tx, s, id(p));
+    }),
   );
   app.post(
     b + "/shipping/:id/reconcile",

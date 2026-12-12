@@ -236,7 +236,7 @@ export async function articleImpact(tx: DbTx, scope: Scope, articleId: string) {
     }[]
   >`
     WITH positions AS (
-      SELECT id, "onHand", reserved
+      SELECT id, "onHand", "inspectionOnHand", reserved
         FROM "FinanceStockItem"
        WHERE "workspaceId" = ${scope.workspaceId}::uuid
          AND "projectId" = ${scope.projectId}::uuid AND "articleId" = ${articleId}::uuid
@@ -273,7 +273,8 @@ export async function articleImpact(tx: DbTx, scope: Scope, articleId: string) {
     )
     SELECT
       (SELECT count(*)::int FROM positions) AS positions,
-      (SELECT count(*)::int FROM positions WHERE "onHand" <> 0) AS "nonzeroPositions",
+      (SELECT count(*)::int FROM positions
+         WHERE "onHand" <> 0 OR "inspectionOnHand" <> 0) AS "nonzeroPositions",
       (SELECT count(*)::int FROM positions WHERE reserved <> 0) AS reservations,
       (SELECT count(DISTINCT "orderId")::int FROM lines WHERE outstanding) AS "openOrders",
       (SELECT count(*)::int FROM offers WHERE awaiting_order) AS "pendingAcceptedOffers",

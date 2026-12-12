@@ -131,6 +131,12 @@ export const MAX_STOCK_QUANTITY = 2_147_483_647;
 export const purchaseReceiptKeyPrefix = "purchase-receipt:";
 export const purchaseReplacementKeyPrefix = "purchase-replacement:";
 export const purchaseReturnKeyPrefix = "purchase-return:";
+export const customerReturnInspectionKeyPrefix = "return-inspection:";
+export const customerReturnInspectionKinds = {
+  receipt: "return_inspection_receipt",
+  restock: "return_inspection_restock",
+  dispose: "return_inspection_disposal",
+} as const;
 const stockMovement = z.strictObject({
   externalKey: key,
   kind: z.enum(["receipt", "return", "withdrawal", "adjustment"]),
@@ -145,35 +151,7 @@ export async function moveStock(
   raw: unknown,
 ) {
   await requireInventoryAccess(tx, s, true);
-  return recordStockMovement(tx, s, itemId, stockMovement.parse(raw), "manual");
-}
-
-/** Logistics may receive inventory against an already authorized original shipment. */
-export async function receiveCommittedReturn(
-  tx: DbTx,
-  s: Scope,
-  itemId: string,
-  input: Omit<z.input<typeof stockMovement>, "kind">,
-) {
-  await requireInventoryAccess(tx, s, true);
-  return recordStockMovement(
-    tx,
-    s,
-    itemId,
-    stockMovement
-      .extend({ delta: z.int().positive().max(MAX_STOCK_QUANTITY) })
-      .parse({ ...input, kind: "return" }),
-    "committed",
-  );
-}
-
-async function recordStockMovement(
-  tx: DbTx,
-  s: Scope,
-  itemId: string,
-  i: z.output<typeof stockMovement>,
-  purpose: "manual" | "committed",
-) {
+  const i = stockMovement.parse(raw);
   const requestHash = hash({ itemId, ...i });
   const reservationKey = i.externalKey.startsWith(reservationReceiptKeyPrefix);
   const old = await tx.financeStockMovement.findFirst({
@@ -189,12 +167,12 @@ async function recordStockMovement(
     return old;
   }
   // Reserve the namespaces for new writes while retaining legacy exact replays.
-  if (reservationKey) fail("STOCK_MOVEMENT_KEY_RESERVED");
   if (
-    purpose === "manual" &&
-    (i.externalKey.startsWith(purchaseReceiptKeyPrefix) ||
-      i.externalKey.startsWith(purchaseReturnKeyPrefix) ||
-      i.externalKey.startsWith(purchaseReplacementKeyPrefix))
+    reservationKey ||
+    i.externalKey.startsWith(purchaseReceiptKeyPrefix) ||
+    i.externalKey.startsWith(purchaseReturnKeyPrefix) ||
+    i.externalKey.startsWith(purchaseReplacementKeyPrefix) ||
+    i.externalKey.startsWith(customerReturnInspectionKeyPrefix)
   )
     fail("STOCK_MOVEMENT_KEY_RESERVED");
   const item = found(
@@ -203,12 +181,8 @@ async function recordStockMovement(
     }),
   );
   const article = await policyArticle(tx, s, item.articleId);
-  if (purpose === "committed") {
-    if (!canTrackStock(article)) fail("ARTICLE_STOCK_DISABLED");
-  } else {
-    const blocked = articleOperations(article).stock;
-    if (blocked) fail(blocked);
-  }
+  const blocked = articleOperations(article).stock;
+  if (blocked) fail(blocked);
   if (
     !i.delta ||
     ((i.kind === "receipt" || i.kind === "return") && i.delta < 0) ||
@@ -222,19 +196,43 @@ async function recordStockMovement(
 export async function appendPhysicalStockMovement(
   tx: DbTx,
   scope: Scope,
-  item: { id: string; articleId: string; onHand: number; reserved: number },
-  movement: z.output<typeof stockMovement> & {
+  item: {
+    id: string;
+    articleId: string;
+    onHand: number;
+    reserved: number;
+    inspectionOnHand?: number;
+  },
+  movement: Omit<z.output<typeof stockMovement>, "kind"> & {
     id?: string;
     requestHash: string;
+    kind:
+      | z.output<typeof stockMovement>["kind"]
+      | (typeof customerReturnInspectionKinds)[keyof typeof customerReturnInspectionKinds];
+    inspectionDelta?: number;
   },
   auditAction = "sales.stock.moved",
 ) {
   const onHand = item.onHand + movement.delta;
   if (onHand < item.reserved || onHand > MAX_STOCK_QUANTITY)
     fail("STOCK_UNAVAILABLE");
+  const { inspectionDelta } = movement;
+  if (inspectionDelta !== undefined) {
+    if (item.inspectionOnHand === undefined)
+      throw new DomainError("RETURN_INSPECTION_POSITION_INVALID", 409);
+    const inspection = item.inspectionOnHand + inspectionDelta;
+    if (inspection < 0 || inspection > MAX_STOCK_QUANTITY)
+      fail("RETURN_INSPECTION_STOCK_UNAVAILABLE");
+  }
   await tx.financeStockItem.update({
     where: { id: item.id },
-    data: { onHand: { increment: movement.delta }, version: { increment: 1 } },
+    data: {
+      onHand: { increment: movement.delta },
+      ...(inspectionDelta !== undefined && {
+        inspectionOnHand: { increment: inspectionDelta },
+      }),
+      version: { increment: 1 },
+    },
   });
   const { id, ...fields } = movement;
   const row = await tx.financeStockMovement.create({
@@ -250,21 +248,36 @@ export async function appendPhysicalStockMovement(
   await audit(tx, scope, auditAction, row.id, {
     itemId: item.id,
     kind: movement.kind,
+    ...(inspectionDelta !== undefined && {
+      inspectionDelta,
+      source: movement.reason,
+    }),
   });
-  await publishSetComponentStockChange(tx, scope, {
-    articleId: item.articleId,
-    stockItemId: item.id,
-    movementId: row.id,
-  });
+  if (movement.delta)
+    await publishSetComponentStockChange(tx, scope, {
+      articleId: item.articleId,
+      stockItemId: item.id,
+      movementId: row.id,
+    });
   return row;
+}
+
+export function withPhysicalStockBalance<
+  Position extends { onHand: number; inspectionOnHand: number },
+>(position: Position) {
+  return {
+    ...position,
+    physicalOnHand: position.onHand + position.inspectionOnHand,
+  };
 }
 
 export async function listItems(tx: DbTx, s: Scope) {
   await requireInventoryAccess(tx, s);
-  return tx.financeStockItem.findMany({
+  const items = await tx.financeStockItem.findMany({
     where: { projectId: s.projectId },
     omit: legacyStock,
   });
+  return items.map(withPhysicalStockBalance);
 }
 export async function itemReference(tx: DbTx, s: Scope, id: string) {
   await requireInventoryAccess(tx, s);
@@ -466,6 +479,7 @@ export async function movementStatus(
       externalKey: true,
       kind: true,
       delta: true,
+      inspectionDelta: true,
       reason: true,
     },
   });

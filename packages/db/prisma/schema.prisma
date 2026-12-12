@@ -4553,6 +4553,7 @@ variant String
 unit String
 location String
 onHand Int @default(0)
+inspectionOnHand Int @default(0)
 reserved Int @default(0)
 version Int @default(1)
 @@unique([projectId, id])
@@ -4629,6 +4630,7 @@ itemId String @db.Uuid
 externalKey String
 kind String
 delta Int
+inspectionDelta Int @default(0)
 reservedDelta Int
 reason String
 requestHash String
@@ -5259,6 +5261,7 @@ model LogisticsReturnReceipt {
   requestHash  String
   receivedAt   DateTime @default(now()) @db.Timestamptz(3)
   receivedBy   String
+  inspectionManaged Boolean @default(false)
 
   @@unique([workspaceId, projectId, returnCaseId, id], map: "logistics_return_receipt_scope_key")
   @@unique([projectId, requestId], map: "logistics_return_receipt_request_key")
@@ -5272,9 +5275,43 @@ model LogisticsReturnReceiptLine {
   returnCaseId String @db.Uuid
   returnLineId String @db.Uuid
   quantity     Int
+  stockComponents Json?
 
   @@id([receiptId, returnLineId], map: "logistics_return_receipt_line_pkey")
   @@index([workspaceId, projectId, returnLineId], map: "logistics_return_receipt_line_origin_idx")
+}
+
+/// An immutable decision over booked inspection stock from a specific physical receipt.
+model LogisticsReturnDisposition {
+  id           String   @id @db.Uuid
+  workspaceId  String   @db.Uuid
+  projectId    String   @db.Uuid
+  returnCaseId String   @db.Uuid
+  requestId    String   @db.Uuid
+  requestHash  String
+  decidedAt    DateTime @default(now()) @db.Timestamptz(3)
+  decidedBy    String
+
+  @@unique([workspaceId, projectId, returnCaseId, id], map: "logistics_return_disposition_scope_key")
+  @@unique([projectId, requestId], map: "logistics_return_disposition_request_key")
+  @@index([workspaceId, projectId, returnCaseId, decidedAt], map: "logistics_return_disposition_case_idx")
+}
+
+model LogisticsReturnDispositionLine {
+  id            String @id @db.Uuid
+  workspaceId   String @db.Uuid
+  projectId     String @db.Uuid
+  returnCaseId  String @db.Uuid
+  dispositionId String @db.Uuid
+  receiptId     String @db.Uuid
+  returnLineId  String @db.Uuid
+  quantity      Int
+  result        String
+  decision      String
+  reason        String
+
+  @@index([workspaceId, projectId, returnCaseId, dispositionId], map: "logistics_return_disposition_line_case_idx")
+  @@index([receiptId, returnLineId], map: "logistics_return_disposition_line_receipt_idx")
 }
 
 model CustomerPortalMember {

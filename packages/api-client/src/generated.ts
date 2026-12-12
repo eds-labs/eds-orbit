@@ -9523,6 +9523,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/finance/returns/{id}/dispositions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/returns/:id/dispositions */
+        post: operations["POST__api_projects__projectId_finance_returns__id_dispositions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/finance/returns/{id}/receipts": {
         parameters: {
             query?: never;
@@ -106626,6 +106643,8 @@ export interface operations {
                             onHand: number;
                             reserved: number;
                             available: number;
+                            inspectionOnHand: number;
+                            physicalOnHand: number;
                         }[];
                     };
                 };
@@ -106796,6 +106815,8 @@ export interface operations {
                             onHand: number;
                             reserved: number;
                             available: number;
+                            inspectionOnHand: number;
+                            physicalOnHand: number;
                         }[];
                     };
                 };
@@ -107511,6 +107532,7 @@ export interface operations {
                             externalKey: string;
                             kind: string;
                             delta: number;
+                            inspectionDelta: number;
                             reason: string;
                         } | null;
                     };
@@ -107531,6 +107553,7 @@ export interface operations {
                             externalKey: string;
                             kind: string;
                             delta: number;
+                            inspectionDelta: number;
                             reason: string;
                         } | null;
                     };
@@ -108297,6 +108320,8 @@ export interface operations {
                             onHand: number;
                             reserved: number;
                             available: number;
+                            inspectionOnHand: number;
+                            physicalOnHand: number;
                         }[];
                     };
                 };
@@ -108467,6 +108492,8 @@ export interface operations {
                             onHand: number;
                             reserved: number;
                             available: number;
+                            inspectionOnHand: number;
+                            physicalOnHand: number;
                         }[];
                     };
                 };
@@ -108736,6 +108763,8 @@ export interface operations {
                             onHand: number;
                             reserved: number;
                             available: number;
+                            inspectionOnHand: number;
+                            physicalOnHand: number;
                         }[];
                     };
                 };
@@ -108906,6 +108935,8 @@ export interface operations {
                             onHand: number;
                             reserved: number;
                             available: number;
+                            inspectionOnHand: number;
+                            physicalOnHand: number;
                         }[];
                     };
                 };
@@ -109875,6 +109906,8 @@ export interface operations {
                             onHand: number;
                             reserved: number;
                             available: number;
+                            inspectionOnHand: number;
+                            physicalOnHand: number;
                         }[];
                     };
                 };
@@ -110045,6 +110078,8 @@ export interface operations {
                             onHand: number;
                             reserved: number;
                             available: number;
+                            inspectionOnHand: number;
+                            physicalOnHand: number;
                         }[];
                     };
                 };
@@ -110415,6 +110450,8 @@ export interface operations {
                             onHand: number;
                             reserved: number;
                             available: number;
+                            inspectionOnHand: number;
+                            physicalOnHand: number;
                         }[];
                     };
                 };
@@ -110585,6 +110622,8 @@ export interface operations {
                             onHand: number;
                             reserved: number;
                             available: number;
+                            inspectionOnHand: number;
+                            physicalOnHand: number;
                         }[];
                     };
                 };
@@ -110859,6 +110898,8 @@ export interface operations {
                             onHand: number;
                             reserved: number;
                             available: number;
+                            inspectionOnHand: number;
+                            physicalOnHand: number;
                         }[];
                     };
                 };
@@ -111029,6 +111070,8 @@ export interface operations {
                             onHand: number;
                             reserved: number;
                             available: number;
+                            inspectionOnHand: number;
+                            physicalOnHand: number;
                         }[];
                     };
                 };
@@ -119814,6 +119857,38 @@ export interface operations {
                                 quantity: number;
                             }[];
                         }[];
+                        inspection?: {
+                            canBook: boolean;
+                            lines: {
+                                /** Format: uuid */
+                                receiptId: string;
+                                /** Format: uuid */
+                                lineId: string;
+                                quantity: number;
+                                decidedQuantity: number;
+                                availableQuantity: number;
+                            }[];
+                            dispositions: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                returnCaseId: string;
+                                /** Format: date-time */
+                                decidedAt: string;
+                                lines: {
+                                    /** Format: uuid */
+                                    receiptId: string;
+                                    /** Format: uuid */
+                                    lineId: string;
+                                    quantity: number;
+                                    /** @enum {string} */
+                                    result: "good" | "defective";
+                                    /** @enum {string} */
+                                    decision: "restock" | "keep_blocked" | "dispose";
+                                    reason: string;
+                                }[];
+                            }[];
+                        };
                     };
                 };
             };
@@ -119865,6 +119940,38 @@ export interface operations {
                                 quantity: number;
                             }[];
                         }[];
+                        inspection?: {
+                            canBook: boolean;
+                            lines: {
+                                /** Format: uuid */
+                                receiptId: string;
+                                /** Format: uuid */
+                                lineId: string;
+                                quantity: number;
+                                decidedQuantity: number;
+                                availableQuantity: number;
+                            }[];
+                            dispositions: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                returnCaseId: string;
+                                /** Format: date-time */
+                                decidedAt: string;
+                                lines: {
+                                    /** Format: uuid */
+                                    receiptId: string;
+                                    /** Format: uuid */
+                                    lineId: string;
+                                    quantity: number;
+                                    /** @enum {string} */
+                                    result: "good" | "defective";
+                                    /** @enum {string} */
+                                    decision: "restock" | "keep_blocked" | "dispose";
+                                    reason: string;
+                                }[];
+                            }[];
+                        };
                     };
                 };
             };
@@ -120014,6 +120121,38 @@ export interface operations {
                                 quantity: number;
                             }[];
                         }[];
+                        inspection?: {
+                            canBook: boolean;
+                            lines: {
+                                /** Format: uuid */
+                                receiptId: string;
+                                /** Format: uuid */
+                                lineId: string;
+                                quantity: number;
+                                decidedQuantity: number;
+                                availableQuantity: number;
+                            }[];
+                            dispositions: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                returnCaseId: string;
+                                /** Format: date-time */
+                                decidedAt: string;
+                                lines: {
+                                    /** Format: uuid */
+                                    receiptId: string;
+                                    /** Format: uuid */
+                                    lineId: string;
+                                    quantity: number;
+                                    /** @enum {string} */
+                                    result: "good" | "defective";
+                                    /** @enum {string} */
+                                    decision: "restock" | "keep_blocked" | "dispose";
+                                    reason: string;
+                                }[];
+                            }[];
+                        };
                     };
                 };
             };
@@ -120064,6 +120203,213 @@ export interface operations {
                                 lineId: string;
                                 quantity: number;
                             }[];
+                        }[];
+                        inspection?: {
+                            canBook: boolean;
+                            lines: {
+                                /** Format: uuid */
+                                receiptId: string;
+                                /** Format: uuid */
+                                lineId: string;
+                                quantity: number;
+                                decidedQuantity: number;
+                                availableQuantity: number;
+                            }[];
+                            dispositions: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                returnCaseId: string;
+                                /** Format: date-time */
+                                decidedAt: string;
+                                lines: {
+                                    /** Format: uuid */
+                                    receiptId: string;
+                                    /** Format: uuid */
+                                    lineId: string;
+                                    quantity: number;
+                                    /** @enum {string} */
+                                    result: "good" | "defective";
+                                    /** @enum {string} */
+                                    decision: "restock" | "keep_blocked" | "dispose";
+                                    reason: string;
+                                }[];
+                            }[];
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_returns__id_dispositions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
+                    /** @enum {boolean} */
+                    confirmed: true;
+                    lines: {
+                        /** Format: uuid */
+                        receiptId: string;
+                        /** Format: uuid */
+                        lineId: string;
+                        quantity: number;
+                        /** @enum {string} */
+                        result: "good" | "defective";
+                        /** @enum {string} */
+                        decision: "restock" | "keep_blocked" | "dispose";
+                        reason: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        returnCaseId: string;
+                        /** Format: date-time */
+                        decidedAt: string;
+                        lines: {
+                            /** Format: uuid */
+                            receiptId: string;
+                            /** Format: uuid */
+                            lineId: string;
+                            quantity: number;
+                            /** @enum {string} */
+                            result: "good" | "defective";
+                            /** @enum {string} */
+                            decision: "restock" | "keep_blocked" | "dispose";
+                            reason: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        returnCaseId: string;
+                        /** Format: date-time */
+                        decidedAt: string;
+                        lines: {
+                            /** Format: uuid */
+                            receiptId: string;
+                            /** Format: uuid */
+                            lineId: string;
+                            quantity: number;
+                            /** @enum {string} */
+                            result: "good" | "defective";
+                            /** @enum {string} */
+                            decision: "restock" | "keep_blocked" | "dispose";
+                            reason: string;
                         }[];
                     };
                 };

@@ -23,12 +23,9 @@ import {
   assessProductOperation,
   assertProductOperation,
   requireProductOperationAllowed,
-  receiveCommittedReturn,
 } from "../inventory/contract.ts";
 import {
   fulfilmentReference,
-  saleLineReference,
-  shipmentStockMovements,
   listFulfilments,
   listReservedBundlePicks,
   shipmentRegulatoryItems,
@@ -568,33 +565,6 @@ export async function insertReturnShipment(
     },
     origin.id,
   );
-}
-export async function receiveReturn(tx: DbTx, s: Scope, id: string) {
-  await requireModule(tx, s);
-  const row =
-    (await tx.financeReturnCase.findFirst({
-      where: { projectId: s.projectId, id },
-    })) ?? missing();
-  if (row.lineMode !== "legacy") conflict("RETURN_POSITION_RECEIPT_REQUIRED");
-  if (row.receivedAt) return row;
-  const original = await shipment(tx, s, row.originShipmentId);
-  for (const p of shipmentPositions.parse(original.lines)) {
-    const line = await saleLineReference(tx, s, p.lineId);
-    const returned = shipmentStockMovements(line, p.quantity);
-    if (!returned.length) conflict("RETURN_STOCK_ITEM_REQUIRED");
-    for (const component of returned) {
-      await receiveCommittedReturn(tx, s, component.itemId, {
-        externalKey: `return:${id}:${component.key}`,
-        delta: component.quantity,
-        reason: id,
-      });
-    }
-  }
-  await audit(tx, s, "shipping.return_received", id, {});
-  return tx.financeReturnCase.update({
-    where: { id },
-    data: { receivedAt: new Date(), state: "received" },
-  });
 }
 export async function shippingOverview(tx: DbTx, s: Scope) {
   await requireModule(tx, s);

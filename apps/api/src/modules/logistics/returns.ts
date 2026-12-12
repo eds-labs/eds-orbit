@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import { ids } from "../../../../../packages/module-contracts/src/domain-values.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -14,8 +15,21 @@ import {
 } from "../../../../../packages/schemas/src/logistics-return.ts";
 import { salesQuantitySnapshot } from "../../../../../packages/schemas/src/sales-line.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
-import { saleLineReferences } from "../sales/contract.ts";
+import {
+  assertCustomerReturnStockAuthority,
+  postCustomerReturnInspectionReceipt,
+} from "../inventory/contract.ts";
+import {
+  committedShipmentStockComponents,
+  saleLineReferences,
+} from "../sales/contract.ts";
 import { requireModule } from "./gate.ts";
+import {
+  assertReturnLogisticsWrite,
+  readReturnInspection,
+  returnReceiptStockOrigin,
+  returnStockComponents,
+} from "./return-inspection.ts";
 import {
   insertReturnShipment,
   shipment,
@@ -207,6 +221,7 @@ function receiptView(
 async function receiptLinesFor(tx: DbTx, s: Scope, returnCaseId: string) {
   return tx.logisticsReturnReceiptLine.findMany({
     where: { ...tenant(s), returnCaseId },
+    orderBy: [{ receiptId: "asc" }, { returnLineId: "asc" }],
   });
 }
 
@@ -238,7 +253,8 @@ export async function readReturnDetail(tx: DbTx, s: Scope, id: string) {
     reason: row.reason,
     customerMessage: row.customerMessage,
   };
-  if (row.lineMode === "legacy") {
+  const claims = await returnLines(tx, s, row.id);
+  if (row.lineMode === "legacy" && !claims.length) {
     const original = shipmentPositions.parse(origin.lines);
     const label = await lineLabels(tx, s, original);
     return logisticsReturnDetail.parse({
@@ -253,12 +269,19 @@ export async function readReturnDetail(tx: DbTx, s: Scope, id: string) {
         handling: null,
       })),
       receipts: [],
+      inspection: await readReturnInspection(
+        tx,
+        s,
+        row.id,
+        new Map(),
+        new Set(),
+        [],
+      ),
     });
   }
 
   const where = { ...tenant(s), returnCaseId: row.id };
-  const [claims, receipts, receiptLines] = await Promise.all([
-    returnLines(tx, s, row.id),
+  const [receipts, receiptLines] = await Promise.all([
     tx.logisticsReturnReceipt.findMany({
       where,
       orderBy: [{ receivedAt: "asc" }, { id: "asc" }],
@@ -276,11 +299,24 @@ export async function readReturnDetail(tx: DbTx, s: Scope, id: string) {
   return logisticsReturnDetail.parse({
     ...context,
     ...summary(row, origin.externalKey, receipts.length > 0),
-    lines: claims.map((line) =>
-      claimedLineView(line, totals.get(line.id) ?? 0),
-    ),
+    lines: claims.map((line) => ({
+      ...claimedLineView(line, totals.get(line.id) ?? 0),
+      handling: row.lineMode === "legacy" ? null : line.handling,
+    })),
     receipts: receipts.map((receipt) =>
       receiptView(receipt, byReceipt.get(receipt.id) ?? [], claimsById),
+    ),
+    inspection: await readReturnInspection(
+      tx,
+      s,
+      row.id,
+      claimsById,
+      new Set(
+        receipts
+          .filter(({ inspectionManaged }) => inspectionManaged)
+          .map(({ id }) => id),
+      ),
+      receiptLines,
     ),
   });
 }
@@ -389,14 +425,39 @@ function receiptFingerprint(
   });
 }
 
-/** Record custody of claimed goods. Inspection and sellable restocking occur separately. */
+async function receiptClaims(
+  tx: DbTx,
+  s: Scope,
+  row: Case,
+  original: Position[],
+) {
+  const claims = await returnLines(tx, s, row.id);
+  if (row.lineMode !== "legacy" || claims.length) return claims;
+  const label = await lineLabels(tx, s, original);
+  await tx.logisticsReturnLine.createMany({
+    data: original.map(({ lineId, quantity }) => ({
+      ...ids(s),
+      ...label(lineId),
+      returnCaseId: row.id,
+      originShipmentId: row.originShipmentId,
+      lineId,
+      quantity,
+      originalQuantity: quantity,
+      reason: row.reason,
+      handling: "inspect",
+    })),
+  });
+  return returnLines(tx, s, row.id);
+}
+
+/** Record custody in non-sellable Inventory inspection stock. */
 export async function recordReturnReceipt(
   tx: DbTx,
   s: Scope,
   id: string,
   raw: unknown,
 ) {
-  await requireModule(tx, s);
+  await assertReturnLogisticsWrite(tx, s);
   const returnCaseId = id.toLowerCase();
   const input = logisticsReturnReceiptInput.parse(raw);
   const requestHash = receiptFingerprint(s, returnCaseId, input);
@@ -423,9 +484,52 @@ export async function recordReturnReceipt(
   }
 
   const row = await findReturn(tx, s, returnCaseId);
-  if (row.lineMode !== "position")
-    throw new DomainError("RETURN_LEGACY_RECEIPT_REQUIRED", 409);
-  const claims = await returnLines(tx, s, row.id);
+  if (row.receivedAt)
+    throw new DomainError("RETURN_RECEIPT_QUANTITY_EXCEEDED", 409);
+  await assertCustomerReturnStockAuthority(tx, s);
+  const { origin, lines } = await originForReturn(tx, s, row.originShipmentId);
+  const claims = await receiptClaims(tx, s, row, lines);
+  return postReturnReceipt(tx, s, row, origin, claims, input, requestHash);
+}
+
+/** Compatibility confirmation receives all still-open promised positions. */
+export async function receiveReturn(tx: DbTx, s: Scope, id: string) {
+  await assertReturnLogisticsWrite(tx, s);
+  const row = await findReturn(tx, s, id.toLowerCase());
+  if (row.receivedAt) return row;
+  await assertCustomerReturnStockAuthority(tx, s);
+  const { origin, lines } = await originForReturn(tx, s, row.originShipmentId);
+  const claims = await receiptClaims(tx, s, row, lines);
+  const totals = receiptTotals(await receiptLinesFor(tx, s, row.id));
+  const input = logisticsReturnReceiptInput.parse({
+    requestId: randomUUID(),
+    confirmed: true,
+    lines: claims.flatMap((line) => {
+      const remaining = line.quantity - (totals.get(line.id) ?? 0);
+      return remaining ? [{ lineId: line.lineId, quantity: remaining }] : [];
+    }),
+  });
+  await postReturnReceipt(
+    tx,
+    s,
+    row,
+    origin,
+    claims,
+    input,
+    receiptFingerprint(s, row.id, input),
+  );
+  return findReturn(tx, s, row.id);
+}
+
+async function postReturnReceipt(
+  tx: DbTx,
+  s: Scope,
+  row: Case,
+  origin: Origin,
+  claims: ReturnLine[],
+  input: LogisticsReturnReceiptInput,
+  requestHash: string,
+) {
   const byPosition = new Map(claims.map((line) => [line.lineId, line]));
   const totals = receiptTotals(await receiptLinesFor(tx, s, row.id));
   const selected = input.lines.map(({ lineId, quantity }) => {
@@ -435,29 +539,54 @@ export async function recordReturnReceipt(
     if (next > claim.quantity)
       throw new DomainError("RETURN_RECEIPT_QUANTITY_EXCEEDED", 409);
     totals.set(claim.id, next);
-    return { returnLineId: claim.id, quantity };
+    return { lineId, returnLineId: claim.id, quantity };
   });
+  const allocations = await committedShipmentStockComponents(
+    tx,
+    s,
+    origin.deliveryId,
+    input.lines,
+  );
   const receipt = await tx.logisticsReturnReceipt.create({
     data: {
       ...ids(s),
-      returnCaseId,
+      returnCaseId: row.id,
       requestId: input.requestId,
       requestHash,
       receivedBy: s.userId,
+      inspectionManaged: true,
     },
   });
-  const lines = selected.map((line) => ({
-    ...tenant(s),
-    ...line,
-    returnCaseId,
-    receiptId: receipt.id,
+  const posting = selected.map(({ lineId, ...line }) => ({
+    lineId,
+    receiptLine: {
+      ...tenant(s),
+      ...line,
+      returnCaseId: row.id,
+      receiptId: receipt.id,
+      stockComponents: returnStockComponents.parse(allocations.get(lineId)),
+    },
   }));
+  const lines = posting.map(({ receiptLine }) => receiptLine);
   await tx.logisticsReturnReceiptLine.createMany({ data: lines });
-  if (claims.every((line) => totals.get(line.id) === line.quantity))
+  for (const { lineId, receiptLine } of posting) {
+    for (const { itemId, quantityPerUnit } of receiptLine.stockComponents)
+      await postCustomerReturnInspectionReceipt(tx, s, {
+        originId: returnReceiptStockOrigin(receipt.id, lineId, itemId),
+        itemId,
+        quantity: receiptLine.quantity * quantityPerUnit,
+      });
+  }
+  if (claims.every((line) => totals.get(line.id) === line.quantity)) {
     await tx.financeReturnCase.update({
       where: { id: row.id },
       data: { state: "received", receivedAt: receipt.receivedAt },
     });
+    if (row.lineMode === "legacy")
+      await audit(tx, s, "shipping.return_received", row.id, {
+        receiptId: receipt.id,
+      });
+  }
   await audit(tx, s, "shipping.return_receipt_recorded", row.id, {
     receiptId: receipt.id,
     lines: input.lines,

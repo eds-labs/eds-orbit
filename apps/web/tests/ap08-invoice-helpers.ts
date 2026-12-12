@@ -131,7 +131,7 @@ export async function createDeliveries(
       ),
     );
   }
-  return { deliveries, article, lineId, order };
+  return { deliveries, article, itemId, lineId, order };
 }
 
 export function responseFor(page: Page, path: string, method: string) {

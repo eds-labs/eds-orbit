@@ -88,6 +88,56 @@ export const logisticsReturnReceipt = z.strictObject({
   receivedAt: z.iso.datetime(),
   lines: z.array(receiptSelection).min(1).max(100),
 });
+export const logisticsReturnInspectionResult = z.enum(["good", "defective"]);
+export const logisticsReturnDispositionDecision = z.enum([
+  "restock",
+  "keep_blocked",
+  "dispose",
+]);
+
+const dispositionLine = z.strictObject({
+  receiptId: uuid,
+  lineId: uuid,
+  quantity,
+  result: logisticsReturnInspectionResult,
+  decision: logisticsReturnDispositionDecision,
+  reason: returnInput.shape.reason,
+});
+export const logisticsReturnDispositionInput = z.strictObject({
+  requestId: uuid,
+  confirmed: z.literal(true),
+  lines: z
+    .array(dispositionLine)
+    .min(1)
+    .max(100)
+    .refine((lines) =>
+      lines.every(
+        ({ result, decision }) => result === "good" || decision !== "restock",
+      ),
+    ),
+});
+
+export const logisticsReturnDisposition = z.strictObject({
+  id: uuid,
+  returnCaseId: uuid,
+  decidedAt: z.iso.datetime(),
+  lines: z.array(dispositionLine).min(1).max(100),
+});
+
+export const logisticsReturnInspection = z.strictObject({
+  canBook: z.boolean(),
+  lines: z.array(
+    z.strictObject({
+      receiptId: uuid,
+      lineId: uuid,
+      quantity,
+      decidedQuantity: remaining,
+      availableQuantity: remaining,
+    }),
+  ),
+  dispositions: z.array(logisticsReturnDisposition),
+});
+
 export const logisticsReturnDetail = logisticsReturnListItem.extend({
   reason: text,
   customerMessage: text,
@@ -104,6 +154,7 @@ export const logisticsReturnDetail = logisticsReturnListItem.extend({
     }),
   ),
   receipts: z.array(logisticsReturnReceipt),
+  inspection: logisticsReturnInspection.optional(),
 });
 
 export type LogisticsReturnContext = z.output<typeof logisticsReturnContext>;
@@ -120,3 +171,12 @@ export type LogisticsReturnListQuery = z.output<
 export type LogisticsReturnList = z.output<typeof logisticsReturnListView>;
 export type LogisticsReturnDetail = z.output<typeof logisticsReturnDetail>;
 export type LogisticsReturnReceipt = z.output<typeof logisticsReturnReceipt>;
+export type LogisticsReturnDispositionInput = z.output<
+  typeof logisticsReturnDispositionInput
+>;
+export type LogisticsReturnDisposition = z.output<
+  typeof logisticsReturnDisposition
+>;
+export type LogisticsReturnInspection = z.output<
+  typeof logisticsReturnInspection
+>;

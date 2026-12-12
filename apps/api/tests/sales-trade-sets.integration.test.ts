@@ -55,7 +55,9 @@ import {
 } from "../src/modules/sales/order-drafts.ts";
 import { salesOrderDraftSnapshot } from "../../../packages/schemas/src/sales-order-draft.ts";
 import * as sales from "../src/modules/sales/contract.ts";
-import * as shipping from "../src/modules/logistics/service.ts";
+import * as shipping from "../src/modules/logistics/contract.ts";
+import { recordReturnDisposition } from "../src/modules/logistics/return-inspection.ts";
+import { readReturnDetail } from "../src/modules/logistics/returns.ts";
 import { setShippingCarrierForTests } from "../src/modules/logistics/carrier.ts";
 import {
   FixtureCarrier,
@@ -1117,7 +1119,45 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         await shipping.receiveReturn(tx, scope, returned.id);
         expect(
           await tx.financeStockMovement.count({
-            where: { kind: "return", reason: returned.id },
+            where: {
+              kind: "return_inspection_receipt",
+              itemId: { in: itemIds },
+            },
+          }),
+        ).toBe(2);
+        const positions = await Promise.all(
+          itemIds.map((id) =>
+            tx.financeStockItem.findUniqueOrThrow({
+              where: { id },
+              select: { onHand: true, inspectionOnHand: true },
+            }),
+          ),
+        );
+        expect(positions).toEqual([
+          { onHand: 9, inspectionOnHand: 1 },
+          { onHand: 10, inspectionOnHand: 2 },
+        ]);
+        const toInspect = await readReturnDetail(tx, scope, returned.id);
+        await recordReturnDisposition(tx, scope, returned.id, {
+          requestId: randomUUID(),
+          confirmed: true,
+          lines: [
+            {
+              receiptId: toInspect.receipts[0]!.id,
+              lineId,
+              quantity: 1,
+              result: "good",
+              decision: "restock",
+              reason: "Matched all original set components",
+            },
+          ],
+        });
+        expect(
+          await tx.financeStockMovement.count({
+            where: {
+              kind: "return_inspection_restock",
+              itemId: { in: itemIds },
+            },
           }),
         ).toBe(2);
         expect(
@@ -1570,7 +1610,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           }),
         ]),
       );
-      expect(await balances([part.itemId])).toEqual([[5, 0]]);
+      expect(await balances([part.itemId])).toEqual([[4, 0]]);
+      expect(
+        await fixture.run((tx) =>
+          tx.financeStockItem.findUniqueOrThrow({ where: { id: part.itemId } }),
+        ),
+      ).toMatchObject({ inspectionOnHand: 1 });
       const recipient = await fixture.run((tx, scope) =>
         sales.createOffer(tx, scope, offerInput({ itemId: part.itemId })),
       );

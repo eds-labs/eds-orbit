@@ -21,7 +21,7 @@ import {
 } from "./table-references.ts";
 import { studioTableFilterValues, validateStudioTableLayout } from "./table.ts";
 
-describe("AP08.26 Logistics Controls in Studio", () => {
+describe("Logistics return controls in Studio", () => {
   it("uses the service's paginated, read-only authorized filter and sort contract", () => {
     const definition = logisticsReturnListTable;
     expect(studioTableRegistry.get("logistics.returns")).toBe(definition);
@@ -159,6 +159,13 @@ describe("AP08.26 Logistics Controls in Studio", () => {
             preview: "synthetic",
             dataNeeds: ["logistics.return.record"],
           },
+          {
+            id: logisticsReturnComponentIds.inspection,
+            permission: "logistics.read",
+            state: "none",
+            preview: "synthetic",
+            dataNeeds: ["logistics.return.inspection"],
+          },
         ],
       });
       expect(view.fields.map(({ id }) => id).sort()).toEqual(
@@ -176,6 +183,24 @@ describe("AP08.26 Logistics Controls in Studio", () => {
         const placements = [...walkStudioNodes(layout.nodes)].map(
           ({ node }) => node,
         );
+        expect(placements.filter(({ kind }) => kind === "registered")).toEqual([
+          expect.objectContaining({
+            componentId: logisticsReturnComponentIds.positions,
+          }),
+          expect.objectContaining({
+            componentId: logisticsReturnComponentIds.inspection,
+          }),
+        ]);
+        const legacyPublication = structuredClone(layout);
+        for (const { node } of walkStudioNodes(legacyPublication.nodes)) {
+          if ("children" in node && node.children)
+            node.children = node.children.filter(
+              ({ id }) => id !== "panel-inspection",
+            );
+        }
+        expect(
+          validateStudioLayout(view, legacyPublication, "publish").ok,
+        ).toBe(true);
         const component = placements.find(({ kind }) => kind === "registered");
         expect(component).toMatchObject({
           kind: "registered",

@@ -4,6 +4,7 @@ import type {
   LogisticsReturnContext,
   LogisticsReturnCreateInput,
   LogisticsReturnDetail,
+  LogisticsReturnDisposition,
   LogisticsReturnReceipt,
 } from "../../../packages/schemas/src/logistics-return";
 import type { SalesRecord } from "../../../packages/schemas/src/sales-record";
@@ -34,7 +35,7 @@ async function shippedOrder(page: Page) {
   const { api, sales } = fixture();
   const finance = api.replace(/\/sales$/u, "");
   const logistics = sales.replace(/\/sales$/u, "/logistics");
-  const { deliveries, lineId, article, order } = await createDeliveries(
+  const { deliveries, itemId, lineId, article, order } = await createDeliveries(
     page,
     [6],
   );
@@ -86,6 +87,7 @@ async function shippedOrder(page: Page) {
     logistics,
     order,
     shipment,
+    itemId,
     lineId,
     article,
     delivery: deliveries[0]!,
@@ -142,10 +144,11 @@ async function makeReturn(
   return await body<LogisticsReturnDetail>(await response);
 }
 
-async function recordOneReceipt(
+async function recordReceipt(
   page: Page,
   source: Awaited<ReturnType<typeof shippedOrder>>,
   id: string,
+  quantity = 1,
 ) {
   await page.goto(returnPath(source.logistics, id));
   const detail = page.getByTestId("logistics-return-detail");
@@ -157,7 +160,7 @@ async function recordOneReceipt(
   });
   await dialog
     .getByLabel(`Receipt quantity: ${source.article}`, { exact: true })
-    .fill("1");
+    .fill(String(quantity));
   await dialog
     .getByRole("checkbox", {
       name: "The goods have physically arrived.",
@@ -218,7 +221,7 @@ test("requests two partial returns, records physical arrival and opens the owner
       availableQuantity: 3,
     },
   ]);
-  const receipt = await recordOneReceipt(page, source, first.id);
+  const receipt = await recordReceipt(page, source, first.id);
   expect(receipt).toMatchObject({
     returnCaseId: first.id,
     lines: [{ lineId: source.lineId, quantity: 1 }],
@@ -230,7 +233,7 @@ test("requests two partial returns, records physical arrival and opens the owner
     state: "partially_received",
     lines: [{ requestedQuantity: 2, receivedQuantity: 1 }],
   });
-  await recordOneReceipt(page, source, first.id);
+  await recordReceipt(page, source, first.id);
   const completed = await body<LogisticsReturnDetail>(
     await page.request.get(`${source.finance}/returns/${first.id}`),
   );
@@ -311,7 +314,9 @@ test("requests two partial returns, records physical arrival and opens the owner
     .getByRole("button", { name: source.delivery.externalKey, exact: true })
     .click();
   const deliveryQuick = page.getByTestId("sales-delivery-quick");
-  await deliveryQuick.getByRole("tab", { name: "Overview", exact: true }).click();
+  await deliveryQuick
+    .getByRole("tab", { name: "Overview", exact: true })
+    .click();
   await expect(deliveryQuick.getByRole("link", deliveryLink)).toHaveAttribute(
     "href",
     target,
@@ -363,6 +368,221 @@ test("requests two partial returns, records physical arrival and opens the owner
   }
 });
 
+test("moves a good unit to sellable stock and keeps the defective unit blocked", async ({
+  page,
+  browser,
+}) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const source = await shippedOrder(page);
+  const items = source.finance.replace(/\/finance$/u, "") + "/inventory/items";
+  type Position = {
+    id: string;
+    onHand: number;
+    inspectionOnHand: number;
+    physicalOnHand: number;
+  };
+  async function inventory() {
+    const { items: positions } = await body<{ items: Position[] }>(
+      await page.request.get(items),
+    );
+    const position = positions.find(({ id }) => id === source.itemId);
+    expect(position).toBeDefined();
+    return position;
+  }
+
+  expect(await inventory()).toMatchObject({
+    onHand: 0,
+    inspectionOnHand: 0,
+    physicalOnHand: 0,
+  });
+  const record = await makeReturn(page, source, 2);
+  const receipt = await recordReceipt(page, source, record.id, 2);
+  expect(await inventory()).toMatchObject({
+    onHand: 0,
+    inspectionOnHand: 2,
+    physicalOnHand: 2,
+  });
+
+  const destination = returnPath(source.logistics, record.id);
+  const dispositionPath = `${source.finance}/returns/${record.id}/dispositions`;
+  const { editor } = JSON.parse(readFileSync(SEED, "utf8")) as {
+    editor: { id: string; email: string; password: string };
+  };
+  const roles =
+    source.finance.replace(/\/finance$/u, "") + `/members/${editor.id}`;
+  const limited = await browser.newContext({
+    baseURL: new URL(page.url()).origin,
+  });
+  try {
+    await body(
+      await mutate(
+        page,
+        roles,
+        {
+          role: "editor",
+          moduleRoles: { inventory: "viewer" },
+        },
+        "PUT",
+      ),
+    );
+    const operator = await limited.newPage();
+    await signIn(operator, editor);
+    await operator.goto(destination);
+    const limitedRecord = operator.getByTestId("logistics-return-detail");
+    await expect(
+      limitedRecord.getByRole("heading", {
+        name: record.reference,
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      limitedRecord.getByRole("button", {
+        name: "Inspect and decide",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    const denied = await mutate(operator, dispositionPath, {
+      requestId: randomUUID(),
+      confirmed: true,
+      lines: [
+        {
+          receiptId: receipt.id,
+          lineId: source.lineId,
+          quantity: 1,
+          result: "good",
+          decision: "restock",
+          reason: "Synthetic rejected permission probe",
+        },
+      ],
+    });
+    expect(denied.status()).toBe(403);
+  } finally {
+    await limited.close();
+    await body(
+      await mutate(
+        page,
+        roles,
+        {
+          role: "editor",
+          moduleRoles: { inventory: null },
+        },
+        "PUT",
+      ),
+    );
+  }
+  expect(await inventory()).toMatchObject({ onHand: 0, inspectionOnHand: 2 });
+  await page.goto(destination);
+  const owner = page.getByTestId("logistics-return-detail");
+  await section(page, "Line items").click();
+  await expect(owner.getByTestId("logistics-return-inspection")).toBeVisible();
+  await owner
+    .getByRole("button", { name: "Inspect and decide", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await dialog
+    .getByLabel("Received line 1", { exact: true })
+    .selectOption({ index: 1 });
+  await dialog.getByLabel("Inspection quantity 1", { exact: true }).fill("1");
+  await dialog
+    .getByLabel("Inspection result 1", { exact: true })
+    .selectOption("good");
+  await dialog
+    .getByLabel("Disposition 1", { exact: true })
+    .selectOption("restock");
+  await dialog
+    .getByLabel("Disposition reason 1", { exact: true })
+    .fill("Passed inspection");
+  await dialog
+    .getByRole("button", { name: "Add another decision", exact: true })
+    .click();
+  await dialog
+    .getByLabel("Received line 2", { exact: true })
+    .selectOption({ index: 1 });
+  await dialog.getByLabel("Inspection quantity 2", { exact: true }).fill("1");
+  await dialog
+    .getByLabel("Inspection result 2", { exact: true })
+    .selectOption("defective");
+  await dialog
+    .getByLabel("Disposition 2", { exact: true })
+    .selectOption("keep_blocked");
+  await dialog
+    .getByLabel("Disposition reason 2", { exact: true })
+    .fill("Damaged in transit");
+  await page.setViewportSize({ width: 390, height: 800 });
+  await dialog
+    .getByRole("button", { name: "Review disposition", exact: true })
+    .click();
+  expect(await inventory()).toMatchObject({ onHand: 0, inspectionOnHand: 2 });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(391);
+  await dialog
+    .getByRole("checkbox", { name: "Book the listed stock changes now." })
+    .check();
+  const posted = responseFor(page, dispositionPath, "POST");
+  await dialog
+    .getByRole("button", { name: "Confirm disposition", exact: true })
+    .click();
+  const response = await posted;
+  const decided = await body<LogisticsReturnDisposition>(response);
+  expect(decided).toMatchObject({
+    returnCaseId: record.id,
+    lines: expect.arrayContaining([
+      {
+        receiptId: receipt.id,
+        lineId: source.lineId,
+        quantity: 1,
+        result: "good",
+        decision: "restock",
+        reason: "Passed inspection",
+      },
+      {
+        receiptId: receipt.id,
+        lineId: source.lineId,
+        quantity: 1,
+        result: "defective",
+        decision: "keep_blocked",
+        reason: "Damaged in transit",
+      },
+    ]),
+  });
+  await expect(dialog).toHaveCount(0);
+  expect(await inventory()).toMatchObject({
+    onHand: 1,
+    inspectionOnHand: 1,
+    physicalOnHand: 2,
+  });
+  expect(
+    await body<LogisticsReturnDisposition>(
+      await mutate(page, dispositionPath, response.request().postDataJSON()),
+    ),
+  ).toEqual(decided);
+  expect(await inventory()).toMatchObject({
+    onHand: 1,
+    inspectionOnHand: 1,
+    physicalOnHand: 2,
+  });
+  await page.goto(destination);
+  const stored = await body<LogisticsReturnDetail>(
+    await page.request.get(`${source.finance}/returns/${record.id}`),
+  );
+  expect(stored.inspection).toMatchObject({
+    lines: [
+      {
+        receiptId: receipt.id,
+        lineId: source.lineId,
+        decidedQuantity: 2,
+        availableQuantity: 0,
+      },
+    ],
+    dispositions: [{ id: decided.id }],
+  });
+  await expect(
+    owner.getByRole("button", { name: "Inspect and decide", exact: true }),
+  ).toHaveCount(0);
+});
+
 test("resolves Logistics quick and full return layouts under publish, profile and restore", async ({
   page,
 }) => {
@@ -374,11 +594,11 @@ test("resolves Logistics quick and full return layouts under publish, profile an
     originShipmentId: source.shipment.id,
     externalKey: "STUDIO-" + randomUUID().slice(0, 8),
     reason: "Synthetic Studio return",
-    customerMessage: "Return one item",
+    customerMessage: "Return two items",
     lines: [
       {
         lineId: source.lineId,
-        quantity: 1,
+        quantity: 2,
         reason: "Synthetic detail",
         handling: "inspect",
       },
@@ -387,12 +607,17 @@ test("resolves Logistics quick and full return layouts under publish, profile an
   const record = await body<LogisticsReturnDetail>(
     await mutate(page, source.finance + "/returns", input),
   );
+  const receipt = await recordReceipt(page, source, record.id);
   const projectApi = source.finance.replace(/\/finance$/u, "");
   const views: StudioProfileView[] = [];
   const published: { path: string; revision: number }[] = [];
   let profile: { path: string; revision: number } | undefined;
 
-  async function verify(label: string, showShipment = true) {
+  async function verify(
+    label: string,
+    showShipment = true,
+    oldPublication = false,
+  ) {
     await page.goto(`${source.logistics}?view=returns`);
     const list = page.getByTestId("logistics-returns-list");
     const shipmentColumn = list.getByRole("columnheader", {
@@ -409,6 +634,18 @@ test("resolves Logistics quick and full return layouts under publish, profile an
     await expect(quick.getByTestId("logistics-return-positions")).toContainText(
       source.article,
     );
+    if (oldPublication)
+      await quick
+        .locator("details")
+        .filter({ has: page.getByTestId("logistics-return-inspection") })
+        .locator("summary")
+        .click();
+    await expect(
+      quick.getByTestId("logistics-return-inspection"),
+    ).toBeVisible();
+    await expect(
+      quick.getByRole("button", { name: "Inspect and decide", exact: true }),
+    ).toBeEnabled();
     await page.goto(returnPath(source.logistics, record.id));
     await section(page, label).click();
     const owner = page.getByTestId("logistics-return-detail");
@@ -417,6 +654,18 @@ test("resolves Logistics quick and full return layouts under publish, profile an
     );
     await expect(
       owner.getByRole("button", { name: "Record receipt", exact: true }),
+    ).toBeEnabled();
+    if (oldPublication)
+      await owner
+        .locator("details")
+        .filter({ has: page.getByTestId("logistics-return-inspection") })
+        .locator("summary")
+        .click();
+    await expect(
+      owner.getByTestId("logistics-return-inspection"),
+    ).toBeVisible();
+    await expect(
+      owner.getByRole("button", { name: "Inspect and decide", exact: true }),
     ).toBeEnabled();
   }
 
@@ -475,7 +724,24 @@ test("resolves Logistics quick and full return layouts under publish, profile an
         throw new Error(
           `Missing return positions registration in ${definition.key}`,
         );
+      node.title = "Profile return lines";
+      views.push({
+        viewKey: definition.key,
+        kind: "form",
+        source: "configuration",
+        configuration: structuredClone(configuration),
+      });
       node.title = "Return evidence";
+      const parent = [...walkStudioNodes(configuration.nodes)].find(
+        ({ node }) =>
+          "children" in node &&
+          node.children.some(({ id }) => id === "panel-inspection"),
+      )?.node;
+      if (!parent || !("children" in parent))
+        throw new Error(`Missing inspection placement in ${definition.key}`);
+      parent.children = parent.children.filter(
+        ({ id }) => id !== "panel-inspection",
+      );
       const path = `${projectApi}/studio/views/${definition.key}`;
       const { revision } = await body<{ revision: number }>(
         await page.request.get(path),
@@ -497,15 +763,8 @@ test("resolves Logistics quick and full return layouts under publish, profile an
         }),
       );
       published.push({ path, revision: active.revision });
-      node.title = "Profile return lines";
-      views.push({
-        viewKey: definition.key,
-        kind: "form",
-        source: "configuration",
-        configuration,
-      });
     }
-    await verify("Return evidence", false);
+    await verify("Return evidence", false, true);
     const saved = await body<{ id: string; revision: number }>(
       await mutate(page, projectApi + "/studio/profiles", {
         document: {
@@ -539,4 +798,13 @@ test("resolves Logistics quick and full return layouts under publish, profile an
       );
   }
   await verify("Line items");
+  const persisted = await body<LogisticsReturnDetail>(
+    await page.request.get(`${source.finance}/returns/${record.id}`),
+  );
+  expect(persisted.inspection).toMatchObject({
+    lines: [
+      { receiptId: receipt.id, availableQuantity: 1, decidedQuantity: 0 },
+    ],
+    dispositions: [],
+  });
 });

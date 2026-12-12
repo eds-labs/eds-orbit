@@ -203,6 +203,7 @@ const fields: readonly StudioField[] = (
 
 export const logisticsReturnComponentIds = {
   positions: "logistics.return.positions",
+  inspection: "logistics.return.inspection",
 } as const;
 
 const positions: StudioComplexComponent = {
@@ -227,6 +228,17 @@ const positions: StudioComplexComponent = {
   version: 1,
 };
 
+const inspection: StudioComplexComponent = {
+  ...positions,
+  id: logisticsReturnComponentIds.inspection,
+  label: text("Prüfung und Disposition", "Inspection and disposition"),
+  description: text(
+    "Prüfmengen und gebuchte Disposition zur Retoure.",
+    "Inspection quantities and booked return dispositions.",
+  ),
+  dataNeeds: ["logistics.return.inspection"],
+};
+
 const sections = {
   overview: text("Übersicht", "Overview"),
   positions: text("Positionen", "Line items"),
@@ -247,6 +259,12 @@ function sectionContent(section: Section): StudioNode[] {
           id: "panel-positions",
           kind: "registered",
           componentId: positions.id,
+          span: 12,
+        },
+        {
+          id: "panel-inspection",
+          kind: "registered",
+          componentId: inspection.id,
           span: 12,
         },
       ];
@@ -312,7 +330,7 @@ const common = {
   entity,
   modes,
   fields,
-  complexComponents: [positions],
+  complexComponents: [positions, inspection],
   previewContexts: [
     {
       id: "synthetic-return",
