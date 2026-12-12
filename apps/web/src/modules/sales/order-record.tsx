@@ -1,11 +1,14 @@
 "use client";
 
 import { SalesQuantityBasis } from "./sales-position-unit";
-import { displaySalesQuantity } from "./sales-position-values";
+import { displaySalesQuantity, hasSalesQuantity } from "./sales-position-values";
 import { useEffect, useMemo, useRef } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useWorkspace } from "@/components/workspace-context";
-import { logisticsReturnHref, useLogisticsReturnsHref } from "./logistics-return-link";
+import {
+  logisticsReturnHref,
+  useLogisticsReturnsHref,
+} from "./logistics-return-link";
 import {
   Alert,
   Badge,
@@ -28,6 +31,7 @@ import {
 } from "@/platform/studio/layout-navigation";
 import { StudioLayoutRuntime } from "@/platform/studio/layout-runtime";
 import { AppLink } from "@/platform/ui/app-link";
+import { CustomerReplacementList } from "@/platform/ui/customer-replacement-list";
 import { EarlyPaymentDiscountFields } from "@/platform/ui/early-payment-discount";
 import { RecordWorkspace } from "@/platform/ui/record-workspace";
 import {
@@ -38,6 +42,7 @@ import type { SalesRecord } from "../../../../../packages/schemas/src/sales-reco
 import {
   salesOrderFulfillmentPlacement,
   hasSalesOrderReservationPlacement,
+  hasSalesOrderReplacementPlacement,
   hasSalesOrderRevisionHistoryPlacement,
   hasSalesOrderServiceProofPlacement,
   salesOrderDetailStandardLayout,
@@ -328,17 +333,23 @@ function OrderLayout({
   );
   const releasedOrder = record.state === "open" || record.state === "closed";
   const directSale = record.immediateSale === true;
+  const noChargeReplacement = record.noChargeReplacement === true;
   const goodsFulfillment = !directSale && record.serviceOnly !== true;
+  const deliveryAvailable = noChargeReplacement
+    ? record.state === "open" &&
+      record.lines.some(({ outstanding }) => hasSalesQuantity(outstanding))
+    : record.orderChangeAvailable === true;
   const hasServiceProofs =
     releasedOrder && record.lines.some((line) => line.serviceEligible === true);
   const serviceProofs = useOrderServiceProofs(record.id, hasServiceProofs);
   const direct = useSalesDirectFulfillment(
     record.id,
-    releasedOrder && goodsFulfillment,
+    releasedOrder && goodsFulfillment && !noChargeReplacement,
   );
   const hasFulfillment =
     releasedOrder &&
     goodsFulfillment &&
+    !noChargeReplacement &&
     Boolean(
       purchaseRead ||
       logisticsRead ||
@@ -403,7 +414,10 @@ function OrderLayout({
     paymentTerm ||
     record.earlyPaymentDiscount,
   );
-  const hasDocuments = Boolean(documents.length || release);
+  const hasDocuments = Boolean(
+    documents.length || (release && !noChargeReplacement),
+  );
+  const hasReplacements = Boolean(record.replacements?.length);
   const hasReservations =
     goodsFulfillment && inventoryRead && record.reservationAvailable === true;
   const access = useMemo<StudioAccess>(
@@ -425,10 +439,12 @@ function OrderLayout({
             return true;
           case salesOrderStudioComponentIds.documents:
             return hasDocuments;
+          case salesOrderStudioComponentIds.replacements:
+            return hasReplacements;
           case salesOrderStudioComponentIds.payments:
             return payments.length > 0;
           case salesOrderStudioComponentIds.revisionHistory:
-            return Boolean(release);
+            return Boolean(release && !noChargeReplacement);
           case salesOrderStudioComponentIds.reservations:
             return hasReservations;
           case salesOrderStudioComponentIds.fulfillmentReferences:
@@ -447,6 +463,8 @@ function OrderLayout({
       view,
       hasTerms,
       hasDocuments,
+      hasReplacements,
+      noChargeReplacement,
       payments.length,
       financeRead,
       release,
@@ -486,7 +504,7 @@ function OrderLayout({
       : release
         ? L("Freigegeben", "Released")
         : L("Nicht freigegeben", "Not released");
-  const history = release && (
+  const history = release && !noChargeReplacement && (
     <OrderConfirmationHistory orderId={record.id} returnTo={recordReturnTo} />
   );
   const navigation = useStudioNavigation({
@@ -565,6 +583,32 @@ function OrderLayout({
         }
       />
     </div>
+  );
+  const replacementContent = record.replacements?.length ? (
+    <section
+      className="work-stack min-w-0"
+      aria-label={L("Ersatzlieferungen", "Replacements")}
+      data-testid="sales-order-replacements"
+    >
+      <h3 className="font-semibold">
+        {L("Ersatzlieferungen", "Replacements")}
+      </h3>
+      <CustomerReplacementList
+        approvals={record.replacements}
+        locale={locale}
+        currentOrderId={record.id}
+        salesRecordHref={hrefOf("sales-record")}
+        returnHref={
+          logisticsRead
+            ? (id) => logisticsReturnHref(hrefOf("logistics"), id)
+            : undefined
+        }
+      />
+    </section>
+  ) : null;
+  const replacementPlacement = hasSalesOrderReplacementPlacement(
+    layout,
+    (node) => studioNodeReachable(node, access),
   );
   const serviceProofContent = hasServiceProofs && (
     <OrderServiceProofs
@@ -676,6 +720,8 @@ function OrderLayout({
                 {history}
               </div>
             );
+          case salesOrderStudioComponentIds.replacements:
+            return replacementContent;
           case salesOrderStudioComponentIds.payments:
             return (
               <OrderDocuments documents={payments} locale={locale} payment />
@@ -712,6 +758,9 @@ function OrderLayout({
           )}
           {record.state && <Badge>{labels.states[record.state]}</Badge>}
           {directSale && <Badge>{L("Direktverkauf", "Direct sale")}</Badge>}
+          {noChargeReplacement && (
+            <Badge>{L("Kostenfreier Ersatz", "No-charge replacement")}</Badge>
+          )}
           {release && <Badge tone="success">{releaseLabel}</Badge>}
         </div>
         {detail && write && record.state === "draft" && (
@@ -742,33 +791,35 @@ function OrderLayout({
             onChanged={onUpdated ?? (() => undefined)}
           />
         ) : (
-          <>
-            <OrderConfirmationActions
-              key={record.id}
-              record={record}
-              canWrite={write}
-              onChange={onUpdated ?? (() => undefined)}
-            />
-            <OrderRevisionActions
-              record={record}
-              canWrite={write}
-              onChange={onUpdated ?? (() => undefined)}
-            />
-            {hasServiceProofs && (
-              <OrderServiceRecording
-                orderId={record.id}
-                resource={serviceProofs}
+          !noChargeReplacement && (
+            <>
+              <OrderConfirmationActions
+                key={record.id}
+                record={record}
                 canWrite={write}
-                onRecorded={onUpdated ?? serviceProofs.refresh}
+                onChange={onUpdated ?? (() => undefined)}
               />
-            )}
-          </>
+              <OrderRevisionActions
+                record={record}
+                canWrite={write}
+                onChange={onUpdated ?? (() => undefined)}
+              />
+              {hasServiceProofs && (
+                <OrderServiceRecording
+                  orderId={record.id}
+                  resource={serviceProofs}
+                  canWrite={write}
+                  onRecorded={onUpdated ?? serviceProofs.refresh}
+                />
+              )}
+            </>
+          )
         )}
         {goodsFulfillment && (
           <>
             <DeliveryAssistantAction
               orderId={record.id}
-              eligible={record.orderChangeAvailable === true}
+              eligible={deliveryAvailable}
               canWrite={write}
               onChange={onUpdated ?? (() => undefined)}
             />
@@ -824,9 +875,19 @@ function OrderLayout({
         runtime
       )}
       {!hasHistoryPlacement && history}
-      {release && !hasSalesOrderRevisionHistoryPlacement(layout) && (
-        <OrderRevisionHistory orderId={record.id} fallback />
+      {replacementContent && !replacementPlacement && (
+        <details className="work-stack min-w-0">
+          <summary className="min-h-11 cursor-pointer py-2">
+            {L("Ersatzlieferungen", "Replacements")}
+          </summary>
+          {replacementContent}
+        </details>
       )}
+      {release &&
+        !noChargeReplacement &&
+        !hasSalesOrderRevisionHistoryPlacement(layout) && (
+          <OrderRevisionHistory orderId={record.id} fallback />
+        )}
       {hasReservations && !hasSalesOrderReservationPlacement(layout) && (
         <OrderReservationPanel orderId={record.id} fallback />
       )}

@@ -269,9 +269,12 @@ export async function issueOrderConfirmation(
       releaseSnapshot: true,
       releaseCompanyId: true,
       status: true,
+      noChargeReplacement: true,
     },
   });
   if (!order) throw new DomainError("NOT_FOUND", 404);
+  if (order.noChargeReplacement)
+    throw new DomainError("SALES_REPLACEMENT_ORDER_IMMUTABLE", 409);
   if (
     order.status === "draft" ||
     (!order.offerId && order.releaseVersion === null)

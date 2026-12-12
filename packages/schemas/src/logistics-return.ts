@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { customerReplacementContext } from "./customer-return-replacement.ts";
 import { returnInput } from "./customer-shipping.ts";
 
 const uuid = z.uuid().toLowerCase();
@@ -155,6 +156,7 @@ export const logisticsReturnDetail = logisticsReturnListItem.extend({
   ),
   receipts: z.array(logisticsReturnReceipt),
   inspection: logisticsReturnInspection.optional(),
+  replacement: customerReplacementContext.optional(),
 });
 
 export type LogisticsReturnContext = z.output<typeof logisticsReturnContext>;

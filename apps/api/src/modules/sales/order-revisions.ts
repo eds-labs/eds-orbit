@@ -165,7 +165,7 @@ async function prepare(
   const order = before ?? (await orderView(tx, s, orderId));
   if (order.version !== input.expectedVersion)
     throw new DomainError("ORDER_VERSION_CONFLICT", 409);
-  if (order.directFulfillment)
+  if (order.directFulfillment || order.noChargeReplacement)
     throw new DomainError("ORDER_REVISION_NOT_AVAILABLE", 409);
   if (
     order.status !== "open" ||

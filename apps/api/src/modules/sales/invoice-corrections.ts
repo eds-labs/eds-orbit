@@ -26,10 +26,12 @@ import { audit, DomainError, hash } from "../../shared.ts";
 import {
   assertSalesInvoiceCorrectionRead,
   canPostIssuedDocument,
+  hasGenericCustomerReplacementFinanceConflict,
   parseAmount,
   postSalesInvoiceCorrection,
   readSalesInvoiceCorrectionTarget,
 } from "../finance/contract.ts";
+import { hasExclusiveCustomerReplacement } from "../logistics/contract.ts";
 import { requireModule } from "./gate.ts";
 import { salesLineNet, salesLineTax } from "./line-amounts.ts";
 
@@ -349,6 +351,77 @@ async function correctionsFor(tx: DbTx, s: Scope, originalInvoiceId: string) {
   ).map(view);
 }
 
+export async function canCombineCustomerReplacement(tx: DbTx, s: Scope) {
+  await requireModule(tx, s);
+  return canPostIssuedDocument(tx, s);
+}
+
+/** Internal resolution check for a Logistics action authorized by Sales. */
+export async function readCustomerReplacementFinancialState(
+  tx: DbTx,
+  s: Scope,
+  input: {
+    deliveryId: string;
+    lineId: string;
+    resolution: "replacement_only" | "replacement_and_correction";
+  },
+) {
+  await requireModule(tx, s);
+  if (
+    input.resolution === "replacement_and_correction" &&
+    !(await canCombineCustomerReplacement(tx, s))
+  )
+    throw new DomainError("FORBIDDEN", 403);
+  const [exact, generic] = await Promise.all([
+    tx.$queryRaw<{ found: boolean }[]>`
+      SELECT EXISTS (
+        SELECT 1
+        FROM "SalesInvoiceAllocation" AS allocation
+        JOIN "SalesInvoiceCorrection" AS correction
+          ON correction."workspaceId" = allocation."workspaceId"
+          AND correction."projectId" = allocation."projectId"
+          AND correction."originalInvoiceId" = allocation."invoiceId"
+        WHERE allocation."workspaceId" = ${s.workspaceId}::uuid
+          AND allocation."projectId" = ${s.projectId}::uuid
+          AND allocation."deliveryId" = ${input.deliveryId}::uuid
+          AND allocation."orderLineId" = ${input.lineId}::uuid
+          AND correction.lines @> jsonb_build_array(
+            jsonb_build_object('allocationId', allocation.id::text)
+          )
+      ) AS found
+    `,
+    hasGenericCustomerReplacementFinanceConflict(tx, s, input),
+  ]);
+  return exact[0]!.found || generic;
+}
+
+async function replacementRestrictedPositions(
+  tx: DbTx,
+  s: Scope,
+  positions: Awaited<ReturnType<typeof verifiedPositions>>,
+) {
+  const restricted = await hasExclusiveCustomerReplacement(
+    tx,
+    s,
+    positions.flatMap(({ source }) =>
+      source.deliveryId
+        ? [{ deliveryId: source.deliveryId, lineId: source.orderLineId }]
+        : [],
+    ),
+  );
+  const restrictedSources = new Set(
+    restricted.map(
+      ({ originalDeliveryId, originalOrderLineId }) =>
+        `${originalDeliveryId}:${originalOrderLineId}`,
+    ),
+  );
+  return new Set(
+    positions
+      .filter(({ source }) => restrictedSources.has(`${source.deliveryId}:${source.orderLineId}`))
+      .map(({ positionId }) => positionId),
+  );
+}
+
 function isUnavailable(error: unknown) {
   return (
     error instanceof DomainError &&
@@ -387,10 +460,12 @@ export async function readSalesInvoiceCorrections(
       s,
       originalInvoiceId,
     );
-    const lines = await verifiedPositions(tx, s, invoice, target, corrections);
+    const positions = await verifiedPositions(tx, s, invoice, target, corrections);
+    const restricted = await replacementRestrictedPositions(tx, s, positions);
+    const lines = positions.filter(({ positionId }) => !restricted.has(positionId));
     return salesInvoiceCorrectionContext.parse({
       ...context,
-      canBook: await canPostIssuedDocument(tx, s),
+      canBook: !!lines.length && (await canPostIssuedDocument(tx, s)),
       lines: lines.map((row) => ({
         positionId: row.positionId,
         description: row.description,
@@ -439,6 +514,7 @@ async function prepare(
     corrections,
   );
   const lineById = new Map(positions.map((line) => [line.positionId, line]));
+  const restricted = await replacementRestrictedPositions(tx, s, positions);
   if (
     new Set(proposal.lines.map(({ positionId }) => positionId.toLowerCase()))
       .size !== proposal.lines.length
@@ -448,6 +524,8 @@ async function prepare(
     const position = lineById.get(line.positionId.toLowerCase());
     if (!position)
       throw new DomainError("SALES_INVOICE_CORRECTION_POSITIONS_INVALID", 422);
+    if (restricted.has(position.positionId))
+      throw new DomainError("RETURN_REPLACEMENT_CORRECTION_CONFLICT", 409);
     if (!position.postingAvailable || !position.categoryId)
       throw new DomainError("SALES_CORRECTION_FINANCE_LINES_UNAVAILABLE", 409);
 

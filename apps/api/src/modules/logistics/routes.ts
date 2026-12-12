@@ -24,6 +24,13 @@ import {
   logisticsReturnReceipt,
   logisticsReturnReceiptInput,
 } from "../../../../../packages/schemas/src/logistics-return.ts";
+import {
+  customerReplacement,
+  customerReplacementApproval,
+  customerReplacementContext,
+  customerReplacementPreview,
+  customerReplacementProposal,
+} from "../../../../../packages/schemas/src/customer-return-replacement.ts";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
 import {
   scopeFor,
@@ -42,6 +49,12 @@ import {
 } from "./partner-history.ts";
 import * as ship from "./service.ts";
 import { recordReturnDisposition } from "./return-inspection.ts";
+import {
+  approveReturnReplacement,
+  previewReturnReplacement,
+  readReturnReplacementContext,
+} from "./return-replacements.ts";
+
 import {
   createPositionReturn,
   listReturns,
@@ -231,6 +244,42 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       reply.header("Cache-Control", "private, no-store");
       return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
         recordReturnDisposition(tx, s, id(p), req.body),
+      );
+    },
+  );
+  app.get(
+    b + "/returns/:id/replacements",
+    returnOptions(customerReplacementContext, { params: returnId }),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+        readReturnReplacementContext(tx, s, id(p)),
+      );
+    },
+  );
+  app.post(
+    b + "/returns/:id/replacements/preview",
+    returnOptions(customerReplacementPreview, {
+      params: returnId,
+      body: customerReplacementProposal,
+    }),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        previewReturnReplacement(tx, s, id(p), req.body),
+      );
+    },
+  );
+  app.post(
+    b + "/returns/:id/replacements",
+    returnOptions(customerReplacement, {
+      params: returnId,
+      body: customerReplacementApproval,
+    }),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        approveReturnReplacement(tx, s, id(p), req.body),
       );
     },
   );

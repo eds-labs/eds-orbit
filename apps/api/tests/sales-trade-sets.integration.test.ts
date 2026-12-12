@@ -58,6 +58,11 @@ import * as sales from "../src/modules/sales/contract.ts";
 import * as shipping from "../src/modules/logistics/contract.ts";
 import { recordReturnDisposition } from "../src/modules/logistics/return-inspection.ts";
 import { readReturnDetail } from "../src/modules/logistics/returns.ts";
+import {
+  approveReturnReplacement,
+  previewReturnReplacement,
+  readReturnReplacementContext,
+} from "../src/modules/logistics/return-replacements.ts";
 import { setShippingCarrierForTests } from "../src/modules/logistics/carrier.ts";
 import {
   FixtureCarrier,
@@ -1165,10 +1170,81 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             where: { kind: "delivery", reason: purchase.id },
           }),
         ).toBe(2);
+
+        const context = await readReturnReplacementContext(
+          tx,
+          scope,
+          returned.id,
+        );
+        const proposal = {
+          dispositionLineId: context.eligible[0]!.dispositionLineId,
+          quantity: 1,
+          resolution: "replacement_only",
+          reason: "Replace the confirmed original set",
+        };
+        const preview = await previewReturnReplacement(
+          tx,
+          scope,
+          returned.id,
+          proposal,
+        );
+        const approved = await approveReturnReplacement(
+          tx,
+          scope,
+          returned.id,
+          {
+            ...proposal,
+            requestId: randomUUID(),
+            approvalHash: preview.approvalHash,
+            confirmed: true,
+          },
+        );
+        const { replacementOrderId, replacementOrderLineId } = approved;
+        const replacement = await sales.orderView(
+          tx,
+          scope,
+          replacementOrderId,
+        );
+        expect(replacement.lines[0]).toMatchObject({
+          id: replacementOrderLineId,
+          quantity: 1,
+          unitNet: "0.00",
+          setSnapshot: { version: 1 },
+        });
+        expect(replacement.lines[0]?.setSnapshot).toEqual(
+          purchase.lines[0]?.setSnapshot,
+        );
+        await sales.reserve(tx, scope, replacementOrderId, {
+          externalKey: randomUUID(),
+          lines: [{ lineId: replacementOrderLineId, quantity: 1 }],
+        });
+        const replacementDelivery = await sales.deliver(
+          tx,
+          scope,
+          replacementOrderId,
+          {
+            externalKey: randomUUID(),
+            deliveredOn: "2026-12-12",
+            lines: [{ lineId: replacementOrderLineId, quantity: 1 }],
+          },
+        );
+        await expect(
+          sales.issueDelivery(tx, scope, replacementDelivery.id, {
+            issuerReleaseId,
+            issueDate: "2026-12-12",
+            dueDate: "2026-12-12",
+            confirmed: true,
+          }),
+        ).rejects.toMatchObject({ code: "SALES_REPLACEMENT_NOT_INVOICEABLE" });
+        expect(await sales.orderView(tx, scope, purchase.id)).toMatchObject({
+          deliveries: [{ id: delivery.id }],
+          lines: [{ delivered: 1, unitNet: "15.00" }, { delivered: 0 }],
+          invoices: [{ deliveryId: delivery.id }],
+        });
       });
       expect(await balances(itemIds)).toEqual([
+        [9, 0],
         [10, 0],
-        [12, 0],
       ]);
     });
 

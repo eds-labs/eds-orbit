@@ -89,6 +89,87 @@ export const voidInvoiceInput = z
 
 const sum = (values: bigint[]) => values.reduce((acc, v) => acc + v, 0n);
 
+/** Generic Finance actions cannot identify a retained replacement's exact line. */
+async function hasCustomerReplacementForInvoice(
+  tx: DbTx,
+  scope: Scope,
+  financeInvoiceId: string,
+) {
+  const [result] = await tx.$queryRaw<{ found: boolean }[]>`
+    SELECT EXISTS (
+      SELECT 1
+      FROM "FinanceIssuedInvoice" AS issued
+      JOIN "LogisticsReturnReplacement" AS replacement
+        ON replacement."workspaceId" = issued."workspaceId"
+        AND replacement."projectId" = issued."projectId"
+      WHERE issued."workspaceId" = ${scope.workspaceId}::uuid
+        AND issued."projectId" = ${scope.projectId}::uuid
+        AND issued."invoiceId" = ${financeInvoiceId}::uuid
+        AND (
+          issued."deliveryId" = replacement."originalDeliveryId"
+          OR EXISTS (
+            SELECT 1 FROM "SalesInvoiceAllocation" AS allocation
+            WHERE allocation."workspaceId" = issued."workspaceId"
+              AND allocation."projectId" = issued."projectId"
+              AND allocation."invoiceId" = issued.id
+              AND allocation."deliveryId" = replacement."originalDeliveryId"
+              AND allocation."orderLineId" = replacement."originalOrderLineId"
+          )
+        )
+    ) AS found
+  `;
+  return result!.found;
+}
+
+/** Record only the presence of conservatively linked pre-existing generic Finance outcomes. */
+export async function hasGenericCustomerReplacementFinanceConflict(
+  tx: DbTx,
+  scope: Scope,
+  original: { deliveryId: string; lineId: string },
+) {
+  const [result] = await tx.$queryRaw<{ found: boolean }[]>`
+    SELECT EXISTS (
+      SELECT 1
+      FROM "FinanceIssuedInvoice" AS issued
+      JOIN "FinanceInvoice" AS invoice
+        ON invoice."workspaceId" = issued."workspaceId"
+        AND invoice."projectId" = issued."projectId"
+        AND invoice.id = issued."invoiceId"
+      WHERE issued."workspaceId" = ${scope.workspaceId}::uuid
+        AND issued."projectId" = ${scope.projectId}::uuid
+        AND (
+          issued."deliveryId" = ${original.deliveryId}::uuid
+          OR EXISTS (
+            SELECT 1 FROM "SalesInvoiceAllocation" AS allocation
+            WHERE allocation."workspaceId" = issued."workspaceId"
+              AND allocation."projectId" = issued."projectId"
+              AND allocation."invoiceId" = issued.id
+              AND allocation."deliveryId" = ${original.deliveryId}::uuid
+              AND allocation."orderLineId" = ${original.lineId}::uuid
+          )
+        )
+        AND (
+          invoice.status = 'void'
+          OR EXISTS (
+            SELECT 1 FROM "FinanceInvoice" AS credit
+            WHERE credit."workspaceId" = issued."workspaceId"
+              AND credit."projectId" = issued."projectId"
+              AND credit."creditsInvoiceId" = invoice.id
+              AND credit.kind = 'credit_note'
+              AND credit.status <> 'void'
+              AND NOT EXISTS (
+                SELECT 1 FROM "SalesInvoiceCorrection" AS correction
+                WHERE correction."workspaceId" = issued."workspaceId"
+                  AND correction."projectId" = issued."projectId"
+                  AND correction."appliedCreditInvoiceId" = credit.id
+              )
+          )
+        )
+    ) AS found
+  `;
+  return result!.found;
+}
+
 /** An invoice the credit note credits: same counterparty, side and currency. */
 async function creditTarget(
   tx: DbTx,
@@ -143,6 +224,12 @@ export async function createInvoice(
   const counterparty = await partnerReference(tx,scope,{ids:[input.counterpartyId]});
   if (!counterparty) throw new DomainError("FINANCE_COUNTERPARTY_INVALID", 422);
   const credited = await creditTarget(tx, scope, input);
+  if (
+    credited &&
+    !options.salesCorrection &&
+    (await hasCustomerReplacementForInvoice(tx, scope, credited.id))
+  )
+    throw new DomainError("RETURN_REPLACEMENT_CORRECTION_CONFLICT", 409);
   const paidDate = input.paid?.date ?? input.issueDate;
   if (input.kind === "receipt" && paidDate !== input.issueDate)
     throw new DomainError("FINANCE_DATE_INVALID", 422);
@@ -363,6 +450,8 @@ export async function voidInvoice(
   if (!invoice.entryId) throw new DomainError("FINANCE_INVOICE_POSTING_INVALID", 409);
   if (await isSalesCorrectionManaged(tx, scope, invoiceId))
     throw new DomainError("FINANCE_SALES_CORRECTION_MANAGED", 409);
+  if (await hasCustomerReplacementForInvoice(tx, scope, invoiceId))
+    throw new DomainError("RETURN_REPLACEMENT_CORRECTION_CONFLICT", 409);
   // A receipt's own payment is part of its posting, not a separate payment.
   const own =
     invoice.kind === "receipt"

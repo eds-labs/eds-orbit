@@ -17,6 +17,7 @@ export const logisticsModule: ServerModule = {
     "LogisticsReturnReceiptLine",
     "LogisticsReturnDisposition",
     "LogisticsReturnDispositionLine",
+    "LogisticsReturnReplacement",
     "LogisticsDirectFulfillment",
   ],
 };

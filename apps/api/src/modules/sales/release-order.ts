@@ -59,6 +59,7 @@ const orderReleaseSelect = {
   releaseSnapshot: true,
   releaseVersion: true,
   immediateSale: true,
+  noChargeReplacement: true,
 } satisfies Prisma.FinanceSaleOrderSelect;
 type ReleaseOrder = Prisma.FinanceSaleOrderGetPayload<{
   select: typeof orderReleaseSelect;
@@ -246,6 +247,8 @@ async function prepareOrderRelease(
 }
 
 function requireReleaseLane(order: ReleaseOrder, immediateSale: boolean) {
+  if (order.noChargeReplacement)
+    throw new DomainError("SALES_REPLACEMENT_ORDER_IMMUTABLE", 409);
   if (order.immediateSale !== immediateSale)
     throw new DomainError("SALES_IMMEDIATE_SALE_REQUIRED", 409);
 }

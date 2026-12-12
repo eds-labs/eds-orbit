@@ -128,9 +128,9 @@ async function compatibility(tx: DbTx, s: Scope, order: Order) {
         ...new Set(order.lines.map(({ taxBasisPoints }) => taxBasisPoints)),
       ].sort((a, b) => a - b),
     },
-    accountingProfile: [
-      ...new Set(order.lines.map(({ categoryId }) => categoryId ?? "")),
-    ].sort(),
+    accountingProfile: order.noChargeReplacement
+      ? { kind: "noChargeReplacement" }
+      : [...new Set(order.lines.map(({ categoryId }) => categoryId ?? ""))].sort(),
     paymentConditions: snapshot.paymentConditions ?? null,
     deliveryTerms: source.deliveryDetails,
   };

@@ -52,6 +52,7 @@ async function directOrder(tx: DbTx, scope: Scope, orderId: string) {
       status: true,
       destination: true,
       directFulfillment: true,
+      noChargeReplacement: true,
     },
   });
   if (!order) throw new DomainError("NOT_FOUND", 404);
@@ -222,6 +223,8 @@ export async function claimDirectOrder(
 
   const order = await directOrder(tx, scope, orderId);
   requireReleased(order);
+  if (order.noChargeReplacement)
+    throw new DomainError("ORDER_NOT_ELIGIBLE_FOR_DIRECT_FULFILLMENT", 409);
   if (order.version !== expectedVersion)
     throw new DomainError("ORDER_VERSION_CONFLICT", 409);
   if (order.directFulfillment)
@@ -351,6 +354,8 @@ export async function readDirectOrderRequest(
     return { ...base, canRequest: false, blockReason: "permission_required" };
   if (order.directFulfillment)
     return { ...base, canRequest: false, blockReason: "already_claimed" };
+  if (order.noChargeReplacement)
+    return { ...base, canRequest: false, blockReason: "mixed_order" };
   if (!isReleased(order))
     return { ...base, canRequest: false, blockReason: "not_released" };
   if (order.status !== "open")

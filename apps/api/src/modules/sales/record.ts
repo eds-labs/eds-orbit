@@ -24,7 +24,15 @@ import {
   readIssuedInvoiceSettlements,
   readIssuedPaymentStates,
 } from "../finance/contract.ts";
-import { readSalesReturnReferences } from "../logistics/contract.ts";
+import {
+  readSalesCustomerReplacementLinks,
+  readSalesReturnReferences,
+} from "../logistics/contract.ts";
+import { customerReplacement } from "../../../../../packages/schemas/src/customer-return-replacement.ts";
+import {
+  readCustomerReplacementOrder,
+  readCustomerReplacementOrderReferences,
+} from "./customer-replacements.ts";
 import { offerDeliveryDetails } from "./delivery-details.ts";
 import { offerSnapshot, orderOutstanding } from "./service.ts";
 import {
@@ -309,6 +317,37 @@ async function invoiceAllocations(tx: DbTx, s: Scope, invoiceId: string) {
   }));
 }
 
+async function orderReplacementReferences(tx: DbTx, s: Scope, orderId: string) {
+  const links = await readSalesCustomerReplacementLinks(tx, s, orderId);
+  if (!links.length) return [];
+  const original = await readCustomerReplacementOrderReferences(
+    tx,
+    s,
+    links.map(({ originalOrderId }) => originalOrderId),
+  );
+  const replacements = await Promise.all(
+    links.map(async ({ approvedAt, ...link }) => {
+      const originalOrderReference = original.get(link.originalOrderId);
+      if (!originalOrderReference) return null;
+      const fulfillment = await readCustomerReplacementOrder(
+        tx,
+        s,
+        link.replacementOrderId,
+        link.replacementOrderLineId,
+      );
+      return fulfillment
+        ? customerReplacement.parse({
+            ...link,
+            approvedAt,
+            originalOrderReference,
+            fulfillment,
+          })
+        : null;
+    }),
+  );
+  return replacements.filter((entry) => entry !== null);
+}
+
 /** One native Sales record, after current Sales authorization. */
 export async function readSalesRecord(
   tx: DbTx,
@@ -364,6 +403,7 @@ export async function readSalesRecord(
             releasedAt: true,
             directFulfillment: true,
             immediateSale: true,
+            noChargeReplacement: true,
             destination: true,
             version: true,
             draftSnapshot: true,
@@ -443,6 +483,7 @@ export async function readSalesRecord(
       const proofOnly = new Set(positions.filter((line) =>
         requiresServiceProof(line.performed, proofEligible.get(line.id), serviceDestination),
       ).map(({ id }) => id));
+      const replacements = await orderReplacementReferences(tx, s, id);
       const serviceOnly = !order.directFulfillment &&
         positions.length > 0 &&
         positions.every(({ id }) => proofOnly.has(id));
@@ -465,13 +506,15 @@ export async function readSalesRecord(
           },
         }),
         orderVersion: order.version,
+        ...(replacements.length && { replacements }),
+        ...(order.noChargeReplacement && { noChargeReplacement: true as const }),
         ...(serviceOnly && { serviceOnly }),
         ...(order.immediateSale && { immediateSale: true as const }),
         promisedDeliveryOn,
         reservationAvailable: !order.directFulfillment &&
           positions.some((line) => line.itemId !== null || line.setVersionId !== null),
         orderChangeAvailable:
-          order.status === "open" && !order.directFulfillment &&
+          order.status === "open" && !order.directFulfillment && !order.noChargeReplacement &&
           positions.some((line) => compareSalesQuantities(orderOutstanding(line), 0) > 0),
         paymentConditions: z.object({ paymentConditions: selectedPaymentConditions.optional() })
           .safeParse(source.snapshot).data?.paymentConditions,
@@ -486,7 +529,9 @@ export async function readSalesRecord(
         documentAddresses,
         draftAddress: source.offer
           ? undefined
-          : directAddress.parse(source.snapshot).address,
+          : order.noChargeReplacement
+            ? directAddress.safeParse(source.snapshot).data?.address
+            : directAddress.parse(source.snapshot).address,
         deliveryDetails: source.deliveryDetails ?? undefined,
         relatedDocuments: await orderDocuments(tx, s, id, positions.map((line) => line.id)),
         lines: positions.map(
@@ -559,7 +604,7 @@ export async function readSalesRecord(
       ];
       const orders = await tx.financeSaleOrder.findMany({
         where: { ...tenant, id: { in: sourceIds } },
-        select: { id: true, externalKey: true, ...orderSourceSelect },
+        select: { id: true, externalKey: true, noChargeReplacement: true, ...orderSourceSelect },
       });
       const order = found(
         orders.find(({ id }) => id === delivery.orderId) ?? null,
@@ -650,10 +695,14 @@ export async function readSalesRecord(
             ? "delivery"
             : "service",
         deliveryDestination,
+        ...(orders.every(({ noChargeReplacement }) => noChargeReplacement) &&
+          { noChargeReplacement: true as const }),
         ...(shipping ? { documentAddresses: { shipping } } : {}),
         draftAddress: source.offer
           ? undefined
-          : directAddress.parse(source.snapshot).address,
+          : order.noChargeReplacement
+            ? directAddress.safeParse(source.snapshot).data?.address
+            : directAddress.parse(source.snapshot).address,
         deliveryDetails: source.deliveryDetails ?? undefined,
         ...(documents.length && { relatedDocuments: documents }),
         source: reference,

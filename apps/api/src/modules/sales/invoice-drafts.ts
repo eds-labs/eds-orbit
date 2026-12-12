@@ -97,6 +97,8 @@ const unavailable = () =>
 const conflict = () => new DomainError("SALES_INVOICE_DRAFT_CONFLICT", 409);
 const immediateSource = () =>
   new DomainError("SALES_IMMEDIATE_SALE_INVOICE_FIXED", 409);
+const replacementSource = () =>
+  new DomainError("SALES_REPLACEMENT_NOT_INVOICEABLE", 409);
 
 const groupIncompatible = () =>
   new DomainError("SALES_INVOICE_DRAFT_GROUP_INCOMPATIBLE", 409);
@@ -234,9 +236,12 @@ async function resolveContext(
       releaseCompanyId: true,
       releaseVersion: true,
       immediateSale: true,
+      noChargeReplacement: true,
     },
   });
   if (orders.length !== orderIds.length) throw unavailable();
+  if (orders.some(({ noChargeReplacement }) => noChargeReplacement))
+    throw replacementSource();
   if (!allowImmediateSale && orders.some(({ immediateSale }) => immediateSale))
     throw immediateSource();
 
@@ -661,6 +666,7 @@ async function resolveServiceContext(tx: DbTx, s: Scope, proofId: string) {
       releaseCompanyId: true,
       releaseVersion: true,
       immediateSale: true,
+      noChargeReplacement: true,
     },
   });
   const sold = await tx.financeSaleLine.findFirst({
@@ -668,6 +674,7 @@ async function resolveServiceContext(tx: DbTx, s: Scope, proofId: string) {
     select: serviceLineSelect,
   });
   if (!order || !sold) throw unavailable();
+  if (order.noChargeReplacement) throw replacementSource();
   if (order.immediateSale) throw immediateSource();
 
   const source = await orderSource(tx, s, order, proof.orderRevision);
@@ -1019,6 +1026,7 @@ const unavailableSourceCodes = new Set([
   "NOT_FOUND",
   "SALES_INVOICE_DRAFT_SOURCE_UNAVAILABLE",
   "SALES_IMMEDIATE_SALE_INVOICE_FIXED",
+  "SALES_REPLACEMENT_NOT_INVOICEABLE",
   "SALES_INVOICE_DRAFT_SOURCE_UNVERIFIED",
   "SALES_INVOICE_DRAFT_CURRENCY_MISMATCH",
   "SALES_INVOICE_DRAFT_QUANTITY_UNAVAILABLE",

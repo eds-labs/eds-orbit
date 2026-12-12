@@ -43,6 +43,7 @@ const actor: Scope = { workspaceId, projectId, userId: "owner", role: "owner" };
 const issueDate = "2026-01-02";
 const description = "Small original line";
 const stored: Array<Record<string, unknown>> = [];
+const replacementBlocked: Array<{ originalDeliveryId: string; originalOrderLineId: string }> = [];
 const original = {
   id: originalInvoiceId,
   invoiceId: financeInvoiceId,
@@ -90,6 +91,7 @@ const tx = {
       },
     ],
   },
+  logisticsReturnReplacement: { findMany: async () => [...replacementBlocked] },
   salesInvoiceCorrection: {
     count: async () => stored.length,
     findFirst: async ({ where }: { where: { requestId: string } }) =>
@@ -134,6 +136,7 @@ const value: SalesInvoiceCorrectionPreviewInput = {
 
 beforeEach(() => {
   stored.length = 0;
+  replacementBlocked.length = 0;
   vi.resetAllMocks();
   finance.canPostIssuedDocument.mockResolvedValue(true);
   finance.readSalesInvoiceCorrectionTarget.mockResolvedValue(target);
@@ -177,6 +180,29 @@ async function reviewAndBook(draft: SalesInvoiceCorrectionPreviewInput) {
 }
 
 describe("verified Sales corrections", () => {
+  it("keeps an exclusive replacement source out of correction proposals and stale bookings", async () => {
+    const { approvalHash } = await previewSalesInvoiceCorrection(
+      tx,
+      actor,
+      originalInvoiceId,
+      quantity,
+    );
+    replacementBlocked.push({ originalDeliveryId: deliveryId, originalOrderLineId: orderLineId });
+    expect(await readSalesInvoiceCorrections(tx, actor, originalInvoiceId)).toMatchObject({
+      canBook: false,
+      lines: [],
+    });
+    await expect(
+      bookSalesInvoiceCorrection(tx, actor, originalInvoiceId, {
+        ...quantity,
+        approvalHash,
+        requestId: randomUUID(),
+        confirmed: true,
+      }),
+    ).rejects.toMatchObject({ code: "RETURN_REPLACEMENT_CORRECTION_CONFLICT" });
+    expect(finance.postSalesInvoiceCorrection).not.toHaveBeenCalled();
+  });
+
   it("uses the frozen source, exact cumulative tax and original Finance position", async () => {
     const seen = [];
     for (let correction = 0; correction < 3; correction += 1) {

@@ -1676,6 +1676,7 @@ export async function cancelRemainder(
   const partial = i && "quantity" in i ? i : null;
   const lineId = i?.lineId?.toLowerCase();
   const order = await orderView(tx, s, orderId);
+  if (order.noChargeReplacement) fail("SALES_REPLACEMENT_ORDER_IMMUTABLE");
   const requestHash = hash(partial ? { orderId, ...partial } : { orderId });
   const prefix = partial
     ? `cancel-partial:${hash(partial.externalKey)}:`
@@ -1811,6 +1812,7 @@ export async function issueDelivery(
   )
     fail("CONSOLIDATED_DELIVERY_REQUIRES_INVOICE_ALLOCATION");
   const order = await orderView(tx, s, delivery.orderId);
+  if (order.noChargeReplacement) fail("SALES_REPLACEMENT_NOT_INVOICEABLE");
   if (order.immediateSale)
     throw new DomainError("SALES_IMMEDIATE_SALE_INVOICE_REQUIRED", 409);
   const source = await readOrderSource(

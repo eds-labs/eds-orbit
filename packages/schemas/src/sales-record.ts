@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { customerReplacement } from "./customer-return-replacement.ts";
 import {
   issuedInstallment,
   paymentTermSnapshot,
@@ -92,6 +93,8 @@ export const salesRecordView = z.object({
   reservationAvailable: z.boolean().optional(),
   serviceOnly: z.boolean().optional(),
   immediateSale: z.literal(true).optional(),
+  noChargeReplacement: z.literal(true).optional(),
+  replacements: z.array(customerReplacement).optional(),
   invoiceImmediateSale: salesImmediateSaleReference.optional(),
   paymentConditions: selectedPaymentConditions.optional(),
   release: z

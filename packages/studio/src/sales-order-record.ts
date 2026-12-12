@@ -31,6 +31,7 @@ export const salesOrderStudioComponentIds = {
   positions: "sales.order.positions",
   serviceProofs: "sales.order.service-proofs",
   documents: "sales.order.documents",
+  replacements: "sales.order.replacements",
   payments: "sales.order.payments",
   revisionHistory: "sales.order.revision-history",
   reservations: "sales.order.reservations",
@@ -196,6 +197,17 @@ const sectionMetadata = {
     category: "table",
     permission: salesRead,
     dataNeeds: ["sales.order.documents"],
+  },
+  replacements: {
+    label: text("Ersatzlieferungen", "Replacements"),
+    icon: "documents",
+    description: text(
+      "Freigegebene Ersatzansprüche mit eigenem Auftrag und verknüpften Lieferungen.",
+      "Approved replacement claims with their order and linked deliveries.",
+    ),
+    category: "table",
+    permission: salesRead,
+    dataNeeds: ["sales.order.replacements"],
   },
   revisionHistory: {
     label: text("Auftragshistorie", "Order history"),
@@ -420,6 +432,19 @@ export function hasSalesOrderServiceProofPlacement(layout: StudioLayout) {
   );
 }
 
+export function hasSalesOrderReplacementPlacement(
+  layout: StudioLayout,
+  reachable: (node: StudioNode) => boolean = (node) => !node.rule,
+) {
+  return [...walkStudioNodes(layout.nodes)].some(
+    ({ node, ancestors }) =>
+      node.kind === "registered" &&
+      node.componentId === salesOrderStudioComponentIds.replacements &&
+      reachable(node) &&
+      ancestors.every(reachable),
+  );
+}
+
 export function salesOrderFulfillmentPlacement(
   layout: StudioLayout,
   reachable: (node: StudioNode) => boolean = (node) => !node.rule,
@@ -459,7 +484,7 @@ function orderQuickLayout(
                 id: `${section}-content`,
                 kind: "tabContent",
                 span: 12,
-                children: orderSectionContent(section),
+                children: orderSectionContent(section, includeReadSections),
               },
             ],
           }),
@@ -504,7 +529,7 @@ function orderStandardLayout(
             span: 12,
             ...(section === defaultSection && { isDefault: true }),
             ...sectionRule(section),
-            children: orderSectionContent(section),
+            children: orderSectionContent(section, includeReadSections),
           }),
         ),
       },
@@ -512,8 +537,13 @@ function orderStandardLayout(
   };
 }
 
-function orderSectionContent(section: Section): StudioNode[] {
+function orderSectionContent(
+  section: Section,
+  includeReadSections: boolean,
+): StudioNode[] {
   const content = sectionContent(section);
+  if (section === "documents" && includeReadSections)
+    content.push(...sectionContent("replacements"));
   if (section === "positions") {
     content.push(
       {

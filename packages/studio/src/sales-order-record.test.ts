@@ -12,6 +12,7 @@ import {
   canUseSalesOrderDraftStudioLayout,
   salesOrderFulfillmentPlacement,
   hasSalesOrderReservationPlacement,
+  hasSalesOrderReplacementPlacement,
   hasSalesOrderRevisionHistoryPlacement,
   hasSalesOrderServiceProofPlacement,
   salesOrderDraftAddressEditorId,
@@ -126,6 +127,33 @@ describe("AP08.02 Sales order Studio registry", () => {
         ok: true,
         layout: { schemaVersion: 2, layoutType: "form", nodes },
       });
+    },
+  );
+
+  it.each(variants)(
+    "registers read-only replacement claims in Documents with a native fallback for $view.key",
+    ({ view }) => {
+      expect(
+        view.complexComponents.find(
+          ({ id }) => id === salesOrderStudioComponentIds.replacements,
+        ),
+      ).toMatchObject({
+        modes: ["view"],
+        permission: "sales.read",
+        preview: "synthetic",
+        state: "none",
+        dataNeeds: ["sales.order.replacements"],
+      });
+      const legacy = structuredClone(view.standardLayout);
+      expect(hasSalesOrderReplacementPlacement(legacy)).toBe(true);
+      for (const { node } of walkStudioNodes(legacy.nodes)) {
+        if ("children" in node)
+          node.children = node.children.filter(
+            ({ id }) => id !== "panel-replacements",
+          );
+      }
+      expect(hasSalesOrderReplacementPlacement(legacy)).toBe(false);
+      expect(validateStudioLayout(view, legacy, "publish").ok).toBe(true);
     },
   );
 
@@ -249,7 +277,8 @@ describe("AP08.02 Sales order Studio registry", () => {
         id !== salesOrderStudioComponentIds.revisionHistory &&
         id !== salesOrderStudioComponentIds.reservations &&
         id !== salesOrderStudioComponentIds.fulfillmentReferences &&
-        id !== salesOrderStudioComponentIds.serviceProofs,
+        id !== salesOrderStudioComponentIds.serviceProofs &&
+        id !== salesOrderStudioComponentIds.replacements,
     );
     expect(coverage.components.map(({ id }: { id: string }) => id)).toEqual(
       originalReadComponents.map(({ id }) => id),

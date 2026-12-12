@@ -166,6 +166,14 @@ describe("Logistics return controls in Studio", () => {
             preview: "synthetic",
             dataNeeds: ["logistics.return.inspection"],
           },
+          {
+            id: logisticsReturnComponentIds.replacement,
+            permission: "logistics.read",
+            modes: ["view"],
+            state: "none",
+            preview: "synthetic",
+            dataNeeds: ["logistics.return.replacement"],
+          },
         ],
       });
       expect(view.fields.map(({ id }) => id).sort()).toEqual(
@@ -190,12 +198,16 @@ describe("Logistics return controls in Studio", () => {
           expect.objectContaining({
             componentId: logisticsReturnComponentIds.inspection,
           }),
+          expect.objectContaining({
+            componentId: logisticsReturnComponentIds.replacement,
+          }),
         ]);
         const legacyPublication = structuredClone(layout);
         for (const { node } of walkStudioNodes(legacyPublication.nodes)) {
           if ("children" in node && node.children)
             node.children = node.children.filter(
-              ({ id }) => id !== "panel-inspection",
+              ({ id }) =>
+                id !== "panel-replacement" && id !== "panel-inspection",
             );
         }
         expect(

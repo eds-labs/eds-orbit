@@ -52,6 +52,10 @@ import {
 import { useFinanceAccess } from "./access";
 import { financePath } from "./api";
 import { ReturnDispositionAction, ReturnInspection } from "./return-inspection";
+import {
+  ReturnReplacementAction,
+  ReturnReplacementDetails,
+} from "./return-replacement";
 import { shipmentHref } from "./return-links";
 import { useReturnOperation } from "./return-operations";
 
@@ -86,6 +90,8 @@ const labels = {
       "Die Ware wird in den nicht verkäuflichen Prüfbestand gebucht.",
     inspection: "Prüfung und Disposition",
     dispositionSaved: "Disposition gebucht.",
+    replacement: "Ersatzlieferungen",
+    replacementSaved: "Ersatzauftrag freigegeben.",
     bookingDenied:
       "Bestandsbuchungen erfordern Buchungsrecht in Logistik und Bestand.",
     cancel: "Abbrechen",
@@ -130,6 +136,8 @@ const labels = {
     inspectionStock: "The goods will enter non-sellable inspection stock.",
     inspection: "Inspection and disposition",
     dispositionSaved: "Disposition recorded.",
+    replacement: "Replacements",
+    replacementSaved: "Replacement order approved.",
     bookingDenied:
       "Stock bookings require booking access in Logistics and Inventory.",
     cancel: "Cancel",
@@ -180,9 +188,9 @@ export function ReturnRecord({
       ? detail.data
       : null;
   const error = detail.errorPath === base ? detail.error : null;
-  const [booked, setBooked] = useState<"saved" | "dispositionSaved" | null>(
-    null,
-  );
+  const [booked, setBooked] = useState<
+    "saved" | "dispositionSaved" | "replacementSaved" | null
+  >(null);
   const copy = labels[locale];
   function onBooked(message: NonNullable<typeof booked>) {
     setBooked(message);
@@ -217,6 +225,7 @@ export function ReturnRecord({
           refresh={detail.refresh}
           onReceipt={() => onBooked("saved")}
           onDisposition={() => onBooked("dispositionSaved")}
+          onReplacement={() => onBooked("replacementSaved")}
         />
       ) : (
         <Loading />
@@ -235,6 +244,7 @@ function ReturnLayout({
   refresh,
   onReceipt,
   onDisposition,
+  onReplacement,
 }: {
   record: LogisticsReturnDetail;
   quick: boolean;
@@ -245,6 +255,7 @@ function ReturnLayout({
   refresh: () => void;
   onReceipt: () => void;
   onDisposition: () => void;
+  onReplacement: () => void;
 }) {
   const { project, locale } = useWorkspace();
   const { features, hrefOf } = useShell();
@@ -268,7 +279,10 @@ function ReturnLayout({
     view,
     mode: "view",
     canRead: (field) => field.readPermission === "logistics.read",
-    canReadComponent: (component) => component.permission === "logistics.read",
+    canReadComponent: (component) =>
+      component.permission === "logistics.read" &&
+      (component.id !== logisticsReturnComponentIds.replacement ||
+        Boolean(record.replacement)),
   };
   const layout = studio.layout?.nodes.some((node) =>
     studioNodeReachable(node, access),
@@ -320,6 +334,9 @@ function ReturnLayout({
     ),
     [logisticsReturnComponentIds.inspection]: (
       <ReturnInspection record={record} />
+    ),
+    [logisticsReturnComponentIds.replacement]: record.replacement && (
+      <ReturnReplacementDetails replacement={record.replacement} />
     ),
   };
   const content = (
@@ -381,6 +398,15 @@ function ReturnLayout({
             refresh={refresh}
           />
         )}
+        {write && record.replacement && (
+          <ReturnReplacementAction
+            replacement={record.replacement}
+            caseId={record.id}
+            reference={record.reference}
+            path={`${path}/replacements`}
+            onApproved={onReplacement}
+          />
+        )}
         <ErpStudioLayoutTools
           projectId={project.id}
           locale={locale}
@@ -430,9 +456,11 @@ function ReturnLayout({
         [
           [logisticsReturnComponentIds.positions, copy.lines],
           [logisticsReturnComponentIds.inspection, copy.inspection],
+          [logisticsReturnComponentIds.replacement, copy.replacement],
         ] as const
       ).map(([componentId, title]) =>
-        registeredComponents.has(componentId) ? null : (
+        registeredComponents.has(componentId) ||
+        !components[componentId] ? null : (
           <details key={componentId} className="work-stack min-w-0">
             <summary className="min-h-11 cursor-pointer py-2">{title}</summary>
             {components[componentId]}

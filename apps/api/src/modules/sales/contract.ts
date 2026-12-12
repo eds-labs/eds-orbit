@@ -25,6 +25,19 @@ export {
   releaseDirectOrder,
 } from "./direct-fulfillment.ts";
 export { READ as SALES_READ, WRITE as SALES_WRITE } from "./permissions.ts";
+export {
+  assertCustomerReplacementSalesWrite,
+  canApproveCustomerReplacement,
+  createCustomerReplacement,
+  prepareCustomerReplacement,
+  readCustomerReplacementOrder,
+  readCustomerReplacementOrderReferences,
+} from "./customer-replacements.ts";
+export {
+  canCombineCustomerReplacement,
+  readCustomerReplacementFinancialState,
+} from "./invoice-corrections.ts";
+
 
 import { z } from "zod";
 import { setSnapshot } from "../../../../../packages/schemas/src/inventory-bundles.ts";
@@ -211,7 +224,7 @@ export async function fulfilmentReference(tx: DbTx, s: Scope, id: string) {
     delivery,
     order,
     companyId: source.companyId,
-    recipient: sources.has(delivery.id)
+    recipient: sources.has(delivery.id) || order.noChargeReplacement
       ? consolidatedRecipient(source.snapshot)
       : null,
     ...physical!,

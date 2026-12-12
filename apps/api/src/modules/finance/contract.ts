@@ -13,6 +13,7 @@ import { requireFinance } from "./gate.ts";
 import { FINANCE_READ, FINANCE_WRITE } from "./permissions.ts";
 import { bookingInput, createInvoice } from "./invoices.ts";
 import { readInvoiceSettlementLedger } from "./payments.ts";
+export { hasGenericCustomerReplacementFinanceConflict } from "./invoices.ts";
 export {
   assertSalesInvoiceCorrectionRead,
   postSalesInvoiceCorrection,

@@ -30,6 +30,7 @@ import {
   returnReceiptStockOrigin,
   returnStockComponents,
 } from "./return-inspection.ts";
+import { readReturnReplacementContext } from "./return-replacements.ts";
 import {
   insertReturnShipment,
   shipment,
@@ -253,7 +254,10 @@ export async function readReturnDetail(tx: DbTx, s: Scope, id: string) {
     reason: row.reason,
     customerMessage: row.customerMessage,
   };
-  const claims = await returnLines(tx, s, row.id);
+  const [claims, replacement] = await Promise.all([
+    returnLines(tx, s, row.id),
+    readReturnReplacementContext(tx, s, row),
+  ]);
   if (row.lineMode === "legacy" && !claims.length) {
     const original = shipmentPositions.parse(origin.lines);
     const label = await lineLabels(tx, s, original);
@@ -269,6 +273,7 @@ export async function readReturnDetail(tx: DbTx, s: Scope, id: string) {
         handling: null,
       })),
       receipts: [],
+      replacement,
       inspection: await readReturnInspection(
         tx,
         s,
@@ -306,6 +311,7 @@ export async function readReturnDetail(tx: DbTx, s: Scope, id: string) {
     receipts: receipts.map((receipt) =>
       receiptView(receipt, byReceipt.get(receipt.id) ?? [], claimsById),
     ),
+    replacement,
     inspection: await readReturnInspection(
       tx,
       s,

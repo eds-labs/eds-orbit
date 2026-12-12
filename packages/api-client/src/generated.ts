@@ -9540,6 +9540,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/finance/returns/{id}/replacements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/returns/:id/replacements */
+        get: operations["GET__api_projects__projectId_finance_returns__id_replacements"];
+        put?: never;
+        /** /api/projects/:projectId/finance/returns/:id/replacements */
+        post: operations["POST__api_projects__projectId_finance_returns__id_replacements"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/returns/{id}/replacements/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/returns/:id/replacements/preview */
+        post: operations["POST__api_projects__projectId_finance_returns__id_replacements_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/finance/returns/{id}/receipts": {
         parameters: {
             query?: never;
@@ -119889,6 +119924,66 @@ export interface operations {
                                 }[];
                             }[];
                         };
+                        replacement?: {
+                            canApprove: boolean;
+                            canCombine: boolean;
+                            eligible: {
+                                /** Format: uuid */
+                                dispositionLineId: string;
+                                /** Format: uuid */
+                                lineId: string;
+                                description: string;
+                                unitCode: null | string;
+                                inspectedQuantity: number;
+                                /** @enum {string} */
+                                inspectionResult?: "good" | "defective";
+                                /** Format: date-time */
+                                inspectedAt?: string;
+                                availableQuantity: number;
+                            }[];
+                            approvals: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                returnCaseId: string;
+                                returnReference?: string;
+                                /** Format: uuid */
+                                dispositionLineId: string;
+                                /** Format: uuid */
+                                originalOrderId: string;
+                                originalOrderReference: string;
+                                /** Format: uuid */
+                                originalOrderLineId: string;
+                                originalOrderRevision: number;
+                                /** Format: uuid */
+                                originalDeliveryId: string;
+                                /** Format: uuid */
+                                replacementOrderId: string;
+                                /** Format: uuid */
+                                replacementOrderLineId: string;
+                                quantity: number;
+                                unitCode: null | string;
+                                /** @enum {string} */
+                                resolution: "replacement_only" | "replacement_and_correction";
+                                /** Format: date-time */
+                                approvedAt: string;
+                                reason?: string;
+                                fulfillment: {
+                                    orderReference: string;
+                                    unitCode: string | null;
+                                    orderedQuantity: number | string;
+                                    reservedQuantity: number | string;
+                                    deliveredQuantity: number | string;
+                                    openQuantity: number | string;
+                                    shortageQuantity: (number | string) | null;
+                                    deliveries: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        reference: string;
+                                    }[];
+                                } | null;
+                            }[];
+                        };
                     };
                 };
             };
@@ -119970,6 +120065,66 @@ export interface operations {
                                     decision: "restock" | "keep_blocked" | "dispose";
                                     reason: string;
                                 }[];
+                            }[];
+                        };
+                        replacement?: {
+                            canApprove: boolean;
+                            canCombine: boolean;
+                            eligible: {
+                                /** Format: uuid */
+                                dispositionLineId: string;
+                                /** Format: uuid */
+                                lineId: string;
+                                description: string;
+                                unitCode: null | string;
+                                inspectedQuantity: number;
+                                /** @enum {string} */
+                                inspectionResult?: "good" | "defective";
+                                /** Format: date-time */
+                                inspectedAt?: string;
+                                availableQuantity: number;
+                            }[];
+                            approvals: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                returnCaseId: string;
+                                returnReference?: string;
+                                /** Format: uuid */
+                                dispositionLineId: string;
+                                /** Format: uuid */
+                                originalOrderId: string;
+                                originalOrderReference: string;
+                                /** Format: uuid */
+                                originalOrderLineId: string;
+                                originalOrderRevision: number;
+                                /** Format: uuid */
+                                originalDeliveryId: string;
+                                /** Format: uuid */
+                                replacementOrderId: string;
+                                /** Format: uuid */
+                                replacementOrderLineId: string;
+                                quantity: number;
+                                unitCode: null | string;
+                                /** @enum {string} */
+                                resolution: "replacement_only" | "replacement_and_correction";
+                                /** Format: date-time */
+                                approvedAt: string;
+                                reason?: string;
+                                fulfillment: {
+                                    orderReference: string;
+                                    unitCode: string | null;
+                                    orderedQuantity: number | string;
+                                    reservedQuantity: number | string;
+                                    deliveredQuantity: number | string;
+                                    openQuantity: number | string;
+                                    shortageQuantity: (number | string) | null;
+                                    deliveries: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        reference: string;
+                                    }[];
+                                } | null;
                             }[];
                         };
                     };
@@ -120153,6 +120308,66 @@ export interface operations {
                                 }[];
                             }[];
                         };
+                        replacement?: {
+                            canApprove: boolean;
+                            canCombine: boolean;
+                            eligible: {
+                                /** Format: uuid */
+                                dispositionLineId: string;
+                                /** Format: uuid */
+                                lineId: string;
+                                description: string;
+                                unitCode: null | string;
+                                inspectedQuantity: number;
+                                /** @enum {string} */
+                                inspectionResult?: "good" | "defective";
+                                /** Format: date-time */
+                                inspectedAt?: string;
+                                availableQuantity: number;
+                            }[];
+                            approvals: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                returnCaseId: string;
+                                returnReference?: string;
+                                /** Format: uuid */
+                                dispositionLineId: string;
+                                /** Format: uuid */
+                                originalOrderId: string;
+                                originalOrderReference: string;
+                                /** Format: uuid */
+                                originalOrderLineId: string;
+                                originalOrderRevision: number;
+                                /** Format: uuid */
+                                originalDeliveryId: string;
+                                /** Format: uuid */
+                                replacementOrderId: string;
+                                /** Format: uuid */
+                                replacementOrderLineId: string;
+                                quantity: number;
+                                unitCode: null | string;
+                                /** @enum {string} */
+                                resolution: "replacement_only" | "replacement_and_correction";
+                                /** Format: date-time */
+                                approvedAt: string;
+                                reason?: string;
+                                fulfillment: {
+                                    orderReference: string;
+                                    unitCode: string | null;
+                                    orderedQuantity: number | string;
+                                    reservedQuantity: number | string;
+                                    deliveredQuantity: number | string;
+                                    openQuantity: number | string;
+                                    shortageQuantity: (number | string) | null;
+                                    deliveries: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        reference: string;
+                                    }[];
+                                } | null;
+                            }[];
+                        };
                     };
                 };
             };
@@ -120234,6 +120449,66 @@ export interface operations {
                                     decision: "restock" | "keep_blocked" | "dispose";
                                     reason: string;
                                 }[];
+                            }[];
+                        };
+                        replacement?: {
+                            canApprove: boolean;
+                            canCombine: boolean;
+                            eligible: {
+                                /** Format: uuid */
+                                dispositionLineId: string;
+                                /** Format: uuid */
+                                lineId: string;
+                                description: string;
+                                unitCode: null | string;
+                                inspectedQuantity: number;
+                                /** @enum {string} */
+                                inspectionResult?: "good" | "defective";
+                                /** Format: date-time */
+                                inspectedAt?: string;
+                                availableQuantity: number;
+                            }[];
+                            approvals: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                returnCaseId: string;
+                                returnReference?: string;
+                                /** Format: uuid */
+                                dispositionLineId: string;
+                                /** Format: uuid */
+                                originalOrderId: string;
+                                originalOrderReference: string;
+                                /** Format: uuid */
+                                originalOrderLineId: string;
+                                originalOrderRevision: number;
+                                /** Format: uuid */
+                                originalDeliveryId: string;
+                                /** Format: uuid */
+                                replacementOrderId: string;
+                                /** Format: uuid */
+                                replacementOrderLineId: string;
+                                quantity: number;
+                                unitCode: null | string;
+                                /** @enum {string} */
+                                resolution: "replacement_only" | "replacement_and_correction";
+                                /** Format: date-time */
+                                approvedAt: string;
+                                reason?: string;
+                                fulfillment: {
+                                    orderReference: string;
+                                    unitCode: string | null;
+                                    orderedQuantity: number | string;
+                                    reservedQuantity: number | string;
+                                    deliveredQuantity: number | string;
+                                    openQuantity: number | string;
+                                    shortageQuantity: (number | string) | null;
+                                    deliveries: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        reference: string;
+                                    }[];
+                                } | null;
                             }[];
                         };
                     };
@@ -120411,6 +120686,605 @@ export interface operations {
                             decision: "restock" | "keep_blocked" | "dispose";
                             reason: string;
                         }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_returns__id_replacements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        canApprove: boolean;
+                        canCombine: boolean;
+                        eligible: {
+                            /** Format: uuid */
+                            dispositionLineId: string;
+                            /** Format: uuid */
+                            lineId: string;
+                            description: string;
+                            unitCode: null | string;
+                            inspectedQuantity: number;
+                            /** @enum {string} */
+                            inspectionResult?: "good" | "defective";
+                            /** Format: date-time */
+                            inspectedAt?: string;
+                            availableQuantity: number;
+                        }[];
+                        approvals: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            returnCaseId: string;
+                            returnReference?: string;
+                            /** Format: uuid */
+                            dispositionLineId: string;
+                            /** Format: uuid */
+                            originalOrderId: string;
+                            originalOrderReference: string;
+                            /** Format: uuid */
+                            originalOrderLineId: string;
+                            originalOrderRevision: number;
+                            /** Format: uuid */
+                            originalDeliveryId: string;
+                            /** Format: uuid */
+                            replacementOrderId: string;
+                            /** Format: uuid */
+                            replacementOrderLineId: string;
+                            quantity: number;
+                            unitCode: null | string;
+                            /** @enum {string} */
+                            resolution: "replacement_only" | "replacement_and_correction";
+                            /** Format: date-time */
+                            approvedAt: string;
+                            reason?: string;
+                            fulfillment: {
+                                orderReference: string;
+                                unitCode: string | null;
+                                orderedQuantity: number | string;
+                                reservedQuantity: number | string;
+                                deliveredQuantity: number | string;
+                                openQuantity: number | string;
+                                shortageQuantity: (number | string) | null;
+                                deliveries: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    reference: string;
+                                }[];
+                            } | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        canApprove: boolean;
+                        canCombine: boolean;
+                        eligible: {
+                            /** Format: uuid */
+                            dispositionLineId: string;
+                            /** Format: uuid */
+                            lineId: string;
+                            description: string;
+                            unitCode: null | string;
+                            inspectedQuantity: number;
+                            /** @enum {string} */
+                            inspectionResult?: "good" | "defective";
+                            /** Format: date-time */
+                            inspectedAt?: string;
+                            availableQuantity: number;
+                        }[];
+                        approvals: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            returnCaseId: string;
+                            returnReference?: string;
+                            /** Format: uuid */
+                            dispositionLineId: string;
+                            /** Format: uuid */
+                            originalOrderId: string;
+                            originalOrderReference: string;
+                            /** Format: uuid */
+                            originalOrderLineId: string;
+                            originalOrderRevision: number;
+                            /** Format: uuid */
+                            originalDeliveryId: string;
+                            /** Format: uuid */
+                            replacementOrderId: string;
+                            /** Format: uuid */
+                            replacementOrderLineId: string;
+                            quantity: number;
+                            unitCode: null | string;
+                            /** @enum {string} */
+                            resolution: "replacement_only" | "replacement_and_correction";
+                            /** Format: date-time */
+                            approvedAt: string;
+                            reason?: string;
+                            fulfillment: {
+                                orderReference: string;
+                                unitCode: string | null;
+                                orderedQuantity: number | string;
+                                reservedQuantity: number | string;
+                                deliveredQuantity: number | string;
+                                openQuantity: number | string;
+                                shortageQuantity: (number | string) | null;
+                                deliveries: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    reference: string;
+                                }[];
+                            } | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_returns__id_replacements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    dispositionLineId: string;
+                    quantity: number;
+                    reason: string;
+                    /** @enum {string} */
+                    resolution: "replacement_only" | "replacement_and_correction";
+                    /** Format: uuid */
+                    requestId: string;
+                    approvalHash: string;
+                    /** @enum {boolean} */
+                    confirmed: true;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        returnCaseId: string;
+                        returnReference?: string;
+                        /** Format: uuid */
+                        dispositionLineId: string;
+                        /** Format: uuid */
+                        originalOrderId: string;
+                        originalOrderReference: string;
+                        /** Format: uuid */
+                        originalOrderLineId: string;
+                        originalOrderRevision: number;
+                        /** Format: uuid */
+                        originalDeliveryId: string;
+                        /** Format: uuid */
+                        replacementOrderId: string;
+                        /** Format: uuid */
+                        replacementOrderLineId: string;
+                        quantity: number;
+                        unitCode: null | string;
+                        /** @enum {string} */
+                        resolution: "replacement_only" | "replacement_and_correction";
+                        /** Format: date-time */
+                        approvedAt: string;
+                        reason?: string;
+                        fulfillment: {
+                            orderReference: string;
+                            unitCode: string | null;
+                            orderedQuantity: number | string;
+                            reservedQuantity: number | string;
+                            deliveredQuantity: number | string;
+                            openQuantity: number | string;
+                            shortageQuantity: (number | string) | null;
+                            deliveries: {
+                                /** Format: uuid */
+                                id: string;
+                                reference: string;
+                            }[];
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        returnCaseId: string;
+                        returnReference?: string;
+                        /** Format: uuid */
+                        dispositionLineId: string;
+                        /** Format: uuid */
+                        originalOrderId: string;
+                        originalOrderReference: string;
+                        /** Format: uuid */
+                        originalOrderLineId: string;
+                        originalOrderRevision: number;
+                        /** Format: uuid */
+                        originalDeliveryId: string;
+                        /** Format: uuid */
+                        replacementOrderId: string;
+                        /** Format: uuid */
+                        replacementOrderLineId: string;
+                        quantity: number;
+                        unitCode: null | string;
+                        /** @enum {string} */
+                        resolution: "replacement_only" | "replacement_and_correction";
+                        /** Format: date-time */
+                        approvedAt: string;
+                        reason?: string;
+                        fulfillment: {
+                            orderReference: string;
+                            unitCode: string | null;
+                            orderedQuantity: number | string;
+                            reservedQuantity: number | string;
+                            deliveredQuantity: number | string;
+                            openQuantity: number | string;
+                            shortageQuantity: (number | string) | null;
+                            deliveries: {
+                                /** Format: uuid */
+                                id: string;
+                                reference: string;
+                            }[];
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_returns__id_replacements_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    dispositionLineId: string;
+                    quantity: number;
+                    reason: string;
+                    /** @enum {string} */
+                    resolution: "replacement_only" | "replacement_and_correction";
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        dispositionLineId: string;
+                        quantity: number;
+                        reason: string;
+                        /** @enum {string} */
+                        resolution: "replacement_only" | "replacement_and_correction";
+                        approvalHash: string;
+                        /** Format: uuid */
+                        originalOrderId: string;
+                        originalOrderReference: string;
+                        financialConflict: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        dispositionLineId: string;
+                        quantity: number;
+                        reason: string;
+                        /** @enum {string} */
+                        resolution: "replacement_only" | "replacement_and_correction";
+                        approvalHash: string;
+                        /** Format: uuid */
+                        originalOrderId: string;
+                        originalOrderReference: string;
+                        financialConflict: boolean;
                     };
                 };
             };
@@ -189462,6 +190336,50 @@ export interface operations {
                             }[];
                             canRecordPayment: boolean;
                         };
+                        /** @enum {boolean} */
+                        noChargeReplacement?: true;
+                        replacements?: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            returnCaseId: string;
+                            returnReference?: string;
+                            /** Format: uuid */
+                            dispositionLineId: string;
+                            /** Format: uuid */
+                            originalOrderId: string;
+                            originalOrderReference: string;
+                            /** Format: uuid */
+                            originalOrderLineId: string;
+                            originalOrderRevision: number;
+                            /** Format: uuid */
+                            originalDeliveryId: string;
+                            /** Format: uuid */
+                            replacementOrderId: string;
+                            /** Format: uuid */
+                            replacementOrderLineId: string;
+                            quantity: number;
+                            unitCode: null | string;
+                            /** @enum {string} */
+                            resolution: "replacement_only" | "replacement_and_correction";
+                            /** Format: date-time */
+                            approvedAt: string;
+                            reason?: string;
+                            fulfillment: {
+                                orderReference: string;
+                                unitCode: string | null;
+                                orderedQuantity: number | string;
+                                reservedQuantity: number | string;
+                                deliveredQuantity: number | string;
+                                openQuantity: number | string;
+                                shortageQuantity: (number | string) | null;
+                                deliveries: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    reference: string;
+                                }[];
+                            } | null;
+                        }[];
                     };
                 };
             };
@@ -189768,6 +190686,50 @@ export interface operations {
                             }[];
                             canRecordPayment: boolean;
                         };
+                        /** @enum {boolean} */
+                        noChargeReplacement?: true;
+                        replacements?: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            returnCaseId: string;
+                            returnReference?: string;
+                            /** Format: uuid */
+                            dispositionLineId: string;
+                            /** Format: uuid */
+                            originalOrderId: string;
+                            originalOrderReference: string;
+                            /** Format: uuid */
+                            originalOrderLineId: string;
+                            originalOrderRevision: number;
+                            /** Format: uuid */
+                            originalDeliveryId: string;
+                            /** Format: uuid */
+                            replacementOrderId: string;
+                            /** Format: uuid */
+                            replacementOrderLineId: string;
+                            quantity: number;
+                            unitCode: null | string;
+                            /** @enum {string} */
+                            resolution: "replacement_only" | "replacement_and_correction";
+                            /** Format: date-time */
+                            approvedAt: string;
+                            reason?: string;
+                            fulfillment: {
+                                orderReference: string;
+                                unitCode: string | null;
+                                orderedQuantity: number | string;
+                                reservedQuantity: number | string;
+                                deliveredQuantity: number | string;
+                                openQuantity: number | string;
+                                shortageQuantity: (number | string) | null;
+                                deliveries: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    reference: string;
+                                }[];
+                            } | null;
+                        }[];
                     };
                 };
             };

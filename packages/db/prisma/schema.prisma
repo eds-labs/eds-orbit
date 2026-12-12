@@ -4565,6 +4565,7 @@ version Int @default(1)
 model FinanceSaleOrder {
 directFulfillment Boolean @default(false)
 immediateSale Boolean @default(false)
+noChargeReplacement Boolean @default(false)
 destination Json?
 id String @id @db.Uuid
 workspaceId String @db.Uuid
@@ -5310,8 +5311,40 @@ model LogisticsReturnDispositionLine {
   decision      String
   reason        String
 
+  @@unique([workspaceId, projectId, returnCaseId, id], map: "logistics_return_disposition_line_scope_key")
   @@index([workspaceId, projectId, returnCaseId, dispositionId], map: "logistics_return_disposition_line_case_idx")
   @@index([receiptId, returnLineId], map: "logistics_return_disposition_line_receipt_idx")
+}
+
+/// An immutable no-charge fulfillment obligation from an inspected return position.
+model LogisticsReturnReplacement {
+  id                     String   @id @db.Uuid
+  workspaceId            String   @db.Uuid
+  projectId              String   @db.Uuid
+  returnCaseId           String   @db.Uuid
+  dispositionLineId      String   @db.Uuid
+  requestId              String   @db.Uuid
+  requestHash            String
+  originalDeliveryId     String   @db.Uuid
+  originalOrderId        String   @db.Uuid
+  originalOrderLineId    String   @db.Uuid
+  originalOrderRevision  Int
+  replacementOrderId     String   @db.Uuid
+  replacementOrderLineId String   @db.Uuid
+  quantity               Int
+  unitCode               String?
+  reason                 String
+  resolution             String
+  approvedAt             DateTime @default(now()) @db.Timestamptz(3)
+  approvedBy             String
+
+  @@unique([projectId, requestId], map: "logistics_replacement_request_key")
+  @@unique([projectId, replacementOrderId], map: "logistics_replacement_order_key")
+  @@unique([projectId, replacementOrderLineId], map: "logistics_replacement_order_line_key")
+  @@index([workspaceId, projectId, returnCaseId, approvedAt], map: "logistics_replacement_case_idx")
+  @@index([workspaceId, projectId, dispositionLineId], map: "logistics_replacement_inspection_idx")
+  @@index([workspaceId, projectId, originalDeliveryId, originalOrderLineId], map: "logistics_replacement_source_idx")
+  @@index([workspaceId, projectId, originalOrderId], map: "logistics_replacement_original_order_idx")
 }
 
 model CustomerPortalMember {
