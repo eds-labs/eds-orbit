@@ -20,6 +20,11 @@ import {
 import { readIssuedPaymentStates } from "../finance/contract.ts";
 import { offerDeliveryDetails } from "./delivery-details.ts";
 import { orderOutstanding } from "./service.ts";
+import {
+  deliveryPositionOrderId,
+  readDeliverySourceGroups,
+  recordedDeliveryPositions,
+} from "./delivery-sources.ts";
 import { orderSource } from "./operations-context.ts";
 import { readOrderConfirmation } from "./order-confirmations.ts";
 import {
@@ -85,15 +90,7 @@ const orderSourceSelect = {
   releaseCompanyId: true,
   releaseVersion: true,
 } as const;
-const deliveryLines = z
-  .array(
-    z.object({
-      lineId: z.uuid(),
-      quantity: salesLineQuantity,
-    }),
-  )
-  .max(100)
-  .catch([]);
+const deliveryLines = recordedDeliveryPositions.max(100).catch([]);
 
 function found<T>(row: T | null): T {
   if (!row) throw new DomainError("NOT_FOUND", 404);
@@ -118,11 +115,18 @@ async function orderDocuments(
     }>
   >`
     WITH deliveries AS (
-      SELECT id, "externalKey", "createdAt", "deliveredOn"
-      FROM "FinanceDelivery"
-      WHERE "workspaceId" = ${s.workspaceId}::uuid
-        AND "projectId" = ${s.projectId}::uuid
-        AND "orderId" = ${orderId}::uuid
+      SELECT delivery.id, delivery."externalKey", delivery."createdAt", delivery."deliveredOn"
+      FROM "FinanceDelivery" delivery
+      WHERE delivery."workspaceId" = ${s.workspaceId}::uuid
+        AND delivery."projectId" = ${s.projectId}::uuid
+        AND (
+          delivery."orderId" = ${orderId}::uuid OR EXISTS (
+            SELECT 1 FROM "SalesDeliverySource" source
+            WHERE (source."workspaceId", source."projectId", source."deliveryId") =
+                  (delivery."workspaceId", delivery."projectId", delivery.id)
+              AND source."orderId" = ${orderId}::uuid
+          )
+        )
     )
     SELECT 'delivery' AS kind, id, "externalKey" AS reference, "createdAt",
            to_char("deliveredOn", 'YYYY-MM-DD') AS "documentDate", NULL::uuid AS "financeId"
@@ -362,29 +366,66 @@ export async function readSalesRecord(
           },
         }),
       );
+      const recordedSources = (
+        await readDeliverySourceGroups(tx, s, [{ id }])
+      ).get(id);
+      const sourceIds = [
+        ...new Set([
+          delivery.orderId,
+          ...(recordedSources ?? []).map(({ orderId }) => orderId),
+        ]),
+      ];
+      const orders = await tx.financeSaleOrder.findMany({
+        where: { ...tenant, id: { in: sourceIds } },
+        select: { id: true, externalKey: true, ...orderSourceSelect },
+      });
       const order = found(
-        await tx.financeSaleOrder.findFirst({
-          where: { ...tenant, id: delivery.orderId },
-          select: { id: true, externalKey: true, ...orderSourceSelect },
+        orders.find(({ id }) => id === delivery.orderId) ?? null,
+      );
+      const contexts = await Promise.all(
+        orders.map(async (order) => {
+          const linked = recordedSources?.find(
+            ({ orderId }) => orderId === order.id,
+          );
+          const revision = linked
+            ? linked.orderRevision
+            : delivery.orderRevision;
+          const source = await orderSource(tx, s, order, revision);
+          return {
+            id: order.id,
+            source,
+            document: snapshot.parse(source.snapshot),
+            reference: {
+              kind: "order" as const,
+              id: order.id,
+              reference: linked?.orderReference ?? order.externalKey,
+              ...(revision !== null && { revision: source.orderRevision }),
+            },
+          };
         }),
       );
-      const source = await orderSource(
-        tx,
-        s,
-        order,
-        delivery.orderRevision ?? null,
+      const byOrder = new Map(contexts.map((context) => [context.id, context]));
+      const { source, document, reference } = found(
+        byOrder.get(order.id) ?? null,
       );
-      const document = snapshot.parse(source.snapshot);
       const shipping = document.documentAddresses?.shipping;
-      const lines = deliveryLines.parse(delivery.lines);
+      const lines = deliveryLines.parse(delivery.lines).flatMap((line) => {
+        const orderId = deliveryPositionOrderId(
+          line,
+          delivery,
+          recordedSources,
+        );
+        return orderId ? [{ ...line, orderId }] : [];
+      });
       const positions = await tx.financeSaleLine.findMany({
         where: {
           ...tenant,
-          orderId: order.id,
           id: { in: lines.map((line) => line.lineId) },
+          orderId: { in: sourceIds },
         },
         select: {
           id: true,
+          orderId: true,
           position: true,
           description: true,
           articleName: true,
@@ -396,6 +437,13 @@ export async function readSalesRecord(
       const byId = new Map(
         positions.map((position) => [position.id, position]),
       );
+      const deliveredPositions = lines.flatMap((line) => {
+        const position = byId.get(line.lineId);
+        const context = byOrder.get(line.orderId);
+        return position?.orderId === line.orderId && context
+          ? [{ line, position, context }]
+          : [];
+      });
       // Preserve the booked destination, falling back to the pinned release for legacy deliveries.
       const deliveryDestination =
         delivery.destination === null
@@ -410,7 +458,9 @@ export async function readSalesRecord(
         documentDate: delivery.deliveredOn.toISOString().slice(0, 10),
         deliveryKind: delivery.directFulfillment
           ? "direct"
-          : positions.some(({ itemId, setVersionId }) => itemId || setVersionId)
+          : deliveredPositions.some(
+                ({ position }) => position.itemId || position.setVersionId,
+              )
             ? "delivery"
             : "service",
         deliveryDestination,
@@ -419,17 +469,15 @@ export async function readSalesRecord(
           ? undefined
           : directAddress.parse(source.snapshot).address,
         deliveryDetails: source.deliveryDetails ?? undefined,
-        source: {
-          kind: "order",
-          id: order.id,
-          reference: order.externalKey,
-          ...(delivery.orderRevision !== null && {
-            revision: source.orderRevision,
+        source: reference,
+        ...(recordedSources?.length && {
+          sources: recordedSources.flatMap(({ orderId }) => {
+            const context = byOrder.get(orderId);
+            return context ? [context.reference] : [];
           }),
-        },
-        lines: lines.flatMap(({ lineId, quantity }) => {
-          const position = byId.get(lineId.toLowerCase());
-          if (!position) return [];
+        }),
+        lines: deliveredPositions.map(({ line, position, context }) => {
+          const { quantity } = line;
           const basis = salesQuantitySnapshot.safeParse(
             position.unitSnapshot,
           ).data;
@@ -444,25 +492,25 @@ export async function readSalesRecord(
                     basis.denominator,
                   ),
           };
-          const sourceIndex = source.lineIds
-            ? source.lineIds.indexOf(position.id)
+          const sourceIndex = context.source.lineIds
+            ? context.source.lineIds.indexOf(position.id)
             : position.position;
-          const originalLine = document.lines[sourceIndex];
-          return [
-            {
-              id: position.id,
-              ...(position.position >= 0 && { position: position.position + 1 }),
-              description: position.description,
-              articleName: position.articleName ?? undefined,
-              quantity,
-              unit:
-                basis?.unitCode ??
-                originalLine?.unitSnapshot?.unitCode ??
-                originalLine?.unit ??
-                (position.setVersionId ? "set" : undefined),
-              unitSnapshot,
-            },
-          ];
+          const originalLine = context.document.lines[sourceIndex];
+          return {
+            id: position.id,
+            ...(position.position >= 0 && { position: position.position + 1 }),
+            description: position.description,
+            articleName: position.articleName ?? undefined,
+            quantity,
+            unit:
+              line.unit ??
+              basis?.unitCode ??
+              originalLine?.unitSnapshot?.unitCode ??
+              originalLine?.unit ??
+              (position.setVersionId ? "set" : undefined),
+            unitSnapshot,
+            ...(recordedSources?.length && { source: context.reference }),
+          };
         }),
       };
     }

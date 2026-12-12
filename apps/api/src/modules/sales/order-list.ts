@@ -188,17 +188,32 @@ export async function listSalesOrders(
         AND line."projectId" = ${s.projectId}::uuid
         AND line.quantity > line.delivered + line.canceled
     ),
+    delivery_references AS (
+      SELECT delivery.id, delivery."orderId"
+      FROM "FinanceDelivery" delivery
+      JOIN matching ON matching.id = delivery."orderId"
+      WHERE delivery."workspaceId" = ${s.workspaceId}::uuid
+        AND delivery."projectId" = ${s.projectId}::uuid
+      UNION ALL
+      SELECT source."deliveryId" AS id, source."orderId"
+      FROM "SalesDeliverySource" source
+      JOIN matching ON matching.id = source."orderId"
+      JOIN "FinanceDelivery" delivery
+        ON (source."workspaceId", source."projectId", source."deliveryId") =
+           (delivery."workspaceId", delivery."projectId", delivery.id)
+      WHERE source."workspaceId" = ${s.workspaceId}::uuid
+        AND source."projectId" = ${s.projectId}::uuid
+        AND source."orderId" <> delivery."orderId"
+    ),
     delivery_documents AS (
       SELECT delivery."orderId", issued.id AS "issuedId", issued."invoiceId",
              issued."invoiceId" IS NOT NULL OR
                COALESCE(issued.snapshot ->> 'total' !~ '^[0]+([.][0]+)?$', TRUE) AS payable
-      FROM "FinanceDelivery" delivery
-      JOIN matching ON matching.id = delivery."orderId"
+      FROM delivery_references delivery
       LEFT JOIN "FinanceIssuedInvoice" issued
-        ON (issued."workspaceId", issued."projectId", issued."deliveryId") =
-           (delivery."workspaceId", delivery."projectId", delivery.id)
-      WHERE delivery."workspaceId" = ${s.workspaceId}::uuid
-        AND delivery."projectId" = ${s.projectId}::uuid
+        ON issued."workspaceId" = ${s.workspaceId}::uuid
+        AND issued."projectId" = ${s.projectId}::uuid
+        AND issued."deliveryId" = delivery.id
     ),
     document_counts AS (
       SELECT "orderId", count(*)::int AS "deliveredCount",

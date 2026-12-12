@@ -24,6 +24,7 @@ import {
 import { financePath } from "./api";
 import { EarlyPaymentDiscountFields } from "@/platform/ui/early-payment-discount";
 import { DocumentAddressDetails } from "./document-address-fields";
+import { deliveryRecordHref } from "./delivery-record";
 import { formatMoney } from "@/platform/ui/money";
 import { useShell } from "@/platform/shell/shell-context";
 import { useFinanceAccess } from "./access";
@@ -93,6 +94,7 @@ type Order = {
     directFulfillment?: boolean;
     lines: Array<{
       lineId: string;
+      orderId?: string;
       quantity: SalesQuantity;
       unitSnapshot?: SalesQuantitySnapshot;
     }>;
@@ -979,6 +981,7 @@ export function SalesView() {
           })}
           {o.deliveries.map((d) => {
             const invoice = o.invoices.find((i) => i.deliveryId === d.id);
+            const consolidated = d.lines.some(({ orderId }) => orderId);
             const stockDelivery = d.lines.some(({ lineId }) =>
               o.lines.some(
                 (line) => line.id === lineId && isPhysicalLine(line),
@@ -992,10 +995,19 @@ export function SalesView() {
                         "Lieferschein für Direktversand",
                         "Dropshipping delivery note",
                       )
-                    : stockDelivery
-                      ? L("Lieferschein", "Delivery note")
-                      : L("Leistungsnachweis", "Service completion")}
+                    : consolidated
+                      ? L("Sammellieferschein", "Combined delivery note")
+                      : stockDelivery
+                        ? L("Lieferschein", "Delivery note")
+                        : L("Leistungsnachweis", "Service completion")}
                 </h3>
+                {consolidated && (
+                  <AppLink
+                    href={deliveryRecordHref(shell.hrefOf("sales-record"), d.id)}
+                  >
+                    {L("Sammellieferschein öffnen", "Open combined delivery note")}
+                  </AppLink>
+                )}
                 <ul>
                   {d.lines.map((line) => {
                     const orderLine = o.lines.find(
@@ -1033,7 +1045,7 @@ export function SalesView() {
                     </a>
                   </>
                 ) : (
-                  write && (
+                  write && !consolidated && (
                     <ActionForm
                       title="issue"
                       submit={L(

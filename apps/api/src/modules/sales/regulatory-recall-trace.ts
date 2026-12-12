@@ -14,16 +14,14 @@ import { requireModule } from "./gate.ts";
 import { READ } from "./permissions.ts";
 import { offerSnapshot } from "./service.ts";
 import { shipmentLineQuantity } from "./set-fulfilment.ts";
-import { salesLineQuantity } from "../../../../../packages/schemas/src/sales-line.ts";
+import {
+  deliveriesLinkedToOrders,
+  readDeliveryPositionBindings,
+} from "./delivery-sources.ts";
 import {
   compareSalesQuantities,
   normalizeSalesQuantity,
 } from "../../../../../packages/module-contracts/src/sales-quantities.ts";
-import { z } from "zod";
-
-const recordedSalesPositions = z.array(
-  z.object({ lineId: z.uuid(), quantity: salesLineQuantity }),
-);
 
 const CAP = 300;
 type Line = Prisma.FinanceSaleLineGetPayload<object> & {
@@ -157,13 +155,14 @@ export async function productRecallTrace(
   const orderIds = [
     ...new Set(lines.slice(0, CAP).map(({ orderId }) => orderId)),
   ];
+  const deliveryScope = await deliveriesLinkedToOrders(tx, scope, orderIds);
   const [orders, deliveries] = await Promise.all([
     tx.financeSaleOrder.findMany({
       where: { ...tenant, id: { in: orderIds } },
       select: { id: true, externalKey: true, status: true, offerId: true },
     }),
     tx.financeDelivery.findMany({
-      where: { ...tenant, orderId: { in: orderIds } },
+      where: deliveryScope,
       select: { orderId: true, id: true, externalKey: true, lines: true },
       orderBy: [{ createdAt: "desc" }, { id: "asc" }],
       take: CAP + 1,
@@ -221,17 +220,20 @@ export async function productRecallTrace(
         affected: reserved,
       });
   }
+  const deliveryPositions = await readDeliveryPositionBindings(
+    tx,
+    scope,
+    deliveries.slice(0, CAP),
+  );
   for (const delivery of deliveries.slice(0, CAP)) {
-    const lines = recordedSalesPositions.safeParse(delivery.lines);
-    if (!lines.success) {
+    const lines = deliveryPositions.get(delivery.id);
+    if (!lines) {
       unresolved++;
       continue;
     }
-    const affected = lines.data.flatMap(({ lineId, quantity }) => {
+    const affected = [...lines].flatMap(([lineId, { quantity, orderId }]) => {
       const line = lineMap.get(lineId);
-      return line && line.orderId === delivery.orderId
-        ? matches(line, quantity)
-        : [];
+      return line && line.orderId === orderId ? matches(line, quantity) : [];
     });
     if (affected.length)
       items.push({

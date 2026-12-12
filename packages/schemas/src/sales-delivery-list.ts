@@ -30,6 +30,17 @@ export const salesDeliveryListItem = z.strictObject({
   deliveredOn: z.iso.date(),
   orderRevision: z.int().positive().optional(),
   kind: z.enum(salesDeliveryKinds),
+  sources: z
+    .array(
+      z.strictObject({
+        orderId: z.uuid(),
+        orderReference: z.string(),
+        orderRevision: z.int().positive().optional(),
+      }),
+    )
+    .min(2)
+    .max(25)
+    .optional(),
 });
 
 export const salesDeliveryListView = z.strictObject({

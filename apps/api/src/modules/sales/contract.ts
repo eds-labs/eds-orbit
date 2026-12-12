@@ -40,9 +40,19 @@ import {
   shipmentLineQuantity,
   storedSetSnapshot,
 } from "./set-fulfilment.ts";
-import { salesLineQuantity } from "../../../../../packages/schemas/src/sales-line.ts";
+import { salesOrderDraftAddress } from "../../../../../packages/schemas/src/sales-order-draft.ts";
+import { salesDocumentAddresses } from "../../../../../packages/schemas/src/sales-document-addresses.ts";
+import {
+  deliveryPositionOrderId,
+  readDeliverySourceGroups,
+  recordedDeliveryPositions,
+} from "./delivery-sources.ts";
 import { wholeSalesQuantity } from "../../../../../packages/module-contracts/src/sales-quantities.ts";
-import { orderSource, regulatoryItems } from "./operations-context.ts";
+import {
+  orderSource,
+  readOrderSource,
+  regulatoryItems,
+} from "./operations-context.ts";
 export { fulfilmentPositions, shipmentLineQuantity } from "./set-fulfilment.ts";
 
 /** Logistics has already stored physical quantity for stock and whole sets for bundles. */
@@ -53,15 +63,48 @@ export function shipmentStockMovements(
   return fulfilmentPositions({ ...line, unitSnapshot: null }, quantity);
 }
 export { regulatoryItems, saleDestination } from "./operations-context.ts";
+export { readDeliveryPositionBindings } from "./delivery-sources.ts";
 async function readReference(tx: DbTx, s: Scope) {
   await requireModule(tx, s);
   const actor = await actorScope(s.workspaceId, s.projectId, s.userId);
   if (!actor) throw new DomainError("NOT_FOUND", 404);
   authorize(moduleScope(actor, "sales"), READ);
 }
-const recordedPositions = z.array(
-  z.object({ lineId: z.uuid(), quantity: salesLineQuantity }),
-);
+const storedRecipient = z.object({
+  recipient: z.object({
+    name: z.string(),
+    country: z.string(),
+    address: z.string(),
+  }),
+  documentAddresses: salesDocumentAddresses.optional(),
+  address: salesOrderDraftAddress.optional(),
+});
+
+function consolidatedRecipient(snapshot: unknown) {
+  const {
+    address: native,
+    documentAddresses,
+    recipient,
+  } = storedRecipient.parse(snapshot);
+  const shipping = documentAddresses?.shipping;
+  const address = shipping ?? native;
+  return {
+    name: shipping?.name ?? recipient.name,
+    country: address?.countryCode ?? recipient.country,
+    ...(address
+      ? {
+          street: [
+            [address.street, address.houseNumber].filter(Boolean).join(" "),
+            address.extra,
+          ]
+            .filter(Boolean)
+            .join("\n"),
+          postalCode: address.postalCode,
+          city: address.city,
+        }
+      : { rawAddress: recipient.address }),
+  };
+}
 
 function bundlePick(
   row: Parameters<typeof storedSetSnapshot>[0],
@@ -89,10 +132,13 @@ function bundlePick(
 async function physicalPositions(
   tx: DbTx,
   s: Scope,
-  deliveries: { orderId: string; lines: unknown }[],
+  deliveries: { id: string; orderId: string; lines: unknown }[],
+  sourceGroups?: Awaited<ReturnType<typeof readDeliverySourceGroups>>,
 ) {
+  const sources =
+    sourceGroups ?? (await readDeliverySourceGroups(tx, s, deliveries));
   const positions = deliveries.map((delivery) =>
-    recordedPositions.parse(delivery.lines),
+    recordedDeliveryPositions.parse(delivery.lines),
   );
   const lineIds = [...new Set(positions.flat().map(({ lineId }) => lineId))];
   const rows = lineIds.length
@@ -116,9 +162,16 @@ async function physicalPositions(
   return positions.map((lines, index) => {
     const shippable = [];
     const setPicking = [];
-    for (const { lineId, quantity } of lines) {
-      const row = physicalByLine.get(lineId.toLowerCase());
-      if (!row || row.orderId !== deliveries[index]!.orderId) continue;
+    const delivery = deliveries[index]!;
+    for (const position of lines) {
+      const { lineId, quantity } = position;
+      const orderId = deliveryPositionOrderId(
+        position,
+        delivery,
+        sources.get(delivery.id),
+      );
+      const row = physicalByLine.get(lineId);
+      if (!row || row.orderId !== orderId) continue;
       const physical = shipmentLineQuantity(row, quantity);
       shippable.push({ lineId: row.id, quantity: physical });
       const pick = bundlePick(row, physical);
@@ -131,24 +184,37 @@ async function physicalPositions(
 export async function fulfilmentReference(tx: DbTx, s: Scope, id: string) {
   await readReference(tx, s);
   const delivery = await tx.financeDelivery.findFirst({
-    where: { projectId: s.projectId, id },
+    where: { workspaceId: s.workspaceId, projectId: s.projectId, id },
   });
   const order =
     delivery &&
     (await tx.financeSaleOrder.findFirst({
-      where: { projectId: s.projectId, id: delivery.orderId },
+      where: {
+        workspaceId: s.workspaceId,
+        projectId: s.projectId,
+        id: delivery.orderId,
+      },
     }));
   if (!delivery || !order) throw new DomainError("NOT_FOUND", 404);
   if (delivery.directFulfillment)
     throw new DomainError("DELIVERY_DIRECT_FULFILLMENT", 409);
-  const { companyId } = await orderSource(
+  const source = await orderSource(
     tx,
     s,
     order,
     delivery.orderRevision ?? null,
   );
-  const [physical] = await physicalPositions(tx, s, [delivery]);
-  return { delivery, order, companyId, ...physical! };
+  const sources = await readDeliverySourceGroups(tx, s, [delivery]);
+  const [physical] = await physicalPositions(tx, s, [delivery], sources);
+  return {
+    delivery,
+    order,
+    companyId: source.companyId,
+    recipient: sources.has(delivery.id)
+      ? consolidatedRecipient(source.snapshot)
+      : null,
+    ...physical!,
+  };
 }
 /** An authorized Logistics action needs item identity, not access to Sales records. */
 export async function shipmentRegulatoryItems(
@@ -160,22 +226,34 @@ export async function shipmentRegulatoryItems(
   const tenant = { workspaceId: s.workspaceId, projectId: s.projectId };
   const delivery = await tx.financeDelivery.findFirst({
     where: { ...tenant, id: deliveryId },
-    select: { orderId: true, lines: true, destination: true },
+    select: {
+      id: true,
+      orderId: true,
+      orderRevision: true,
+      lines: true,
+      destination: true,
+    },
   });
   if (!delivery) throw new DomainError("NOT_FOUND", 404);
+  const sources = (await readDeliverySourceGroups(tx, s, [delivery])).get(
+    delivery.id,
+  );
   const known = new Map(
-    recordedPositions
-      .parse(delivery.lines)
-      .map(({ lineId, quantity }) => [lineId, quantity]),
+    recordedDeliveryPositions.parse(delivery.lines).flatMap((position) => {
+      const orderId = deliveryPositionOrderId(position, delivery, sources);
+      return orderId
+        ? [[position.lineId, { orderId, quantity: position.quantity }] as const]
+        : [];
+    }),
   );
   const lines = await tx.financeSaleLine.findMany({
     where: {
       ...tenant,
-      orderId: delivery.orderId,
       id: { in: positions.map((row) => row.lineId) },
     },
     select: {
       id: true,
+      orderId: true,
       articleId: true,
       itemId: true,
       setSnapshot: true,
@@ -183,21 +261,33 @@ export async function shipmentRegulatoryItems(
       unitSnapshot: true,
     },
   });
+  const byLine = new Map(lines.map((line) => [line.id, line]));
   const selected = positions.map(({ lineId, quantity }) => {
-    const line = lines.find(({ id }) => id === lineId);
-    const delivered = known.get(lineId);
+    const id = lineId.toLowerCase();
+    const line = byLine.get(id);
+    const delivered = known.get(id);
     if (
       !line ||
-      delivered === undefined ||
+      !delivered ||
+      line.orderId !== delivered.orderId ||
       (!line.itemId && !line.setSnapshot) ||
-      quantity > shipmentLineQuantity(line, delivered)
+      quantity > shipmentLineQuantity(line, delivered.quantity)
     )
       throw new DomainError("SHIPMENT_LINE_NOT_PHYSICAL", 409);
     return { line, quantity };
   });
+  const source = sources?.length
+    ? await readOrderSource(
+        tx,
+        s,
+        delivery.orderId,
+        delivery.orderRevision ?? null,
+      )
+    : null;
   return {
     items: await regulatoryItems(tx, s, selected, "base"),
     destination: delivery.destination,
+    recipient: source ? consolidatedRecipient(source.snapshot) : null,
   };
 }
 

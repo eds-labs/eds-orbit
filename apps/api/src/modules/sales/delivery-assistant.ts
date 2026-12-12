@@ -215,10 +215,15 @@ export async function readDeliveryAssistant(
   tx: DbTx,
   s: Scope,
   orderId: string,
+  sharedAvailability?: Map<string, number>,
 ): Promise<SalesDeliveryAssistant> {
   const { order, lines, stock } = await orderAndStock(tx, s, orderId);
   const free = balancesFor(stock);
-  const remaining = new Map(free);
+  const remaining = sharedAvailability ?? new Map(free);
+  if (sharedAvailability) {
+    for (const [id, quantity] of free)
+      if (!sharedAvailability.has(id)) sharedAvailability.set(id, quantity);
+  }
   return {
     orderId: order.id,
     orderReference: order.externalKey,
@@ -245,7 +250,7 @@ export async function readDeliveryAssistant(
   };
 }
 
-function normalized(
+export function normalizeDeliveryPreview(
   input: SalesDeliveryPreviewInput,
 ): SalesDeliveryPreviewInput {
   return {
@@ -259,18 +264,21 @@ function normalized(
   };
 }
 
-function assessmentState(assessments: ProductOperationAssessment[]) {
+export function deliveryAssessmentState(
+  assessments: ProductOperationAssessment[],
+) {
   return assessments.map(
     ({ action, configured, decision, issues, revisions }) =>
       hash({ action, configured, decision, issues, revisions }),
   );
 }
 
-async function prepare(
+export async function prepareDeliveryPlan(
   tx: DbTx,
   s: Scope,
   orderId: string,
   input: SalesDeliveryPreviewInput,
+  { assessDispatch = true }: { assessDispatch?: boolean } = {},
 ) {
   const { order, stock } = await orderAndStock(
     tx,
@@ -325,16 +333,18 @@ async function prepare(
         }),
       );
   }
-  const dispatchItems = await regulatoryItems(tx, s, selected);
-  if (dispatchItems.length)
-    assessments.push(
-      await assessProductOperation(tx, s, {
-        ...shared,
-        action: "dispatch",
-        items: dispatchItems,
-        shipment: input.transport ?? null,
-      }),
-    );
+  if (assessDispatch) {
+    const dispatchItems = await regulatoryItems(tx, s, selected);
+    if (dispatchItems.length)
+      assessments.push(
+        await assessProductOperation(tx, s, {
+          ...shared,
+          action: "dispatch",
+          items: dispatchItems,
+          shipment: input.transport ?? null,
+        }),
+      );
+  }
   for (const assessment of assessments)
     requireProductOperationAllowed(assessment);
 
@@ -361,7 +371,7 @@ async function prepare(
     stock: stock
       ? [...stock.values()].sort((a, b) => a.id.localeCompare(b.id))
       : null,
-    assessments: assessmentState(assessments),
+    assessments: deliveryAssessmentState(assessments),
   });
   const preview: SalesDeliveryPreview = {
     orderId: order.id,
@@ -376,7 +386,7 @@ async function prepare(
       remaining: subtractSalesQuantities(line.outstanding, quantity),
     })),
   };
-  return { order, destination, preview, reservations };
+  return { order, destination, preview, reservations, selected, free };
 }
 
 export async function previewDelivery(
@@ -386,11 +396,11 @@ export async function previewDelivery(
   raw: unknown,
 ): Promise<SalesDeliveryPreview> {
   return (
-    await prepare(
+    await prepareDeliveryPlan(
       tx,
       s,
       orderId,
-      normalized(salesDeliveryPreviewInput.parse(raw)),
+      normalizeDeliveryPreview(salesDeliveryPreviewInput.parse(raw)),
     )
   ).preview;
 }
@@ -417,7 +427,7 @@ export async function bookDelivery(
   await requireModule(tx, s);
   const { externalKey, approvalHash, confirmed, ...fields } =
     salesDeliveryBookingInput.parse(raw);
-  const input = normalized(fields);
+  const input = normalizeDeliveryPreview(fields);
   const reference = `DLV-${externalKey.toUpperCase()}`;
   const requestHash = hash({
     operation: "delivery-assistant",
@@ -437,7 +447,7 @@ export async function bookDelivery(
       throw new DomainError("RETRY_CONFLICT", 409);
     return bookingView(replay);
   }
-  const plan = await prepare(tx, s, orderId, input);
+  const plan = await prepareDeliveryPlan(tx, s, orderId, input);
   if (plan.preview.approvalHash !== approvalHash)
     throw new DomainError("DELIVERY_PREVIEW_CHANGED", 409);
   if (plan.order.version >= 2_147_483_647)
@@ -465,22 +475,31 @@ export async function bookDelivery(
     },
     { requestHash },
   );
+  await completeDeliveryOrder(tx, s, plan.order, input.lines);
+  return bookingView(delivery);
+}
+
+export async function completeDeliveryOrder(
+  tx: DbTx,
+  s: Scope,
+  order: Order,
+  lines: SalesDeliveryPreviewInput["lines"],
+) {
   const posted = new Map(
-    input.lines.map(({ lineId, quantity }) => [lineId, quantity]),
+    lines.map(({ lineId, quantity }) => [lineId, quantity]),
   );
-  const complete = plan.order.lines.every(
+  const complete = order.lines.every(
     (line) =>
       compareSalesQuantities(line.outstanding, posted.get(line.id) ?? 0) === 0,
   );
   const { count } = await tx.financeSaleOrder.updateMany({
     where: {
       ...tenant(s),
-      id: orderId,
-      version: plan.order.version,
+      id: order.id,
+      version: order.version,
       status: "open",
     },
     data: { version: { increment: 1 }, ...(complete && { status: "closed" }) },
   });
   if (count !== 1) throw new DomainError("ORDER_VERSION_CONFLICT", 409);
-  return bookingView(delivery);
 }

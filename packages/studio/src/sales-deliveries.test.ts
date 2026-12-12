@@ -85,6 +85,32 @@ describe("AP08.12 delivery Studio registrations", () => {
     },
   );
 
+  it.each(variants)(
+    "reuses the published position placement for consolidated sources in $view.key",
+    ({ view }) => {
+      const component = view.complexComponents.find(
+        ({ id }) => id === "sales.delivery.sources",
+      );
+      expect(component).toMatchObject({
+        version: 2,
+        modes: ["view"],
+        permission: "sales.read",
+        preview: "synthetic",
+      });
+      const legacyPlacement = structuredClone(view.standardLayout);
+      const positions = [...walkStudioNodes(legacyPlacement.nodes)].find(
+        ({ node }) => node.id === "panel-positions",
+      )?.node;
+      expect(positions).toMatchObject({
+        kind: "registered",
+        componentId: "sales.delivery.sources",
+      });
+      expect(validateStudioLayout(view, legacyPlacement, "publish").ok).toBe(
+        true,
+      );
+    },
+  );
+
   it("rejects cross-layout and foreign field or action placement", () => {
     expect(
       validateStudioLayout(

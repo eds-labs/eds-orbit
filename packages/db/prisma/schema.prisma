@@ -4650,6 +4650,19 @@ lines Json
 @@unique([projectId, externalKey])
 }
 
+/// Immutable source orders of a combined Sales delivery.
+model SalesDeliverySource {
+  workspaceId    String @db.Uuid
+  projectId      String @db.Uuid
+  deliveryId     String @db.Uuid
+  orderId        String @db.Uuid
+  orderRevision  Int?
+  orderReference String
+
+  @@id([projectId, deliveryId, orderId])
+  @@index([projectId, orderId, deliveryId], map: "sales_delivery_source_order_idx")
+}
+
 /// Actor-private Sales batch previews and retained delivery outcomes.
 model FinanceDeliveryBatch {
   id          String   @db.Uuid

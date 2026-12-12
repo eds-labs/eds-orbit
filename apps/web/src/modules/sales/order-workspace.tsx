@@ -33,6 +33,7 @@ import { salesOrderQuickStudioView } from "../../../../../packages/studio/src/sa
 import { OrderRecordContent } from "./order-record";
 import { DeliveryAssistantAction } from "./delivery-assistant";
 import { DeliveryBatchAction } from "./delivery-batch";
+import { ConsolidatedDeliveryAction } from "./consolidated-delivery";
 import { salesOrderDraftParams } from "../../../../../packages/schemas/src/sales-order-draft";
 import { OrderDraftRoute } from "./order-draft";
 import { SalesWorkTabs, useWorkDraft } from "./work-tabs";
@@ -409,7 +410,7 @@ function OrderWorklist({
   studio?: StudioTableModel;
   layout: StudioTableLayout;
 }) {
-  const { identity, locale, project, revision } = useWorkspace();
+  const { identity, locale, project, revision, refresh } = useWorkspace();
   const { hrefOf } = useShell();
   const { write } = useFinanceAccess();
   const params = useSearchParams();
@@ -1055,10 +1056,13 @@ function OrderWorklist({
             </>
           )}
           {write && (
-            <DeliveryBatchAction
-              orderIds={marked}
-              onChange={resource.refresh}
-            />
+            <>
+              <DeliveryBatchAction
+                orderIds={marked}
+                onChange={resource.refresh}
+              />
+              <ConsolidatedDeliveryAction orderIds={marked} onChange={refresh} />
+            </>
           )}
         </div>
         <MasterDetailWorkspace

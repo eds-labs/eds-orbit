@@ -48,6 +48,10 @@ import {
 } from "../../../../../packages/module-contracts/src/sales-quantities.ts";
 import { randomUUID, createHash } from "node:crypto";
 import { z } from "zod";
+import {
+  deliveriesLinkedToOrders,
+  recordedDeliveryPositions,
+} from "./delivery-sources.ts";
 import { salesDeliverySelection } from "../../../../../packages/schemas/src/sales-delivery-details.ts";
 import { salesReservationTarget } from "../../../../../packages/schemas/src/sales-order-reservation.ts";
 import { pinOfferDeliveryDetails } from "./delivery-details.ts";
@@ -1067,7 +1071,7 @@ export async function orderView(tx: DbTx, s: Scope, id: string) {
     orderBy: { position: "asc" },
   });
   const deliveries = await tx.financeDelivery.findMany({
-    where: { orderId: id, projectId: s.projectId },
+    where: await deliveriesLinkedToOrders(tx, s, [id]),
   });
   const invoices = await tx.financeIssuedInvoice.findMany({
     where: {
@@ -1076,6 +1080,7 @@ export async function orderView(tx: DbTx, s: Scope, id: string) {
     },
     select: { id: true, deliveryId: true, invoiceId: true, number: true },
   });
+  const linesForOrder = new Set(lines.map(({ id }) => id));
   return {
     ...order,
     ...(await orderDocumentContext(tx, s, row)),
@@ -1100,7 +1105,15 @@ export async function orderView(tx: DbTx, s: Scope, id: string) {
         }),
       };
     }),
-    deliveries,
+    deliveries: deliveries.map((delivery) => {
+      const positions = recordedDeliveryPositions.safeParse(delivery.lines);
+      if (!positions.success || positions.data.every(({ orderId }) => !orderId))
+        return delivery;
+      const linkedLines = positions.data.filter(
+        ({ orderId, lineId }) => orderId === id && linesForOrder.has(lineId),
+      );
+      return { ...delivery, lines: json(linkedLines) };
+    }),
     invoices,
   };
 }
@@ -1321,23 +1334,14 @@ export const deliveryInput = z.strictObject({
   transport: saleTransportContext.optional(),
 });
 
-export async function deliver(
+type DeliveryInput = z.output<typeof deliveryInput>;
+
+export async function planReservedDeliveryPositions(
   tx: DbTx,
   s: Scope,
   orderId: string,
-  raw: unknown,
-  prepared?: { requestHash: string },
+  i: Pick<DeliveryInput, "lines" | "destination">,
 ) {
-  await requireModule(tx, s);
-  const i = deliveryInput.parse(raw);
-  const requestHash = prepared?.requestHash ?? hash({ orderId, ...i });
-  const old = await tx.financeDelivery.findFirst({
-    where: { projectId: s.projectId, externalKey: i.externalKey },
-  });
-  if (old) {
-    if (old.requestHash !== requestHash) fail("RETRY_CONFLICT");
-    return old;
-  }
   const order = await orderView(tx, s, orderId);
   requireWarehouseOrder(order);
   const destination = i.destination ?? order.destination;
@@ -1345,7 +1349,6 @@ export async function deliver(
     order.documentAddresses?.shipping,
     destination,
   );
-  const deliveryId = randomUUID();
   const selected = i.lines.map((p) => {
     const line = found(
       order.lines.find(({ id }) => id === p.lineId.toLowerCase()) ?? null,
@@ -1366,20 +1369,45 @@ export async function deliver(
       components: fulfilmentPositions(line, p.quantity),
     };
   });
+  return { order, destination, selected };
+}
+
+type ReservedDeliveryPlan = Awaited<
+  ReturnType<typeof planReservedDeliveryPositions>
+>;
+type ReservedDeliveryPositions = ReservedDeliveryPlan["selected"];
+
+export async function assertDeliveryDispatch(
+  tx: DbTx,
+  s: Scope,
+  selected: ReservedDeliveryPositions,
+  deliveryId: string,
+  destination: ReservedDeliveryPlan["destination"],
+  transport: DeliveryInput["transport"],
+) {
   const items = await regulatoryItems(tx, s, selected);
   if (items.length)
     await assertProductOperation(tx, s, {
       action: "dispatch",
       items,
       destinationCountry: destination?.country ?? null,
-      shipment: i.transport ?? null,
+      shipment: transport ?? null,
       reference: { kind: "delivery", id: deliveryId },
     });
+}
+
+export async function applyDeliveredPositions(
+  tx: DbTx,
+  s: Scope,
+  orderId: string,
+  selected: ReservedDeliveryPositions,
+  { externalKey, requestHash }: { externalKey: string; requestHash: string },
+) {
   for (const { p, line, isPhysical, components } of selected) {
     for (const component of components) {
       await applyStockDelta(tx, s, {
         itemId: component.itemId,
-        externalKey: `delivery:${i.externalKey}:${component.key}`,
+        externalKey: `delivery:${externalKey}:${component.key}`,
         requestHash,
         kind: "delivery",
         delta: -component.quantity,
@@ -1398,6 +1426,44 @@ export async function deliver(
       },
     });
   }
+}
+
+export async function deliver(
+  tx: DbTx,
+  s: Scope,
+  orderId: string,
+  raw: unknown,
+  prepared?: { requestHash: string },
+) {
+  await requireModule(tx, s);
+  const i = deliveryInput.parse(raw);
+  const requestHash = prepared?.requestHash ?? hash({ orderId, ...i });
+  const old = await tx.financeDelivery.findFirst({
+    where: { projectId: s.projectId, externalKey: i.externalKey },
+  });
+  if (old) {
+    if (old.requestHash !== requestHash) fail("RETRY_CONFLICT");
+    return old;
+  }
+  const deliveryId = randomUUID();
+  const { order, destination, selected } = await planReservedDeliveryPositions(
+    tx,
+    s,
+    orderId,
+    i,
+  );
+  await assertDeliveryDispatch(
+    tx,
+    s,
+    selected,
+    deliveryId,
+    destination,
+    i.transport,
+  );
+  await applyDeliveredPositions(tx, s, orderId, selected, {
+    externalKey: i.externalKey,
+    requestHash,
+  });
   const row = await tx.financeDelivery.create({
     data: {
       ...ids(s),
@@ -1664,6 +1730,15 @@ export async function issueDelivery(
       where: { projectId: s.projectId, id: deliveryId },
     }),
   );
+  // The legacy issuer has one commercial source. Combined deliveries need
+  // explicit invoice allocations before this path can number or post them.
+  if (
+    await tx.salesDeliverySource.findFirst({
+      where: { workspaceId: s.workspaceId, projectId: s.projectId, deliveryId },
+      select: { orderId: true },
+    })
+  )
+    fail("CONSOLIDATED_DELIVERY_REQUIRES_INVOICE_ALLOCATION");
   const order = await orderView(tx, s, delivery.orderId);
   const source = await readOrderSource(
     tx,

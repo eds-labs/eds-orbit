@@ -50,6 +50,13 @@ const salesRelatedDocument = z.object({
   paymentStatus: z.enum(["open", "partially_paid", "settled"]).optional(),
 });
 
+const deliveryOrderSource = z.object({
+  kind: z.literal("order"),
+  id: z.uuid(),
+  reference: z.string(),
+  revision: z.int().positive().optional(),
+});
+
 export const salesRecordView = z.object({
   ...salesRecordParams.shape,
   reference: z.string(),
@@ -84,12 +91,14 @@ export const salesRecordView = z.object({
   source: salesRecordParams
     .extend({ reference: z.string(), revision: z.int().positive().optional() })
     .optional(),
+  sources: z.array(deliveryOrderSource).min(2).max(25).optional(),
   relatedDocuments: z.array(salesRelatedDocument).optional(),
   lines: z
     .array(
       line.extend({
         id: z.uuid().optional(),
         position: z.int().positive().optional(),
+        source: deliveryOrderSource.optional(),
         sourceOfferLineId: z.uuid().optional(),
         sourceDraftLineId: z.uuid().optional(),
         articleName: z.string().optional(),

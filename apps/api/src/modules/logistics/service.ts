@@ -66,6 +66,54 @@ const positions = z.array(
     quantity: z.number().int().positive(),
   }),
 );
+type OutboundRecipient = ShipmentInput["parcel"]["recipient"];
+type ConsolidatedRecipient = Awaited<
+  ReturnType<typeof fulfilmentReference>
+>["recipient"];
+
+function matchesRecordedRecipient(
+  recipient: NonNullable<ConsolidatedRecipient>,
+  actual: OutboundRecipient,
+) {
+  const normalized = (text: string) =>
+    text.trim().normalize("NFC").replace(/\s+/gu, " ");
+  if (
+    recipient.country !== actual.country ||
+    normalized(recipient.name) !== normalized(actual.name)
+  )
+    return false;
+  if ("street" in recipient)
+    return (
+      normalized(recipient.street) === normalized(actual.street) &&
+      normalized(recipient.postalCode) === normalized(actual.postalCode) &&
+      normalized(recipient.city) === normalized(actual.city)
+    );
+
+  const address = normalized(recipient.rawAddress);
+  const city = normalized(`${actual.postalCode} ${actual.city}`);
+  const street = normalized(actual.street);
+  return [
+    `${street} ${city}`,
+    `${street}, ${city}`,
+    `${street}; ${city}`,
+  ].includes(address);
+}
+
+function assertShipmentDestination(
+  recorded: unknown,
+  actual: OutboundRecipient,
+  recipient: ConsolidatedRecipient,
+) {
+  const destination = saleDestination.nullish().parse(recorded);
+  if (
+    destination &&
+    (destination.kind !== "delivery" || destination.country !== actual.country)
+  )
+    conflict("SHIPMENT_DESTINATION_MISMATCH");
+  if (recipient && !matchesRecordedRecipient(recipient, actual))
+    conflict("SHIPMENT_DESTINATION_MISMATCH");
+}
+
 export async function createShipment(tx: DbTx, s: Scope, raw: unknown) {
   await requireModule(tx, s);
   const i = shipmentInput.parse(raw);
@@ -85,19 +133,14 @@ async function insertShipment(
     if (old.requestHash !== requestHash) conflict("RETRY_CONFLICT");
     return old;
   }
-  const { delivery, companyId, shippable } = await fulfilmentReference(
-    tx,
-    s,
-    i.deliveryId,
-  );
+  const { delivery, companyId, shippable, recipient } =
+    await fulfilmentReference(tx, s, i.deliveryId);
   if (!originShipmentId) {
-    const destination = saleDestination.nullish().parse(delivery.destination);
-    if (
-      destination &&
-      (destination.kind !== "delivery" ||
-        destination.country !== i.parcel.recipient.country)
-    )
-      conflict("SHIPMENT_DESTINATION_MISMATCH");
+    assertShipmentDestination(
+      delivery.destination,
+      i.parcel.recipient,
+      recipient,
+    );
     const packages = await tx.financeShipment.findMany({
       where: {
         projectId: s.projectId,
@@ -153,20 +196,14 @@ type BookingRecord = Awaited<ReturnType<typeof shipmentRecord>>;
 async function shipmentOperation(tx: DbTx, s: Scope, row: BookingRecord) {
   assertCarrierShipment(row);
   const parcel = shipmentInput.shape.parcel.parse(row.parcel);
-  const { items, destination: recorded } = await shipmentRegulatoryItems(
+  const { items, destination, recipient } = await shipmentRegulatoryItems(
     tx,
     s,
     row.deliveryId,
     positions.parse(row.lines),
   );
-  const destination = saleDestination.nullish().parse(recorded);
-  if (
-    !row.originShipmentId &&
-    destination &&
-    (destination.kind !== "delivery" ||
-      destination.country !== parcel.recipient.country)
-  )
-    conflict("SHIPMENT_DESTINATION_MISMATCH");
+  if (!row.originShipmentId)
+    assertShipmentDestination(destination, parcel.recipient, recipient);
   return {
     action: row.originShipmentId
       ? ("return_transport" as const)

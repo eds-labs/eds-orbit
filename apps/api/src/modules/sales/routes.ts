@@ -142,6 +142,19 @@ import {
   recordDeliveryBatchFailure,
   retryDeliveryBatchEntry,
 } from "./delivery-batches.ts";
+import {
+  consolidatedDeliveryBookingInput,
+  consolidatedDeliveryBookingView,
+  consolidatedDeliveryOverviewInput,
+  consolidatedDeliveryOverviewView,
+  consolidatedDeliveryPreviewInput,
+  consolidatedDeliveryPreviewView,
+} from "../../../../../packages/schemas/src/sales-consolidated-delivery.ts";
+import {
+  bookConsolidatedDelivery,
+  previewConsolidatedDelivery,
+  readConsolidatedDelivery,
+} from "./consolidated-delivery.ts";
 import { listSalesOrders } from "./order-list.ts";
 import {
   salesOfferListQuery,
@@ -783,6 +796,46 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       );
     },
   );
+  const consolidatedDeliveries = b + "/sales/consolidated-deliveries";
+  const consolidatedDeliveryOperations = [
+    [
+      "overview",
+      consolidatedDeliveryOverviewInput,
+      consolidatedDeliveryOverviewView,
+      readConsolidatedDelivery,
+    ],
+    [
+      "preview",
+      consolidatedDeliveryPreviewInput,
+      consolidatedDeliveryPreviewView,
+      previewConsolidatedDelivery,
+    ],
+    [
+      "book",
+      consolidatedDeliveryBookingInput,
+      consolidatedDeliveryBookingView,
+      bookConsolidatedDelivery,
+    ],
+  ] as const;
+  for (const [action, input, output, handle] of consolidatedDeliveryOperations) {
+    app.post(
+      `${consolidatedDeliveries}/${action}`,
+      {
+        config: { openApiResponse: "declared" },
+        schema: {
+          body: salesContract(input, "input"),
+          response: { 200: salesContract(output, "output") },
+        },
+        validatorCompiler: () => (value) => ({ value }),
+      },
+      (req, reply) => {
+        reply.header("Cache-Control", "private, no-store");
+        return inFinance<unknown>(auth, req, FINANCE_WRITE, (tx, s) =>
+          handle(tx, s, req.body),
+        );
+      },
+    );
+  }
   const deliveryBatches = b + "/sales/delivery-batches";
   const personalBatch = { personal: true } as const;
   const batchId = z.object({ batchId: z.uuid().toLowerCase() });

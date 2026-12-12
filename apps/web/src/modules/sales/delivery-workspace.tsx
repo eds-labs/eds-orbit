@@ -348,6 +348,32 @@ function DeliveryWorklist({
           primary: id === "reference",
           render: (row: SalesDeliveryListItem) => {
             if (id === "kind") return deliveryKindLabel(row.kind, locale);
+            if (
+              row.sources &&
+              (id === "orderReference" || id === "orderRevision")
+            ) {
+              const anchor = row.sources.find(
+                ({ orderId }) => orderId === row.orderId,
+              );
+              const sources = anchor
+                ? [
+                    anchor,
+                    ...row.sources.filter(
+                      ({ orderId }) => orderId !== row.orderId,
+                    ),
+                  ]
+                : row.sources;
+              return sources.map((source) => (
+                <span
+                  key={source.orderId}
+                  className="block [overflow-wrap:anywhere]"
+                >
+                  {source.orderReference}
+                  {id === "orderRevision" &&
+                    ` · ${source.orderRevision ?? "—"}`}
+                </span>
+              ));
+            }
             if (id !== "deliveredOn") return row[id] ?? "—";
             const format = byId.get(id)?.format;
             const date = new Intl.DateTimeFormat(locale, {

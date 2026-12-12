@@ -232,7 +232,10 @@ type Section = (typeof sectionIds)[number];
 const components: readonly StudioComplexComponent[] = sectionIds.map(
   (section) => ({
     id: salesDeliveryComponentIds[section],
-    label: sections[section],
+    label:
+      section === "positions"
+        ? text("Positionen und Quellaufträge", "Line items and source orders")
+        : sections[section],
     category: section === "positions" ? "table" : "information",
     entities: [entity],
     views: [salesDeliveryQuickStudioKey, salesDeliveryDetailStudioKey],
@@ -245,7 +248,7 @@ const components: readonly StudioComplexComponent[] = sectionIds.map(
     dataNeeds: ["sales.delivery.record"],
     state: "none",
     preview: "synthetic",
-    version: 1,
+    version: section === "positions" ? 2 : 1,
   }),
 );
 

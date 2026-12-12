@@ -10225,6 +10225,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/finance/sales/consolidated-deliveries/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/sales/consolidated-deliveries/overview */
+        post: operations["POST__api_projects__projectId_finance_sales_consolidated_deliveries_overview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/sales/consolidated-deliveries/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/sales/consolidated-deliveries/preview */
+        post: operations["POST__api_projects__projectId_finance_sales_consolidated_deliveries_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/sales/consolidated-deliveries/book": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/sales/consolidated-deliveries/book */
+        post: operations["POST__api_projects__projectId_finance_sales_consolidated_deliveries_book"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/finance/sales/delivery-batches": {
         parameters: {
             query?: never;
@@ -125332,6 +125383,12 @@ export interface operations {
                             orderRevision?: number;
                             /** @enum {string} */
                             kind: "delivery" | "service" | "direct";
+                            sources?: {
+                                /** Format: uuid */
+                                orderId: string;
+                                orderReference: string;
+                                orderRevision?: number;
+                            }[];
                         }[];
                         total: number;
                         page: number;
@@ -125358,6 +125415,12 @@ export interface operations {
                             orderRevision?: number;
                             /** @enum {string} */
                             kind: "delivery" | "service" | "direct";
+                            sources?: {
+                                /** Format: uuid */
+                                orderId: string;
+                                orderReference: string;
+                                orderRevision?: number;
+                            }[];
                         }[];
                         total: number;
                         page: number;
@@ -125898,6 +125961,598 @@ export interface operations {
                             /** Format: uuid */
                             lineId: string;
                             quantity: number | string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_sales_consolidated_deliveries_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    orderIds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        orders: {
+                            /** Format: uuid */
+                            orderId: string;
+                            orderReference?: string;
+                            assistant?: {
+                                /** Format: uuid */
+                                orderId: string;
+                                orderReference: string;
+                                /** Format: date */
+                                deliveredOn: string;
+                                destination: {
+                                    /** @enum {string} */
+                                    kind: "delivery" | "pickup" | "service";
+                                    country: string;
+                                } | null;
+                                lines: {
+                                    /** Format: uuid */
+                                    lineId: string;
+                                    description: string;
+                                    unit?: string;
+                                    outstanding: number | string;
+                                    reserved: number | string;
+                                    available: (number | string) | null;
+                                    recommended: number | string;
+                                    physical: boolean;
+                                }[];
+                            };
+                            unavailableCode?: string;
+                        }[];
+                        groups: {
+                            id: string;
+                            orderIds: string[];
+                            reasons: string[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        orders: {
+                            /** Format: uuid */
+                            orderId: string;
+                            orderReference?: string;
+                            assistant?: {
+                                /** Format: uuid */
+                                orderId: string;
+                                orderReference: string;
+                                /** Format: date */
+                                deliveredOn: string;
+                                destination: {
+                                    /** @enum {string} */
+                                    kind: "delivery" | "pickup" | "service";
+                                    country: string;
+                                } | null;
+                                lines: {
+                                    /** Format: uuid */
+                                    lineId: string;
+                                    description: string;
+                                    unit?: string;
+                                    outstanding: number | string;
+                                    reserved: number | string;
+                                    available: (number | string) | null;
+                                    recommended: number | string;
+                                    physical: boolean;
+                                }[];
+                            };
+                            unavailableCode?: string;
+                        }[];
+                        groups: {
+                            id: string;
+                            orderIds: string[];
+                            reasons: string[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_sales_consolidated_deliveries_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    deliveredOn: string;
+                    transport?: {
+                        /** @enum {string} */
+                        mode: "road" | "rail" | "air" | "sea" | "inland_waterway";
+                        packaging: string;
+                        /** @enum {string} */
+                        condition: "normal" | "damaged" | "defective";
+                        carrier: string;
+                        service: string;
+                        weightGrams: number;
+                        lengthMm: number;
+                        widthMm: number;
+                        heightMm: number;
+                    };
+                    sources: {
+                        /** Format: uuid */
+                        orderId: string;
+                        lines: {
+                            /** Format: uuid */
+                            lineId: string;
+                            quantity: number | string;
+                        }[];
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date */
+                        deliveredOn: string;
+                        destination: {
+                            /** @enum {string} */
+                            kind: "delivery" | "pickup" | "service";
+                            country: string;
+                        } | null;
+                        approvalHash: string;
+                        orders: {
+                            /** Format: uuid */
+                            orderId: string;
+                            orderReference: string;
+                            /** Format: date */
+                            deliveredOn: string;
+                            destination: {
+                                /** @enum {string} */
+                                kind: "delivery" | "pickup" | "service";
+                                country: string;
+                            } | null;
+                            lines: {
+                                /** Format: uuid */
+                                lineId: string;
+                                description: string;
+                                unit?: string;
+                                outstanding: number | string;
+                                reserved: number | string;
+                                available: (number | string) | null;
+                                recommended: number | string;
+                                physical: boolean;
+                                quantity: number | string;
+                                additionalReservation: number | string;
+                                remaining: number | string;
+                            }[];
+                            approvalHash: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date */
+                        deliveredOn: string;
+                        destination: {
+                            /** @enum {string} */
+                            kind: "delivery" | "pickup" | "service";
+                            country: string;
+                        } | null;
+                        approvalHash: string;
+                        orders: {
+                            /** Format: uuid */
+                            orderId: string;
+                            orderReference: string;
+                            /** Format: date */
+                            deliveredOn: string;
+                            destination: {
+                                /** @enum {string} */
+                                kind: "delivery" | "pickup" | "service";
+                                country: string;
+                            } | null;
+                            lines: {
+                                /** Format: uuid */
+                                lineId: string;
+                                description: string;
+                                unit?: string;
+                                outstanding: number | string;
+                                reserved: number | string;
+                                available: (number | string) | null;
+                                recommended: number | string;
+                                physical: boolean;
+                                quantity: number | string;
+                                additionalReservation: number | string;
+                                remaining: number | string;
+                            }[];
+                            approvalHash: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_sales_consolidated_deliveries_book: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    deliveredOn: string;
+                    transport?: {
+                        /** @enum {string} */
+                        mode: "road" | "rail" | "air" | "sea" | "inland_waterway";
+                        packaging: string;
+                        /** @enum {string} */
+                        condition: "normal" | "damaged" | "defective";
+                        carrier: string;
+                        service: string;
+                        weightGrams: number;
+                        lengthMm: number;
+                        widthMm: number;
+                        heightMm: number;
+                    };
+                    sources: {
+                        /** Format: uuid */
+                        orderId: string;
+                        lines: {
+                            /** Format: uuid */
+                            lineId: string;
+                            quantity: number | string;
+                        }[];
+                    }[];
+                    /** Format: uuid */
+                    externalKey: string;
+                    approvalHash: string;
+                    /** @enum {boolean} */
+                    confirmed: true;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        reference: string;
+                        /** Format: date */
+                        deliveredOn: string;
+                        orders: {
+                            /** Format: uuid */
+                            orderId: string;
+                            reference: string;
+                            revision?: number;
+                            lines: {
+                                /** Format: uuid */
+                                lineId: string;
+                                quantity: number | string;
+                                unit?: string;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        reference: string;
+                        /** Format: date */
+                        deliveredOn: string;
+                        orders: {
+                            /** Format: uuid */
+                            orderId: string;
+                            reference: string;
+                            revision?: number;
+                            lines: {
+                                /** Format: uuid */
+                                lineId: string;
+                                quantity: number | string;
+                                unit?: string;
+                            }[];
                         }[];
                     };
                 };
@@ -181128,6 +181783,14 @@ export interface operations {
                             reference: string;
                             revision?: number;
                         };
+                        sources?: {
+                            /** @enum {string} */
+                            kind: "order";
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                            revision?: number;
+                        }[];
                         relatedDocuments?: {
                             /** @enum {string} */
                             kind: "delivery" | "invoice";
@@ -181153,6 +181816,14 @@ export interface operations {
                             /** Format: uuid */
                             id?: string;
                             position?: number;
+                            source?: {
+                                /** @enum {string} */
+                                kind: "order";
+                                /** Format: uuid */
+                                id: string;
+                                reference: string;
+                                revision?: number;
+                            };
                             /** Format: uuid */
                             sourceOfferLineId?: string;
                             /** Format: uuid */
@@ -181313,6 +181984,14 @@ export interface operations {
                             reference: string;
                             revision?: number;
                         };
+                        sources?: {
+                            /** @enum {string} */
+                            kind: "order";
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                            revision?: number;
+                        }[];
                         relatedDocuments?: {
                             /** @enum {string} */
                             kind: "delivery" | "invoice";
@@ -181338,6 +182017,14 @@ export interface operations {
                             /** Format: uuid */
                             id?: string;
                             position?: number;
+                            source?: {
+                                /** @enum {string} */
+                                kind: "order";
+                                /** Format: uuid */
+                                id: string;
+                                reference: string;
+                                revision?: number;
+                            };
                             /** Format: uuid */
                             sourceOfferLineId?: string;
                             /** Format: uuid */

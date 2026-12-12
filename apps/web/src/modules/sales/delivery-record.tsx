@@ -35,6 +35,7 @@ import {
   salesDeliveryQuickStandardLayout,
   salesDeliveryQuickStudioView,
 } from "../../../../../packages/studio/src/sales-deliveries";
+import { walkStudioNodes } from "../../../../../packages/studio/src/layout";
 import { formattedSalesDocumentAddress } from "../../../../../packages/schemas/src/sales-document-addresses";
 import type { SalesDeliveryKind } from "../../../../../packages/schemas/src/sales-delivery-list";
 import type { SalesRecord } from "../../../../../packages/schemas/src/sales-record";
@@ -184,22 +185,38 @@ function DeliveryLayout({
     syncUrl: !quick,
   });
   const title = deliveryKindLabel(record.deliveryKind ?? "delivery", locale);
-  const orderHref =
-    record.source?.kind === "order"
-      ? `${hrefOf("sales-record")}?${new URLSearchParams({
-          kind: "order",
-          id: record.source.id,
-          studioSection: "documents",
-          ...(params.get(salesOrdersResume) === "1"
-            ? { [salesOrdersResume]: "1" }
-            : {}),
-        })}`
-      : undefined;
+  const orderHref = (id: string) =>
+    `${hrefOf("sales-record")}?${new URLSearchParams({
+      kind: "order",
+      id,
+      studioSection: "documents",
+      ...(params.get(salesOrdersResume) === "1"
+        ? { [salesOrdersResume]: "1" }
+        : {}),
+    })}`;
+  const consolidatedSources = record.sources;
+  const nativeCombinedPositions =
+    consolidatedSources &&
+    ![...walkStudioNodes(layout.nodes)].some(
+      ({ node }) =>
+        node.kind === "registered" &&
+        node.componentId === salesDeliveryComponentIds.positions &&
+        studioNodeReachable(node, access),
+    );
+
   const deliveriesHref = `${hrefOf("sales-deliveries")}?${resumeDeliveries}=1`;
   const values = {
     [salesDeliveryFieldIds.reference]: record.reference,
-    [salesDeliveryFieldIds.orderReference]: record.source?.reference,
-    [salesDeliveryFieldIds.orderRevision]: record.source?.revision,
+    [salesDeliveryFieldIds.orderReference]: consolidatedSources
+      ? consolidatedSources.map(({ reference }) => reference).join(", ")
+      : record.source?.reference,
+    [salesDeliveryFieldIds.orderRevision]: consolidatedSources
+      ? consolidatedSources.map(({ id, reference, revision }) => (
+          <span key={id} className="block">
+            {reference} · {revision ?? "—"}
+          </span>
+        ))
+      : record.source?.revision,
     [salesDeliveryFieldIds.customerName]: record.customerName,
     [salesDeliveryFieldIds.kind]: title,
     [salesDeliveryFieldIds.createdAt]: (
@@ -253,9 +270,9 @@ function DeliveryLayout({
           {record.reference}
         </h2>
         <Badge>{L("Gebucht", "Booked")}</Badge>
-        {orderHref && (
+        {!consolidatedSources && record.source?.kind === "order" && (
           <AppLink
-            href={orderHref}
+            href={orderHref(record.source.id)}
             className="text-link min-w-0 [overflow-wrap:anywhere]"
           >
             {L("Auftrag", "Order")} {record.source?.reference}
@@ -289,6 +306,52 @@ function DeliveryLayout({
           <StudioProfilePicker projectId={project.id} locale={locale} />
         )}
       </div>
+      {consolidatedSources && (
+        <section
+          className="work-stack min-w-0"
+          data-testid="sales-delivery-sources"
+        >
+          <h3 className="font-semibold">
+            {L("Quellaufträge", "Source orders")}
+          </h3>
+          <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+            {consolidatedSources.map((source) => (
+              <li
+                key={source.id}
+                className="min-w-0 max-w-full"
+                data-order-id={source.id}
+              >
+                <AppLink
+                  href={orderHref(source.id)}
+                  className="text-link inline-flex min-h-11 max-w-full flex-wrap items-center gap-x-2 px-2 sm:min-h-9"
+                >
+                  <span className="[overflow-wrap:anywhere]">
+                    {source.reference}
+                  </span>
+                  {source.revision !== undefined && (
+                    <span className="muted text-sm">
+                      {L("Revision", "Revision")} {source.revision}
+                    </span>
+                  )}
+                </AppLink>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {nativeCombinedPositions && (
+        <details className="work-stack min-w-0">
+          <summary className="min-h-11 cursor-pointer py-2">
+            {L("Positionen und Quellaufträge", "Line items and source orders")}
+          </summary>
+          <DeliveryPositions
+            record={record}
+            locale={locale}
+            L={L}
+            orderHref={orderHref}
+          />
+        </details>
+      )}
       {studio.loading && !studio.active ? (
         <Loading label={L("Layout wird geladen …", "Loading layout…")} />
       ) : (
@@ -310,7 +373,12 @@ function DeliveryLayout({
           )}
           renderComponent={(_node, component) =>
             component.id === salesDeliveryComponentIds.positions ? (
-              <DeliveryPositions record={record} locale={locale} L={L} />
+              <DeliveryPositions
+                record={record}
+                locale={locale}
+                L={L}
+                orderHref={orderHref}
+              />
             ) : (
               <DeliveryContext record={record} L={L} />
             )
@@ -332,12 +400,14 @@ function DeliveryPositions({
   record,
   locale,
   L,
+  orderHref,
 }: {
   record: SalesRecord;
   locale: Locale;
   L: Localize;
+  orderHref: (id: string) => string;
 }) {
-  const { lines, source } = record;
+  const { lines, source, sources } = record;
   if (!lines.length)
     return (
       <Empty
@@ -351,7 +421,7 @@ function DeliveryPositions({
   return (
     <section className="work-stack min-w-0">
       <h3 className="font-semibold">{heading}</h3>
-      {source?.reference && (
+      {!sources && source?.reference && (
         <p className="muted min-w-0 [overflow-wrap:anywhere]">
           {L("Auftrag", "Order")} {source.reference}
           {source.revision !== undefined &&
@@ -368,6 +438,9 @@ function DeliveryPositions({
           <thead>
             <tr>
               <th scope="col">{L("Pos.", "Line")}</th>
+              {sources && (
+                <th scope="col">{L("Quellauftrag", "Source order")}</th>
+              )}
               <th scope="col">
                 {L("Artikel / Beschreibung", "Item / description")}
               </th>
@@ -378,8 +451,33 @@ function DeliveryPositions({
             {lines.map((line, index) => {
               const unit = line.unitSnapshot?.unitCode ?? line.unit;
               return (
-                <tr key={line.id ?? index}>
+                <tr
+                  key={line.id ?? index}
+                  data-order-id={line.source?.id}
+                  data-testid="sales-delivery-position"
+                >
                   <th scope="row">{line.position ?? index + 1}</th>
+                  {sources && (
+                    <td className="[overflow-wrap:anywhere]">
+                      {line.source ? (
+                        <>
+                          <AppLink
+                            href={orderHref(line.source.id)}
+                            className="text-link"
+                          >
+                            {line.source.reference}
+                          </AppLink>
+                          {line.source.revision !== undefined && (
+                            <span className="muted block text-sm">
+                              {L("Revision", "Revision")} {line.source.revision}
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                  )}
                   <td className="[overflow-wrap:anywhere]">
                     {line.articleName && <strong>{line.articleName} </strong>}
                     {line.description !== line.articleName && line.description}

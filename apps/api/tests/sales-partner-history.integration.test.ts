@@ -447,7 +447,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     it("keeps a native delivery on its own order and reports a missing invoice PDF", async () => {
       const delivery = await read("delivery", unrelated.delivery.id);
       expect(delivery.lines).toEqual([
-        { description: "unrelated positions", quantity: 2 },
+        {
+          id: unrelated.line.id,
+          position: unrelated.line.position + 1,
+          description: "unrelated positions",
+          quantity: 2,
+        },
       ]);
       const invoice = await read("invoice", unrelated.invoice.id);
       expect(invoice.pdfAvailable).toBe(false);
