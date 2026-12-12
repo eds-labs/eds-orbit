@@ -21,10 +21,12 @@ import { reverseEntry } from "./ledger/reversal.ts";
 import { CURRENCY_DECIMALS, parseAmount } from "./money.ts";
 import {
   invoiceBalance,
+  isStandaloneCustomerCredit,
   liveAllocations,
   recordPayment,
   recordReceiptPayment,
   refreshInvoiceStatus,
+  refundPaymentLocks,
   settlingDirection,
 } from "./payments.ts";
 import { readFinanceSettings } from "./settings.ts";
@@ -450,6 +452,11 @@ export async function voidInvoice(
   if (!invoice.entryId) throw new DomainError("FINANCE_INVOICE_POSTING_INVALID", 409);
   if (await isSalesCorrectionManaged(tx, scope, invoiceId))
     throw new DomainError("FINANCE_SALES_CORRECTION_MANAGED", 409);
+  if (
+    isStandaloneCustomerCredit(invoice) &&
+    (await refundPaymentLocks(tx, scope, [invoiceId])).size
+  )
+    throw new DomainError("FINANCE_REFUND_PAYMENT_LOCKED", 409);
   if (await hasCustomerReplacementForInvoice(tx, scope, invoiceId))
     throw new DomainError("RETURN_REPLACEMENT_CORRECTION_CONFLICT", 409);
   // A receipt's own payment is part of its posting, not a separate payment.

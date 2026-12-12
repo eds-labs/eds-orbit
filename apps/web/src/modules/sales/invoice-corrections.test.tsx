@@ -18,6 +18,7 @@ import {
   InvoiceCorrectionAction,
   InvoiceCorrectionsPanel,
 } from "./invoice-corrections";
+import { InvoiceRefundsPanel } from "./invoice-refunds";
 import { SalesWorkProvider } from "./work-tabs";
 
 vi.mock("../../../../api/src/modules/registry.ts", () => ({
@@ -234,6 +235,40 @@ describe("Sales invoice correction", () => {
     expect(credit?.querySelector("a")?.getAttribute("href")).toBe(
       `/p/p/finance.invoices?invoice=${correction.customerCreditInvoiceId}`,
     );
+    expect(post).not.toHaveBeenCalled();
+  });
+  it("projects authorized refund progress separately from the booked credit", async () => {
+    await render(
+      <InvoiceRefundsPanel
+        context={{
+          ...context,
+          corrections: [
+            {
+              ...correction,
+              refunds: {
+                refundableAmountMicros: "0",
+                intents: [
+                  {
+                    id: "29000000-0000-4000-8000-000000000029",
+                    status: "unknown",
+                    currency: "EUR",
+                    amountMicros: "238000000",
+                    createdAt: "2026-12-12T10:00:00.000Z",
+                  },
+                ],
+              },
+            },
+          ],
+        }}
+      />,
+    );
+    const panel = container.querySelector(
+      '[data-testid="sales-invoice-refunds"]',
+    );
+    expect(panel?.textContent).toContain("Outcome unknown");
+    expect(panel?.textContent).toContain("238.00 EUR");
+    expect(panel?.textContent).toContain("Refundable credit");
+    expect(panel?.querySelector("button")).toBeNull();
     expect(post).not.toHaveBeenCalled();
   });
 });

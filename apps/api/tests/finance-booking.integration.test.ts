@@ -34,6 +34,16 @@ import { bindMailbox } from "../src/modules/finance/mailboxes.ts";
 import { postManualEntry } from "../src/modules/finance/manual-entries.ts";
 import { recordPayment, voidPayment } from "../src/modules/finance/payments.ts";
 import {
+  entryDetail,
+  invoiceDetail,
+  listInvoices,
+} from "../src/modules/finance/queries.ts";
+import {
+  approveFinanceRefund,
+  prepareFinanceRefund,
+  recordFinanceRefundOutcome,
+} from "../src/modules/finance/refund-intents.ts";
+import {
   bookDocument,
   markNotDuplicate,
   rejectDocument,
@@ -706,6 +716,143 @@ describe.skipIf(!enabled)("finance booking", () => {
         }),
       ),
     ).toBe("FINANCE_PAYMENT_DIRECTION_INVALID");
+  });
+
+  it("keeps a legacy credit's unknown refund out of generic payment and reversal paths", async () => {
+    const customerCredit = () =>
+      book({
+        kind: "credit_note",
+        direction: "receivable",
+        lines: [
+          {
+            description: "Synthetic standalone credit",
+            amount: "12.00",
+            tax: "0",
+            categoryId: incomeCategory,
+            allocation: [],
+          },
+        ],
+      });
+    const credit = await customerCredit();
+    const amountMicros = 12_000_000n;
+    const date = "2026-10-04";
+    const reference = `Synthetic-AP29-${randomUUID()}`;
+    const payout = (invoiceId: string, proof: string) =>
+      pay({
+        date,
+        amountMicros,
+        reference: proof,
+        allocations: [{ invoiceId, amountMicros }],
+      });
+
+    expect(
+      await run((tx) => invoiceDetail(tx, scope(), credit.invoiceId)),
+    ).not.toHaveProperty("refundPaymentLocked");
+    const prepared = await run((tx) =>
+      prepareFinanceRefund(tx, scope(), credit.invoiceId, {
+        requestId: randomUUID(),
+        amountMicros: amountMicros.toString(),
+        reason: "Synthetic checking of customer credit",
+      }),
+    );
+    const intent = prepared.refundIntentId;
+    await run((tx) =>
+      approveFinanceRefund(tx, scope(), credit.invoiceId, intent, {
+        requestId: randomUUID(),
+        confirmed: true,
+      }),
+    );
+    await run((tx) =>
+      recordFinanceRefundOutcome(tx, scope(), credit.invoiceId, intent, {
+        requestId: randomUUID(),
+        confirmed: true,
+        outcome: "unknown",
+        evidenceReference: "Synthetic manual reconciliation ticket",
+        reason: "The external outcome is unclear",
+      }),
+    );
+
+    const locked = await run((tx) =>
+      invoiceDetail(tx, scope(), credit.invoiceId),
+    );
+    expect(locked).toMatchObject({
+      refundPaymentLocked: true,
+      openAmountMicros: amountMicros,
+      allocations: [],
+    });
+    expect(
+      (
+        await run((tx) =>
+          listInvoices(tx, scope(), { direction: "receivable" }),
+        )
+      ).find(({ id }) => id === credit.invoiceId),
+    ).toMatchObject({
+      refundPaymentLocked: true,
+      openAmountMicros: amountMicros,
+    });
+    expect(await failure(payout(credit.invoiceId, "No confirmed payout"))).toBe(
+      "FINANCE_REFUND_PAYMENT_LOCKED",
+    );
+    expect(
+      await failure(
+        run((tx) =>
+          voidInvoice(tx, scope(), credit.invoiceId, {
+            version: locked.version,
+            reason: "A pending refund protects the underlying credit",
+          }),
+        ),
+      ),
+    ).toBe("FINANCE_REFUND_PAYMENT_LOCKED");
+
+    const settled = await run((tx) =>
+      recordFinanceRefundOutcome(tx, scope(), credit.invoiceId, intent, {
+        requestId: randomUUID(),
+        confirmed: true,
+        outcome: "executed",
+        externalReference: reference,
+        accountId: accounts.bank,
+        paidOn: date,
+      }),
+    );
+    expect(settled.status).toBe("executed");
+    const detail = await run((tx) =>
+      invoiceDetail(tx, scope(), credit.invoiceId),
+    );
+    expect(detail).toMatchObject({
+      openAmountMicros: 0n,
+      allocations: [{ paymentId: settled.paymentId, refundManaged: true }],
+    });
+    const linkedPayment = await run((tx) =>
+      tx.financePayment.findUniqueOrThrow({ where: { id: settled.paymentId! } }),
+    );
+    expect(
+      await run((tx) => entryDetail(tx, scope(), linkedPayment.entryId!)),
+    ).toMatchObject({ refundManaged: true });
+    expect(
+      await failure(
+        run((tx) =>
+          voidPayment(tx, scope(), settled.paymentId!, {
+            reason: "A confirmed external payout cannot be generically voided",
+          }),
+        ),
+      ),
+    ).toBe("FINANCE_REFUND_PAYMENT_MANAGED");
+
+    const another = await customerCredit();
+    expect(
+      await failure(payout(another.invoiceId, ` ${reference.toUpperCase()} `)),
+    ).toBe("FINANCE_REFUND_REFERENCE_CONFLICT");
+    expect(
+      (await run((tx) => invoiceDetail(tx, scope(), another.invoiceId)))
+        .openAmountMicros,
+    ).toBe(amountMicros);
+    expect(
+      await payout(
+        another.invoiceId,
+        "Separate generic standalone credit",
+      ).then(({ paymentId }) => paymentId),
+    ).toBeTruthy();
+    expect((await invoice(another.invoiceId)).status).toBe("paid");
   });
 
   it("checks credit note references and payment allocations", async () => {

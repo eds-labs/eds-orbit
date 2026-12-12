@@ -134,6 +134,7 @@ export type JournalEntry = {
   lines: JournalLine[];
   /** Entry detail of a payment: the invoices it was allocated to. */
   paymentInvoices?: Array<{ id: string; number: string | null }>;
+  refundManaged?: boolean;
 };
 export type Invoice = {
   id: string;
@@ -153,6 +154,7 @@ export type Invoice = {
   openAmountMicros: string | null;
   documentId: string | null;
   version: number;
+  refundPaymentLocked?: boolean;
 };
 export type InvoiceDetail = Invoice & {
   salesCorrectionManaged?: boolean;
@@ -172,6 +174,7 @@ export type InvoiceDetail = Invoice & {
     baseMicros: string;
     /** When the payment was voided; null while it is live. */
     voidedAt: string | null;
+    refundManaged?: boolean;
   }>;
 };
 

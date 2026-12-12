@@ -6,11 +6,6 @@ import type {
   SalesInvoiceCorrectionPreview,
   SalesInvoiceCorrectionPreviewInput,
 } from "../../../packages/schemas/src/sales-invoice-correction";
-import type { SalesInvoiceDraft } from "../../../packages/schemas/src/sales-invoice-draft";
-import type {
-  SalesInvoiceIssuePreview,
-  SalesInvoiceIssueReceipt,
-} from "../../../packages/schemas/src/sales-invoice-issue";
 import { walkStudioNodes } from "../../../packages/studio/src/layout";
 import type { StudioProfileView } from "../../../packages/studio/src/profile";
 import {
@@ -19,7 +14,7 @@ import {
 } from "../../../packages/studio/src/sales-invoices";
 import {
   body,
-  createDeliveries,
+  createPaidIssuedInvoice,
   fixture,
   mutate,
   responseFor,
@@ -33,88 +28,6 @@ test.skip(
   !mode || process.env.E2E_AP08_CORRECTION !== "1" || !existsSync(SEED),
   "needs the isolated AP08.25 fixture",
 );
-
-async function paidInvoice(page: Page, amountMicros: string) {
-  const { api, issuerId } = fixture();
-  const finance = api.replace(/\/sales$/u, "");
-  await body(await mutate(page, finance + "/setup", {}));
-  await body(
-    await mutate(page, finance + "/fx-rates", {
-      date,
-      currency: "USD",
-      perEur: "1.100000",
-    }),
-  );
-  const categories = await body<{
-    items: { id: string; kind: string; name: string }[];
-  }>(await page.request.get(finance + "/categories"));
-  const revenue = categories.items.find(
-    ({ kind, name }) => kind === "income" && name === "Revenue",
-  )!;
-  const { deliveries, lineId, article } = await createDeliveries(page, [5], {
-    unitNet: "200.00",
-  });
-  const draft = await body<SalesInvoiceDraft>(
-    await mutate(page, api + "/invoice-drafts", {
-      deliveryId: deliveries[0]!.id,
-      currency: "EUR",
-      requestId: randomUUID(),
-      lines: [{ lineId, quantity: 5 }],
-    }),
-  );
-  const draftPath = `${api}/invoice-drafts/${draft.id}`;
-  const input = {
-    expectedVersion: draft.version,
-    issuerReleaseId: issuerId,
-    issueDate: date,
-    dueDate: "2027-01-11",
-  };
-  const reviewed = await body<SalesInvoiceIssuePreview>(
-    await mutate(page, draftPath + "/issue-preview", input),
-  );
-  expect(reviewed.totals.gross).toBe("1190.00");
-  const invoice = await body<SalesInvoiceIssueReceipt>(
-    await mutate(page, draftPath + "/issue", {
-      ...input,
-      confirmed: true,
-      requestId: randomUUID(),
-      approvalHash: reviewed.approvalHash,
-    }),
-  );
-  const record = await body<{ invoiceFinanceCategoryNeeds: { id: string }[] }>(
-    await page.request.get(`${api}/records/invoice/${invoice.id}`),
-  );
-  const { invoiceId } = await body<{ invoiceId: string }>(
-    await mutate(page, `${api}/invoices/${invoice.id}/accounting`, {
-      categories: Object.fromEntries(
-        record.invoiceFinanceCategoryNeeds.map(({ id }) => [id, revenue.id]),
-      ),
-    }),
-  );
-  const { items: accounts } = await body<{
-    items: { id: string; code: string }[];
-  }>(await page.request.get(finance + "/accounts"));
-  const accountId = accounts.find(({ code }) => code === "1000")!.id;
-  const { paymentId } = await body<{ paymentId: string }>(
-    await mutate(page, finance + "/payments", {
-      direction: "incoming",
-      accountId,
-      date,
-      currency: "EUR",
-      amountMicros,
-      allocations: [{ invoiceId, amountMicros }],
-    }),
-  );
-  return {
-    finance,
-    invoice,
-    invoiceId,
-    article,
-    paymentId,
-    path: `${api}/invoices/${invoice.id}/corrections`,
-    pdf: `${api}/invoices/${invoice.id}/pdf`,
-  };
-}
 
 type Settlement = {
   status: string;
@@ -142,7 +55,7 @@ test("corrects a partially paid invoice, preserves the payment and shows its usa
   await page.setViewportSize({ width: 1440, height: 900 });
   const { api, sales } = fixture();
   const { finance, invoice, invoiceId, article, path, pdf, paymentId } =
-    await paidInvoice(page, "1000000000");
+    await createPaidIssuedInvoice(page, "1000000000", date);
   const invoiceUrl = `${sales}/record?kind=invoice&id=${invoice.id}`;
   const originalDigest = await archivedDigest(page, pdf);
   expect(originalDigest).toBe(invoice.sha256);
@@ -322,7 +235,11 @@ test("shows a paid-invoice correction in registered quick and detail layouts", a
   await signIn(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   const { api, sales } = fixture();
-  const { invoice, path } = await paidInvoice(page, "1190000000");
+  const { invoice, path } = await createPaidIssuedInvoice(
+    page,
+    "1190000000",
+    date,
+  );
   const { lines } = await body<{ lines: [{ positionId: string }] }>(
     await page.request.get(path),
   );

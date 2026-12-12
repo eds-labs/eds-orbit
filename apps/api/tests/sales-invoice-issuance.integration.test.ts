@@ -1,6 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { authDb, Prisma } from "../../../packages/db/src/index.ts";
+import {
+  financeRefundActionReceipt,
+  financeRefundContext,
+} from "../../../packages/schemas/src/finance-refunds.ts";
 import { createInvoice } from "../src/modules/finance/invoices.ts";
 import { emptyCompanyProfile } from "../../../packages/schemas/src/project-company-data.ts";
 import { salesInvoiceDraftView } from "../../../packages/schemas/src/sales-invoice-draft.ts";
@@ -114,7 +118,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       });
     }
 
-    async function okay(response: ReturnType<typeof call>) {
+    async function okay(
+      response: ReturnType<typeof call> | Awaited<ReturnType<typeof call>>,
+    ) {
       const result = await response;
       expect(result.statusCode, result.body).toBe(200);
       return result.json();
@@ -1041,6 +1047,467 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           });
         }),
       ).rejects.toThrow(/matching Finance postings/u);
+    });
+
+    const refundFinance = (
+      method: "GET" | "POST",
+      path: string,
+      data?: object,
+      actor: Actor = "owner",
+      projectId = fixture.projectId,
+    ) => call(method, path, data, actor, projectId, "");
+
+    async function readRefunds(invoiceId: string) {
+      return financeRefundContext.parse(
+        await okay(refundFinance("GET", `/invoices/${invoiceId}/refunds`)),
+      );
+    }
+
+    async function refundBankAccount() {
+      const accounts = (await okay(refundFinance("GET", "/accounts")))
+        .items as {
+        id: string;
+        code: string;
+      }[];
+      return accounts.find(({ code }) => code === "1000")!.id;
+    }
+
+    it("AP08.29 tracks a paid correction until confirmed refund and consumes its 238 EUR once", async () => {
+      const source = await delivered(10);
+      const draft = await create(source, 10);
+      const fields = input(draft.version);
+      const { approvalHash } = await approval(draft.id, fields);
+      const invoice = salesInvoiceIssueReceipt.parse(
+        await okay(
+          call("POST", draftPath(draft.id) + "/issue", {
+            ...fields,
+            approvalHash,
+            confirmed: true,
+            requestId: randomUUID(),
+          }),
+        ),
+      );
+      const invoicePath = "/invoices/" + invoice.id;
+      const posted = await okay(call("POST", invoicePath + "/accounting", {}));
+      const accountId = await refundBankAccount();
+      const originalPayment = await okay(
+        refundFinance("POST", "/payments", {
+          direction: "incoming",
+          accountId,
+          date: today,
+          currency: "EUR",
+          amountMicros: "238000000",
+          allocations: [
+            { invoiceId: posted.invoiceId, amountMicros: "238000000" },
+          ],
+        }),
+      );
+      const corrections = invoicePath + "/corrections";
+      const before = await okay(call("GET", corrections));
+      const correctionInput = {
+        kind: "quantity",
+        taxTreatment: "original_tax",
+        issueDate: today,
+        reason: "Synthetic approved refund test correction",
+        lines: [{ positionId: before.lines[0].positionId, quantity: "10" }],
+      };
+      const preview = await okay(
+        call("POST", corrections + "/preview", correctionInput),
+      );
+      const correction = await okay(
+        call("POST", corrections, {
+          ...correctionInput,
+          approvalHash: preview.approvalHash,
+          confirmed: true,
+          requestId: randomUUID(),
+        }),
+      );
+      const creditId = correction.customerCreditInvoiceId as string;
+      expect(correction.customerCreditAmountMicros).toBe("238000000");
+      expect(await readRefunds(creditId)).toMatchObject({
+        openMicros: "238000000",
+        reservedMicros: "0",
+        availableMicros: "238000000",
+        intents: [],
+      });
+      const refunds = `/invoices/${creditId}/refunds`;
+      const salesRefunds = async (actor: Actor = "owner") =>
+        (
+          await okay(call("GET", corrections, undefined, actor))
+        ).corrections.find(({ id }: { id: string }) => id === correction.id)
+          .refunds;
+      expect(await salesRefunds()).toEqual({
+        refundableAmountMicros: "238000000",
+        intents: [],
+      });
+      const genericPayment = {
+        direction: "outgoing",
+        accountId,
+        date: today,
+        currency: "EUR",
+        amountMicros: "238000000",
+        allocations: [{ invoiceId: creditId, amountMicros: "238000000" }],
+      };
+      await denied(
+        refundFinance("POST", "/payments", genericPayment),
+        409,
+        "FINANCE_REFUND_PAYMENT_LOCKED",
+      );
+
+      const prepare = {
+        requestId: randomUUID(),
+        amountMicros: "238000000",
+        reason: "Synthetic customer credit refund",
+      };
+      await denied(
+        refundFinance("POST", refunds, {
+          ...prepare,
+          amountMicros: "238000001",
+        }),
+        422,
+        "MONEY_PRECISION_INVALID",
+      );
+      await denied(
+        refundFinance("POST", refunds, {
+          ...prepare,
+          amountMicros: "239000000",
+        }),
+        422,
+        "PAYMENT_OVER_ALLOCATED",
+      );
+      expect(
+        (await refundFinance("POST", refunds, prepare, "viewer")).statusCode,
+      ).toBe(403);
+      expect(
+        (
+          await refundFinance(
+            "GET",
+            refunds,
+            undefined,
+            "owner",
+            fixture.otherProjectId,
+          )
+        ).statusCode,
+      ).toBe(404);
+
+      const preparations = [prepare, { ...prepare, requestId: randomUUID() }];
+      const races = await Promise.all(
+        preparations.map((body) => refundFinance("POST", refunds, body)),
+      );
+      expect(races.map(({ statusCode }) => statusCode).sort()).toEqual([
+        200, 409,
+      ]);
+      const accepted = races.findIndex(({ statusCode }) => statusCode === 200);
+      const prepared = financeRefundActionReceipt.parse(
+        races[accepted]!.json(),
+      );
+      expect(prepared).toMatchObject({ status: "prepared", paymentId: null });
+      expect(
+        await okay(refundFinance("POST", refunds, preparations[accepted]!)),
+      ).toEqual(prepared);
+      expect(await readRefunds(creditId)).toMatchObject({
+        openMicros: "238000000",
+        reservedMicros: "238000000",
+        availableMicros: "0",
+      });
+      expect(await salesRefunds()).toMatchObject({
+        refundableAmountMicros: "0",
+        intents: [{ id: prepared.refundIntentId, status: "prepared" }],
+      });
+
+      const path = `${refunds}/${prepared.refundIntentId}`;
+      const execution = {
+        requestId: randomUUID(),
+        confirmed: true,
+        outcome: "executed",
+        accountId,
+        paidOn: today,
+        externalReference: `BANK-REFUND-${randomUUID()}`,
+      };
+      await denied(
+        refundFinance("POST", path + "/outcome", execution),
+        409,
+        "FINANCE_REFUND_STATE_CONFLICT",
+      );
+      const refundApproval = { requestId: randomUUID(), confirmed: true };
+      expect(
+        await okay(refundFinance("POST", path + "/approve", refundApproval)),
+      ).toMatchObject({
+        status: "approved",
+        paymentId: null,
+      });
+      await denied(
+        refundFinance("POST", path + "/outcome", {
+          ...execution,
+          paidOn: "2099-01-01",
+        }),
+        422,
+        "FINANCE_REFUND_DATE_INVALID",
+      );
+      const unknown = {
+        requestId: randomUUID(),
+        confirmed: true,
+        outcome: "unknown",
+        evidenceReference: "BANK-QUERY-REFUND",
+        reason: "Synthetic bank confirmation pending",
+      };
+      const reported = await okay(
+        refundFinance("POST", path + "/outcome", unknown),
+      );
+      expect(reported).toMatchObject({ status: "unknown", paymentId: null });
+      expect(
+        await okay(refundFinance("POST", path + "/outcome", unknown)),
+      ).toEqual(reported);
+      expect(await salesRefunds()).toMatchObject({
+        refundableAmountMicros: "0",
+        intents: [{ status: "unknown" }],
+      });
+      await denied(
+        refundFinance("POST", refunds, { ...prepare, requestId: randomUUID() }),
+        409,
+        "FINANCE_REFUND_IN_PROGRESS",
+      );
+      await denied(
+        refundFinance("POST", "/payments", genericPayment),
+        409,
+        "FINANCE_REFUND_PAYMENT_LOCKED",
+      );
+      expect(
+        await okay(refundFinance("GET", `/invoices/${creditId}`)),
+      ).toMatchObject({
+        openAmountMicros: "238000000",
+        allocations: [],
+      });
+
+      await authDb.projectMemberModuleRole.create({
+        data: {
+          workspaceId: fixture.workspaceId,
+          projectId: fixture.projectId,
+          userId: fixture.people.editor!.id,
+          moduleId: "sales",
+          role: "none",
+        },
+      });
+      let confirmed: ReturnType<typeof financeRefundActionReceipt.parse>;
+      try {
+        expect(
+          (await call("GET", corrections, undefined, "editor")).statusCode,
+        ).toBe(404);
+        const duplicate = await Promise.all([
+          refundFinance("POST", path + "/outcome", execution, "editor"),
+          refundFinance("POST", path + "/outcome", execution, "editor"),
+        ]);
+        const responses = await Promise.all(duplicate.map(okay));
+        expect(responses[0]).toEqual(responses[1]);
+        confirmed = financeRefundActionReceipt.parse(responses[0]);
+        expect(confirmed).toMatchObject({
+          status: "executed",
+          paymentId: expect.any(String),
+        });
+      } finally {
+        await authDb.projectMemberModuleRole.deleteMany({
+          where: {
+            projectId: fixture.projectId,
+            userId: fixture.people.editor!.id,
+            moduleId: "sales",
+          },
+        });
+      }
+      const completed = await readRefunds(creditId);
+      expect(completed).toMatchObject({
+        openMicros: "0",
+        reservedMicros: "0",
+        availableMicros: "0",
+        intents: [
+          {
+            status: "executed",
+            paymentId: confirmed.paymentId,
+            externalReference: execution.externalReference,
+          },
+        ],
+      });
+      expect(completed.intents[0]!.events.map(({ status }) => status)).toEqual([
+        "prepared",
+        "approved",
+        "unknown",
+        "executed",
+      ]);
+      expect(await salesRefunds()).toMatchObject({
+        refundableAmountMicros: "0",
+        intents: [
+          {
+            status: "executed",
+            amountMicros: "238000000",
+            settledAt: expect.any(String),
+          },
+        ],
+      });
+      expect(JSON.stringify(await salesRefunds())).not.toContain(
+        execution.externalReference,
+      );
+      expect(
+        await okay(refundFinance("GET", `/invoices/${creditId}`)),
+      ).toMatchObject({
+        openAmountMicros: "0",
+        status: "paid",
+        allocations: [
+          { amountMicros: "238000000", paymentId: confirmed.paymentId },
+        ],
+      });
+      expect(
+        await okay(refundFinance("GET", `/invoices/${posted.invoiceId}`)),
+      ).toMatchObject({
+        openAmountMicros: "0",
+        status: "paid",
+        allocations: [
+          { amountMicros: "238000000", paymentId: originalPayment.paymentId },
+        ],
+      });
+      await denied(
+        refundFinance("POST", `/payments/${confirmed.paymentId}/void`, {
+          reason: "Synthetic prohibited void",
+        }),
+        409,
+        "FINANCE_REFUND_PAYMENT_MANAGED",
+      );
+      const evidence = await fixture.run(async (tx) => ({
+        payments: await tx.financePayment.count({
+          where: { refundIntentId: prepared.refundIntentId },
+        }),
+        allocations: await tx.financePaymentAllocation.count({
+          where: { invoiceId: creditId },
+        }),
+      }));
+      expect(evidence).toEqual({ payments: 1, allocations: 1 });
+    });
+
+    it("AP08.29 releases a failed hold and prevents reuse of an already posted external reference", async () => {
+      const credit = () =>
+        fixture.run(async (tx, scope) => {
+          const partner = await tx.crmCompany.findUniqueOrThrow({
+            where: { id: fixture.companies.customerA!.id },
+          });
+          return createInvoice(tx, scope, {
+            kind: "credit_note",
+            direction: "receivable",
+            counterpartyId: partner.counterpartyId!,
+            issueDate: today,
+            currency: "EUR",
+            lines: [
+              {
+                description: "Synthetic standalone credit",
+                amount: "200.00",
+                tax: "38.00",
+                categoryId: fixture.categoryId,
+                allocation: [],
+              },
+            ],
+          });
+        });
+      const previousCredit = await credit();
+      const accountId = await refundBankAccount();
+      const externalReference = `Synthetic-Statement-${randomUUID()}`;
+      await okay(
+        refundFinance("POST", "/payments", {
+          direction: "outgoing",
+          accountId,
+          date: today,
+          currency: "EUR",
+          amountMicros: "238000000",
+          reference: externalReference,
+          allocations: [
+            { invoiceId: previousCredit.invoiceId, amountMicros: "238000000" },
+          ],
+        }),
+      );
+
+      const current = await credit();
+      const refunds = `/invoices/${current.invoiceId}/refunds`;
+      const prepare = () => ({
+        requestId: randomUUID(),
+        amountMicros: "100000000",
+        reason: "Synthetic partial refund",
+      });
+      const command = () => ({ requestId: randomUUID(), confirmed: true });
+      const start = () => okay(refundFinance("POST", refunds, prepare()));
+      const prepared = await start();
+      const original = `${refunds}/${prepared.refundIntentId}`;
+      await okay(refundFinance("POST", original + "/approve", command()));
+      await okay(
+        refundFinance("POST", original + "/outcome", {
+          ...command(),
+          outcome: "unknown",
+          evidenceReference: "BANK-QUERY",
+          reason: "Synthetic delayed outcome",
+        }),
+      );
+      const detail = await okay(
+        refundFinance("GET", `/invoices/${current.invoiceId}`),
+      );
+      await denied(
+        refundFinance("POST", `/invoices/${current.invoiceId}/void`, {
+          version: detail.version,
+          reason: "Synthetic blocked attempt",
+        }),
+        409,
+        "FINANCE_REFUND_PAYMENT_LOCKED",
+      );
+      expect(await readRefunds(current.invoiceId)).toMatchObject({
+        openMicros: "238000000",
+        reservedMicros: "100000000",
+        availableMicros: "0",
+      });
+
+      const failed = {
+        ...command(),
+        outcome: "failed",
+        evidenceReference: "BANK-REJECTED",
+        reason: "Synthetic verified rejection and no outgoing funds",
+      };
+      const unsuccessful = await okay(
+        refundFinance("POST", original + "/outcome", failed),
+      );
+      expect(unsuccessful).toMatchObject({ status: "failed", paymentId: null });
+      expect(
+        await okay(refundFinance("POST", original + "/outcome", failed)),
+      ).toEqual(unsuccessful);
+      expect(await readRefunds(current.invoiceId)).toMatchObject({
+        openMicros: "238000000",
+        reservedMicros: "0",
+        availableMicros: "238000000",
+      });
+
+      const replacement = await start();
+      expect(replacement.refundIntentId).not.toBe(prepared.refundIntentId);
+      const next = `${refunds}/${replacement.refundIntentId}`;
+      await okay(refundFinance("POST", next + "/approve", command()));
+      const outcome = {
+        ...command(),
+        outcome: "executed",
+        accountId,
+        paidOn: today,
+        externalReference: ` ${externalReference.toLowerCase()} `,
+      };
+      await denied(
+        refundFinance("POST", next + "/outcome", outcome),
+        409,
+        "FINANCE_REFUND_REFERENCE_CONFLICT",
+      );
+      const settled = await okay(
+        refundFinance("POST", next + "/outcome", {
+          ...outcome,
+          externalReference: `Synthetic-New-Statement-${randomUUID()}`,
+        }),
+      );
+      expect(settled).toMatchObject({
+        status: "executed",
+        paymentId: expect.any(String),
+      });
+      expect(await readRefunds(current.invoiceId)).toMatchObject({
+        openMicros: "138000000",
+        reservedMicros: "0",
+        availableMicros: "138000000",
+      });
     });
   },
 );

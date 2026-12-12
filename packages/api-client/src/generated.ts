@@ -6022,6 +6022,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/finance/invoices/{id}/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/invoices/:id/refunds */
+        get: operations["GET__api_projects__projectId_finance_invoices__id_refunds"];
+        put?: never;
+        /** /api/projects/:projectId/finance/invoices/:id/refunds */
+        post: operations["POST__api_projects__projectId_finance_invoices__id_refunds"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/invoices/{id}/refunds/{refundId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/invoices/:id/refunds/:refundId/approve */
+        post: operations["POST__api_projects__projectId_finance_invoices__id_refunds__refundId_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/invoices/{id}/refunds/{refundId}/outcome": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/invoices/:id/refunds/:refundId/outcome */
+        post: operations["POST__api_projects__projectId_finance_invoices__id_refunds__refundId_outcome"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/finance/invoices/{id}/void": {
         parameters: {
             query?: never;
@@ -68987,6 +69039,661 @@ export interface operations {
                 content: {
                     "application/json": {
                         [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_invoices__id_refunds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        creditInvoiceId: string;
+                        currency: string;
+                        openMicros: string;
+                        reservedMicros: string;
+                        availableMicros: string;
+                        canManage: boolean;
+                        intents: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            creditInvoiceId: string;
+                            currency: string;
+                            amountMicros: string;
+                            /** @enum {string} */
+                            status: "prepared" | "approved" | "unknown" | "failed" | "executed";
+                            reason: string;
+                            paymentId: string | null;
+                            externalReference: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            events: {
+                                /** Format: uuid */
+                                id: string;
+                                /** @enum {string} */
+                                status: "prepared" | "approved" | "unknown" | "failed" | "executed";
+                                /** Format: date-time */
+                                occurredAt: string;
+                                evidenceReference?: string;
+                                reason?: string;
+                                /** Format: uuid */
+                                paymentId?: string;
+                                externalReference?: string;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        creditInvoiceId: string;
+                        currency: string;
+                        openMicros: string;
+                        reservedMicros: string;
+                        availableMicros: string;
+                        canManage: boolean;
+                        intents: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            creditInvoiceId: string;
+                            currency: string;
+                            amountMicros: string;
+                            /** @enum {string} */
+                            status: "prepared" | "approved" | "unknown" | "failed" | "executed";
+                            reason: string;
+                            paymentId: string | null;
+                            externalReference: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            events: {
+                                /** Format: uuid */
+                                id: string;
+                                /** @enum {string} */
+                                status: "prepared" | "approved" | "unknown" | "failed" | "executed";
+                                /** Format: date-time */
+                                occurredAt: string;
+                                evidenceReference?: string;
+                                reason?: string;
+                                /** Format: uuid */
+                                paymentId?: string;
+                                externalReference?: string;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_invoices__id_refunds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
+                    amountMicros: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        refundIntentId: string;
+                        /** Format: uuid */
+                        creditInvoiceId: string;
+                        /** @enum {string} */
+                        status: "prepared" | "approved" | "unknown" | "failed" | "executed";
+                        paymentId: string | null;
+                        /** Format: date-time */
+                        occurredAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        refundIntentId: string;
+                        /** Format: uuid */
+                        creditInvoiceId: string;
+                        /** @enum {string} */
+                        status: "prepared" | "approved" | "unknown" | "failed" | "executed";
+                        paymentId: string | null;
+                        /** Format: date-time */
+                        occurredAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_invoices__id_refunds__refundId_approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+                refundId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
+                    /** @enum {boolean} */
+                    confirmed: true;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        refundIntentId: string;
+                        /** Format: uuid */
+                        creditInvoiceId: string;
+                        /** @enum {string} */
+                        status: "prepared" | "approved" | "unknown" | "failed" | "executed";
+                        paymentId: string | null;
+                        /** Format: date-time */
+                        occurredAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        refundIntentId: string;
+                        /** Format: uuid */
+                        creditInvoiceId: string;
+                        /** @enum {string} */
+                        status: "prepared" | "approved" | "unknown" | "failed" | "executed";
+                        paymentId: string | null;
+                        /** Format: date-time */
+                        occurredAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_invoices__id_refunds__refundId_outcome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+                refundId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
+                    /** @enum {boolean} */
+                    confirmed: true;
+                    /** @enum {string} */
+                    outcome: "executed";
+                    externalReference: string;
+                    /** Format: uuid */
+                    accountId: string;
+                    /** Format: date */
+                    paidOn: string;
+                    rateOverride?: string;
+                } | {
+                    /** Format: uuid */
+                    requestId: string;
+                    /** @enum {boolean} */
+                    confirmed: true;
+                    /** @enum {string} */
+                    outcome: "unknown";
+                    evidenceReference: string;
+                    reason: string;
+                } | {
+                    /** Format: uuid */
+                    requestId: string;
+                    /** @enum {boolean} */
+                    confirmed: true;
+                    /** @enum {string} */
+                    outcome: "failed";
+                    evidenceReference: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        refundIntentId: string;
+                        /** Format: uuid */
+                        creditInvoiceId: string;
+                        /** @enum {string} */
+                        status: "prepared" | "approved" | "unknown" | "failed" | "executed";
+                        paymentId: string | null;
+                        /** Format: date-time */
+                        occurredAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        refundIntentId: string;
+                        /** Format: uuid */
+                        creditInvoiceId: string;
+                        /** @enum {string} */
+                        status: "prepared" | "approved" | "unknown" | "failed" | "executed";
+                        paymentId: string | null;
+                        /** Format: date-time */
+                        occurredAt: string;
                     };
                 };
             };
@@ -136233,6 +136940,21 @@ export interface operations {
                             customerCreditAmountMicros: string;
                             /** Format: date-time */
                             createdAt: string;
+                            refunds?: {
+                                refundableAmountMicros: string;
+                                intents: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    /** @enum {string} */
+                                    status: "prepared" | "approved" | "unknown" | "failed" | "executed";
+                                    currency: string;
+                                    amountMicros: string;
+                                    /** Format: date-time */
+                                    createdAt: string;
+                                    /** Format: date-time */
+                                    settledAt?: string;
+                                }[];
+                            };
                         }[];
                     };
                 };
@@ -136290,6 +137012,21 @@ export interface operations {
                             customerCreditAmountMicros: string;
                             /** Format: date-time */
                             createdAt: string;
+                            refunds?: {
+                                refundableAmountMicros: string;
+                                intents: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    /** @enum {string} */
+                                    status: "prepared" | "approved" | "unknown" | "failed" | "executed";
+                                    currency: string;
+                                    amountMicros: string;
+                                    /** Format: date-time */
+                                    createdAt: string;
+                                    /** Format: date-time */
+                                    settledAt?: string;
+                                }[];
+                            };
                         }[];
                     };
                 };
@@ -136470,6 +137207,21 @@ export interface operations {
                         customerCreditAmountMicros: string;
                         /** Format: date-time */
                         createdAt: string;
+                        refunds?: {
+                            refundableAmountMicros: string;
+                            intents: {
+                                /** Format: uuid */
+                                id: string;
+                                /** @enum {string} */
+                                status: "prepared" | "approved" | "unknown" | "failed" | "executed";
+                                currency: string;
+                                amountMicros: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                                /** Format: date-time */
+                                settledAt?: string;
+                            }[];
+                        };
                     };
                 };
             };
@@ -136511,6 +137263,21 @@ export interface operations {
                         customerCreditAmountMicros: string;
                         /** Format: date-time */
                         createdAt: string;
+                        refunds?: {
+                            refundableAmountMicros: string;
+                            intents: {
+                                /** Format: uuid */
+                                id: string;
+                                /** @enum {string} */
+                                status: "prepared" | "approved" | "unknown" | "failed" | "executed";
+                                currency: string;
+                                amountMicros: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                                /** Format: date-time */
+                                settledAt?: string;
+                            }[];
+                        };
                     };
                 };
             };

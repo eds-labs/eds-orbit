@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { salesRefundProgress } from "./finance-refunds.ts";
 
 const kind = z.enum(["quantity", "value"]);
 const originalTax = z.literal("original_tax");
@@ -97,6 +98,7 @@ export const salesInvoiceCorrectionView = z.strictObject({
   customerCreditInvoiceId: z.uuid().nullable(),
   appliedAmountMicros: micros,
   customerCreditAmountMicros: micros,
+  refunds: salesRefundProgress.optional(),
   createdAt: z.iso.datetime(),
 });
 

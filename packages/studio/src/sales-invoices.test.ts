@@ -74,6 +74,7 @@ describe("Sales invoice Studio views", () => {
       for (const id of [
         salesInvoiceComponentIds.settlement,
         salesInvoiceComponentIds.corrections,
+        salesInvoiceComponentIds.refunds,
       ]) {
         expect(
           view.complexComponents.find((component) => component.id === id),
@@ -114,6 +115,7 @@ describe("Sales invoice Studio views", () => {
       for (const id of [
         salesInvoiceComponentIds.settlement,
         salesInvoiceComponentIds.corrections,
+        salesInvoiceComponentIds.refunds,
       ]) {
         expect([...walkStudioNodes(draft.nodes)]).not.toContainEqual(
           expect.objectContaining({

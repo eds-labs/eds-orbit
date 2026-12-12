@@ -56,6 +56,7 @@ import {
   InvoiceCorrectionAction,
   InvoiceCorrectionsPanel,
 } from "./invoice-corrections";
+import { InvoiceRefundsPanel } from "./invoice-refunds";
 import { SalesQuantityBasis } from "./sales-position-unit";
 import { displaySalesQuantity } from "./sales-position-values";
 import { SalesWorkTabs } from "./work-tabs";
@@ -292,6 +293,11 @@ function InvoiceLayout({
     corrections.data?.originalInvoiceId === record.id
       ? corrections.data
       : null;
+  const hasRefunds =
+    showCorrections &&
+    correctionContext?.corrections.some(
+      (correction) => correction.refunds && correction.customerCreditInvoiceId,
+    );
   const view = quick
     ? salesInvoiceQuickStudioView
     : salesInvoiceDetailStudioView;
@@ -315,6 +321,8 @@ function InvoiceLayout({
           return financeRead && Boolean(record.settlement);
         case salesInvoiceComponentIds.corrections:
           return showCorrections;
+        case salesInvoiceComponentIds.refunds:
+          return Boolean(hasRefunds);
         default:
           return component.permission === "sales.read";
       }
@@ -361,6 +369,9 @@ function InvoiceLayout({
         label={L("Korrekturen werden geladen …", "Loading corrections…")}
       />
     ));
+  const refundsPanel = hasRefunds && correctionContext && (
+    <InvoiceRefundsPanel context={correctionContext} />
+  );
   const sourceState = record.invoiceSourceState ?? "unavailable";
   const invoicesHref = `${hrefOf("sales-invoices")}?${resumeInvoices}=1`;
   const recordHref = hrefOf("sales-record");
@@ -629,6 +640,8 @@ function InvoiceLayout({
                   return settlement;
                 case salesInvoiceComponentIds.corrections:
                   return correctionPanel;
+                case salesInvoiceComponentIds.refunds:
+                  return refundsPanel;
                 case salesInvoiceComponentIds.positions:
                   return (
                     <InvoicePositions record={record} locale={locale} L={L} />
@@ -654,6 +667,9 @@ function InvoiceLayout({
           {correctionPanel &&
             !hasPlacement(salesInvoiceComponentIds.corrections) &&
             correctionPanel}
+          {refundsPanel &&
+            !hasPlacement(salesInvoiceComponentIds.refunds) &&
+            refundsPanel}
           {hideAllocations && (
             <details className="work-stack min-w-0">
               <summary className="min-h-11 cursor-pointer py-2">

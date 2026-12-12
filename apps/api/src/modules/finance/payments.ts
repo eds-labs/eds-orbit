@@ -47,6 +47,7 @@ export const paymentInput = z
   .strict();
 
 export type PaymentInput = z.input<typeof paymentInput>;
+const activeRefundStatuses = ["prepared", "approved", "unknown"];
 
 type InvoiceRow = {
   id: string;
@@ -58,6 +59,43 @@ type InvoiceRow = {
   entryId: string | null;
   creditsInvoiceId: string | null;
 };
+
+export const isStandaloneCustomerCredit = (
+  invoice: Pick<InvoiceRow, "kind" | "direction" | "creditsInvoiceId">,
+) =>
+  invoice.kind === "credit_note" &&
+  invoice.direction === "receivable" &&
+  invoice.creditsInvoiceId === null;
+
+/** AP25 credits and live refund holds require the native refund workflow. */
+export async function refundPaymentLocks(
+  tx: DbTx,
+  scope: Scope,
+  creditIds: string[],
+): Promise<Set<string>> {
+  if (!creditIds.length) return new Set();
+  const tenant = { workspaceId: scope.workspaceId, projectId: scope.projectId };
+  const [managed, active] = await Promise.all([
+    tx.salesInvoiceCorrection.findMany({
+      where: { ...tenant, customerCreditInvoiceId: { in: creditIds } },
+      select: { customerCreditInvoiceId: true },
+    }),
+    tx.financeRefundIntent.findMany({
+      where: {
+        ...tenant,
+        creditInvoiceId: { in: creditIds },
+        status: { in: activeRefundStatuses },
+      },
+      select: { creditInvoiceId: true },
+    }),
+  ]);
+  return new Set([
+    ...managed.flatMap(({ customerCreditInvoiceId }) =>
+      customerCreditInvoiceId ? [customerCreditInvoiceId] : [],
+    ),
+    ...active.map(({ creditInvoiceId }) => creditInvoiceId),
+  ]);
+}
 
 /**
  * The direction that settles an invoice: money leaves for a payable
@@ -362,7 +400,77 @@ export async function recordPayment(
   scope: Scope,
   raw: PaymentInput,
 ): Promise<{ paymentId: string; entryId: string }> {
-  const input = paymentInput.parse(raw);
+  return postAllocatedPayment(tx, scope, paymentInput.parse(raw));
+}
+
+/**
+ * Post the exact allocation of an approved or reconciled refund. The Finance
+ * owner verifies external evidence and records the outcome in this transaction.
+ */
+export async function recordConfirmedRefundPayment(
+  tx: DbTx,
+  scope: Scope,
+  {
+    intentId,
+    invoiceId,
+    accountId,
+    date,
+    currency,
+    amountMicros,
+    reference,
+    rateOverride,
+  }: {
+    intentId: string;
+    invoiceId: string;
+    accountId: string;
+    date: string;
+    currency: string;
+    amountMicros: bigint;
+    reference: string;
+    rateOverride?: string;
+  },
+): Promise<{ paymentId: string; entryId: string }> {
+  const input = paymentInput.parse({
+    direction: "outgoing",
+    accountId,
+    date,
+    currency,
+    amountMicros,
+    reference,
+    allocations: [{ invoiceId, amountMicros }],
+    rateOverride,
+  });
+  const intent = await tx.financeRefundIntent.findFirst({
+    where: {
+      workspaceId: scope.workspaceId,
+      projectId: scope.projectId,
+      id: intentId,
+    },
+    select: {
+      id: true,
+      status: true,
+      creditInvoiceId: true,
+      amountMicros: true,
+      currency: true,
+    },
+  });
+  if (!intent) throw new DomainError("FINANCE_REFUND_NOT_FOUND", 404);
+  if (
+    (intent.status !== "approved" && intent.status !== "unknown") ||
+    intent.creditInvoiceId !== invoiceId ||
+    intent.amountMicros !== amountMicros ||
+    intent.currency !== currency
+  )
+    throw new DomainError("FINANCE_REFUND_PAYMENT_MISMATCH", 409);
+  return postAllocatedPayment(tx, scope, input, intent.id);
+}
+
+async function postAllocatedPayment(
+  tx: DbTx,
+  scope: Scope,
+  input: z.output<typeof paymentInput>,
+  refundIntentId?: string,
+): Promise<{ paymentId: string; entryId: string }> {
   const { settings } = await readFinanceSettings(tx, scope);
   if (!(settings.currencies as string[]).includes(input.currency))
     throw new DomainError("CURRENCY_UNSUPPORTED", 422);
@@ -384,6 +492,29 @@ export async function recordPayment(
   });
   if (invoices.length !== ids.length)
     throw new DomainError("FINANCE_INVOICE_NOT_FOUND", 404);
+  const customerCreditIds = invoices
+    .filter(isStandaloneCustomerCredit)
+    .map(({ id }) => id);
+  if (refundIntentId && customerCreditIds.length !== 1)
+    throw new DomainError("FINANCE_REFUND_PAYMENT_MISMATCH", 409);
+  if (!refundIntentId) {
+    if ((await refundPaymentLocks(tx, scope, customerCreditIds)).size)
+      throw new DomainError("FINANCE_REFUND_PAYMENT_LOCKED", 409);
+    if (input.reference && input.direction === "outgoing") {
+      const [reference] = await tx.$queryRaw<{ used: boolean }[]>`
+        SELECT EXISTS (
+          SELECT 1
+          FROM "FinancePayment"
+          WHERE "workspaceId" = ${scope.workspaceId}::uuid
+            AND "projectId" = ${scope.projectId}::uuid
+            AND "refundIntentId" IS NOT NULL
+            AND lower(btrim(reference)) = lower(btrim(${input.reference}))
+        ) AS used
+      `;
+      if (reference?.used)
+        throw new DomainError("FINANCE_REFUND_REFERENCE_CONFLICT", 409);
+    }
+  }
   const byId = new Map(invoices.map((i) => [i.id, i]));
   const counterparties = new Set(invoices.map((i) => i.counterpartyId));
   if (counterparties.size !== 1)
@@ -460,6 +591,7 @@ export async function recordPayment(
       currency: input.currency,
       amountMicros: input.amountMicros,
       reference: input.reference ?? null,
+      ...(refundIntentId && { refundIntentId }),
       counterpartyId,
       entryId: entry.id,
     },
@@ -567,6 +699,8 @@ export async function voidPayment(
   });
   if (!payment) throw new DomainError("FINANCE_PAYMENT_NOT_FOUND", 404);
   if (payment.voidedAt) throw new DomainError("FINANCE_PAYMENT_VOID", 409);
+  if (payment.refundIntentId)
+    throw new DomainError("FINANCE_REFUND_PAYMENT_MANAGED", 409);
   if (version !== undefined && payment.version !== version)
     throw new DomainError("VERSION_CONFLICT", 409);
   if (!payment.entryId)

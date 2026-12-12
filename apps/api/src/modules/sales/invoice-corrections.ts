@@ -30,6 +30,7 @@ import {
   parseAmount,
   postSalesInvoiceCorrection,
   readSalesInvoiceCorrectionTarget,
+  readSalesRefundProgress,
 } from "../finance/contract.ts";
 import { hasExclusiveCustomerReplacement } from "../logistics/contract.ts";
 import { requireModule } from "./gate.ts";
@@ -446,12 +447,24 @@ export async function readSalesInvoiceCorrections(
   const header = originalHeader.safeParse(invoice.snapshot);
   if (!header.success) throw sourceUnverified();
   const corrections = await correctionsFor(tx, s, originalInvoiceId);
+  const refunds = await readSalesRefundProgress(
+    tx,
+    s,
+    corrections.flatMap(({ customerCreditInvoiceId }) =>
+      customerCreditInvoiceId ? [customerCreditInvoiceId] : [],
+    ),
+  );
   const context = {
     originalInvoiceId,
     ...header.data,
     canBook: false,
     lines: [],
-    corrections,
+    corrections: corrections.map((correction) => ({
+      ...correction,
+      refunds: correction.customerCreditInvoiceId
+        ? refunds.get(correction.customerCreditInvoiceId)
+        : undefined,
+    })),
   };
   if (!invoice.invoiceId) return salesInvoiceCorrectionContext.parse(context);
   try {

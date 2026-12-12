@@ -31,6 +31,8 @@ export const financeModule: ServerModule = {
     "FinanceInvoiceLine",
     "FinancePayment",
     "FinancePaymentAllocation",
+    "FinanceRefundIntent",
+    "FinanceRefundEvent",
     "FinanceJournalEntry",
     "FinanceJournalLine",
     "FinanceEntryCounter",

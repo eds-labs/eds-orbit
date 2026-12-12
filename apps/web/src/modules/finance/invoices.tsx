@@ -14,6 +14,7 @@ import {
 import { useWorkspace } from "@/components/workspace-context";
 import { AppLink } from "@/platform/ui/app-link";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
+import { requestRecordNavigation } from "@/platform/ui/record-transition";
 import { useShell } from "@/platform/shell/shell-context";
 import { cn } from "@/lib/utils";
 import {
@@ -32,6 +33,7 @@ import { formatMoney } from "./money";
 import { payable, PaymentFormView, sameSettlement } from "./payment-form";
 import { DetailBack, useDetailFocus } from "./detail-head";
 import { ReasonDialog } from "./void-dialog";
+import { FinanceRefundPanel } from "./refunds";
 
 // Invoices, receipts and credit notes with what is still open (spec §9).
 // Direction, status and the open invoice live in the URL, so the attention
@@ -62,6 +64,9 @@ export function invoiceFilters(
     status: STATUSES.find((s) => s === status) ?? "",
   };
 }
+
+const genericPayable = (invoice: Invoice) =>
+  !invoice.refundPaymentLocked && payable(invoice);
 
 const fill = (text: string, values: Record<string, string>) =>
   Object.entries(values).reduce(
@@ -182,6 +187,14 @@ function InvoiceDetailPanel({
     onChanged(message);
   };
   const isReceipt = invoice.kind === "receipt";
+  const ownCustomerCredit =
+    invoice.kind === "credit_note" &&
+    invoice.direction === "receivable" &&
+    !invoice.creditsInvoiceId;
+  const canVoid =
+    !invoice.salesCorrectionManaged &&
+    !invoice.refundPaymentLocked &&
+    invoice.status !== "void";
   return (
     <article
       className="panel finance-detail"
@@ -251,7 +264,7 @@ function InvoiceDetailPanel({
             </AppLink>
           </p>
         )}
-        {canWrite && payable(invoice) && (
+        {canWrite && genericPayable(invoice) && (
           <div className="finance-detail-actions">
             {paying ? (
               <section className="w-full min-w-0" aria-label={t.payment.title}>
@@ -279,6 +292,17 @@ function InvoiceDetailPanel({
             )}
           </div>
         )}
+        {ownCustomerCredit && (
+          <FinanceRefundPanel
+            invoiceId={invoice.id}
+            reference={invoice.number ?? v.unnumbered}
+            canWrite={canWrite}
+            accounts={accounts}
+            baseCurrency={baseCurrency}
+            disabled={payment.pending || paying}
+            onChanged={done}
+          />
+        )}
         <h3>{v.payments}</h3>
         {invoice.allocations.length === 0 ? (
           <p className="panel-note">{v.noPayments}</p>
@@ -302,6 +326,7 @@ function InvoiceDetailPanel({
                 {canWrite &&
                   !isReceipt &&
                   !a.voidedAt &&
+                  !a.refundManaged &&
                   invoice.status !== "void" && (
                     <Button
                       variant="outline"
@@ -324,50 +349,54 @@ function InvoiceDetailPanel({
         {invoice.salesCorrectionManaged && (
           <Badge>{v.salesCorrectionManaged}</Badge>
         )}
-        {canWrite &&
-          invoice.status !== "void" &&
-          !invoice.salesCorrectionManaged && (
-            <div className="finance-detail-actions">
-              <Button
-                variant="outline"
-                disabled={payment.pending}
-                onClick={() => setDialog({ type: "voidInvoice", invoice })}
-              >
-                {v.voidInvoice}
-              </Button>
-            </div>
-          )}
+        {canWrite && canVoid && (
+          <div className="finance-detail-actions">
+            <Button
+              variant="outline"
+              disabled={payment.pending}
+              onClick={() => setDialog({ type: "voidInvoice", invoice })}
+            >
+              {v.voidInvoice}
+            </Button>
+          </div>
+        )}
       </div>
+      {canWrite && canVoid && dialog?.type === "voidInvoice" && (
+        <ReasonDialog
+          t={t}
+          title={v.voidInvoiceTitle}
+          body={v.voidInvoiceBody}
+          confirmLabel={v.voidInvoice}
+          run={(reason) =>
+            finance.invoices.void(dialog.invoice.id, {
+              version: dialog.invoice.version,
+              reason,
+            })
+          }
+          onDone={() => done(v.voidDone)}
+          onClose={() => setDialog(null)}
+          onStale={detail.refresh}
+        />
+      )}
       {canWrite &&
-        !invoice.salesCorrectionManaged &&
-        dialog?.type === "voidInvoice" && (
+        dialog?.type === "voidPayment" &&
+        !invoice.allocations.some(
+          (allocation) =>
+            allocation.paymentId === dialog.paymentId &&
+            allocation.refundManaged,
+        ) && (
           <ReasonDialog
             t={t}
-            title={v.voidInvoiceTitle}
-            body={v.voidInvoiceBody}
-            confirmLabel={v.voidInvoice}
+            title={v.voidPaymentTitle}
+            body={v.voidPaymentBody}
+            confirmLabel={v.voidPayment}
             run={(reason) =>
-              finance.invoices.void(dialog.invoice.id, {
-                version: dialog.invoice.version,
-                reason,
-              })
+              finance.payments.void(dialog.paymentId, { reason })
             }
             onDone={() => done(v.voidDone)}
             onClose={() => setDialog(null)}
-            onStale={detail.refresh}
           />
         )}
-      {canWrite && dialog?.type === "voidPayment" && (
-        <ReasonDialog
-          t={t}
-          title={v.voidPaymentTitle}
-          body={v.voidPaymentBody}
-          confirmLabel={v.voidPayment}
-          run={(reason) => finance.payments.void(dialog.paymentId, { reason })}
-          onDone={() => done(v.voidDone)}
-          onClose={() => setDialog(null)}
-        />
-      )}
     </article>
   );
 }
@@ -451,18 +480,21 @@ function FinanceInvoicesContent({
   );
   const navigate = (change: Record<string, string | null>) => {
     if (payment.isLocked()) return;
-    if ("invoice" in change && change.invoice !== selected) {
-      setPaymentTarget((target) =>
-        target?.type === "invoice" ? null : target,
-      );
-    }
-    router.replace(paramsHref(pathname, params, change));
+    requestRecordNavigation(() => {
+      if (payment.isLocked()) return;
+      if ("invoice" in change && change.invoice !== selected) {
+        setPaymentTarget((target) =>
+          target?.type === "invoice" ? null : target,
+        );
+      }
+      router.replace(paramsHref(pathname, params, change));
+    });
   };
   const baseCurrency = master.settings?.baseCurrency ?? "USD";
   const names = new Map(master.counterparties.map((c) => [c.id, c.name]));
   const nameOf = (id: string | null) => (id ? (names.get(id) ?? "—") : "—");
   const chosen = (items ?? []).filter(
-    (i) => picked.includes(i.id) && payable(i),
+    (i) => picked.includes(i.id) && genericPayable(i),
   );
   const payingList =
     write && paymentTarget?.type === "list" && chosen.length > 0;
@@ -577,9 +609,12 @@ function FinanceInvoicesContent({
             {write && chosen.length > 0 && !together && (
               <Alert kind="warning">{t.payment.mixed}</Alert>
             )}
-            {write && chosen.length === 0 && items && items.some(payable) && (
-              <p className="panel-note">{v.selectToPay}</p>
-            )}
+            {write &&
+              chosen.length === 0 &&
+              items &&
+              items.some(genericPayable) && (
+                <p className="panel-note">{v.selectToPay}</p>
+              )}
             {master.error && (
               <ResourceError error={master.error} retry={master.retry} />
             )}
@@ -636,7 +671,7 @@ function FinanceInvoicesContent({
                         >
                           {write && (
                             <td>
-                              {payable(inv) && (
+                              {genericPayable(inv) && (
                                 <input
                                   type="checkbox"
                                   aria-label={`${v.columns.select}: ${inv.number ?? inv.issueDate}`}

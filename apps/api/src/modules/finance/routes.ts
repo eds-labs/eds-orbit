@@ -4,6 +4,13 @@ import { partnerReferences, createCounterparty } from "../crm/contract.ts";
 import { withModuleRecovery } from "../../platform/modules/recovery.ts";
 import { z } from "zod";
 import {
+  financeRefundActionReceipt,
+  financeRefundApproveInput,
+  financeRefundContext,
+  financeRefundOutcomeInput,
+  financeRefundPrepareInput,
+} from "../../../../../packages/schemas/src/finance-refunds.ts";
+import {
   paymentConditionArchive,
   paymentConditionCreate,
   paymentConditionList,
@@ -68,6 +75,12 @@ import { postManualEntry } from "./manual-entries.ts";
 import { listFinancePartnerHistory } from "./partner-history.ts";
 import { financePartnerTurnover } from "./partner-turnover.ts";
 import { recordPayment, voidPayment } from "./payments.ts";
+import {
+  approveFinanceRefund,
+  prepareFinanceRefund,
+  readFinanceRefundContext,
+  recordFinanceRefundOutcome,
+} from "./refund-intents.ts";
 import {
   FINANCE_EXPORT,
   FINANCE_READ,
@@ -736,6 +749,55 @@ export const financeRoutes: RoutesContribution = ({ app, auth }) => {
       invoiceDetail(tx, scope, idOf(p)),
     ),
   );
+  const refundRoutes = `${BASE}/invoices/:id/refunds`;
+  const refundParams = z.object({ id: recordId, refundId: recordId });
+  app.get(
+    refundRoutes,
+    {
+      config: { openApiResponse: "declared" },
+      schema: { response: { 200: schema(financeRefundContext, "output") } },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, scope, p) =>
+        readFinanceRefundContext(tx, scope, idOf(p).toLowerCase()),
+      );
+    },
+  );
+
+  const refundPost = (
+    suffix: string,
+    input: z.ZodType,
+    handler: (tx: DbTx, scope: Scope, params: Params, raw: unknown) => Promise<unknown>,
+  ) => app.post(
+    refundRoutes + suffix,
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        body: schema(input, "input"),
+        response: { 200: schema(financeRefundActionReceipt, "output") },
+      },
+      // Parse the owning schema in the service, including its transformations.
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, scope, p) =>
+        handler(tx, scope, p, req.body),
+      );
+    },
+  );
+  refundPost("", financeRefundPrepareInput, (tx, scope, p, raw) =>
+    prepareFinanceRefund(tx, scope, idOf(p).toLowerCase(), raw),
+  );
+  refundPost("/:refundId/approve", financeRefundApproveInput, (tx, scope, p, raw) => {
+    const { id, refundId } = refundParams.parse(p);
+    return approveFinanceRefund(tx, scope, id.toLowerCase(), refundId.toLowerCase(), raw);
+  });
+  refundPost("/:refundId/outcome", financeRefundOutcomeInput, (tx, scope, p, raw) => {
+    const { id, refundId } = refundParams.parse(p);
+    return recordFinanceRefundOutcome(tx, scope, id.toLowerCase(), refundId.toLowerCase(), raw);
+  });
   app.post(`${BASE}/invoices/:id/void`, (req) =>
     inFinance(auth, req, FINANCE_WRITE, (tx, scope, p) =>
       voidInvoice(tx, scope, idOf(p), req.body as never),

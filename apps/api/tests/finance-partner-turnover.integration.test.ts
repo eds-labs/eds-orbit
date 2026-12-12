@@ -832,6 +832,22 @@ describe.skipIf(
             salesCorrectionManaged: true,
           });
         const credit = credits.find(({ id }) => id === creditId)!;
+        expect(await invoiceDetail(tx, owner, credit.id)).toMatchObject({
+          openAmountMicros: surplus * micros,
+          refundPaymentLocked: true,
+        });
+        await expect(
+          recordPayment(tx, owner, {
+            direction: "outgoing",
+            accountId: bank.id,
+            date: correctionDate,
+            currency,
+            amountMicros: surplus * micros,
+            allocations: [
+              { invoiceId: credit.id, amountMicros: surplus * micros },
+            ],
+          }),
+        ).rejects.toMatchObject({ code: "FINANCE_REFUND_PAYMENT_LOCKED" });
         await expect(
           voidInvoice(tx, owner, credit.id, {
             version: credit.version,

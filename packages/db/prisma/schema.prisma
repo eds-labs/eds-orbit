@@ -1071,6 +1071,7 @@ model FinanceInvoice {
   updatedAt        DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
 
   @@unique([projectId, id])
+  @@unique([workspaceId, projectId, id], map: "finance_refund_credit_scope_key")
   @@index([projectId, counterpartyId, number])
   @@index([projectId, status, dueDate])
 }
@@ -1106,6 +1107,7 @@ model FinancePayment {
   reference      String?
   counterpartyId String?  @db.Uuid
   entryId        String?  @db.Uuid
+  refundIntentId String?  @db.Uuid
   /// Set when the payment was voided; its allocations then settle nothing.
   voidedAt       DateTime? @db.Timestamptz(3)
   version        Int      @default(1)
@@ -1113,7 +1115,53 @@ model FinancePayment {
   updatedAt      DateTime @default(now()) @updatedAt @db.Timestamptz(3)
 
   @@unique([projectId, id])
+  @@unique([workspaceId, projectId, id], map: "finance_refund_payment_scope_key")
+  @@unique([projectId, refundIntentId], map: "finance_payment_refund_intent_key")
   @@index([projectId, date])
+}
+
+/// Approval and reconciliation of a customer credit through the existing Finance payment rail.
+model FinanceRefundIntent {
+  id                   String   @id @db.Uuid
+  workspaceId          String   @db.Uuid
+  projectId            String   @db.Uuid
+  creditInvoiceId      String   @db.Uuid
+  currency             String
+  amountMicros         BigInt
+  status               String   @default("prepared")
+  reason               String
+  paymentId            String?  @db.Uuid
+  externalReference    String?
+  externalReferenceKey String?
+  createdBy            String
+  createdAt            DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, id], map: "finance_refund_intent_scope_key")
+  @@unique([projectId, externalReferenceKey], map: "finance_refund_external_reference_key")
+  @@unique([projectId, paymentId], map: "finance_refund_intent_payment_key")
+  @@index([workspaceId, projectId, creditInvoiceId, createdAt], map: "finance_refund_credit_idx")
+}
+
+/// Once recorded, each native transition remains available as an immutable request receipt.
+model FinanceRefundEvent {
+  id                String   @id @db.Uuid
+  workspaceId       String   @db.Uuid
+  projectId         String   @db.Uuid
+  refundIntentId    String   @db.Uuid
+  requestId         String   @db.Uuid
+  requestHash       String
+  status            String
+  actorId           String
+  occurredAt        DateTime @default(now()) @db.Timestamptz(3)
+  evidenceReference String?
+  reason            String?
+  paymentId         String?  @db.Uuid
+  externalReference String?
+
+  @@unique([projectId, requestId], map: "finance_refund_event_request_key")
+  @@unique([projectId, refundIntentId, status], map: "finance_refund_event_state_key")
+  @@index([workspaceId, projectId, refundIntentId, occurredAt], map: "finance_refund_event_intent_idx")
 }
 
 model FinancePaymentAllocation {
